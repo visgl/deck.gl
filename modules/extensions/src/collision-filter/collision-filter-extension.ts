@@ -15,7 +15,7 @@ const defaultProps = {
 
 export type CollisionFilterExtensionProps<DataT = any> = {
   /**
-   * Collision priority as a constant, callback, Arrow column, or SQL expression. Values must be in the range -1000 -> 1000. Features with higher values are shown preferentially.
+   * Collision priority as a constant, callback, Arrow column, or SQL expression, clamped to the range [-1000, 1000]. Features with higher values are shown preferentially.
    */
   getCollisionPriority?: ArrowAccessor<DataT, number>;
 
@@ -47,10 +47,22 @@ export default class CollisionFilterExtension extends LayerExtension {
 
   /* eslint-disable camelcase */
   draw(this: Layer<CollisionFilterExtensionProps>, {shaderModuleProps}: any) {
+    if (shaderModuleProps.collision?.drawToCollisionVisibility) {
+      const {visibilityFBO} = shaderModuleProps.collision;
+      this.context.renderPass.setParameters({
+        viewport: [0, 0, visibilityFBO.width, visibilityFBO.height]
+      });
+    }
     if (shaderModuleProps.collision?.drawToCollisionMap) {
-      // Override any props with those defined in collisionTestProps
-      // @ts-ignore
-      this.props = this.clone(this.props.collisionTestProps).props;
+      // Avoid constructing a layer when the overrides are empty or unchanged.
+      const {collisionTestProps} = this.props;
+      for (const key in collisionTestProps) {
+        if (collisionTestProps[key] !== this.props[key]) {
+          // @ts-ignore
+          this.props = this.clone(collisionTestProps).props;
+          break;
+        }
+      }
     }
   }
 
@@ -64,6 +76,21 @@ export default class CollisionFilterExtension extends LayerExtension {
     }
     this.context.deck?._addDefaultEffect(new CollisionFilterEffect());
     const attributeManager = this.getAttributeManager();
+    // Text glyphs share collision bounds and visibility per label. Allocate it only when the extension is used.
+    if ('getCollisionRect' in this.props) {
+      attributeManager!.add({
+        collisionStartIndices: {
+          size: 1,
+          stepMode: 'dynamic',
+          accessor: (_, {index}) => this.props.startIndices?.[index] ?? index
+        },
+        instanceCollisionRects: {
+          size: 4,
+          stepMode: 'dynamic',
+          accessor: 'getCollisionRect'
+        }
+      });
+    }
     attributeManager!.add({
       collisionPriorities: {
         size: 1,
