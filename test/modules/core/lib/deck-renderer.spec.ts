@@ -62,12 +62,13 @@ test('DeckRenderer feeds WebGPU scene depth to SSAO and later effects', async ({
 
   const width = 32;
   const height = 32;
-  const view = new MapView();
+  const view = new MapView({repeat: true});
   const viewport = view.makeViewport({
     width,
     height,
-    viewState: {longitude: 0, latitude: 0, zoom: 0}
+    viewState: {longitude: 179, latitude: 0, zoom: 0}
   });
+  expect(viewport.subViewports!.length).toBeGreaterThan(1);
   const texture = gpu.createTexture({
     width,
     height,
@@ -124,7 +125,7 @@ fn visualizeDepth_sampleColor(source: texture_2d<f32>, sourceSampler: sampler, s
   try {
     layerManager.setLayers([
       new ScatterplotLayer({
-        data: [{position: [0, 0]}],
+        data: [{position: [179, 0]}],
         getPosition: d => d.position,
         getFillColor: [255, 0, 0, 255],
         radiusMinPixels: 5

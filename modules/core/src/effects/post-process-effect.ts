@@ -139,7 +139,12 @@ function getDepthUniforms(
 ): PostProcessEffectOptions['uniforms'] {
   const matrix = viewport.projectionMatrix;
   // luma.gl's perspective depth reconstruction expects the camera's clip distances.
-  if (matrix[11] !== -1 || viewport.subViewports?.length) {
+  if (
+    matrix[11] !== -1 ||
+    viewport.subViewports?.some(({projectionMatrix}) =>
+      [10, 11, 14].some(index => projectionMatrix[index] !== matrix[index])
+    )
+  ) {
     return uniforms;
   }
   const nearPlane = matrix[14] / (matrix[10] - 1);
