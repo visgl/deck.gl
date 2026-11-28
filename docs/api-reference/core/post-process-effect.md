@@ -13,24 +13,24 @@ The `PostProcessEffect` applies screen space pixel manipulation effects to deck.
 ## Constructor
 
 ```js
-new PostProcessEffect(shaderModule, props);
+new PostProcessEffect(definition, options);
 ```
 
-Parameters:
-* `shaderModule`(object) - a shader module wraps a screen space effect. For supported effects see [luma.gl shader modules](https://luma.gl/docs/api-reference/shadertools/shader-passes/image-processing).
-* `props`(object) - parameters to replace the default values in shader module.
+- `definition` is a luma.gl `EffectDefinition`. Import a built-in definition from `@luma.gl/engine/effects` or declare its fullscreen passes and resources.
+- `options.uniforms` supplies per-frame values grouped by shader module name.
+- `options.bindings` supplies any external textures or buffers required by the effect. Deck supplies the scene color as the source texture.
+- `options.resetHistory` resets persistent targets before rendering. Set it back to `false` after the frame to let history accumulate again.
 
-WebGPU requires a shader module with WGSL source. Dual-backend passes such as `zoomBlur` and `vignette` from `@luma.gl/engine/effects` work on both WebGPU and WebGL.
+Call `setProps(options)` to replace the per-frame inputs. WebGPU requires WGSL for the effect’s fullscreen passes. Dual-backend effects such as `zoomBlurEffect` and `vignetteEffect` run on WebGPU and WebGL.
 
 ## Example
 
 ```js
-import {brightnessContrast} from '@luma.gl/engine/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 import {PostProcessEffect} from '@deck.gl/core';
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
-  brightness: 1.0,
-  contrast: 1.0
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
 });
 
 const deckgl = new Deck({

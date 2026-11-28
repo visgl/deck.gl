@@ -4,36 +4,42 @@
 
 import type {Framebuffer} from '@luma.gl/core';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
-import {BackgroundTextureModel, EffectRenderer, type EffectPass} from '@luma.gl/engine';
-import {initializeShaderModule, type ShaderPass} from '@luma.gl/shaders';
+import {
+  BackgroundTextureModel,
+  EffectRenderer,
+  type EffectDefinition,
+  type EffectRenderOptions
+} from '@luma.gl/engine';
 import type {Effect, EffectContext, PostRenderOptions} from '../lib/effect';
 
-/** Applies a screen-space shader pass to Deck’s rendered layers. WebGPU requires WGSL. */
-export default class PostProcessEffect<ShaderPassT extends ShaderPass> implements Effect {
+/** Per-frame uniforms, external bindings and history control for a fullscreen effect. */
+export type PostProcessEffectOptions = Pick<
+  EffectRenderOptions,
+  'uniforms' | 'bindings' | 'resetHistory'
+>;
+
+/** Applies a luma.gl effect definition to Deck’s rendered layers. */
+export default class PostProcessEffect implements Effect {
   id: string;
-  props: ShaderPassT['props'];
-  module: ShaderPassT;
+  props: PostProcessEffectOptions;
+  /** The effect definition used to construct the renderer. */
+  readonly definition: EffectDefinition;
   private renderer?: EffectRenderer;
   private outputModel?: BackgroundTextureModel;
 
-  constructor(module: ShaderPassT, props: ShaderPassT['props']) {
-    this.id = `${module.name}-pass`;
+  /** Creates an effect with optional per-frame inputs. */
+  constructor(definition: EffectDefinition, props: PostProcessEffectOptions = {}) {
+    this.id = `${definition.name}-pass`;
     this.props = props;
-    initializeShaderModule(module);
-    this.module = module;
+    this.definition = definition;
   }
 
   setup({device}: EffectContext) {
-    const module = this.module;
-    if (device.type === 'webgpu' && !module.source) {
-      throw new Error(`PostProcessEffect: ${module.name} requires a WGSL shader on WebGPU`);
-    }
-
-    const passes = module.passes?.map(pass => getEffectPass(module, pass)) ?? [];
-    this.renderer = new EffectRenderer(device, {effects: [{name: module.name, passes}]});
+    this.renderer = new EffectRenderer(device, {effects: [this.definition]});
   }
 
-  setProps(props: ShaderPassT['props']) {
+  /** Replaces the per-frame inputs. */
+  setProps(props: PostProcessEffectOptions) {
     this.props = props;
   }
 
@@ -52,9 +58,7 @@ export default class PostProcessEffect<ShaderPassT extends ShaderPass> implement
     const commandEncoder = device.commandEncoder;
 
     renderer.resize([inputBuffer.width, inputBuffer.height]);
-    // Shader inputs supply the effect props before each subpass applies its own uniforms.
-    renderer.shaderInputs.setProps({[this.module.name]: this.props});
-    const render = () => renderer.render({sourceTexture, commandEncoder});
+    const render = () => renderer.render({...this.props, sourceTexture, commandEncoder});
     // Fullscreen effects write complete pixels. Restore the caller's WebGL blending for presentation.
     const outputTexture: ReturnType<typeof render> =
       device.type === 'webgl'
@@ -109,30 +113,4 @@ export default class PostProcessEffect<ShaderPassT extends ShaderPass> implement
     this.renderer?.destroy();
     this.renderer = undefined;
   }
-}
-
-function getEffectPass(
-  module: ShaderPass,
-  pass: NonNullable<ShaderPass['passes']>[number]
-): EffectPass {
-  const kind = pass.action ?? (pass.filter || !pass.sampler ? 'filter' : 'sample');
-  const legacyFunction = kind === 'filter' ? pass.filter : pass.sampler;
-  if (typeof legacyFunction === 'string') {
-    const suffix = kind === 'filter' ? 'filterColor_ext' : 'sampleColor';
-    const name = `${module.name}_${suffix}`;
-    // Legacy shader passes could specify a custom entry point.
-    const pattern = new RegExp(`\\b${legacyFunction}\\b`, 'g');
-    module = {
-      ...module,
-      fs: module.fs?.replace(pattern, name),
-      source: module.source?.replace(pattern, name)
-    };
-  }
-  const inputs: Record<string, string> = {};
-  for (const [binding, source] of Object.entries(pass.inputs ?? {})) {
-    if (source !== undefined) {
-      inputs[binding] = source;
-    }
-  }
-  return {kind, module, uniforms: pass.uniforms, inputs, output: pass.output};
 }

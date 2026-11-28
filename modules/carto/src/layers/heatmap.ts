@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {ShaderModule} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
+import type {PostProcessEffectOptions} from '@deck.gl/core';
 import {Texture} from '@luma.gl/core';
 
 /**
@@ -120,51 +122,36 @@ export type HeatmapProps = {
   opacity: number;
 };
 
-type PassProps = {
-  delta: [number, number];
-};
-
-export const heatmap = {
+const heatmapModule = {
   name: 'heatmap',
-  uniformPropTypes: {
-    colorDomain: {value: [0, 1]},
-    delta: {value: [0, 1]},
-    intensity: {value: 1, min: 0.1, max: 10},
-    opacity: {value: 1, min: 0, max: 1},
-    radiusPixels: {value: 20, min: 0, softMax: 100}
-  },
+  fs,
+  bindingLayout: [{name: 'colorTexture', group: 0}],
   uniformTypes: {
     colorDomain: 'vec2<f32>',
     delta: 'vec2<f32>',
     intensity: 'f32',
     opacity: 'f32',
     radiusPixels: 'f32'
-  },
-  // @ts-ignore TODO v9.1
-  getUniforms: opts => {
-    if (!opts) return {};
-    const {
-      colorDomain = [0, 1],
-      colorTexture,
-      delta = [1, 0],
-      intensity = 1,
-      opacity = 1,
-      radiusPixels = 20
-    } = opts;
-    return {
-      colorDomain,
-      colorTexture,
-      delta,
-      intensity,
-      opacity,
-      radiusPixels
-    };
-  },
-  fs,
+  }
+} as const satisfies ShaderModule;
+
+export const heatmap = {
+  name: heatmapModule.name,
   passes: [
-    // @ts-expect-error Seems typing in luma.gl should be Partial<>
-    {sampler: true, uniforms: {delta: [1, 0]}},
-    // @ts-expect-error Seems typing in luma.gl should be Partial<>
-    {sampler: true, uniforms: {delta: [0, 1]}}
+    {kind: 'sample', module: heatmapModule, uniforms: {delta: [1, 0]}},
+    {kind: 'sample', module: heatmapModule, uniforms: {delta: [0, 1]}}
   ]
-} as const satisfies ShaderPass<HeatmapProps & PassProps>;
+} satisfies EffectDefinition;
+
+export function getHeatmapEffectOptions({
+  colorDomain = [0, 1],
+  colorTexture,
+  intensity = 1,
+  opacity = 1,
+  radiusPixels = 20
+}: Partial<HeatmapProps>): PostProcessEffectOptions {
+  return {
+    uniforms: {heatmap: {colorDomain, intensity, opacity, radiusPixels}},
+    bindings: colorTexture ? {colorTexture} : undefined
+  };
+}
