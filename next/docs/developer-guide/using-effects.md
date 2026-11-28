@@ -204,24 +204,22 @@ The post-processing effect applies screen space pixel manipulation effects to th
 
 *Interactive demo of PostProcessEffect*
 
-`@luma.gl/engine/effects` provides a collection of [shader modules](https://luma.gl/docs/api-reference/shadertools/shader-passes/image-processing) that implements some common image processing algorithms. You may also refer to their source code to see how to implement your own.
+`@luma.gl/engine/effects` exports ready-to-use fullscreen effect definitions. Deck supplies scene color and, on WebGPU, [scene depth](https://deck.gl/next/docs/api-reference/core/post-process-effect.md#scene-depth-on-webgpu). Pass any other required textures, such as motion vectors, in `bindings`.
 
 * JavaScript
 * TypeScript
 * React
 
 ```
-import {brightnessContrast} from '@luma.gl/engine/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 
 import {Deck, PostProcessEffect} from '@deck.gl/core';
 
 
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
 
-  brightness: 1.0,
-
-  contrast: 1.0
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
 
 });
 
@@ -249,19 +247,17 @@ const deckInstance = new Deck({
 ```
 
 ```
-import {brightnessContrast, BrightnessContrastProps} from '@luma.gl/engine/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 
 import {Deck, PostProcessEffect} from '@deck.gl/core';
 
 
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
 
-  brightness: 1.0,
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
 
-  contrast: 1.0
-
-} as BrightnessContrastProps);
+});
 
 
 
@@ -279,19 +275,17 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {brightnessContrast, BrightnessContrastProps} from '@luma.gl/engine/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 
 import {PostProcessEffect} from '@deck.gl/core';
 
 
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
 
-  brightness: 1.0,
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
 
-  contrast: 1.0
-
-} as BrightnessContrastProps);
+});
 
 
 

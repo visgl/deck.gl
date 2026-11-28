@@ -60,7 +60,7 @@ deck.gl matches each new layer, view, widget and effect with the previous one th
 
 The generated id is the class's default id, then, from the top of `DeckGL` down, each element's `key`, or `#` and its index among its siblings, separated by `/`. Keys are escaped, so `key="a/b"` gives `a%2Fb`, and no two elements can get the same id. A component that renders a single unkeyed element adds nothing, so `<ScatterplotLayer key="roads" />`, or your own `<Roads key="roads" />` that renders one, gives `ScatterplotLayer/roads`. An element alone at the top of `DeckGL` keeps deck.gl's default id. The id lasts as long as React keeps the element mounted.
 
-deck.gl effects take no `id`: a `LightingEffect` has the ID `lighting-effect`, and a `PostProcessEffect` takes its ID from its shader module. An effect component uses that ID as the base, so two effects of one kind can render together. A [`<deckEffect>`](https://deck.gl/next/docs/api-reference/react/native-elements.md#deckeffect) keeps its effect's ID.
+deck.gl effects take no `id`: a `LightingEffect` has the ID `lighting-effect`, and a `PostProcessEffect` takes its ID from its effect definition. An effect component uses that ID as the base, so two effects of one kind can render together. A [`<deckEffect>`](https://deck.gl/next/docs/api-reference/react/native-elements.md#deckeffect) keeps its effect's ID.
 
 A widget or effect gets its id in place, and keeps it if you later pass the same instance in a `widgets` or `effects` prop.
 
@@ -108,14 +108,14 @@ The types need TypeScript 5.3 or later.
 <LightingEffect ambient={new AmbientLight({intensity: 1})} sun={new DirectionalLight({direction: [-1, -3, -1]})} />
 ```
 
-`PostProcessEffect` takes its shader pass as the `module` prop, next to that pass's props:
+`PostProcessEffect` takes a luma.gl effect definition and optional per-frame inputs.
 
 ```
-import {vignette} from '@luma.gl/effects';
+import {vignetteEffect} from '@luma.gl/engine/effects';
 
 
 
-<PostProcessEffect module={vignette} radius={0.5} />;
+<PostProcessEffect definition={vignetteEffect} uniforms={{vignette: {radius: 0.5}}} />;
 ```
 
 ## Custom classes[​](#custom-classes "Direct link to Custom classes")
@@ -155,7 +155,7 @@ export const OutlineEffect = createEffectComponent(DeckOutlineEffect);
 
 React DevTools shows each component under the class's `layerName`, or its class name.
 
-The factories call `new Class(props)`. A class whose constructor takes other arguments, as `new PostProcessEffect(module, props)` does, has no factory: create the instance yourself and render it with a [native element](https://deck.gl/next/docs/api-reference/react/native-elements.md).
+The factories call `new Class(props)`. A class whose constructor takes other arguments, as `new PostProcessEffect(definition, options)` does, has no factory: create the instance yourself and render it with a [native element](https://deck.gl/next/docs/api-reference/react/native-elements.md).
 
 ## Source[​](#source "Direct link to Source")
 

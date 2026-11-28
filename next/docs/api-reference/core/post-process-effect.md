@@ -7,30 +7,44 @@ The `PostProcessEffect` applies screen space pixel manipulation effects to deck.
 ## Constructor[​](#constructor "Direct link to Constructor")
 
 ```
-new PostProcessEffect(shaderModule, props);
+new PostProcessEffect(definition, options);
 ```
 
-Parameters:
+* `definition` is a luma.gl `EffectDefinition`. Import a built-in definition from `@luma.gl/engine/effects` or declare its fullscreen passes and resources.
+* `options.uniforms` supplies per-frame values grouped by shader module name.
+* `options.bindings` supplies any external textures or buffers required by the effect. Deck supplies the scene color as the source texture.
+* `options.resetHistory` resets persistent targets before rendering. Set it back to `false` after the frame to let history accumulate again.
 
-* `shaderModule`(object) - a shader module wraps a screen space effect. For supported effects see [luma.gl shader modules](https://luma.gl/docs/api-reference/shadertools/shader-passes/image-processing).
-* `props`(object) - parameters to replace the default values in shader module.
+Call `setProps(options)` to replace the per-frame inputs. WebGPU requires WGSL for the effect’s fullscreen passes. Dual-backend effects such as `zoomBlurEffect` and `vignetteEffect` run on WebGPU and WebGL.
 
-WebGPU requires a shader module with WGSL source. Dual-backend passes such as `zoomBlur` and `vignette` from `@luma.gl/engine/effects` work on both WebGPU and WebGL.
+### Scene depth on WebGPU[​](#scene-depth-on-webgpu "Direct link to Scene depth on WebGPU")
 
-## Example[​](#example "Direct link to Example")
+Deck automatically binds the scene's depth attachment to passes that declare a `depthTexture` binding. Every effect in the chain receives the same scene depth, even after earlier effects change the color. For a single perspective viewport, Deck also fills in `nearPlane` and `farPlane` when the depth-sampling module declares both uniforms. Explicit uniform values and an explicit `bindings.depthTexture` take precedence.
 
 ```
-import {brightnessContrast} from '@luma.gl/engine/effects';
+import {ssaoEffect} from '@luma.gl/engine/effects';
 
 import {PostProcessEffect} from '@deck.gl/core';
 
 
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
+const ambientOcclusion = new PostProcessEffect(ssaoEffect);
+```
 
-  brightness: 1.0,
+luma.gl's default SSAO reconstructs normals from depth. The depth attachment contains depth written by Deck's layers. An external basemap or layers that disable depth writes do not contribute depth. For camera-dependent effects with multiple viewports or an orthographic camera, use a compatible effect and supply the camera uniforms it requires.
 
-  contrast: 1.0
+## Example[​](#example "Direct link to Example")
+
+```
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
+
+import {PostProcessEffect} from '@deck.gl/core';
+
+
+
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
+
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
 
 });
 

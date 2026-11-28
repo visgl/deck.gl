@@ -143,7 +143,7 @@ In TypeScript, the view state props are typed from the `views` prop, as in `@dec
 ```
 import {AmbientLight, LightingEffect, PostProcessEffect} from '@deck.gl/core';
 
-import {vignette} from '@luma.gl/effects';
+import {vignetteEffect} from '@luma.gl/engine/effects';
 
 
 
@@ -151,12 +151,12 @@ import {vignette} from '@luma.gl/effects';
 
   <deckEffect effect={new LightingEffect({ambient: new AmbientLight({intensity: 1})})} />
 
-  {showVignette && <deckEffect effect={new PostProcessEffect(vignette, {radius: 0.8})} />}
+  {showVignette && <deckEffect effect={new PostProcessEffect(vignetteEffect, {uniforms: {vignette: {radius: 0.8}}})} />}
 
 </DeckGL>;
 ```
 
-deck.gl matches effects by ID, as it does widgets. Rendering a new effect instance with the same ID updates the mounted effect's props instead of adding another one, so creating the instance during render is fine. deck.gl effects take no `id`: a `LightingEffect` has the ID `lighting-effect`, and a `PostProcessEffect` takes its ID from its shader module. An effect can't say whether its ID was set by you, so `<deckEffect>` keeps the effect's ID. To render two effects of one kind, set a different `id` on each after constructing it, or use the [effect components](https://deck.gl/next/docs/api-reference/react/components.md#effects), which add their place in the React tree to the ID. An effect has no children.
+deck.gl matches effects by ID, as it does widgets. Rendering a new effect instance with the same ID and post-processing definition updates the mounted effect's props instead of adding another one, so creating the instance during render is fine. deck.gl effects take no `id`: a `LightingEffect` has the ID `lighting-effect`, and a `PostProcessEffect` takes its ID from its effect definition. An effect can't say whether its ID was set by you, so `<deckEffect>` keeps the effect's ID. To render two effects of one kind, set a different `id` on each after constructing it, or use the [effect components](https://deck.gl/next/docs/api-reference/react/components.md#effects), which add their place in the React tree to the ID. An effect has no children.
 
 ## Tree shape and deck.gl output[​](#tree-shape-and-deckgl-output "Direct link to Tree shape and deck.gl output")
 
