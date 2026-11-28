@@ -9,7 +9,7 @@ const webglTest = device.type === 'webgl' ? test : test.skip;
 
 const fs = `\
 vec4 testEffect_sampleColor(sampler2D texture, vec2 texSize, vec2 texCoord) {
-  return vec4(1.0, 0.0, 0.0, 0.0);
+  return vec4(0.5, 0.0, 0.0, 0.5);
 }
 `;
 
@@ -34,18 +34,28 @@ webglTest.each([{sampler: true}, {action: 'sample' as const}])(
     const effect = new PostProcessEffect({...testModule, passes: [pass]});
     effect.setup({device});
     effect.preRender();
-    const inputBuffer = device.createFramebuffer({colorAttachments: ['rgba8unorm']});
-    const outputBuffer = device.createFramebuffer({colorAttachments: ['rgba8unorm']});
+    const inputBuffer = device.createFramebuffer({
+      width: 1,
+      height: 1,
+      colorAttachments: ['rgba8unorm']
+    });
+    const outputBuffer = device.createFramebuffer({
+      width: 1,
+      height: 1,
+      colorAttachments: ['rgba8unorm']
+    });
 
     const buffer1 = effect.postRender({inputBuffer, swapBuffer: outputBuffer});
-    expect(effect.passes, 'post-processing pass created').toBeTruthy();
 
     expect(buffer1, 'post-processing effect rendered without throwing').toBeTruthy();
     expect(buffer1, 'post-processing effect buffer swapped').toBe(outputBuffer);
 
     const testFbo = device.createFramebuffer({
+      width: 1,
+      height: 1,
       colorAttachments: [device.createTexture({width: 1, height: 1})]
     });
+    device.beginRenderPass({framebuffer: testFbo, clearColor: [0, 0, 1, 1]}).end();
     const buffer2 = effect.postRender({
       inputBuffer,
       swapBuffer: outputBuffer,
@@ -53,6 +63,11 @@ webglTest.each([{sampler: true}, {action: 'sample' as const}])(
     });
     expect(buffer2, 'post-processing effect rendered without throwing').toBeTruthy();
     expect(buffer2, 'post-processing effect rendered to target').toBe(testFbo);
+    const [red, green, blue, alpha] = device.readPixelsToArrayWebGL(testFbo);
+    expect(red).toBeGreaterThanOrEqual(127);
+    expect(green).toBe(0);
+    expect(blue).toBeGreaterThanOrEqual(127);
+    expect(alpha).toBe(255);
 
     effect.cleanup();
     inputBuffer.destroy();
