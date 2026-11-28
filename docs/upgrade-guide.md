@@ -13,6 +13,10 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 - To keep the previous API, change the imports from `@deck.gl/react` to [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). It also requires React 19.2.
 - To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
 
+### PostProcessEffect
+
+Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
+
 ### GlobeView
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
@@ -103,7 +107,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `^5.0.2` and math.gl dependencies to `^5.0.4`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `^5.0.3` and math.gl dependencies to `^5.0.5`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |

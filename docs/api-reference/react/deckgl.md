@@ -73,7 +73,7 @@ The Mapbox and MapLibre roots send `<deckView>` elements, merged with the `views
 
 Removing a prop resets it to deck.gl's default, and so does setting it to `undefined`. A removed `onError` stops being called, removed `parameters` stop applying, and a removed `viewState` returns the camera to deck.gl's own view state. Removing `layers`, `widgets` or `effects` leaves only the JSX elements. Removing `views` when the tree has no `<deckView>` restores deck.gl's default view, and the root then leaves the views alone, so a widget such as `SplitterWidget` can set them.
 
-Effects can be JSX children, as [components](components.md#effects) or [`<deckEffect>`](native-elements.md#deckeffect) elements, or the `effects` prop. deck.gl matches effects by id, so a new instance with the same id updates the mounted effect, and creating effects during render is fine.
+Effects can be JSX children, as [components](components.md#effects) or [`<deckEffect>`](native-elements.md#deckeffect) elements, or the `effects` prop. deck.gl matches effects by ID. A new instance with the same ID updates the mounted effect. For `PostProcessEffect`, a different effect definition rebuilds the renderer.
 
 ## Props that only apply at creation
 
