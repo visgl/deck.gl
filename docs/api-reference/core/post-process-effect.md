@@ -23,6 +23,19 @@ new PostProcessEffect(definition, options);
 
 Call `setProps(options)` to replace the per-frame inputs. WebGPU requires WGSL for the effect’s fullscreen passes. Dual-backend effects such as `zoomBlurEffect` and `vignetteEffect` run on WebGPU and WebGL.
 
+### Scene depth on WebGPU
+
+Deck automatically binds the scene's depth attachment to passes that declare a `depthTexture` binding. Every effect in the chain receives the same scene depth, even after earlier effects change the color. For a single perspective viewport, Deck also fills in `nearPlane` and `farPlane` when the depth-sampling module declares both uniforms. Explicit uniform values and an explicit `bindings.depthTexture` take precedence.
+
+```js
+import {ssaoEffect} from '@luma.gl/engine/effects';
+import {PostProcessEffect} from '@deck.gl/core';
+
+const ambientOcclusion = new PostProcessEffect(ssaoEffect);
+```
+
+luma.gl's default SSAO reconstructs normals from depth. The depth attachment contains depth written by Deck's layers. An external basemap or layers that disable depth writes do not contribute depth. For camera-dependent effects with multiple viewports or an orthographic camera, use a compatible effect and supply the camera uniforms it requires.
+
 ## Example
 
 ```js

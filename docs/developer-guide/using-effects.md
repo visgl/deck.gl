@@ -160,7 +160,7 @@ The post-processing effect applies screen space pixel manipulation effects to th
 *Interactive demo of PostProcessEffect*
 
 
-`@luma.gl/engine/effects` exports ready-to-use fullscreen effect definitions. Deck supplies the rendered scene color. If an effect also requires inputs such as a depth texture or motion vectors, pass them in `bindings`.
+`@luma.gl/engine/effects` exports ready-to-use fullscreen effect definitions. Deck supplies scene color and, on WebGPU, [scene depth](../api-reference/core/post-process-effect.md#scene-depth-on-webgpu). Pass any other required textures, such as motion vectors, in `bindings`.
 
 <Tabs groupId="language">
   <TabItem value="js" label="JavaScript">

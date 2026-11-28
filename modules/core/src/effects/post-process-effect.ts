@@ -11,6 +11,7 @@ import {
   type EffectRenderOptions
 } from '@luma.gl/engine';
 import type {Effect, EffectContext, PostRenderOptions} from '../lib/effect';
+import type Viewport from '../viewports/viewport';
 
 /** Per-frame uniforms, external bindings and history control for a fullscreen effect. */
 export type PostProcessEffectOptions = Pick<
@@ -50,7 +51,9 @@ export default class PostProcessEffect implements Effect {
     inputBuffer,
     swapBuffer,
     target,
-    clearCanvas
+    clearCanvas,
+    depthTexture,
+    viewports
   }: PostRenderOptions): Framebuffer | null {
     const renderer = this.renderer!;
     const {device} = renderer;
@@ -58,7 +61,21 @@ export default class PostProcessEffect implements Effect {
     const commandEncoder = device.commandEncoder;
 
     renderer.resize([inputBuffer.width, inputBuffer.height]);
-    const render = () => renderer.render({...this.props, sourceTexture, commandEncoder});
+    const frame = this.props;
+    const useSceneDepth = depthTexture && !frame.bindings?.depthTexture;
+    const bindings = useSceneDepth ? {...frame.bindings, depthTexture} : frame.bindings;
+    const uniforms =
+      useSceneDepth && viewports?.length === 1
+        ? getDepthUniforms(this.definition, viewports[0], frame.uniforms)
+        : frame.uniforms;
+    const render = () =>
+      renderer.render({
+        sourceTexture,
+        commandEncoder,
+        bindings,
+        uniforms,
+        resetHistory: frame.resetHistory
+      });
     // Fullscreen effects write complete pixels. Restore the caller's WebGL blending for presentation.
     const outputTexture: ReturnType<typeof render> =
       device.type === 'webgl'
@@ -113,4 +130,34 @@ export default class PostProcessEffect implements Effect {
     this.renderer?.destroy();
     this.renderer = undefined;
   }
+}
+
+function getDepthUniforms(
+  definition: EffectDefinition,
+  viewport: Viewport,
+  uniforms: PostProcessEffectOptions['uniforms']
+): PostProcessEffectOptions['uniforms'] {
+  const matrix = viewport.projectionMatrix;
+  // luma.gl's perspective depth reconstruction expects the camera's clip distances.
+  if (matrix[11] !== -1 || viewport.subViewports?.length) {
+    return uniforms;
+  }
+  const nearPlane = matrix[14] / (matrix[10] - 1);
+  const farPlane = matrix[14] / (matrix[10] + 1);
+  if (!(nearPlane > 0 && farPlane > nearPlane && Number.isFinite(farPlane))) {
+    return uniforms;
+  }
+
+  const result = {...uniforms};
+  for (const pass of [...(definition.initialPasses?.fragment ?? []), ...definition.passes]) {
+    const module = pass.kind === 'fullscreen' ? pass.shaderPass : pass.module;
+    if (
+      module.uniformTypes?.nearPlane &&
+      module.uniformTypes?.farPlane &&
+      module.bindingLayout?.some(binding => binding.name === 'depthTexture')
+    ) {
+      result[module.name] = {nearPlane, farPlane, ...uniforms?.[module.name]};
+    }
+  }
+  return result;
 }
