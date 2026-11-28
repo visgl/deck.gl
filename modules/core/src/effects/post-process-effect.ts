@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {Framebuffer} from '@luma.gl/core';
+import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {BackgroundTextureModel, EffectRenderer, type EffectPass} from '@luma.gl/engine';
 import {initializeShaderModule, type ShaderPass} from '@luma.gl/shaders';
 import type {Effect, EffectContext, PostRenderOptions} from '../lib/effect';
@@ -53,7 +54,12 @@ export default class PostProcessEffect<ShaderPassT extends ShaderPass> implement
     renderer.resize([inputBuffer.width, inputBuffer.height]);
     // Shader inputs supply the effect props before each subpass applies its own uniforms.
     renderer.shaderInputs.setProps({[this.module.name]: this.props});
-    const outputTexture = renderer.render({sourceTexture, commandEncoder});
+    const render = () => renderer.render({sourceTexture, commandEncoder});
+    // Fullscreen effects write complete pixels. Restore the caller's WebGL blending for presentation.
+    const outputTexture: ReturnType<typeof render> =
+      device.type === 'webgl'
+        ? (device as WebGLDevice).withParametersWebGL({blend: false}, render)
+        : render();
     if (!outputTexture) {
       return inputBuffer;
     }
