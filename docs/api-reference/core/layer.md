@@ -413,7 +413,7 @@ Executed to manipulate remote data when it's fetched. This callback applies when
 The function receives two arguments:
 
 - `data` - the newly fetched data. Arrow loads and stream chunks supply an Apache Arrow `Table`.
-- `previousData` - (only available when `data` is an async iterable) the previously transformed data. Without `dataTransform`, deck.gl appends new batches to the current data, or replaces it in snapshot mode.
+- `previousData` - (only available when `data` is an async iterable) the previously transformed data. The first streamed Arrow chunk receives `undefined` for this argument. Without `dataTransform`, deck.gl appends new batches to the current data, or replaces it in snapshot mode.
 
 And must return a valid `data` object: an array, an iterable or a non-iterable object that contains a `length` field. See documentation of the `data` prop for details.
 

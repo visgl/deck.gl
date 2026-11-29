@@ -10,7 +10,7 @@ import {
   DirectionalLight,
   GlobeView
 } from '@deck.gl/core';
-import {zoomBlur, vignette} from '@luma.gl/engine/effects';
+import {zoomBlurEffect, vignetteEffect} from '@luma.gl/engine/effects';
 import {hexagons, points} from 'deck.gl-test/data';
 
 import {ScatterplotLayer, SolidPolygonLayer, ColumnLayer} from '@deck.gl/layers';
@@ -379,7 +379,10 @@ const testCases = [
 
   {
     name: 'post-process-effects',
-    effects: [new PostProcessEffect(zoomBlur, {strength: 0.6}), new PostProcessEffect(vignette)],
+    effects: [
+      new PostProcessEffect(zoomBlurEffect, {uniforms: {zoomBlur: {strength: 0.6}}}),
+      new PostProcessEffect(vignetteEffect)
+    ],
     viewState: {
       latitude: 37.751537058389985,
       longitude: -122.42694203247012,

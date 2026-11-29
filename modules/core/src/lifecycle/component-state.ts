@@ -319,7 +319,7 @@ export default class ComponentState<ComponentT extends Component> {
     let data: any[] = [];
     let count = 0;
     let arrowBatches: import('apache-arrow').RecordBatch[] = [];
-    let lastResult: unknown = data;
+    let lastResult: unknown;
     let chunkKind: 'rows' | 'arrow' | undefined;
 
     try {
@@ -410,6 +410,7 @@ export default class ComponentState<ComponentT extends Component> {
 
       if (this.component && loadCount === asyncProp.pendingLoadCount && !chunkKind) {
         // An empty replacement stream still clears old data and finishes loading.
+        lastResult = data;
         this._setAsyncPropValue(propName, data, loadCount);
       }
       if (this.component && loadCount === asyncProp.pendingLoadCount) {

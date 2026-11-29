@@ -20,7 +20,7 @@ import {getShaderWGSL} from './scatterplot-layer.wgsl';
 import {
   DEFAULT_COLOR,
   ScatterplotLayerColumns,
-  SCATTERPLOT_COLUMN_DEFINITIONS,
+  hasScatterplotColumns,
   type ScatterplotColumnProps
 } from './scatterplot-layer-columns';
 
@@ -224,17 +224,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     return this.state?.columns ? this.state.columns.getBounds() : super.getBounds();
   }
 
-  /** Selects the same inputs as column conversion, keeping prepared data during SQL updates. */
-  private hasColumns(): boolean {
-    return (
-      this.hasPendingColumnAccessors() ||
-      Object.keys(
-        this.resolveColumns(SCATTERPLOT_COLUMN_DEFINITIONS, !this.props.extensions.length)
-      ).length > 0
-    );
-  }
-
-  /** An in-flight SQL accessor keeps the previous GPU model until its replacement is ready. */
+  /** Keeps the existing column model while replacement SQL accessors resolve. */
   private hasPendingColumnAccessors(): boolean {
     return Boolean(
       !this.props.extensions.length &&
@@ -245,7 +235,9 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
 
   /** Bypasses accessor attribute generation when explicit columns drive the model. */
   protected _getAttributeManager() {
-    return this.hasColumns() ? null : super._getAttributeManager();
+    return this.hasPendingColumnAccessors() || hasScatterplotColumns(this.props)
+      ? null
+      : super._getAttributeManager();
   }
 
   /** Uses the prepared column length as the instance count in column mode. */
@@ -274,7 +266,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
       fs,
       source: getShaderWGSL(
         useRowIndexes,
-        this.context.device.type === 'webgpu' && this.hasColumns()
+        this.context.device.type === 'webgpu' && hasScatterplotColumns(this.props)
       ),
       defines: useRowIndexes ? {USE_ROW_INDEXES: true} : {},
       modules: [project32, color, picking, scatterplotUniforms]
@@ -282,7 +274,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
   }
 
   initializeState() {
-    if (this.hasColumns()) {
+    if (hasScatterplotColumns(this.props)) {
       if (this.props.extensions.length)
         throw new Error('Scatterplot Arrow columns do not support extensions');
       return;
@@ -355,7 +347,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
 
   updateState(params: UpdateParameters<this>) {
     if (this.hasPendingColumnAccessors()) return;
-    if (this.hasColumns()) {
+    if (hasScatterplotColumns(this.props)) {
       this.updateColumnState(params);
       return;
     }
@@ -408,12 +400,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
       this.state.model?.destroy();
       this.state.model = this._getModel();
     }
-    const data = this.getColumnData();
-    const columnParams =
-      data === params.props.data
-        ? params
-        : {...params, props: Object.create(params.props, {data: {value: data}})};
-    void this.state.columns!.updateIfNeeded(columnParams, {
+    void this.state.columns!.updateIfNeeded(params, {
       normalizedColors: this.usesNormalizedColors(),
       dataLoading: this.internalState!.isAsyncPropLoading('data'),
       changed: () => {
@@ -424,9 +411,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
       positionOptions: {
         transform: this.usePositionTransforms().transform?.bind(this),
         fp64: this.use64bitPositions(),
-        requireRows:
-          !this.resolveColumns(SCATTERPLOT_COLUMN_DEFINITIONS, true).positions &&
-          this.props.getPosition === defaultPosition
+        requireRows: !this.props.positions && this.props.getPosition === defaultPosition
       }
     });
   }
