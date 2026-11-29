@@ -200,6 +200,7 @@ const config = {
             // The 9.x apps in `examples/` import the `@deck.gl/react` root, which is the React 19
             // renderer in v10. Resolve it to `/legacy` for those apps only. Everything else
             // resolves `@deck.gl/react` and its subpaths through the package exports.
+            // TODO: Remove this rule once the website no longer builds the `examples/` apps.
             {
               // The trailing slash keeps `examples-v10/` out of this rule.
               include: `${resolve('../examples')}/`,
