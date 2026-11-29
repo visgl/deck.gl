@@ -75,18 +75,26 @@ test('EPSG:4326 -> EPSG:3857', () => {
 });
 
 /** Returns an image source that records each GetMap request instead of fetching. */
-function createRecordingImageSource() {
+function createRecordingImageSource(
+  getMetadata: ImageSource['getMetadata'] = async () => ({
+    name: 'recording',
+    keywords: [],
+    layers: []
+  }),
+  acceptedCrs?: string
+) {
   const requests: GetImageParameters[] = [];
-  const imageSource = {
-    async getMetadata(): Promise<ImageSourceMetadata> {
-      return {name: 'recording', keywords: [], layers: []};
-    },
+  const imageSource: ImageSource = {
+    getMetadata,
     async getImage(parameters: GetImageParameters): Promise<ImageType> {
       requests.push(parameters);
+      if (acceptedCrs && parameters.crs !== acceptedCrs) {
+        throw new Error('InvalidCRS');
+      }
       // The layer only passes the image through to BitmapLayer.
       return {width: 10, height: 10} as unknown as ImageType;
     }
-  } as unknown as ImageSource;
+  };
   return {imageSource, requests};
 }
 
@@ -145,7 +153,7 @@ test.each(['EPSG:4326', 'auto'] as const)('WMSLayer in Web Mercator with srs %s'
 test.each([
   {
     crs: 'EPSG:32632',
-    srs: 'auto',
+    srs: 'EPSG:32632',
     center: [9, 45, 0],
     zoom: 8,
     // UTM zone 32N's central meridian at 45°N, with a 305.75 m/pixel view scale.
@@ -200,7 +208,7 @@ test.each([
       expect(warn).not.toHaveBeenCalled();
       expect(requests).toHaveLength(1);
       expect(requests[0]).toMatchObject({
-        crs: srs === 'auto' ? crs : srs,
+        crs: srs,
         width,
         height,
         layers: ['test-layer']
@@ -225,6 +233,129 @@ test.each([
     }
   }
 );
+
+/** Create a viewport in UTM zone 32N for the capabilities tests. */
+async function createUtmViewport() {
+  const view = new CustomProjectionView({crs: 'EPSG:32632', resolution: 16});
+  await view.initialize();
+  return view.makeViewport({
+    width: 800,
+    height: 600,
+    viewState: {center: [9, 45, 0], zoom: 8}
+  })!;
+}
+
+test.each([
+  {
+    title: 'a source that only accepts EPSG:4326',
+    layers: ['geographic'],
+    advertisedLayers: [{name: 'geographic', crs: ['EPSG:4326']}],
+    acceptedCrs: 'EPSG:4326',
+    expectedCrs: 'EPSG:4326'
+  },
+  {
+    title: 'layers with mixed CRS support',
+    layers: ['projected', 'geographic'],
+    advertisedLayers: [
+      {name: 'projected', crs: ['EPSG:4326', 'EPSG:32632']},
+      {name: 'geographic', crs: ['EPSG:4326']}
+    ],
+    expectedCrs: 'EPSG:4326'
+  },
+  {
+    title: 'layers with direct and inherited CRS support',
+    layers: ['projected', 'child'],
+    advertisedLayers: [
+      {name: 'projected', crs: ['EPSG:32632']},
+      {crs: ['EPSG:32632'], layers: [{layers: [{name: 'child', crs: ['EPSG:4326']}]}]}
+    ],
+    expectedCrs: 'EPSG:32632'
+  },
+  {
+    title: 'a source with no capabilities',
+    layers: ['test-layer'],
+    advertisedLayers: [],
+    expectedCrs: 'EPSG:4326'
+  },
+  {
+    title: 'a failed capabilities request',
+    layers: ['test-layer'],
+    expectedCrs: 'EPSG:4326'
+  },
+  {
+    title: 'an explicit view CRS and a failed capabilities request',
+    layers: ['test-layer'],
+    srs: 'EPSG:32632',
+    expectedCrs: 'EPSG:32632'
+  }
+])('WMSLayer selects the request CRS for $title', async testCase => {
+  const {layers, advertisedLayers, acceptedCrs, srs, expectedCrs} = testCase;
+  const viewport = await createUtmViewport();
+  const {imageSource, requests} = createRecordingImageSource(async () => {
+    if (!advertisedLayers) {
+      throw new Error('Capabilities unavailable');
+    }
+    return {name: 'recording', keywords: [], layers: advertisedLayers};
+  }, acceptedCrs);
+  const onError = vi.fn();
+  const layer = new WMSLayer({
+    data: imageSource,
+    serviceType: 'wms',
+    layers,
+    ...(srs && {srs}),
+    onMetadataLoadError: vi.fn(),
+    onImageLoadError: vi.fn()
+  });
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  const {finalize} = testInitializeLayer({layer, viewport, finalize: false, onError});
+  try {
+    await vi.runAllTimersAsync();
+    expect(requests).toEqual([expect.objectContaining({crs: expectedCrs, layers})]);
+    expect(onError).not.toHaveBeenCalled();
+    expect(layer.state.image).toBeDefined();
+    const native = expectedCrs === 'EPSG:32632';
+    expect(layer.renderLayers().props).toMatchObject({
+      bounds: native ? requests[0].boundingBox.flat() : viewport.getBounds(),
+      coordinateSystem: native ? viewport.crs.signature : 'default',
+      _imageCoordinateSystem: native ? 'default' : 'lnglat'
+    });
+  } finally {
+    finalize();
+    vi.useRealTimers();
+  }
+});
+
+test('WMSLayer reloads in the native CRS when capabilities arrive after the first request', async () => {
+  const viewport = await createUtmViewport();
+  let resolveMetadata!: (metadata: ImageSourceMetadata) => void;
+  const metadata = new Promise<ImageSourceMetadata>(resolve => {
+    resolveMetadata = resolve;
+  });
+  const {imageSource, requests} = createRecordingImageSource(() => metadata);
+  const layer = new WMSLayer({data: imageSource, serviceType: 'wms', layers: ['test-layer']});
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  const {finalize} = testInitializeLayer({layer, viewport, finalize: false});
+  try {
+    await vi.runAllTimersAsync();
+    expect(requests.map(request => request.crs)).toEqual(['EPSG:4326']);
+    expect(layer.renderLayers().props._imageCoordinateSystem).toBe('lnglat');
+
+    resolveMetadata({
+      name: 'recording',
+      keywords: [],
+      layers: [{name: 'test-layer', crs: ['EPSG:32632']}]
+    });
+    await vi.runAllTimersAsync();
+    expect(requests.map(request => request.crs)).toEqual(['EPSG:4326', 'EPSG:32632']);
+    expect(layer.renderLayers().props).toMatchObject({
+      coordinateSystem: viewport.crs.signature,
+      _imageCoordinateSystem: 'default'
+    });
+  } finally {
+    finalize();
+    vi.useRealTimers();
+  }
+});
 
 test('WMSLayer covers visible ground below the horizon at high pitch', async () => {
   const crs = '+proj=eqc +R=6378137 +units=m';

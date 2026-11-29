@@ -215,7 +215,7 @@ Specifies names of layers that should be visualized from the image service.
 
 Coordinate reference system (CRS) to request from the image service. The service must support the requested CRS.
 
-With `'auto'`, the layer requests `EPSG:3857` in `MapView`. In [`CustomProjectionView`](../core/custom-projection-view.md), it uses the view CRS identifier when available. Otherwise it requests `EPSG:4326`.
+With `'auto'`, the layer requests `EPSG:3857` in `MapView` and defaults to `EPSG:4326` elsewhere. In [`CustomProjectionView`](../core/custom-projection-view.md), it requests the view CRS only when the service capabilities advertise it for every requested layer, directly or through a parent layer. It requests `EPSG:4326` while capabilities are unavailable and switches to the view CRS if capabilities later confirm support.
 
 A custom view defined by a PROJ string, WKT, or PROJJSON may have no CRS identifier. In that case, set `srs` to the server's identifier for that CRS, such as `'EPSG:3035'`. When the view has an identifier, the explicit `srs` must match it to use native placement.
 

@@ -43,8 +43,9 @@ type _WMSLayerProps = {
    * For a custom view defined without a CRS identifier, set this to the server's identifier
    * for the view CRS to request native bounds. In a custom view, EPSG:4326 uses approximate
    * placement and an explicit EPSG:3857 falls back to EPSG:4326 with a warning.
-   * `'auto'` uses the custom view's CRS identifier when available, EPSG:3857 in MapView,
-   * and EPSG:4326 otherwise.
+   * In a custom view, `'auto'` requests the view CRS only when every requested layer advertises
+   * it in the capabilities, directly or through a parent layer. Otherwise it requests EPSG:4326,
+   * including while capabilities are unavailable. In MapView, `'auto'` requests EPSG:3857.
    * @default 'auto'
    */
   srs?: 'EPSG:4326' | 'EPSG:3857' | 'auto' | (string & {});
@@ -83,6 +84,10 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
 
   state!: {
     imageSource: ImageSource;
+    /** Capabilities for the current image source. */
+    metadata?: ImageSourceMetadata;
+    /** Custom viewport that requested geographic imagery while waiting for capabilities. */
+    metadataFallbackViewport?: CustomProjectionViewport;
     image: ImageType;
     bounds: [number, number, number, number];
     /** Source CRS signature when the image bounds are in native projection units. */
@@ -122,6 +127,7 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     // Check if data source has changed
     if (changeFlags.dataChanged || props.serviceType !== oldProps.serviceType) {
       this.state.imageSource = this._createImageSource(props);
+      this.state.metadata = undefined;
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
       this._loadMetadata();
       this.debounce(() => this.loadImage(viewport, 'image source changed'), 0);
@@ -135,6 +141,8 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
   }
 
   override finalizeState(): void {
+    clearTimeout(this.state._timeoutId);
+    this.state.metadataFallbackViewport = undefined;
     // TODO - we could cancel outstanding requests
   }
 
@@ -202,7 +210,13 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
 
       // If a request takes a long time, it may no longer be expected
       if (this.state.imageSource === imageSource) {
-        this.getCurrentLayer()?.props.onMetadataLoad(metadata);
+        this.state.metadata = metadata;
+        const layer = this.getCurrentLayer() as this | null;
+        const viewport = this.state.metadataFallbackViewport;
+        if (viewport && layer?.props.srs === 'auto' && layer.getRequestSrs(viewport).native) {
+          layer.debounce(() => layer.loadImage(viewport, 'metadata loaded'), 0);
+        }
+        layer?.props.onMetadataLoad(metadata);
       }
     } catch (error) {
       this.getCurrentLayer()?.props.onMetadataLoadError(error as Error);
@@ -223,6 +237,13 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     let {width, height} = viewport;
     const {srs, native} = this.getRequestSrs(viewport);
     const nativeViewport = native && viewport instanceof CustomProjectionViewport ? viewport : null;
+    if (
+      viewport instanceof CustomProjectionViewport &&
+      this.props.srs === 'auto' &&
+      !this.state.metadata
+    ) {
+      this.state.metadataFallbackViewport = viewport;
+    }
     let bounds: [number, number, number, number];
     if (nativeViewport) {
       const projectedBounds = getProjectedViewportBounds(nativeViewport);
@@ -285,18 +306,29 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
 
   /** Select the request CRS and whether the request uses native custom view bounds. */
   private getRequestSrs(viewport: Viewport): {srs: string; native: boolean} {
-    const {srs} = this.props;
+    const {srs, layers} = this.props;
     if (viewport instanceof CustomProjectionViewport) {
       const {signature} = viewport.crs;
       // math.gl preserves a supplied identifier in the signature under default conventions.
       const hasIdentifier = /^[\w.-]+:[\w.-]+$/.test(signature);
+      /** Matches the service's CRS identifier to the view CRS. */
+      const matchesViewCrs = (crs: string) => crs === signature;
       if (srs === 'auto') {
-        return hasIdentifier ? {srs: signature, native: true} : {srs: 'EPSG:4326', native: false};
+        const metadataLayers = this.state.metadata?.layers;
+        if (
+          hasIdentifier &&
+          metadataLayers &&
+          layers.length > 0 &&
+          layers.every(name => layerSupportsCrs(metadataLayers, name, matchesViewCrs))
+        ) {
+          return {srs: signature, native: true};
+        }
+        return {srs: 'EPSG:4326', native: false};
       }
       if (srs === 'EPSG:4326') {
         return {srs, native: false};
       }
-      if (srs !== 'EPSG:3857' && (!hasIdentifier || srs === signature)) {
+      if (srs !== 'EPSG:3857' && (!hasIdentifier || matchesViewCrs(srs))) {
         return {srs, native: true};
       }
       if (!this.state.srsMismatchWarned) {
@@ -321,7 +353,25 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
 
   /** Runs an action in the future, cancels it if the new action is issued before it executes */
   private debounce(fn: Function, ms = 500): void {
+    // The next request will consider any capabilities that arrive before it runs.
+    this.state.metadataFallbackViewport = undefined;
     clearTimeout(this.state._timeoutId);
     this.state._timeoutId = setTimeout(() => fn(), ms);
   }
+}
+
+/** Checks a named layer's CRS support, including CRS declarations from its ancestors. */
+function layerSupportsCrs(
+  layers: ImageSourceMetadata['layers'],
+  name: string,
+  matchesCrs: (crs: string) => boolean,
+  inherited = false
+): boolean {
+  return layers.some(layer => {
+    const supportsCrs = inherited || Boolean(layer.crs?.some(matchesCrs));
+    return (
+      (layer.name === name && supportsCrs) ||
+      Boolean(layer.layers && layerSupportsCrs(layer.layers, name, matchesCrs, supportsCrs))
+    );
+  });
 }
