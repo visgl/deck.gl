@@ -15,19 +15,22 @@ function aliasScopedPackages(scope) {
 }
 
 /**
- * Maps each `@deck.gl/react` subpath to its source file. The package's exports don't mirror
- * `src/`: `/maplibre` is `src/dom/maplibre.tsx` and `/layers` is `src/wrappers/layers.ts`, so the
- * prefix alias for `@deck.gl/react` alone would resolve them to files that don't exist.
+ * Maps each subpath export of a deck.gl module to its source file. Package exports don't mirror
+ * `src/`: `@deck.gl/react/maplibre` is `src/dom/maplibre.tsx` and `@deck.gl/core/arrow` is
+ * `src/arrow/upstream-luma/arrow-converter.ts`, so the module's prefix alias alone would resolve
+ * them to files that don't exist.
  */
-function reactSubpathAliases() {
-  const {exports} = JSON.parse(readFileSync(join(rootDir, 'modules/react/package.json'), 'utf8'));
+function subpathAliases(moduleName) {
+  const {exports} = JSON.parse(
+    readFileSync(join(rootDir, `modules/${moduleName}/package.json`), 'utf8')
+  );
   return Object.entries(exports)
     .filter(([subpath]) => subpath.startsWith('./') && subpath !== './package.json')
     .map(([subpath, target]) => ({
-      find: new RegExp(`^@deck\\.gl/react/${subpath.slice(2)}$`),
+      find: new RegExp(`^@deck\\.gl/${moduleName}/${subpath.slice(2)}$`),
       replacement: join(
         rootDir,
-        'modules/react/src',
+        `modules/${moduleName}/src`,
         target.import.replace(/^\.\/dist\//, '').replace(/\.js$/, '')
       )
     }));
@@ -42,7 +45,8 @@ export default defineConfig(async () => {
       dedupe: ['apache-arrow', 'react', 'react-dom'],
 
       alias: [
-        ...reactSubpathAliases(),
+        ...subpathAliases('core'),
+        ...subpathAliases('react'),
         ...Object.entries(aliases).map(([find, replacement]) => ({find, replacement})),
         {
           find: '@deck.gl/proposals/layers',
