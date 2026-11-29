@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import {ParquetLoader} from '@loaders.gl/tables/parquet';
 import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
 import {isArrowTable} from '@math.gl/core/arrow';
-import {ScreenGridLayer} from '@deck.gl/aggregation-layers';
+import {ScreenGridLayer} from '@deck.gl/react/aggregation-layers';
 
 import type {Color, MapViewState} from '@deck.gl/core';
 import type {Device} from '@luma.gl/core';
@@ -17,11 +17,13 @@ import type {Device} from '@luma.gl/core';
 const DATA_URL =
   'https://media.githubusercontent.com/media/visgl/deck.gl-data/ea4a0a0a3fa71ee94ed381ce2691431cca864f88/website/uber-pickups-nyc.parquet';
 
+/** Fills the container, as the `/legacy` `DeckGL` root did. */
+const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
+
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -73.75,
   latitude: 40.73,
   zoom: 9.6,
-  maxZoom: 16,
   pitch: 0,
   bearing: 0
 };
@@ -55,32 +57,39 @@ export default function App({
   mapStyle?: string;
   device?: Device;
 }) {
-  const layers = [
-    new ScreenGridLayer({
-      id: 'grid',
-      // Sample row: {longitude: -72.0666, latitude: 42.1166, count: 1}
-      data,
-      loaders: [ParquetLoader],
-      loadOptions: {parquet: {workerUrl: parquetWorkerUrl}},
-      onDataLoad: table => {
-        if (isArrowTable(table)) {
-          onDataLoad?.(table.numRows);
-        }
-      },
-      opacity: 0.8,
-      getPosition: {sql: 'ARRAY[longitude, latitude]'},
-      getWeight: {sql: 'count'},
-      cellSizePixels: cellSize,
-      colorRange,
-      gpuAggregation,
-      aggregation
-    })
-  ];
+  const [map, setMap] = useState<MapRef | null>(null);
 
   return (
-    <DeckGL device={device} layers={layers} initialViewState={INITIAL_VIEW_STATE} controller={true}>
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      maxZoom={16}
+      style={MAP_CONTAINER_STYLE}
+    >
+      <DeckGL map={map} device={device}>
+        <ScreenGridLayer
+          id="grid"
+          // Sample row: {longitude: -72.0666, latitude: 42.1166, count: 1}
+          data={data}
+          loaders={[ParquetLoader]}
+          loadOptions={{parquet: {workerUrl: parquetWorkerUrl}}}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              onDataLoad?.(table.numRows);
+            }
+          }}
+          opacity={0.8}
+          getPosition={{sql: 'ARRAY[longitude, latitude]'}}
+          getWeight={{sql: 'count'}}
+          cellSizePixels={cellSize}
+          colorRange={colorRange}
+          gpuAggregation={gpuAggregation}
+          aggregation={aggregation}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

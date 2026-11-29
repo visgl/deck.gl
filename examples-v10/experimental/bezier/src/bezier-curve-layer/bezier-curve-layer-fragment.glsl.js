@@ -14,7 +14,10 @@ out vec4 fragColor;
 void main(void) {
   fragColor = vColor;
 
-  // Applies highlight and picking colors through the picking module's hook.
-  DECKGL_FILTER_COLOR(fragColor, geometry);
+  // use highlight color if this fragment belongs to the selected object.
+  fragColor = picking_filterHighlightColor(fragColor);
+
+  // use picking color if rendering to picking FBO.
+  fragColor = picking_filterPickingColor(fragColor);
 }
 `;

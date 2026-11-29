@@ -5,15 +5,16 @@
 import {GeoParquetLoader} from '@loaders.gl/tables/parquet';
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map as MapLibre} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {LoadingWidget, _LegendWidget} from '@deck.gl/widgets';
+import {Map as MapLibre, type MapRef} from 'react-map-gl/maplibre';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {LoadingWidget, _LegendWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 import type {Table} from 'apache-arrow';
 import type {Device} from '@luma.gl/core';
 import {isArrowTable} from '@math.gl/core/arrow';
-import {ArcLayer} from '@deck.gl/layers';
-import {GeoArrowLayer} from '@deck.gl/proposals/layers';
+import {ArcLayer} from '@deck.gl/react/layers';
+import {GeoArrowLayer as DeckGeoArrowLayer} from '@deck.gl/proposals/layers';
 import {queryArrowSQLWithMetadata} from '@math.gl/sql/query';
 import {VISUALIZATION_FUNCTIONS} from '@math.gl/sql/scales';
 
@@ -43,11 +44,16 @@ const outFlowColors: Color[] = [
   [177, 0, 38]
 ];
 
+/** JSX component for the proposed `GeoArrowLayer`. */
+const GeoArrowLayer = createLayerComponent(DeckGeoArrowLayer);
+
+/** Fills the container, as the `/legacy` `DeckGL` root did. */
+const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
+
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 40.7,
   zoom: 3,
-  maxZoom: 15,
   pitch: 30,
   bearing: 30
 };
@@ -105,6 +111,7 @@ export default function App({
   /** Reports the number of arcs for the current county. */
   onArcDataLoad?: (count: number) => void;
 }) {
+  const [map, setMap] = useState<MapRef | null>(null);
   /** Index of the county selected by picking. */
   const [selectedCounty, selectCounty] = useState<number>();
 
@@ -140,59 +147,55 @@ export default function App({
   }, [counties, selectedCounty, defaultCounty]);
 
   const [gain, loss] = arcs?.columnMetadata.source_color ?? [];
-  const widgets = [
-    new LoadingWidget(),
-    new _LegendWidget({
-      scales: gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}
-    })
-  ];
-
-  const layers = [
-    new GeoArrowLayer({
-      id: 'counties',
-      data,
-      loaders: [GeoParquetLoader],
-      onDataLoad: table => {
-        if (isArrowTable(table)) {
-          setLoadedCounties(table);
-          selectCounty(undefined);
-          onDataLoad?.({count: table.numRows});
-        }
-      },
-      getFillColor: [0, 0, 0, 0],
-      onClick: ({object, index}) => {
-        if (object) {
-          selectCounty(index);
-          onSelectCounty?.(object);
-        }
-      },
-      pickable: true
-    }),
-    new ArcLayer({
-      id: 'arc',
-      data: arcs?.table ?? null,
-      onDataLoad: table => {
-        onArcDataLoad?.(isArrowTable(table) ? table.numRows : 0);
-      },
-      getSourcePosition: {sql: 'origin'},
-      getTargetPosition: {sql: 'target'},
-      getSourceColor: {sql: 'source_color'},
-      getTargetColor: {sql: 'target_color'},
-      getWidth: strokeWidth
-    })
-  ];
 
   return (
-    <DeckGL
-      widgets={widgets}
-      device={device}
-      layers={layers}
+    <MapLibre
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={15}
+      style={MAP_CONTAINER_STYLE}
     >
-      <MapLibre reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <LoadingWidget />
+        <_LegendWidget
+          scales={gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}}
+        />
+        <GeoArrowLayer
+          id="counties"
+          data={data}
+          loaders={[GeoParquetLoader]}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              setLoadedCounties(table);
+              selectCounty(undefined);
+              onDataLoad?.({count: table.numRows});
+            }
+          }}
+          getFillColor={[0, 0, 0, 0]}
+          onClick={({object, index}) => {
+            if (object) {
+              selectCounty(index);
+              onSelectCounty?.(object);
+            }
+          }}
+          pickable={true}
+        />
+        <ArcLayer
+          id="arc"
+          data={arcs?.table ?? null}
+          onDataLoad={table => {
+            onArcDataLoad?.(isArrowTable(table) ? table.numRows : 0);
+          }}
+          getSourcePosition={{sql: 'origin'}}
+          getTargetPosition={{sql: 'target'}}
+          getSourceColor={{sql: 'source_color'}}
+          getTargetColor={{sql: 'target_color'}}
+          getWidth={strokeWidth}
+        />
+      </DeckGL>
+    </MapLibre>
   );
 }
 

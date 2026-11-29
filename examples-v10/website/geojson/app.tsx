@@ -3,14 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {GeoParquetLoader} from '@loaders.gl/tables/parquet';
-import React, {useMemo, useState} from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {LoadingWidget} from '@deck.gl/widgets';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {LoadingWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer, PolygonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer, PolygonLayer} from '@deck.gl/react/layers';
 import {LightingEffect, AmbientLight, _SunLight as SunLight} from '@deck.gl/core';
 import {scaleThreshold} from 'd3-scale';
 
@@ -40,11 +40,13 @@ export const COLOR_SCALE = scaleThreshold<number, Color>()
     [128, 0, 38]
   ]);
 
+/** Fills the container, as the `/legacy` `DeckGL` root did. */
+const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
+
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 49.254,
   longitude: -123.13,
   zoom: 11,
-  maxZoom: 16,
   pitch: 45,
   bearing: 0
 };
@@ -104,61 +106,65 @@ export default function App({
   /** Reports loaded geometry counts to the website controls. */
   onDataLoad?: (stats: {count: number; vertexCount: number}) => void;
 }) {
-  const widgets = useMemo(() => [new LoadingWidget()], []);
+  const [map, setMap] = useState<MapRef | null>(null);
   const [effects] = useState(() => {
     const lightingEffect = new LightingEffect({ambientLight, dirLight});
     lightingEffect.shadowColor = [0, 0, 0, 0.5];
     return [lightingEffect];
   });
 
-  const layers = [
-    // only needed when using shadows - a plane for shadows to drop on
-    new PolygonLayer<Position[]>({
-      id: 'ground',
-      data: landCover,
-      stroked: false,
-      getPolygon: f => f,
-      getFillColor: [0, 0, 0, 0]
-    }),
-    new GeoJsonLayer<BlockProperties>({
-      id: 'geojson',
-      data,
-      loaders: [GeoParquetLoader],
-      loadOptions: {parquet: {shape: 'geojson-table'}},
-      onDataLoad: loaded => {
-        const features = Array.isArray(loaded) ? loaded : loaded.features;
-        onDataLoad?.({
-          count: features.length,
-          vertexCount: features.reduce(
-            (sum, feature) => sum + feature.geometry.coordinates[0].length - 1,
-            0
-          )
-        });
-      },
-      opacity: 0.8,
-      stroked: false,
-      filled: true,
-      extruded: true,
-      wireframe: true,
-      getElevation: f => Math.sqrt(f.properties.valuePerSqm) * 10,
-      getFillColor: f => COLOR_SCALE(f.properties.growth),
-      getLineColor: [255, 255, 255],
-      pickable: true
-    })
-  ];
-
   return (
-    <DeckGL
-      widgets={widgets}
-      device={device}
-      layers={layers}
-      effects={effects}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={16}
+      style={MAP_CONTAINER_STYLE}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL
+        map={map}
+        device={device}
+        // The effect's shadowColor is a field, not a prop, so the instance goes in the prop.
+        effects={effects}
+        getTooltip={getTooltip}
+      >
+        <LoadingWidget />
+        {/* only needed when using shadows - a plane for shadows to drop on */}
+        <PolygonLayer<Position[]>
+          id="ground"
+          data={landCover}
+          stroked={false}
+          getPolygon={f => f}
+          getFillColor={[0, 0, 0, 0]}
+        />
+        <GeoJsonLayer<BlockProperties>
+          id="geojson"
+          data={data}
+          loaders={[GeoParquetLoader]}
+          loadOptions={{parquet: {shape: 'geojson-table'}}}
+          onDataLoad={loaded => {
+            const features = Array.isArray(loaded) ? loaded : loaded.features;
+            onDataLoad?.({
+              count: features.length,
+              vertexCount: features.reduce(
+                (sum, feature) => sum + feature.geometry.coordinates[0].length - 1,
+                0
+              )
+            });
+          }}
+          opacity={0.8}
+          stroked={false}
+          filled={true}
+          extruded={true}
+          wireframe={true}
+          getElevation={f => Math.sqrt(f.properties.valuePerSqm) * 10}
+          getFillColor={f => COLOR_SCALE(f.properties.growth)}
+          getLineColor={[255, 255, 255]}
+          pickable={true}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 
