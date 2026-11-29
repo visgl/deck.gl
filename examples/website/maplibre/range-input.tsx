@@ -4,11 +4,14 @@
 
 /* global requestAnimationFrame, cancelAnimationFrame */
 import React, {useEffect, useState} from 'react';
-import {styled} from '@mui/material/styles';
+import {createTheme, styled, ThemeProvider} from '@mui/material/styles';
 import Slider from '@mui/material/Slider';
 import Button from '@mui/material/IconButton';
 import PlayIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
+
+/** Keeps the indigo primary color of Material UI v4. */
+const theme = createTheme({palette: {primary: {main: '#3f51b5'}}});
 
 const PositionContainer = styled('div')({
   position: 'absolute',
@@ -65,22 +68,24 @@ export default function RangeInput({
   });
 
   return (
-    <PositionContainer>
-      <Button
-        color="primary"
-        onClick={() => setIsPlaying(!isPlaying)}
-        title={isPlaying ? 'Stop' : 'Animate'}
-      >
-        {isPlaying ? <PauseIcon /> : <PlayIcon />}
-      </Button>
-      <SliderInput
-        min={min}
-        max={max}
-        value={value}
-        onChange={(event, newValue) => onChange(newValue as number)}
-        valueLabelDisplay="on"
-        valueLabelFormat={formatLabel}
-      />
-    </PositionContainer>
+    <ThemeProvider theme={theme}>
+      <PositionContainer>
+        <Button
+          color="primary"
+          onClick={() => setIsPlaying(!isPlaying)}
+          title={isPlaying ? 'Stop' : 'Animate'}
+        >
+          {isPlaying ? <PauseIcon /> : <PlayIcon />}
+        </Button>
+        <SliderInput
+          min={min}
+          max={max}
+          value={value}
+          onChange={(event, newValue) => onChange(newValue as number)}
+          valueLabelDisplay="on"
+          valueLabelFormat={formatLabel}
+        />
+      </PositionContainer>
+    </ThemeProvider>
   );
 }

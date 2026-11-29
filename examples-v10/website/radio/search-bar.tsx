@@ -5,6 +5,7 @@
 import React from 'react';
 import TextField from '@mui/material/TextField';
 import Autocomplete from '@mui/material/Autocomplete';
+import {createTheme, ThemeProvider} from '@mui/material/styles';
 import type {Station} from './app';
 
 const containerStyle: React.CSSProperties = {
@@ -15,6 +16,9 @@ const containerStyle: React.CSSProperties = {
   width: '20%',
   minWidth: 300
 };
+
+/** Keeps the indigo primary color of Material UI v4. */
+const theme = createTheme({palette: {primary: {main: '#3f51b5'}}});
 
 const inputStyle = {
   '& .MuiAutocomplete-inputRoot': {
@@ -53,18 +57,20 @@ function filterOptions(options: Station[], {inputValue}: {inputValue: string}) {
 function SearchBar(props: {data: Station[]; onChange: (selectedStation: Station) => void}) {
   return (
     props.data && (
-      <Autocomplete
-        id="combo-box-demo"
-        options={props.data}
-        filterOptions={filterOptions}
-        getOptionLabel={option => `(${option.callSign}) ${option.name}`}
-        noOptionsText=""
-        size="small"
-        style={containerStyle}
-        sx={inputStyle}
-        renderInput={params => <TextField {...params} label="Search..." variant="filled" />}
-        onChange={(source, selectedOption) => props.onChange(selectedOption)}
-      />
+      <ThemeProvider theme={theme}>
+        <Autocomplete
+          id="combo-box-demo"
+          options={props.data}
+          filterOptions={filterOptions}
+          getOptionLabel={option => `(${option.callSign}) ${option.name}`}
+          noOptionsText=""
+          size="small"
+          style={containerStyle}
+          sx={inputStyle}
+          renderInput={params => <TextField {...params} label="Search..." variant="filled" />}
+          onChange={(source, selectedOption) => props.onChange(selectedOption)}
+        />
+      </ThemeProvider>
     )
   );
 }
