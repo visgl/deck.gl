@@ -64,12 +64,8 @@ function hasPoleEdge(positions: NumericArray, size: number): boolean {
   return false;
 }
 
-/** Supply explicit pole metadata only for a ring with one full longitude turn. */
-function getClipRing(
-  positions: NumericArray,
-  size: number,
-  clip: GeographicClip
-): GeographicPolygonRing {
+/** Check whether the shortest longitude steps of a ring make one full turn. */
+function windsOnce(positions: NumericArray, size: number): boolean {
   let longitudeSum = 0;
   let previousLongitude = positions[positions.length - size];
   for (let i = 0; i < positions.length; i += size) {
@@ -78,7 +74,16 @@ function getClipRing(
     longitudeSum += delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta;
     previousLongitude = longitude;
   }
-  if (Math.abs(Math.round(longitudeSum / 360)) !== 1) return {positions};
+  return Math.abs(Math.round(longitudeSum / 360)) === 1;
+}
+
+/** Supply explicit pole metadata only for a ring with one full longitude turn. */
+function getClipRing(
+  positions: NumericArray,
+  size: number,
+  clip: GeographicClip
+): GeographicPolygonRing {
+  if (!windsOnce(positions, size)) return {positions};
   if (!clip.enclosedPole) {
     throw new Error('_geographicClip requires enclosedPole for a ring that encloses a pole');
   }
@@ -108,7 +113,12 @@ export function clipPolygon(
     ringPositions.push(positions.slice(start, end));
     start = end;
   }
-  const hasPoleClosure = ringPositions.some(ring => hasPoleEdge(ring, size));
+  // Only a ring that winds once in shortest steps and has its pole edge (as in Natural Earth) is
+  // flat in its supplied longitudes. A short pole edge of a ring that does not wind, such as a
+  // sector that reaches the pole, keeps the shortest longitude interval.
+  const hasPoleClosure = ringPositions.some(
+    ring => hasPoleEdge(ring, size) && windsOnce(ring, size)
+  );
   const rings = ringPositions.map(ring =>
     hasPoleClosure ? {positions: ring} : getClipRing(ring, size, clip)
   );

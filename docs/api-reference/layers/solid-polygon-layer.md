@@ -270,7 +270,7 @@ Clips CPU-preprojected WGS84 polygons in [`_CustomProjectionView`](../core/custo
 * `latitudeRange` is the inclusive `[south, north]` band in degrees. Defaults to `[-90, 90]`.
 * `enclosedPole` must be `'north'` or `'south'` for a ring that winds once around a pole without pole vertices, and the ring must have monotone longitude winding.
 
-Some data, for example Natural Earth, closes a polar ring with an edge along the pole (two vertices at ±90° latitude). Such a polygon is clipped as a flat polygon in its supplied longitudes. It needs no `enclosedPole`.
+Some data, for example Natural Earth, closes a ring that winds once around a pole with an edge along the pole (two vertices at ±90° latitude). Such a polygon is clipped as a flat polygon in its supplied longitudes. It needs no `enclosedPole`.
 
 Generated clipping edges close the fill and are hidden from extruded sides and wireframes.
 

@@ -466,3 +466,15 @@ test('submits no draw calls for a fully clipped extruded polygon', async () => {
     manager.finalize();
   }
 });
+
+test('keeps a polar sector across the antimeridian on the short interval', () => {
+  // A Ross Sea sector from 170°E to 150°W that reaches the South Pole. Its pole edge is short,
+  // and its ring does not wind around the pole, so it keeps the shortest longitude interval.
+  const source = [170, -75, 170, -90, -150, -90, -150, -75, 170, -75];
+  const polygons = clipPolygon(source, null, 2, {clip: {}});
+  const area = polygons.reduce(
+    (sum, {positions}) => sum + Math.abs(getPolygonSignedArea(positions)),
+    0
+  );
+  expect(area).toBeCloseTo(40 * 15, 8);
+});
