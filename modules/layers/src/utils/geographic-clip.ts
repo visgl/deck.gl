@@ -16,7 +16,7 @@ export type GeographicClip = {
   seamLongitude?: number;
   /** Inclusive latitude band in degrees. @default [-90, 90] */
   latitudeRange?: [number, number];
-  /** Pole enclosed by a once-winding polygon ring. */
+  /** Pole enclosed by a once-winding ring with monotone longitude and no pole vertices. */
   enclosedPole?: 'north' | 'south';
 };
 
@@ -24,11 +24,15 @@ export type GeographicClip = {
 export type CutPolygon = FlatComplexPolygonGeometry & {edgeTypes: number[]};
 
 /** Shared options for linearly interpolated source positions. */
-function getClipOptions(clip: GeographicClip, size: number): GeographicClipOptions {
+function getClipOptions(
+  clip: GeographicClip,
+  size: number,
+  linearLongitude: GeographicClipOptions['linearLongitude'] = 'shortest'
+): GeographicClipOptions {
   return {
     size,
     edgeModel: 'linear',
-    linearLongitude: 'shortest',
+    linearLongitude,
     seamLongitude: clip.seamLongitude,
     latitudeRange: clip.latitudeRange ?? [-90, 90]
   };
@@ -41,6 +45,23 @@ export function isClosedRing(positions: NumericArray, size: number): boolean {
     if (positions[i] !== positions[last + i]) return false;
   }
   return true;
+}
+
+/** A pole edge already closes the ring in the supplied longitude chart. */
+function hasPoleEdge(positions: NumericArray, size: number): boolean {
+  let previous = positions.length - size;
+  for (let i = 0; i < positions.length; i += size) {
+    const latitude = positions[i + 1];
+    if (
+      Math.abs(latitude) === 90 &&
+      latitude === positions[previous + 1] &&
+      positions[i] !== positions[previous]
+    ) {
+      return true;
+    }
+    previous = i;
+  }
+  return false;
 }
 
 /** Supply explicit pole metadata only for a ring with one full longitude turn. */
@@ -81,14 +102,19 @@ export function clipPolygon(
   {clip, resolution}: {clip: GeographicClip; resolution?: number}
 ): CutPolygon[] {
   if (!positions.length) return [];
-  const rings: GeographicPolygonRing[] = [];
+  const ringPositions: NumericArray[] = [];
   let start = 0;
   for (const end of [...(holeIndices || []), positions.length]) {
-    rings.push(getClipRing(positions.slice(start, end), size, clip));
+    ringPositions.push(positions.slice(start, end));
     start = end;
   }
+  const hasPoleClosure = ringPositions.some(ring => hasPoleEdge(ring, size));
+  const rings = ringPositions.map(ring =>
+    hasPoleClosure ? {positions: ring} : getClipRing(ring, size, clip)
+  );
+  const options = getClipOptions(clip, size, hasPoleClosure ? 'supplied' : 'shortest');
 
-  return clipGeographicPolygon(rings, getClipOptions(clip, size)).map(component => {
+  return clipGeographicPolygon(rings, options).map(component => {
     const packedPositions: number[] = [];
     const packedHoles: number[] = [];
     const edgeTypes: number[] = [];

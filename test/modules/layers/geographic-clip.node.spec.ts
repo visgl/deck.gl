@@ -9,8 +9,10 @@ import {device} from '@deck.gl/test-utils/vitest';
 import {getPolygonSignedArea} from '@math.gl/geometry/polygon';
 import PolygonTesselator from '@deck.gl/layers/solid-polygon-layer/polygon-tesselator';
 import PathTesselator from '@deck.gl/layers/path-layer/path-tesselator';
+import {clipPolygon, type GeographicClip} from '@deck.gl/layers/utils/geographic-clip';
 import type {PolygonGeometry} from '@deck.gl/layers/solid-polygon-layer/polygon';
 import type {PathGeometry} from '@deck.gl/layers/path-layer/path';
+import antarcticaRing from 'deck.gl-test/data/geographic-clip/ne-110m-antarctica.json';
 
 /** Tesselators whose pooled buffers are released after each case. */
 const tesselators: (PolygonTesselator | PathTesselator)[] = [];
@@ -161,6 +163,26 @@ test('densifies a south polar cap while keeping its pole edge intact and hidden'
   expect(edges.length).toBeGreaterThanOrEqual(36);
   expect(edges.every(([a, b]) => a[1] === -60 && b[1] === -60)).toBe(true);
 });
+
+test.each([{}, {enclosedPole: 'south'}, {seamLongitude: 150}] satisfies GeographicClip[])(
+  'clips the Natural Earth Antarctic mainland with %j',
+  clip => {
+    const source = antarcticaRing.flat();
+    const polygons = clipPolygon(source, null, 2, {clip, resolution: 10});
+    expect(polygons).toHaveLength(1);
+    const [{positions, holeIndices}] = polygons;
+    expect(holeIndices).toHaveLength(0);
+
+    const seamLongitude = clip.seamLongitude ?? 180;
+    const longitudes = positions.filter((_, index) => index % 2 === 0);
+    const latitudes = positions.filter((_, index) => index % 2 === 1);
+    expect(
+      longitudes.every(longitude => longitude >= seamLongitude - 360 && longitude <= seamLongitude)
+    ).toBe(true);
+    expect(Math.min(...latitudes)).toBe(-90);
+    expect(getPolygonSignedArea(positions)).toBeCloseTo(getPolygonSignedArea(source), 8);
+  }
+);
 
 test('keeps the southern latitude band and handles entirely clipped rows', () => {
   const north: PolygonGeometry = [
