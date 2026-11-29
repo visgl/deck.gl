@@ -5,7 +5,7 @@
 import {AmbientLight, OrthographicView as DeckOrthographicView} from '@deck.gl/core';
 import {DataFilterExtension, type DataFilterExtensionProps} from '@deck.gl/extensions';
 import {ScatterplotLayer as DeckScatterplotLayer} from '@deck.gl/layers';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {describe, expect, it} from 'vitest';
 
 import '@deck.gl/react/types/jsx';
@@ -17,13 +17,7 @@ import {_SplitterWidget as SplitterWidget, ZoomWidget} from '@deck.gl/react/wrap
 
 type Point = {position: [number, number]; size: number};
 const points: Point[] = [{position: [0, 0], size: 1}];
-type TintProps = {amount?: number};
-const tint: ShaderPass<TintProps, TintProps> = {
-  name: 'tint',
-  fs: '',
-  uniformTypes: {amount: 'f32'},
-  passes: [{filter: true}]
-};
+const tint = {name: 'tint', passes: []} satisfies EffectDefinition;
 
 describe('built-in wrapper types', () => {
   it('infers the data type from `data`, or takes it as a type argument', () => {
@@ -90,7 +84,7 @@ describe('built-in wrapper types', () => {
       />
     );
     const lighting = <LightingEffect ambient={new AmbientLight({intensity: 1})} />;
-    const postProcess = <PostProcessEffect module={tint} amount={0.5} />;
+    const postProcess = <PostProcessEffect definition={tint} uniforms={{tint: {amount: 0.5}}} />;
 
     // @ts-expect-error MapView has no `zoom` prop.
     const _wrongView = <MapView id="main" zoom={3} />;
@@ -98,10 +92,10 @@ describe('built-in wrapper types', () => {
     const _wrongPlacement = <ZoomWidget placement="middle" />;
     // @ts-expect-error Lights are light instances.
     const _wrongLight = <LightingEffect ambient="bright" />;
-    // @ts-expect-error The pass's props are checked against the module.
-    const _wrongPassProp = <PostProcessEffect module={tint} amount="half" />;
-    // @ts-expect-error `module` is required.
-    const _missingModule = <PostProcessEffect amount={0.5} />;
+    // @ts-expect-error Uniforms are grouped by shader module.
+    const _wrongPassProp = <PostProcessEffect definition={tint} uniforms={{amount: 0.5}} />;
+    // @ts-expect-error `definition` is required.
+    const _missingModule = <PostProcessEffect uniforms={{tint: {amount: 0.5}}} />;
 
     expect([tree, zoom, splitter, lighting, postProcess]).toBeDefined();
   });
