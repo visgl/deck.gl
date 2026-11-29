@@ -19,7 +19,7 @@ See [profile page on sketchfab](https://sketchfab.com/3d-models/boeing747-1a7563
 licensed under [Creative Commons](https://creativecommons.org/licenses/by/4.0/).
 
 The example tries to load live flight data from [Opensky Network](https://opensky-network.org)
-and refreshes it every 60 seconds after a successful request. A browser network or CORS failure stops live polling. While live data is unavailable, it cycles through three bundled-data frames every five
+and polls every 60 seconds. While live data is unavailable, it retries in the background and cycles through three bundled-data frames every five
 seconds: the original snapshot and simulated positions extrapolated by 60 and 120 seconds
 from speed and heading. The panel distinguishes live positions from simulated replay.
 
