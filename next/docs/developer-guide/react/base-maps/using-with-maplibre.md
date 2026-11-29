@@ -59,7 +59,7 @@ MapLibre loads a same-origin worker URL directly, so a Content Security Policy n
 
 ## Examples[​](#examples "Direct link to Examples")
 
-Keep the map in React state and pass it in `map`. `DeckGL` adds its overlay to the map, adds the new one when it recreates the overlay because `interleaved` changed, and removes it on unmount. It does not wait for the map to load: `MapLibreOverlay` waits for the style before it adds layers.
+Keep the map in React state and pass it in [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map). [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` adds and removes the overlay.
 
 ### React Map GL[​](#react-map-gl "Direct link to React Map GL")
 
@@ -187,7 +187,7 @@ export function ManualMapLibreMap() {
 
 ### React Map GL `useControl`[​](#react-map-gl-usecontrol "Direct link to react-map-gl-usecontrol")
 
-deck.gl's own guides attach the overlay with React Map GL's `useControl` hook. That does not work with these roots. `useControl` creates its control once, when it mounts, and keeps it. The root creates its own overlay, and creates a new one when `interleaved` changes, so `useControl` would hold the wrong instance. Pass the map in `map` instead.
+deck.gl's own guides attach the overlay with React Map GL's `useControl` hook, which doesn't work with `DeckGL`. Pass the map in `map` instead. [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) explains why.
 
 ### Choosing a map tile service[​](#choosing-a-map-tile-service "Direct link to Choosing a map tile service")
 

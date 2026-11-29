@@ -36,7 +36,7 @@ yarn add @deck.gl/google-maps @vis.gl/react-google-maps
 
 ## Examples[​](#examples "Direct link to Examples")
 
-Keep the map in React state, or read it from a hook that re-renders when it is ready, and pass it in `map`. `DeckGL` attaches its overlay with `overlay.setMap(map)`, attaches the new one when it recreates the overlay because `interleaved` changed, and detaches it with `setMap(null)` on unmount.
+Keep the map in React state, or read it from a hook that re-renders when it is ready, and pass it in [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map). [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` attaches and detaches the overlay.
 
 ### React Google Maps[​](#react-google-maps "Direct link to React Google Maps")
 

@@ -110,4 +110,4 @@ To re-render when the instance is created or torn down, store it in state with `
 * **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.
 * **A custom `Deck` class.** For a custom overlay, use [`createDeckGL`](https://deck.gl/next/docs/api-reference/react/deckgl.md#custom-compatible-overlays).
 
-Nesting a layer inside a view does not assign it to that view, as in `@deck.gl/react/legacy`. Use deck.gl's `layerFilter` for per-view layers.
+Nesting a layer inside a view does not assign it to that view, as in `@deck.gl/react/legacy`. See [Tree shape and deck.gl output](https://deck.gl/next/docs/api-reference/react/native-elements.md#tree-shape-and-deckgl-output).
