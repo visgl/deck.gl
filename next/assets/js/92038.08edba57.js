@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkproject_website=self.webpackChunkproject_website||[]).push([["92038"],{10821(e,r,s){s.d(r,{queryArrowSQL:()=>t.A});var t=s(36755)}}]);
