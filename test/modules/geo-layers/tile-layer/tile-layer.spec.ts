@@ -41,6 +41,22 @@ test('TileLayer loads and displays the root tile on an underzoomed globe', async
             expect(subLayers).toHaveLength(1);
           }
         }
+      },
+      {
+        viewport: new GlobeViewport({
+          width: 800,
+          height: 600,
+          longitude: 167.79,
+          latitude: 76.15,
+          zoom: -1.2,
+          pitch: 30
+        }),
+        onBeforeUpdate: ({layer}) => layer.state.tileset!.setOptions({minZoom: 2}),
+        onAfterUpdate: ({layer, subLayers}) => {
+          expect(layer.props.minZoom).toBe(0);
+          expect(layer.state.tileset!.minZoom).toBe(2);
+          expect(subLayers).toHaveLength(0);
+        }
       }
     ]
   });
