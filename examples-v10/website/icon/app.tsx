@@ -10,14 +10,14 @@ import {LoadingWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 import {MapView} from '@deck.gl/core';
 import {IconLayer} from '@deck.gl/layers';
-import {tableFromArrays} from 'apache-arrow';
+import type {Table} from 'apache-arrow';
 import {ParquetLoader} from '@loaders.gl/tables/parquet';
-import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
+import {JSONTableLoader} from '@loaders.gl/tables/json';
 import {isArrowTable} from '@math.gl/core/arrow';
 
 import IconClusterLayer from './icon-cluster-layer';
 import type {IconClusterLayerPickingInfo} from './icon-cluster-layer';
-import type {LayerData, PickingInfo, MapViewState} from '@deck.gl/core';
+import type {PickingInfo, MapViewState} from '@deck.gl/core';
 import type {IconLayerProps} from '@deck.gl/layers';
 import {Device} from '@luma.gl/core';
 
@@ -92,7 +92,7 @@ export default function App({
 }: {
   device?: Device;
   showCluster?: boolean;
-  data?: string | Meteorite[];
+  data?: string | Table;
   /** Called after data loads with the total row count, before visibility or filtering. */
   onDataLoad?: (count: number) => void;
   iconMapping?: string;
@@ -105,25 +105,26 @@ export default function App({
   const hideTooltip = useCallback(() => {
     setHoverInfo(null);
   }, []);
-  const expandTooltip = useCallback((info: PickingInfo) => {
-    if (info.picked && showCluster) {
-      setHoverInfo(info);
-    } else {
-      setHoverInfo(null);
-    }
-  }, []);
+  const expandTooltip = useCallback(
+    (info: PickingInfo) => {
+      if (info.picked && showCluster) {
+        setHoverInfo(info);
+      } else {
+        setHoverInfo(null);
+      }
+    },
+    [showCluster]
+  );
 
   const layerProps: IconLayerProps<Meteorite> = {
     id: 'icon',
     // Sample row: {coordinates: [-5.86666, 30.23322], name: "Northwest Africa 724", class: "LL3", mass: 1200, year: 0}
     data,
-    loaders: [ParquetLoader],
-    loadOptions: {parquet: {workerUrl: parquetWorkerUrl}},
+    loaders: [ParquetLoader, JSONTableLoader],
+    loadOptions: {core: {worker: false}},
     onDataLoad: table => {
       if (isArrowTable(table)) {
         onDataLoad?.(table.numRows);
-      } else if (Array.isArray(table)) {
-        onDataLoad?.(table.length);
       }
     },
     pickable: true,
@@ -141,19 +142,7 @@ export default function App({
     : new IconLayer({
         ...layerProps,
         id: 'icon',
-        dataTransform: <LayerDataT = LayerData<unknown>>(source: unknown): LayerDataT => {
-          if (!Array.isArray(source)) {
-            return source as LayerDataT;
-          }
-          return tableFromArrays({
-            coordinates: source.map(meteorite => meteorite.coordinates),
-            name: source.map(meteorite => meteorite.name),
-            class: source.map(meteorite => meteorite.class),
-            mass: source.map(meteorite => meteorite.mass),
-            year: source.map(meteorite => meteorite.year)
-          }) as LayerDataT;
-        },
-        getPosition: {sql: 'ARRAY[coordinates[1], coordinates[2]]'},
+        getPosition: {sql: 'coordinates::ARRAY[2]'},
         getIcon: () => 'marker',
         sizeUnits: 'meters',
         sizeScale: 2000,

@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {type Deck, type Effect, MapView, PostProcessEffect} from '@deck.gl/core';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {ZoomWidget} from '@deck.gl/widgets';
 import {act, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -142,22 +142,29 @@ webglTest(
 
 /** A post-processing pass that leaves colors unchanged, so two instances can run together. */
 const identity = {
-  fs: /* glsl */ `\
+  name: 'identity',
+  passes: [
+    {
+      kind: 'filter',
+      module: {
+        name: 'identity',
+        fs: /* glsl */ `\
 vec4 identity_filterColor_ext(vec4 color, vec2 texSize, vec2 texCoord) {
   return color;
 }
-`,
-  name: 'identity',
-  passes: [{filter: true}]
-} as unknown as ShaderPass;
+`
+      }
+    }
+  ]
+} satisfies EffectDefinition;
 
 webglTest('two effect components of one kind get distinct ids, so deck.gl keeps both', async () => {
   const root = mountDeck();
 
   try {
     await root.render({latitude: 0, longitude: 0, zoom: 1}, [
-      <PostProcessEffectComponent key="first" module={identity} />,
-      <PostProcessEffectComponent key="second" module={identity} />
+      <PostProcessEffectComponent key="first" definition={identity} />,
+      <PostProcessEffectComponent key="second" definition={identity} />
     ]);
     await waitFor(() => getEffects(root.deck).length === 2);
     expect(getEffects(root.deck).map(({id}) => id)).toEqual([
