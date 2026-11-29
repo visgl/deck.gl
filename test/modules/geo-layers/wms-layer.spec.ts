@@ -235,15 +235,94 @@ test.each([
 );
 
 /** Create a viewport in UTM zone 32N for the capabilities tests. */
-async function createUtmViewport() {
+async function createUtmViewport(width = 800, height = 600) {
   const view = new CustomProjectionView({crs: 'EPSG:32632', resolution: 16});
   await view.initialize();
   return view.makeViewport({
-    width: 800,
-    height: 600,
+    width,
+    height,
     viewState: {center: [9, 45, 0], zoom: 8}
   })!;
 }
+
+/** WMS 1.3.0 capabilities with repeated, singleton and inherited CRS entries. */
+const WMS_CAPABILITIES_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+  <Service><Name>WMS</Name><Title>CRS test service</Title></Service>
+  <Capability>
+    <Layer>
+      <Title>Test layers</Title>
+      <Layer>
+        <Name>multiple-crs</Name><Title>Multiple CRSs</Title>
+        <CRS>EPSG:32632</CRS><CRS>EPSG:4326</CRS>
+      </Layer>
+      <Layer>
+        <Name>single-crs</Name><Title>Single CRS</Title>
+        <CRS>EPSG:32632</CRS>
+      </Layer>
+      <Layer>
+        <Title>Parent layer</Title>
+        <CRS>EPSG:32632</CRS><CRS>EPSG:4326</CRS>
+        <Layer><Name>inherited-crs</Name><Title>Inherited CRS</Title></Layer>
+      </Layer>
+    </Layer>
+  </Capability>
+</WMS_Capabilities>`;
+
+test.each([
+  {name: 'multiple-crs', expectedCrs: 'EPSG:32632'},
+  {
+    name: 'single-crs',
+    // The parser drops a singleton CRS in 5.0.1. Change to EPSG:32632 after visgl/loaders.gl#4677 ships.
+    expectedCrs: 'EPSG:4326',
+    message: 'When loaders.gl includes visgl/loaders.gl#4677, expect EPSG:32632 for a single CRS'
+  },
+  {name: 'inherited-crs', expectedCrs: 'EPSG:32632'}
+])('WMSLayer selects the GetMap CRS from capabilities XML for $name', async testCase => {
+  const {name, expectedCrs, message} = testCase;
+  const viewport = await createUtmViewport(1, 1);
+  const requests: URLSearchParams[] = [];
+  const onMetadataLoad = vi.fn();
+  const layer = new WMSLayer({
+    data: 'https://example.com/maps',
+    serviceType: 'wms',
+    srs: 'auto',
+    layers: [name],
+    onMetadataLoad,
+    loadOptions: {
+      core: {
+        async fetch(url: string) {
+          const query = new URL(url).searchParams;
+          if (query.get('REQUEST') === 'GetCapabilities') {
+            return new Response(WMS_CAPABILITIES_XML, {headers: {'Content-Type': 'text/xml'}});
+          }
+          requests.push(query);
+          // A transparent 1×1 PNG matching the requested viewport dimensions.
+          const png =
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4AWMAAQAABQABNtCI3QAAAABJRU5ErkJggg==';
+          return new Response(
+            Uint8Array.from(atob(png), byte => byte.charCodeAt(0)),
+            {
+              headers: {'Content-Type': 'image/png'}
+            }
+          );
+        }
+      }
+    }
+  });
+  const {finalize} = testInitializeLayer({layer, viewport, finalize: false});
+  clearTimeout(layer.state._timeoutId);
+  try {
+    await vi.waitFor(() => expect(onMetadataLoad).toHaveBeenCalledOnce());
+    await layer.loadImage(viewport, 'test');
+    expect(requests).toHaveLength(1);
+    expect(requests[0].get('REQUEST')).toBe('GetMap');
+    expect(requests[0].get('CRS'), message).toBe(expectedCrs);
+    expect(layer.state.image).toBeDefined();
+  } finally {
+    finalize();
+  }
+});
 
 test.each([
   {
