@@ -801,6 +801,57 @@ webglTest('MapboxOverlay#interleaved', async () => {
   await renderPromise;
 });
 
+/** Records the viewports and rendered layers of each widget redraw */
+class RedrawLogWidget extends Widget {
+  className = 'deck-redraw-log-widget';
+  placement = 'top-left' as const;
+  redraws: {viewportIds: string[]; layerIds: string[]}[] = [];
+
+  onRenderHTML(): void {}
+
+  onRedraw({viewports, renderedLayers}: Parameters<Widget['onRedraw']>[0]): void {
+    this.redraws.push({
+      viewportIds: viewports.map(viewport => viewport.id),
+      layerIds: viewports
+        .flatMap(viewport => [...(renderedLayers?.get(viewport) ?? [])].map(layer => layer.id))
+        .sort()
+    });
+  }
+}
+
+webglTest('MapboxOverlay#interleaved redraws widgets once per frame', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14,
+    style: {layers: [{id: 'water'}]}
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    layers: [
+      new ScatterplotLayer({id: 'below-water', beforeId: 'water', data, getPosition: d => d}),
+      new ScatterplotLayer({id: 'top', data, getPosition: d => d})
+    ],
+    widgets: [widget]
+  });
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+    widget.redraws.length = 0;
+
+    // One map frame draws each layer group in its own screen pass
+    map._render();
+    expect(widget.redraws, 'one widget redraw with both layer groups').toEqual([
+      {viewportIds: ['mapbox'], layerIds: ['below-water', 'top']}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
 test('MapboxOverlay#interleaved drops useDevicePixels', () => {
   // The base map owns the drawing buffer size in interleaved mode, so useDevicePixels cannot apply
   const interleaved = new MapboxOverlay({interleaved: true, useDevicePixels: 1.5});
