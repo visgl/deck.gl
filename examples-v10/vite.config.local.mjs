@@ -1,5 +1,5 @@
 /* eslint-disable import/namespace */
-import {defineConfig} from 'vite';
+import {defineConfig, normalizePath} from 'vite';
 import {getOcularConfig} from '@vis.gl/dev-tools';
 import {readFileSync} from 'fs';
 import {join} from 'path';
@@ -7,7 +7,7 @@ import {join} from 'path';
 const rootDir = join(__dirname, '..');
 
 /** The repo root's dependencies, which the deck.gl sources resolve against. */
-const rootNodeModules = join(rootDir, 'node_modules');
+const rootNodeModules = normalizePath(join(rootDir, 'node_modules'));
 
 /**
  * Resolves the example's imports of a package scope, such as `@math.gl/core` or
@@ -22,7 +22,7 @@ function aliasScopedPackages(scope) {
     find: new RegExp(`^${scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^?]+$`),
     replacement: '$&',
     customResolver(source, importer) {
-      const fromRoot = !importer || !importer.startsWith(`${rootNodeModules}/`);
+      const fromRoot = !importer || !normalizePath(importer).startsWith(`${rootNodeModules}/`);
       return this.resolve(source, fromRoot ? rootImporter : importer, {skipSelf: true});
     }
   };
