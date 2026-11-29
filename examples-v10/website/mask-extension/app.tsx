@@ -37,7 +37,9 @@ const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -40,
   latitude: 40,
-  zoom: 2
+  zoom: 2,
+  pitch: 0,
+  bearing: 0
 };
 
 type Flight = {

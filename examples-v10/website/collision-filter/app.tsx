@@ -24,7 +24,9 @@ const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 24,
-  zoom: 5
+  zoom: 5,
+  pitch: 0,
+  bearing: 0
 };
 
 type RoadProperties = {

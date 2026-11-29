@@ -27,7 +27,8 @@ const INITIAL_VIEW_STATE = {
   latitude: 37.78,
   longitude: -122.4,
   zoom: 15.5,
-  pitch: 30
+  pitch: 30,
+  bearing: 0
 };
 
 /**
