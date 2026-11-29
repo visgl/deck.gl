@@ -10,6 +10,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {DeckGL} from '@deck.gl/react/legacy';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 import {isArrowTable} from '@math.gl/core/arrow';
+import {queryArrowSQL} from '@math.gl/sql/query';
 import type {FixedSizeList, Float64, Table, Vector} from 'apache-arrow';
 
 import type {Color, Layer, MapViewState, PickingInfo} from '@deck.gl/core';
@@ -120,25 +121,20 @@ function getBandOpacityStops(
 
 /** Loads the Paris tree inventory from CSV. */
 const LOADERS = [CSVLoader];
-/** Leaves numeric conversion to the table query. */
 
 /** Collects queried tree positions and statistics for the grid and tooltip. */
 function summarizeTrees(data: Table): Trees {
-  const latitude = data.getChild('latitude')!;
-  let minLatitude = Infinity;
-  let maxLatitude = -Infinity;
-  for (let index = 0; index < data.numRows; index++) {
-    const value = latitude.get(index);
-    minLatitude = Math.min(minLatitude, value);
-    maxLatitude = Math.max(maxLatitude, value);
-  }
+  const extent = queryArrowSQL(
+    'SELECT (MIN(latitude) + MAX(latitude)) / 2 AS center_latitude FROM trees',
+    new Map([['trees', data]])
+  );
 
   return {
     data,
     positions: data.getChild('position')! as Vector<FixedSizeList<Float64>>,
     species: data.getChild('LIBELLEFRANCAIS')!,
     circumferences: data.getChild('circumference')!,
-    latitude: (minLatitude + maxLatitude) / 2
+    latitude: extent.getChild('center_latitude')?.get(0) ?? INITIAL_VIEW_STATE.latitude
   };
 }
 
