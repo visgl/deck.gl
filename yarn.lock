@@ -1540,12 +1540,12 @@
     probe.gl "^5.0.0"
     zod "^4.1.12"
 
-"@luma.gl/anari@10.0.0-rc.2":
-  version "10.0.0-rc.2"
-  resolved "https://registry.npmjs.org/@luma.gl/anari/-/anari-10.0.0-rc.2.tgz#28c5f9003d5faa065b0ceae3e487a09357d79e48"
-  integrity sha512-lUq3bbYYzf9GbAOawFA0IejHK+NgECthpLe8fCZ78GCM0jYmssdIv30UpDkdS6KQ3mkhMobBCbz/TUUguZHRwg==
+"@luma.gl/anari@^10.0.0":
+  version "10.0.0"
+  resolved "https://registry.npmjs.org/@luma.gl/anari/-/anari-10.0.0.tgz#98f3312eb35fdf02c92244dcbc19c8484d05118c"
+  integrity sha512-kaOsuDU//ZTEcd/h1f/voE9Um95kkTCovXBLN1KYNAaZEWF6qYLDSHiytul32y43vP3c3YieWH/+rwPWOtfthg==
   dependencies:
-    "@luma.gl/graph" "10.0.0-rc.2"
+    "@luma.gl/graph" "10.0.0"
     "@math.gl/core" "^5.0.5"
     "@math.gl/geometry" "^5.0.5"
     zod "^4.4.3"
@@ -1555,32 +1555,32 @@
   resolved "https://registry.yarnpkg.com/@luma.gl/constants/-/constants-9.0.27.tgz#65d65fa1ea407fd5f74bfa92dfba43261be33763"
   integrity sha512-NBkMim3u0xt4UDe4e69L6E/pq5XNxfX60GrggJDzfilVRfIbx5XwKhBXTyNjjtNEk4oc6uYLHWd/05jGRHcfLg==
 
-"@luma.gl/core@10.0.0-rc.2":
-  version "10.0.0-rc.2"
-  resolved "https://registry.npmjs.org/@luma.gl/core/-/core-10.0.0-rc.2.tgz#342fcbc08048d75f81a7b82677a0ab3f1bcae0e0"
-  integrity sha512-9kFqZ78l5iiMofgbeftTn8dTna/uFFkYWVIQxegs6vqUWf6pBRIyPeGb/0LX8Fvz4LKhmgDYlS0h639MTb+/jA==
+"@luma.gl/core@^10.0.0":
+  version "10.0.0"
+  resolved "https://registry.npmjs.org/@luma.gl/core/-/core-10.0.0.tgz#d29f6b3d2ad223155e216c3c6272b1798a8a7a25"
+  integrity sha512-t3Sks+E2GO6Asc4iUQvY1vuCJeaXPNw5O37GWkT6LTWPpOyXEl502uGn2iqxDo5WEQh8kR0LIGCwPPEO7jNG4g==
   dependencies:
-    "@luma.gl/shaders" "10.0.0-rc.2"
+    "@luma.gl/shaders" "10.0.0"
     "@math.gl/core" "^5.0.5"
     "@types/offscreencanvas" "^2019.7.3"
     "@webgpu/types" "^0.1.69"
     probe.gl "^5.0.0"
 
-"@luma.gl/engine@10.0.0-rc.2":
-  version "10.0.0-rc.2"
-  resolved "https://registry.npmjs.org/@luma.gl/engine/-/engine-10.0.0-rc.2.tgz#e168172c636142a40164f33e62e28dd24dee56ce"
-  integrity sha512-ewa7WrHPK48+nLgjUet5HW8GAbJ3jDktvCQGQsvZNJQWbqKi++MMWX4+s2+MbQ4W4+jMSRXn6FnUND9HmbLR+g==
+"@luma.gl/engine@^10.0.0":
+  version "10.0.0"
+  resolved "https://registry.npmjs.org/@luma.gl/engine/-/engine-10.0.0.tgz#2f178c62c40e8b857dd13313d360a69c36471e22"
+  integrity sha512-IaMYfWgb7uJ6MBJDJBm7T17xJVz6qg7fFnf588ySvtXKQZVmTAqcFhSq0fKcDUih4zeUs0q3nbYvuKJZ0UjCSw==
   dependencies:
-    "@luma.gl/graph" "10.0.0-rc.2"
+    "@luma.gl/graph" "10.0.0"
     "@mapbox/tiny-sdf" "^2.0.7"
     "@math.gl/core" "^5.0.5"
     "@math.gl/geometry" "^5.0.5"
     probe.gl "^5.0.0"
 
-"@luma.gl/graph@10.0.0-rc.2":
-  version "10.0.0-rc.2"
-  resolved "https://registry.npmjs.org/@luma.gl/graph/-/graph-10.0.0-rc.2.tgz#d176f5fa16d277a06e1dc1a49d9789d7ddc4b041"
-  integrity sha512-k8yQAQfKppsvov+Pyml0pMSQLJpEEEzMjl7VUrA0YO7WJ5qnoSqHDmpl0lK6CFt8j/azsBgIvDYUVjuBUgFDEQ==
+"@luma.gl/graph@10.0.0", "@luma.gl/graph@^10.0.0":
+  version "10.0.0"
+  resolved "https://registry.npmjs.org/@luma.gl/graph/-/graph-10.0.0.tgz#34a05307f1193b26edb8e7eacdc46a3d24670baf"
+  integrity sha512-rk0eYUOp/cZndjdKiovIyER6Rw7L8Q9AAi27GogFVsh+cx5zAPXAMz+MwmNMqrLyFVmZLE8MeYw9WMgUm+eRfA==
   dependencies:
     "@math.gl/core" "^5.0.5"
     "@math.gl/geometry" "^5.0.5"
@@ -1588,10 +1588,10 @@
     "@math.gl/sql" "^5.0.5"
     probe.gl "^5.0.0"
 
-"@luma.gl/shaders@10.0.0-rc.2":
-  version "10.0.0-rc.2"
-  resolved "https://registry.npmjs.org/@luma.gl/shaders/-/shaders-10.0.0-rc.2.tgz#23e88d049f9396f4068d3cad47f0de41b1d0fa87"
-  integrity sha512-lTH3O0bHTtOLGc4X7r9HEasouh/VH73evbfBqLX0G15oLfvRlkcJ0XR6+NPzAWgdVxqrLl2DrEF87nNhwnPk0A==
+"@luma.gl/shaders@10.0.0", "@luma.gl/shaders@^10.0.0":
+  version "10.0.0"
+  resolved "https://registry.npmjs.org/@luma.gl/shaders/-/shaders-10.0.0.tgz#e5b6b40330d70ef6557101f15d8892c99b60d903"
+  integrity sha512-w+fMvZ0HrQHgBOcSpPlU371m8IJAwh570objKmsLAwhVLIVr5GxC2KzoOaPFPxCsDMJV/BelDO+VzTumiB9DAA==
   dependencies:
     "@math.gl/core" "^5.0.5"
 
