@@ -21,6 +21,7 @@
     "react-map-gl": "^8.0.0",
     "@loaders.gl/core": "^5.0.3",
     "@math.gl/core": "^5.0.5",
+    "@math.gl/sql": "^5.0.5",
     "apache-arrow": "^21.2.0"
   },
   "devDependencies": {
