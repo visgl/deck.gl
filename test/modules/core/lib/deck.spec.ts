@@ -1259,7 +1259,7 @@ test('Deck#async pointerdown delays click callback until picking resolves', asyn
   deck.finalize();
 });
 
-test('Deck disambiguates mobile touch gestures', async () => {
+async function createTouchDeck(): Promise<Deck> {
   const testDeck = new Deck({
     id: 'mobile-gesture-arbitration-test',
     device,
@@ -1275,14 +1275,26 @@ test('Deck disambiguates mobile touch gestures', async () => {
     layers: []
   });
   await waitForRender(testDeck);
+  return testDeck;
+}
 
-  const eventManager = testDeck.getEventManager()!;
-  const root = eventManager.getElement()!;
-  const gestureEvents: string[] = [];
-  for (const type of ['dblclickdragstart', 'dblclickdragmove', 'dblclickdragend', 'panstart']) {
-    eventManager.on(type, () => gestureEvents.push(type));
+function recordGestures(testDeck: Deck, types: string[]): string[] {
+  const events: string[] = [];
+  for (const type of types) {
+    testDeck.getEventManager()!.on(type, () => events.push(type));
   }
+  return events;
+}
 
+test('Deck lets double-tap drag claim the second press', async () => {
+  const testDeck = await createTouchDeck();
+  const root = testDeck.getEventManager()!.getElement()!;
+  const events = recordGestures(testDeck, [
+    'dblclickdragstart',
+    'dblclickdragmove',
+    'dblclickdragend',
+    'panstart'
+  ]);
   dispatchPointerEvent(root, 'pointerdown', {pointerId: 1, x: 400, y: 200});
   await sleep(600);
   dispatchPointerEvent(window, 'pointerup', {pointerId: 1, x: 400, y: 200});
@@ -1292,129 +1304,49 @@ test('Deck disambiguates mobile touch gestures', async () => {
   dispatchPointerEvent(window, 'pointermove', {pointerId: 2, x: 400, y: 160});
   dispatchPointerEvent(window, 'pointerup', {pointerId: 2, x: 400, y: 160});
 
-  expect(gestureEvents, 'double-tap drag owns the second press').toEqual([
-    'dblclickdragstart',
-    'dblclickdragmove',
-    'dblclickdragend'
-  ]);
-  gestureEvents.length = 0;
-  for (const type of ['multipanstart', 'multipanmove', 'pinchstart']) {
-    eventManager.on(type, () => gestureEvents.push(type));
+  expect(events).toEqual(['dblclickdragstart', 'dblclickdragmove', 'dblclickdragend']);
+  testDeck.finalize();
+});
+
+/** Offsets of the two touches from where they went down, then a pause in ms. */
+type TouchFrame = {a?: number[]; b?: number[]; wait?: number};
+const moveBoth = (dx: number, dy: number, wait?: number) => ({a: [dx, dy], b: [dx, dy], wait});
+const spread = (dx: number, dy: number, wait?: number) => ({a: [-dx, dy], b: [dx, dy], wait});
+
+test.each<[string, string, TouchFrame[]]>([
+  ['vertical translation', 'multipanstart', [10, 20, 30, 40].map(d => moveBoth(0, -d, 30))],
+  ['horizontal translation', 'multipanstart', [10, 20, 30, 40].map(d => moveBoth(d, 0, 30))],
+  ['large staggered translation', 'multipanstart', [moveBoth(0, -30, 30), moveBoth(0, -40)]],
+  ['separation', 'pinchstart', [10, 20, 30].map(d => spread(d, 0, 30))],
+  ['small moving pinch', 'pinchstart', [1, 2, 3, 4].map(d => spread(d, -4 * d, 30))],
+  ['twist', 'pinchstart', [{a: [1, -7], b: [-1, 7]}]],
+  ['anchored pinch', 'pinchstart', [8, 16, 24].map(d => ({a: [-d, 0], wait: 25}))]
+])('Deck classifies a two-finger %s as %s', async (_, claims, frames) => {
+  const testDeck = await createTouchDeck();
+  const root = testDeck.getEventManager()!.getElement()!;
+  const events = recordGestures(testDeck, ['multipanstart', 'pinchstart']);
+  const startX = [350, 450];
+  const pointers = startX.map((x, index) => ({pointerId: index + 1, x, y: 250}));
+  for (const pointer of pointers) {
+    dispatchPointerEvent(root, 'pointerdown', pointer);
   }
-
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 1, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 2, x: 450, y: 250});
-  for (const offset of [10, 20, 30, 40]) {
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 1, x: 350, y: 250 - offset});
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 2, x: 450, y: 250 - offset});
-    // Hammer updates input direction on a 25ms sampling interval.
-    await sleep(30);
-  }
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 1, x: 350, y: 210});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 2, x: 450, y: 210});
-
-  expect(gestureEvents, 'two-finger translation claims multipan').toContain('multipanstart');
-  expect(gestureEvents, 'translation does not begin pinch zoom').not.toContain('pinchstart');
-
-  gestureEvents.length = 0;
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 3, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 4, x: 450, y: 250});
-  for (const offset of [10, 20, 30, 40]) {
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 3, x: 350 + offset, y: 250});
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 4, x: 450 + offset, y: 250});
-    await sleep(30);
-  }
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 3, x: 390, y: 250});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 4, x: 490, y: 250});
-
-  expect(gestureEvents, 'horizontal two-finger translation claims multipan').toContain(
-    'multipanstart'
-  );
-  expect(gestureEvents, 'horizontal translation does not begin pinch zoom').not.toContain(
-    'pinchstart'
-  );
-
-  gestureEvents.length = 0;
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 5, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 6, x: 450, y: 250});
-  for (const offset of [10, 20, 30]) {
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 5, x: 350 - offset, y: 250});
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 6, x: 450 + offset, y: 250});
-    await sleep(30);
-  }
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 5, x: 320, y: 250});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 6, x: 480, y: 250});
-
-  expect(gestureEvents, 'two-finger separation still claims pinch zoom').toContain('pinchstart');
-  expect(gestureEvents, 'pinch zoom does not begin multipan').not.toContain('multipanstart');
-
-  gestureEvents.length = 0;
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 7, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 8, x: 450, y: 250});
-  for (const step of [1, 2, 3, 4]) {
-    dispatchPointerEvent(window, 'pointermove', {
-      pointerId: 7,
-      x: 350 - step,
-      y: 250 - step * 4
+  for (const {a, b, wait} of frames) {
+    [a, b].forEach((offset, index) => {
+      if (offset) {
+        pointers[index] = {pointerId: index + 1, x: startX[index] + offset[0], y: 250 + offset[1]};
+        dispatchPointerEvent(window, 'pointermove', pointers[index]);
+      }
     });
-    dispatchPointerEvent(window, 'pointermove', {
-      pointerId: 8,
-      x: 450 + step,
-      y: 250 - step * 4
-    });
-    await sleep(30);
+    if (wait) {
+      // Hammer updates input direction on a 25ms sampling interval.
+      await sleep(wait);
+    }
   }
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 7, x: 346, y: 234});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 8, x: 454, y: 234});
-
-  expect(gestureEvents, 'a small moving pinch claims pinch zoom').toContain('pinchstart');
-  expect(gestureEvents, 'a small moving pinch does not begin multipan').not.toContain(
-    'multipanstart'
-  );
-
-  gestureEvents.length = 0;
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 9, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 10, x: 450, y: 250});
-  dispatchPointerEvent(window, 'pointermove', {pointerId: 9, x: 351, y: 243});
-  dispatchPointerEvent(window, 'pointermove', {pointerId: 10, x: 449, y: 257});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 9, x: 351, y: 243});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 10, x: 449, y: 257});
-
-  expect(gestureEvents, 'a two-finger twist claims pinch rotation').toContain('pinchstart');
-  expect(gestureEvents, 'a two-finger twist does not begin multipan').not.toContain(
-    'multipanstart'
-  );
-
-  gestureEvents.length = 0;
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 11, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 12, x: 450, y: 250});
-  dispatchPointerEvent(window, 'pointermove', {pointerId: 11, x: 350, y: 220});
-  dispatchPointerEvent(window, 'pointermove', {pointerId: 12, x: 450, y: 220});
-  await sleep(30);
-  dispatchPointerEvent(window, 'pointermove', {pointerId: 11, x: 350, y: 210});
-  dispatchPointerEvent(window, 'pointermove', {pointerId: 12, x: 450, y: 210});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 11, x: 350, y: 210});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 12, x: 450, y: 210});
-
-  expect(gestureEvents, 'a large staggered translation claims multipan').toContain('multipanstart');
-  expect(gestureEvents, 'a large staggered translation does not begin pinch').not.toContain(
-    'pinchstart'
-  );
-
-  gestureEvents.length = 0;
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 13, x: 350, y: 250});
-  dispatchPointerEvent(root, 'pointerdown', {pointerId: 14, x: 450, y: 250});
-  for (const offset of [8, 16, 24]) {
-    dispatchPointerEvent(window, 'pointermove', {pointerId: 13, x: 350 - offset, y: 250});
-    await sleep(25);
+  for (const pointer of pointers) {
+    dispatchPointerEvent(window, 'pointerup', pointer);
   }
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 13, x: 326, y: 250});
-  dispatchPointerEvent(window, 'pointerup', {pointerId: 14, x: 450, y: 250});
 
-  expect(gestureEvents, 'an anchored pinch claims pinch after the arbitration delay').toContain(
-    'pinchstart'
-  );
-  expect(gestureEvents, 'an anchored pinch does not begin multipan').not.toContain('multipanstart');
+  expect([...new Set(events)], 'only one gesture claims the touches').toEqual([claims]);
   testDeck.finalize();
 });
 
