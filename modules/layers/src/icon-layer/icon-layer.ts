@@ -250,8 +250,8 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   };
 
   /** Loads atlas metadata as a JSON object independently of the data loaders. */
-  protected override getLoadersForProp(propName: string) {
-    return propName === 'iconMapping' ? [JSONLoader] : super.getLoadersForProp(propName);
+  override _getLoadersForProp(propName: string) {
+    return propName === 'iconMapping' ? [JSONLoader] : super._getLoadersForProp(propName);
   }
 
   getShaders() {
