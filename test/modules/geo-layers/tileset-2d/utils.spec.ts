@@ -508,6 +508,28 @@ test('getTileIndices#CustomProjectionView selects the tiles on screen', async ()
   }
 });
 
+test('getTileIndices#CustomProjectionView selects the world tile at low polar zooms', async () => {
+  for (const {latitude, zoom, minZoom, expected} of [
+    {latitude: -85, zoom: 2, minZoom: 0, expected: ['0,0,0']},
+    {latitude: -90, zoom: 1, minZoom: 0, expected: ['0,0,0']},
+    {latitude: -85, zoom: 2, minZoom: 3, expected: []},
+    {latitude: -75, zoom: 2, minZoom: 0, expected: ['0,0,0']}
+  ]) {
+    const viewport = await makeCustomProjectionViewport(
+      SOUTH_POLAR_STEREOGRAPHIC,
+      {center: [0, latitude, 0], zoom},
+      800,
+      600
+    );
+    expect
+      .soft(
+        getTileIds(getTileIndices({viewport, zRange: null, minZoom, maxZoom: 22})),
+        `latitude ${latitude}, zoom ${zoom}, minZoom ${minZoom}`
+      )
+      .toEqual(expected);
+  }
+});
+
 test('getTileIndices#CustomProjectionView omits tiles outside the area of use', async () => {
   // The east half of the screen is outside the rendering strip of UTM zone 15. The strip is
   // the central meridian (-93) ± 30 degrees, so it ends at longitude -63.
@@ -529,6 +551,18 @@ test('getTileIndices#CustomProjectionView omits tiles outside the area of use', 
 
 const CONUS_ALBERS =
   '+proj=aea +lat_0=23 +lon_0=-96 +lat_1=29.5 +lat_2=45.5 +x_0=0 +y_0=0 +datum=NAD83 +units=m +no_defs';
+
+test('getTileIndices#CustomProjectionView selects the world tile at negative view zoom', async () => {
+  const viewport = await makeCustomProjectionViewport(
+    CONUS_ALBERS,
+    {center: [-96, 40, 0], zoom: -1},
+    800,
+    600
+  );
+  const options = {viewport, zRange: null, minZoom: 0, maxZoom: 22};
+  expect(getTileIds(getTileIndices(options))).toEqual(['0,0,0']);
+  expect(getTileIndices({...options, visibleMinZoom: 0})).toEqual([]);
+});
 
 test('Tileset2D#CustomProjectionView does not cull tiles when a screen corner has no position', async () => {
   // The screen shows the complete conic projection. Its corners are outside the projection.

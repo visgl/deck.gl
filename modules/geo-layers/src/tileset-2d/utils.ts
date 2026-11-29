@@ -286,7 +286,7 @@ function getWebMercatorZoom(viewport: Viewport): number {
 /**
  * Returns all tile indices in the current viewport. If the current zoom level is smaller
  * than minZoom, return an empty array. If the current zoom level is greater than maxZoom,
- * return tiles that are on maxZoom.
+ * return tiles that are on maxZoom. Custom projections use level 0 as the lowest tile level.
  */
 // eslint-disable-next-line complexity
 export function getTileIndices({
@@ -320,6 +320,9 @@ export function getTileIndices({
     ? Math.round(getWebMercatorZoom(viewport) + Math.log2(TILE_SIZE / tileSize) + zoomOffset)
     : Math.ceil(viewport.zoom + zoomOffset);
 
+  if (viewport instanceof _CustomProjectionViewport && z < 0) {
+    z = 0;
+  }
   if (typeof minZoom === 'number' && Number.isFinite(minZoom) && z < minZoom) {
     if (!extent) {
       return [];
