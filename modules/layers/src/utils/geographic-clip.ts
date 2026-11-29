@@ -47,21 +47,18 @@ export function isClosedRing(positions: NumericArray, size: number): boolean {
   return true;
 }
 
-/** A pole edge already closes the ring in the supplied longitude chart. */
-function hasPoleEdge(positions: NumericArray, size: number): boolean {
+/** The largest supplied longitude step of an edge along a pole, or 0 when the ring has none. */
+function getPoleEdgeSpan(positions: NumericArray, size: number): number {
+  let span = 0;
   let previous = positions.length - size;
   for (let i = 0; i < positions.length; i += size) {
     const latitude = positions[i + 1];
-    if (
-      Math.abs(latitude) === 90 &&
-      latitude === positions[previous + 1] &&
-      positions[i] !== positions[previous]
-    ) {
-      return true;
+    if (Math.abs(latitude) === 90 && latitude === positions[previous + 1]) {
+      span = Math.max(span, Math.abs(positions[i] - positions[previous]));
     }
     previous = i;
   }
-  return false;
+  return span;
 }
 
 /** Check whether the shortest longitude steps of a ring make one full turn. */
@@ -113,12 +110,14 @@ export function clipPolygon(
     ringPositions.push(positions.slice(start, end));
     start = end;
   }
-  // Only a ring that winds once in shortest steps and has its pole edge (as in Natural Earth) is
-  // flat in its supplied longitudes. A short pole edge of a ring that does not wind, such as a
-  // sector that reaches the pole, keeps the shortest longitude interval.
-  const hasPoleClosure = ringPositions.some(
-    ring => hasPoleEdge(ring, size) && windsOnce(ring, size)
-  );
+  // A ring with an edge along a pole is flat in its supplied longitudes when it winds once in
+  // shortest steps (as in Natural Earth), or when that pole edge is a full turn (a rectangle with
+  // ±180° corners, whose shortest step is 0). A short pole edge of a ring that does not wind, such
+  // as a sector that reaches the pole, keeps the shortest longitude interval.
+  const hasPoleClosure = ringPositions.some(ring => {
+    const poleEdgeSpan = getPoleEdgeSpan(ring, size);
+    return poleEdgeSpan > 0 && (poleEdgeSpan >= 360 || windsOnce(ring, size));
+  });
   const rings = ringPositions.map(ring =>
     hasPoleClosure ? {positions: ring} : getClipRing(ring, size, clip)
   );

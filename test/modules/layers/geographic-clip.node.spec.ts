@@ -478,3 +478,18 @@ test('keeps a polar sector across the antimeridian on the short interval', () =>
   );
   expect(area).toBeCloseTo(40 * 15, 8);
 });
+
+test.each([{}, {seamLongitude: 150}, {enclosedPole: 'south'}] satisfies GeographicClip[])(
+  'keeps a polar rectangle with a full-turn pole edge with %j',
+  clip => {
+    // The pole edge goes from -180° to 180°. Its shortest step is 0, so only the supplied
+    // longitudes give the 360° x 15° band.
+    const source = [-180, -75, -180, -90, 180, -90, 180, -75, -180, -75];
+    const polygons = clipPolygon(source, null, 2, {clip});
+    const area = polygons.reduce(
+      (sum, {positions}) => sum + Math.abs(getPolygonSignedArea(positions)),
+      0
+    );
+    expect(area).toBeCloseTo(360 * 15, 8);
+  }
+);
