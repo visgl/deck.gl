@@ -51,7 +51,7 @@ Position of the legend within its view.
 
 Limits the legend to the specified view. Use `null` to include scales from all views.
 
-#### `scales` (Readonly<Record<string, ResolvedScale>>, optional) {#scales}
+#### `scales` (`Readonly<Record<string, ResolvedScale>>`, optional) {#scales}
 
 Resolved color scales keyed by display label. Supply this prop to display scales
 from a query or another source. For example, `queryArrowSQLWithMetadata` returns

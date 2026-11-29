@@ -101,7 +101,6 @@ export default function App({
   /** Reports the number of arcs for the current county. */
   onArcDataLoad?: (count: number) => void;
 }) {
-  const loading = useMemo(() => new LoadingWidget(), []);
   /** Index of the county selected by picking. */
   const [selectedCounty, selectCounty] = useState<number>();
 
@@ -117,11 +116,7 @@ export default function App({
   }, [counties]);
   const arcs = useMemo(() => {
     const index = selectedCounty ?? defaultCounty;
-    if (!counties || index >= counties.numRows) {
-      return null;
-    }
-    const selected = counties.select(['centroid', 'flows']).slice(index, index + 1);
-    if (!selected.getChild('flows')?.get(0)?.size) {
+    if (!counties || !counties.getChild('flows')?.get(index)?.size) {
       return null;
     }
     return queryArrowSQLWithMetadata(
@@ -133,22 +128,20 @@ export default function App({
         CROSS JOIN UNNEST(s.flows) AS f(destination, value)
         JOIN counties c ON f.destination = c.county_id`,
       new Map([
-        ['selected', selected],
+        ['selected', counties.select(['centroid', 'flows']).slice(index, index + 1)],
         ['counties', counties]
       ]),
       {functions: VISUALIZATION_FUNCTIONS}
     );
   }, [counties, selectedCounty, defaultCounty]);
 
-  const widgets = useMemo(() => {
-    const [gain, loss] = arcs?.columnMetadata.source_color ?? [];
-    return [
-      loading,
-      new _LegendWidget({
-        scales: gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}
-      })
-    ];
-  }, [loading, arcs]);
+  const [gain, loss] = arcs?.columnMetadata.source_color ?? [];
+  const widgets = [
+    new LoadingWidget(),
+    new _LegendWidget({
+      scales: gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}
+    })
+  ];
 
   const layers = [
     new GeoArrowLayer({
