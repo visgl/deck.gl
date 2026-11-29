@@ -6,11 +6,25 @@ import {join} from 'path';
 
 const rootDir = join(__dirname, '..');
 
+/** The repo root's dependencies, which the deck.gl sources resolve against. */
+const rootNodeModules = join(rootDir, 'node_modules');
+
+/**
+ * Resolves the example's imports of a package scope, such as `@math.gl/core` or
+ * `@loaders.gl/core/schema-utils`, as if they were imported from the repo root. The example and
+ * the deck.gl sources then share the root's copies, even when the example's own `node_modules`
+ * holds other versions. Packages in the root `node_modules` keep their own resolution, so a
+ * nested dependency, such as the math.gl v4 that `@math.gl/web-mercator` imports, still wins.
+ */
 function aliasScopedPackages(scope) {
-  // Redirect bare package imports to the repo root without rewriting package export subpaths.
+  const rootImporter = join(rootDir, 'package.json');
   return {
-    find: new RegExp(`^${scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/([^/]+)$`),
-    replacement: join(rootDir, `./node_modules/${scope}/$1`)
+    find: new RegExp(`^${scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^?]+$`),
+    replacement: '$&',
+    customResolver(source, importer) {
+      const fromRoot = !importer || !importer.startsWith(`${rootNodeModules}/`);
+      return this.resolve(source, fromRoot ? rootImporter : importer, {skipSelf: true});
+    }
   };
 }
 
