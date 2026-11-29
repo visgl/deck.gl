@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState, useCallback} from 'react';
+import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {LinearInterpolator, PickingInfo} from '@deck.gl/core';
-import {colorBins, H3TileLayer} from '@deck.gl/carto';
+import type {PickingInfo} from '@deck.gl/core';
+import {colorBins, H3TileLayer as DeckH3TileLayer} from '@deck.gl/carto';
 import {h3QuerySource} from '@carto/api-client';
 import {TooltipContent} from '@deck.gl/core/dist/lib/tooltip';
+
+/** `@deck.gl/react` has no components for `@deck.gl/carto`, so make one. */
+const H3TileLayer = createLayerComponent(DeckH3TileLayer);
 
 const INITIAL_VIEW_STATE = {
   latitude: 35.7368521,
@@ -26,7 +30,54 @@ const globalOptions = {
 
   connectionName: 'carto_dw'
 };
-const transitionInterpolator = new LinearInterpolator();
+
+/** Fills the container, as the `/legacy` `DeckGL` root did. */
+const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
+
+/** Degrees the camera turns in each step of the rotation. */
+const ROTATION_STEP = 30;
+/** Duration of each rotation step, in milliseconds. */
+const ROTATION_STEP_DURATION = 30000;
+
+/**
+ * Turns the camera until the user interacts with the map. MapLibre owns the camera, so each
+ * step is an `easeTo` that starts the next one when it ends.
+ */
+function useCameraRotation(mapRef: MapRef | null) {
+  useEffect(() => {
+    if (!mapRef) return undefined;
+    const map = mapRef.getMap();
+    let rotating = true;
+    const rotate = () => {
+      if (rotating) {
+        map.easeTo({
+          bearing: map.getBearing() + ROTATION_STEP,
+          duration: ROTATION_STEP_DURATION,
+          easing: t => t
+        });
+      }
+    };
+    // These fire before MapLibre stops the running `easeTo`, so the next step doesn't start.
+    const stopRotation = () => {
+      rotating = false;
+    };
+    const userEvents = ['mousedown', 'touchstart', 'wheel'] as const;
+    for (const type of userEvents) map.on(type, stopRotation);
+    map.on('moveend', rotate);
+    if (map.loaded()) {
+      rotate();
+    } else {
+      map.once('load', rotate);
+    }
+    return () => {
+      rotating = false;
+      for (const type of userEvents) map.off(type, stopRotation);
+      map.off('moveend', rotate);
+      map.off('load', rotate);
+      map.stop();
+    };
+  }, [mapRef]);
+}
 
 export default function App({
   device,
@@ -39,17 +90,8 @@ export default function App({
   tourism?: number;
   mapStyle?: string;
 }) {
-  const [viewState, updateViewState] = useState<Record<string, any>>(INITIAL_VIEW_STATE);
-
-  const rotateCamera = useCallback(() => {
-    updateViewState(v => ({
-      ...v,
-      bearing: v.bearing + 30,
-      transitionDuration: 30000,
-      transitionInterpolator,
-      onTransitionEnd: rotateCamera
-    }));
-  }, []);
+  const [map, setMap] = useState<MapRef | null>(null);
+  useCameraRotation(map);
 
   const data = h3QuerySource({
     ...globalOptions,
@@ -64,28 +106,6 @@ export default function App({
     queryParameters: {urbanity, tourism}
   });
 
-  const layers = [
-    new H3TileLayer({
-      id: 'carto-layer',
-      data,
-      // @ts-ignore
-      getFillColor: colorBins({
-        attr: 'pop',
-        domain: [0, 10, 100, 1000, 10000, 50000, 100000],
-        colors: 'PinkYl'
-      }),
-      pickable: true,
-      filled: true,
-      extruded: true,
-      elevationScale: 0.5,
-      getElevation: d => d.properties.pop
-      // transitions: {
-      //   getElevation: {duration: 1000, enter: () => [0]},
-      //   getFillColor: {duration: 1000}
-      // },
-    })
-  ];
-
   const getTooltip = ({object}: PickingInfo): TooltipContent => {
     if (!object) return null;
     const population = object.properties.pop;
@@ -93,17 +113,30 @@ export default function App({
   };
 
   return (
-    <DeckGL
-      device={device}
-      controller={true}
-      viewState={viewState}
-      layers={layers}
-      getTooltip={getTooltip}
-      onLoad={rotateCamera}
-      onViewStateChange={v => updateViewState(v.viewState)}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      style={MAP_CONTAINER_STYLE}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <H3TileLayer
+          id="carto-layer"
+          data={data}
+          getFillColor={colorBins({
+            attr: 'pop',
+            domain: [0, 10, 100, 1000, 10000, 50000, 100000],
+            colors: 'PinkYl'
+          })}
+          pickable={true}
+          filled={true}
+          extruded={true}
+          elevationScale={0.5}
+          getElevation={d => d.properties.pop}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 
