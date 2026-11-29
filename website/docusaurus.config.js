@@ -18,6 +18,12 @@ const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
 const websiteBasePath =
   websiteBasePathSegments.length === 0 ? '' : `/${websiteBasePathSegments.join('/')}`;
 
+/**
+ * The 9.x `examples/` directory with forward slashes. The trailing slash keeps `examples-v10/` out
+ * of the rule that resolves `@deck.gl/react` to `/legacy` for these apps.
+ */
+const LEGACY_EXAMPLES_DIR = `${resolve('../examples').replaceAll('\\', '/')}/`;
+
 /** Prefix a site-relative route with the configured website base path (staging builds). */
 function prefixWebsiteRoute(route) {
   return `${websiteBasePath}${route}`;
@@ -202,8 +208,8 @@ const config = {
             // resolves `@deck.gl/react` and its subpaths through the package exports.
             // TODO: Remove this rule once the website no longer builds the `examples/` apps.
             {
-              // The trailing slash keeps `examples-v10/` out of this rule.
-              include: `${resolve('../examples')}/`,
+              // Compare with forward slashes on both sides, so the prefix also matches on Windows.
+              include: resource => resource.replaceAll('\\', '/').startsWith(LEGACY_EXAMPLES_DIR),
               resolve: {
                 alias: {'@deck.gl/react$': resolve('../modules/react/dist/legacy')}
               }
