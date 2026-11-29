@@ -71,7 +71,7 @@ function flowScale(colors: Color[]): string {
       .map(channel => channel.toString(16).padStart(2, '0'))
       .join('')
   );
-  return `SCALE_QUANTILE(CASE WHEN value < 0 THEN -value ELSE value END, 7, PALETTE(${palette.map(color => `'#${color}'`).join(', ')}))`;
+  return `SCALE_QUANTILE(CASE WHEN f.value < 0 THEN -f.value ELSE f.value END, 7, PALETTE(${palette.map(color => `'#${color}'`).join(', ')}))`;
 }
 
 const IN_FLOW_SCALE = flowScale(inFlowColors);
