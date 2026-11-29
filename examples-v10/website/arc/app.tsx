@@ -74,7 +74,11 @@ function flowScale(colors: Color[]): string {
   return `SCALE_QUANTILE(CASE WHEN f.value < 0 THEN -f.value ELSE f.value END, 7, PALETTE(${palette.map(color => `'#${color}'`).join(', ')}))`;
 }
 
+/** SQL quantile scale for the net gain palette. */
+
 const IN_FLOW_SCALE = flowScale(inFlowColors);
+/** SQL quantile scale for the net loss palette. */
+
 const OUT_FLOW_SCALE = flowScale(outFlowColors);
 
 function getTooltip({object}: PickingInfo<County>) {
