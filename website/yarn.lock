@@ -2431,95 +2431,95 @@
   resolved "https://registry.yarnpkg.com/@leichtgewicht/ip-codec/-/ip-codec-2.0.5.tgz#4fc56c15c580b9adb7dc3c333a134e540b44bfb1"
   integrity sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==
 
-"@loaders.gl/archives@5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/archives/-/archives-5.0.2.tgz#303ad0fc6259bdbbe1637b1f99281bc45242bffe"
-  integrity sha512-FHgKckKO26hfEO2OhsW7bnqIBBXdakKEzzz97M7QDfmaJGamOgUE9yjs3pFI7JFRymArm2J9Fri/JyJK9Kp4Hw==
+"@loaders.gl/archives@5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/archives/-/archives-5.0.3.tgz#faba54dcb4c10a81710579a09efbf79d8272bbdb"
+  integrity sha512-RCe2sBhmAFGg5lGjCma/m/eCelFTN8Dvl28Ahs0jomWQXy4Hhqmq4h5SXAqTAoLFDQlCaGDr+fjrZLkBQOdHAA==
   dependencies:
-    "@loaders.gl/compression" "5.0.2"
-    "@loaders.gl/crypto" "5.0.2"
+    "@loaders.gl/compression" "5.0.3"
+    "@loaders.gl/crypto" "5.0.3"
 
-"@loaders.gl/compression@5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/compression/-/compression-5.0.2.tgz#c68689bdb6875f98216c2ad4ac27da5c66cfad8d"
-  integrity sha512-xEjPYT03TuHc5qJONzWWedCSJ+opYE3PkLCJeBpCeyWF8g72wSIbQ/6PbOBQzjU6GRQI6EBslaLGhmAdZEGIuA==
+"@loaders.gl/compression@5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/compression/-/compression-5.0.3.tgz#e72fbb85f49c067ddfe86b6639f191f501e5a607"
+  integrity sha512-mjMe+LzBv8kjyTKpIDui1vgIzxBo6CImb4j7GwZqC3naBxB24zC5johM0SNrTlRGZhzTVrwxOTyLjpw8Z+xA6Q==
   dependencies:
     compress-utils "^0.12.0"
 
-"@loaders.gl/core@^5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/core/-/core-5.0.2.tgz#b7ef7b4b744b94f447f5b9b90e089af6d34c3fef"
-  integrity sha512-vFCKsQsP0bb6VAHZAisEvu9RCydpzqHwrSoBXgph1OwyDdeGaKcRsM5fNrrKPFHj9IXOhTB6QzKvo9VicBBfNg==
+"@loaders.gl/core@^5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/core/-/core-5.0.3.tgz#40516435eaefe247f15390db7b2fca0fe6d145a6"
+  integrity sha512-73NoY7gvKVlvl2Nlh3Vavj/AKIx3Whf+R09VIAy2Tc4mzUO/BGkM08aNJojw2ZyJIxnnGSWGbf1bsra69U3r7Q==
   dependencies:
-    "@math.gl/core" "^5.0.4"
-    "@math.gl/geometry" "^5.0.4"
-    "@math.gl/geospatial" "^5.0.4"
-    "@math.gl/sql" "^5.0.4"
-    "@math.gl/tasks" "^5.0.4"
+    "@math.gl/core" "^5.0.5"
+    "@math.gl/geometry" "^5.0.5"
+    "@math.gl/geospatial" "^5.0.5"
+    "@math.gl/sql" "^5.0.5"
+    "@math.gl/tasks" "^5.0.5"
     "@types/geojson" "^7946.0.7"
     apache-arrow ">= 17.0.0"
     probe.gl "^5.0.0"
     zod "^4.1.12"
 
-"@loaders.gl/crypto@5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/crypto/-/crypto-5.0.2.tgz#fa22d811087c1d2cdb329d475923a3202eae70ca"
-  integrity sha512-UwBNdrhqqUF/kc25lwCAmouqblRVjMtXglEc9m1+nPiSM/JFr9DbnihUmow/6FdTTZjaVz74xlwEc74Gc43C0g==
+"@loaders.gl/crypto@5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/crypto/-/crypto-5.0.3.tgz#02d432fcd2456773d8fb49ef3cfeec1b5597f344"
+  integrity sha512-EEYcRfHXRaNweAV/wQZ1G3WQX3VdXZTUHeF2BhzD1ib6mMwiHgHoLP51jI90KZqhQ5sgfw1m8Qa8x+//NImmng==
 
-"@loaders.gl/documents@5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/documents/-/documents-5.0.2.tgz#c3f318189c3e73143c4e5de29dd5c032048ace0d"
-  integrity sha512-9CJ0pd256gf3r5Ow019QT5cxPBRoSbaub8uI5W2BvpElFvJ3dpExws4htyNMT7pt0eeB9o4w3Br2Ryba11+lmg==
+"@loaders.gl/documents@5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/documents/-/documents-5.0.3.tgz#cb2de553e179e5d6c3cd39892a1005087d8652a6"
+  integrity sha512-rSA9/D6HVLiMoR6y4lfG6QbcyeDXxsSasNBPXOrE9icC4N04lCG8zIg4HVwSCEMFaZY7GlRQfp+sHE6mY9OxIQ==
 
-"@loaders.gl/images@5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/images/-/images-5.0.2.tgz#3e534e03bf328640fd03c3bc9f1f4d0ad5dbb627"
-  integrity sha512-nwRtqGKkMktSssfRo1Z0YP9jBp/D4i/E3pYyoGcicCmq8FXVrclBPJW4/rADV1DKEzf+EVQjACZ0g3wHFECjGw==
+"@loaders.gl/images@5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/images/-/images-5.0.3.tgz#33d3f703ee05899c48dae147b4e7f2ead7094834"
+  integrity sha512-cty1SNanRtazWkE5bGQpPwiNNAR5r3gLvgnvgMOuNZM94/wU1O8qTZlVMinVC2MimlHnDPnYiZopqsoHHf6n0g==
   dependencies:
-    "@math.gl/core" "^5.0.4"
+    "@math.gl/core" "^5.0.5"
     zod "^4.1.12"
 
-"@loaders.gl/pointclouds@5.0.2", "@loaders.gl/pointclouds@^5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/pointclouds/-/pointclouds-5.0.2.tgz#8b2a20a673bcd18f3d0d60fc0e145764b3404a21"
-  integrity sha512-08EoPyaImf5i1NYcW11FDC2Rj0TdAjeatxOx8Vqw5fpN2lf4uZq880E7KFkQ2mbazoQongZfooAwA7p5JT01wA==
+"@loaders.gl/pointclouds@5.0.3", "@loaders.gl/pointclouds@^5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/pointclouds/-/pointclouds-5.0.3.tgz#bc78ec4b6176c5e9ce1ce0ce590104360b2a18ef"
+  integrity sha512-csOqyu9Vfm08Bl34SitBE70tEV6Pj4ZT9AVzkfAEv6Ud+Q4jXKGMqWKE5ZCftKq00hCVd6fqc3/dWtJpS+Unmg==
   dependencies:
-    "@math.gl/geospatial" "^5.0.4"
+    "@math.gl/geospatial" "^5.0.5"
     apache-arrow ">= 17.0.0"
 
-"@loaders.gl/scene@5.0.2", "@loaders.gl/scene@^5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/scene/-/scene-5.0.2.tgz#c61954155e9e1f18550e56e7f4c8b648e082b462"
-  integrity sha512-YME+8wBr5C4jrdOo/5OQTP+L70a1py++RVJMQKwfpoSfakw6gWKraex8ydBQDJr5744VKcqibESpu66/zPQOrQ==
+"@loaders.gl/scene@5.0.3", "@loaders.gl/scene@^5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/scene/-/scene-5.0.3.tgz#ab064ec16fc5110e99087b7fad721b277cdf4fef"
+  integrity sha512-EUz/OmudmIBsCR6t2qvOiePnZYagmaEXxrvPq5k6CqMUGk8bOLi2I50zEMLZbTSEst2qu9bGWJCKpuN/yscV8A==
   dependencies:
-    "@loaders.gl/documents" "5.0.2"
-    "@loaders.gl/images" "5.0.2"
-    "@math.gl/core" "^5.0.4"
-    "@math.gl/geometry" "^5.0.4"
+    "@loaders.gl/documents" "5.0.3"
+    "@loaders.gl/images" "5.0.3"
+    "@math.gl/core" "^5.0.5"
+    "@math.gl/geometry" "^5.0.5"
     zod "^4.1.12"
   optionalDependencies:
     draco3d "1.5.7"
 
-"@loaders.gl/services@^5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/services/-/services-5.0.2.tgz#2e03b2bfde84d2f257a7607033efa0f7ab5581d0"
-  integrity sha512-WvBCArqXg0AqGxOvD8PwkHkB/4nHtSvXj5W1wLE9JA8rKbrOMZgORQUFdZa8C91VJ7gm3J8UGJ6Cj88j4ICxHg==
+"@loaders.gl/services@^5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/services/-/services-5.0.3.tgz#5ed29fdaea68dafacc57a962c928d51c724d6fee"
+  integrity sha512-GjSdHOiPnW5QF5hKCyPTjb9azBl5D0Si+qJtpujz3TVKiaZmqEh3p34AYmPIZpRrkIUu+idM1QvAILH4DzuzmA==
 
-"@loaders.gl/tiles-3d@^5.0.2":
-  version "5.0.2"
-  resolved "https://registry.npmjs.org/@loaders.gl/tiles-3d/-/tiles-3d-5.0.2.tgz#10e8fe9be27b0cb22802d8e605c21ce510e78228"
-  integrity sha512-JmID/tmySwfsmgnOeosxejsEIDiQKpcXZlTW2EU+8uq5VjeeEuZZfzlZP/SRWULomwFEMoiUFSndMGdfIUe/fQ==
+"@loaders.gl/tiles-3d@^5.0.3":
+  version "5.0.3"
+  resolved "https://registry.npmjs.org/@loaders.gl/tiles-3d/-/tiles-3d-5.0.3.tgz#28599c2e375eb4fc4c2991eb44b230799f915a6d"
+  integrity sha512-Insde9f79/nB2IO/0Op9G6rT1vrVYltW8Vnom1Ujg/Fy7KT4uG3sxSRK0z1gg+Zz6t4JZ/LhG/aQbAbpQ7/FpQ==
   dependencies:
-    "@loaders.gl/archives" "5.0.2"
-    "@loaders.gl/compression" "5.0.2"
-    "@loaders.gl/images" "5.0.2"
-    "@loaders.gl/pointclouds" "5.0.2"
-    "@loaders.gl/scene" "5.0.2"
-    "@math.gl/core" "^5.0.4"
-    "@math.gl/dggs" "^5.0.4"
-    "@math.gl/earth" "^5.0.4"
-    "@math.gl/geometry" "^5.0.4"
-    "@math.gl/geospatial" "^5.0.4"
+    "@loaders.gl/archives" "5.0.3"
+    "@loaders.gl/compression" "5.0.3"
+    "@loaders.gl/images" "5.0.3"
+    "@loaders.gl/pointclouds" "5.0.3"
+    "@loaders.gl/scene" "5.0.3"
+    "@math.gl/core" "^5.0.5"
+    "@math.gl/dggs" "^5.0.5"
+    "@math.gl/earth" "^5.0.5"
+    "@math.gl/geometry" "^5.0.5"
+    "@math.gl/geospatial" "^5.0.5"
     probe.gl "^5.0.0"
     zod "^4.1.12"
 
@@ -2707,67 +2707,67 @@
     prop-types "^15.7.2"
     react-is "^16.8.0 || ^17.0.0"
 
-"@math.gl/core@5.0.4", "@math.gl/core@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/core/-/core-5.0.4.tgz#e029f76cb653cbeb1c0eee193214831f6942cd34"
-  integrity sha512-QQvXLn/vT4IQb3JQp6BHrsCPy8faB5wwdwmhpnHhY6N3O+XBTikuJsFaplhL1k+D9Wm+eeGcQYaTY772tr9e2A==
+"@math.gl/core@5.0.5", "@math.gl/core@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/core/-/core-5.0.5.tgz#145521a6a0ed74e3d9208a95e43be321e0b2dc69"
+  integrity sha512-W7lxLmQaCzhzHpN0SMeMhl7k4y15ML6gu9a69G6W/7Y1RcvtGI0vH4UnQkfB5LpBzvW6isQUn+jENEU1LC7b0A==
   dependencies:
-    "@math.gl/tasks" "5.0.4"
+    "@math.gl/tasks" "5.0.5"
 
-"@math.gl/dggs@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/dggs/-/dggs-5.0.4.tgz#a8076446c4f33cd1a3246ceb9ff5d03db90d975f"
-  integrity sha512-BqAmfFvIYNr3V1ediTt7YAuIFG9/i3AAStd9JmH47sOqq4aiBM35cXG7ncLfm9FxQdXcoRXPHestJXxEf4peiw==
+"@math.gl/dggs@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/dggs/-/dggs-5.0.5.tgz#1ab5d455663404b306411fc7005cafdd13ed46a8"
+  integrity sha512-WKlZc0f2NElvCJpIxdjCKl/oMPz8JadPqmnXAa5KoypKPkJsDWJyXpXYJLkpZMsPEUpKv0pSoKDseaWEhveA5A==
   dependencies:
-    "@math.gl/core" "5.0.4"
+    "@math.gl/core" "5.0.5"
     a5-js "^0.10.0"
     h3-js "^4.5.0"
     open-location-code "^1.0.3"
 
-"@math.gl/earth@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/earth/-/earth-5.0.4.tgz#9877a36d6e93a282e13a19edfb84a59ae52da6b7"
-  integrity sha512-y4ed+nmVBCxOzCNyEzzWxbIe4q5ufOirlNv/lEN34IewaPOHgJy0e3JKicHWDjGcRC0y+VQ+toYqnCxrgbZqTA==
+"@math.gl/earth@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/earth/-/earth-5.0.5.tgz#4e93e5e18a5d64b4a6ab94117e9662c2aac01c18"
+  integrity sha512-SNP1nwgADmxT3h2QtxplQQ3yIabJ9X1fbnclj6vX+ZQCFFLiKyPcZmyx4fEmw+/yFhLujVdphXcHL0QWlIqV2A==
   dependencies:
-    "@math.gl/core" "5.0.4"
+    "@math.gl/core" "5.0.5"
     astronomy-engine "2.1.19"
 
-"@math.gl/geometry@5.0.4", "@math.gl/geometry@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/geometry/-/geometry-5.0.4.tgz#9794eabd66ee6a1ef6499b278ea806cd4bda963a"
-  integrity sha512-hI6nmBFdUtJ4QEqhHees7bmQI5OkmbxUjA2hUPcKMERkvEF6Rvm4EHvTEUGfz6BmWqJcPPAmbP3LZEmTcQ3AIg==
+"@math.gl/geometry@5.0.5", "@math.gl/geometry@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/geometry/-/geometry-5.0.5.tgz#b0051afa3c9f319bd524557ebda8d9174c8c22d9"
+  integrity sha512-IA1MrEfmH4UqhiqdrWpppBDsWbh2SYvOB/U2plYaxPqAD6EIsakb2ff0nwrmRMYwiGhUBRROtL8WXhSxPkn/Nw==
   dependencies:
-    "@math.gl/core" "5.0.4"
+    "@math.gl/core" "5.0.5"
     cdt2d "1.0.0"
     robust-predicates "^3.0.2"
     splaytree "^3.1.0"
 
-"@math.gl/geospatial@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/geospatial/-/geospatial-5.0.4.tgz#3f68ffe56a74c5d03003a9ce9c00a72625fe394e"
-  integrity sha512-p8owncpso+FW2THVeZmvzId4PqskpBTraqq91Ay+XZxmEiuxBKn1PB1rte251UpImrxrUwehNKARDw5DKBKLFQ==
+"@math.gl/geospatial@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/geospatial/-/geospatial-5.0.5.tgz#997a124978805b7354855760e09fb9726194cdda"
+  integrity sha512-1gtRvHhRmqWWFiPDqMXS2wx5Y+U6WL3bcLzJ+tl+eOVY+TSzhfO6t75z711SK/8XtzNAA3a9we8WpALHNy3PoA==
   dependencies:
     "@mapbox/martini" "0.2.0"
-    "@math.gl/core" "5.0.4"
-    "@math.gl/geometry" "5.0.4"
-    "@math.gl/sql" "5.0.4"
-    "@math.gl/tasks" "5.0.4"
+    "@math.gl/core" "5.0.5"
+    "@math.gl/geometry" "5.0.5"
+    "@math.gl/sql" "5.0.5"
+    "@math.gl/tasks" "5.0.5"
     cdt2d "1.0.0"
     robust-predicates "^3.0.2"
 
-"@math.gl/sql@5.0.4", "@math.gl/sql@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/sql/-/sql-5.0.4.tgz#30a4c940c9f3370888058d13ce2496207ce1570a"
-  integrity sha512-1IRf879PwuHT4ueG/UR/6UIKV8M4wfOgDs9amgqQlIe7sMtUKWebR7lgXy+rZV55eUrCoKiMLNwnSPMDByytmQ==
+"@math.gl/sql@5.0.5", "@math.gl/sql@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/sql/-/sql-5.0.5.tgz#0330767c0fe3ad53ada145bb9a7d552ed706478d"
+  integrity sha512-CGy/lSmmSIHy8AptGHdo4MlXUn2fKFqybVp1SqqZW0IivwUOyILrsNwJQj/SLjTb18i9V6hlxsgwqewUjnHb5A==
   dependencies:
-    "@math.gl/core" "5.0.4"
-    "@math.gl/geometry" "5.0.4"
-    "@math.gl/tasks" "5.0.4"
+    "@math.gl/core" "5.0.5"
+    "@math.gl/geometry" "5.0.5"
+    "@math.gl/tasks" "5.0.5"
 
-"@math.gl/tasks@5.0.4", "@math.gl/tasks@^5.0.4":
-  version "5.0.4"
-  resolved "https://registry.npmjs.org/@math.gl/tasks/-/tasks-5.0.4.tgz#78def85ff52789fa68e2538eadabc86afab4b03b"
-  integrity sha512-mpek1vOsPpjqaSQ9S/R2eI2rhBAzBb7o2T/HQU7VFlldsGsgnyioqyZCt7v7trHBhfMf7ntiBsjkRvmZbyVOhg==
+"@math.gl/tasks@5.0.5", "@math.gl/tasks@^5.0.5":
+  version "5.0.5"
+  resolved "https://registry.npmjs.org/@math.gl/tasks/-/tasks-5.0.5.tgz#0fcc24672ead7cdcf916da98f1652f263bed9825"
+  integrity sha512-aORsdwQR6lyD5zq0seV/LRLHmqtduw8SgvJ9vQ3x96s9c6gSw8O6Xd/X+7wJ1u+ICFYGIyHyrA2vw7WWzUbaMQ==
 
 "@mdx-js/mdx@^3.0.0":
   version "3.1.1"
