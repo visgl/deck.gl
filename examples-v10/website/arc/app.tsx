@@ -9,7 +9,7 @@ import {Map as MapLibre} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/legacy';
 import {LoadingWidget, _LegendWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
-import {tableFromArrays, Utf8, vectorFromArray, type Table} from 'apache-arrow';
+import type {Table} from 'apache-arrow';
 import type {Device} from '@luma.gl/core';
 import {isArrowTable} from '@math.gl/core/arrow';
 import {ArcLayer} from '@deck.gl/layers';
@@ -21,7 +21,7 @@ import type {Color, PickingInfo, MapViewState} from '@deck.gl/core';
 
 // Full website geometry in GeoParquet; properties retain their original names.
 const DATA_URL =
-  'https://media.githubusercontent.com/media/visgl/deck.gl-data/886cf5ab469bba3816aa5a32d4454835e0ce5951/examples/arc/counties.parquet'; // eslint-disable-line
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/2b883c56c632778b5cdff76ccc8bbcdef7fa822b/examples/arc/counties.parquet'; // eslint-disable-line
 
 const inFlowColors: Color[] = [
   [255, 255, 204],
@@ -115,22 +115,9 @@ export default function App({
     const names = counties?.getChild('name');
     return Math.max(0, names ? [...names].indexOf('Los Angeles, CA') : -1);
   }, [counties]);
-  /** Flow map keys are destination row indices in the source Parquet table. */
-  const destinations = useMemo(
-    () =>
-      counties?.select(['centroid']).assign(
-        tableFromArrays({
-          county_id: vectorFromArray(
-            Array.from({length: counties.numRows}, (_, index) => String(index)),
-            new Utf8()
-          )
-        })
-      ),
-    [counties]
-  );
   const arcs = useMemo(() => {
     const index = selectedCounty ?? defaultCounty;
-    if (!counties || !destinations || index >= counties.numRows) {
+    if (!counties || index >= counties.numRows) {
       return null;
     }
     const selected = counties.select(['centroid', 'flows']).slice(index, index + 1);
@@ -147,11 +134,11 @@ export default function App({
         JOIN counties c ON f.destination = c.county_id`,
       new Map([
         ['selected', selected],
-        ['counties', destinations]
+        ['counties', counties]
       ]),
       {functions: VISUALIZATION_FUNCTIONS}
     );
-  }, [counties, destinations, selectedCounty, defaultCounty]);
+  }, [counties, selectedCounty, defaultCounty]);
 
   const widgets = useMemo(() => {
     const [gain, loss] = arcs?.columnMetadata.source_color ?? [];
