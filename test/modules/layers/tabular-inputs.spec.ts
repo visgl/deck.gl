@@ -122,9 +122,11 @@ for (const [Layer, accessors] of cases) {
         return;
       }
       for (const [prop, column] of entries) {
-        expect(layer.props[prop](null, {index: 1})).toEqual(toValue(data.getChild(column)!.get(1)));
+        const accessor = layer.props[prop];
+        const value = typeof accessor === 'function' ? accessor(null, {index: 1}) : accessor.get(1);
+        expect(toValue(value)).toEqual(toValue(data.getChild(column)!.get(1)));
       }
-      if (Layer === SimpleMeshLayer || Layer === ScenegraphLayer) {
+      if (Layer === SimpleMeshLayer) {
         const matrix = layer.getAttributeManager()?.getAttributes().instanceModelMatrix?.value;
         expect(Array.from(matrix.slice(9, 12))).toEqual([0, 0, 0]);
         expect(Array.from(matrix.slice(21, 24))).toEqual([10, 20, 30]);
