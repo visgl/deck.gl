@@ -9,7 +9,10 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 /** Default selection policy for the current distribution. */
 export const defaultDeviceType = bundledWebGPUAdapter ? 'best-available' : 'webgl';
 
-/** Combine caller-supplied adapters with Deck's bundled adapters, preserving their order. */
+/**
+ * Wrap bundled and caller-supplied adapters so the selected adapter applies Deck's
+ * canvas ownership and WebGPU alpha defaults during device creation.
+ */
 export function getDeviceAdapters(
   ownsCanvas: boolean,
   adapters: readonly Adapter[] = []
