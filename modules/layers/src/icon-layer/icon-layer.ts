@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {JSONLoader} from '@loaders.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -247,6 +248,11 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     iconDefinitionsDirty?: boolean;
     iconManager: IconManager;
   };
+
+  /** Loads atlas metadata as a JSON object independently of the data loaders. */
+  protected override getLoadersForProp(propName: string) {
+    return propName === 'iconMapping' ? [JSONLoader] : super.getLoadersForProp(propName);
+  }
 
   getShaders() {
     const useRowIndexes = Boolean((this.props.data as any)?.attributes?.rowIndexes);

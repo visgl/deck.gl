@@ -11,7 +11,6 @@ import '@deck.gl/widgets/stylesheet.css';
 import {MapView} from '@deck.gl/core';
 import {IconLayer} from '@deck.gl/layers';
 import type {Table} from 'apache-arrow';
-import {load} from '@loaders.gl/core';
 import {ParquetLoader} from '@loaders.gl/tables/parquet';
 import {JSONTableLoader} from '@loaders.gl/tables/json';
 import {isArrowTable} from '@math.gl/core/arrow';
@@ -117,19 +116,12 @@ export default function App({
     [showCluster]
   );
 
-  // Scope table loaders to the dataset so iconMapping still loads as JSON.
-  const meteorites = useMemo(
-    () =>
-      typeof data === 'string'
-        ? load(data, [ParquetLoader, JSONTableLoader], {core: {worker: false}})
-        : data,
-    [data]
-  );
-
   const layerProps: IconLayerProps<Meteorite> = {
     id: 'icon',
     // Sample row: {coordinates: [-5.86666, 30.23322], name: "Northwest Africa 724", class: "LL3", mass: 1200, year: 0}
-    data: meteorites,
+    data,
+    loaders: [ParquetLoader, JSONTableLoader],
+    loadOptions: {core: {worker: false}},
     onDataLoad: table => {
       if (isArrowTable(table)) {
         onDataLoad?.(table.numRows);
