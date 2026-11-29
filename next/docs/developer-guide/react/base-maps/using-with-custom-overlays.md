@@ -1,6 +1,6 @@
 # Using with custom overlays
 
-The Mapbox and MapLibre provider roots are thin bindings of the native `createDeckGL` factory. Use the same factory to bring your own overlay: a deck.gl overlay for a host map that has no provider root in this package. Examples of such hosts include the Leaflet and Bing Maps integrations in this repository:
+The Mapbox and MapLibre map roots are made with `createDeckGL`. Use the same factory to bring your own overlay, a deck.gl overlay for a host map that has no provider root in this package. Examples of such hosts include the Leaflet and Bing Maps integrations in this repository:
 
 * [`@deck.gl-community/leaflet`](https://visgl.github.io/deck.gl-community/docs/modules/leaflet) and its [`DeckOverlay`](https://visgl.github.io/deck.gl-community/docs/modules/leaflet/api-reference/deck-overlay)
 * [`@deck.gl-community/bing-maps`](https://visgl.github.io/deck.gl-community/docs/modules/bing-maps) and its [`DeckOverlay`](https://visgl.github.io/deck.gl-community/docs/modules/bing-maps/api-reference/deck-overlay)
@@ -60,7 +60,7 @@ const DeckGL = createDeckGL({
 
 The Mapbox and MapLibre roots use `attach` to call `map.addControl` and `map.removeControl`. An overlay that a host attaches with `setMap`, such as `GoogleMapsOverlay`, would use `(map, overlay) => { overlay.setMap(map); return () => overlay.setMap(null); }`.
 
-Without `attach`, the application attaches the instance it receives through `onDeckChange`, as in [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map). The root then treats `map` like any other prop: if the overlay declares its own `map` prop, the root passes it to the constructor and to `setProps`.
+Without `attach`, the application attaches the instance it receives through `onDeckChange`, as in [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map). The root then treats `map` like any other prop. If the overlay declares its own `map` prop, the root passes it to the constructor and to `setProps`.
 
 The host map owns the camera. Do not pass `viewState`, `initialViewState` or `controller` to a custom overlay root. JSX `<deckView>` descriptors reach the overlay only when the root sets `forwardViews: true`, which suits an overlay that renders deck.gl views beside its map.
 

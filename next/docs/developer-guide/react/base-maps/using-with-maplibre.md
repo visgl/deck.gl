@@ -4,7 +4,7 @@
 | ------------------------- | -------------------------------------------------------------------------------------- | -------- | ----------- | ------------ |
 | `@deck.gl/react/maplibre` | [`MapLibreOverlay`](https://deck.gl/next/docs/api-reference/maplibre/overview.md) | ✓        | ✓           | ✓            |
 
-[MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) is an open-source library that renders interactive maps from vector tiles. The `/maplibre` provider root creates a [`MapLibreOverlay`](https://deck.gl/next/docs/api-reference/maplibre/overview.md) from [`@deck.gl/maplibre`](https://deck.gl/next/docs/api-reference/maplibre/overview.md) and renders its JSX layers into it. The application owns the MapLibre map and attaches the overlay to it. [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the shared provider-root behavior and lifecycle.
+[MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) is an open-source library that renders interactive maps from vector tiles. The `/maplibre` map root creates a [`MapLibreOverlay`](https://deck.gl/next/docs/api-reference/maplibre/overview.md) from [`@deck.gl/maplibre`](https://deck.gl/next/docs/api-reference/maplibre/overview.md) and renders its JSX layers into it. The application owns the MapLibre map and attaches the overlay to it. [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the shared provider-root behavior and lifecycle.
 
 deck.gl's [Using with MapLibre](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md) guide covers the same integration without `@deck.gl/react`.
 
@@ -12,15 +12,15 @@ deck.gl's [Using with MapLibre](https://deck.gl/next/docs/developer-guide/base-m
 
 * **Interleaved:** pass `interleaved` to render deck.gl layers into the MapLibre WebGL2 context. See deck.gl's [interleaved mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md#interleaved) description.
 * **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside the MapLibre controls container. See deck.gl's [overlaid mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md#overlaid) description.
-* **Reverse controlled:** provider roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
+* **Reverse controlled:** map roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 MapLibre interleaved rendering requires WebGL2 and supports one interleaved overlay per map. Use `beforeId` to position deck layers. In shared-context mode, configure MSAA and pixel ratio on the host map with `canvasContextAttributes.antialias` and `pixelRatio`; deck's `useDevicePixels` and `device` do not control that context.
 
-The MapLibre overlay excludes `width`, `height`, and `gl` in addition to the map-owned props listed in [Provider prop boundary](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
+The MapLibre overlay excludes `width`, `height`, and `gl` in addition to the map-owned props listed in [Props a map root takes](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
 
 ## Install[​](#install "Direct link to Install")
 
-Install the provider integration and the host SDK:
+Install deck.gl's MapLibre package and MapLibre GL JS:
 
 ```
 yarn add @deck.gl/maplibre maplibre-gl
@@ -30,7 +30,7 @@ Keep map creation in client-only code: in a Next.js or TanStack Start applicatio
 
 ## Configure the MapLibre worker[​](#configure-the-maplibre-worker "Direct link to Configure the MapLibre worker")
 
-MapLibre GL JS 6 ships as ES modules and runs its tile parsing in a separate worker module. A bundled application tells MapLibre where the bundler emitted that worker: call `setWorkerUrl(url)` once, in browser code, before it creates the first map. This applies to MapLibre only; Mapbox needs no worker setup.
+MapLibre GL JS 6 ships as ES modules and runs its tile parsing in a separate worker module. A bundled application tells MapLibre where the bundler emitted that worker. Call `setWorkerUrl(url)` once, in browser code, before it creates the first map. This applies to MapLibre only; Mapbox needs no worker setup.
 
 With Vite, including React Router and TanStack Start, import the worker with Vite's `?worker&url` query:
 

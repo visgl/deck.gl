@@ -4,7 +4,7 @@
 | ---------------------------- | ------------------------------------------------------------------------------------------------------ | -------- | --------------- | ----------------- |
 | `@deck.gl/react/google-maps` | [`GoogleMapsOverlay`](https://deck.gl/next/docs/api-reference/google-maps/google-maps-overlay.md) | ✓        | ✓ (vector maps) | ✓                 |
 
-The [Google Maps JavaScript API](https://developers.google.com/maps/documentation/javascript) renders Google's base maps in the browser. The `/google-maps` provider root creates a [`GoogleMapsOverlay`](https://deck.gl/next/docs/api-reference/google-maps/google-maps-overlay.md) from [`@deck.gl/google-maps`](https://deck.gl/next/docs/api-reference/google-maps/overview.md) and renders its JSX layers into it. The application owns the Google map and attaches the overlay to it. [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the shared provider-root behavior and lifecycle.
+The [Google Maps JavaScript API](https://developers.google.com/maps/documentation/javascript) renders Google's base maps in the browser. The `/google-maps` map root creates a [`GoogleMapsOverlay`](https://deck.gl/next/docs/api-reference/google-maps/google-maps-overlay.md) from [`@deck.gl/google-maps`](https://deck.gl/next/docs/api-reference/google-maps/overview.md) and renders its JSX layers into it. The application owns the Google map and attaches the overlay to it. [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the shared provider-root behavior and lifecycle.
 
 deck.gl's [Using with Google Maps](https://deck.gl/next/docs/developer-guide/base-maps/using-with-google-maps.md) guide covers the same integration without `@deck.gl/react`.
 
@@ -12,7 +12,7 @@ deck.gl's [Using with Google Maps](https://deck.gl/next/docs/developer-guide/bas
 
 * **Interleaved:** the default. `GoogleMapsOverlay` defaults `interleaved` to `true`, unlike `MapboxOverlay` and `MapLibreOverlay`, and the root passes the prop through unchanged. deck.gl renders into the map's WebGL context, so deck.gl layers and the map's 3D buildings can occlude each other. This needs a [vector map](https://developers.google.com/maps/documentation/javascript/vector-map), which needs a map ID.
 * **Overlaid:** pass `interleaved={false}` to render deck.gl into its own canvas above the map. A raster map always renders this way, whatever `interleaved` is.
-* **Reverse controlled:** provider roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
+* **Reverse controlled:** map roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 `GoogleMapsOverlay` waits for the map to report its rendering type before it creates its deck.gl instance, and creates a new one if the map changes between vector and raster, for example when the browser cannot run a vector map. The application does not need to handle either case.
 
@@ -20,13 +20,13 @@ deck.gl's [Using with Google Maps](https://deck.gl/next/docs/developer-guide/bas
 
 ## Views[​](#views "Direct link to Views")
 
-`GoogleMapsOverlay` draws one deck.gl `MapView`, which follows the Google map's camera. It does not support views beside the map: the root does not send JSX views, such as `<MapView>` or `<deckView>`, to the overlay. Do not pass `views`.
+`GoogleMapsOverlay` draws one deck.gl `MapView`, which follows the Google map's camera. It does not support views beside the map. The root does not send JSX views, such as `<MapView>` or `<deckView>`, to the overlay. Do not pass `views`.
 
-The Google Maps overlay excludes `width`, `height`, `gl` and `deviceProps` in addition to the map-owned props listed in [Provider prop boundary](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
+The Google Maps overlay excludes `width`, `height`, `gl` and `deviceProps` in addition to the map-owned props listed in [Props a map root takes](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
 
 ## Install[​](#install "Direct link to Install")
 
-Install the provider integration, and a way to load the Maps JavaScript API, such as [`@vis.gl/react-google-maps`](https://visgl.github.io/react-google-maps/):
+Install deck.gl's Google Maps package, and a way to load the Maps JavaScript API, such as [`@vis.gl/react-google-maps`](https://visgl.github.io/react-google-maps/):
 
 ```
 yarn add @deck.gl/google-maps @vis.gl/react-google-maps

@@ -4,7 +4,7 @@
 | ----------------------- | ---------------------------------------------------------------------------------------- | -------- | ----------- | ------------ |
 | `@deck.gl/react/mapbox` | [`MapboxOverlay`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md) | ✓        | ✓           | ✓            |
 
-[Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/api/) is a JavaScript library for building web maps. The `/mapbox` provider root creates a [`MapboxOverlay`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md) from [`@deck.gl/mapbox`](https://deck.gl/next/docs/api-reference/mapbox/overview.md) and renders its JSX layers into it. The application owns the Mapbox map and attaches the overlay to it. [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the shared provider-root behavior and lifecycle.
+[Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/api/) is a JavaScript library for building web maps. The `/mapbox` map root creates a [`MapboxOverlay`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md) from [`@deck.gl/mapbox`](https://deck.gl/next/docs/api-reference/mapbox/overview.md) and renders its JSX layers into it. The application owns the Mapbox map and attaches the overlay to it. [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the shared provider-root behavior and lifecycle.
 
 deck.gl's [Using with Mapbox](https://deck.gl/next/docs/developer-guide/base-maps/using-with-mapbox.md) guide covers the same integration without `@deck.gl/react`.
 
@@ -12,13 +12,13 @@ deck.gl's [Using with Mapbox](https://deck.gl/next/docs/developer-guide/base-map
 
 * **Interleaved:** pass `interleaved` to render deck.gl layers into the Mapbox WebGL2 context. See deck.gl's [interleaved mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-mapbox.md#interleaved) description, including its compatibility and limitations.
 * **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside the Mapbox controls container. See deck.gl's [overlaid mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-mapbox.md#overlaid) description.
-* **Reverse controlled:** provider roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
+* **Reverse controlled:** map roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 For interleaved rendering, use `beforeId` to position deck layers relative to a Mapbox style layer. With Mapbox Standard, use the provider's `slot` support when it fits the style. Configure antialiasing and other map-owned WebGL settings on the Mapbox map.
 
 ## Install[​](#install "Direct link to Install")
 
-Install the provider integration and the host SDK:
+Install deck.gl's Mapbox package and Mapbox GL JS:
 
 ```
 yarn add @deck.gl/mapbox mapbox-gl

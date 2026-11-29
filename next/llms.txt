@@ -152,7 +152,7 @@ Applications written against math.gl's projection interfaces can use external pr
 
 #### react
 
-- [Using with custom overlays](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-custom-overlays.md): The Mapbox and MapLibre provider roots are thin bindings of the native createDeckGL factory. Use
+- [Using with custom overlays](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-custom-overlays.md): The Mapbox and MapLibre map roots are made with createDeckGL. Use the same factory to bring your own overlay, a deck.gl overlay for a host map that has no provider
 - [Using with Google Maps](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-google-maps.md): | Import path | deck.gl overlay | Overlaid | Interleaved | React Google Maps |
 - [Using with Mapbox](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-mapbox.md): | Import path | deck.gl overlay | Overlaid | Interleaved | React Map GL |
 - [Using with MapLibre](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-maplibre.md): | Import path | deck.gl overlay | Overlaid | Interleaved | React Map GL |
