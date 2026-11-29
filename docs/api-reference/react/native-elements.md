@@ -105,15 +105,15 @@ In TypeScript, the view state props are typed from the `views` prop, as in `@dec
 
 ```tsx
 import {AmbientLight, LightingEffect, PostProcessEffect} from '@deck.gl/core';
-import {vignette} from '@luma.gl/effects';
+import {vignetteEffect} from '@luma.gl/engine/effects';
 
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
   <deckEffect effect={new LightingEffect({ambient: new AmbientLight({intensity: 1})})} />
-  {showVignette && <deckEffect effect={new PostProcessEffect(vignette, {radius: 0.8})} />}
+  {showVignette && <deckEffect effect={new PostProcessEffect(vignetteEffect, {uniforms: {vignette: {radius: 0.8}}})} />}
 </DeckGL>;
 ```
 
-deck.gl matches effects by id, as it does widgets. Rendering a new effect instance with the same id updates the mounted effect's props, so creating the instance during render is fine. `<deckEffect>` keeps its effect's id; see [Ids](./components.md#ids).
+deck.gl matches effects by id, as it does widgets. Rendering a new effect instance with the same id and post-processing definition updates the mounted effect's props, so creating the instance during render is fine. `<deckEffect>` keeps its effect's id; see [Ids](./components.md#ids).
 
 ## Tree shape and deck.gl output
 

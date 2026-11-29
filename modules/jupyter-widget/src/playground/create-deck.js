@@ -43,7 +43,7 @@ function extractElements(library = {}, filter) {
 const JSON_CONVERTER_CONFIGURATION = {
   classes: {
     ...extractElements(deckExports, classesFilter),
-    // PostProcessEffect requires a shader module as its first constructor argument
+    // PostProcessEffect requires an effect definition as its first constructor argument
     PostProcessEffect: JSONPostProcessEffect,
     // Register lights exported with _ prefix under their canonical names
     SunLight: deckExports._SunLight,
