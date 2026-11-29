@@ -4,7 +4,7 @@
 
 import {Deck, OrthographicView} from '@deck.gl/core';
 import {ArcLayer, LineLayer, PathLayer, PointCloudLayer} from '@deck.gl/layers';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 
 const WIDTH = 3840;
 const HEIGHT = 2160;
@@ -132,7 +132,7 @@ async function createDeck(backend) {
       deviceProps: {
         type: backend,
         adapters: backend === 'webgpu' ? [webgpuAdapter] : [],
-        featureLevel: backend === 'webgpu' ? 'max' : undefined,
+        featureLevel: backend === 'webgpu' ? 'core-max' : undefined,
         debugGPUTime: true,
         webgl: {antialias: false}
       },
