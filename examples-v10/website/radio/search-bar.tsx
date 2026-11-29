@@ -3,9 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import TextField from '@material-ui/core/TextField';
-import Autocomplete from '@material-ui/lab/Autocomplete';
-import {makeStyles} from '@material-ui/core/styles';
+import TextField from '@mui/material/TextField';
+import Autocomplete from '@mui/material/Autocomplete';
 import type {Station} from './app';
 
 const containerStyle: React.CSSProperties = {
@@ -17,12 +16,12 @@ const containerStyle: React.CSSProperties = {
   minWidth: 300
 };
 
-const useStyles = makeStyles(theme => ({
-  inputRoot: {
+const inputStyle = {
+  '& .MuiAutocomplete-inputRoot': {
     backgroundColor: '#fff !important',
     boxShadow: '0 0 8px rgba(0,0,0,0.15)'
   }
-}));
+};
 
 const MAX_OPTIONS = 30;
 
@@ -52,19 +51,17 @@ function filterOptions(options: Station[], {inputValue}: {inputValue: string}) {
 }
 
 function SearchBar(props: {data: Station[]; onChange: (selectedStation: Station) => void}) {
-  const classes = useStyles();
-
   return (
     props.data && (
       <Autocomplete
         id="combo-box-demo"
-        classes={classes}
         options={props.data}
         filterOptions={filterOptions}
         getOptionLabel={option => `(${option.callSign}) ${option.name}`}
         noOptionsText=""
         size="small"
         style={containerStyle}
+        sx={inputStyle}
         renderInput={params => <TextField {...params} label="Search..." variant="filled" />}
         onChange={(source, selectedOption) => props.onChange(selectedOption)}
       />
