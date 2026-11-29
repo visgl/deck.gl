@@ -509,10 +509,11 @@ test('getTileIndices#CustomProjectionView selects the tiles on screen', async ()
 });
 
 test('getTileIndices#CustomProjectionView omits tiles outside the area of use', async () => {
-  // The east half of the screen is outside UTM zone 15, which ends at longitude -90
+  // The east half of the screen is outside the rendering strip of UTM zone 15. The strip is
+  // the central meridian (-93) ± 30 degrees, so it ends at longitude -63.
   for (const bearing of [0, 40]) {
     const viewport = await makeCustomProjectionViewport(UTM_15N, {
-      center: [-90, 45, 0],
+      center: [-63, 45, 0],
       zoom: 10.3,
       bearing
     });
@@ -521,7 +522,7 @@ test('getTileIndices#CustomProjectionView omits tiles outside the area of use', 
     for (const {x, y, z} of result) {
       const {west} = tileToBoundingBox(viewport, x, y, z) as {west: number};
       // A tile that touches the edge of the zone has reference points in the area of use
-      expect(west, `bearing ${bearing}: tile ${x},${y},${z}`).toBeLessThanOrEqual(-90);
+      expect(west, `bearing ${bearing}: tile ${x},${y},${z}`).toBeLessThanOrEqual(-63);
     }
   }
 });
