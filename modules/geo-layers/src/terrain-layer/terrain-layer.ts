@@ -38,6 +38,9 @@ const MIN_TERRAIN_MESH_MAX_ERROR = 1;
 const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
 
+/** Web Mercator world width in common units. */
+const WEB_MERCATOR_WORLD_SIZE = 512;
+
 /** Byte RGB used for terrain with no texture or application color. */
 const DEFAULT_TERRAIN_COLOR: Color = [255, 255, 255];
 
@@ -151,10 +154,17 @@ function convertMeshToCRS(
       max[axis] = Math.max(max[axis], value);
     }
   }
+  const convertedAttributes: MeshAttributes = {
+    ...attributes,
+    [name]: {...attributes[name], value: positions}
+  };
+  // Let SimpleMeshLayer derive normals from the projected positions.
+  delete convertedAttributes.NORMAL;
+  delete convertedAttributes.normals;
   const result: TerrainMesh = {
     ...mesh,
     header: {...header, boundingBox: [min, max]},
-    attributes: {...attributes, [name]: {...attributes[name], value: positions}}
+    attributes: convertedAttributes
   };
   return result as unknown as MeshAttributes;
 }
@@ -343,6 +353,11 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       this.props.tileSize,
       viewport instanceof GlobeViewport
     );
+    if (isCustomProjection) {
+      // Keep overlap vertices from wrapping across the antimeridian during reprojection.
+      overlappedBounds[0] = Math.max(overlappedBounds[0], 0);
+      overlappedBounds[2] = Math.min(overlappedBounds[2], WEB_MERCATOR_WORLD_SIZE);
+    }
 
     let terrain = this.loadTerrain({
       elevationData: dataUrl,
