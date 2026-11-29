@@ -71,11 +71,8 @@ export default function App({
   const onTraversalComplete = selectedTiles => {
     const uniqueCredits = new Set();
     selectedTiles.forEach(tile => {
-      // Tile content holds the raw glTF JSON; skip tiles without a copyright.
-      const copyright = tile.content?.gltf?.json?.asset?.copyright;
-      if (copyright) {
-        copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
-      }
+      const {copyright} = tile.content.gltf.json.asset;
+      copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
     });
     setCredits([...uniqueCredits].join('; '));
     return selectedTiles;
