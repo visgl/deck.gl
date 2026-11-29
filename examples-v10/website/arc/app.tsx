@@ -160,6 +160,7 @@ export default function App({
       <DeckGL map={map} device={device} getTooltip={getTooltip}>
         <LoadingWidget />
         <_LegendWidget
+          placement="top-left"
           scales={gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}}
         />
         <GeoArrowLayer
