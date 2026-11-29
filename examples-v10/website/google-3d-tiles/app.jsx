@@ -71,10 +71,8 @@ export default function App({
   const onTraversalComplete = selectedTiles => {
     const uniqueCredits = new Set();
     selectedTiles.forEach(tile => {
-      // Depending on the loaders.gl version, glTF metadata is either post-processed
-      // (`gltf.asset`) or left in the raw JSON (`gltf.json.asset`). Skip tiles without it.
-      const gltf = tile.content?.gltf;
-      const copyright = (gltf?.asset ?? gltf?.json?.asset)?.copyright;
+      // Tile content holds the raw glTF JSON; skip tiles without a copyright.
+      const copyright = tile.content?.gltf?.json?.asset?.copyright;
       if (copyright) {
         copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
       }
