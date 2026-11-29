@@ -5,24 +5,25 @@
 import {GeoParquetLoader} from '@loaders.gl/tables/parquet';
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
+import {Map as MapLibre} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/legacy';
-import {LoadingWidget} from '@deck.gl/widgets';
+import {LoadingWidget, _LegendWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
-import {tableFromArrays, type Table} from 'apache-arrow';
+import type {Table} from 'apache-arrow';
 import type {Device} from '@luma.gl/core';
 import {isArrowTable} from '@math.gl/core/arrow';
 import {ArcLayer} from '@deck.gl/layers';
 import {GeoArrowLayer} from '@deck.gl/proposals/layers';
-import {scaleQuantile} from 'd3-scale';
+import {queryArrowSQLWithMetadata} from '@math.gl/sql/query';
+import {VISUALIZATION_FUNCTIONS} from '@math.gl/sql/scales';
 
 import type {Color, PickingInfo, MapViewState} from '@deck.gl/core';
 
 // Full website geometry in GeoParquet; properties retain their original names.
 const DATA_URL =
-  'https://media.githubusercontent.com/media/visgl/deck.gl-data/886cf5ab469bba3816aa5a32d4454835e0ce5951/examples/arc/counties.parquet'; // eslint-disable-line
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/2b883c56c632778b5cdff76ccc8bbcdef7fa822b/examples/arc/counties.parquet'; // eslint-disable-line
 
-export const inFlowColors: Color[] = [
+const inFlowColors: Color[] = [
   [255, 255, 204],
   [199, 233, 180],
   [127, 205, 187],
@@ -32,7 +33,7 @@ export const inFlowColors: Color[] = [
   [12, 44, 132]
 ];
 
-export const outFlowColors: Color[] = [
+const outFlowColors: Color[] = [
   [255, 255, 178],
   [254, 217, 118],
   [254, 178, 76],
@@ -62,45 +63,23 @@ type County = {
   centroid: Iterable<number>;
 };
 
-type MigrationFlow = {
-  source: County;
-  target: County;
-  /** Number of migrants */
-  value: number;
-  quantile: number;
-};
-
-/** Builds columnar arc endpoints and styling values for the selected county. */
-function makeArcTable(data: Table, selectedCounty: County) {
-  const {flows} = selectedCounty;
-
-  const arcs: MigrationFlow[] = Object.keys(flows).map(toId => {
-    const f = data.get(Number(toId)) as County;
-    return {
-      source: selectedCounty,
-      target: f,
-      value: flows[toId],
-      quantile: 0
-    };
-  });
-
-  const scale = scaleQuantile()
-    .domain(arcs.map(a => Math.abs(a.value)))
-    .range(inFlowColors.map((c, i) => i));
-
-  arcs.forEach(a => {
-    a.quantile = scale(Math.abs(a.value));
-  });
-
-  return tableFromArrays({
-    source_longitude: Float64Array.from(arcs, arc => Array.from(arc.source.centroid)[0]),
-    source_latitude: Float64Array.from(arcs, arc => Array.from(arc.source.centroid)[1]),
-    target_longitude: Float64Array.from(arcs, arc => Array.from(arc.target.centroid)[0]),
-    target_latitude: Float64Array.from(arcs, arc => Array.from(arc.target.centroid)[1]),
-    value: Float64Array.from(arcs, arc => arc.value),
-    quantile: Uint8Array.from(arcs, arc => arc.quantile)
-  });
+/** Uses the same magnitude domain for both directions. */
+function flowScale(colors: Color[]): string {
+  const palette = colors.map(color =>
+    color
+      .slice(0, 3)
+      .map(channel => channel.toString(16).padStart(2, '0'))
+      .join('')
+  );
+  return `SCALE_QUANTILE(CASE WHEN f.value < 0 THEN -f.value ELSE f.value END, 7, PALETTE(${palette.map(color => `'#${color}'`).join(', ')}))`;
 }
+
+/** SQL quantile scale for the net gain palette. */
+
+const IN_FLOW_SCALE = flowScale(inFlowColors);
+/** SQL quantile scale for the net loss palette. */
+
+const OUT_FLOW_SCALE = flowScale(outFlowColors);
 
 function getTooltip({object}: PickingInfo<County>) {
   return object && object.name;
@@ -126,7 +105,6 @@ export default function App({
   /** Reports the number of arcs for the current county. */
   onArcDataLoad?: (count: number) => void;
 }) {
-  const widgets = useMemo(() => [new LoadingWidget()], []);
   /** Index of the county selected by picking. */
   const [selectedCounty, selectCounty] = useState<number>();
 
@@ -140,12 +118,34 @@ export default function App({
     const names = counties?.getChild('name');
     return Math.max(0, names ? [...names].indexOf('Los Angeles, CA') : -1);
   }, [counties]);
-  /** One source row whose identity changes with county selection. */
-  const arcSource = useMemo(() => {
-    /** Source row for the current selection. */
+  const arcs = useMemo(() => {
     const index = selectedCounty ?? defaultCounty;
-    return counties && index < counties.numRows ? counties.slice(index, index + 1) : null;
+    if (!counties || !counties.getChild('flows')?.get(index)?.size) {
+      return null;
+    }
+    return queryArrowSQLWithMetadata(
+      `\
+        SELECT s.centroid::ARRAY[3] AS origin, c.centroid::ARRAY[3] AS target,
+          CASE WHEN f.value > 0 THEN ${IN_FLOW_SCALE} ELSE ${OUT_FLOW_SCALE} END AS source_color,
+          CASE WHEN f.value > 0 THEN ${OUT_FLOW_SCALE} ELSE ${IN_FLOW_SCALE} END AS target_color
+        FROM selected s
+        CROSS JOIN UNNEST(s.flows) AS f(destination, value)
+        JOIN counties c ON f.destination = c.county_id`,
+      new Map([
+        ['selected', counties.select(['centroid', 'flows']).slice(index, index + 1)],
+        ['counties', counties]
+      ]),
+      {functions: VISUALIZATION_FUNCTIONS}
+    );
   }, [counties, selectedCounty, defaultCounty]);
+
+  const [gain, loss] = arcs?.columnMetadata.source_color ?? [];
+  const widgets = [
+    new LoadingWidget(),
+    new _LegendWidget({
+      scales: gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}
+    })
+  ];
 
   const layers = [
     new GeoArrowLayer({
@@ -168,21 +168,16 @@ export default function App({
       },
       pickable: true
     }),
-    new ArcLayer<MigrationFlow>({
+    new ArcLayer({
       id: 'arc',
-      data: arcSource,
-      dataTransform: <LayerDataT,>(source: unknown): LayerDataT => {
-        /** Source county whose flow map supplies the arcs. */
-        const county = isArrowTable(source) ? source.get(0) : null;
-        return (counties && county ? makeArcTable(counties, county as County) : []) as LayerDataT;
-      },
+      data: arcs?.table ?? null,
       onDataLoad: table => {
         onArcDataLoad?.(isArrowTable(table) ? table.numRows : 0);
       },
-      getSourcePosition: {sql: 'ARRAY[source_longitude, source_latitude]'},
-      getTargetPosition: {sql: 'ARRAY[target_longitude, target_latitude]'},
-      getSourceColor: d => (d.value > 0 ? inFlowColors : outFlowColors)[d.quantile],
-      getTargetColor: d => (d.value > 0 ? outFlowColors : inFlowColors)[d.quantile],
+      getSourcePosition: {sql: 'origin'},
+      getTargetPosition: {sql: 'target'},
+      getSourceColor: {sql: 'source_color'},
+      getTargetColor: {sql: 'target_color'},
       getWidth: strokeWidth
     })
   ];
@@ -196,7 +191,7 @@ export default function App({
       controller={true}
       getTooltip={getTooltip}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
+      <MapLibre reuseMaps mapStyle={mapStyle} />
     </DeckGL>
   );
 }
