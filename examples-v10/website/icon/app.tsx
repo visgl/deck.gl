@@ -93,7 +93,7 @@ export default function App({
 }: {
   device?: Device;
   showCluster?: boolean;
-  data?: string | Meteorite[] | Table;
+  data?: string | Table;
   /** Called after data loads with the total row count, before visibility or filtering. */
   onDataLoad?: (count: number) => void;
   iconMapping?: string;
@@ -133,8 +133,6 @@ export default function App({
     onDataLoad: table => {
       if (isArrowTable(table)) {
         onDataLoad?.(table.numRows);
-      } else if (Array.isArray(table)) {
-        onDataLoad?.(table.length);
       }
     },
     pickable: true,
@@ -152,7 +150,7 @@ export default function App({
     : new IconLayer({
         ...layerProps,
         id: 'icon',
-        getPosition: Array.isArray(data) ? layerProps.getPosition : {sql: 'coordinates::ARRAY[2]'},
+        getPosition: {sql: 'coordinates::ARRAY[2]'},
         getIcon: () => 'marker',
         sizeUnits: 'meters',
         sizeScale: 2000,
