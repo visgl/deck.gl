@@ -33,6 +33,7 @@ import {ParsedPBRMaterial} from '@luma.gl/engine/gltf';
 
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
+import {meshNormal} from '../utils/mesh-normal';
 import {simpleMeshUniforms, SimpleMeshProps} from './simple-mesh-layer-uniforms';
 import vs from './simple-mesh-layer-vertex.glsl';
 import fs from './simple-mesh-layer-fragment.glsl';
@@ -281,7 +282,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
       fs,
       source,
       defines: {TERRAIN_COVER_BEFORE_LIGHTING: true},
-      modules: [project32, color, phongMaterial, picking, simpleMeshUniforms]
+      modules: [project32, color, phongMaterial, picking, simpleMeshUniforms, meshNormal]
     });
   }
 
