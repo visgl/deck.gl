@@ -29,7 +29,7 @@ const INITIAL_VIEW_STATE: MapViewState = {
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 /**
  * Grid cell sizes in meters, coarse to fine. Each size is half of the previous one, so every cell
@@ -48,7 +48,7 @@ export const colorRange: Color[] = [
   [255, 255, 204]
 ];
 
-const TREE_COLOR: Color = [173, 221, 142];
+const TREE_COLOR: Color = [49, 163, 84];
 
 /** Circumference of the earth in meters */
 const EARTH_CIRCUMFERENCE = 40075016.686;
