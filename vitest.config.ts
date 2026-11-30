@@ -119,7 +119,7 @@ const aliases = {
   '@deck.gl/react/aggregation-layers': resolve(rootDir, 'modules/react/src/wrappers/aggregation-layers.ts'),
   '@deck.gl/react/mesh-layers': resolve(rootDir, 'modules/react/src/wrappers/mesh-layers.ts'),
   '@deck.gl/react/widgets': resolve(rootDir, 'modules/react/src/wrappers/widgets.ts'),
-  '@deck.gl/react':resolve(rootDir, 'modules/react/src'),
+  '@deck.gl/react': resolve(rootDir, 'modules/react/src'),
   '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src'),
   '@deck.gl/widgets': resolve(rootDir, 'modules/widgets/src'),
   'deck.gl': resolve(rootDir, 'modules/main/src'),
