@@ -75,7 +75,7 @@ export default function App({
   const onTraversalComplete = selectedTiles => {
     const uniqueCredits = new Set();
     selectedTiles.forEach(tile => {
-      const {copyright} = tile.content.gltf.asset;
+      const {copyright} = tile.content.gltf.json.asset;
       copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
     });
     setCredits([...uniqueCredits].join('; '));
