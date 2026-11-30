@@ -55,9 +55,6 @@ const DEFAULT_THEME: Theme = {
   effects: [lightingEffect]
 };
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -74,
   latitude: 40.72,
@@ -124,13 +121,7 @@ export default function App({
   }, [loopLength, animationSpeed]);
 
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={initialViewState}
-      style={MAP_CONTAINER_STYLE}
-    >
+    <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={initialViewState}>
       <DeckGL map={map} device={device} effects={theme.effects}>
         {/* This is only needed when using shadow effects */}
         <PolygonLayer<Position[]>

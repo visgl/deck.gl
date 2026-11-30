@@ -18,9 +18,6 @@ import type {FeatureCollection, Geometry} from 'geojson';
 const DATA_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/collision-filter/ne_10_roads.json';
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 24,
@@ -70,7 +67,6 @@ export default function App({
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={12}
       minZoom={5}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} device={device}>
         <GeoJsonLayer

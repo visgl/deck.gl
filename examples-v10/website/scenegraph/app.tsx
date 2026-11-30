@@ -28,9 +28,6 @@ const ANIMATIONS: ScenegraphLayerProps['_animations'] = {
   '*': {speed: 1}
 };
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 39.1,
   longitude: -94.57,
@@ -154,7 +151,6 @@ export default function App({
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={16}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} device={device} getTooltip={getTooltip}>
         <ScenegraphLayer<AircraftRow>

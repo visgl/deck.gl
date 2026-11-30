@@ -17,9 +17,6 @@ import type {MapViewState} from '@deck.gl/core';
 const DATA_URL =
   'https://media.githubusercontent.com/media/visgl/deck.gl-data/ea4a0a0a3fa71ee94ed381ce2691431cca864f88/website/uber-pickups-nyc.parquet';
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -73.75,
   latitude: 40.73,
@@ -57,7 +54,6 @@ export default function App({
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={16}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} device={device}>
         <HeatmapLayer

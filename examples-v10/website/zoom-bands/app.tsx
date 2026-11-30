@@ -21,9 +21,6 @@ import type {GridLayer as DeckGridLayer, GridLayerPickingInfo} from '@deck.gl/ag
 const DATA_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/scatterplot/les-arbres.csv'; // eslint-disable-line
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: 2.345,
   latitude: 48.857,
@@ -218,7 +215,6 @@ export default function App({
       minZoom={9}
       maxZoom={20}
       onMove={onMove}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} getTooltip={getTooltip}>
         {trees &&

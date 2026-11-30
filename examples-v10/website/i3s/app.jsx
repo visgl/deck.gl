@@ -12,17 +12,6 @@ import {Tile3DLayer} from '@deck.gl/react/geo-layers';
 const TILESET_URL =
   'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/SanFrancisco_Bldgs/SceneServer/layers/0';
 
-/**
- * Fills the container, as the `/legacy` `DeckGL` root did, with the dark color it showed behind
- * the map while tiles load.
- */
-const MAP_CONTAINER_STYLE = {
-  position: 'absolute',
-  width: '100%',
-  height: '100%',
-  backgroundColor: '#061714'
-};
-
 const INITIAL_VIEW_STATE = {
   latitude: 37.78,
   longitude: -122.4,
@@ -48,29 +37,27 @@ export default function App({
   );
 
   return (
-    <div>
-      <Map
-        ref={setMap}
-        reuseMaps
-        mapStyle={mapStyle}
-        initialViewState={INITIAL_VIEW_STATE}
-        maxZoom={20}
-        minZoom={14}
-        style={MAP_CONTAINER_STYLE}
-      >
-        <DeckGL map={map} device={device}>
-          <Tile3DLayer
-            id="tile-3d-layer"
-            data={data}
-            loaders={[I3SLoader]}
-            loadOptions={{
-              // v9 TODO use compressed textures again
-              i3s: {useCompressedTextures: false}
-            }}
-          />
-        </DeckGL>
-      </Map>
-    </div>
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      maxZoom={20}
+      minZoom={14}
+      style={{backgroundColor: '#061714'}}
+    >
+      <DeckGL map={map} device={device}>
+        <Tile3DLayer
+          id="tile-3d-layer"
+          data={data}
+          loaders={[I3SLoader]}
+          loadOptions={{
+            // v9 TODO use compressed textures again
+            i3s: {useCompressedTextures: false}
+          }}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

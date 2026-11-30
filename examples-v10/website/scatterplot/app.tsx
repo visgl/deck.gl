@@ -20,9 +20,6 @@ const FEMALE_COLOR: Color = [255, 0, 128, 255];
 const DATA_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/scatterplot/manhattan.json'; // eslint-disable-line
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -74,
   latitude: 40.7,
@@ -62,7 +59,6 @@ export default function App({
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={16}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} device={device} deviceProps={deviceProps} widgets={widgets}>
         <ScatterplotLayer

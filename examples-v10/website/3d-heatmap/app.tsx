@@ -36,9 +36,6 @@ const pointLight2 = new PointLight({
   position: [-3.807751, 54.104682, 8000]
 });
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -1.415727,
   latitude: 52.232395,
@@ -100,7 +97,6 @@ export default function App({
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={15}
       minZoom={5}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} device={device} getTooltip={getTooltip}>
         <LightingEffect

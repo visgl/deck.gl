@@ -20,9 +20,6 @@ const ION_ASSET_ID = 43978;
 const ION_TOKEN =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4OGMyMDVmMS0zNjIyLTRkMDQtYTQ2MS05YmQ3MTc5ZDJhOTAiLCJpZCI6MjYxMzMsImlhdCI6MTc3NjA4NzkxNX0.wfqN4Vu94UsALYDIunRGWO8wKFYMoe67ooozJwDAo-c';
 
-/** Fills the container, as the `/legacy` `DeckGL` root did. */
-const MAP_CONTAINER_STYLE = {position: 'absolute', width: '100%', height: '100%'} as const;
-
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 40,
   longitude: -75,
@@ -72,7 +69,6 @@ export default function App({
       maxZoom={30}
       minZoom={2}
       maxPitch={60}
-      style={MAP_CONTAINER_STYLE}
     >
       <DeckGL map={map} device={device}>
         {ionTileset && (
