@@ -16,6 +16,8 @@ const H3GridLayer = createLayerComponent(DeckH3GridLayer);
 
 const CONTROL_PANEL_STYLE = {
   position: 'fixed',
+  // The deck.gl overlay canvas inside the map has z-index 1.
+  zIndex: 1,
   top: 20,
   left: 20,
   padding: 20,
