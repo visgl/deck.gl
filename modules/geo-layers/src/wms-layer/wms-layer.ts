@@ -146,7 +146,9 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
   async getFeatureInfoText(x: number, y: number): Promise<string | null> {
     const {lastRequestParameters} = this.state;
     if (lastRequestParameters) {
-      // `getImage` converts `boundingBox` to the flat WMS `bbox`; `getFeatureInfoText` does not.
+      // The stored parameters use the loaders.gl `boundingBox: [[minX, minY], [maxX, maxY]]` shape
+      // that `getImage` accepts. `getFeatureInfoText` takes raw WMS parameters instead, which need
+      // a flat `bbox: [minX, minY, maxX, maxY]`.
       const {boundingBox, ...requestParameters} = lastRequestParameters;
       // @ts-expect-error Undocumented method
       const featureInfo = await this.state.imageSource.getFeatureInfoText?.({
