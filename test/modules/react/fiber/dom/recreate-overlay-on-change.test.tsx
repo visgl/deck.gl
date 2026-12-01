@@ -62,7 +62,13 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     await flush();
 
     expect(createExternalOverlay).toHaveBeenCalledTimes(2);
-    expect(createExternalOverlay).toHaveBeenLastCalledWith({enabled: true});
+    // The new overlay starts with the committed JSX layers.
+    expect(createExternalOverlay).toHaveBeenLastCalledWith({
+      enabled: true,
+      layers: [LAYER],
+      widgets: [],
+      effects: []
+    });
     expect(events).toEqual([
       'create:0',
       'change:0',
@@ -71,7 +77,6 @@ describe('createDeckGL recreateOverlayOnChange', () => {
       'create:1',
       'change:1'
     ]);
-    expect(overlays[1].setProps).toHaveBeenCalledWith(expect.objectContaining({layers: [LAYER]}));
 
     unmount();
   });
@@ -129,7 +134,12 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     // StrictMode replays the new root's mount effects exactly as it did on first mount.
     expect(overlays).toHaveLength(createdOnMount * 2);
     expect(overlays.slice(createdOnMount).every(overlay => overlay.props.enabled)).toBe(true);
-    expect(overlays.at(-1)?.props).toEqual({enabled: true});
+    expect(overlays.at(-1)?.props).toEqual({
+      enabled: true,
+      layers: [LAYER],
+      widgets: [],
+      effects: []
+    });
     expect(onDeckChange).toHaveBeenLastCalledWith(overlays.at(-1));
 
     unmount();

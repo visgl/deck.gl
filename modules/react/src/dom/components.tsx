@@ -248,19 +248,28 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         ? createRoot(rootElement, rootOptions.current)
         : createRoot(rootElement);
 
+      const tree = (
+        <Bridge>
+          <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
+        </Bridge>
+      );
+      // A new root commits its first tree before `configure`, which creates deck.gl with it.
+      const isNewRoot = configured.current?.root !== root;
+      if (isNewRoot) {
+        root.render(tree);
+      }
+
       // Each `configure` calls deck.gl `setProps`. Only call it for a new root or a changed
       // config; new children reach deck.gl through the render commit alone.
-      if (configured.current?.root !== root || configured.current.config !== config) {
+      if (isNewRoot || configured.current?.config !== config) {
         configured.current = {config, root};
         root.configure(rootConfig);
         overlay.current = root.store.getState().deckgl as Instance | null;
         notifyDeckChange(overlay.current);
       }
-      root.render(
-        <Bridge>
-          <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
-        </Bridge>
-      );
+      if (!isNewRoot) {
+        root.render(tree);
+      }
     }, [children, config, Bridge, handleRootError]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
