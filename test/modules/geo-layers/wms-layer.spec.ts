@@ -22,43 +22,55 @@ test.each([undefined, 'wms'] as const)('WMSLayer creates a URL source (%s)', ser
   expect(source).toMatchObject({wmsParameters: {version: '1.1.1'}});
 });
 
+/** Parameters of a loaded image, in the loaders.gl `GetImageParameters` shape. */
+const LAST_REQUEST_PARAMETERS = {
+  layers: 'roads',
+  boundingBox: [
+    [-10, -20],
+    [30, 40]
+  ],
+  width: 800,
+  height: 600,
+  crs: 'EPSG:3857'
+};
+
 test('WMSLayer#getFeatureInfoText sends the last image request as a WMS bbox', async () => {
-  const requests: Record<string, unknown>[] = [];
-  const imageSource = {
-    getFeatureInfoText: async (parameters: Record<string, unknown>) => {
-      requests.push(parameters);
-      return 'feature info';
-    }
-  };
   const layer = new WMSLayer({data: 'https://example.com/maps', layers: ['roads']});
+  const imageSource = layer._createImageSource(layer.props) as WMSImageSource;
+  const requests: unknown[] = [];
+  imageSource.getFeatureInfoText = async parameters => {
+    requests.push(parameters);
+    return 'feature info';
+  };
   layer.state = {
     imageSource,
-    lastRequestParameters: {
-      layers: ['roads'],
-      boundingBox: [
-        [-10, -20],
-        [30, 40]
-      ],
-      width: 800,
-      height: 600,
-      crs: 'EPSG:3857'
-    }
+    lastRequestParameters: LAST_REQUEST_PARAMETERS
   } as unknown as WMSLayer['state'];
 
   expect(await layer.getFeatureInfoText(5, 7)).toBe('feature info');
   expect(requests).toEqual([
     {
-      layers: ['roads'],
       bbox: [-10, -20, 30, 40],
+      layers: ['roads'],
+      query_layers: ['roads'],
       width: 800,
       height: 600,
       crs: 'EPSG:3857',
-      query_layers: ['roads'],
       x: 5,
       y: 7,
       info_format: 'text/plain'
     }
   ]);
+});
+
+test('WMSLayer#getFeatureInfoText resolves to null for other image sources', async () => {
+  const layer = new WMSLayer({data: 'https://example.com/maps', layers: ['roads']});
+  layer.state = {
+    imageSource: {getFeatureInfoText: () => Promise.reject(new Error('called'))},
+    lastRequestParameters: LAST_REQUEST_PARAMETERS
+  } as unknown as WMSLayer['state'];
+
+  expect(await layer.getFeatureInfoText(5, 7)).toBeNull();
 });
 
 test.skip('WMSLayer', async () => {

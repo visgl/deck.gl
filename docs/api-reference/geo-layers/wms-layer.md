@@ -173,7 +173,7 @@ Returns
 
 - `Promise<string>` - Resolves to a string containing additional information about the map around the provided pixel
 
-The layer requests the information as `text/plain`, using the parameters of the last image request.
+The layer sends a WMS `GetFeatureInfo` request for `text/plain`, using the parameters of the last image request. It resolves to `null` when the image source is not a WMS service.
 
 
 ## Properties
