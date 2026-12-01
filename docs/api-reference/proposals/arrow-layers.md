@@ -78,6 +78,30 @@ These Arrow layers intentionally accept only Arrow sources. Classic JavaScript a
 attributes belong in sibling adapters rather than alternate code paths here. A future unified
 deck.gl public layer may select those adapters internally while retaining the familiar layer names.
 
+## StorageGeoArrowLayer
+
+Use `StorageGeoArrowLayer` in a WebGPU orthographic view to render native GeoArrow
+linestrings, polygons, and multipolygons from an Arrow table or record batch.
+The layer uses storage-buffer models. Picking returns the original Arrow row
+across record batches.
+Polygon rings are tessellated during preparation.
+
+```ts
+import {StorageGeoArrowLayer} from '@deck.gl/proposals/layers';
+
+new StorageGeoArrowLayer({
+  id: 'storage-boundaries',
+  data: arrowTable,
+  getGeometry: 'geometry',
+  getFillColor: [93, 138, 82, 255],
+  pickable: true
+});
+```
+
+Polygon rendering supports flat fills. The layer reports an error for inputs that
+require another renderer, including point and encoded geometry, polygon outlines
+and extrusion, and layer extensions.
+
 ## When to use graph layers
 
 Use the graph adapters when a deck.gl application already owns GPU-resident relationship data and

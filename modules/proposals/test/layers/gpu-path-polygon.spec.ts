@@ -178,6 +178,10 @@ test.for([false, true])(
       expect(stroke?.sourceLayer?.id).toBe('polygon-stroke');
       expect([fill?.index, stroke?.index]).toEqual(raw ? [0, 0] : [7, 7]);
       expect(await deck.pickObjectAsync({x: 64, y: 64})).toBeNull();
+      const fillLayer = layer.getSubLayers().find(sublayer => sublayer.id === 'polygon-fill');
+      expect(fillLayer).toBeDefined();
+      fillLayer?.disablePickingIndex(raw ? 0 : 7);
+      expect(await deck.pickObjectAsync({x: 86, y: 64})).toBeNull();
     } finally {
       deck.finalize();
       parent.remove();
