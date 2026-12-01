@@ -139,6 +139,10 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     );
   }
 
+  /**
+   * Queries the image service for information about the map at a pixel of the last image,
+   * as `text/plain`. Resolves to an empty string before the first image has loaded.
+   */
   async getFeatureInfoText(x: number, y: number): Promise<string | null> {
     const {lastRequestParameters} = this.state;
     if (lastRequestParameters) {
@@ -151,7 +155,7 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
         query_layers: lastRequestParameters.layers,
         x,
         y,
-        info_format: 'application/vnd.ogc.gml'
+        info_format: 'text/plain'
       });
       return featureInfo;
     }

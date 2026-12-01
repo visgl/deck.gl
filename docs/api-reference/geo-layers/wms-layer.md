@@ -173,6 +173,8 @@ Returns
 
 - `Promise<string>` - Resolves to a string containing additional information about the map around the provided pixel
 
+The layer requests the information as `text/plain`, using the parameters of the last image request.
+
 
 ## Properties
 

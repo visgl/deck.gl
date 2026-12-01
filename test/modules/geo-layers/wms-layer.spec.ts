@@ -56,7 +56,7 @@ test('WMSLayer#getFeatureInfoText sends the last image request as a WMS bbox', a
       query_layers: ['roads'],
       x: 5,
       y: 7,
-      info_format: 'application/vnd.ogc.gml'
+      info_format: 'text/plain'
     }
   ]);
 });
