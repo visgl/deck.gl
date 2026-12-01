@@ -25,7 +25,11 @@ type BaseMap = {
   onLoad: (event: {target: MapLibreMap}) => void;
 };
 
-const BASE_MAP_STYLE: React.CSSProperties = {position: 'absolute', overflow: 'hidden'};
+/**
+ * `zIndex: 0` makes each container a stacking context, so MapLibre's controls, which have a
+ * positive z-index, stay under the deck.gl canvas that follows in the DOM.
+ */
+const BASE_MAP_STYLE: React.CSSProperties = {position: 'absolute', overflow: 'hidden', zIndex: 0};
 
 /** Places a base map over its view and moves its camera to the view's viewport. */
 function applyViewport(baseMap: BaseMap): void {
