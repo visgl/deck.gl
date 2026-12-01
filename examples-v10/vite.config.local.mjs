@@ -85,8 +85,14 @@ export default defineConfig(async () => {
     },
     worker: {format: 'es'},
     optimizeDeps: {
-      // Preserve the codec modules' relative WASM URLs in development.
-      exclude: ['compress-utils'],
+      // Preserve relative URLs in development: the codec modules' WASM files, and the workers
+      // that these loaders.gl modules start with `new URL('../x-worker.js', import.meta.url)`.
+      exclude: [
+        'compress-utils',
+        '@loaders.gl/pointclouds',
+        '@loaders.gl/scene',
+        '@loaders.gl/tables'
+      ],
       esbuildOptions: {target: 'es2022'}
     }
   };
