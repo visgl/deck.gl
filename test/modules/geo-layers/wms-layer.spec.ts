@@ -35,7 +35,16 @@ const LAST_REQUEST_PARAMETERS = {
 };
 
 /** URL parameters shared by GetMap and the GetFeatureInfo request that follows it. */
-const MAP_PARAMETER_KEYS = ['VERSION', 'LAYERS', 'STYLES', 'BBOX', 'WIDTH', 'HEIGHT', 'FORMAT'];
+const MAP_PARAMETER_KEYS = [
+  'VERSION',
+  'LAYERS',
+  'STYLES',
+  'BBOX',
+  'WIDTH',
+  'HEIGHT',
+  'FORMAT',
+  'CQL_FILTER'
+];
 
 /**
  * Returns the GetMap URL for the stored image parameters, and the GetFeatureInfo URL that
@@ -48,7 +57,7 @@ async function getRequestURLs(
   const layer = new WMSLayer({
     data: 'https://example.com/maps',
     layers: ['roads'],
-    loadOptions: {wms: {wmsParameters}}
+    loadOptions: {wms: {wmsParameters, vendorParameters: {cql_filter: 'type=1'}}}
   });
   const imageSource = layer._createImageSource(layer.props) as WMSImageSource;
   const fetchedURLs: string[] = [];
@@ -89,6 +98,7 @@ test.each([
     expect(featureInfoURL.searchParams.get('BBOX')).toBe('-10,-20,30,40');
     expect(featureInfoURL.searchParams.get('FORMAT')).toBe('image/jpeg');
     expect(featureInfoURL.searchParams.get('STYLES')).toBe('night');
+    expect(featureInfoURL.searchParams.get('CQL_FILTER')).toBe('type=1');
     expect(featureInfoURL.searchParams.get('QUERY_LAYERS')).toBe('roads');
     expect(featureInfoURL.searchParams.get('INFO_FORMAT')).toBe('text/plain');
     expect(featureInfoURL.searchParams.get(xKey)).toBe('5');
