@@ -8,6 +8,7 @@ This example uses a private proposal layer from the deck.gl checkout. Run from t
 ```bash
 yarn
 cd examples-v10/website/image-tile
+yarn
 yarn start
 ```
 
