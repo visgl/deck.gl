@@ -114,7 +114,7 @@ export default function HeroMap() {
   }
 
   const instruction = loadingView
-    ? 'Loading connections…'
+    ? 'Switching map view…'
     : viewError
       ? 'Connections could not load. Try again.'
       : showingConnections
