@@ -242,13 +242,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Finalizes owned resources and detaches from any shared tileset. */
   finalizeState(): void {
-    this.state.unsubscribeTilesetEvents?.();
-    for (const tilesetView of this.state.tilesetViews.values()) {
-      tilesetView.finalize();
-    }
-    if (this.state.ownsTileset) {
-      this.state.tileset?.finalize();
-    }
+    this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
   /** Returns whether all visible sub-layers for all tracked views are loaded. */
@@ -347,12 +341,18 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Tears down subscriptions and per-view state for the outgoing tileset. */
   private _releaseTileset(tileset: Tileset2D<DataT, any> | null, ownsTileset: boolean): void {
-    this.state.unsubscribeTilesetEvents?.();
+    if (!ownsTileset) {
+      this.state.unsubscribeTilesetEvents?.();
+    }
     for (const tilesetView of this.state.tilesetViews.values()) {
       tilesetView.finalize();
     }
     if (ownsTileset) {
-      tileset?.finalize();
+      try {
+        tileset?.finalize();
+      } finally {
+        this.state.unsubscribeTilesetEvents?.();
+      }
     }
   }
 
