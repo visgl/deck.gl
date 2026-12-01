@@ -4,11 +4,12 @@
 
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {DeckGL} from '@deck.gl/react';
+import {LightingEffect, OrbitView} from '@deck.gl/react/core';
+import {SolidPolygonLayer} from '@deck.gl/react/layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
 import {tableFromArrays} from 'apache-arrow';
-import {OrbitView, DirectionalLight, LightingEffect, AmbientLight} from '@deck.gl/core';
-import {SolidPolygonLayer} from '@deck.gl/layers';
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {DirectionalLight, AmbientLight} from '@deck.gl/core';
 
 import {OBJLoader} from '@loaders.gl/scene/obj';
 
@@ -51,8 +52,6 @@ const dirLight = new DirectionalLight({
   _shadow: true
 });
 
-const lightingEffect = new LightingEffect({ambientLight, dirLight});
-
 const background = [
   [
     [-1000.0, -1000.0, -40],
@@ -65,43 +64,31 @@ const background = [
 /** @param {{device?: import('@luma.gl/core').Device}} props */
 export default function App({device}) {
   const isWebGPU = device?.type === 'webgpu';
-  const layers = [
-    new SimpleMeshLayer({
-      id: 'mini-coopers',
-      data: SAMPLE_DATA,
-      loaders: [OBJLoader],
-      mesh: MESH_URL,
-      loadOptions: {obj: {shape: 'mesh'}},
-      coordinateSystem: 'cartesian',
-      getPosition: {sql: 'ARRAY[x, y]'},
-      getColor: {sql: 'RGBA8(red, 0.5, blue, 1)'},
-      getOrientation: {sql: 'ARRAY_FLOAT32(yaw, 0, -90)'}
-    }),
-    // only needed when using shadows - a plane for shadows to drop on
-    new SolidPolygonLayer({
-      id: 'background',
-      data: background,
-      extruded: false,
-      coordinateSystem: 'cartesian',
-      getPolygon: f => f,
-      getFillColor: [0, 0, 0, 0]
-    })
-  ];
-
   return (
-    <DeckGL
-      device={device}
-      views={
-        new OrbitView({
-          near: 0.1,
-          far: 2
-        })
-      }
-      initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      layers={layers}
-      effects={isWebGPU ? [] : [lightingEffect]}
-    />
+    <DeckGL device={device} initialViewState={INITIAL_VIEW_STATE} controller={true}>
+      <OrbitView near={0.1} far={2} />
+      {!isWebGPU && <LightingEffect ambientLight={ambientLight} dirLight={dirLight} />}
+      <SimpleMeshLayer
+        id="mini-coopers"
+        data={SAMPLE_DATA}
+        loaders={[OBJLoader]}
+        mesh={MESH_URL}
+        loadOptions={{obj: {shape: 'mesh'}}}
+        coordinateSystem="cartesian"
+        getPosition={{sql: 'ARRAY[x, y]'}}
+        getColor={{sql: 'RGBA8(red, 0.5, blue, 1)'}}
+        getOrientation={{sql: 'ARRAY_FLOAT32(yaw, 0, -90)'}}
+      />
+      {/* only needed when using shadows - a plane for shadows to drop on */}
+      <SolidPolygonLayer
+        id="background"
+        data={background}
+        extruded={false}
+        coordinateSystem="cartesian"
+        getPolygon={f => f}
+        getFillColor={[0, 0, 0, 0]}
+      />
+    </DeckGL>
   );
 }
 

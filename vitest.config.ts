@@ -60,10 +60,10 @@ const rootDir = import.meta.dirname;
 // These prototypes require locally linked, unpublished luma.gl peers.
 const includePrivateModules = process.env.DECK_GL_PRIVATE_MODULES === 'true';
 const privateNodeTests = includePrivateModules
-  ? ['examples-v10/proposals/gpu-graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts']
+  ? ['examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts']
   : [];
 const privateBrowserTests = includePrivateModules
-  ? ['examples-v10/proposals/gpu-graph-explorer/test/**/*.spec.ts', 'modules/proposals/test/layers/**/*.spec.ts']
+  ? ['examples-v10/gpu-graph/graph-explorer/test/**/*.spec.ts', 'modules/proposals/test/layers/**/*.spec.ts']
   : [];
 
 // Tests that were commented out or never imported in the original test suite
@@ -109,6 +109,16 @@ const aliases = {
   '@deck.gl/maplibre': resolve(rootDir, 'modules/maplibre/src'),
   '@deck.gl/mesh-layers': resolve(rootDir, 'modules/mesh-layers/src'),
   '@deck.gl/react/legacy': resolve(rootDir, 'modules/react/src/legacy'),
+  // Subpath exports of @deck.gl/react, which do not mirror the src layout
+  '@deck.gl/react/mapbox': resolve(rootDir, 'modules/react/src/dom/mapbox.tsx'),
+  '@deck.gl/react/maplibre': resolve(rootDir, 'modules/react/src/dom/maplibre.tsx'),
+  '@deck.gl/react/google-maps': resolve(rootDir, 'modules/react/src/dom/google-maps.tsx'),
+  '@deck.gl/react/core': resolve(rootDir, 'modules/react/src/wrappers/core.ts'),
+  '@deck.gl/react/layers': resolve(rootDir, 'modules/react/src/wrappers/layers.ts'),
+  '@deck.gl/react/geo-layers': resolve(rootDir, 'modules/react/src/wrappers/geo-layers.ts'),
+  '@deck.gl/react/aggregation-layers': resolve(rootDir, 'modules/react/src/wrappers/aggregation-layers.ts'),
+  '@deck.gl/react/mesh-layers': resolve(rootDir, 'modules/react/src/wrappers/mesh-layers.ts'),
+  '@deck.gl/react/widgets': resolve(rootDir, 'modules/react/src/wrappers/widgets.ts'),
   '@deck.gl/react': resolve(rootDir, 'modules/react/src'),
   '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src'),
   '@deck.gl/widgets': resolve(rootDir, 'modules/widgets/src'),
@@ -149,6 +159,7 @@ const optimizeDepsConfig = {
     '@luma.gl/core/webgl',
     '@luma.gl/shaders',
     '@luma.gl/engine/effects',
+    '@luma.gl/engine/lighting',
     '@luma.gl/graph/gpu-graph',
     'maplibre-gl-v4',
     'maplibre-gl-v5',
@@ -285,7 +296,7 @@ const projects = [
           exclude: [
             ...excludedTests,
             'test/modules/**/*.node.spec.ts',
-            'examples-v10/proposals/gpu-graph-explorer/test/**/*.node.spec.ts',
+            'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts',
             'modules/proposals/test/layers/**/*.node.spec.ts'
           ],
           globals: false,
@@ -321,7 +332,7 @@ const projects = [
         test: {
           name: 'browser',
           include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
-          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'examples-v10/proposals/gpu-graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
+          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
           globals: false,
           testTimeout: 30000,
           isolate: false,

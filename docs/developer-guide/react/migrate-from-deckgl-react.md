@@ -11,7 +11,7 @@ renderer. deck.gl 10 publishes the previous API as `@deck.gl/react/legacy`, and 
 - deck.gl 10.
 - TypeScript 5.3 or later, if you use TypeScript.
 - A client module: in an app that uses React Server Components, import `DeckGL` from a
-  `'use client'` module. See [Get started](get-started.md).
+  `'use client'` module. See [Render on the client](../../get-started/using-with-react.md#using-deckgl-with-ssr).
 
 ## Write JSX
 
@@ -111,5 +111,5 @@ To re-render when the instance is created or torn down, store it in state with `
 - **A custom `Deck` class.** For a custom overlay, use
   [`createDeckGL`](../../api-reference/react/deckgl.md#custom-compatible-overlays).
 
-Nesting a layer inside a view does not assign it to that view, as in `@deck.gl/react/legacy`. Use
-deck.gl's `layerFilter` for per-view layers.
+Nesting a layer inside a view no longer draws it in that view only, as `@deck.gl/react/legacy` did. See
+[Tree shape and deck.gl output](../../api-reference/react/native-elements.md#tree-shape-and-deckgl-output).
