@@ -81,10 +81,16 @@ deck.gl public layer may select those adapters internally while retaining the fa
 ## StorageGeoArrowLayer
 
 Use `StorageGeoArrowLayer` in a WebGPU orthographic view to render native GeoArrow
-linestrings, polygons, and multipolygons from an Arrow table or record batch.
-The layer uses storage-buffer models. Picking returns the original Arrow row
+points, linestrings, polygons, and multipolygons from an Arrow table or record batch.
+Lines and polygon fills use storage-buffer models. Points use GPUVector vertex
+attributes and upload XY coordinates as Float32. Picking returns the original Arrow row
 across record batches.
 Polygon rings are tessellated during preparation.
+
+The path and polygon shaders currently convert viewport target and zoom directly to
+clip coordinates. Supporting map and globe views requires those shaders to use
+deck.gl's projection module so they can handle geographic coordinates and camera
+transforms.
 
 ```ts
 import {StorageGeoArrowLayer} from '@deck.gl/proposals/layers';
@@ -99,7 +105,7 @@ new StorageGeoArrowLayer({
 ```
 
 Polygon rendering supports flat fills. The layer reports an error for inputs that
-require another renderer, including point and encoded geometry, polygon outlines
+require another renderer, including encoded geometry, polygon outlines
 and extrusion, and layer extensions.
 
 ## When to use graph layers
