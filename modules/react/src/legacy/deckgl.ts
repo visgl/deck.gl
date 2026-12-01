@@ -225,12 +225,13 @@ function DeckGLWithRef<ViewsT extends ViewOrViews = null>(
     return forwardProps;
   }, [props]);
 
-  // A shared device draws to its own canvas instead of `canvasRef`. Put that canvas where the
-  // hidden placeholder is, so that it stacks between the maps and the other children.
+  // A shared device draws to its own canvas instead of `canvasRef`. If that canvas is not in the
+  // page yet, put it where the hidden placeholder is, so that it stacks between the maps and the
+  // other children. A canvas the app already placed is left where it is, as `Deck` does.
   useIsomorphicLayoutEffect(() => {
     const deviceCanvas = props.device?.getDefaultCanvasContext().canvas;
     const placeholder = canvasRef.current;
-    if (!(deviceCanvas instanceof HTMLCanvasElement) || !placeholder) {
+    if (!(deviceCanvas instanceof HTMLCanvasElement) || !placeholder || deviceCanvas.isConnected) {
       return undefined;
     }
     placeholder.after(deviceCanvas);

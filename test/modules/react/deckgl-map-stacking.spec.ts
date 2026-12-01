@@ -148,3 +148,37 @@ test('DeckGL#shared device canvas stays above a react-map-gl Map', async () => {
   device.destroy();
   container.remove();
 });
+
+test('DeckGL#leaves a shared device canvas that is already in the page', async () => {
+  const {luma} = await import('@luma.gl/core');
+  const {webgl2Adapter} = await import('@luma.gl/core/webgl');
+  const canvasParent = document.createElement('div');
+  document.body.append(canvasParent);
+  const device = await luma.createDevice({
+    type: 'webgl',
+    adapters: [webgl2Adapter],
+    createCanvasContext: {container: canvasParent, width: 8, height: 8}
+  });
+  const canvas = device.getDefaultCanvasContext().canvas as HTMLCanvasElement;
+
+  const ref = createRef<DeckGLRef>();
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+
+  const {onAfterRender, waitUntilReady} = createRenderTracker();
+  act(() => {
+    root.render(
+      createElement(DeckGL, {device, initialViewState: TEST_VIEW_STATE, ref, onAfterRender})
+    );
+  });
+  await waitUntilReady(ref);
+  expect(canvas.parentElement, 'canvas stays where the app put it').toBe(canvasParent);
+
+  act(() => root.unmount());
+  expect(canvas.parentElement, 'canvas is not removed on unmount').toBe(canvasParent);
+  device.loseDevice();
+  device.destroy();
+  container.remove();
+  canvasParent.remove();
+});
