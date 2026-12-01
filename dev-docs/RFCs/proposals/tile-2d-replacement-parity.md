@@ -13,6 +13,18 @@ Both layers use `Tileset2D` and `Tile2DHeader`. URL expansion, index generation,
 
 Historical fixtures worth porting include transformed picking ([#9703](https://github.com/visgl/deck.gl/pull/9703)), update trigger propagation ([#8035](https://github.com/visgl/deck.gl/pull/8035)), nested auto-highlight ([#7650](https://github.com/visgl/deck.gl/pull/7650)), and unload on finalization ([#10883](https://github.com/visgl/deck.gl/pull/10883)).
 
+### Shared regression cases
+
+The same headless cases run against both layer classes.
+
+| Behavior | Replacement decision and coverage |
+| --- | --- |
+| Transformed picking | Preserve it. A real Deck pick hits the same object and tile after translation and after a rotation and translation in an orthographic view. The old screen position stops hitting after the transform changes. |
+| Normalized colors | Preserve the Deck-level color convention for the built-in GeoJSON renderer. The test toggles from byte to normalized colors and back without refetching. Custom sublayers own their color contract. |
+| Custom traversal | Preserve custom index selection, tile IDs, zooms, and metadata. The fixture verifies those hooks through the layer, including the request URL and the rendered tile bounds. The parent chain must lead to lower zooms. Custom parent refinement and specialized CARTO paths still need coverage. |
+
+Keep view state and rendered sublayers outside shared tile headers. A tile can be visible in one view while hidden in another, and two layers can use the same tile data to render different sublayers. The legacy flags and render references cannot represent both cases.
+
 ## MVTLayer
 
 | Area | Replacement check |
