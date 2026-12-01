@@ -7,6 +7,7 @@ import {
   type DefaultProps,
   type GetPickingInfoParams,
   type Layer,
+  type LayerContext,
   type LayerProps,
   type PickingInfo,
   type Unit,
@@ -92,6 +93,11 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
     features?: Feature<Geometry, GeoArrowFeatureProperties>[] | null;
   };
 
+  /** Whether this layer requires storage models and native geometry. */
+  protected get requiresStorage(): boolean {
+    return false;
+  }
+
   /** Rebuilds decoded features only when the geometry input changes. */
   override updateState(params: UpdateParameters<this>): void {
     super.updateState(params);
@@ -136,6 +142,16 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
     ].includes(geometry.geometryType);
     /** Prepared renderer input stays columnar when the selected renderer supports it. */
     const useNative = native && !this.usesGeoJsonRenderer(props, geometry.geometryType);
+    if (this.requiresStorage && (!useNative || geometry.geometryType === 'geoarrow.point')) {
+      this.setState({geometry: null, features: null, renderData: null});
+      this.raiseError(
+        new Error(
+          `StorageGeoArrowLayer cannot render ${geometry.geometryType} with the supplied options. It supports native lines and flat polygons without extensions.`
+        ),
+        'preparing storage geometry'
+      );
+      return;
+    }
     /** Native children need the computed geometry alongside the original style columns. */
     const nativeData =
       useNative && computedGeometry
@@ -178,9 +194,10 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
       colors,
       widths,
       tessellated,
-      model,
+      model: requestedModel,
       ...layerProps
     } = this.props;
+    const model = this.requiresStorage ? 'storage' : requestedModel;
     /** Geometry prepared for the current input. */
     const {geometry, features, renderData: data} = this.state;
     if (!data || !geometry) {
@@ -298,5 +315,33 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
   private getSourceData(): Table | RecordBatch | null {
     const {data} = this.props;
     return data && typeof data === 'object' && 'schema' in data ? data : null;
+  }
+}
+
+/** GeoArrow props for native WebGPU storage rendering. */
+export type StorageGeoArrowLayerProps = Omit<GeoArrowLayerProps, 'model' | 'geometryType'> & {
+  /** Explicit native geometry encoding when the Arrow field lacks extension metadata. */
+  geometryType?: 'geoarrow.linestring' | 'geoarrow.polygon' | 'geoarrow.multipolygon';
+};
+
+/** Renders native GeoArrow with WebGPU, storage-backed paths and fills, and source-row picking. */
+export class StorageGeoArrowLayer extends GeoArrowLayer {
+  static override layerName = 'StorageGeoArrowLayer';
+
+  constructor(...props: StorageGeoArrowLayerProps[]) {
+    super(...props);
+  }
+
+  /** Requires native geometry and selects the storage rendering models. */
+  protected override get requiresStorage(): boolean {
+    return true;
+  }
+
+  /** Checks the rendering device before preparing geometry. */
+  override initializeState(context: LayerContext): void {
+    if (context.device.type !== 'webgpu') {
+      throw new Error('StorageGeoArrowLayer requires WebGPU');
+    }
+    super.initializeState(context);
   }
 }
