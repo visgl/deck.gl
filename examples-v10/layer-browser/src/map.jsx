@@ -26,16 +26,12 @@ const INITIAL_MAP_VIEW_STATE = {
   bearing: 0
 };
 
-/** View states of the standalone root, keyed by view id. */
-const INITIAL_STANDALONE_VIEW_STATES = {
-  infovis: {
-    target: [0, 0, 0],
-    zoom: 3,
-    rotationX: -30,
-    rotationOrbit: 30,
-    orbitAxis: 'Y'
-  },
-  orthographic: INITIAL_MAP_VIEW_STATE
+const INITIAL_INFOVIS_VIEW_STATE = {
+  target: [0, 0, 0],
+  zoom: 3,
+  rotationX: -30,
+  rotationOrbit: 30,
+  orbitAxis: 'Y'
 };
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
@@ -80,48 +76,44 @@ function useAnimationFrame(active, onFrame) {
   }, [active]);
 }
 
-/** Deck views for the map root. The view with id 'maplibre' follows the map camera. */
-function renderMapViews({multiview}) {
+/**
+ * Deck views for the map root. The view with id 'maplibre' follows the map camera. With
+ * `orthographic`, deck.gl projects it orthographically while the map stays in perspective, so
+ * the two only line up at pitch 0.
+ */
+function renderMapViews({multiview, orthographic}) {
+  const mapView = (
+    <MapView key="maplibre" id={MAPLIBRE_VIEW_ID} orthographic={orthographic} repeat />
+  );
   if (multiview) {
     return [
-      <MapView key="maplibre" id={MAPLIBRE_VIEW_ID} repeat />,
+      mapView,
       <FirstPersonView
         key="first-person"
         id="first-person"
         height="50%"
         viewState={{id: MAPLIBRE_VIEW_ID, position: [0, 0, 50]}}
-        clear
       />
     ];
   }
-  return <MapView id={MAPLIBRE_VIEW_ID} repeat />;
-}
-
-/** Deck views for the standalone root, which has no basemap. */
-function renderStandaloneViews({infovis}) {
-  if (infovis) {
-    return <OrbitView id="infovis" controller fov={50} minZoom={0} maxZoom={20} />;
-  }
-  return <MapView id="orthographic" controller orthographic repeat />;
+  return mapView;
 }
 
 /**
  * Renders the example layers over a MapLibre map, or in a standalone deck.gl canvas for the
- * infovis and orthographic settings, which the map camera cannot show.
+ * infovis setting, whose orbit camera the map cannot show.
  *
  * The `ref` receives `pickObjects` and `pickMultipleObjects`, which log and display their results.
  */
 export default function DeckMap({ref, layers, effects, settings, shakeCamera, onClick}) {
-  const {infovis, orthographic, pickingRadius, drawPickingColors, useDevicePixels, interleaved} =
-    settings;
-  const standalone = infovis || orthographic;
+  const {infovis, pickingRadius, drawPickingColors, useDevicePixels, interleaved} = settings;
 
   const [map, setMap] = useState(null);
   const [hoveredItem, setHoveredItem] = useState(null);
   const [clickedItem, setClickedItem] = useState(null);
   const [queriedItems, setQueriedItems] = useState(null);
   const [metrics, setMetrics] = useState(null);
-  const [viewStates, setViewStates] = useState(INITIAL_STANDALONE_VIEW_STATES);
+  const [viewState, setViewState] = useState(INITIAL_INFOVIS_VIEW_STATE);
   /** The overlay of the map root or the Deck of the standalone root. Both can pick. */
   const deckRef = useRef(null);
 
@@ -144,9 +136,8 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
 
   // Shaking the camera forces deck.gl to render every frame.
   useAnimationFrame(shakeCamera, () => {
-    if (standalone) {
-      const viewId = infovis ? 'infovis' : 'orthographic';
-      setViewStates(current => ({...current, [viewId]: shake(current[viewId])}));
+    if (infovis) {
+      setViewState(shake);
     } else if (map) {
       const {lng, lat} = map.getCenter();
       const {latitude, longitude} = shake({latitude: lat, longitude: lng});
@@ -167,9 +158,7 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
     [onClick]
   );
   const onMetrics = useCallback(value => setMetrics({...value}), []);
-  const onViewStateChange = useCallback(({viewId, viewState}) => {
-    setViewStates(current => ({...current, [viewId]: viewState}));
-  }, []);
+  const onViewStateChange = useCallback(params => setViewState(params.viewState), []);
 
   // Only show infovis layers in infovis mode and vice versa
   const layerFilter = useCallback(
@@ -198,13 +187,13 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
       <div style={{position: 'absolute', top: '10px', left: '100px', zIndex: 999}}>
         <RenderMetrics metrics={metrics} />
       </div>
-      {standalone ? (
+      {infovis ? (
         <StandaloneDeckGL
           {...deckProps}
-          viewState={viewStates}
+          viewState={viewState}
           onViewStateChange={onViewStateChange}
         >
-          {renderStandaloneViews(settings)}
+          <OrbitView id="infovis" controller fov={50} minZoom={0} maxZoom={20} />
           {layers.map(layer => (
             <deckLayer key={layer.id} layer={layer} />
           ))}
