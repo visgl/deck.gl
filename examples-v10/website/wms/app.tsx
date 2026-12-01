@@ -4,8 +4,9 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {_WMSLayer as WMSLayer} from '@deck.gl/geo-layers';
+import {DeckGL} from '@deck.gl/react';
+import {_WMSLayer as WMSLayer} from '@deck.gl/react/geo-layers';
+import type {_WMSLayer as DeckWMSLayer} from '@deck.gl/geo-layers';
 
 import type {MapViewState} from '@deck.gl/core';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
@@ -59,35 +60,29 @@ export default function App({
     featureInfo: string;
   } | null>(null);
 
-  const layer = new WMSLayer({
-    data: serviceUrl,
-    serviceType: 'wms',
-    layers,
-    pickable: true,
-
-    onMetadataLoad,
-    onMetadataLoadError,
-
-    onClick: ({bitmap}: BitmapLayerPickingInfo) => {
-      if (bitmap) {
-        const x = bitmap.pixel[0];
-        const y = bitmap.pixel[1];
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        layer.getFeatureInfoText(x, y).then(featureInfo => {
-          setSelection({x, y, featureInfo});
-        });
-      }
-    }
-  });
-
   return (
     <>
-      <DeckGL
-        device={device}
-        layers={[layer]}
-        initialViewState={initialViewState}
-        controller={CONTROLLER}
-      />
+      <DeckGL device={device} initialViewState={initialViewState} controller={CONTROLLER}>
+        <WMSLayer
+          data={serviceUrl}
+          serviceType="wms"
+          layers={layers}
+          pickable={true}
+          onMetadataLoad={onMetadataLoad}
+          onMetadataLoadError={onMetadataLoadError}
+          onClick={({bitmap, layer}: BitmapLayerPickingInfo) => {
+            if (bitmap) {
+              const x = bitmap.pixel[0];
+              const y = bitmap.pixel[1];
+              // The picked layer is this WMSLayer, which has no instance variable in JSX.
+              // eslint-disable-next-line @typescript-eslint/no-floating-promises
+              (layer as DeckWMSLayer).getFeatureInfoText(x, y).then(featureInfo => {
+                setSelection({x, y, featureInfo});
+              });
+            }
+          }}
+        />
+      </DeckGL>
       {selection && (
         <div
           className="selected-feature-info"
