@@ -432,13 +432,16 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   renderLayers(): Layer | null | LayersList {
     const {visibleMinZoom, visibleMaxZoom, extent} = this.props;
     const tileset = this.state.tileset!;
-    const {minZoom} = tileset;
+    const {minZoom, unroundedMinZoom} = tileset;
     const {viewport} = this.context;
     const {zoom} = viewport;
     const hidden =
       (visibleMinZoom != null && zoom < visibleMinZoom) ||
       (visibleMaxZoom != null && zoom > visibleMaxZoom) ||
-      (minZoom != null && !extent && zoom < minZoom && !canUseGlobeRootTile(viewport, minZoom));
+      (unroundedMinZoom != null &&
+        !extent &&
+        zoom < unroundedMinZoom &&
+        !canUseGlobeRootTile(viewport, minZoom));
     if (hidden) {
       // Clear cached sublayer references so they are recreated when visible again
       for (const tile of tileset.tiles) {

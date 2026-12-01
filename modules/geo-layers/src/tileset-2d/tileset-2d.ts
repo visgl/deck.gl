@@ -936,6 +936,12 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return this._minZoom;
   }
 
+  /** Resolved camera visibility threshold before rounding to a tile level. @internal */
+  get unroundedMinZoom(): number | undefined {
+    const {minZoom} = this.opts;
+    return typeof minZoom === 'number' && Number.isFinite(minZoom) ? minZoom : undefined;
+  }
+
   /** Active refinement strategy for placeholder handling. */
   get refinementStrategy(): RefinementStrategy {
     return this.opts.refinementStrategy || STRATEGY_DEFAULT;

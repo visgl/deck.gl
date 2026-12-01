@@ -262,7 +262,7 @@ The max zoom level of the layer's data. When overzoomed (i.e. `zoom > maxZoom`),
 
 #### `minZoom` (number, optional) {#minzoom}
 
-The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`), the layer will not display any tiles unless `extent` is defined, to avoid issuing too many tile requests. On a `GlobeView` with the default `minZoom` of 0, the layer displays the single zoom-0 tile when the viewport zoom is below 0.
+The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`), the layer will not display any tiles unless `extent` is defined, to avoid issuing too many tile requests. On a `GlobeView` whose tileset starts at zoom 0, the requested tile zoom is clamped to 0 when it would otherwise fall below the root. Explicit visibility bounds still apply.
 
 - Default: 0
 

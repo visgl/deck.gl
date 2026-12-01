@@ -258,7 +258,7 @@ function getIdentityTileIndices(
 }
 
 /** Whether an underzoomed globe can use the single world tile. */
-export function canUseGlobeRootTile(viewport: Viewport, minZoom: number): boolean {
+export function canUseGlobeRootTile(viewport: Viewport, minZoom: number | undefined): boolean {
   return minZoom === 0 && viewport instanceof GlobeViewport;
 }
 
