@@ -13,12 +13,16 @@ export type DeckWithMapLibreProps = Omit<DeckGLProps, 'initialViewState' | 'view
   views?: View | View[];
 };
 
-/** A base map behind one deck.gl view, the viewport it follows and the camera it last applied. */
+/** A base map behind one deck.gl view, the viewport it follows and what it last applied. */
 type BaseMap = {
   container: HTMLDivElement | null;
   map: MapLibreMap | null;
   viewport?: WebMercatorViewport;
-  applied?: string;
+  size?: string;
+  camera?: string;
+  /** Stable callbacks, so React does not detach and reattach them on every render. */
+  setContainer: (element: HTMLDivElement | null) => void;
+  onLoad: (event: {target: MapLibreMap}) => void;
 };
 
 const BASE_MAP_STYLE: React.CSSProperties = {position: 'absolute', overflow: 'hidden'};
@@ -36,12 +40,46 @@ function applyViewport(baseMap: BaseMap): void {
     width: `${width}px`,
     height: `${height}px`
   });
-  const camera = [width, height, longitude, latitude, zoom, pitch, bearing].join();
-  if (map && camera !== baseMap.applied) {
-    baseMap.applied = camera;
+  if (!map) {
+    return;
+  }
+  // Resizing reallocates the map canvas, so only do it when the view's size changes
+  const size = `${width}x${height}`;
+  if (size !== baseMap.size) {
+    baseMap.size = size;
     map.resize();
+  }
+  const camera = [longitude, latitude, zoom, pitch, bearing].join();
+  if (camera !== baseMap.camera) {
+    baseMap.camera = camera;
     map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
   }
+}
+
+/** Creates the record for one base map. */
+function createBaseMap(): BaseMap {
+  const baseMap: BaseMap = {
+    container: null,
+    map: null,
+    setContainer: element => {
+      baseMap.container = element;
+      if (element) {
+        applyViewport(baseMap);
+      } else {
+        // The map unmounts with its container
+        baseMap.map = null;
+      }
+    },
+    // The react-map-gl ref is set before the map exists, so take the map when it loads.
+    // deck.gl may have rendered before then.
+    onLoad: event => {
+      baseMap.map = event.target;
+      baseMap.size = undefined;
+      baseMap.camera = undefined;
+      applyViewport(baseMap);
+    }
+  };
+  return baseMap;
 }
 
 /**
@@ -80,32 +118,10 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
     <>
       {mapViews.map(view => {
         const {id, mapStyle} = view.props;
-        const baseMap = (baseMaps.current[id] ||= {container: null, map: null});
+        const baseMap = (baseMaps.current[id] ||= createBaseMap());
         return (
-          <div
-            key={id}
-            ref={element => {
-              baseMap.container = element;
-              if (element) {
-                applyViewport(baseMap);
-              } else {
-                // The map unmounts with its container
-                baseMap.map = null;
-              }
-            }}
-            style={BASE_MAP_STYLE}
-          >
-            <Map
-              mapStyle={mapStyle}
-              interactive={false}
-              // The map ref is set before the map exists, so take the map when it loads.
-              // deck.gl may have rendered before then.
-              onLoad={event => {
-                baseMap.map = event.target;
-                baseMap.applied = undefined;
-                applyViewport(baseMap);
-              }}
-            />
+          <div key={id} ref={baseMap.setContainer} style={BASE_MAP_STYLE}>
+            <Map mapStyle={mapStyle} interactive={false} onLoad={baseMap.onLoad} />
           </div>
         );
       })}
