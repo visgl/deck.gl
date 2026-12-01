@@ -75,7 +75,11 @@ test.each([
 ])(
   'WMSLayer#getFeatureInfoText repeats the GetMap request (WMS %s)',
   async (version, crsKey, xKey, yKey) => {
-    const {mapURL, featureInfoURL, text} = await getRequestURLs({version, format: 'image/jpeg'});
+    const {mapURL, featureInfoURL, text} = await getRequestURLs({
+      version,
+      format: 'image/jpeg',
+      styles: 'night'
+    });
 
     expect(text).toBe('feature info');
     expect(featureInfoURL.searchParams.get('REQUEST')).toBe('GetFeatureInfo');
@@ -84,6 +88,7 @@ test.each([
     }
     expect(featureInfoURL.searchParams.get('BBOX')).toBe('-10,-20,30,40');
     expect(featureInfoURL.searchParams.get('FORMAT')).toBe('image/jpeg');
+    expect(featureInfoURL.searchParams.get('STYLES')).toBe('night');
     expect(featureInfoURL.searchParams.get('QUERY_LAYERS')).toBe('roads');
     expect(featureInfoURL.searchParams.get('INFO_FORMAT')).toBe('text/plain');
     expect(featureInfoURL.searchParams.get(xKey)).toBe('5');

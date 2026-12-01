@@ -165,10 +165,11 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
         bbox: [...boundingBox[0], ...boundingBox[1]],
         layers: layerList,
         query_layers: layerList,
-        styles,
+        // An `undefined` value would replace the source's configured default, which GetMap used.
+        ...(styles !== undefined && {styles}),
+        ...(crs !== undefined && {crs}),
         width,
         height,
-        crs,
         x,
         y,
         info_format: 'text/plain'
