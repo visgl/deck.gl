@@ -142,11 +142,11 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
     ].includes(geometry.geometryType);
     /** Prepared renderer input stays columnar when the selected renderer supports it. */
     const useNative = native && !this.usesGeoJsonRenderer(props, geometry.geometryType);
-    if (this.requiresStorage && (!useNative || geometry.geometryType === 'geoarrow.point')) {
+    if (this.requiresStorage && !useNative) {
       this.setState({geometry: null, features: null, renderData: null});
       this.raiseError(
         new Error(
-          `StorageGeoArrowLayer cannot render ${geometry.geometryType} with the supplied options. It supports native lines and flat polygons without extensions.`
+          `StorageGeoArrowLayer cannot render ${geometry.geometryType} with the supplied options. It supports native points, lines, and flat polygons without extensions.`
         ),
         'preparing storage geometry'
       );
@@ -321,7 +321,11 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
 /** GeoArrow props for native WebGPU storage rendering. */
 export type StorageGeoArrowLayerProps = Omit<GeoArrowLayerProps, 'model' | 'geometryType'> & {
   /** Explicit native geometry encoding when the Arrow field lacks extension metadata. */
-  geometryType?: 'geoarrow.linestring' | 'geoarrow.polygon' | 'geoarrow.multipolygon';
+  geometryType?:
+    | 'geoarrow.point'
+    | 'geoarrow.linestring'
+    | 'geoarrow.polygon'
+    | 'geoarrow.multipolygon';
 };
 
 /** Renders native GeoArrow with WebGPU, storage-backed paths and fills, and source-row picking. */

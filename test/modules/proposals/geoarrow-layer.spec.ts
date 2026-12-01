@@ -329,6 +329,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
 }
 
 const storageCases = [
+  {type: 'geoarrow.point', outside: 'POINT (100 100)', inside: 'POINT (0 0)'},
   {
     type: 'geoarrow.linestring',
     outside: 'LINESTRING (100 100, 120 100)',
@@ -367,6 +368,7 @@ test.for(storageCases)(
     const layer = new StorageGeoArrowLayer({
       id: 'storage',
       data,
+      getRadius: 6,
       widths: 4,
       pickable: true
     });

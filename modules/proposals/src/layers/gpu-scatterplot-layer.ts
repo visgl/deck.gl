@@ -143,6 +143,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
       id: `${this.id}-model`,
       topology: 'triangle-list',
       isInstanced: true,
+      inferDrawCount: 'instance',
       vertexCount: 6,
       instanceCount: 0,
       attributes: {
