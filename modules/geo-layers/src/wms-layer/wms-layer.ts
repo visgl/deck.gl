@@ -155,20 +155,26 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     }
     const {boundingBox, layers, styles, width, height, crs} = lastRequestParameters;
     const layerList = typeof layers === 'string' ? [layers] : layers;
+    // GetFeatureInfo repeats the map request's FORMAT (WMS 1.1.1 §7.3.3.4, 1.3.0 §7.4.3.3).
+    // loaders.gl's GetFeatureInfo parameters have no `format`, so send it as an extra parameter.
+    const format = lastRequestParameters.format ?? imageSource.wmsParameters.format;
     // The stored parameters use the loaders.gl `boundingBox: [[minX, minY], [maxX, maxY]]` shape
     // that `getImage` accepts. WMS GetFeatureInfo takes a flat `bbox: [minX, minY, maxX, maxY]`.
-    return await imageSource.getFeatureInfoText({
-      bbox: [...boundingBox[0], ...boundingBox[1]],
-      layers: layerList,
-      query_layers: layerList,
-      styles,
-      width,
-      height,
-      crs,
-      x,
-      y,
-      info_format: 'text/plain'
-    });
+    return await imageSource.getFeatureInfoText(
+      {
+        bbox: [...boundingBox[0], ...boundingBox[1]],
+        layers: layerList,
+        query_layers: layerList,
+        styles,
+        width,
+        height,
+        crs,
+        x,
+        y,
+        info_format: 'text/plain'
+      },
+      {format}
+    );
   }
 
   _createImageSource(props: WMSLayerProps): ImageSource {

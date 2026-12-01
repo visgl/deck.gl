@@ -34,33 +34,71 @@ const LAST_REQUEST_PARAMETERS = {
   crs: 'EPSG:3857'
 };
 
-test('WMSLayer#getFeatureInfoText sends the last image request as a WMS bbox', async () => {
-  const layer = new WMSLayer({data: 'https://example.com/maps', layers: ['roads']});
-  const imageSource = layer._createImageSource(layer.props) as WMSImageSource;
-  const requests: unknown[] = [];
-  imageSource.getFeatureInfoText = async parameters => {
-    requests.push(parameters);
-    return 'feature info';
-  };
-  layer.state = {
-    imageSource,
-    lastRequestParameters: LAST_REQUEST_PARAMETERS
-  } as unknown as WMSLayer['state'];
+/** URL parameters shared by GetMap and the GetFeatureInfo request that follows it. */
+const MAP_PARAMETER_KEYS = ['VERSION', 'LAYERS', 'STYLES', 'BBOX', 'WIDTH', 'HEIGHT', 'FORMAT'];
 
-  expect(await layer.getFeatureInfoText(5, 7)).toBe('feature info');
-  expect(requests).toEqual([
-    {
-      bbox: [-10, -20, 30, 40],
-      layers: ['roads'],
-      query_layers: ['roads'],
-      width: 800,
-      height: 600,
-      crs: 'EPSG:3857',
-      x: 5,
-      y: 7,
-      info_format: 'text/plain'
+/**
+ * Returns the GetMap URL for the stored image parameters, and the GetFeatureInfo URL that
+ * `WMSLayer#getFeatureInfoText` fetches for a click at (5, 7).
+ */
+async function getRequestURLs(
+  wmsParameters: Record<string, unknown>,
+  imageParameters: Record<string, unknown> = {}
+): Promise<{mapURL: URL; featureInfoURL: URL; text: string | null}> {
+  const layer = new WMSLayer({
+    data: 'https://example.com/maps',
+    layers: ['roads'],
+    loadOptions: {wms: {wmsParameters}}
+  });
+  const imageSource = layer._createImageSource(layer.props) as WMSImageSource;
+  const fetchedURLs: string[] = [];
+  imageSource.fetch = async url => {
+    fetchedURLs.push(url);
+    return new Response('feature info');
+  };
+  const lastRequestParameters = {...LAST_REQUEST_PARAMETERS, ...imageParameters};
+  layer.state = {imageSource, lastRequestParameters} as unknown as WMSLayer['state'];
+
+  const text = await layer.getFeatureInfoText(5, 7);
+  // `getImage` converts `boundingBox` the same way before building its GetMap URL.
+  const {boundingBox, ...mapParameters} = lastRequestParameters;
+  const mapURL = imageSource.getMapURL({
+    ...mapParameters,
+    bbox: [...boundingBox[0], ...boundingBox[1]]
+  } as Parameters<WMSImageSource['getMapURL']>[0]);
+  return {mapURL: new URL(mapURL), featureInfoURL: new URL(fetchedURLs[0]), text};
+}
+
+test.each([
+  ['1.1.1', 'SRS', 'X', 'Y'],
+  ['1.3.0', 'CRS', 'I', 'J']
+])(
+  'WMSLayer#getFeatureInfoText repeats the GetMap request (WMS %s)',
+  async (version, crsKey, xKey, yKey) => {
+    const {mapURL, featureInfoURL, text} = await getRequestURLs({version, format: 'image/jpeg'});
+
+    expect(text).toBe('feature info');
+    expect(featureInfoURL.searchParams.get('REQUEST')).toBe('GetFeatureInfo');
+    for (const key of [...MAP_PARAMETER_KEYS, crsKey]) {
+      expect(featureInfoURL.searchParams.get(key), key).toBe(mapURL.searchParams.get(key));
     }
-  ]);
+    expect(featureInfoURL.searchParams.get('BBOX')).toBe('-10,-20,30,40');
+    expect(featureInfoURL.searchParams.get('FORMAT')).toBe('image/jpeg');
+    expect(featureInfoURL.searchParams.get('QUERY_LAYERS')).toBe('roads');
+    expect(featureInfoURL.searchParams.get('INFO_FORMAT')).toBe('text/plain');
+    expect(featureInfoURL.searchParams.get(xKey)).toBe('5');
+    expect(featureInfoURL.searchParams.get(yKey)).toBe('7');
+  }
+);
+
+test('WMSLayer#getFeatureInfoText uses the image request FORMAT override', async () => {
+  const {mapURL, featureInfoURL} = await getRequestURLs(
+    {version: '1.3.0', format: 'image/jpeg'},
+    {format: 'image/png'}
+  );
+
+  expect(mapURL.searchParams.get('FORMAT')).toBe('image/png');
+  expect(featureInfoURL.searchParams.get('FORMAT')).toBe('image/png');
 });
 
 test('WMSLayer#getFeatureInfoText resolves to null for other image sources', async () => {
