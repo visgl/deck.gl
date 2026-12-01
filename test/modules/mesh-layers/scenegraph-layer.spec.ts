@@ -8,6 +8,7 @@ import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 import {project32} from '@deck.gl/core';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
+import {scenegraphPbrMaterial} from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-pbr-material';
 import {CubeGeometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
 import {GLTFAnimator} from '@luma.gl/engine/gltf';
 
@@ -68,6 +69,15 @@ test('ScenegraphLayer#WebGPU shader preserves instance picking and highlighting'
   expect(source).toContain('DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry)');
   expect(source).toContain('return vec4<f32>(inputs.pickingColor, 1.0)');
   expect(source).toContain('picking.isHighlightActive > 0.5');
+});
+
+test('ScenegraphLayer#WebGPU shader passes the facing of double-sided materials to pbrMaterial', () => {
+  expect(source).toContain('@builtin(front_facing) frontFacing: bool');
+  expect(source).toMatch(/#ifdef DOUBLE_SIDED\n\s*pbr_frontFacing = frontFacing;\n#endif/);
+  // pbrMaterial declares the flag under the same define.
+  expect(scenegraphPbrMaterial.source).toMatch(
+    /#ifdef DOUBLE_SIDED\nvar<private> pbr_frontFacing:/
+  );
 });
 
 test('ScenegraphLayer#tests', () => {

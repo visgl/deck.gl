@@ -104,7 +104,10 @@ fn vertexMain(
 }
 
 @fragment
-fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
+fn fragmentMain(
+  inputs: FragmentInputs,
+  @builtin(front_facing) frontFacing: bool
+) -> @location(0) vec4<f32> {
   fragmentGeometry.uv = inputs.vTexCoord;
 
   if (picking.isActive > 0.5) {
@@ -120,6 +123,10 @@ fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
   var fragColor = inputs.vColor;
 
 #ifdef LIGHTING_PBR
+  // pbrMaterial flips the normals of back faces from this flag; GLSL reads gl_FrontFacing instead.
+#ifdef DOUBLE_SIDED
+  pbr_frontFacing = frontFacing;
+#endif
   fragmentInputs.pbr_vPosition = inputs.pbrPosition;
   // scenegraphPbrMaterial uses the indexed UV fields from the current PBR module.
   fragmentInputs.pbr_vUV0 = inputs.pbrUV;
