@@ -3,22 +3,19 @@ on [deck.gl](http://deck.gl) website.
 
 ### Usage
 
-Copy the content of this folder to your project. 
+This example uses a private proposal layer from the deck.gl checkout. Run from the repository root.
 
 ```bash
-# install dependencies
-npm install
-# or
 yarn
-# bundle and serve the app with vite
-npm start
+cd examples-v10/website/radio
+yarn start
 ```
 
 ### Data format
 
 Sample data is stored in [deck.gl Example Data](https://github.com/visgl/deck.gl-data/tree/master/examples/radio), showing radio stations and their service contour across the United State. [Source](https://www.fcc.gov)
 
-To use your own data, check out the documentation of [MVTLayer](../../../docs/api-reference/geo-layers/mvt-layer.md) and [H3HexagonLayer](../../../docs/api-reference/geo-layers/h3-hexagon-layer.md).
+To use your own data, check out the documentation of [MVT2DLayer](../../../docs/api-reference/proposals/mvt-2d-layer.md) and [H3HexagonLayer](../../../docs/api-reference/geo-layers/h3-hexagon-layer.md).
 
 For more information about using multiple views, see the [developer guide](../../../docs/developer-guide/views.md).
 

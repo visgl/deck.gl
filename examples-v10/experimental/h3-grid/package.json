@@ -4,9 +4,9 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "start": "vite --open",
+    "start": "vite --config ../../vite.config.local.mjs --open",
     "start-local": "vite --config ../../vite.config.local.mjs",
-    "build": "vite build"
+    "build": "vite build --config ../../vite.config.local.mjs"
   },
   "dependencies": {
     "deck.gl": "^9.0.0",
