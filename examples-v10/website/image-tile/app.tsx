@@ -9,13 +9,13 @@ import {createRoot} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react/legacy';
 import type {Device} from '@luma.gl/core';
 import {OrthographicView} from '@deck.gl/core';
-import {TileLayer} from '@deck.gl/geo-layers';
+import {Tile2DLayer} from '@deck.gl/proposals/layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import {load} from '@loaders.gl/core';
 import {clamp} from '@math.gl/core/matrix';
 
 import type {OrthographicViewState} from '@deck.gl/core';
-import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
 
 const INITIAL_VIEW_STATE: OrthographicViewState = {
@@ -26,7 +26,7 @@ const INITIAL_VIEW_STATE: OrthographicViewState = {
 const ROOT_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/image-tiles/moon.image';
 
-function getTooltip({tile, bitmap}: TileLayerPickingInfo<ImageBitmap, BitmapLayerPickingInfo>) {
+function getTooltip({tile, bitmap}: Tile2DLayerPickingInfo<ImageBitmap, BitmapLayerPickingInfo>) {
   if (tile && bitmap) {
     const {x, y, z} = tile.index;
     return `\
@@ -80,7 +80,8 @@ export default function App({
 
   const tileLayer =
     dimensions &&
-    new TileLayer<ImageBitmap>({
+    new Tile2DLayer<ImageBitmap>({
+      data: null,
       pickable: autoHighlight,
       tileSize: dimensions.tileSize,
       autoHighlight,

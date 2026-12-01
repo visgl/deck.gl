@@ -7,12 +7,12 @@ import {createRoot} from 'react-dom/client';
 
 import {DeckGL} from '@deck.gl/react/legacy';
 import {MapView} from '@deck.gl/core';
-import {TileLayer} from '@deck.gl/geo-layers';
+import {Tile2DLayer} from '@deck.gl/proposals/layers';
 import {BitmapLayer, PathLayer} from '@deck.gl/layers';
 import ZoomRangeWidget from './zoom-range-widget';
 
 import type {Position, MapViewState} from '@deck.gl/core';
-import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {Device} from '@luma.gl/core';
 
 const INITIAL_VIEW_STATE: MapViewState = {
@@ -42,7 +42,7 @@ const LINK_STYLE: React.CSSProperties = {
   cursor: 'grab'
 };
 
-function getTooltip({tile}: TileLayerPickingInfo) {
+function getTooltip({tile}: Tile2DLayerPickingInfo) {
   if (tile) {
     const {x, y, z} = tile.index;
     return `tile: x: ${x}, y: ${y}, z: ${z}`;
@@ -82,7 +82,7 @@ export default function App({
     [onZoomChange]
   );
 
-  const tileLayer = new TileLayer<ImageBitmap>({
+  const tileLayer = new Tile2DLayer<ImageBitmap>({
     // https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames#Tile_servers
     data: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
 

@@ -10,7 +10,7 @@ import {
   PolygonLayer,
   ScatterplotLayer
 } from '@deck.gl/layers';
-import {TileLayer} from '@deck.gl/geo-layers';
+import {Tile2DLayer} from '@deck.gl/proposals/layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import {MaskExtension} from '@deck.gl/extensions';
 
@@ -190,7 +190,7 @@ export function buildLayers(options: LayerBuildOptions): Layer[] {
   // Multi-view mode - add additional layers
   return [
     // OSM tile layer for minimap
-    new TileLayer({
+    new Tile2DLayer({
       id: 'osm-tiles',
       data: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       minZoom: 0,

@@ -8,7 +8,8 @@ import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
 import {MapView, WebMercatorViewport, FlyToInterpolator} from '@deck.gl/core';
 import {ScatterplotLayer, PathLayer} from '@deck.gl/layers';
-import {MVTLayer, H3HexagonLayer} from '@deck.gl/geo-layers';
+import {H3HexagonLayer} from '@deck.gl/geo-layers';
+import {MVT2DLayer} from '@deck.gl/proposals/layers';
 import {DeckGL} from '@deck.gl/react/legacy';
 import type {Device} from '@luma.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';
@@ -205,9 +206,10 @@ export default function App({
 
   const layers = [
     stations.length > 0 &&
-      new MVTLayer<ServiceContour>({
+      new MVT2DLayer({
         id: 'service-contours',
         data: DATA_URL.CONTOURS,
+        viewIds: ['main'],
         maxZoom: 8,
         onTileError: () => {},
         pickable: true,
@@ -218,7 +220,7 @@ export default function App({
         opacity: 0.2,
         lineWidthMinPixels: 2,
         getLineColor: f => {
-          const {type, frequency} = stationMap[f.properties.callSign];
+          const {type, frequency} = stationMap[(f.properties as ServiceContour).callSign];
           return type === 'AM' ? amColorScale(frequency) : fmColorScale(frequency);
         },
         getFillColor: [255, 255, 255, 0]
