@@ -38,11 +38,15 @@ const ROTATION_STEP_DURATION = 30000;
 
 /**
  * Turns the camera until the user interacts with the map. MapLibre owns the camera, so each
- * step is an `easeTo` that starts the next one when it ends.
+ * step is an `easeTo` that starts the next one when it ends. Users who prefer reduced motion get
+ * no rotation: MapLibre makes their `easeTo` instant, and an instant step would start the next
+ * one synchronously, without end.
  */
 function useCameraRotation(mapRef: MapRef | null) {
   useEffect(() => {
-    if (!mapRef) return undefined;
+    if (!mapRef || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
     const map = mapRef.getMap();
     let rotating = true;
     const rotate = () => {
