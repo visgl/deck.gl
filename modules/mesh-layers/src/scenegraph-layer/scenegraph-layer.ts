@@ -6,6 +6,7 @@ import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
   Layer,
+  project,
   project32,
   color,
   picking,
@@ -48,7 +49,8 @@ import {
   Color,
   Accessor,
   ArrowAccessor,
-  DefaultProps
+  DefaultProps,
+  ProjectUniforms
 } from '@deck.gl/core';
 
 type GLTFInstantiatorOptions = Parameters<typeof createScenegraphsFromGLTF>[2];
@@ -507,7 +509,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     };
   }
 
-  draw({context}) {
+  /** Draws every model of the scenegraph once per instance. */
+  draw({context, shaderModuleProps}) {
     if (!this.state.scenegraph || (this.state.columns?.loading && !this.state.columns.length))
       return;
 
@@ -518,8 +521,13 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
     const {viewport, renderPass} = this.context;
     const {sizeScale, sizeMinPixels, sizeMaxPixels, coordinateSystem} = this.props;
+    // pbr_vPosition is the project module's common position, which is relative to the projection
+    // origin in offset modes. Use the project module's camera, which is in the same frame.
+    const {cameraPosition} = shaderModuleProps?.project
+      ? (project.getUniforms(shaderModuleProps.project) as ProjectUniforms)
+      : viewport;
     const pbrProjectionProps = {
-      camera: viewport.cameraPosition as [number, number, number]
+      camera: cameraPosition as [number, number, number]
     };
 
     const numInstances = this.getNumInstances();

@@ -5,7 +5,7 @@
 import {test, expect} from 'vitest';
 import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 
-import {project32} from '@deck.gl/core';
+import {WebMercatorViewport, project32} from '@deck.gl/core';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
 import {CubeGeometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
@@ -133,4 +133,51 @@ test('ScenegraphLayer#tests', () => {
   });
 
   testLayer({Layer: ScenegraphLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('ScenegraphLayer#PBR camera is in the frame of the project module', () => {
+  // At zoom 12 and above, common positions are relative to an origin near the viewport center.
+  const viewport = new WebMercatorViewport({
+    width: 100,
+    height: 100,
+    longitude: -122.45,
+    latitude: 37.75,
+    zoom: 16,
+    pitch: 30
+  });
+  let model: Model | undefined;
+  testLayer({
+    Layer: ScenegraphLayer,
+    viewport,
+    testCases: [
+      {
+        title: 'offset projection mode',
+        props: {
+          data: [{position: [-122.45, 37.75]}],
+          getPosition: d => d.position,
+          scenegraph: true,
+          _lighting: 'pbr',
+          getScene: (_scenegraph, {device, layer}) => {
+            model = new Model(device!, {
+              ...layer.getShaders(),
+              geometry: new CubeGeometry(),
+              isInstanced: true,
+              bufferLayout: layer.getAttributeManager()!.getBufferLayouts()
+            });
+            return new GroupNode([new ModelNode({model})]);
+          }
+        },
+        onAfterUpdate: () => {
+          const {project, pbrProjection} = model!.shaderInputs.getUniformValues() as Record<
+            string,
+            Record<string, number[]>
+          >;
+          const camera = Array.from(pbrProjection.camera);
+          expect(camera).toEqual(Array.from(project.cameraPosition));
+          expect(camera, 'differs from the absolute camera').not.toEqual(viewport.cameraPosition);
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
 });
