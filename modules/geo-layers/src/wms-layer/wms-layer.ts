@@ -76,13 +76,8 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     imageSource: ImageSource;
     image: ImageType;
     bounds: [number, number, number, number];
-    lastRequestParameters: {
-      bbox: [number, number, number, number];
-      layers: string[];
-      srs: 'EPSG:4326' | 'EPSG:3857';
-      width: number;
-      height: number;
-    };
+    /** Parameters of the last image request, reused to query feature info */
+    lastRequestParameters: GetImageParameters;
     lastRequestId: number;
     _nextRequestId: number;
     /** TODO: Change any => setTimeout return type. Different between Node and browser... */
@@ -137,7 +132,7 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       image &&
       new BitmapLayer({
         ...this.getSubLayerProps({id: 'bitmap'}),
-        _imageCoordinateSystem: lastRequestParameters.srs === 'EPSG:4326' ? 'lnglat' : 'cartesian',
+        _imageCoordinateSystem: lastRequestParameters.crs === 'EPSG:4326' ? 'lnglat' : 'cartesian',
         bounds,
         image
       })
@@ -147,9 +142,12 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
   async getFeatureInfoText(x: number, y: number): Promise<string | null> {
     const {lastRequestParameters} = this.state;
     if (lastRequestParameters) {
+      // `getImage` converts `boundingBox` to the flat WMS `bbox`; `getFeatureInfoText` does not.
+      const {boundingBox, ...requestParameters} = lastRequestParameters;
       // @ts-expect-error Undocumented method
       const featureInfo = await this.state.imageSource.getFeatureInfoText?.({
-        ...lastRequestParameters,
+        ...requestParameters,
+        bbox: [...boundingBox[0], ...boundingBox[1]],
         query_layers: lastRequestParameters.layers,
         x,
         y,
@@ -238,7 +236,6 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       // If a request takes a long time, later requests may have already loaded.
       if (this.state.lastRequestId < requestId) {
         this.getCurrentLayer()?.props.onImageLoad(requestId);
-        // Not type safe...
         this.setState({
           image,
           bounds,

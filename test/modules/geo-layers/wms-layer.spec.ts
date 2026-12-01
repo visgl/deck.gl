@@ -22,6 +22,45 @@ test.each([undefined, 'wms'] as const)('WMSLayer creates a URL source (%s)', ser
   expect(source).toMatchObject({wmsParameters: {version: '1.1.1'}});
 });
 
+test('WMSLayer#getFeatureInfoText sends the last image request as a WMS bbox', async () => {
+  const requests: Record<string, unknown>[] = [];
+  const imageSource = {
+    getFeatureInfoText: async (parameters: Record<string, unknown>) => {
+      requests.push(parameters);
+      return 'feature info';
+    }
+  };
+  const layer = new WMSLayer({data: 'https://example.com/maps', layers: ['roads']});
+  layer.state = {
+    imageSource,
+    lastRequestParameters: {
+      layers: ['roads'],
+      boundingBox: [
+        [-10, -20],
+        [30, 40]
+      ],
+      width: 800,
+      height: 600,
+      crs: 'EPSG:3857'
+    }
+  } as unknown as WMSLayer['state'];
+
+  expect(await layer.getFeatureInfoText(5, 7)).toBe('feature info');
+  expect(requests).toEqual([
+    {
+      layers: ['roads'],
+      bbox: [-10, -20, 30, 40],
+      width: 800,
+      height: 600,
+      crs: 'EPSG:3857',
+      query_layers: ['roads'],
+      x: 5,
+      y: 7,
+      info_format: 'application/vnd.ogc.gml'
+    }
+  ]);
+});
+
 test.skip('WMSLayer', async () => {
   const testCases = generateLayerTests({
     Layer: WMSLayer,
