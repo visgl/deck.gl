@@ -22,12 +22,8 @@ const initialViewState = {
   maxPitch: 60
 };
 
-/** Frame each data encoding around the areas it emphasizes. */
-const viewCameras = {
-  trails: initialViewState,
-  connections: {focus: [-73.989, 40.722], zoom: 12.15, pitch: 47, bearing: -29},
-  pickups: {focus: [-73.986, 40.727], zoom: 13.05, pitch: 58, bearing: -48}
-};
+/** Wider camera for the sampled pickup and drop-off links. */
+const connectionView = {zoom: 12.15, pitch: 47, bearing: -29};
 
 /** Trip timestamp units advanced per second of playback. */
 const playbackSpeed = 60;
@@ -181,14 +177,13 @@ export async function createTaxiScene({
   let deck;
   let headTime;
   let timedHeadLayer;
-  let activeView = 'trails';
-  let overlays;
-  let viewRequest = 0;
+  let showingConnections = false;
+  let connectionLayer;
 
   /** Updates the animated layers and reuses head data on pointer-only redraws. */
   function getLayers() {
-    if (activeView !== 'trails') {
-      return [buildingLayer, routeLayer, ...overlays[activeView]];
+    if (showingConnections) {
+      return [buildingLayer, routeLayer, connectionLayer];
     }
     if (headTime !== currentTime) {
       headTime = currentTime;
@@ -216,7 +211,7 @@ export async function createTaxiScene({
 
   /** Advances trip playback only while the scene is visible. */
   function scheduleAnimation() {
-    if (playing && activeView === 'trails' && ready && inView && !document.hidden) {
+    if (playing && !showingConnections && ready && inView && !document.hidden) {
       if (!animationFrame) {
         animationFrame = requestAnimationFrame(animate);
       }
@@ -245,16 +240,16 @@ export async function createTaxiScene({
     const width = canvas.clientWidth || captureWidth;
     const height = canvas.clientHeight || captureHeight;
     const scale = Math.max(width / captureWidth, height / captureHeight);
-    const {focus, ...camera} = viewCameras[activeView];
+    const camera = showingConnections ? connectionView : initialViewState;
     const captureZoom = camera.zoom + Math.min(0, Math.log2(captureWidth / 650));
     const altitude = (1.5 * scale * captureHeight) / height;
     const viewState = {...initialViewState, ...camera, zoom: captureZoom + Math.log2(scale)};
-    if (focus) {
+    if (showingConnections) {
       const viewport = new WebMercatorViewport({...viewState, width, height, altitude});
       const compact = captureWidth < 650;
       // Offset the featured data into the open map area at either screen size.
       const focalPoint = [width * (compact ? 0.52 : 0.66), height * (compact ? 0.69 : 0.59)];
-      Object.assign(viewState, viewport.panByPosition(focus, focalPoint));
+      Object.assign(viewState, viewport.panByPosition([-73.989, 40.722], focalPoint));
     }
     return {
       views: new MapView({altitude}),
@@ -262,36 +257,28 @@ export async function createTaxiScene({
     };
   }
 
-  /** Loads the analytical layers on demand and applies only the latest view request. */
-  async function setView(view) {
-    const request = ++viewRequest;
-    if (view !== 'trails' && !overlays) {
-      const {createTaxiOverlays} = await import(
-        /* webpackChunkName: "home-taxi-overlays" */ './taxi-overlays'
+  /** Switches between Trails and Connections on the same canvas. */
+  async function showConnections(show) {
+    if (show && !connectionLayer) {
+      const {createTaxiConnections} = await import(
+        /* webpackChunkName: "home-taxi-connections" */ './taxi-connections'
       );
-      if (signal.aborted || request !== viewRequest) {
-        return false;
+      signal.throwIfAborted();
+      connectionLayer = createTaxiConnections(routes);
+    }
+    signal.throwIfAborted();
+    showingConnections = show;
+    const {views, viewState} = getStartingViewProps();
+    deck.setProps({
+      views,
+      layers: getLayers(),
+      viewState: {
+        ...viewState,
+        transitionDuration: reducedMotion.matches ? 0 : 780,
+        transitionInterpolator: new FlyToInterpolator()
       }
-      overlays = createTaxiOverlays(routes);
-    }
-    if (signal.aborted) {
-      return false;
-    }
-    if (view !== activeView) {
-      activeView = view;
-      const {views, viewState} = getStartingViewProps();
-      deck.setProps({
-        views,
-        layers: getLayers(),
-        viewState: {
-          ...viewState,
-          transitionDuration: reducedMotion.matches ? 0 : 820,
-          transitionInterpolator: new FlyToInterpolator()
-        }
-      });
-      scheduleAnimation();
-    }
-    return true;
+    });
+    scheduleAnimation();
   }
 
   try {
@@ -349,7 +336,7 @@ export async function createTaxiScene({
 
   return {
     setPlaying,
-    setView,
+    showConnections,
     reset() {
       deck.setProps(getStartingViewProps());
     },

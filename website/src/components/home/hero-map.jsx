@@ -4,180 +4,142 @@
 
 import React, {useEffect, useRef, useState} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import {buildingDataPath, loadTaxiData, tripDataPath} from './taxi-data';
+import {loadTaxiData, taxiDataPath} from './taxi-data';
 import styles from './hero-map.module.css';
 
 const mobileViewport = '(max-width: 760px)';
-const desktopViewport = '(width > 760px)';
-const motionQuery = '(prefers-reduced-motion: no-preference)';
-/** Reference viewport for the narrow capture and its live camera crop. */
+const motion = '(prefers-reduced-motion: no-preference)';
+const mobileMotion = `${mobileViewport} and ${motion}`;
+const wideMotion = `(width > 760px) and ${motion}`;
 const mobileCapture = {width: 420, height: 656};
-/** Reference viewport for the wide capture and its live camera crop. */
-const desktopCapture = {width: 1440, height: 648};
+const wideCapture = {width: 1440, height: 648};
 
-/** Caption and reference link for each live map view. */
-const taxiViews = {
-  trails: {
-    label: 'Trails',
-    title: 'New York City taxi trips',
-    link: 'Full map',
-    path: '/examples/trips-layer'
-  },
-  connections: {
-    label: 'Connections',
-    title: 'Taxi connections',
-    description: 'A sample of pickup and drop-off links.',
-    link: 'ArcLayer',
-    path: '/docs/api-reference/layers/arc-layer'
-  },
-  pickups: {
-    label: 'Pickups',
-    title: 'Taxi pickup hotspots',
-    description: 'Taller columns mark more pickups.',
-    link: 'ColumnLayer',
-    path: '/docs/api-reference/layers/column-layer'
-  }
-};
-
-/** Shows the captured taxi scene until the interactive map draws its first frame. */
+/** Opens with responsive artwork and reveals the live map on its first draw. */
 export default function HeroMap() {
   const canvasRef = useRef(null);
   const playbackRef = useRef(null);
   const sceneRef = useRef(null);
-  const viewRequestRef = useRef(0);
   const [status, setStatus] = useState('preview');
   const [pausedAtHandoff, setPausedAtHandoff] = useState(false);
-  const [activeView, setActiveView] = useState('trails');
-  const [pendingView, setPendingView] = useState(null);
+  const [connections, setConnections] = useState(false);
+  const [loadingView, setLoadingView] = useState(false);
   const [viewError, setViewError] = useState(false);
   const ready = status === 'ready';
+  const showingConnections = ready && connections;
   const baseUrl = useBaseUrl('/');
-  const artworkUrl = useBaseUrl('/images/home/');
-  const view = taxiViews[ready ? activeView : 'trails'];
-  const viewUrl = useBaseUrl(view.path);
-  const desktopPoster = `${artworkUrl}taxi-wide.webp`;
-  const mobilePoster = `${artworkUrl}taxi-mobile.webp`;
-  const desktopIntro = `${artworkUrl}taxi-intro-wide.avif`;
-  const mobileIntro = `${artworkUrl}taxi-intro-mobile.avif`;
-  const desktopMotion = `${desktopViewport} and ${motionQuery}`;
-  const mobileMotion = `${mobileViewport} and ${motionQuery}`;
+  const demoUrl = useBaseUrl('/examples/trips-layer');
+  const widePoster = useBaseUrl('/images/home/taxi-wide.webp');
+  const mobilePoster = useBaseUrl('/images/home/taxi-mobile.webp');
+  const wideIntro = useBaseUrl('/images/home/taxi-intro-wide.avif');
+  const mobileIntro = useBaseUrl('/images/home/taxi-intro-mobile.avif');
+
   useEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
     const canvas = canvasRef.current;
     const playback = playbackRef.current;
-    let scene;
-    setStatus('loading');
 
-    /** Releases the live scene if startup completed before cleanup. */
     function dispose() {
-      if (scene) {
-        if (sceneRef.current === scene) {
-          sceneRef.current = null;
-        }
-        scene.finalize();
-        scene = null;
-      }
+      sceneRef.current?.finalize();
+      sceneRef.current = null;
     }
 
-    /** Restores the preview if loading or rendering the map fails. */
     function reportFailure() {
       if (!signal.aborted) {
         controller.abort();
         setStatus('unavailable');
-        // The error may be reported during a deck.gl draw.
+        // Deck may report an error during a draw.
         queueMicrotask(dispose);
       }
     }
 
-    /** Loads and initializes the live scene without blocking the preview. */
     async function start() {
-      try {
-        const [{createTaxiScene}, data] = await Promise.all([
-          import(/* webpackChunkName: "home-taxi-scene" */ './taxi-scene'),
-          loadTaxiData(baseUrl, signal)
-        ]);
-        signal.throwIfAborted();
-        scene = await createTaxiScene({
-          canvas,
-          data,
-          signal,
-          getCaptureSize: () =>
-            window.matchMedia(mobileViewport).matches ? mobileCapture : desktopCapture,
-          isPaused: () => !playback.checked,
-          onReady: () => {
-            if (!signal.aborted) {
-              setPausedAtHandoff(!playback.checked);
-              setStatus('ready');
-            }
-          },
-          onPlaybackChange: value => {
-            if (!signal.aborted) {
-              playback.checked = value;
-            }
-          },
-          onError: reportFailure
-        });
-        if (signal.aborted) {
-          dispose();
-        } else {
-          sceneRef.current = scene;
-        }
-      } catch {
-        reportFailure();
+      const [{createTaxiScene}, data] = await Promise.all([
+        import(/* webpackChunkName: "home-taxi-scene" */ './taxi-scene'),
+        loadTaxiData(baseUrl, signal)
+      ]);
+      signal.throwIfAborted();
+      const scene = await createTaxiScene({
+        canvas,
+        data,
+        signal,
+        getCaptureSize: () =>
+          window.matchMedia(mobileViewport).matches ? mobileCapture : wideCapture,
+        isPaused: () => !playback.checked,
+        onReady: () => {
+          if (!signal.aborted) {
+            setPausedAtHandoff(!playback.checked);
+            setStatus('ready');
+          }
+        },
+        onPlaybackChange: value => {
+          playback.checked = value;
+        },
+        onError: reportFailure
+      });
+      if (signal.aborted) {
+        scene.finalize();
+      } else {
+        sceneRef.current = scene;
       }
     }
 
-    start();
+    start().catch(reportFailure);
     return () => {
       controller.abort();
       dispose();
     };
   }, [baseUrl]);
 
-  /** Reflects a view selection after its layers have loaded. */
-  async function selectView(nextView) {
+  /** Keeps the current view available while the connection layer loads. */
+  async function toggleConnections() {
     const scene = sceneRef.current;
-    if (!scene) {
+    if (!scene || loadingView) {
       return;
     }
-    const request = ++viewRequestRef.current;
-    setPendingView(nextView);
+    setLoadingView(true);
     setViewError(false);
     try {
-      if ((await scene.setView(nextView)) && request === viewRequestRef.current) {
-        setActiveView(nextView);
+      await scene.showConnections(!connections);
+      if (scene === sceneRef.current) {
+        setConnections(!connections);
       }
     } catch {
-      if (request === viewRequestRef.current) {
+      if (scene === sceneRef.current) {
         setViewError(true);
       }
     } finally {
-      if (request === viewRequestRef.current) {
-        setPendingView(null);
-      }
+      setLoadingView(false);
     }
   }
+
+  const instruction = loadingView
+    ? 'Loading connections…'
+    : viewError
+      ? 'Connections could not load. Try again.'
+      : showingConnections
+        ? 'Sampled pickup and drop-off links.'
+        : null;
 
   return (
     <figure
       className={styles.scene}
       data-state={status}
-      data-view={ready ? activeView : 'trails'}
+      data-connections={showingConnections ? '' : undefined}
       data-preview-paused={ready && pausedAtHandoff ? '' : undefined}
       aria-labelledby="hero-map-title"
       style={{
-        '--taxi-still-wide': `url("${desktopPoster}")`,
+        '--taxi-still-wide': `url("${widePoster}")`,
         '--taxi-still-mobile': `url("${mobilePoster}")`
       }}
     >
       <link
         rel="preload"
         as="image"
-        href={desktopIntro}
-        media={desktopMotion}
+        href={wideIntro}
+        media={wideMotion}
         type="image/avif"
-        fetchpriority="high"
+        fetchPriority="high"
       />
       <link
         rel="preload"
@@ -185,23 +147,16 @@ export default function HeroMap() {
         href={mobileIntro}
         media={mobileMotion}
         type="image/avif"
-        fetchpriority="high"
+        fetchPriority="high"
       />
       <link
         rel="preload"
         as="fetch"
-        href={`${baseUrl}${tripDataPath}`}
+        href={`${baseUrl}${taxiDataPath}`}
         crossOrigin="anonymous"
-        fetchpriority="low"
+        fetchPriority="low"
       />
-      <link
-        rel="preload"
-        as="fetch"
-        href={`${baseUrl}${buildingDataPath}`}
-        crossOrigin="anonymous"
-        fetchpriority="low"
-      />
-      {/* A native control can switch to the responsive still before React hydrates. */}
+      {/* The native toggle can pause the opening before React hydrates. */}
       <input
         ref={playbackRef}
         id="hero-map-playback"
@@ -212,27 +167,23 @@ export default function HeroMap() {
       />
       <picture className={styles.preview}>
         <source srcSet={mobileIntro} media={mobileMotion} type="image/avif" />
-        <source srcSet={desktopIntro} media={desktopMotion} type="image/avif" />
+        <source srcSet={wideIntro} media={wideMotion} type="image/avif" />
         <source srcSet={mobilePoster} media={mobileViewport} {...mobileCapture} />
-        <img alt="" src={desktopPoster} fetchpriority="high" {...desktopCapture} />
+        <img alt="" src={widePoster} fetchPriority="high" {...wideCapture} />
       </picture>
       <canvas
         className={styles.canvas}
         ref={canvasRef}
         tabIndex={ready ? 0 : -1}
-        aria-label={`${view.title} interactive map`}
+        aria-label="New York City taxi map"
         aria-describedby="hero-map-instructions"
       />
       <figcaption className={styles.caption}>
         <div>
-          <strong id="hero-map-title">{view.title}</strong>
+          <strong id="hero-map-title">New York City taxi trips</strong>
           <div id="hero-map-instructions" className={styles.instructions} aria-live="polite">
-            {ready && viewError && 'That map view could not load. Try again.'}
-            {ready && pendingView && `Loading ${taxiViews[pendingView].label.toLowerCase()}…`}
             {ready &&
-              !viewError &&
-              !pendingView &&
-              (view.description || (
+              (instruction || (
                 <>
                   <span className={styles.pointerHint}>
                     Move to highlight trails. Drag or use arrow keys to pan.
@@ -250,37 +201,27 @@ export default function HeroMap() {
           </div>
         </div>
         <div className={styles.controls}>
+          <label className={styles.playbackLabel} htmlFor="hero-map-playback">
+            Animate trips
+          </label>
           {ready && (
-            <fieldset
-              className={styles.views}
-              aria-label="Map view"
-              aria-busy={Boolean(pendingView)}
-            >
-              {Object.entries(taxiViews).map(([id, option]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={activeView === id}
-                  onClick={() => selectView(id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </fieldset>
-          )}
-          <div className={styles.actions}>
-            <label className={styles.playbackLabel} htmlFor="hero-map-playback">
-              Animate trips
-            </label>
-            {ready && (
+            <>
+              <button
+                type="button"
+                aria-pressed={showingConnections}
+                aria-disabled={loadingView}
+                onClick={toggleConnections}
+              >
+                Connections
+              </button>
               <button type="button" onClick={() => sceneRef.current?.reset()}>
                 Reset view
               </button>
-            )}
-            <a href={viewUrl}>
-              {view.link} <span aria-hidden="true">↗</span>
-            </a>
-          </div>
+            </>
+          )}
+          <a href={demoUrl}>
+            Full map <span aria-hidden="true">↗</span>
+          </a>
         </div>
       </figcaption>
     </figure>

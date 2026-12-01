@@ -2,7 +2,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState, useEffect, useCallback, useMemo, useContext} from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  Children,
+  isValidElement,
+  cloneElement
+} from 'react';
 import styled from 'styled-components';
 import InfoPanel from '../info-panel';
 import {loadData, joinPath} from '../../utils/data-utils';
@@ -11,9 +19,8 @@ import {cloneMapStyle, MAPBOX_STYLES} from '../../constants/defaults';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {DeviceTabs} from '../device-tabs';
 import {useStore} from '../../store/device-store';
-import {ExampleLayoutContext} from './layout-context';
 
-/** Supplies the vertical layout when a demo is embedded outside the gallery. */
+// Stacks the device tabs above the demo, so the demo fills the remaining height
 const ExampleLayout = styled.div`
   display: flex;
   flex-direction: column;
@@ -84,7 +91,6 @@ function useSharedDeviceCanvas(device) {
   }, [device]);
 }
 
-/** Wraps a demo with website controls, data loading, and the surrounding example layout. */
 export default function makeExample(DemoComponent, {isInteractive = true, style} = {}) {
   const {parameters = {}, mapStyle} = DemoComponent;
   const defaultParams = Object.keys(parameters).reduce((acc, name) => {
@@ -94,8 +100,7 @@ export default function makeExample(DemoComponent, {isInteractive = true, style}
 
   const defaultData = Array.isArray(DemoComponent.data) ? DemoComponent.data.map(_ => null) : null;
 
-  return function Example() {
-    const hasExampleLayout = useContext(ExampleLayoutContext);
+  return function () {
     const [data, setData] = useState(defaultData);
     const [params, setParams] = useState(defaultParams);
     const [meta, setMeta] = useState({});
@@ -166,8 +171,8 @@ export default function makeExample(DemoComponent, {isInteractive = true, style}
       }
     };
 
-    const example = (
-      <>
+    return (
+      <ExampleLayout>
         {DemoComponent.hasDeviceTabs && <DeviceTabs />}
         <DemoContainer style={style}>
           {/*
@@ -201,9 +206,7 @@ export default function makeExample(DemoComponent, {isInteractive = true, style}
 
           {isInteractive && mapStyle && <MapTip>Hold down shift to rotate</MapTip>}
         </DemoContainer>
-      </>
+      </ExampleLayout>
     );
-
-    return hasExampleLayout ? example : <ExampleLayout>{example}</ExampleLayout>;
   };
 }

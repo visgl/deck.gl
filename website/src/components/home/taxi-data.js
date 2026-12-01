@@ -6,13 +6,25 @@
 export const tripLoopLength = 1800;
 /** Visible duration of a trail in trip timestamp units. */
 export const tripTrailLength = 120;
-/** Trip fixture path relative to the website base URL. */
-export const tripDataPath = 'data/home/trips-data-s.txt';
-/** Building fixture path relative to the website base URL. */
-export const buildingDataPath = 'data/home/building-data-s.txt';
+/** Compressed trip and building fixtures relative to the website base URL. */
+export const taxiDataPath = 'data/home/taxi-data-v1.json.gz';
 
-/** Fetches a fixture and collects its decoded records from a short-lived worker. */
-function loadData(dataUrl, workerUrl, signal) {
+/** Fetches and decompresses the unchanged fixture text. */
+async function loadFixtures(url, signal) {
+  const response = await fetch(url, {signal});
+  if (!response.ok || !response.body) {
+    throw new Error(`Could not load ${url} (${response.status})`);
+  }
+  const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+  const {trips, buildings} = await new Response(stream).json();
+  if (typeof trips !== 'string' || typeof buildings !== 'string') {
+    throw new Error(`Invalid taxi fixtures in ${url}`);
+  }
+  return {trips, buildings};
+}
+
+/** Starts the decoder while the fixtures download and collects its records. */
+function decodeFixture(fixtures, key, workerUrl, signal) {
   signal.throwIfAborted();
 
   return new Promise((resolve, reject) => {
@@ -41,32 +53,35 @@ function loadData(dataUrl, workerUrl, signal) {
         resolve(result);
       }
     };
-    worker.onerror = () => fail(new Error(`Could not decode ${dataUrl}`));
+    worker.onerror = () => fail(new Error(`Could not decode taxi ${key}`));
     signal.addEventListener('abort', abort, {once: true});
 
-    fetch(dataUrl, {signal})
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(`Could not load ${dataUrl} (${response.status})`);
-        }
-        return response.text();
-      })
-      .then(text => {
+    fixtures
+      .then(data => {
         signal.throwIfAborted();
-        worker.postMessage({event: 'load', text});
+        worker.postMessage({event: 'load', text: data[key]});
       })
       .catch(fail);
   });
 }
 
 /** Loads the decoded trips and building footprints in parallel. */
-export function loadTaxiData(baseUrl, signal) {
-  return Promise.all([
-    loadData(
-      `${baseUrl}${tripDataPath}`,
+export async function loadTaxiData(baseUrl, signal) {
+  signal.throwIfAborted();
+  if (typeof DecompressionStream !== 'function') {
+    throw new Error('Could not decompress taxi fixtures');
+  }
+
+  const fixtures = loadFixtures(`${baseUrl}${taxiDataPath}`, signal);
+  const [trips, buildings] = await Promise.all([
+    decodeFixture(
+      fixtures,
+      'trips',
       `${baseUrl}workers/trips-data-decoder.js?loop=${tripLoopLength}&trail=${tripTrailLength}`,
       signal
     ),
-    loadData(`${baseUrl}${buildingDataPath}`, `${baseUrl}workers/building-data-decoder.js`, signal)
+    decodeFixture(fixtures, 'buildings', `${baseUrl}workers/building-data-decoder.js`, signal),
+    fixtures
   ]);
+  return [trips, buildings];
 }
