@@ -9,7 +9,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
 import {getDeckInstance, getProjection, getViewState} from '@deck.gl/mapbox/deck-utils';
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
-import {GlobeView, MapView} from '@deck.gl/core';
+import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 
 import MockMapboxMap from './mapbox-gl-mock/map';
@@ -76,6 +76,42 @@ test('MapboxOverlay#overlaid removes its container', () => {
 
   map.removeControl(overlay);
   expect(map.getContainer().childElementCount, 'container is removed from the map').toBe(0);
+});
+
+test('MapboxOverlay moves the map when deck.gl changes the map view state', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const camera = {jumpTo: vi.fn(), easeTo: vi.fn(), flyTo: vi.fn()};
+  Object.assign(map, camera);
+  const onViewStateChange = vi.fn(() => undefined);
+  const overlay = new MapboxOverlay({device, onViewStateChange});
+  map.addControl(overlay);
+  const changeViewState = (viewId: string, viewState: Record<string, unknown>) =>
+    overlay._deck!.props.onViewStateChange({viewId, viewState, interactionState: {}} as any);
+  const viewState = {longitude: -122, latitude: 37, zoom: 15, bearing: 10, pitch: 20};
+  const target = {center: [-122, 37], zoom: 15, bearing: 10, pitch: 20};
+
+  changeViewState('mapbox', viewState);
+  expect(onViewStateChange).toHaveBeenCalledTimes(1);
+  expect(camera.jumpTo).toHaveBeenCalledWith(target);
+
+  changeViewState('mapbox', {
+    ...viewState,
+    transitionDuration: 200,
+    transitionInterpolator: new FlyToInterpolator()
+  });
+  expect(camera.flyTo).toHaveBeenCalledWith({...target, duration: 200});
+
+  changeViewState('mapbox', {...viewState, transitionDuration: 300});
+  expect(camera.easeTo).toHaveBeenCalledWith({...target, duration: 300});
+
+  // Views beside the map's own view don't move the map
+  changeViewState('minimap', viewState);
+  expect(camera.jumpTo).toHaveBeenCalledTimes(1);
+
+  map.removeControl(overlay);
 });
 
 test('MapboxOverlay#overlaid', async () => {
