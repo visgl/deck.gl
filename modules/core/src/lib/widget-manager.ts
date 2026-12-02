@@ -250,7 +250,6 @@ export class WidgetManager {
 
   /** Destroy an old widget */
   private _removeWidget(widget: Widget) {
-    widget._cleanupRender();
     widget.onRemove?.();
 
     if (widget.rootElement) {

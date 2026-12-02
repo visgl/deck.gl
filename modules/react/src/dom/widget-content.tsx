@@ -53,27 +53,17 @@ function createSlot(getBridge: () => ContextBridge, node: ReactNode): Slot {
 }
 
 /**
- * Replaces React elements in a widget's props with stable mount functions, and adds a `_render`
- * mount function when `render` is given. Content updates go to the mounted roots after each render.
+ * Replaces React elements in a widget's props with stable mount functions. Content updates go to
+ * the mounted roots after each render.
  *
  * @param props The widget component's props.
- * @param render Renders the widget's whole UI from the live widget and the props.
  * @returns Props for the widget class.
  */
-export function useWidgetContentProps<PropsT extends object>(
-  props: PropsT,
-  render?: (args: {widget: Widget<any, any>; props: PropsT}) => ReactNode
-): PropsT {
+export function useWidgetContentProps<PropsT extends object>(props: PropsT): PropsT {
   const Bridge = useOptionalContextBridge();
   const bridge = useRef(Bridge);
   bridge.current = Bridge;
   const slots = useRef(new Map<string, Slot>());
-  const liveWidget = useRef<Widget<any, any> | null>(null);
-  const renderMount = useRef<
-    ((container: HTMLElement, widget: Widget<any, any>) => () => void) | null
-  >(null);
-  const latestProps = useRef(props);
-  latestProps.current = props;
 
   const result: Record<string, unknown> = {...(props as Record<string, unknown>)};
   for (const [key, value] of Object.entries(props)) {
@@ -88,27 +78,6 @@ export function useWidgetContentProps<PropsT extends object>(
     }
   }
 
-  if (render) {
-    let slot = slots.current.get('_render');
-    if (!slot) {
-      slot = createSlot(() => bridge.current, null);
-      slots.current.set('_render', slot);
-    }
-    if (liveWidget.current) {
-      slot.node = render({widget: liveWidget.current, props});
-    }
-    if (!renderMount.current) {
-      const renderSlot = slot;
-      // The widget passes itself, the instance deck.gl keeps, when it renders
-      renderMount.current = (container, widget) => {
-        liveWidget.current = widget;
-        renderSlot.node = render({widget, props: latestProps.current});
-        return renderSlot.mount(container);
-      };
-    }
-    result._render = renderMount.current;
-  }
-
   useIsomorphicLayoutEffect(() => {
     for (const slot of slots.current.values()) {
       for (const mounted of slot.mounted) {
@@ -118,4 +87,95 @@ export function useWidgetContentProps<PropsT extends object>(
   });
 
   return result as PropsT;
+}
+
+/** Renders a custom widget's UI from the widget deck.gl keeps. */
+export type WidgetRenderFunction<WidgetT extends Widget<any, any>> = (args: {
+  widget: WidgetT;
+  props: WidgetT['props'];
+}) => ReactNode;
+
+/** The React side of one widget component: how to render, and the roots it has mounted. */
+type WidgetRenderer = {
+  render: WidgetRenderFunction<Widget<any, any>>;
+  getBridge: () => ContextBridge;
+  mounted: Map<Widget<any, any>, MountedReactContent>;
+};
+
+/** The renderer of each widget created by a component, set right after the widget is built. */
+const widgetRenderers = new WeakMap<Widget<any, any>, WidgetRenderer>();
+
+/**
+ * Makes a subclass of a custom widget class whose UI React renders into the widget's root
+ * element. No change to the class or to core is needed: `onRenderHTML` mounts the React root on
+ * its first call and re-renders it after every `setProps`, and `onRemove` unmounts it.
+ *
+ * @param WidgetClass The custom widget class.
+ * @returns The subclass. Make it once per component, so deck.gl keeps reusing its instances.
+ */
+export function createReactRenderedWidgetClass<WidgetClassT>(
+  WidgetClass: WidgetClassT
+): WidgetClassT {
+  const Base = WidgetClass as unknown as abstract new (...args: any[]) => Widget<any, any>;
+  // Abstract only for TypeScript: `WidgetClass` is concrete, and implements `placement`,
+  // `className` and `onRenderHTML`
+  abstract class ReactRenderedWidget extends Base {
+    onRenderHTML(rootElement: HTMLElement): void {
+      const renderer = widgetRenderers.get(this);
+      if (!renderer) {
+        // Built outside a component: the class renders itself
+        (Base.prototype as Widget<any, any>).onRenderHTML.call(this, rootElement);
+        return;
+      }
+      const node = renderer.render({widget: this, props: this.props});
+      const mounted = renderer.mounted.get(this);
+      if (mounted) {
+        mounted.update(node);
+      } else {
+        renderer.mounted.set(this, mountReactContent(rootElement, node, renderer.getBridge()));
+      }
+    }
+
+    onRemove(): void {
+      const renderer = widgetRenderers.get(this);
+      renderer?.mounted.get(this)?.unmount();
+      renderer?.mounted.delete(this);
+      super.onRemove();
+    }
+  }
+  Object.defineProperty(ReactRenderedWidget, 'name', {value: Base.name});
+  return ReactRenderedWidget as unknown as WidgetClassT;
+}
+
+/**
+ * Connects the widgets a component creates to its `render` function and context. Call the
+ * returned function on each new widget. Mounted UI re-renders after every component render, so
+ * context changes reach it even when no widget prop changed.
+ *
+ * @param render Renders the widget's UI.
+ * @returns A function that registers a widget.
+ */
+export function useWidgetRenderer(
+  render: WidgetRenderFunction<Widget<any, any>>
+): (widget: Widget<any, any>) => void {
+  const Bridge = useOptionalContextBridge();
+  const bridge = useRef(Bridge);
+  bridge.current = Bridge;
+  const renderer = useRef<WidgetRenderer | null>(null);
+  if (!renderer.current) {
+    renderer.current = {render, getBridge: () => bridge.current, mounted: new Map()};
+  }
+  renderer.current.render = render;
+
+  useIsomorphicLayoutEffect(() => {
+    const {mounted} = renderer.current!;
+    for (const [widget, content] of mounted) {
+      content.update(renderer.current!.render({widget, props: widget.props}));
+    }
+  });
+
+  const current = renderer.current;
+  return widget => {
+    widgetRenderers.set(widget, current);
+  };
 }

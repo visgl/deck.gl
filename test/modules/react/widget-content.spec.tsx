@@ -5,7 +5,7 @@
 // React content in widgets: `createWidgetComponent(Class, {render})` and React elements in
 // widget content props.
 import {test, expect, vi} from 'vitest';
-import React, {act, createContext, useContext, useState} from 'react';
+import React, {act, createContext, useContext, useEffect, useState} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {Widget, type WidgetPlacement, type WidgetProps} from '@deck.gl/core';
 import {DeckGL, createWidgetComponent} from '@deck.gl/react';
@@ -20,11 +20,16 @@ const AppContext = createContext('none');
 
 type CounterWidgetProps = WidgetProps & {step?: number};
 
-/** A framework-neutral widget with logic and no UI of its own. */
+/**
+ * A framework-neutral widget with logic and no UI of its own. Its defaults list the base props by
+ * hand instead of spreading `Widget.defaultProps`, which must keep compiling.
+ */
 class CounterWidget extends Widget<CounterWidgetProps> {
   static defaultProps: Required<CounterWidgetProps> = {
-    ...Widget.defaultProps,
     id: 'counter',
+    style: {},
+    className: '',
+    _container: null,
     step: 1
   };
   className = 'deck-widget-counter';
@@ -34,25 +39,33 @@ class CounterWidget extends Widget<CounterWidgetProps> {
     this.total += this.props.step;
     return this.total;
   }
-  onRenderHTML() {}
+  onRenderHTML(rootElement: HTMLElement) {
+    rootElement.textContent = `plain:${this.total}`;
+  }
 }
 
-function CounterUI({widget}: {widget: CounterWidget}) {
+/** Times `CounterUI` mounted, to tell an update from a remount. */
+let counterMounts = 0;
+
+function CounterUI({widget, step}: {widget: CounterWidget; step: number}) {
   const [total, setTotal] = useState(0);
   const app = useContext(AppContext);
+  useEffect(() => {
+    counterMounts++;
+  }, []);
   return (
     <button
       id="counter-ui"
       style={{pointerEvents: 'auto'}}
       onClick={() => setTotal(widget.increment())}
     >
-      {app}:{total}
+      {app}:{total}:+{step}
     </button>
   );
 }
 
 const Counter = createWidgetComponent(CounterWidget, {
-  render: ({widget}) => <CounterUI widget={widget} />
+  render: ({widget, props}) => <CounterUI widget={widget} step={props.step} />
 });
 
 function renderInto(element: React.ReactNode): {container: HTMLDivElement; root: Root} {
@@ -65,33 +78,71 @@ function renderInto(element: React.ReactNode): {container: HTMLDivElement; root:
 }
 
 test('createWidgetComponent#render puts React UI in the widget root, in the shared container', async () => {
-  function App({step}: {step: number}) {
+  function App({step, theme}: {step: number; theme: string}) {
     return (
-      <AppContext.Provider value="app">
+      <AppContext.Provider value={theme}>
         <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
           <Counter id="counter" step={step} />
         </DeckGL>
       </AppContext.Provider>
     );
   }
-  const app = renderInto(<App step={1} />);
+  counterMounts = 0;
+  const app = renderInto(<App step={1} theme="app" />);
   const button = () => document.querySelector<HTMLButtonElement>('#counter-ui');
-  await vi.waitUntil(() => button()?.textContent === 'app:0', {timeout: 5000});
+  await vi.waitUntil(() => button()?.textContent === 'app:0:+1', {timeout: 5000});
 
   const root = button()!.parentElement!;
   expect(root.classList.contains('deck-widget'), 'the root the base class creates').toBe(true);
   expect(root.classList.contains('deck-widget-counter')).toBe(true);
   expect(root.closest('.deck-widget-container'), 'in the shared widget container').toBeTruthy();
+  expect(root.textContent, "the class's own onRenderHTML does not run").not.toContain('plain');
 
   act(() => button()!.click());
-  await vi.waitUntil(() => button()?.textContent === 'app:1');
-  // New props reach the live widget, and the UI keeps its state
-  act(() => app.root.render(<App step={5} />));
+  await vi.waitUntil(() => button()?.textContent === 'app:1:+1');
+
+  // New props reach the live widget and the UI, which keeps its state
+  act(() => app.root.render(<App step={5} theme="app" />));
+  await vi.waitUntil(() => button()?.textContent === 'app:1:+5');
   act(() => button()!.click());
-  await vi.waitUntil(() => button()?.textContent === 'app:6');
+  await vi.waitUntil(() => button()?.textContent === 'app:6:+5');
+
+  // A context change reaches the UI without a widget prop change
+  act(() => app.root.render(<App step={5} theme="dark" />));
+  await vi.waitUntil(() => button()?.textContent === 'dark:6:+5');
+  expect(counterMounts, 'updated in place, never remounted').toBe(1);
+  expect(button()!.parentElement, 'same root element').toBe(root);
 
   act(() => app.root.unmount());
   await vi.waitUntil(() => !button());
+  app.container.remove();
+});
+
+test('createWidgetComponent#render unmounts the UI when the widget is removed', async () => {
+  let unmounted = 0;
+  const Tracked = createWidgetComponent(CounterWidget, {
+    render: () => <Unmounts />
+  });
+  function Unmounts() {
+    useEffect(() => () => void unmounted++, []);
+    return <i id="tracked" />;
+  }
+  function TrackedApp({show}: {show: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {show && <Tracked id="tracked-widget" />}
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<TrackedApp show />);
+  await vi.waitUntil(() => document.querySelector('#tracked'), {timeout: 5000});
+  act(() => app.root.render(<TrackedApp show={false} />));
+  await vi.waitUntil(() => unmounted === 1 && !document.querySelector('#tracked'), {
+    timeout: 3000
+  });
+  expect(document.querySelector('.deck-widget-counter'), 'root element removed').toBeFalsy();
+
+  act(() => app.root.unmount());
   app.container.remove();
 });
 
