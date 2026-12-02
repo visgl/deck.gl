@@ -7,7 +7,12 @@ import {test, expect, vi} from 'vitest';
 import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
-import {getDeckInstance, getProjection, getViewState} from '@deck.gl/mapbox/deck-utils';
+import {
+  getDeckInstance,
+  getProjection,
+  getViewState,
+  moveMapToViewState
+} from '@deck.gl/mapbox/deck-utils';
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
 import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -749,6 +754,34 @@ test('MapboxOverlay#getViewState targets the MapLibre terrain like the MapLibre 
 
     expect(getViewState(map).position, `${projection} at zoom ${zoom}`).toEqual(position);
   }
+});
+
+test('moveMapToViewState converts a zoom from deck.gl back to the mapbox-gl terrain zoom', () => {
+  // mapbox-gl v2 with terrain: the camera is above a raised surface, so deck.gl's zoom differs
+  const map = {
+    transform: {height: 600},
+    getCenter: () => ({lng: 0, lat: 0}),
+    getZoom: () => 10,
+    getBearing: () => 0,
+    getPitch: () => 45,
+    getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
+    getRenderWorldCopies: () => true,
+    getTerrain: () => ({source: 'terrain'}),
+    getFreeCameraOptions: () => ({position: {x: 0.5, y: 0.5005, z: 0.0008}}),
+    jumpTo: vi.fn()
+  } as unknown as Parameters<typeof moveMapToViewState>[0] & {jumpTo: ReturnType<typeof vi.fn>};
+
+  const deckZoom = getViewState(map).zoom;
+  expect(deckZoom, 'deck.gl zoom differs from the map zoom').not.toBeCloseTo(10, 2);
+
+  // A zoom-in widget adds 1 to deck.gl's zoom; the map should end one level in
+  moveMapToViewState(map, {zoom: deckZoom + 1});
+  expect(map.jumpTo.mock.calls[0][0].zoom).toBeCloseTo(11, 6);
+
+  // Without terrain, the zoom passes through
+  const flatMap = {...map, getTerrain: () => null, jumpTo: vi.fn()};
+  moveMapToViewState(flatMap, {zoom: 12});
+  expect(flatMap.jumpTo).toHaveBeenCalledWith({zoom: 12});
 });
 
 webglTest('MapboxOverlay#renderLayersInGroups - constructor', async () => {
