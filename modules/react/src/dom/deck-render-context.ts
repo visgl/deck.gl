@@ -40,6 +40,10 @@ export function createDeckRenderBus(): DeckRenderBus {
   const listeners = new Set<RenderListener>();
   let root: ReconcilerRoot | null = null;
 
+  /**
+   * Returns the root's Deck: the standalone root's own, or the overlay's on a map root.
+   * @returns The Deck, or null before it exists.
+   */
   function getDeck(): Deck | null {
     const instance = root?.store.getState().deckgl as unknown as
       | (Deck & {_deck?: undefined})
@@ -57,6 +61,7 @@ export function createDeckRenderBus(): DeckRenderBus {
     return 'getViewports' in instance ? (instance as Deck) : null;
   }
 
+  /** Calls every listener after a deck.gl render. */
   function emit(): void {
     for (const listener of [...listeners]) {
       listener();

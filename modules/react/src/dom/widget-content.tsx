@@ -28,8 +28,11 @@ export type WidgetComponentProps<PropsT> = {
 
 /** One React content slot: the latest content and the containers it is mounted in. */
 type Slot = {
+  /** The latest content the component passed. */
   node: ReactNode;
+  /** The React roots this slot's content is mounted in, one per container. */
   mounted: Set<MountedReactContent>;
+  /** The stable mount function the widget receives in place of the React element. */
   mount: (container: HTMLElement) => () => void;
 };
 
@@ -110,15 +113,21 @@ export function useWidgetContentProps<PropsT extends object>(props: PropsT): Pro
 
 /** Renders a custom widget's UI from the widget deck.gl keeps. */
 export type WidgetRenderFunction<WidgetT extends Widget<any, any>> = (args: {
+  /** The widget instance deck.gl keeps, whose methods the UI can call. */
   widget: WidgetT;
+  /** The widget's props, with defaults filled in. */
   props: WidgetT['props'];
 }) => ReactNode;
 
 /** The React side of one widget component: how to render, and the widgets it has mounted. */
 export type WidgetRenderer = {
+  /** The component's `render` option. */
   render: WidgetRenderFunction<Widget<any, any>>;
+  /** Returns the context bridge of the component's current render. */
   getBridge: () => ContextBridge;
+  /** Rethrows a render error from the component, so the app's error boundary gets it. */
   onError: (error: unknown) => void;
+  /** The React root mounted in each widget's root element. */
   mounted: Map<Widget<any, any>, MountedReactContent>;
 };
 
@@ -154,6 +163,7 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
   const Base = WidgetClass as unknown as abstract new (...args: any[]) => Widget<any, any>;
   // Abstract only for TypeScript: `WidgetClass` is concrete, and implements `placement`,
   // `className` and `onRenderHTML`
+  /** `WidgetClass` with its UI rendered by React from the renderer in its props. */
   abstract class ReactRenderedWidget extends Base {
     onRenderHTML(rootElement: HTMLElement): void {
       const renderer = (this.props as {[WIDGET_RENDERER]?: WidgetRenderer})[WIDGET_RENDERER];

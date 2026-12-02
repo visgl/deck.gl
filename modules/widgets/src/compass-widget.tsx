@@ -99,8 +99,8 @@ export class CompassWidget extends Widget<CompassWidgetProps> {
     render(ui, rootElement);
   }
 
+  /** Unmounts the Preact tree, so an open tooltip runs its cleanup and unmounts its content. */
   onRemove(): void {
-    // Unmounts the Preact tree, so an open tooltip runs its cleanup and unmounts its content
     if (this.rootElement) {
       render(null, this.rootElement);
     }

@@ -49,6 +49,7 @@ type ReadoutWidgetProps = WidgetProps & {
 
 /** A widget with no UI of its own; React renders it. */
 class ReadoutWidget extends Widget<ReadoutWidgetProps> {
+  /** Defaults for the widget's props. */
   static defaultProps: Required<ReadoutWidgetProps> = {
     ...Widget.defaultProps,
     id: 'readout',
