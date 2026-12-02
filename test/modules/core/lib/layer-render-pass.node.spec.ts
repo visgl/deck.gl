@@ -5,6 +5,8 @@
 import {expect, test, vi} from 'vitest';
 import {Layer, LayerExtension, LayerManager, Viewport} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
+import type {RenderPipelineParameters} from '@luma.gl/core';
+import type {GPUVectorModel} from '@luma.gl/engine';
 
 class TestLayer extends Layer {
   static layerName = 'TestLayer';
@@ -58,3 +60,52 @@ for (const failure of [null, 'extension', 'layer']) {
     }
   });
 }
+
+test('Layer composes WebGPU model parameters from the model, not from the previous pass', () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const renderPass = device.beginRenderPass({});
+  // Stands in for a WebGPU model of a single-sided, blended material.
+  const model = {
+    device: {type: 'webgpu'},
+    topology: 'triangle-list',
+    parameters: {cullMode: 'back', blend: true} as RenderPipelineParameters,
+    setParameters(parameters: RenderPipelineParameters) {
+      this.parameters = parameters;
+    }
+  };
+  const layer = new TestLayer({getPolygonOffset: null});
+  vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
+  const drawnParameters: RenderPipelineParameters[] = [];
+  vi.spyOn(layer, 'draw').mockImplementation(() => {
+    drawnParameters.push(model.parameters);
+  });
+  const draw = (parameters: RenderPipelineParameters) =>
+    layer._drawLayer({renderPass, shaderModuleProps: null, uniforms: {}, parameters});
+  try {
+    manager.setLayers([layer]);
+    // A shadow caster pass draws first. The screen pass after it sets neither blend nor cullMode.
+    draw({blend: false, cullMode: 'none'});
+    draw({depthWriteEnabled: true});
+    expect(drawnParameters[0]).toMatchObject({blend: false, cullMode: 'none'});
+    expect(drawnParameters[1]).toMatchObject({
+      blend: true,
+      cullMode: 'back',
+      depthWriteEnabled: true
+    });
+
+    // Parameters that the owner sets between draws become the new base.
+    model.setParameters({cullMode: 'front'});
+    draw({depthWriteEnabled: true});
+    expect(drawnParameters[2]).toEqual({
+      cullMode: 'front',
+      depthBias: 0,
+      depthBiasSlopeScale: 0,
+      depthWriteEnabled: true
+    });
+  } finally {
+    manager.finalize();
+    renderPass.end();
+    device.destroy();
+  }
+});
