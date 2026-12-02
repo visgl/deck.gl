@@ -66,13 +66,16 @@ const roots = new WeakMap<HTMLElement, RootEntry>();
  *   capturing tree, including ones above `DeckGL`, reach the content.
  * @param onError Receives an error thrown while rendering the content, such as the handler from
  *   `useRethrowContentError()`. Without it, the error is reported and the content cleared.
+ * @param key Identifies what is mounted. A mount that takes over a root with a different key
+ *   starts a fresh tree, with no state or caught error from the previous one.
  * @returns Functions to update and unmount the content.
  */
 export function mountReactContent(
   element: HTMLElement,
   content: ReactNode,
   Bridge: ContextBridge,
-  onError?: (error: unknown) => void
+  onError?: (error: unknown) => void,
+  key?: string
 ): MountedReactContent {
   let entry: RootEntry | undefined = roots.get(element);
   if (entry?.unmountPending) {
@@ -83,13 +86,15 @@ export function mountReactContent(
   }
   const render = (next: ReactNode) =>
     entry!.root.render(
-      onError ? (
-        <RootErrorBoundary onError={onError}>
+      <Fragment key={key}>
+        {onError ? (
+          <RootErrorBoundary onError={onError}>
+            <Bridge>{next}</Bridge>
+          </RootErrorBoundary>
+        ) : (
           <Bridge>{next}</Bridge>
-        </RootErrorBoundary>
-      ) : (
-        <Bridge>{next}</Bridge>
-      )
+        )}
+      </Fragment>
     );
   render(content);
   let active = true;

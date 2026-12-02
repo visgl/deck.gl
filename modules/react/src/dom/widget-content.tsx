@@ -129,7 +129,12 @@ export type WidgetRenderer = {
   onError: (error: unknown) => void;
   /** The React root mounted in each widget's root element. */
   mounted: Map<Widget<any, any>, MountedReactContent>;
+  /** Unique per component, so a widget that another component takes over gets a fresh tree. */
+  key: string;
 };
+
+/** Counts renderers, to give each a unique key. */
+let rendererCount = 0;
 
 /**
  * The prop key that carries a widget's renderer. A symbol, so it is not one of the widget's
@@ -183,7 +188,7 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
       } else {
         renderer.mounted.set(
           this,
-          mountReactContent(rootElement, node, renderer.getBridge(), renderer.onError)
+          mountReactContent(rootElement, node, renderer.getBridge(), renderer.onError, renderer.key)
         );
         mountedWith.set(this, renderer);
       }
@@ -213,7 +218,13 @@ export function useWidgetRenderer(render: WidgetRenderFunction<Widget<any, any>>
   bridge.current = Bridge;
   const renderer = useRef<WidgetRenderer | null>(null);
   if (!renderer.current) {
-    renderer.current = {render, getBridge: () => bridge.current, onError, mounted: new Map()};
+    renderer.current = {
+      render,
+      getBridge: () => bridge.current,
+      onError,
+      mounted: new Map(),
+      key: `renderer-${++rendererCount}`
+    };
   }
   renderer.current.render = render;
 

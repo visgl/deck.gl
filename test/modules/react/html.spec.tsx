@@ -80,6 +80,34 @@ test('mountReactContent#renders, bridges context, updates and unmounts', async (
   await cleanup(app);
 });
 
+test('mountReactContent#a new key takes over a pending root with a fresh tree', async () => {
+  const target = document.createElement('div');
+  document.body.append(target);
+  /** Passes context through unchanged; stands in for the bridge. */
+  const Bridge = ({children}: {children: ReactNode}) => <>{children}</>;
+  try {
+    let first: ReturnType<typeof mountReactContent> | null = null;
+    act(() => {
+      first = mountReactContent(target, <Counter label="a" />, Bridge, undefined, 'first');
+    });
+    act(() => (target.querySelector('button') as HTMLButtonElement).click());
+    await vi.waitUntil(() => target.textContent === 'a:none:1');
+
+    // Mounted again before the deferred unmount has run, as when another component takes over
+    let second: ReturnType<typeof mountReactContent> | null = null;
+    act(() => {
+      first!.unmount();
+      second = mountReactContent(target, <Counter label="a" />, Bridge, undefined, 'second');
+    });
+    await vi.waitUntil(() => target.textContent?.startsWith('a:'));
+    expect(target.textContent, 'state does not carry over').toBe('a:none:0');
+    act(() => second!.unmount());
+    await vi.waitUntil(() => target.textContent === '');
+  } finally {
+    target.remove();
+  }
+});
+
 test('Html#renders beside the canvas with context from above DeckGL', async () => {
   function App({label}: {label: string}) {
     return (

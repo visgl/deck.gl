@@ -207,6 +207,40 @@ test('CompassWidget#unmounts an open React tooltip when the widget is removed', 
   }
 });
 
+test('createWidgetComponent#render starts a fresh tree on a widget kept from another component', async () => {
+  /** Has the same type in both components, so only a fresh tree resets its state. */
+  function Clicks({label}: {label: string}) {
+    const [clicks, setClicks] = useState(0);
+    return (
+      <button id="clicks" style={{pointerEvents: 'auto'}} onClick={() => setClicks(c => c + 1)}>
+        {label}:{clicks}
+      </button>
+    );
+  }
+  const First = createWidgetComponent(CounterWidget, {render: () => <Clicks label="first" />});
+  const Second = createWidgetComponent(CounterWidget, {render: () => <Clicks label="second" />});
+  function App({second}: {second: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {second ? <Second id="kept" /> : <First id="kept" />}
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App second={false} />);
+  const button = () => document.querySelector<HTMLButtonElement>('#clicks');
+  try {
+    await vi.waitUntil(() => button()?.textContent === 'first:0', {timeout: 5000});
+    act(() => button()!.click());
+    await vi.waitUntil(() => button()?.textContent === 'first:1');
+    act(() => app.root.render(<App second />));
+    await vi.waitUntil(() => button()?.textContent?.startsWith('second'), {timeout: 3000});
+    expect(button()!.textContent, 'state from the first UI does not carry over').toBe('second:0');
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
 test('createWidgetComponent#render reaches a widget kept from another component', async () => {
   const First = createWidgetComponent(CounterWidget, {render: () => <i id="ui">first</i>});
   const Second = createWidgetComponent(CounterWidget, {render: () => <i id="ui">second</i>});
