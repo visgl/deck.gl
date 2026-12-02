@@ -139,27 +139,34 @@ test('Html#places by viewId, position and behind', async () => {
       </Html>
     </DeckGL>
   );
-  await vi.waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000});
-  const canvas = app.container.querySelector('canvas')!;
+  // A failure must not leave this DeckGL in the page that later test files share
+  try {
+    await vi.waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000});
+    const canvas = app.container.querySelector('canvas')!;
 
-  const mini = document.querySelector('#in-mini')!.parentElement!;
-  expect([mini.style.left, mini.style.top, mini.style.width, mini.style.height]).toEqual([
-    '100px',
-    '20px',
-    '80px',
-    '60px'
-  ]);
-  expect(seen!.id, 'useViewport inside Html reads its view').toBe('mini');
+    const mini = document.querySelector('#in-mini')!.parentElement!;
+    expect([mini.style.left, mini.style.top, mini.style.width, mini.style.height]).toEqual([
+      '100px',
+      '20px',
+      '80px',
+      '60px'
+    ]);
+    expect(seen!.id, 'useViewport inside Html reads its view').toBe('mini');
 
-  // The view's center projects to the middle of the 200 x 200 main view
-  const pinned = document.querySelector('#pinned')!.parentElement!;
-  expect(pinned.style.transform).toBe('translate3d(100px, 100px, 0px) translate(-50%, -50%)');
+    // The view's center projects to the middle of the 200 x 200 main view. A first frame can
+    // still be at the canvas's default size, and placement follows on the next render.
+    const pinned = document.querySelector('#pinned')!.parentElement!;
+    await vi.waitUntil(
+      () => pinned.style.transform === 'translate3d(100px, 100px, 0px) translate(-50%, -50%)',
+      {timeout: 5000}
+    );
 
-  const behind = document.querySelector('#behind')!.parentElement!;
-  expect(behind.nextElementSibling, 'before the canvas').toBe(canvas);
-  expect(behind.style.zIndex, 'no stacking context, so map controls can rise above').toBe('');
-
-  await cleanup(app);
+    const behind = document.querySelector('#behind')!.parentElement!;
+    expect(behind.nextElementSibling, 'before the canvas').toBe(canvas);
+    expect(behind.style.zIndex, 'no stacking context, so map controls can rise above').toBe('');
+  } finally {
+    await cleanup(app);
+  }
 });
 
 test('Html#moves one mounted host across the canvas when behind toggles', async () => {
