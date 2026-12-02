@@ -17,10 +17,14 @@ import '@deck.gl/widgets/stylesheet.css';
 // `?root=map`: the same <Html> pieces on a map root, where MapLibre owns the camera.
 // `&interleaved=1` draws deck.gl inside MapLibre's render loop. `&animate=1` flies the map.
 
+/** The page's query parameters. */
 const params = new URLSearchParams(window.location.search);
+/** Whether deck.gl draws inside MapLibre's render loop. */
 const INTERLEAVED = params.get('interleaved') === '1';
 
+/** San Francisco, where the example starts. */
 const SF = {longitude: -122.42, latitude: 37.77};
+/** The map's starting camera. */
 const INITIAL_VIEW_STATE = {...SF, zoom: 11, pitch: 30, bearing: 0};
 
 /** Counts read by the QA script. */
@@ -37,7 +41,11 @@ const stats = {
 };
 (window as unknown as {htmlMapRootStats: typeof stats}).htmlMapRootStats = stats;
 
-type ReadoutWidgetProps = WidgetProps & {tick?: number};
+/** Props of `ReadoutWidget`. */
+type ReadoutWidgetProps = WidgetProps & {
+  /** A counter the app increments, to show prop updates. */
+  tick?: number;
+};
 
 /** A widget with no UI of its own; React renders it. */
 class ReadoutWidget extends Widget<ReadoutWidgetProps> {
@@ -46,8 +54,11 @@ class ReadoutWidget extends Widget<ReadoutWidgetProps> {
     id: 'readout',
     tick: 0
   };
+  /** The widget's CSS class. */
   className = 'deck-widget-readout';
+  /** Where the widget sits in the view. */
   placement: WidgetPlacement = 'top-left';
+  /** No UI of its own: React renders it through `createWidgetComponent`. */
   onRenderHTML() {}
 }
 
@@ -62,6 +73,7 @@ function ReadoutUI({tick}: {tick: number}) {
   );
 }
 
+/** `ReadoutWidget` as a component whose UI React renders. */
 const Readout = createWidgetComponent(ReadoutWidget, {
   render: ({props}) => <ReadoutUI tick={props.tick} />
 });
@@ -82,6 +94,7 @@ function ListenerProbe() {
   return null;
 }
 
+/** `<Html>`, the viewport hooks and React widget content on a MapLibre map root. */
 export function MapRootApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [tick, setTick] = useState(0);

@@ -8,7 +8,11 @@ import {useContextBridge} from 'its-fine';
 import type {Deck, Viewport} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {DeckRenderContext, HtmlViewContext, type DeckRenderBus} from './deck-render-context';
-import {mountReactContent, type MountedReactContent} from './mount-react-content';
+import {
+  mountReactContent,
+  useRethrowContentError,
+  type MountedReactContent
+} from './mount-react-content';
 
 /** Returns the render bus of the enclosing `DeckGL`, or throws a clear error outside one. */
 function useRenderBus(hookName: string): DeckRenderBus {
@@ -128,17 +132,40 @@ export type HtmlProps = {
 /** Keeps the props `<Html>` reads after each render, so placement needs no React update. */
 type Placement = Pick<HtmlProps, 'viewId' | 'position' | 'center' | 'behind'>;
 
+/** Marks the elements `<Html>` creates, so placement can keep them in tree order. */
+const HTML_HOST_ATTRIBUTE = 'data-deck-html';
+
+/** Whether an element is one that `<Html>` created. */
+function isHtmlHost(element: Element): boolean {
+  return element.hasAttribute(HTML_HOST_ATTRIBUTE);
+}
+
 /**
- * Places and sizes the element after a deck.gl render.
- * @returns Whether the element could be placed.
+ * Returns the canvas a view draws into: its presentation canvas in multi-canvas mode, otherwise
+ * deck.gl's canvas.
  */
-function placeElement(element: HTMLElement, deck: Deck | null, placement: Placement): boolean {
-  const canvas = deck?.getCanvas();
+function getViewCanvas(deck: Deck, viewId: string | null | undefined): HTMLCanvasElement | null {
+  const viewCanvas = viewId ? deck.getCanvasContext(viewId)?.canvas : null;
+  return typeof HTMLCanvasElement !== 'undefined' && viewCanvas instanceof HTMLCanvasElement
+    ? viewCanvas
+    : deck.getCanvas();
+}
+
+/**
+ * Places and sizes the element after a deck.gl render, beside the canvas its view draws into.
+ * @returns Whether the element could be placed.
+ * @internal Exported for tests.
+ */
+export function placeElement(
+  element: HTMLElement,
+  deck: Deck | null,
+  placement: Placement
+): boolean {
+  const canvas = deck ? getViewCanvas(deck, placement.viewId) : null;
   const container = canvas?.parentElement;
-  if (!canvas || !container) {
+  if (!deck || !canvas || !container) {
     return false;
   }
-  // Behind the canvas, or after it and before deck.gl's own widget container, which stays on top
   if (placement.behind) {
     if (element.nextSibling !== canvas || element.parentElement !== container) {
       container.insertBefore(element, canvas);
@@ -148,10 +175,19 @@ function placeElement(element: HTMLElement, deck: Deck | null, placement: Placem
     // Still before the canvas after `behind` was cleared
     canvas.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING
   ) {
-    // Only a misplaced element moves, so siblings already after the canvas keep their order
-    canvas.after(element);
+    // Only a misplaced element moves. It goes after the `<Html>` elements that already follow
+    // the canvas, so elements mounted in one commit keep their tree order, and before deck.gl's
+    // widget containers, which stay on top.
+    let anchor: Element = canvas;
+    while (anchor.nextElementSibling && isHtmlHost(anchor.nextElementSibling)) {
+      anchor = anchor.nextElementSibling;
+    }
+    anchor.after(element);
   }
 
+  // The canvas can be offset in its parent, as an external canvas may be
+  const offsetX = canvas.offsetParent === container ? canvas.offsetLeft : 0;
+  const offsetY = canvas.offsetParent === container ? canvas.offsetTop : 0;
   const {viewId, position, center} = placement;
   const style = element.style;
   if (position) {
@@ -160,8 +196,8 @@ function placeElement(element: HTMLElement, deck: Deck | null, placement: Placem
       return false;
     }
     const [x, y] = viewport.project(position);
-    style.left = '0px';
-    style.top = '0px';
+    style.left = `${offsetX}px`;
+    style.top = `${offsetY}px`;
     style.width = '';
     style.height = '';
     const offset = center ? ' translate(-50%, -50%)' : '';
@@ -173,15 +209,17 @@ function placeElement(element: HTMLElement, deck: Deck | null, placement: Placem
     if (!viewport) {
       return false;
     }
-    style.left = `${viewport.x}px`;
-    style.top = `${viewport.y}px`;
+    style.left = `${offsetX + viewport.x}px`;
+    style.top = `${offsetY + viewport.y}px`;
     style.width = `${viewport.width}px`;
     style.height = `${viewport.height}px`;
   } else {
-    style.left = '0px';
-    style.top = '0px';
-    style.width = '100%';
-    style.height = '100%';
+    // Over the canvas: its parent's box, unless the canvas is offset in it
+    const offset = offsetX !== 0 || offsetY !== 0;
+    style.left = `${offsetX}px`;
+    style.top = `${offsetY}px`;
+    style.width = offset ? `${canvas.offsetWidth}px` : '100%';
+    style.height = offset ? `${canvas.offsetHeight}px` : '100%';
   }
   style.transform = '';
   return true;
@@ -207,19 +245,32 @@ export function Html({
 }: HtmlProps): null {
   const bus = useRenderBus('Html');
   const Bridge = useContextBridge();
-  const [element] = useState<HTMLDivElement | null>(() =>
-    typeof document === 'undefined' ? null : document.createElement('div')
-  );
+  const onContentError = useRethrowContentError();
+  const [element] = useState<HTMLDivElement | null>(() => {
+    if (typeof document === 'undefined') {
+      return null;
+    }
+    const host = document.createElement('div');
+    host.setAttribute(HTML_HOST_ATTRIBUTE, '');
+    return host;
+  });
   const placement = useRef<Placement>({viewId, position, center, behind});
   placement.current = {viewId, position, center, behind};
   const mounted = useRef<MountedReactContent | null>(null);
 
-  // The element's own styles
+  // The element's own styles. Keys removed from `style` are cleared.
+  const appliedStyle = useRef<Partial<CSSStyleDeclaration>>({});
   useIsomorphicLayoutEffect(() => {
     if (!element) {
       return;
     }
     element.className = className ?? '';
+    for (const key of Object.keys(appliedStyle.current)) {
+      if (!style || !(key in style)) {
+        (element.style as unknown as Record<string, string>)[key] = '';
+      }
+    }
+    appliedStyle.current = {...style};
     Object.assign(element.style, style, {position: 'absolute', pointerEvents});
   });
 
@@ -252,7 +303,7 @@ export function Html({
     if (mounted.current) {
       mounted.current.update(content);
     } else {
-      mounted.current = mountReactContent(element, content, Bridge);
+      mounted.current = mountReactContent(element, content, Bridge, onContentError);
     }
   });
 

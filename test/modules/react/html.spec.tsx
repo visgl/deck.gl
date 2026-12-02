@@ -4,12 +4,13 @@
 
 // `<Html>`, the viewport hooks and `mountReactContent` in the standalone `DeckGL` root.
 import {test, expect, vi} from 'vitest';
-import React, {act, createContext, useContext, useState, type ReactNode} from 'react';
+import React, {Component, act, createContext, useContext, useState, type ReactNode} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {FiberProvider, useContextBridge} from 'its-fine';
 import {MapView, type Viewport} from '@deck.gl/core';
 import {DeckGL, Html, useViewport} from '@deck.gl/react';
 import {mountReactContent} from '../../../modules/react/src/dom/mount-react-content';
+import {placeElement} from '../../../modules/react/src/dom/html';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -214,6 +215,131 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
   );
 
   await cleanup(app);
+});
+
+test('Html#keeps tree order for elements mounted in one commit, and clears removed styles', async () => {
+  function App({background}: {background?: string}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        <Html style={background ? {background} : {}}>
+          <i id="order-a" />
+        </Html>
+        <Html>
+          <i id="order-b" />
+        </Html>
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App background="red" />);
+  try {
+    await vi.waitUntil(
+      () => document.querySelector('#order-a') && document.querySelector('#order-b'),
+      {
+        timeout: 5000
+      }
+    );
+    const canvas = app.container.querySelector('canvas')!;
+    const a = document.querySelector('#order-a')!.parentElement!;
+    const b = document.querySelector('#order-b')!.parentElement!;
+    expect(canvas.nextElementSibling, 'first element right after the canvas').toBe(a);
+    expect(a.nextElementSibling, 'then the second').toBe(b);
+    expect(a.style.background).toBe('red');
+
+    act(() => app.root.render(<App />));
+    await vi.waitUntil(() => a.style.background === '', {timeout: 3000});
+  } finally {
+    await cleanup(app);
+  }
+});
+
+test('mountReactContent#a new mount of an element survives the previous deferred unmount', async () => {
+  // As a Strict Mode effect replay does: unmount, then mount the same element again at once
+  const target = document.createElement('div');
+  document.body.append(target);
+  const consoleError = vi.spyOn(console, 'error');
+  try {
+    const first = mountReactContent(target, <i id="replayed">first</i>, React.Fragment as never);
+    await vi.waitUntil(() => target.textContent === 'first');
+    first.unmount();
+    const second = mountReactContent(target, <i id="replayed">second</i>, React.Fragment as never);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(target.textContent, 'the pending unmount does not clear the new content').toBe('second');
+    expect(
+      consoleError.mock.calls.some(args => String(args[0]).includes('createRoot')),
+      'one root per element'
+    ).toBe(false);
+    second.unmount();
+    await vi.waitUntil(() => target.textContent === '');
+  } finally {
+    consoleError.mockRestore();
+    target.remove();
+  }
+});
+
+test('Html#hands an error in its content to the error boundaries around DeckGL', async () => {
+  class Boundary extends Component<{children?: ReactNode}, {error: unknown}> {
+    state = {error: null as unknown};
+    static getDerivedStateFromError(error: unknown) {
+      return {error};
+    }
+    render() {
+      return this.state.error ? (
+        <p id="fallback">{String((this.state.error as Error).message)}</p>
+      ) : (
+        this.props.children
+      );
+    }
+  }
+  function Broken(): ReactNode {
+    throw new Error('broken html content');
+  }
+  // React logs caught errors; keep the test output readable
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = renderInto(
+    <Boundary>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        <Html>
+          <Broken />
+        </Html>
+      </DeckGL>
+    </Boundary>
+  );
+  try {
+    await vi.waitUntil(() => document.querySelector('#fallback'), {timeout: 5000});
+    expect(document.querySelector('#fallback')!.textContent).toBe('broken html content');
+  } finally {
+    consoleError.mockRestore();
+    await cleanup(app);
+  }
+});
+
+test('placeElement#uses the canvas of the view and its offset in the parent', () => {
+  const parent = document.createElement('div');
+  Object.assign(parent.style, {position: 'relative', width: '300px', height: '200px'});
+  const first = document.createElement('canvas');
+  const second = document.createElement('canvas');
+  Object.assign(second.style, {position: 'absolute', left: '40px', top: '30px'});
+  const otherParent = document.createElement('div');
+  otherParent.style.position = 'relative';
+  otherParent.append(second);
+  parent.append(first);
+  document.body.append(parent, otherParent);
+  const viewport = {id: 'side', x: 5, y: 6, width: 50, height: 40};
+  const deck = {
+    isInitialized: true,
+    getCanvas: () => first,
+    getCanvasContext: (viewId?: string) => (viewId === 'side' ? {canvas: second} : null),
+    getViewports: () => [viewport]
+  } as unknown as Parameters<typeof placeElement>[1];
+  const element = document.createElement('div');
+  try {
+    expect(placeElement(element, deck, {viewId: 'side'})).toBe(true);
+    expect(element.parentElement, "beside the view's canvas").toBe(otherParent);
+    expect([element.style.left, element.style.top]).toEqual(['45px', '36px']);
+  } finally {
+    parent.remove();
+    otherParent.remove();
+  }
 });
 
 test('useViewport#re-renders on camera changes only', async () => {

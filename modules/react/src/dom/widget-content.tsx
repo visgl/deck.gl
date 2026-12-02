@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {isValidElement, useRef, type ReactElement, type ReactNode} from 'react';
+import {isValidElement, useEffect, useRef, type ReactElement, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
 import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {
   mountReactContent,
   useOptionalContextBridge,
+  useRethrowContentError,
   type MountedReactContent
 } from './mount-react-content';
 
@@ -36,12 +37,16 @@ type Slot = {
  * Creates a slot whose mount function stays the same across renders, so a widget doesn't remount
  * its content on every React render.
  */
-function createSlot(getBridge: () => ContextBridge, node: ReactNode): Slot {
+function createSlot(
+  getBridge: () => ContextBridge,
+  node: ReactNode,
+  onError: (error: unknown) => void
+): Slot {
   const slot: Slot = {
     node,
     mounted: new Set(),
     mount: container => {
-      const content = mountReactContent(container, slot.node, getBridge());
+      const content = mountReactContent(container, slot.node, getBridge(), onError);
       slot.mounted.add(content);
       return () => {
         slot.mounted.delete(content);
@@ -61,6 +66,7 @@ function createSlot(getBridge: () => ContextBridge, node: ReactNode): Slot {
  */
 export function useWidgetContentProps<PropsT extends object>(props: PropsT): PropsT {
   const Bridge = useOptionalContextBridge();
+  const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
   bridge.current = Bridge;
   const slots = useRef(new Map<string, Slot>());
@@ -70,7 +76,7 @@ export function useWidgetContentProps<PropsT extends object>(props: PropsT): Pro
     if (isValidElement(value)) {
       let slot = slots.current.get(key);
       if (!slot) {
-        slot = createSlot(() => bridge.current, value);
+        slot = createSlot(() => bridge.current, value, onError);
         slots.current.set(key, slot);
       }
       slot.node = value;
@@ -86,6 +92,19 @@ export function useWidgetContentProps<PropsT extends object>(props: PropsT): Pro
     }
   });
 
+  // Content still mounted when the component goes away, such as an open tooltip, is unmounted
+  useEffect(
+    () => () => {
+      for (const slot of slots.current.values()) {
+        for (const mounted of slot.mounted) {
+          mounted.unmount();
+        }
+        slot.mounted.clear();
+      }
+    },
+    []
+  );
+
   return result as PropsT;
 }
 
@@ -95,15 +114,31 @@ export type WidgetRenderFunction<WidgetT extends Widget<any, any>> = (args: {
   props: WidgetT['props'];
 }) => ReactNode;
 
-/** The React side of one widget component: how to render, and the roots it has mounted. */
-type WidgetRenderer = {
+/** The React side of one widget component: how to render, and the widgets it has mounted. */
+export type WidgetRenderer = {
   render: WidgetRenderFunction<Widget<any, any>>;
   getBridge: () => ContextBridge;
+  onError: (error: unknown) => void;
   mounted: Map<Widget<any, any>, MountedReactContent>;
 };
 
-/** The renderer of each widget created by a component, set right after the widget is built. */
-const widgetRenderers = new WeakMap<Widget<any, any>, WidgetRenderer>();
+/**
+ * The prop key that carries a widget's renderer. A symbol, so it is not one of the widget's
+ * documented props, but `setProps` copies it: when deck.gl keeps an earlier widget of the same
+ * type and id, it receives the renderer of the component that rendered last.
+ */
+export const WIDGET_RENDERER: unique symbol = Symbol('deck.gl React widget renderer');
+
+/** The renderer each widget's React UI is mounted with. */
+const mountedWith = new WeakMap<Widget<any, any>, WidgetRenderer>();
+
+/** Unmounts a widget's React UI, if it has one. */
+function unmountWidgetUI(widget: Widget<any, any>): void {
+  const renderer = mountedWith.get(widget);
+  renderer?.mounted.get(widget)?.unmount();
+  renderer?.mounted.delete(widget);
+  mountedWith.delete(widget);
+}
 
 /**
  * Makes a subclass of a custom widget class whose UI React renders into the widget's root
@@ -121,25 +156,31 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
   // `className` and `onRenderHTML`
   abstract class ReactRenderedWidget extends Base {
     onRenderHTML(rootElement: HTMLElement): void {
-      const renderer = widgetRenderers.get(this);
+      const renderer = (this.props as {[WIDGET_RENDERER]?: WidgetRenderer})[WIDGET_RENDERER];
       if (!renderer) {
         // Built outside a component: the class renders itself
         (Base.prototype as Widget<any, any>).onRenderHTML.call(this, rootElement);
         return;
+      }
+      if (mountedWith.get(this) !== renderer) {
+        // Another component now renders this widget, with its own UI and context
+        unmountWidgetUI(this);
       }
       const node = renderer.render({widget: this, props: this.props});
       const mounted = renderer.mounted.get(this);
       if (mounted) {
         mounted.update(node);
       } else {
-        renderer.mounted.set(this, mountReactContent(rootElement, node, renderer.getBridge()));
+        renderer.mounted.set(
+          this,
+          mountReactContent(rootElement, node, renderer.getBridge(), renderer.onError)
+        );
+        mountedWith.set(this, renderer);
       }
     }
 
     onRemove(): void {
-      const renderer = widgetRenderers.get(this);
-      renderer?.mounted.get(this)?.unmount();
-      renderer?.mounted.delete(this);
+      unmountWidgetUI(this);
       super.onRemove();
     }
   }
@@ -148,22 +189,21 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
 }
 
 /**
- * Connects the widgets a component creates to its `render` function and context. Call the
- * returned function on each new widget. Mounted UI re-renders after every component render, so
- * context changes reach it even when no widget prop changed.
+ * Returns the renderer of a widget component, to pass to its widgets as the `WIDGET_RENDERER`
+ * prop. Mounted UI re-renders after every component render, so context changes reach it even
+ * when no widget prop changed.
  *
  * @param render Renders the widget's UI.
- * @returns A function that registers a widget.
+ * @returns The component's renderer.
  */
-export function useWidgetRenderer(
-  render: WidgetRenderFunction<Widget<any, any>>
-): (widget: Widget<any, any>) => void {
+export function useWidgetRenderer(render: WidgetRenderFunction<Widget<any, any>>): WidgetRenderer {
   const Bridge = useOptionalContextBridge();
+  const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
   bridge.current = Bridge;
   const renderer = useRef<WidgetRenderer | null>(null);
   if (!renderer.current) {
-    renderer.current = {render, getBridge: () => bridge.current, mounted: new Map()};
+    renderer.current = {render, getBridge: () => bridge.current, onError, mounted: new Map()};
   }
   renderer.current.render = render;
 
@@ -174,8 +214,5 @@ export function useWidgetRenderer(
     }
   });
 
-  const current = renderer.current;
-  return widget => {
-    widgetRenderers.set(widget, current);
-  };
+  return renderer.current;
 }

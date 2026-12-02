@@ -174,3 +174,62 @@ test('CompassWidget#tooltip renders a React element', async () => {
   act(() => app.root.unmount());
   app.container.remove();
 });
+
+test('CompassWidget#unmounts an open React tooltip when the widget is removed', async () => {
+  let unmounted = 0;
+  function Tip() {
+    useEffect(() => () => void unmounted++, []);
+    return <b id="open-tip">north</b>;
+  }
+  function App({show}: {show: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {show && <CompassWidget tooltip={<Tip />} />}
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App show />);
+  try {
+    const trigger = () =>
+      document.querySelector('.deck-widget-compass .deck-widget-tooltip-trigger');
+    await vi.waitUntil(() => trigger(), {timeout: 5000});
+    act(() => {
+      trigger()!.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+    });
+    await vi.waitUntil(() => document.querySelector('#open-tip'), {timeout: 3000});
+
+    act(() => app.root.render(<App show={false} />));
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+    expect(document.querySelector('#open-tip'), 'tooltip content removed').toBeFalsy();
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('createWidgetComponent#render reaches a widget kept from another component', async () => {
+  const First = createWidgetComponent(CounterWidget, {render: () => <i id="ui">first</i>});
+  const Second = createWidgetComponent(CounterWidget, {render: () => <i id="ui">second</i>});
+  function App({second}: {second: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {second ? <Second id="kept" /> : <First id="kept" />}
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App second={false} />);
+  try {
+    await vi.waitUntil(() => document.querySelector('#ui')?.textContent === 'first', {
+      timeout: 5000
+    });
+    const root = document.querySelector('#ui')!.parentElement!;
+    act(() => app.root.render(<App second />));
+    await vi.waitUntil(() => document.querySelector('#ui')?.textContent === 'second', {
+      timeout: 3000
+    });
+    expect(document.querySelector('#ui')!.parentElement, 'deck.gl kept the widget').toBe(root);
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});

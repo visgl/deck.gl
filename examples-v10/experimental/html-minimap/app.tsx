@@ -20,15 +20,20 @@ import {MapRootApp} from './map-root';
 // moves an uncontrolled map with jumpTo, without re-rendering React. `?animate=1` flies the
 // camera, for measuring.
 
+/** Style of the main view's base map. */
 const DARK = 'https://tiles.openfreemap.org/styles/dark';
+/** Style of the minimap's base map. */
 const LIGHT = 'https://tiles.openfreemap.org/styles/positron';
 
+/** San Francisco, where the example starts. */
 const SF = {longitude: -122.42, latitude: 37.77};
+/** Starting cameras of the two views. */
 const INITIAL_VIEW_STATE = {
   main: {...SF, zoom: 11, pitch: 30, bearing: 0},
   minimap: {...SF, zoom: 8, pitch: 0, bearing: 0}
 };
 
+/** The main view and a minimap in its top-right corner. */
 const VIEWS = [
   new MapView({id: 'main', controller: true}),
   new MapView({
@@ -43,6 +48,7 @@ const VIEWS = [
   })
 ];
 
+/** Random points around San Francisco. */
 const POINTS = Array.from({length: 400}, (_, i) => ({
   position: [
     SF.longitude + Math.cos(i) * 0.08 * Math.random(),
@@ -50,7 +56,9 @@ const POINTS = Array.from({length: 400}, (_, i) => ({
   ]
 }));
 
+/** The page's query parameters, which pick the mode. */
 const params = new URLSearchParams(window.location.search);
+/** How base maps follow deck.gl: `jumpto` (uncontrolled) or `controlled`. */
 const MODE = params.get('mode') === 'controlled' ? 'controlled' : 'jumpto';
 
 /** Render and draw counts, read by the QA script. */
@@ -112,8 +120,10 @@ function ImperativeBaseMap({mapStyle}: {mapStyle: string}) {
   );
 }
 
+/** The base map for the chosen mode. */
 const BaseMap = MODE === 'controlled' ? ControlledBaseMap : ImperativeBaseMap;
 
+/** Two reverse-controlled base maps under a standalone `DeckGL`, with a pinned marker. */
 function App() {
   const [viewState, setViewState] = useState<Record<string, unknown>>(INITIAL_VIEW_STATE);
   const widgets = useMemo(() => [new FullscreenWidget()], []);
@@ -187,6 +197,10 @@ function App() {
   );
 }
 
+/**
+ * Renders the example: the standalone root, or the map root with `?root=map`.
+ * @param container The element to render into.
+ */
 export function renderToDOM(container: HTMLElement) {
   createRoot(container).render(params.get('root') === 'map' ? <MapRootApp /> : <App />);
 }

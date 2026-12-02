@@ -12,6 +12,7 @@ import {
   createReactRenderedWidgetClass,
   useWidgetContentProps,
   useWidgetRenderer,
+  WIDGET_RENDERER,
   type WidgetComponentProps,
   type WidgetRenderFunction
 } from '../dom/widget-content';
@@ -142,11 +143,10 @@ export function createWidgetComponent<WidgetClassT extends new (props: never) =>
     props: WidgetComponentProps<ConstructorProps<WidgetClassT>>
   ) {
     const widgetProps = useWidgetContentProps(props as ConstructorProps<WidgetClassT>);
-    const registerWidget = useWidgetRenderer(renderFunction);
-    const widget = new ComponentClass(widgetProps as never);
-    if (render) {
-      registerWidget(widget);
-    }
+    const renderer = useWidgetRenderer(renderFunction);
+    const widget = new ComponentClass(
+      (render ? {...(widgetProps as object), [WIDGET_RENDERER]: renderer} : widgetProps) as never
+    );
     return renderWidget(widget);
   }, WidgetClass);
 }
