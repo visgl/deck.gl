@@ -27,6 +27,7 @@ import type {ContextBridge} from 'its-fine';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CSSProperties, RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
+import {createDeckRenderBus, DeckRenderContext} from './deck-render-context';
 
 type CanvasSource = string | HTMLCanvasElement;
 
@@ -183,6 +184,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     const Bridge: ContextBridge = useContextBridge();
+    // Lets `<Html>` and the viewport hooks find this root's Deck and hear its renders.
+    const [renderBus] = useState(createDeckRenderBus);
     // An error caught inside the reconciler root, rethrown below so the application's
     // error boundaries handle it.
     const [rootError, setRootError] = useState<{error: unknown} | null>(null);
@@ -247,10 +250,14 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       const root: ReconcilerRoot = rootOptions.current
         ? createRoot(rootElement, rootOptions.current)
         : createRoot(rootElement);
+      renderBus.setRoot(root);
+      rootConfig = {...rootConfig, onAfterRender: renderBus.wrapAfterRender(config.onAfterRender)};
 
       const tree = (
         <Bridge>
-          <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
+          <DeckRenderContext.Provider value={renderBus}>
+            <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
+          </DeckRenderContext.Provider>
         </Bridge>
       );
       // A new root commits its first tree before `configure`, which creates deck.gl with it.
@@ -270,7 +277,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       if (!isNewRoot) {
         root.render(tree);
       }
-    }, [children, config, Bridge, handleRootError]);
+    }, [children, config, Bridge, handleRootError, renderBus]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
     // configures it, so `onDeckChange` reports `null` before the new instance.
@@ -289,11 +296,12 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
             // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach) must
             // not leave the root mounted and Deck running.
             overlay.current = null;
+            renderBus.setRoot(null);
             unmountAtNode(rootElement);
           }
         };
       }
-    }, [config.canvas]);
+    }, [config.canvas, renderBus]);
 
     // Runs after every commit's layout effects, so it follows the overlay's lifetime as well as
     // `map`: any new overlay, whether from a new root, a replay or a recreate, is attached, and

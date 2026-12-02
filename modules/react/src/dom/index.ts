@@ -4,6 +4,8 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 export {createDeckGL, DeckGL} from './components';
+export {Html, useDeck, useViewport, useViewportListener} from './html';
+export type {HtmlProps} from './html';
 /**
  * Re-export public types from the package root.
  *
