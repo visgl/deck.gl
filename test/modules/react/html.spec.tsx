@@ -162,6 +162,53 @@ test('Html#places by viewId, position and behind', async () => {
   await cleanup(app);
 });
 
+test('Html#moves one mounted host across the canvas when behind toggles', async () => {
+  function App({behind}: {behind: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        <Html>
+          <div id="first" />
+        </Html>
+        <Html behind={behind}>
+          <Counter label="toggle" />
+        </Html>
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App behind={false} />);
+  const button = () => document.querySelector<HTMLButtonElement>('#counter-toggle');
+  await vi.waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000});
+  const canvas = app.container.querySelector('canvas')!;
+  const container = canvas.parentElement!;
+  const host = button()!.parentElement!;
+  const first = document.querySelector('#first')!.parentElement!;
+  const order = () =>
+    [...container.children].indexOf(host) - [...container.children].indexOf(canvas);
+
+  act(() => button()!.click());
+  await vi.waitUntil(() => button()?.textContent === 'toggle:none:1');
+  expect(order(), 'foreground: after the canvas').toBeGreaterThan(0);
+
+  act(() => app.root.render(<App behind />));
+  await vi.waitUntil(() => order() < 0, {timeout: 5000});
+  expect(host.nextElementSibling, 'behind: right before the canvas').toBe(canvas);
+
+  act(() => app.root.render(<App behind={false} />));
+  await vi.waitUntil(() => order() > 0, {timeout: 5000});
+  expect(button()!.parentElement, 'the same host').toBe(host);
+  expect(button()!.textContent, 'its state survives').toBe('toggle:none:1');
+
+  // Later frames leave hosts that are already after the canvas in place
+  const settled = [...container.children];
+  await new Promise(resolve => setTimeout(resolve, 100));
+  expect([...container.children], 'no reordering on later frames').toEqual(settled);
+  expect(settled.indexOf(first), 'the other host stays after the canvas').toBeGreaterThan(
+    settled.indexOf(canvas)
+  );
+
+  await cleanup(app);
+});
+
 test('useViewport#re-renders on camera changes only', async () => {
   let renders = 0;
   function Probe() {

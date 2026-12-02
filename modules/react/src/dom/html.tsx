@@ -143,7 +143,12 @@ function placeElement(element: HTMLElement, deck: Deck | null, placement: Placem
     if (element.nextSibling !== canvas || element.parentElement !== container) {
       container.insertBefore(element, canvas);
     }
-  } else if (element.parentElement !== container) {
+  } else if (
+    element.parentElement !== container ||
+    // Still before the canvas after `behind` was cleared
+    canvas.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING
+  ) {
+    // Only a misplaced element moves, so siblings already after the canvas keep their order
     canvas.after(element);
   }
 
