@@ -6,7 +6,7 @@ import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {DeckGL, type DeckGLProps} from '@deck.gl/react';
 import type {Deck, View, Viewport, WebMercatorViewport} from '@deck.gl/core';
 import {FullscreenWidget} from '@deck.gl/widgets';
-import {Map, type MapSourceDataEvent} from 'react-map-gl/maplibre';
+import {Map, type MapSourceDataEvent, type MapStyleDataEvent} from 'react-map-gl/maplibre';
 import type {Map as MapLibreMap} from 'maplibre-gl';
 
 export type DeckWithMapLibreProps = Omit<DeckGLProps, 'initialViewState' | 'views'> & {
@@ -25,6 +25,7 @@ type BaseMap = {
   setContainer: (element: HTMLDivElement | null) => void;
   onLoad: (event: {target: MapLibreMap}) => void;
   onSourceData: (event: MapSourceDataEvent) => void;
+  onStyleData: (event: MapStyleDataEvent) => void;
 };
 
 /** Holds the base maps, the deck.gl canvas and the credits, so fullscreen shows all three. */
@@ -51,7 +52,61 @@ const CREDITS_STYLE: React.CSSProperties = {
 };
 
 /** MapLibre's own credit, which its attribution control lists first. */
-const MAPLIBRE_CREDIT = '<a href="https://maplibre.org/" target="_blank">MapLibre</a>';
+const MAPLIBRE_CREDIT = '<a href="https://maplibre.org/">MapLibre</a>';
+
+/** Elements whose text is never shown as part of a credit. */
+const HIDDEN_CREDIT_TAGS = new Set([
+  'SCRIPT',
+  'STYLE',
+  'TEMPLATE',
+  'NOSCRIPT',
+  'IFRAME',
+  'SVG',
+  'MATH'
+]);
+
+/** Returns the absolute URL of an `http` or `https` link, or null for any other protocol. */
+function getSafeLinkUrl(href: string | null): string | null {
+  if (!href) {
+    return null;
+  }
+  try {
+    const url = new URL(href, window.location.href);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Renders a credit's attribution HTML as text and `http(s)` links only. The HTML comes from
+ * remote styles and TileJSON, so none of its markup or attributes reaches the page. `DOMParser`
+ * documents are inert: parsing runs no scripts and loads no images.
+ */
+function renderCredit(html: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const visit = (parent: Node) => {
+    for (const child of Array.from(parent.childNodes)) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        nodes.push(child.textContent);
+      } else if (child instanceof Element && !HIDDEN_CREDIT_TAGS.has(child.tagName.toUpperCase())) {
+        const href =
+          child.tagName.toUpperCase() === 'A' ? getSafeLinkUrl(child.getAttribute('href')) : null;
+        if (href) {
+          nodes.push(
+            <a key={nodes.length} href={href} target="_blank" rel="noopener noreferrer">
+              {child.textContent}
+            </a>
+          );
+        } else {
+          visit(child);
+        }
+      }
+    }
+  };
+  visit(new DOMParser().parseFromString(html, 'text/html').body);
+  return nodes;
+}
 
 /**
  * Reads the attribution HTML of a map's sources, as MapLibre's attribution control does. Sources
@@ -95,7 +150,7 @@ function applyViewport(baseMap: BaseMap): void {
 
 /**
  * Creates the record for one base map.
- * @param onCredits Receives the credits of the map's style whenever it loads
+ * @param onCredits Receives the credits of the map's style whenever its sources or style change
  */
 function createBaseMap(onCredits: (credits: string[]) => void): BaseMap {
   const baseMap: BaseMap = {
@@ -119,9 +174,15 @@ function createBaseMap(onCredits: (credits: string[]) => void): BaseMap {
       applyViewport(baseMap);
       onCredits(readCredits(event.target));
     },
-    // A source's attribution arrives with its metadata, and a new `mapStyle` brings new sources
+    // A source's attribution arrives with its metadata, or changes with its visibility
     onSourceData: event => {
-      if (event.sourceDataType === 'metadata') {
+      if (event.sourceDataType === 'metadata' || event.sourceDataType === 'visibility') {
+        onCredits(readCredits(event.target));
+      }
+    },
+    // A new `mapStyle` can drop every source, which sends no source event
+    onStyleData: event => {
+      if (event.target.isStyleLoaded()) {
         onCredits(readCredits(event.target));
       }
     }
@@ -169,9 +230,9 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
   }, [widgets, frame]);
 
   // One credit per source, across the maps that are showing
-  const creditsHtml = useMemo(() => {
+  const shownCredits = useMemo(() => {
     const shown = mapViews.flatMap(view => credits[view.props.id] ?? []);
-    return shown.length ? [MAPLIBRE_CREDIT, ...new Set(shown)].join(' | ') : '';
+    return shown.length ? [MAPLIBRE_CREDIT, ...new Set(shown)] : [];
   }, [mapViews, credits]);
 
   /** Records each view's viewport and moves its base map there. */
@@ -208,6 +269,7 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
               attributionControl={false}
               onLoad={baseMap.onLoad}
               onSourceData={baseMap.onSourceData}
+              onStyleData={baseMap.onStyleData}
             />
           </div>
         );
@@ -219,17 +281,20 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
         ref={deckRef}
         onAfterRender={onDeckAfterRender}
       />
-      {creditsHtml && (
-        // Attribution HTML comes from the map styles, as in MapLibre's own control
+      {shownCredits.length > 0 && (
         // MapLibre's attribution classes give the credits its usual look and pointer events
         <div
           className="base-map-credits maplibregl-ctrl maplibregl-ctrl-attrib"
           style={CREDITS_STYLE}
         >
-          <div
-            className="maplibregl-ctrl-attrib-inner"
-            dangerouslySetInnerHTML={{__html: creditsHtml}}
-          />
+          <div className="maplibregl-ctrl-attrib-inner">
+            {shownCredits.map((credit, index) => (
+              <React.Fragment key={credit}>
+                {index > 0 && ' | '}
+                {renderCredit(credit)}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
       )}
     </div>
