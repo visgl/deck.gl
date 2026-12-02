@@ -48,6 +48,7 @@ const DEMO_CONTAINER_STYLE = {
   minHeight: 200,
 };
 
+/** The camera that geographic widget demos start from. */
 const GEO_INITIAL_VIEW_STATE = {
   longitude: 0,
   latitude: 52,
@@ -56,6 +57,7 @@ const GEO_INITIAL_VIEW_STATE = {
   bearing: 0
 };
 
+/** Media query for visitors who asked for less motion; demo camera animations are skipped. */
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 /**
