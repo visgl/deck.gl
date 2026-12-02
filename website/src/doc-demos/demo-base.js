@@ -49,6 +49,8 @@ const DemoContainer = styled.div`
   left: 0;
   top: 0;
   overflow: hidden;
+  /* Keeps the overlay canvas and map controls, which set z-index, under the source link */
+  isolation: isolate;
 
   @media screen and (max-width: 768px) {
     height: 60vh;
