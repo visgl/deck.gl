@@ -52,7 +52,7 @@ void main(void) {
   vec3 normal = vec3(0.0, 0.0, 1.0);
   #ifdef LIGHTING_PBR
     #ifdef HAS_NORMALS
-      normal = instanceModelMatrix * (scenegraph.sceneModelMatrix * vec4(normals, 0.0)).xyz;
+      normal = meshNormal_transform(instanceModelMatrix * mat3(scenegraph.sceneModelMatrix), normals);
     #endif
   #endif
 
