@@ -131,6 +131,33 @@ export function destroyDeckInstance(deck: Deck) {
  * @param overlay (google.maps.OverlayView) - A maps Overlay instance
  */
 // eslint-disable-next-line complexity
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * Google Maps has no general camera animation, so transitions jump, as its own zoom buttons do
+ * on vector maps. deck.gl's zoom is one less than Google Maps' zoom.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(
+  map: google.maps.Map,
+  viewState: {
+    longitude?: number;
+    latitude?: number;
+    zoom?: number;
+    bearing?: number;
+    pitch?: number;
+  }
+): void {
+  const {longitude, latitude, zoom, bearing, pitch} = viewState;
+  map.moveCamera({
+    ...(longitude !== undefined &&
+      latitude !== undefined && {center: {lat: latitude, lng: longitude}}),
+    ...(zoom !== undefined && {zoom: zoom + 1}),
+    ...(bearing !== undefined && {heading: bearing}),
+    ...(pitch !== undefined && {tilt: pitch})
+  });
+}
+
 export function getViewPropsFromOverlay(map: google.maps.Map, overlay: google.maps.OverlayView) {
   const {width, height} = getMapSize(map);
 

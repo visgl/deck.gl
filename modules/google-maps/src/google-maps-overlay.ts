@@ -9,6 +9,7 @@ import {
   destroyDeckInstance,
   getViewPropsFromOverlay,
   getViewPropsFromCoordinateTransformer,
+  moveMapToViewState,
   POSITIONING_CONTAINER_ID
 } from './utils';
 import {Deck, _flatten as flatten} from '@deck.gl/core';
@@ -99,9 +100,24 @@ export default class GoogleMapsOverlay {
         Object.assign(parentStyle, props.style);
         props.style = null;
       }
-      this._deck.setProps(props);
+      // The overlay's own handler stays on deck.gl; it calls the app's from `this.props`
+      const {onViewStateChange: _onViewStateChange, ...deckProps} = props;
+      this._deck.setProps(deckProps);
     }
   }
+
+  /**
+   * Moves the map when deck.gl is asked to change its camera, as navigation widgets do. The map
+   * owns the camera, so deck.gl's own view state would be overwritten on the next draw. The app's
+   * `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this.props.onViewStateChange?.(params) || params.viewState;
+    if (this._map) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
 
   /** Equivalent of `deck.pickObject`. */
   pickObject(params) {
@@ -230,7 +246,7 @@ export default class GoogleMapsOverlay {
       this._map,
       (this._overlay as google.maps.OverlayView).getPanes()?.overlayLayer,
       this._deck,
-      this.props
+      {...this.props, onViewStateChange: this._onViewStateChange}
     );
   }
 
@@ -253,7 +269,7 @@ export default class GoogleMapsOverlay {
         this._map,
         this._positioningContainer,
         this._deck,
-        this.props
+        {...this.props, onViewStateChange: this._onViewStateChange}
       );
     } else if (this._deck?.props.parent && this._positioningContainer) {
       // _onContextRestored creates Deck with Google's context, and may have run first
@@ -301,7 +317,8 @@ export default class GoogleMapsOverlay {
     const deck = createDeckInstance(this._map, this._positioningContainer, this._deck, {
       gl,
       _customRender,
-      ...this.props
+      ...this.props,
+      onViewStateChange: this._onViewStateChange
     });
     this._deck = deck;
 

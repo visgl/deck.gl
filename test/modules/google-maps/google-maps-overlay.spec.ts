@@ -598,6 +598,53 @@ test('GoogleMapsOverlay#style', () => {
   overlay.finalize();
 });
 
+for (const renderingType of ['RASTER', 'VECTOR']) {
+  test(`GoogleMapsOverlay moves the map when deck.gl changes the view state (${renderingType})`, () => {
+    const map = new mapsApi.Map({
+      width: 1,
+      height: 1,
+      longitude: 0,
+      latitude: 0,
+      zoom: 1,
+      renderingType: mapsApi.RenderingType[renderingType]
+    });
+    map.moveCamera = vi.fn();
+    const onViewStateChange = vi.fn(() => undefined);
+    const overlay = new GoogleMapsOverlay({
+      device,
+      interleaved: false,
+      layers: [],
+      onViewStateChange
+    });
+
+    overlay.setMap(map);
+    map.emit({type: 'renderingtype_changed'});
+    const changeViewState = () =>
+      overlay._deck.props.onViewStateChange({
+        viewId: 'MapView',
+        viewState: {longitude: 1, latitude: 2, zoom: 3, bearing: 10, pitch: 20},
+        interactionState: {}
+      });
+
+    // As a widget such as ZoomWidget does; deck.gl zoom is Google Maps zoom minus one
+    changeViewState();
+    expect(onViewStateChange).toHaveBeenCalledTimes(1);
+    expect(map.moveCamera).toHaveBeenCalledWith({
+      center: {lat: 2, lng: 1},
+      zoom: 4,
+      heading: 10,
+      tilt: 20
+    });
+
+    // A callback from setProps runs inside the overlay's handler, and its return value wins
+    overlay.setProps({onViewStateChange: ({viewState}) => ({...viewState, zoom: 5})});
+    changeViewState();
+    expect(map.moveCamera).toHaveBeenLastCalledWith(expect.objectContaining({zoom: 6}));
+
+    overlay.finalize();
+  });
+}
+
 function drawPickTest(renderingType) {
   test(`GoogleMapsOverlay#draw, pick ${renderingType}`, () => {
     const map = new mapsApi.Map({
