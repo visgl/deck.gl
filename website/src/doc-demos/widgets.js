@@ -79,12 +79,36 @@ function useMapTransition(map, viewState) {
       duration: transitionDuration,
       easing: t => t
     });
-    if (!onTransitionEnd) {
-      return undefined;
+    if (onTransitionEnd) {
+      map.once('moveend', onTransitionEnd);
     }
-    map.once('moveend', onTransitionEnd);
-    return () => map.off('moveend', onTransitionEnd);
+    // Maps are reused across demos, so a transition must not outlive this one
+    return () => {
+      if (onTransitionEnd) {
+        map.off('moveend', onTransitionEnd);
+      }
+      map.stop();
+    };
   }, [map, viewState]);
+}
+
+/**
+ * Points fullscreen widgets at the map's container. By default they enlarge the overlay's
+ * container, which holds the deck.gl canvas but not the map. Runs before the widgets reach
+ * deck.gl, which copies a new widget's props onto the one it already has.
+ * @param map The MapLibre map, or null before it loads
+ * @param widgets The demo's widgets
+ * @returns The widgets
+ */
+function useMapFullscreen(map, widgets) {
+  return useMemo(() => {
+    for (const widget of (map && widgets) || []) {
+      if (widget instanceof FullscreenWidget && !widget.props.container) {
+        widget.setProps({container: map.getContainer()});
+      }
+    }
+    return widgets;
+  }, [map, widgets]);
 }
 
 /**
@@ -94,12 +118,13 @@ function useMapTransition(map, viewState) {
 function MapGeoDemo({layers, initialViewState = GEO_INITIAL_VIEW_STATE, mapStyle, style, ...deckProps}) {
   const [map, setMap] = useState(null);
   useMapTransition(map, initialViewState);
+  const widgets = useMapFullscreen(map, deckProps.widgets);
   const {transitionDuration, onTransitionEnd, ...mapViewState} = {pitch: 0, bearing: 0, ...initialViewState};
   const mapContainerStyle = useMemo(() => ({...style, width: '100%', height: '100%'}), [style]);
 
   return (
     <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={mapViewState} style={mapContainerStyle}>
-      <MapDeckGL map={map} pickingRadius={5} layers={layers} {...deckProps} />
+      <MapDeckGL map={map} pickingRadius={5} layers={layers} {...deckProps} widgets={widgets} />
     </Map>
   );
 }
