@@ -13,6 +13,7 @@ import {FullscreenWidget} from '@deck.gl/widgets';
 import {DeckGL, Html, useViewport, useViewportListener} from '@deck.gl/react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@deck.gl/widgets/stylesheet.css';
+import {MapRootApp} from './map-root';
 
 // Reverse control with <Html behind>: deck.gl owns the camera, and one MapLibre map follows each
 // view. `?mode=controlled` re-renders a controlled <Map> on every camera change; the default
@@ -187,5 +188,5 @@ function App() {
 }
 
 export function renderToDOM(container: HTMLElement) {
-  createRoot(container).render(<App />);
+  createRoot(container).render(params.get('root') === 'map' ? <MapRootApp /> : <App />);
 }
