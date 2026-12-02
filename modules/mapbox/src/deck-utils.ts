@@ -32,7 +32,7 @@ export function moveMapToViewState(map: Map, viewState: MapViewStateChange): voi
     viewState;
   const camera: CameraOptions = {
     ...(longitude !== undefined && latitude !== undefined && {center: [longitude, latitude]}),
-    ...(zoom !== undefined && {zoom}),
+    ...(zoom !== undefined && {zoom: zoom - getTerrainZoomOffset(map)}),
     ...(bearing !== undefined && {bearing}),
     ...(pitch !== undefined && {pitch})
   };
@@ -46,6 +46,21 @@ export function moveMapToViewState(map: Map, viewState: MapViewStateChange): voi
   } else {
     map.jumpTo(camera);
   }
+}
+
+/**
+ * With terrain, mapbox-gl v2+ reports a zoom that `getViewState` replaces with the zoom of the
+ * terrain surface, so deck.gl's view state is offset from the map's own zoom. A zoom coming back
+ * from deck.gl has to be shifted by the same amount.
+ * @param map The map
+ * @returns deck.gl's zoom minus the map's zoom, or 0 without mapbox-gl terrain
+ */
+function getTerrainZoomOffset(map: Map): number {
+  if (!map.getTerrain?.() || !map.getFreeCameraOptions) {
+    return 0;
+  }
+  const offset = getViewState(map).zoom - map.getZoom();
+  return Number.isFinite(offset) ? offset : 0;
 }
 
 type UserData = {
