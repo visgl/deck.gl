@@ -13,6 +13,16 @@ import {deepEqual} from '../utils/deep-equal';
 import {applyStyles, removeStyles} from '../utils/apply-styles';
 import {createPropsWithDefaultId} from '../utils/props-with-default-id';
 
+/**
+ * Experimental. Content a widget renders into a container it owns: a string, an element, or a
+ * function that renders into the container and returns an optional cleanup. Frameworks turn
+ * their own content into such a function.
+ */
+export type _WidgetContent =
+  | string
+  | HTMLElement
+  | ((container: HTMLElement) => void | (() => void));
+
 export type WidgetProps = {
   id?: string;
   /** CSS inline style overrides. */
@@ -28,6 +38,12 @@ export type WidgetProps = {
    * given element.
    */
   _container?: string | HTMLDivElement | null;
+  /**
+   * Experimental. Renders the widget's UI in place of `onRenderHTML`. Called once with the root
+   * element when the widget is added, and its returned cleanup when the widget is removed or
+   * `_render` changes. A framework adapter uses it to render a custom widget's UI.
+   */
+  _render?: ((rootElement: HTMLElement, widget: Widget<any, any>) => void | (() => void)) | null;
 };
 
 export abstract class Widget<
@@ -38,7 +54,8 @@ export abstract class Widget<
     id: 'widget',
     style: {},
     _container: null,
-    className: ''
+    className: '',
+    _render: null
   };
 
   /** Unique identifier of the widget. */
@@ -62,6 +79,10 @@ export abstract class Widget<
   widgetManager?: WidgetManager;
   deck?: Deck<ViewsT>;
   rootElement?: HTMLDivElement | null;
+
+  /** The `_render` function that rendered the root element, and its cleanup. */
+  private _rendered: {render: NonNullable<WidgetProps['_render']>; cleanup?: () => void} | null =
+    null;
 
   constructor(props: PropsT) {
     // @ts-expect-error `defaultProps` may not exist on constructor
@@ -105,9 +126,27 @@ export abstract class Widget<
 
   /** Update the HTML to reflect latest props and state */
   updateHTML(): void {
-    if (this.rootElement) {
-      this.onRenderHTML(this.rootElement);
+    if (!this.rootElement) {
+      return;
     }
+    const render = this.props._render;
+    if (render) {
+      // A renderer owns the root's contents and updates them itself, so it mounts once
+      if (this._rendered?.render !== render) {
+        this._cleanupRender();
+        this._rendered = {render, cleanup: render(this.rootElement, this) || undefined};
+      }
+      return;
+    }
+    this._cleanupRender();
+    this.onRenderHTML(this.rootElement);
+  }
+
+  /** Internal API called by `WidgetManager`: runs the cleanup of `_render`, if any. */
+  _cleanupRender(): void {
+    const rendered = this._rendered;
+    this._rendered = null;
+    rendered?.cleanup?.();
   }
 
   // VIEW STATE HELPERS

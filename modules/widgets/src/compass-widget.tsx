@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Widget, FlyToInterpolator, WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
-import type {Viewport, WidgetPlacement, WidgetProps} from '@deck.gl/core';
+import type {Viewport, WidgetPlacement, WidgetProps, _WidgetContent} from '@deck.gl/core';
 import {render} from 'preact';
 import {Tooltip} from './lib/components/tooltip';
 
@@ -15,7 +15,7 @@ export type CompassWidgetProps = WidgetProps & {
   /** Tooltip message. */
   label?: string;
   /** Custom tooltip content. Overrides label for tooltip display. */
-  tooltip?: string | HTMLElement | false;
+  tooltip?: _WidgetContent | false;
   /** Bearing and pitch reset transition duration in ms. */
   transitionDuration?: number;
   /**

@@ -3,8 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {createRoot, type Root} from 'react-dom/client';
-import type {ContextBridge} from 'its-fine';
-import type {ReactNode} from 'react';
+import {useContextBridge, type ContextBridge} from 'its-fine';
+import {Fragment, type ReactNode} from 'react';
 
 /** React content mounted into a DOM element that React doesn't own. */
 export type MountedReactContent = {
@@ -13,6 +13,23 @@ export type MountedReactContent = {
   /** Unmounts the content. Safe to call during a React commit, and more than once. */
   unmount: () => void;
 };
+
+/** Passes children through, for trees with no context to bridge. */
+const NoBridge = Fragment as ContextBridge;
+
+/**
+ * Captures the context bridge of the calling component. Children of `DeckGL` always have a
+ * `FiberProvider` above them; a bare reconciler root doesn't, and then there is nothing to bridge.
+ * `useFiber` throws after one `useContext` and before any other hook, so the hook order stays the
+ * same for a given tree.
+ */
+export function useOptionalContextBridge(): ContextBridge {
+  try {
+    return useContextBridge();
+  } catch {
+    return NoBridge;
+  }
+}
 
 /**
  * Renders React content into an element that React doesn't own, with the context of the tree

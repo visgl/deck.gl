@@ -5,10 +5,14 @@
 import type {ComponentChildren} from 'preact';
 import {useRef, useState, useEffect, useCallback} from 'preact/hooks';
 import {autoUpdate, computePosition, flip, shift, offset, type Placement} from '@floating-ui/dom';
+import type {_WidgetContent as WidgetContent} from '@deck.gl/core';
 
 export type TooltipProps = {
-  /** Tooltip content — string or Preact children. */
-  content: string | ComponentChildren;
+  /**
+   * Tooltip content: a string, Preact children, an element (cloned), or a function that renders
+   * into a container and returns an optional cleanup.
+   */
+  content: Exclude<WidgetContent, string> | string | ComponentChildren;
   /** Position relative to the trigger.
    * @default 'right'
    */
@@ -74,9 +78,25 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
     [content]
   );
 
+  // A mount function renders into its container while the tooltip shows
+  const cleanupRef = useRef<(() => void) | void>();
+  const mountRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      cleanupRef.current?.();
+      cleanupRef.current = undefined;
+      if (el && typeof content === 'function') {
+        cleanupRef.current = (content as (container: HTMLElement) => void | (() => void))(el);
+      }
+    },
+    [content]
+  );
+
   const renderContent = () => {
     if (content instanceof HTMLElement) {
       return <div ref={htmlRef} />;
+    }
+    if (typeof content === 'function') {
+      return <div ref={mountRef} />;
     }
     return content;
   };

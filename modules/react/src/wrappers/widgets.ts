@@ -53,15 +53,19 @@ import type {
 import type {ReactElement} from 'react';
 
 import {renderWidget} from './factories';
+import {useWidgetContentProps, type WidgetComponentProps} from '../dom/widget-content';
 
 /** Renders `_LegendWidget` from `@deck.gl/widgets`; takes the widget's props. */
 export function _LegendWidget(props: ColorScaleWidgetProps): ReactElement {
   return renderWidget(new DeckColorScaleWidget(props));
 }
 
-/** Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. */
-export function CompassWidget(props: CompassWidgetProps): ReactElement {
-  return renderWidget(new DeckCompassWidget(props));
+/**
+ * Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. `tooltip` also
+ * accepts a React element.
+ */
+export function CompassWidget(props: WidgetComponentProps<CompassWidgetProps>): ReactElement {
+  return renderWidget(new DeckCompassWidget(useWidgetContentProps(props as CompassWidgetProps)));
 }
 
 /** Renders `ContextMenuWidget` from `@deck.gl/widgets`; takes the widget's props. */
