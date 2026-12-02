@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import DeckGL from '@deck.gl/react/legacy';
+import {DeckGL} from '@deck.gl/react';
+import {DeckGL as MapDeckGL} from '@deck.gl/react/maplibre';
 import {Map} from 'react-map-gl/maplibre';
 import styled from 'styled-components';
 import {useColorMode} from '@docusaurus/theme-common';
@@ -117,8 +118,12 @@ export function makeLayerDemo(config) {
 
   const layerProps = evalObject(props, imports);
 
+  // The map owns the camera. A reused map keeps its last camera, so pitch and bearing are set.
+  const {maxZoom, minZoom, ...mapViewState} = {pitch: 0, bearing: 0, ...initialViewState};
+
   function Demo() {
     const {colorMode} = useColorMode();
+    const [map, setMap] = React.useState(null);
 
     const layer = new Layer(layerProps);
 
@@ -130,20 +135,29 @@ export function makeLayerDemo(config) {
     return (
       <DemoPlaceholder>
         <DemoContainer>
-          <DeckGL
-            pickingRadius={5}
-            initialViewState={initialViewState}
-            getTooltip={styledGetTooltip}
-            controller={true}
-            layers={[layer]}
-          >
-            {mapStyle && (
-              <Map
-                reuseMaps
-                mapStyle={mapStyleSheet}
-              />
-            )}
-          </DeckGL>
+          {mapStyle ? (
+            <Map
+              ref={setMap}
+              reuseMaps
+              mapStyle={mapStyleSheet}
+              initialViewState={mapViewState}
+              maxZoom={maxZoom}
+              minZoom={minZoom}
+            >
+              <MapDeckGL map={map} pickingRadius={5} getTooltip={styledGetTooltip}>
+                <deckLayer layer={layer} />
+              </MapDeckGL>
+            </Map>
+          ) : (
+            <DeckGL
+              pickingRadius={5}
+              initialViewState={initialViewState}
+              getTooltip={styledGetTooltip}
+              controller={true}
+            >
+              <deckLayer layer={layer} />
+            </DeckGL>
+          )}
           {attribution && <OpenFreeMapAttribution />}
         </DemoContainer>
         <DemoSourceLink

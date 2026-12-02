@@ -26,7 +26,8 @@ import {
   DarkTheme, LightTheme, DarkGlassTheme, LightGlassTheme
 } from '@deck.gl/widgets';
 import { MapView, OrthographicView, OrbitView } from '@deck.gl/core';
-import { DeckGL } from '@deck.gl/react/legacy';
+import { DeckGL } from '@deck.gl/react';
+import { DeckGL as MapDeckGL } from '@deck.gl/react/maplibre';
 import { ScatterplotLayer, GeoJsonLayer, IconLayer, PolygonLayer, TextLayer } from '@deck.gl/layers';
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers';
 import { MVTLayer } from '@deck.gl/geo-layers';
@@ -46,6 +47,62 @@ const DEMO_CONTAINER_STYLE = {
   height: '50vh',
   minHeight: 200,
 };
+
+const GEO_INITIAL_VIEW_STATE = {
+  longitude: 0,
+  latitude: 52,
+  zoom: 4,
+  pitch: 0,
+  bearing: 0
+};
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/**
+ * Plays a camera transition passed in `initialViewState` on a map, as deck.gl does for its own
+ * camera. `useAnimatedCamera` chains transitions through `onTransitionEnd`.
+ * @param map The MapLibre map, or null before it loads
+ * @param viewState The latest view state, with `transitionDuration` and `onTransitionEnd`
+ */
+function useMapTransition(map, viewState) {
+  useEffect(() => {
+    // A reduced-motion easeTo ends at once, which would chain transitions without a pause
+    if (!map || !viewState?.transitionDuration || window.matchMedia(REDUCED_MOTION).matches) {
+      return undefined;
+    }
+    const {longitude, latitude, zoom, pitch, bearing, transitionDuration, onTransitionEnd} = viewState;
+    map.easeTo({
+      center: [longitude, latitude],
+      zoom,
+      pitch,
+      bearing,
+      duration: transitionDuration,
+      easing: t => t
+    });
+    if (!onTransitionEnd) {
+      return undefined;
+    }
+    map.once('moveend', onTransitionEnd);
+    return () => map.off('moveend', onTransitionEnd);
+  }, [map, viewState]);
+}
+
+/**
+ * A geographic demo over a MapLibre map, which owns the camera. Widgets go in the map's
+ * container, so the theme's CSS variables are set on the map.
+ */
+function MapGeoDemo({layers, initialViewState = GEO_INITIAL_VIEW_STATE, mapStyle, style, ...deckProps}) {
+  const [map, setMap] = useState(null);
+  useMapTransition(map, initialViewState);
+  const {transitionDuration, onTransitionEnd, ...mapViewState} = {pitch: 0, bearing: 0, ...initialViewState};
+  const mapContainerStyle = useMemo(() => ({...style, width: '100%', height: '100%'}), [style]);
+
+  return (
+    <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={mapViewState} style={mapContainerStyle}>
+      <MapDeckGL map={map} pickingRadius={5} layers={layers} {...deckProps} />
+    </Map>
+  );
+}
 
 function GeoDemoBase(deckProps) {
   const { colorMode } = useColorMode();
@@ -83,6 +140,15 @@ function GeoDemoBase(deckProps) {
     ? (isDarkMode ? MAPBOX_STYLES.DARK_LABEL : MAPBOX_STYLES.LIGHT_LABEL)
     : (isDarkMode ? MAPBOX_STYLES.DARK : MAPBOX_STYLES.LIGHT)), [deckProps.mapLabels, isDarkMode]);
 
+  if (deckProps.map) {
+    const {map: _map, mapLabels: _mapLabels, ...mapDemoProps} = deckProps;
+    return (
+      <div style={DEMO_CONTAINER_STYLE}>
+        <MapGeoDemo layers={layers} {...mapDemoProps} mapStyle={mapStyle} style={style} />
+      </div>
+    );
+  }
+
   return (
     <div style={DEMO_CONTAINER_STYLE}>
       <DeckGL
@@ -97,9 +163,7 @@ function GeoDemoBase(deckProps) {
         layers={layers}
         {...deckProps}
         style={style}
-      >
-        {deckProps.map && <Map reuseMaps mapStyle={mapStyle} />}
-      </DeckGL>
+      />
       {showAttribution && <OpenFreeMapAttribution />}
     </div>
   )
