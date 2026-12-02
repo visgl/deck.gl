@@ -124,13 +124,6 @@ export function destroyDeckInstance(deck: Deck) {
   deck.props.parent?.remove();
 }
 
-/* eslint-disable max-statements */
-/**
- * Get the current view state
- * @param map (google.maps.Map) - The parent Map instance
- * @param overlay (google.maps.OverlayView) - A maps Overlay instance
- */
-// eslint-disable-next-line complexity
 /**
  * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
  * Google Maps has no general camera animation, so transitions jump, as its own zoom buttons do
@@ -158,6 +151,13 @@ export function moveMapToViewState(
   });
 }
 
+/* eslint-disable max-statements */
+/**
+ * Get the current view state
+ * @param map (google.maps.Map) - The parent Map instance
+ * @param overlay (google.maps.OverlayView) - A maps Overlay instance
+ */
+// eslint-disable-next-line complexity
 export function getViewPropsFromOverlay(map: google.maps.Map, overlay: google.maps.OverlayView) {
   const {width, height} = getMapSize(map);
 

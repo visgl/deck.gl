@@ -645,6 +645,50 @@ for (const renderingType of ['RASTER', 'VECTOR']) {
   });
 }
 
+test('GoogleMapsOverlay moves an interleaved vector map when a widget changes the view state', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  map.moveCamera = vi.fn();
+  // Defer the mock's synchronous callbacks so the vector map's context can be supplied
+  const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+    map._overlays.add(mapOverlay);
+  });
+  const onViewStateChange = vi.fn(() => undefined);
+  // The default mode: deck.gl is created in onContextRestored with Google's context
+  const overlay = new GoogleMapsOverlay({layers: [], onViewStateChange});
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay._deck;
+    await expect.poll(() => deck.isInitialized).toBe(true);
+
+    // Widgets call Deck#_onViewStateChange, which calls the overlay's handler
+    deck._onViewStateChange({
+      viewId: 'MapView',
+      viewState: {longitude: 1, latitude: 2, zoom: 3, bearing: 10, pitch: 20},
+      interactionState: {}
+    });
+    expect(onViewStateChange).toHaveBeenCalledTimes(1);
+    expect(map.moveCamera).toHaveBeenCalledWith({
+      center: {lat: 2, lng: 1},
+      zoom: 4,
+      heading: 10,
+      tilt: 20
+    });
+  } finally {
+    addOverlaySpy.mockRestore();
+    overlay.finalize();
+  }
+});
+
 function drawPickTest(renderingType) {
   test(`GoogleMapsOverlay#draw, pick ${renderingType}`, () => {
     const map = new mapsApi.Map({
