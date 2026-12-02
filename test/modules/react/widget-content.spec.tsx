@@ -89,33 +89,38 @@ test('createWidgetComponent#render puts React UI in the widget root, in the shar
   }
   counterMounts = 0;
   const app = renderInto(<App step={1} theme="app" />);
-  const button = () => document.querySelector<HTMLButtonElement>('#counter-ui');
-  await vi.waitUntil(() => button()?.textContent === 'app:0:+1', {timeout: 5000});
+  try {
+    const button = () => document.querySelector<HTMLButtonElement>('#counter-ui');
+    await vi.waitUntil(() => button()?.textContent === 'app:0:+1', {timeout: 5000});
 
-  const root = button()!.parentElement!;
-  expect(root.classList.contains('deck-widget'), 'the root the base class creates').toBe(true);
-  expect(root.classList.contains('deck-widget-counter')).toBe(true);
-  expect(root.closest('.deck-widget-container'), 'in the shared widget container').toBeTruthy();
-  expect(root.textContent, "the class's own onRenderHTML does not run").not.toContain('plain');
+    const root = button()!.parentElement!;
+    expect(root.classList.contains('deck-widget'), 'the root the base class creates').toBe(true);
+    expect(root.classList.contains('deck-widget-counter')).toBe(true);
+    expect(root.closest('.deck-widget-container'), 'in the shared widget container').toBeTruthy();
+    expect(root.textContent, "the class's own onRenderHTML does not run").not.toContain('plain');
 
-  act(() => button()!.click());
-  await vi.waitUntil(() => button()?.textContent === 'app:1:+1');
+    act(() => button()!.click());
+    await vi.waitUntil(() => button()?.textContent === 'app:1:+1');
 
-  // New props reach the live widget and the UI, which keeps its state
-  act(() => app.root.render(<App step={5} theme="app" />));
-  await vi.waitUntil(() => button()?.textContent === 'app:1:+5');
-  act(() => button()!.click());
-  await vi.waitUntil(() => button()?.textContent === 'app:6:+5');
+    // New props reach the live widget and the UI, which keeps its state
+    act(() => app.root.render(<App step={5} theme="app" />));
+    await vi.waitUntil(() => button()?.textContent === 'app:1:+5');
+    act(() => button()!.click());
+    await vi.waitUntil(() => button()?.textContent === 'app:6:+5');
 
-  // A context change reaches the UI without a widget prop change
-  act(() => app.root.render(<App step={5} theme="dark" />));
-  await vi.waitUntil(() => button()?.textContent === 'dark:6:+5');
-  expect(counterMounts, 'updated in place, never remounted').toBe(1);
-  expect(button()!.parentElement, 'same root element').toBe(root);
+    // A context change reaches the UI without a widget prop change
+    act(() => app.root.render(<App step={5} theme="dark" />));
+    await vi.waitUntil(() => button()?.textContent === 'dark:6:+5');
+    expect(counterMounts, 'updated in place, never remounted').toBe(1);
+    expect(button()!.parentElement, 'same root element').toBe(root);
 
-  act(() => app.root.unmount());
-  await vi.waitUntil(() => !button());
-  app.container.remove();
+    act(() => app.root.unmount());
+    await vi.waitUntil(() => !button());
+  } finally {
+    // Unmounting twice is a no-op
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
 });
 
 test('createWidgetComponent#render unmounts the UI when the widget is removed', async () => {
@@ -135,18 +140,24 @@ test('createWidgetComponent#render unmounts the UI when the widget is removed', 
     );
   }
   const app = renderInto(<TrackedApp show />);
-  await vi.waitUntil(() => document.querySelector('#tracked'), {timeout: 5000});
-  act(() => app.root.render(<TrackedApp show={false} />));
-  await vi.waitUntil(() => unmounted === 1 && !document.querySelector('#tracked'), {
-    timeout: 3000
-  });
-  expect(document.querySelector('.deck-widget-counter'), 'root element removed').toBeFalsy();
-
-  act(() => app.root.unmount());
-  app.container.remove();
+  try {
+    await vi.waitUntil(() => document.querySelector('#tracked'), {timeout: 5000});
+    act(() => app.root.render(<TrackedApp show={false} />));
+    await vi.waitUntil(() => unmounted === 1 && !document.querySelector('#tracked'), {
+      timeout: 3000
+    });
+    expect(document.querySelector('.deck-widget-counter'), 'root element removed').toBeFalsy();
+  } finally {
+    // Unmounting twice is a no-op
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
 });
 
 test('CompassWidget#tooltip renders a React element', async () => {
+  function Tip() {
+    return <b id="tip">north:{useContext(AppContext)}</b>;
+  }
   const app = renderInto(
     <AppContext.Provider value="ctx">
       <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
@@ -154,25 +165,26 @@ test('CompassWidget#tooltip renders a React element', async () => {
       </DeckGL>
     </AppContext.Provider>
   );
-  function Tip() {
-    return <b id="tip">north:{useContext(AppContext)}</b>;
+  try {
+    const trigger = () =>
+      document.querySelector('.deck-widget-compass .deck-widget-tooltip-trigger');
+    await vi.waitUntil(() => trigger(), {timeout: 5000});
+    act(() => {
+      trigger()!.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+    });
+    await vi.waitUntil(() => document.querySelector('#tip')?.textContent === 'north:ctx', {
+      timeout: 3000
+    });
+
+    act(() => {
+      trigger()!.dispatchEvent(new PointerEvent('pointerleave', {bubbles: true}));
+    });
+    await vi.waitUntil(() => !document.querySelector('#tip'), {timeout: 3000});
+  } finally {
+    // Unmounting twice is a no-op
+    act(() => app.root.unmount());
+    app.container.remove();
   }
-  const trigger = () => document.querySelector('.deck-widget-compass .deck-widget-tooltip-trigger');
-  await vi.waitUntil(() => trigger(), {timeout: 5000});
-  act(() => {
-    trigger()!.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
-  });
-  await vi.waitUntil(() => document.querySelector('#tip')?.textContent === 'north:ctx', {
-    timeout: 3000
-  });
-
-  act(() => {
-    trigger()!.dispatchEvent(new PointerEvent('pointerleave', {bubbles: true}));
-  });
-  await vi.waitUntil(() => !document.querySelector('#tip'), {timeout: 3000});
-
-  act(() => app.root.unmount());
-  app.container.remove();
 });
 
 test('CompassWidget#unmounts an open React tooltip when the widget is removed', async () => {
