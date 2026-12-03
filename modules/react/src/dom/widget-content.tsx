@@ -226,6 +226,8 @@ type HostEntry = {
   element: HTMLElement;
   node: ReactNode | undefined;
   root: MountedReactContent | null;
+  /** Counts resets, so content mounted after one starts a fresh tree. */
+  generation: number;
 };
 
 /** Renders React content into elements that widgets show, one React root per name. */
@@ -244,7 +246,8 @@ export type ReactElementHost = {
  * type is the same, and a `key` resets it. Shown content re-renders after every commit, for
  * context changes, and unmounts with the component.
  *
- * @param resetKey A value whose change releases every name, such as when the widget is replaced.
+ * @param resetKey A value whose change unmounts all content, such as when the widget is replaced.
+ *   Elements keep their identity, and content rendered afterwards starts with fresh state.
  * @returns A host that keeps its identity across renders.
  */
 export function useReactElementHost(resetKey?: unknown): ReactElementHost {
@@ -258,7 +261,12 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
     const getEntry = (name: string): HostEntry => {
       let entry = entries.current.get(name);
       if (!entry) {
-        entry = {element: document.createElement('div'), node: undefined, root: null};
+        entry = {
+          element: document.createElement('div'),
+          node: undefined,
+          root: null,
+          generation: 0
+        };
         entries.current.set(name, entry);
       }
       return entry;
@@ -275,7 +283,13 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
         if (entry.root) {
           entry.root.update(node);
         } else {
-          entry.root = mountReactContent(entry.element, node, bridge.current, onError);
+          entry.root = mountReactContent(
+            entry.element,
+            node,
+            bridge.current,
+            onError,
+            String(entry.generation)
+          );
         }
         return entry.element;
       },
@@ -287,8 +301,12 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
     bridge.current = Bridge;
     if (!Object.is(lastResetKey.current, resetKey)) {
       lastResetKey.current = resetKey;
-      for (const name of [...entries.current.keys()]) {
-        host.release(name);
+      // Widgets may already hold the elements, so only the content goes
+      for (const entry of entries.current.values()) {
+        entry.root?.unmount();
+        entry.root = null;
+        entry.node = undefined;
+        entry.generation++;
       }
       return;
     }
