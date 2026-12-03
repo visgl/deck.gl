@@ -189,8 +189,7 @@ Function to generate the popup contents from the selected element. The returned 
 * `position` (`number[]`) - Anchor of the popup in world coordinates, e.g. [longitude, latitude]. If not supplied, default to the mouse position where the popup was triggered.
 * `text` (`string`) - Text content to display in the popup
 * `html` (`string`) - HTML content to display in the popup. If supplied, `text` is ignored.
-* `element` (`HTMLElement`) - HTML element to attach to the popup
-* `content` - Experimental. Replaces `text`, `html` and `element`. See [Mounting content](./tooltips.md#mounting-content). With `@deck.gl/react`, it also takes React content, as does the returned value itself. The same picked object keeps the content's state; another object resets it.
+* `element` (`HTMLElement`) - HTML element to attach to the popup. With `@deck.gl/react`, it may also be React content, as may the returned value itself. The same picked object keeps the content's state; another object resets it.
 * `className` (`string`) - additional class name to add to the popup
 * `style` - CSS style overrides
 

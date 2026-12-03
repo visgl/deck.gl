@@ -49,37 +49,3 @@ test('CompassWidget', async () => {
   });
   expect(viewState.pitch).toBe(0);
 });
-
-test('CompassWidget - cleans up mount function tooltip content when removed while shown', async () => {
-  const log: string[] = [];
-  const tooltip = (container: HTMLElement) => {
-    container.textContent = 'North';
-    log.push('mount');
-    return () => log.push('cleanup');
-  };
-  testInstance = new WidgetTester({widgets: [new CompassWidget({id: 'compass', tooltip})]});
-  await testInstance.idle();
-
-  const trigger = testInstance.findElements('.deck-widget-tooltip-trigger')[0];
-  trigger.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
-  await testInstance.idle();
-  expect(testInstance.findElements('.deck-widget-tooltip')[0]?.textContent).toBe('North');
-  expect(log).toEqual(['mount']);
-
-  testInstance.setProps({widgets: []});
-  await testInstance.idle();
-  expect(log, 'removing the widget runs the content cleanup').toEqual(['mount', 'cleanup']);
-  expect(testInstance.findElements('.deck-widget-compass').length).toBe(0);
-});
-
-test('CompassWidget - string tooltip', async () => {
-  testInstance = new WidgetTester({
-    widgets: [new CompassWidget({id: 'compass', tooltip: 'Due north'})]
-  });
-  await testInstance.idle();
-  testInstance
-    .findElements('.deck-widget-tooltip-trigger')[0]
-    .dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
-  await testInstance.idle();
-  expect(testInstance.findElements('.deck-widget-tooltip')[0]?.textContent).toBe('Due north');
-});

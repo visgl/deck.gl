@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 // Every widget class that @deck.gl/widgets exports, as a component that takes the widget's props.
-import type {View, _WidgetContent} from '@deck.gl/core';
+import type {View} from '@deck.gl/core';
 import {
   _LegendWidget as DeckColorScaleWidget,
   CompassWidget as DeckCompassWidget,
@@ -109,7 +109,7 @@ export function IconWidget(props: IconWidgetProps): ReactElement {
 type InfoTooltipResult =
   | ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>
   | ReactNode
-  | (Omit<InfoTooltipContent, 'content'> & {content?: _WidgetContent | ReactNode});
+  | (Omit<InfoTooltipContent, 'element'> & {element?: InfoTooltipContent['element'] | ReactNode});
 
 /** The object form of `InfoWidget`'s `getTooltip` result. */
 type InfoTooltipContent = Exclude<
@@ -126,7 +126,7 @@ export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
 
 /**
  * Renders `InfoWidget` from `@deck.gl/widgets`; takes the widget's props. `getTooltip` may also
- * return React content, as the result or as its `content`.
+ * return React content, as the result or as its `element`.
  */
 export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
   const getTooltip = useReactTooltip(props.getTooltip);
@@ -149,7 +149,9 @@ export function PopupWidget(
   props: WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckPopupWidget(useWidgetContentProps(props as PopupWidgetProps, POPUP_SLOTS))
+    new DeckPopupWidget(
+      useWidgetContentProps(props as PopupWidgetProps, POPUP_SLOTS, element => ({element}))
+    )
   );
 }
 
