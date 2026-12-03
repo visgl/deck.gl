@@ -238,22 +238,18 @@ function createCameraMap() {
   return {map, camera};
 }
 
-test('MapLibreOverlay#getDeck returns the overlaid Deck while the overlay is on a map', () => {
+test('MapLibreOverlay#getViewports forwards to the overlaid Deck while the overlay is on a map', async () => {
   const {map} = createCameraMap();
   const overlay = new MapLibreOverlay({device, layers: []});
-  expect(overlay.getDeck(), 'before onAdd').toBeNull();
+  expect(overlay.getViewports(), 'before onAdd').toEqual([]);
 
   overlay.onAdd(map);
-  const deck = overlay.getDeck();
-  expect(deck, 'the Deck that draws the layers').toBe(overlay._deck);
-  expect(deck!.props.views.id).toBe('maplibre');
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
 
   overlay.onRemove(map);
-  expect(overlay.getDeck(), 'after onRemove').toBeNull();
-
-  overlay.onAdd(map);
-  expect(overlay.getDeck(), 'a new Deck when added again').not.toBe(deck);
-  overlay.onRemove(map);
+  expect(overlay.getViewports(), 'after onRemove').toEqual([]);
 });
 
 test('MapLibreOverlay moves the map when deck.gl changes the map view state', () => {
@@ -585,7 +581,7 @@ for (const {version, MapClass, addProtocol, removeProtocol} of MAPLIBRE_VERSIONS
   );
 }
 
-webglTest('MapLibreOverlay#getDeck returns the interleaved Deck', async () => {
+webglTest('MapLibreOverlay#getViewports returns the map view of the interleaved Deck', async () => {
   const {MapClass} = MAPLIBRE_VERSIONS[MAPLIBRE_VERSIONS.length - 1];
   const container = document.createElement('div');
   Object.assign(container.style, {width: '200px', height: '150px'});
@@ -601,16 +597,14 @@ webglTest('MapLibreOverlay#getDeck returns the interleaved Deck', async () => {
 
   try {
     await new Promise<void>(resolve => map.once('load', () => resolve()));
-    expect(overlay.getDeck(), 'before addControl').toBeNull();
+    expect(overlay.getViewports(), 'before addControl').toEqual([]);
 
     map.addControl(overlay);
-    const deck = overlay.getDeck();
-    expect(deck, 'the Deck that draws the layers').toBe(overlay._deck);
-    await waitForRender(() => Boolean(deck?.isInitialized));
-    expect(deck!.getViewports()[0].id).toBe('maplibre');
+    await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+    expect(overlay.getViewports()[0].id).toBe('maplibre');
 
     map.removeControl(overlay);
-    expect(overlay.getDeck(), 'after removeControl').toBeNull();
+    expect(overlay.getViewports(), 'after removeControl').toEqual([]);
   } finally {
     map.remove();
     container.remove();

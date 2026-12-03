@@ -83,25 +83,22 @@ test('MapboxOverlay#overlaid removes its container', () => {
   expect(map.getContainer().childElementCount, 'container is removed from the map').toBe(0);
 });
 
-test('MapboxOverlay#getDeck returns the overlaid Deck while the overlay is on a map', () => {
+test('MapboxOverlay#getViewports forwards to the overlaid Deck while the overlay is on a map', async () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
     zoom: 14
   });
   const overlay = new MapboxOverlay({device, layers: []});
-  expect(overlay.getDeck(), 'before addControl').toBeNull();
+  expect(overlay.getViewports(), 'before addControl').toEqual([]);
 
   map.addControl(overlay);
-  const deck = overlay.getDeck();
-  expect(deck, 'the Deck that draws the layers').toBe(overlay._deck);
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
 
   map.removeControl(overlay);
-  expect(overlay.getDeck(), 'after removeControl').toBeNull();
-
-  map.addControl(overlay);
-  expect(overlay.getDeck(), 'a new Deck when added again').not.toBe(deck);
+  expect(overlay.getViewports(), 'after removeControl').toEqual([]);
   overlay.finalize();
-  expect(overlay.getDeck(), 'after finalize').toBeNull();
 });
 
 test('MapboxOverlay moves the map when deck.gl changes the map view state', () => {
@@ -512,20 +509,21 @@ webglTest('MapboxOverlay#interleaved#remove and add', () => {
   expect(deck.animationLoop, 'Deck instance is finalized').toBeFalsy();
 });
 
-webglTest('MapboxOverlay#getDeck returns the interleaved Deck', () => {
+webglTest('MapboxOverlay#getViewports forwards to the interleaved Deck', async () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
     zoom: 14
   });
   const overlay = new MapboxOverlay({interleaved: true, layers: []});
-  expect(overlay.getDeck(), 'before addControl').toBeNull();
+  expect(overlay.getViewports(), 'before addControl').toEqual([]);
 
   map.addControl(overlay);
-  expect(overlay.getDeck(), 'the Deck that draws the layers').toBe(overlay._deck);
-  expect(overlay.getDeck()).toBeTruthy();
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
 
   map.removeControl(overlay);
-  expect(overlay.getDeck(), 'after removeControl').toBeNull();
+  expect(overlay.getViewports(), 'after removeControl').toEqual([]);
 });
 
 webglTest('MapboxOverlay#interleavedNoInitialLayers', async () => {

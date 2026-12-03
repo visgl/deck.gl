@@ -15,7 +15,7 @@ import {
 import {getMapLibreProjection} from './compatibility';
 import {resolveMapLibreLayerGroups} from './resolve-layer-groups';
 
-import type {DeckProps, LayersList} from '@deck.gl/core';
+import type {DeckProps, LayersList, Viewport} from '@deck.gl/core';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {ControlPosition, IControl, Map as MapLibreMap} from 'maplibre-gl';
 
@@ -181,13 +181,12 @@ export default class MapLibreOverlay implements IControl {
   }
 
   /**
-   * Returns the Deck instance that draws this overlay's layers. It exists while the overlay is
-   * added to a map, and is replaced when the overlay is added again. Use it to read state such as
-   * viewports; change props through the overlay's `setProps`.
-   * @returns The Deck, or `null` before the overlay is added and after it is removed.
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
    */
-  getDeck(): Deck | null {
-    return this._deck ?? null;
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
   }
 
   /** Returns the basemap canvas in interleaved mode and Deck's canvas otherwise. */

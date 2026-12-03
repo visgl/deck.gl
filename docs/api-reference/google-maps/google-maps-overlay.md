@@ -173,6 +173,10 @@ Remove the overlay and release all underlying resources.
 
 See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`, returns the base map's `canvas`.
 
-##### getDeck
+##### getViewports
 
-Returns the [Deck](../core/deck.md) instance that draws the overlay's layers, or `null` before it is created and after the overlay is finalized. With `interleaved: true` on a vector map, it is created once Google Maps provides its WebGL context, and replaced when the context is restored. Use it to read state such as `getViewports()`; change props through the overlay's `setProps`.
+Equivalent of [deck.getViewports](../core/deck.md#getviewports): the viewports of the last render. Returns an empty list before the overlay has drawn. With `interleaved: true` on a vector map, the overlay draws once Google Maps provides its WebGL context.
+
+##### getCanvas
+
+Equivalent of [deck.getCanvas](../core/deck.md#getcanvas). Returns `null` before the overlay creates its Deck.

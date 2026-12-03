@@ -393,7 +393,7 @@ function finalizeOverlay(overlay: GoogleMapsOverlay): void {
   }
 }
 
-test('GoogleMapsOverlay#getDeck returns the Deck on a raster map', () => {
+test('GoogleMapsOverlay#getViewports and getCanvas forward to the Deck on a raster map', async () => {
   const map = new mapsApi.Map({
     width: 1,
     height: 1,
@@ -403,18 +403,22 @@ test('GoogleMapsOverlay#getDeck returns the Deck on a raster map', () => {
     renderingType: mapsApi.RenderingType.RASTER
   });
   const overlay = new GoogleMapsOverlay({device, layers: []});
-  expect(overlay.getDeck(), 'before setMap').toBeNull();
+  expect(overlay.getViewports(), 'before setMap').toEqual([]);
+  expect(overlay.getCanvas(), 'before setMap').toBeNull();
 
   overlay.setMap(map);
   map.emit({type: 'renderingtype_changed'});
-  expect(overlay.getDeck(), 'the Deck that draws the layers').toBe(overlay._deck);
-  expect(overlay.getDeck()).toBeTruthy();
+  const deck = overlay._deck;
+  expect(overlay.getCanvas(), "the Deck's canvas").toBe(deck.getCanvas());
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
 
   overlay.finalize();
-  expect(overlay.getDeck(), 'after finalize').toBeNull();
+  expect(overlay.getViewports(), 'after finalize').toEqual([]);
+  expect(overlay.getCanvas(), 'after finalize').toBeNull();
 });
 
-test('GoogleMapsOverlay#getDeck returns the Deck created with an interleaved vector map', async () => {
+test('GoogleMapsOverlay#getViewports and getCanvas forward to the Deck of an interleaved vector map', async () => {
   const map = new mapsApi.Map({
     width: 1,
     height: 1,
@@ -432,18 +436,19 @@ test('GoogleMapsOverlay#getDeck returns the Deck created with an interleaved vec
   try {
     overlay.setMap(map);
     overlay._positioningOverlay.onAdd();
-    expect(overlay.getDeck(), 'waits for the shared context').toBeNull();
+    expect(overlay.getViewports(), 'waits for the shared context').toEqual([]);
+    expect(overlay.getCanvas(), 'waits for the shared context').toBeNull();
 
     overlay._overlay.onContextRestored({gl});
-    const deck = overlay.getDeck();
-    expect(deck, 'the Deck that draws the layers').toBe(overlay._deck);
-    expect(deck!.props.gl, 'created with the map context').toBe(gl);
-    await expect.poll(() => deck!.isInitialized).toBe(true);
+    const deck = overlay._deck;
+    expect(overlay.getCanvas(), "the Deck's canvas").toBe(deck.getCanvas());
+    await expect.poll(() => deck.isInitialized).toBe(true);
+    expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
   } finally {
     addOverlaySpy.mockRestore();
     finalizeOverlay(overlay);
   }
-  expect(overlay.getDeck(), 'after finalize').toBeNull();
+  expect(overlay.getViewports(), 'after finalize').toEqual([]);
 });
 
 for (const positioningFirst of [true, false]) {

@@ -14,7 +14,7 @@ import {
 } from './utils';
 import {Deck, _flatten as flatten} from '@deck.gl/core';
 
-import type {DeckProps, Layer, MapViewState} from '@deck.gl/core';
+import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
 import type {Device, Framebuffer} from '@luma.gl/core';
 const HIDE_ALL_LAYERS = () => false;
 
@@ -135,14 +135,20 @@ export default class GoogleMapsOverlay {
   }
 
   /**
-   * Returns the Deck instance that draws this overlay's layers. On a vector map with
-   * `interleaved: true`, it exists once Google Maps provides its WebGL context, and is replaced
-   * when the context is restored. Use it to read state such as viewports; change props through
-   * the overlay's `setProps`.
-   * @returns The Deck, or `null` before it is created and after the overlay is finalized.
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
    */
-  getDeck(): Deck | null {
-    return this._deck;
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
+  }
+
+  /**
+   * Forwards `Deck.getCanvas`.
+   * @returns The canvas the overlay draws to, or `null` before it is created.
+   */
+  getCanvas(): HTMLCanvasElement | null {
+    return this._deck?.getCanvas() ?? null;
   }
 
   /** Remove the overlay and release all underlying resources. */
