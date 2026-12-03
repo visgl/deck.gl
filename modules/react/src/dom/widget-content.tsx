@@ -300,22 +300,25 @@ export function useWidgetContentProps<PropsT extends object>(
  * Wraps a `getTooltip` callback whose result may be React content, or hold it as its `element`,
  * and returns one that renders the content into an element and passes that instead. The same
  * picked object keeps its element and React tree, so its content updates in place across hovers;
- * another object gets a fresh tree, and a result without React content unmounts it. A new wrapper
+ * another object gets a fresh tree. Without an object, as with binary data, the layer and index
+ * identify the pick. A result without React content unmounts it. A new wrapper
  * per `getTooltip` lets the widget refresh a shown tooltip on commit, and shown content re-renders
  * after every commit, for context changes.
  *
  * @param getTooltip The component's `getTooltip` prop.
  * @returns A `getTooltip` for the widget or `Deck`.
  */
-export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]>(
+export function useReactTooltip<
+  ArgsT extends [{object?: unknown; layer?: unknown; index?: number}, ...unknown[]]
+>(
   getTooltip: ((...args: ArgsT) => unknown) | undefined
 ): ((...args: ArgsT) => unknown) | undefined {
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
-  /** The shown object, the element its content renders into, and the root there. */
+  /** The shown pick, the element its content renders into, and the root there. */
   const current = useRef<{
-    object: unknown;
+    pick: TooltipPick;
     element: HTMLElement;
     node: ReactNode;
     root: MountedReactContent;
@@ -364,16 +367,17 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
         unmount();
         return result;
       }
-      const {object} = args[0];
+      const {object, layer, index} = args[0];
+      const pick = {object, layer, index};
       let entry = current.current;
-      if (entry && entry.object === object) {
+      if (entry && isSamePick(entry.pick, pick)) {
         entry.node = node;
         entry.root.update(node);
       } else {
         unmount();
         const element = document.createElement('div');
         entry = {
-          object,
+          pick,
           element,
           node,
           root: mountReactContent(element, node, bridge.current, onError)
@@ -383,6 +387,14 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
       return {...(isReactContent(result) ? null : (result as object)), element: entry.element};
     };
   }, [getTooltip, onError]);
+}
+
+type TooltipPick = {object?: unknown; layer?: unknown; index?: number};
+
+/** Whether two picks are the same object, or without objects, the same layer and index. */
+function isSamePick(a: TooltipPick, b: TooltipPick): boolean {
+  const hasObject = a.object !== null && a.object !== undefined;
+  return a.object === b.object && (hasObject || (a.layer === b.layer && a.index === b.index));
 }
 
 /**

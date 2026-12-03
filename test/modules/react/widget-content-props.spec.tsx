@@ -335,6 +335,39 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
   }
 });
 
+test('InfoWidget#getTooltip resets React state for another index without objects', async () => {
+  const ref = createRef<Deck>();
+  const app = renderInto(
+    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+      <InfoWidget
+        mode="hover"
+        getTooltip={({index}) => index >= 0 && <Counter label={`#${index}`} />}
+      />
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
+    // Binary data picks have an index but no object
+    const hover = (index: number) => act(() => widget.onHover({coordinate, index} as any));
+
+    hover(1);
+    await vi.waitUntil(() => counterText() === '#1:0', {timeout: 3000});
+    clickCounter();
+    hover(1);
+    await vi.waitUntil(() => counterText() === '#1:1', {timeout: 3000});
+
+    hover(2);
+    await vi.waitUntil(() => counterText() === '#2:0', {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
 test('InfoWidget#getTooltip re-renders shown content from the latest props', async () => {
   const ref = createRef<Deck>();
   function App({suffix}: {suffix: string}) {
