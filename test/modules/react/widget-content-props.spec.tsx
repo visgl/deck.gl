@@ -335,7 +335,7 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
   }
 });
 
-test('InfoWidget#getTooltip resets React state for another index without objects', async () => {
+test('InfoWidget#getTooltip tells picks without objects apart by layer id and index', async () => {
   const ref = createRef<Deck>();
   const app = renderInto(
     <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
@@ -351,8 +351,10 @@ test('InfoWidget#getTooltip resets React state for another index without objects
       w => w instanceof CoreInfoWidget
     ) as CoreInfoWidget;
     const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
-    // Binary data picks have an index but no object
-    const hover = (index: number) => act(() => widget.onHover({coordinate, index} as any));
+    // Binary data picks have an index but no object, and primitive rows a value; each render
+    // creates new layer instances
+    const hover = (index: number, object?: unknown) =>
+      act(() => widget.onHover({coordinate, index, object, layer: {id: 'points'}} as any));
 
     hover(1);
     await vi.waitUntil(() => counterText() === '#1:0', {timeout: 3000});
@@ -362,6 +364,12 @@ test('InfoWidget#getTooltip resets React state for another index without objects
 
     hover(2);
     await vi.waitUntil(() => counterText() === '#2:0', {timeout: 3000});
+    clickCounter();
+    hover(3, 5);
+    await vi.waitUntil(() => counterText() === '#3:0', {timeout: 3000});
+    clickCounter();
+    hover(4, 5);
+    await vi.waitUntil(() => counterText() === '#4:0', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
