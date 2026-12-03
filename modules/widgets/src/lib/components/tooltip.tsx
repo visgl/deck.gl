@@ -91,12 +91,20 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
     [content]
   );
 
+  // Each new content gets a fresh container, so nothing the previous content left behind, such
+  // as a cloned element or what a mount function without a cleanup added, stays visible
+  const contentGeneration = useRef({content, key: 0});
+  if (contentGeneration.current.content !== content) {
+    contentGeneration.current = {content, key: contentGeneration.current.key + 1};
+  }
+  const contentKey = contentGeneration.current.key;
+
   const renderContent = () => {
     if (content instanceof HTMLElement) {
-      return <div ref={htmlRef} />;
+      return <div key={contentKey} ref={htmlRef} />;
     }
     if (typeof content === 'function') {
-      return <div ref={mountRef} />;
+      return <div key={contentKey} ref={mountRef} />;
     }
     return content;
   };
