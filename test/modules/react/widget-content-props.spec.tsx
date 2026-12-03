@@ -118,6 +118,12 @@ test('CompassWidget#tooltip renders numbers, arrays and portals, and passes stri
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
 
+    // An iterable DOM element still goes to the widget as an element
+    const select = document.createElement('select');
+    select.append(new Option('South'));
+    act(() => app.root.render(<CompassApp tooltip={select as unknown as ReactNode} />));
+    await vi.waitUntil(() => tooltipText() === 'South', {timeout: 3000});
+
     const target = document.createElement('div');
     document.body.append(target);
     act(() => app.root.render(<CompassApp tooltip={createPortal(<b>portal</b>, target)} />));

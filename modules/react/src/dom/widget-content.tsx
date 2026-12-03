@@ -215,7 +215,9 @@ function isReactContent(value: unknown): value is ReactNode {
     (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL ||
     (typeof value === 'object' &&
       value !== null &&
-      typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function')
+      typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function' &&
+      // Some DOM elements, such as forms and selects, are iterable too
+      !(typeof Node !== 'undefined' && value instanceof Node))
   );
 }
 
