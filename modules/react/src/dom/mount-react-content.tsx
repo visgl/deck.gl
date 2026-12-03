@@ -5,7 +5,7 @@
 import {createRoot, type Root} from 'react-dom/client';
 import {useContextBridge, type ContextBridge} from 'its-fine';
 import {Fragment, useCallback, useState, type ReactNode} from 'react';
-import {_RootErrorBoundary as RootErrorBoundary} from '../reconciler/index';
+import {RootErrorBoundary} from '../reconciler/error-boundary';
 
 /** React content mounted into a DOM element that React doesn't own. */
 export type MountedReactContent = {

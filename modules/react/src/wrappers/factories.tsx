@@ -8,12 +8,13 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {markGeneratedEffectId} from '../shared/generated-effect-id';
 import type {AnyWidget} from '../types/jsx';
+// From `/reconciler`, the one CommonJS entry that owns the widget renderer's module state
 import {
-  createReactRenderedWidgetClass,
-  useWidgetRenderer,
-  WIDGET_RENDERER,
-  type WidgetRenderFunction
-} from '../dom/widget-content';
+  _createReactRenderedWidgetClass as createReactRenderedWidgetClass,
+  _useWidgetRenderer as useWidgetRenderer,
+  _WIDGET_RENDERER as WIDGET_RENDERER,
+  type _WidgetRenderFunction as WidgetRenderFunction
+} from '../reconciler/index';
 
 /**
  * The props a layer class's constructor takes. The wrappers cast their public props type, such as
@@ -111,7 +112,9 @@ export type WidgetComponentOptions<WidgetClassT extends new (props: never) => An
    * deck.gl keeps, so the UI can call its methods, and its current props.
    */
   render?: (args: {
+    /** The widget instance deck.gl keeps, whose methods the UI can call. */
     widget: InstanceType<WidgetClassT>;
+    /** The widget's props, with defaults filled in. */
     props: InstanceType<WidgetClassT>['props'];
   }) => ReactNode;
 };
@@ -139,13 +142,10 @@ export function createWidgetComponent<WidgetClassT extends new (props: never) =>
   // One subclass per component, so deck.gl sees the same widget type on every render
   const RenderedClass = createReactRenderedWidgetClass(WidgetClass);
   const renderFunction = render as unknown as WidgetRenderFunction<Widget<any, any>>;
-  // The subclass has its own default id, as its widget type; widgets keep the class's
-  const defaultId = (WidgetClass as unknown as {defaultProps?: {id?: string}}).defaultProps?.id;
   return nameComponent(function WidgetComponent(props: ConstructorProps<WidgetClassT>) {
     const renderer = useWidgetRenderer(renderFunction);
-    const id = (props as {id?: string}).id || defaultId;
     return renderWidget(
-      new RenderedClass({...(props as object), id, [WIDGET_RENDERER]: renderer} as never)
+      new RenderedClass({...(props as object), [WIDGET_RENDERER]: renderer} as never)
     );
   }, WidgetClass);
 }

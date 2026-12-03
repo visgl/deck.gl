@@ -41,9 +41,10 @@ let rendererCount = 0;
 /**
  * The prop key that carries a widget's renderer. A symbol, so it is not one of the widget's
  * documented props, but `setProps` copies it: when deck.gl keeps an earlier widget of the same
- * type and id, it receives the renderer of the component that rendered last.
+ * type and id, it receives the renderer of the component that rendered last. Registered with
+ * `Symbol.for`, so it stays the same key even if this module is loaded more than once.
  */
-export const WIDGET_RENDERER: unique symbol = Symbol('deck.gl React widget renderer');
+export const WIDGET_RENDERER: unique symbol = Symbol.for('deck.gl React widget renderer');
 
 /** The renderer each widget's React UI is mounted with. */
 const mountedWith = new WeakMap<Widget<any, any>, WidgetRenderer>();
@@ -102,6 +103,28 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
     /** The class defaults, with a default id that gives these widgets their own type. */
     static defaultProps = {...baseDefaults, id: getRenderedWidgetType(baseDefaults?.id)};
 
+    /**
+     * Without an `id` prop, gives the widget the class's default id, not the type's. It stays a
+     * default, on the props' prototype, so `@deck.gl/react` still builds a unique id for each
+     * widget from its place in the tree.
+     * @param props The widget's props.
+     */
+    constructor(...args: any[]) {
+      super(...args);
+      const defaultId = baseDefaults?.id;
+      if (defaultId && !Object.prototype.hasOwnProperty.call(this.props, 'id')) {
+        this.props = Object.assign(Object.create({id: defaultId}), this.props);
+        this.id = defaultId;
+      }
+    }
+
+    /**
+     * Renders the widget's UI with React in place of the class's own `onRenderHTML`: mounts a
+     * React root in `rootElement` on the first call and re-renders it on later ones, which follow
+     * every `setProps`. Without a renderer, as when the class is used outside a component, the
+     * class renders itself.
+     * @param rootElement The root element the base class created for this widget.
+     */
     onRenderHTML(rootElement: HTMLElement): void {
       const renderer = (this.props as {[WIDGET_RENDERER]?: WidgetRenderer})[WIDGET_RENDERER];
       if (!renderer) {
@@ -126,6 +149,7 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
       }
     }
 
+    /** Unmounts the widget's React UI, then runs the class's own `onRemove`. */
     onRemove(): void {
       unmountWidgetUI(this);
       super.onRemove();

@@ -8,3 +8,12 @@ export type {ReconcilerRoot} from './types';
 
 /** @internal The DOM roots render it; the renderer recognizes errors it caught by its class. */
 export {RootErrorBoundary as _RootErrorBoundary} from './error-boundary';
+
+// @internal React widget UI. It keeps module state (mounted roots and renderers), so it lives in
+// this entry, which the other CommonJS entries require instead of inlining their own copies.
+export {
+  createReactRenderedWidgetClass as _createReactRenderedWidgetClass,
+  useWidgetRenderer as _useWidgetRenderer,
+  WIDGET_RENDERER as _WIDGET_RENDERER
+} from '../dom/widget-content';
+export type {WidgetRenderFunction as _WidgetRenderFunction} from '../dom/widget-content';

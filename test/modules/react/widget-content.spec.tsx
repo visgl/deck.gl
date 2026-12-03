@@ -379,3 +379,29 @@ test('createWidgetComponent#switches between the class UI and React UI for the s
     app.container.remove();
   }
 });
+
+test('createWidgetComponent#render gives widgets without an id unique ids from the tree', async () => {
+  const Rendered = createWidgetComponent(CounterWidget, {
+    render: ({widget}) => <i className="repeated-ui">{widget.id}</i>
+  });
+  const app = renderInto(
+    <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+      <Rendered key="left" />
+      <Rendered key="right" />
+    </DeckGL>
+  );
+  const uiIds = () => [...document.querySelectorAll('.repeated-ui')].map(el => el.textContent);
+  try {
+    await vi.waitUntil(() => uiIds().length === 2, {timeout: 5000}).catch(() => {});
+    const ids = uiIds();
+    expect(ids.length, `both widgets render, ids: ${ids.join(', ')}`).toBe(2);
+    expect(new Set(ids).size, `unique ids: ${ids.join(', ')}`).toBe(2);
+    for (const id of ids) {
+      expect(id, 'built from the class default id').toMatch(/^counter/);
+      expect(id).not.toMatch(/react-rendered/);
+    }
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});

@@ -20,8 +20,6 @@ const SRC = resolve(PACKAGE_ROOT, 'src');
  */
 const STATELESS_SHARED_MODULES = [
   'dom/attach-control.ts',
-  'dom/mount-react-content.tsx',
-  'dom/widget-content.tsx',
   'shared/constants.ts',
   'shared/generated-effect-id.ts',
   'shared/use-isomorphic-layout-effect.ts',
@@ -103,6 +101,9 @@ test('CommonJS entries share stateful modules instead of inlining copies', async
   // The renderer, its roots registry and error boundary class live only in `/reconciler`.
   expect(owners.get('reconciler/renderer.ts')).toEqual(['dist/reconciler/index.cjs']);
   expect(owners.get('reconciler/error-boundary.tsx')).toEqual(['dist/reconciler/index.cjs']);
+  // So do the React widget UI's mounted roots, renderers and renderer prop key.
+  expect(owners.get('dom/mount-react-content.tsx')).toEqual(['dist/reconciler/index.cjs']);
+  expect(owners.get('dom/widget-content.tsx')).toEqual(['dist/reconciler/index.cjs']);
   expect(requires.get('dist/index.cjs')).toEqual(['./reconciler/index.cjs']);
   // The map roots reuse the main entry's root component.
   for (const name of ['dom/mapbox', 'dom/maplibre', 'dom/google-maps']) {
