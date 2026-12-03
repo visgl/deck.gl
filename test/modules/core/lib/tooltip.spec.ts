@@ -170,7 +170,7 @@ test('TooltipWidget#onHover accounts for canvas offset', () => {
   widgetManager.finalize();
 });
 
-test('TooltipWidget#refresh shows the last pick with the current getTooltip', () => {
+test('TooltipWidget#refresh runs the current getTooltip on the last pick', () => {
   const container = document.createElement('div');
   const deck = {
     props: {getTooltip: ({object}) => `first ${object.id}`} as {getTooltip: any},
@@ -196,7 +196,16 @@ test('TooltipWidget#refresh shows the last pick with the current getTooltip', ()
   tooltip.refresh();
   expect(tooltip.isVisible).toBe(false);
 
-  deck.props.getTooltip = () => 'hidden stays hidden';
+  deck.props.getTooltip = () => 'shown again';
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(true);
+  expect(tooltip.rootElement?.innerText).toBe('shown again');
+
+  // A camera move hides the tooltip and forgets its pick
+  const viewport = new WebMercatorViewport({id: 'map'});
+  tooltip.onViewportChange(viewport);
+  tooltip.onViewportChange(new WebMercatorViewport({id: 'map', longitude: 10}));
+  expect(tooltip.isVisible).toBe(false);
   tooltip.refresh();
   expect(tooltip.isVisible).toBe(false);
 

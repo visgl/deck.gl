@@ -69,8 +69,9 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       viewport.id === this.lastViewport?.id &&
       !viewport.equals(this.lastViewport)
     ) {
-      // Camera has moved, clear tooltip
+      // Camera has moved, clear tooltip. Its pick no longer matches the screen, so a refresh skips it.
       this.setTooltip(null);
+      this.lastInfo = null;
     }
     // Always update lastViewport from the render loop to ensure consistent
     // viewport source for comparisons (avoids mismatches with picking viewports)
@@ -92,9 +93,9 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     this.setTooltip(displayInfo, x, y);
   }
 
-  /** Shows the tooltip again for its last pick, as after a new `getTooltip`. */
+  /** Runs `getTooltip` again on the last pick, as after a new one, to show, update or hide. */
   refresh(): void {
-    if (!this.isVisible || !this.lastInfo) {
+    if (!this.lastInfo) {
       return;
     }
     if (this.deck?.props.getTooltip) {
