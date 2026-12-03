@@ -94,13 +94,13 @@ type CursorState = {
   isHovering: boolean;
   /** Whether the cursor is down */
   isDragging: boolean;
-  /** Whether the Shift key was pressed during the last pointer event */
+  /** Whether the Shift key is pressed */
   shiftKey: boolean;
-  /** Whether the Control key was pressed during the last pointer event */
+  /** Whether the Control key is pressed */
   ctrlKey: boolean;
-  /** Whether the Alt (Option) key was pressed during the last pointer event */
+  /** Whether the Alt (Option) key is pressed */
   altKey: boolean;
-  /** Whether the Meta (Command / Windows) key was pressed during the last pointer event */
+  /** Whether the Meta (Command / Windows) key is pressed */
   metaKey: boolean;
 };
 
@@ -443,6 +443,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _lastPointerDownInfo: PickingInfo | null = null;
   private _lastPointerDownInfoPromise: Promise<PickingInfo> | null = null;
 
+  /** Whether `window` key listeners are attached, which is the case while the pointer is over Deck */
+  private _isListeningToKeys: boolean = false;
+
   constructor(props: DeckProps<ViewsT>) {
     const initialProps = props;
     // @ts-ignore views
@@ -501,6 +504,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /** Stop rendering and dispose all resources */
   finalize() {
     this._restoreDeviceResizeHandler();
+    this._setKeyListeners(false);
 
     this.animationLoop?.stop();
     this.animationLoop?.destroy();
@@ -1573,6 +1577,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /** Internal use only: event handler for pointerdown */
   _onPointerMove = (event: MjolnirPointerEvent) => {
     this._updateModifierKeys(event);
+    this._setKeyListeners(event.type !== 'pointerleave');
     const {_pickRequest} = this;
     const canvasId = this._getCanvasIdFromEvent(event);
     if (event.type === 'pointerleave') {
@@ -1668,6 +1673,37 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this._updateCursor();
     }
   }
+
+  /**
+   * Attaches or detaches the `window` listeners that follow modifier keys from the keyboard, so that
+   * pressing a key without moving the pointer updates the cursor. Listens on `window` because
+   * mjolnir.js receives key events only while the canvas has focus.
+   */
+  private _setKeyListeners(enabled: boolean): void {
+    if (enabled === this._isListeningToKeys) {
+      return;
+    }
+    this._isListeningToKeys = enabled;
+    if (enabled) {
+      window.addEventListener('keydown', this._onKeyChange);
+      window.addEventListener('keyup', this._onKeyChange);
+      window.addEventListener('blur', this._onWindowBlur);
+    } else {
+      window.removeEventListener('keydown', this._onKeyChange);
+      window.removeEventListener('keyup', this._onKeyChange);
+      window.removeEventListener('blur', this._onWindowBlur);
+    }
+  }
+
+  /** Updates the modifier key states from a `keydown` or `keyup` event */
+  private _onKeyChange = (event: KeyboardEvent): void => {
+    this._setModifierKeys(event);
+  };
+
+  /** Releases all modifier keys, because a key released in another window sends no `keyup` */
+  private _onWindowBlur = (): void => {
+    this._setModifierKeys();
+  };
 
   private _updateCursor(): void {
     const cursor = this.props.getCursor(this.cursorState);

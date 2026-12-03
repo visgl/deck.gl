@@ -1249,6 +1249,57 @@ test('Deck#modifier key changes refresh the cursor without waiting for a frame',
   deck.finalize();
 });
 
+test('Deck#modifier keys follow the keyboard while the pointer is over Deck', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 12},
+    layers: [],
+    getCursor: ({shiftKey}) => (shiftKey ? 'crosshair' : 'grab')
+  });
+
+  await waitForRender(deck);
+  const canvas = deck.getCanvas()!;
+  const pointerEvent = {offsetCenter: {x: 0, y: 0}, srcEvent: {}};
+  /** Presses or releases the Shift key without moving the pointer */
+  const setShiftKey = (shiftKey: boolean) =>
+    window.dispatchEvent(
+      new KeyboardEvent(shiftKey ? 'keydown' : 'keyup', {key: 'Shift', shiftKey})
+    );
+
+  setShiftKey(true);
+  expect(canvas.style.cursor, 'keys are ignored before the pointer enters').toBe('grab');
+  setShiftKey(false);
+
+  // @ts-expect-error testing with a partial pointer event
+  deck._onPointerMove({...pointerEvent, type: 'pointermove'});
+  setShiftKey(true);
+  expect(canvas.style.cursor, 'keydown updates the cursor').toBe('crosshair');
+  setShiftKey(false);
+  expect(canvas.style.cursor, 'keyup updates the cursor').toBe('grab');
+
+  setShiftKey(true);
+  window.dispatchEvent(new Event('blur'));
+  expect(canvas.style.cursor, 'window blur releases the keys').toBe('grab');
+
+  // @ts-expect-error testing with a partial pointer event
+  deck._onPointerMove({...pointerEvent, type: 'pointerleave'});
+  setShiftKey(true);
+  expect(canvas.style.cursor, 'keys are ignored after the pointer leaves').toBe('grab');
+  setShiftKey(false);
+
+  // @ts-expect-error testing with a partial pointer event
+  deck._onPointerMove({...pointerEvent, type: 'pointermove'});
+  const removeEventListener = vi.spyOn(window, 'removeEventListener');
+  deck.finalize();
+  expect(removeEventListener, 'finalize detaches the key listeners').toHaveBeenCalledWith(
+    'keydown',
+    expect.any(Function)
+  );
+  removeEventListener.mockRestore();
+});
+
 test('Deck#controller pickPosition returns null in async mode', async () => {
   const deck = new Deck({
     device,
