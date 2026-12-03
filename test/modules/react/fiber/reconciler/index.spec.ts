@@ -23,9 +23,12 @@ describe('index', () => {
     expect(reconcilerModule.roots).toBeInstanceOf(Map);
   });
 
-  it('should export only root lifecycle APIs and the internal error boundary', () => {
+  it('should export only root lifecycle APIs and internal helpers', () => {
     expect(Object.keys(reconcilerModule).sort()).toEqual([
       '_RootErrorBoundary',
+      '_WIDGET_RENDERER',
+      '_createReactRenderedWidgetClass',
+      '_useWidgetRenderer',
       'createRoot',
       'roots',
       'unmountAtNode'
