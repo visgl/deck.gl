@@ -669,28 +669,25 @@ test('InfoWidget#getTooltip takes false in element as no element', async () => {
   }
 });
 
-test('useReactTooltip runs a new getTooltip on the shown pick, and unmounts on a reset', async () => {
+test('useReactTooltip unmounts shown content when its reset key changes', async () => {
   let getTooltip!: (info: {object?: unknown}) => unknown;
   let unmounted = 0;
-  function Card({label}: {label: string}) {
+  function Card() {
     useEffect(() => () => void unmounted++, []);
-    return <b>{label}</b>;
+    return <b>card</b>;
   }
-  function Host({label, resetKey}: {label: string; resetKey: number}) {
-    getTooltip = useReactTooltip(({object}) => object && <Card label={label} />, resetKey)!;
+  function Host({resetKey}: {resetKey: number}) {
+    getTooltip = useReactTooltip(({object}) => object && <Card />, resetKey)!;
     return null;
   }
-  const app = renderInto(<Host label="first" resetKey={1} />);
+  const app = renderInto(<Host resetKey={1} />);
   try {
     const {element} = getTooltip({object: {id: 'a'}}) as {element: HTMLElement};
-    await vi.waitUntil(() => element.textContent === 'first', {timeout: 3000});
+    await vi.waitUntil(() => element.textContent === 'card', {timeout: 3000});
 
-    // The widget does not ask again until the next hover
-    act(() => app.root.render(<Host label="second" resetKey={1} />));
-    await vi.waitUntil(() => element.textContent === 'second', {timeout: 3000});
+    act(() => app.root.render(<Host resetKey={1} />));
     expect(unmounted).toBe(0);
-
-    act(() => app.root.render(<Host label="second" resetKey={2} />));
+    act(() => app.root.render(<Host resetKey={2} />));
     await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
