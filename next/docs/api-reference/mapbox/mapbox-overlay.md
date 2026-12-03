@@ -239,6 +239,10 @@ Removes the control and deletes all resources.
 
 See [Deck.getCanvas](https://deck.gl/next/docs/api-reference/core/deck.md#getcanvas). When using `interleaved: true`, returns the base map's `canvas`.
 
+##### getViewports[​](#getviewports "Direct link to getViewports")
+
+Equivalent of [deck.getViewports](https://deck.gl/next/docs/api-reference/core/deck.md#getviewports): the viewports of the last render, such as the map's view. Returns an empty list before the overlay has drawn and after it is removed.
+
 ## Remarks[​](#remarks "Direct link to Remarks")
 
 ### Antialiasing[​](#antialiasing "Direct link to Antialiasing")
