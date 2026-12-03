@@ -299,92 +299,51 @@ test('PopupWidget#content keeps React state across updates and reopening', async
   }
 });
 
-test('InfoWidget#getTooltip keeps React state for the same object, resets it for another', async () => {
+test('InfoWidget#getTooltip updates React content in place, and a key resets its state', async () => {
   // The new module's `DeckGL` ref is the `Deck`
   const ref = createRef<Deck>();
-  const app = renderInto(
-    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
-      <InfoWidget
-        mode="hover"
-        getTooltip={({object}) => object != null && <Counter label={(object as {id: string}).id} />}
-      />
-    </DeckGL>
-  );
+  function App({keyed}: {keyed: boolean}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget
+          mode="hover"
+          getTooltip={({object}) => {
+            const id = (object as {id: string} | null)?.id;
+            return id !== undefined && <Counter key={keyed ? id : undefined} label={id} />;
+          }}
+        />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App keyed={false} />);
   try {
     await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
     const widget = ref.current!.props.widgets!.find(
       w => w instanceof CoreInfoWidget
     ) as CoreInfoWidget;
     const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
-    const a = {id: 'a'};
-    const hover = (object: unknown) => act(() => widget.onHover({coordinate, object} as any));
+    const hover = (id: string | null) =>
+      act(() => widget.onHover({coordinate, object: id && {id}} as any));
 
-    hover(a);
+    hover('a');
     await vi.waitUntil(() => counterText() === 'a:0', {timeout: 3000});
     clickCounter();
-    hover(a);
-    await vi.waitUntil(() => counterText() === 'a:1', {timeout: 3000});
+    hover('b');
+    await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
 
-    hover({id: 'b'});
-    await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
+    act(() => app.root.render(<App keyed />));
+    hover('c');
+    await vi.waitUntil(() => counterText() === 'c:0', {timeout: 3000});
+    clickCounter();
+    hover('c');
+    await vi.waitUntil(() => counterText() === 'c:1', {timeout: 3000});
+    hover('d');
+    await vi.waitUntil(() => counterText() === 'd:0', {timeout: 3000});
 
     hover(null);
     await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
       timeout: 3000
     });
-  } finally {
-    act(() => app.root.unmount());
-    app.container.remove();
-  }
-});
-
-test('InfoWidget#getTooltip tells picks without objects apart by picked layer id and index', async () => {
-  const ref = createRef<Deck>();
-  const app = renderInto(
-    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
-      <InfoWidget
-        mode="hover"
-        getTooltip={({index}) => index >= 0 && <Counter label={`#${index}`} />}
-      />
-    </DeckGL>
-  );
-  try {
-    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
-    const widget = ref.current!.props.widgets!.find(
-      w => w instanceof CoreInfoWidget
-    ) as CoreInfoWidget;
-    const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
-    // Binary data picks have an index but no object, and primitive rows a value; each render
-    // creates new layer instances
-    const hover = (index: number, object?: unknown) =>
-      act(() => widget.onHover({coordinate, index, object, layer: {id: 'points'}} as any));
-
-    hover(1);
-    await vi.waitUntil(() => counterText() === '#1:0', {timeout: 3000});
-    clickCounter();
-    hover(1);
-    await vi.waitUntil(() => counterText() === '#1:1', {timeout: 3000});
-
-    hover(2);
-    await vi.waitUntil(() => counterText() === '#2:0', {timeout: 3000});
-    clickCounter();
-    hover(3, 5);
-    await vi.waitUntil(() => counterText() === '#3:0', {timeout: 3000});
-    clickCounter();
-    hover(4, 5);
-    await vi.waitUntil(() => counterText() === '#4:0', {timeout: 3000});
-    clickCounter();
-    // The same index in another tile of the same root layer
-    act(() =>
-      widget.onHover({
-        coordinate,
-        index: 4,
-        object: 5,
-        layer: {id: 'points'},
-        sourceLayer: {id: 'points-tile-2'}
-      } as any)
-    );
-    await vi.waitUntil(() => counterText() === '#4:0', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();

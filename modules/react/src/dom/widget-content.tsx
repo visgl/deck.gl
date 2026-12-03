@@ -221,19 +221,104 @@ function isReactContent(value: unknown): value is ReactNode {
   );
 }
 
-/** One slot: the element its React content renders into, and the root in it. */
-type Slot = {
-  /** The element the widget shows. */
+/** A named element, the React content shown in it, and its root once mounted. */
+type HostEntry = {
   element: HTMLElement;
-  /** The React root in `element`, once the content has committed. */
+  node: ReactNode | undefined;
   root: MountedReactContent | null;
 };
 
+/** Renders React content into elements that widgets show, one React root per name. */
+export type ReactElementHost = {
+  /** The element for `name`, which keeps its identity until the name is released. */
+  element: (name: string) => HTMLElement;
+  /** Renders `node` into the element for `name`, updating its content in place. */
+  render: (name: string, node: ReactNode) => HTMLElement;
+  /** Unmounts the content for `name`; its next use gets a new element. */
+  release: (name: string) => void;
+};
+
+/**
+ * Renders React content into elements that widgets show, with the app's context. Content under the
+ * same name updates in place, so its state follows React's rules: it is kept while the component
+ * type is the same, and a `key` resets it. Shown content re-renders after every commit, for
+ * context changes, and unmounts with the component.
+ *
+ * @param resetKey A value whose change releases every name, such as when the widget is replaced.
+ * @returns A host that keeps its identity across renders.
+ */
+export function useReactElementHost(resetKey?: unknown): ReactElementHost {
+  const Bridge = useOptionalContextBridge();
+  const onError = useRethrowContentError();
+  const bridge = useRef(Bridge);
+  const lastResetKey = useRef(resetKey);
+  const entries = useRef(new Map<string, HostEntry>());
+
+  const host = useMemo<ReactElementHost>(() => {
+    const getEntry = (name: string): HostEntry => {
+      let entry = entries.current.get(name);
+      if (!entry) {
+        entry = {element: document.createElement('div'), node: undefined, root: null};
+        entries.current.set(name, entry);
+      }
+      return entry;
+    };
+    const release = (name: string) => {
+      entries.current.get(name)?.root?.unmount();
+      entries.current.delete(name);
+    };
+    return {
+      element: name => getEntry(name).element,
+      render: (name, node) => {
+        const entry = getEntry(name);
+        entry.node = node;
+        if (entry.root) {
+          entry.root.update(node);
+        } else {
+          entry.root = mountReactContent(entry.element, node, bridge.current, onError);
+        }
+        return entry.element;
+      },
+      release
+    };
+  }, [onError]);
+
+  useIsomorphicLayoutEffect(() => {
+    bridge.current = Bridge;
+    if (!Object.is(lastResetKey.current, resetKey)) {
+      lastResetKey.current = resetKey;
+      for (const name of [...entries.current.keys()]) {
+        host.release(name);
+      }
+      return;
+    }
+    // Re-renders shown content with this commit's context, and mounts it again after an effect
+    // replay, as in Strict Mode
+    for (const [name, entry] of entries.current) {
+      if (entry.node !== undefined) {
+        host.render(name, entry.node);
+      }
+    }
+  });
+
+  // Keeps the entries, so an effect replay mounts their content again
+  useEffect(
+    () => () => {
+      for (const entry of entries.current.values()) {
+        entry.root?.unmount();
+        entry.root = null;
+      }
+    },
+    []
+  );
+
+  return host;
+}
+
 /**
  * Replaces React content in a widget component's slot props with an element that the content
- * renders into. Each slot keeps its element and root across renders, so content updates in place.
- * Content is rendered on commit, so a render that doesn't commit never reaches a widget. A slot
- * whose content stops being React content, or whose component unmounts, unmounts its root.
+ * renders into, one per slot. Content is rendered on commit, so a render that doesn't commit never
+ * reaches a widget. A slot whose content stops being React content unmounts it.
  *
  * @param props The component's props.
  * @param slotProps The props that take content.
@@ -246,176 +331,83 @@ export function useWidgetContentProps<PropsT extends object>(
   slotProps: readonly string[],
   toProp: (element: HTMLElement) => unknown = element => element
 ): PropsT {
-  const Bridge = useOptionalContextBridge();
-  const onError = useRethrowContentError();
-  const slots = useRef(new Map<string, Slot>());
+  const host = useReactElementHost();
+  const result = {...props} as Record<string, unknown>;
   /** This render's content per slot, rendered on commit. */
   const rendered = new Map<string, ReactNode>();
-
-  const result = {...props} as Record<string, unknown>;
   for (const key of slotProps) {
     const node = result[key];
-    if (!isReactContent(node)) {
-      continue;
+    if (isReactContent(node)) {
+      rendered.set(key, node);
+      result[key] = toProp(host.element(key));
     }
-    let slot = slots.current.get(key);
-    if (!slot) {
-      slot = {element: document.createElement('div'), root: null};
-      slots.current.set(key, slot);
-    }
-    rendered.set(key, node);
-    result[key] = toProp(slot.element);
   }
 
   useIsomorphicLayoutEffect(() => {
-    for (const [key, slot] of slots.current) {
+    for (const key of slotProps) {
       const node = rendered.get(key);
       if (node === undefined) {
-        // The slot no longer holds React content
-        slot.root?.unmount();
-        slots.current.delete(key);
-      } else if (slot.root) {
-        slot.root.update(node);
+        host.release(key);
       } else {
-        slot.root = mountReactContent(slot.element, node, Bridge, onError);
+        host.render(key, node);
       }
     }
   });
 
-  // Keeps the slots, so an effect replay, as in Strict Mode, mounts their content again
-  useEffect(
-    () => () => {
-      for (const slot of slots.current.values()) {
-        slot.root?.unmount();
-        slot.root = null;
-      }
-    },
-    []
-  );
-
   return result as PropsT;
 }
 
+/** The host name of a tooltip's content. */
+const TOOLTIP = 'tooltip';
+
 /**
  * Wraps a `getTooltip` callback whose result may be React content, or hold it as its `element`,
- * and returns one that renders the content into an element and passes that instead. The same
- * picked object keeps its element and React tree, so its content updates in place across hovers;
- * another object gets a fresh tree. Without an object, as with binary data, the layer and index
- * identify the pick. A result without React content unmounts it. Shown content re-renders after
- * every commit, for context changes. A new wrapper per `getTooltip` lets the widget refresh a shown
- * tooltip.
+ * and returns one that renders the content into an element and passes that instead. The content
+ * updates in place across hovers, so a `key`, such as the object's id, resets its state. A result
+ * without React content unmounts it. A new wrapper per `getTooltip` lets the widget refresh a
+ * shown tooltip.
  *
  * @param getTooltip The component's `getTooltip` prop.
  * @param resetKey A value whose change unmounts the shown content, such as when the widget that
  *   shows it is replaced.
  * @returns A `getTooltip` for the widget or `Deck`.
  */
-export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
+export function useReactTooltip<ArgsT extends unknown[]>(
   getTooltip: ((...args: ArgsT) => unknown) | undefined,
   resetKey?: unknown
 ): ((...args: ArgsT) => unknown) | undefined {
-  const Bridge = useOptionalContextBridge();
-  const onError = useRethrowContentError();
-  const bridge = useRef(Bridge);
-  const lastResetKey = useRef(resetKey);
-  /** The shown pick, the element its content renders into, and the root there. */
-  const current = useRef<{
-    pick: TooltipPick;
-    element: HTMLElement;
-    node: ReactNode;
-    root: MountedReactContent;
-  } | null>(null);
+  const host = useReactElementHost(resetKey);
 
   useIsomorphicLayoutEffect(() => {
-    bridge.current = Bridge;
-    const reset = !Object.is(lastResetKey.current, resetKey);
-    lastResetKey.current = resetKey;
-    const entry = current.current;
-    if (!entry) {
-      return;
+    if (!getTooltip) {
+      // Without a callback the widget never asks again, so the shown content is done
+      host.release(TOOLTIP);
     }
-    if (!getTooltip || reset) {
-      // Without a callback, or with a new widget, the shown content is done
-      entry.root.unmount();
-      current.current = null;
-      return;
-    }
-    entry.root.update(entry.node);
   });
-
-  useEffect(
-    () => () => {
-      current.current?.root.unmount();
-      current.current = null;
-    },
-    []
-  );
 
   return useMemo(() => {
     if (!getTooltip) {
       return undefined;
     }
-    const unmount = () => {
-      current.current?.root.unmount();
-      current.current = null;
-    };
     return (...args: ArgsT) => {
       const result = getTooltip(...args);
       // `object && <Card />` gives `false` without a pick, which hides the tooltip as `null` does
       if (typeof result === 'boolean') {
-        unmount();
+        host.release(TOOLTIP);
         return null;
       }
       const node = getReactContent(result);
       if (node === undefined) {
-        unmount();
+        host.release(TOOLTIP);
         // `{element: show && <Card />}` hides the element, which the widget takes as `null`
         return (result as {element?: unknown} | null)?.element === false
           ? {...(result as object), element: null}
           : result;
       }
-      const {object, layer, sourceLayer, index} = args[0];
-      const pick = {object, layer, sourceLayer, index};
-      let entry = current.current;
-      if (entry && isSamePick(entry.pick, pick)) {
-        entry.node = node;
-        entry.root.update(node);
-      } else {
-        unmount();
-        const element = document.createElement('div');
-        entry = {
-          pick,
-          element,
-          node,
-          root: mountReactContent(element, node, bridge.current, onError)
-        };
-        current.current = entry;
-      }
-      return {...(isReactContent(result) ? null : (result as object)), element: entry.element};
+      const element = host.render(TOOLTIP, node);
+      return {...(isReactContent(result) ? null : (result as object)), element};
     };
-  }, [getTooltip, onError]);
-}
-
-/** A pick's object, layers and index. */
-type TooltipPick = {
-  object?: unknown;
-  layer?: {id?: string} | null;
-  sourceLayer?: {id?: string} | null;
-  index?: number;
-};
-
-/**
- * Whether two picks are the same object, or without one, as with binary data or primitive rows,
- * the same value at the same index of the same picked layer. That is the sublayer, such as a
- * tile's, when there is one. Layers compare by id, since React apps create new layer instances on
- * every render.
- */
-function isSamePick(a: TooltipPick, b: TooltipPick): boolean {
-  const {object} = a;
-  const byIdentity =
-    (typeof object === 'object' && object !== null) || typeof object === 'function';
-  const layerId = (pick: TooltipPick) => (pick.sourceLayer ?? pick.layer)?.id;
-  return object === b.object && (byIdentity || (layerId(a) === layerId(b) && a.index === b.index));
+  }, [getTooltip, host]);
 }
 
 /**
