@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {isValidElement, useCallback, useEffect, useRef, type ReactNode} from 'react';
+import {isValidElement, useEffect, useMemo, useRef, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
 import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
@@ -313,10 +313,11 @@ export function useWidgetContentProps<PropsT extends object>(
  * Wraps a `getTooltip` callback whose result may hold React content, as the result itself or as
  * its `content` field, and returns one that gives the widget a mount function instead. The same
  * picked object keeps its mount function, so its content updates in place across hovers; another
- * object gets a fresh tree.
+ * object gets a fresh tree. A new wrapper per `getTooltip` makes the widget refresh a shown
+ * tooltip on commit, and shown content re-renders after every commit, for context changes.
  *
  * @param getTooltip The component's `getTooltip` prop.
- * @returns A stable `getTooltip` for the widget class.
+ * @returns A `getTooltip` for the widget class.
  */
 export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]>(
   getTooltip: ((...args: ArgsT) => unknown) | undefined
@@ -324,23 +325,14 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
-  const latest = useRef(getTooltip);
-  /** The shown object, its slot, and the arguments of the call that showed it. */
-  const current = useRef<{object: unknown; slot: Slot; args: ArgsT} | null>(null);
+  /** The shown object and its slot. */
+  const current = useRef<{object: unknown; slot: Slot} | null>(null);
 
-  // After each commit, content still shown re-renders from the latest `getTooltip` and context
   useIsomorphicLayoutEffect(() => {
     bridge.current = Bridge;
-    latest.current = getTooltip;
-    const entry = current.current;
-    if (entry?.slot.mounted.size) {
-      const node = getReactContent(latest.current?.(...entry.args));
-      if (node !== undefined) {
-        entry.slot.node = node;
-        for (const content of entry.slot.mounted) {
-          content.update(node);
-        }
-      }
+    const slot = current.current?.slot;
+    for (const content of slot?.mounted ?? []) {
+      content.update(slot!.node);
     }
   });
 
@@ -353,28 +345,30 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
     []
   );
 
-  const wrapped = useCallback((...args: ArgsT) => {
-    const result = latest.current?.(...args);
-    const node = getReactContent(result);
-    if (node === undefined) {
-      return result;
-    }
-    const {object} = args[0];
-    let entry = current.current;
-    if (!entry || entry.object !== object) {
-      entry = {object, slot: createSlot(node, () => bridge.current, onError), args};
-      current.current = entry;
-    }
-    entry.args = args;
-    const {slot} = entry;
-    slot.node = node;
-    for (const content of slot.mounted) {
-      content.update(node);
-    }
-    return {...(isReactContent(result) ? null : (result as object)), content: slot.mount};
-  }, []);
-
-  return getTooltip ? wrapped : undefined;
+  return useMemo(
+    () =>
+      getTooltip &&
+      ((...args: ArgsT) => {
+        const result = getTooltip(...args);
+        const node = getReactContent(result);
+        if (node === undefined) {
+          return result;
+        }
+        const {object} = args[0];
+        let entry = current.current;
+        if (!entry || entry.object !== object) {
+          entry = {object, slot: createSlot(node, () => bridge.current, onError)};
+          current.current = entry;
+        }
+        const {slot} = entry;
+        slot.node = node;
+        for (const content of slot.mounted) {
+          content.update(node);
+        }
+        return {...(isReactContent(result) ? null : (result as object)), content: slot.mount};
+      }),
+    [getTooltip, onError]
+  );
 }
 
 /** The React content of a `getTooltip` result: the result itself, or its `content` field. */

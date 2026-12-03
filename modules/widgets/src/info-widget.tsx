@@ -68,6 +68,8 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
   placement = 'fill' as const;
   viewport?: Viewport;
   tooltip: Required<TooltipContent> | null = null;
+  /** The pick the shown tooltip came from, to refresh it when `getTooltip` changes. */
+  private lastInfo: PickingInfo | null = null;
 
   constructor(props: InfoWidgetProps) {
     super(props);
@@ -76,7 +78,13 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
 
   setProps(props: Partial<InfoWidgetProps>) {
     this.viewId = props.viewId ?? this.viewId;
+    const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     super.setProps(props);
+    // A new `getTooltip` refreshes the shown tooltip, position and style included
+    if (getTooltipChanged && this.tooltip && this.lastInfo) {
+      this.tooltip = this._getTooltip(this.lastInfo);
+      this.updateHTML();
+    }
   }
 
   onAdd({deck}: {deck: Deck<any>; viewId: string | null}) {
@@ -97,6 +105,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
 
   onHover(info: PickingInfo): void {
     if (this.props.mode === 'hover') {
+      this.lastInfo = info;
       this.tooltip = this._getTooltip(info);
       this.updateHTML();
     }
@@ -104,6 +113,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
 
   onClick(info: PickingInfo): void {
     if (this.props.mode === 'click') {
+      this.lastInfo = info;
       this.tooltip = this._getTooltip(info);
       this.updateHTML();
     }

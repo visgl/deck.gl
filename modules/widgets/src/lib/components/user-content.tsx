@@ -5,7 +5,11 @@ import type {JSX} from 'preact';
 import {useEffect, useRef} from 'preact/hooks';
 import type {_WidgetContent as WidgetContent} from '@deck.gl/core';
 
-// `content` replaces the HTML attribute of that name, which a div doesn't use
+/**
+ * Props of user-supplied content: a div's attributes, and the content as `text`, `html`,
+ * `element` or `content`. `content` replaces the HTML attribute of that name, which a div doesn't
+ * use.
+ */
 export type UserContentProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, 'content'> & {
   text?: string;
   html?: string;
@@ -14,6 +18,7 @@ export type UserContentProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, 'content
   content?: WidgetContent | null;
 };
 
+/** Renders user-supplied content in a div: text, HTML, an element or a mount function. */
 export const UserContent = ({content, ...props}: UserContentProps) => {
   // Each new content gets a fresh container, so nothing the previous content left behind stays
   const generation = useRef({content, key: 0});
@@ -32,6 +37,7 @@ export const UserContent = ({content, ...props}: UserContentProps) => {
   return <StaticContent {...props} />;
 };
 
+/** Renders `text`, `html` or `element` in a div. */
 const StaticContent = ({text, html, element, ...props}: Omit<UserContentProps, 'content'>) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
