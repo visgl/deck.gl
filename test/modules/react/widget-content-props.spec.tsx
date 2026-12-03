@@ -286,3 +286,40 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
     app.container.remove();
   }
 });
+
+test('InfoWidget#getTooltip re-renders shown content from the latest props', async () => {
+  const ref = createRef<Deck>();
+  function App({suffix}: {suffix: string}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget
+          mode="click"
+          getTooltip={({object}) =>
+            object && <b id="info">{`${(object as {id: string}).id}${suffix}`}</b>
+          }
+        />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App suffix="!" />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    act(() =>
+      widget.onClick({
+        coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude],
+        object: {id: 'a'}
+      } as any)
+    );
+    const text = () => document.querySelector('#info')?.textContent;
+    await vi.waitUntil(() => text() === 'a!', {timeout: 3000});
+
+    act(() => app.root.render(<App suffix="?" />));
+    await vi.waitUntil(() => text() === 'a?', {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});

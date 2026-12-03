@@ -325,11 +325,23 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
   const latest = useRef(getTooltip);
-  const current = useRef<{object: unknown; slot: Slot} | null>(null);
+  /** The shown object, its slot, and the arguments of the call that showed it. */
+  const current = useRef<{object: unknown; slot: Slot; args: ArgsT} | null>(null);
 
+  // After each commit, content still shown re-renders from the latest `getTooltip` and context
   useIsomorphicLayoutEffect(() => {
     bridge.current = Bridge;
     latest.current = getTooltip;
+    const entry = current.current;
+    if (entry?.slot.mounted.size) {
+      const node = getReactContent(latest.current?.(...entry.args));
+      if (node !== undefined) {
+        entry.slot.node = node;
+        for (const content of entry.slot.mounted) {
+          content.update(node);
+        }
+      }
+    }
   });
 
   useEffect(
@@ -343,28 +355,33 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
 
   const wrapped = useCallback((...args: ArgsT) => {
     const result = latest.current?.(...args);
-    const fields = result && typeof result === 'object' && !isValidElement(result) ? result : null;
-    const node = isReactContent(result)
-      ? result
-      : fields && isReactContent((fields as {content?: unknown}).content)
-        ? (fields as {content: ReactNode}).content
-        : undefined;
+    const node = getReactContent(result);
     if (node === undefined) {
       return result;
     }
     const {object} = args[0];
     let entry = current.current;
     if (!entry || entry.object !== object) {
-      entry = {object, slot: createSlot(node, () => bridge.current, onError)};
+      entry = {object, slot: createSlot(node, () => bridge.current, onError), args};
       current.current = entry;
     }
+    entry.args = args;
     const {slot} = entry;
     slot.node = node;
     for (const content of slot.mounted) {
       content.update(node);
     }
-    return {...(isReactContent(result) ? null : fields), content: slot.mount};
+    return {...(isReactContent(result) ? null : (result as object)), content: slot.mount};
   }, []);
 
   return getTooltip ? wrapped : undefined;
+}
+
+/** The React content of a `getTooltip` result: the result itself, or its `content` field. */
+function getReactContent(result: unknown): ReactNode | undefined {
+  if (isReactContent(result)) {
+    return result;
+  }
+  const content = (result as {content?: unknown} | null | undefined)?.content;
+  return result && typeof result === 'object' && isReactContent(content) ? content : undefined;
 }
