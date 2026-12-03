@@ -384,11 +384,20 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
   }, [getTooltip, onError]);
 }
 
-/** The React content of a `getTooltip` result: the result itself, or its `element` field. */
+/**
+ * The React content of a `getTooltip` result: the result itself, or its `element` field. Anything
+ * in `element` other than a DOM element, strings included, renders through React.
+ */
 function getReactContent(result: unknown): ReactNode | undefined {
   if (isReactContent(result)) {
     return result;
   }
-  const element = (result as {element?: unknown} | null | undefined)?.element;
-  return result && typeof result === 'object' && isReactContent(element) ? element : undefined;
+  if (!result || typeof result !== 'object') {
+    return undefined;
+  }
+  const element = (result as {element?: unknown}).element;
+  const isDomElement = typeof Node !== 'undefined' && element instanceof Node;
+  return element === null || element === undefined || element === false || isDomElement
+    ? undefined
+    : (element as ReactNode);
 }

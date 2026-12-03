@@ -405,3 +405,32 @@ test('InfoWidget#getTooltip unmounts shown React content when getTooltip is remo
     app.container.remove();
   }
 });
+
+test('InfoWidget#getTooltip renders a string in element through React', async () => {
+  const ref = createRef<Deck>();
+  const app = renderInto(
+    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+      <InfoWidget mode="click" getTooltip={({object}) => object && {element: 'Details'}} />
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const click = (object: unknown) =>
+      act(() =>
+        widget.onClick({coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude], object} as any)
+      );
+    const popupText = () => document.querySelector('.deck-widget-popup-content')?.textContent;
+    click({id: 'a'});
+    await vi.waitUntil(() => popupText() === 'Details', {timeout: 3000});
+    click(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
