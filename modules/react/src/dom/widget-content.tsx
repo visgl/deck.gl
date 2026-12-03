@@ -308,9 +308,7 @@ export function useWidgetContentProps<PropsT extends object>(
  * @param getTooltip The component's `getTooltip` prop.
  * @returns A `getTooltip` for the widget or `Deck`.
  */
-export function useReactTooltip<
-  ArgsT extends [{object?: unknown; layer?: unknown; index?: number}, ...unknown[]]
->(
+export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
   getTooltip: ((...args: ArgsT) => unknown) | undefined
 ): ((...args: ArgsT) => unknown) | undefined {
   const Bridge = useOptionalContextBridge();
@@ -392,13 +390,21 @@ export function useReactTooltip<
   }, [getTooltip, onError]);
 }
 
-/** A pick's object, or without one, as with binary data, its layer and index. */
-type TooltipPick = {object?: unknown; layer?: unknown; index?: number};
+/** A pick's object, layer and index. */
+type TooltipPick = {object?: unknown; layer?: {id?: string} | null; index?: number};
 
-/** Whether two picks are the same object, or without objects, the same layer and index. */
+/**
+ * Whether two picks are the same object, or without one, as with binary data or primitive rows,
+ * the same value at the same index of the same layer. Layers compare by id, since React apps
+ * create new layer instances on every render.
+ */
 function isSamePick(a: TooltipPick, b: TooltipPick): boolean {
-  const hasObject = a.object !== null && a.object !== undefined;
-  return a.object === b.object && (hasObject || (a.layer === b.layer && a.index === b.index));
+  const {object} = a;
+  const byIdentity =
+    (typeof object === 'object' && object !== null) || typeof object === 'function';
+  return (
+    object === b.object && (byIdentity || (a.layer?.id === b.layer?.id && a.index === b.index))
+  );
 }
 
 /**
