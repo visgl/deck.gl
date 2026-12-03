@@ -24,8 +24,10 @@ import {DeckGL} from '@deck.gl/react';
 import {CompassWidget, InfoWidget, PopupWidget} from '@deck.gl/react/widgets';
 import {InfoWidget as CoreInfoWidget} from '@deck.gl/widgets';
 import {
+  useReactElementHost,
   useReactTooltip,
-  useWidgetContentProps
+  useWidgetContentProps,
+  type ReactElementHost
 } from '../../../modules/react/src/dom/widget-content';
 
 // Required by React 19
@@ -123,6 +125,42 @@ test('useWidgetContentProps mounts content again after a Strict Mode effect repl
     // After the deferred unmount of the replayed cleanup
     await act(async () => {});
     expect(tooltip?.textContent).toBe('strict');
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('useReactElementHost keeps elements across a reset and starts content fresh', async () => {
+  let host!: ReactElementHost;
+  let element!: HTMLElement;
+  function Host({resetKey}: {resetKey: number}) {
+    host = useReactElementHost(resetKey);
+    element = host.element('slot');
+    return null;
+  }
+  function Count() {
+    const [count, setCount] = useState(0);
+    return (
+      <button id="host-count" onClick={() => setCount(count + 1)}>
+        {count}
+      </button>
+    );
+  }
+  const app = renderInto(<Host resetKey={1} />);
+  try {
+    act(() => void host.render('slot', <Count />));
+    await vi.waitUntil(() => element.textContent === '0', {timeout: 3000});
+    act(() => element.querySelector<HTMLElement>('#host-count')!.click());
+    expect(element.textContent).toBe('1');
+
+    const before = element;
+    act(() => app.root.render(<Host resetKey={2} />));
+    await vi.waitUntil(() => element.textContent === '', {timeout: 3000});
+    expect(element, 'the widget keeps its element').toBe(before);
+
+    act(() => void host.render('slot', <Count />));
+    await vi.waitUntil(() => element.textContent === '0', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
