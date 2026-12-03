@@ -365,7 +365,10 @@ export function useReactTooltip<
       const node = getReactContent(result);
       if (node === undefined) {
         unmount();
-        return result;
+        // `{element: show && <Card />}` hides the element, which the widget takes as `null`
+        return (result as {element?: unknown} | null)?.element === false
+          ? {...(result as object), element: null}
+          : result;
       }
       const {object, layer, index} = args[0];
       const pick = {object, layer, index};
@@ -389,6 +392,7 @@ export function useReactTooltip<
   }, [getTooltip, onError]);
 }
 
+/** A pick's object, or without one, as with binary data, its layer and index. */
 type TooltipPick = {object?: unknown; layer?: unknown; index?: number};
 
 /** Whether two picks are the same object, or without objects, the same layer and index. */
