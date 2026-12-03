@@ -189,7 +189,7 @@ Function to generate the popup contents from the selected element. The returned 
 * `position` (`number[]`) - Anchor of the popup in world coordinates, e.g. [longitude, latitude]. If not supplied, default to the mouse position where the popup was triggered.
 * `text` (`string`) - Text content to display in the popup
 * `html` (`string`) - HTML content to display in the popup. If supplied, `text` is ignored.
-* `element` (`HTMLElement`) - HTML element to attach to the popup. With `@deck.gl/react`, `getTooltip` can also return React content, either as the result or in `element`. The content keeps its state while the same object is picked, and starts fresh for another.
+* `element` (`HTMLElement`) - HTML element to attach to the popup. With `@deck.gl/react`, `getTooltip` can also return React content, either as the result or in `element`. The content updates in place, so to reset its state for each object, give it a `key` such as the object's id.
 * `className` (`string`) - additional class name to add to the popup
 * `style` - CSS style overrides
 
