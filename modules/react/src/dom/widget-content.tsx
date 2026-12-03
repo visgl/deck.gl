@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {useEffect, useRef, type ReactNode} from 'react';
+import {isValidElement, useCallback, useEffect, useRef, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
 import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
@@ -199,15 +199,16 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
   [K in SlotT]?: PropsT[K] | ReactNode;
 };
 
-/** Whether a slot value is React content, not content the widget renders itself. */
-function isReactContent(value: unknown): boolean {
+/**
+ * Whether a value is React content: an element, a number or an array. Strings, elements, mount
+ * functions and plain objects such as `{text, html}` are content the widget renders itself.
+ */
+function isReactContent(value: unknown): value is ReactNode {
   return (
-    value !== null &&
-    value !== undefined &&
-    typeof value !== 'boolean' &&
-    typeof value !== 'string' &&
-    typeof value !== 'function' &&
-    !(typeof HTMLElement !== 'undefined' && value instanceof HTMLElement)
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    Array.isArray(value) ||
+    isValidElement(value)
   );
 }
 
@@ -220,6 +221,27 @@ type Slot = {
   /** The roots the content is mounted in, one per container. */
   mounted: Set<MountedReactContent>;
 };
+
+/** Creates a slot whose mount function renders its latest committed content. */
+function createSlot(
+  node: ReactNode,
+  getBridge: () => ContextBridge,
+  onError: (error: unknown) => void
+): Slot {
+  const slot: Slot = {
+    node,
+    mounted: new Set(),
+    mount: container => {
+      const content = mountReactContent(container, slot.node, getBridge(), onError);
+      slot.mounted.add(content);
+      return () => {
+        slot.mounted.delete(content);
+        content.unmount();
+      };
+    }
+  };
+  return slot;
+}
 
 /**
  * Replaces React content in a widget component's slot props with mount functions. Each slot's
@@ -249,19 +271,7 @@ export function useWidgetContentProps<PropsT extends object>(
     }
     let slot = slots.current.get(key);
     if (!slot) {
-      const newSlot: Slot = {
-        node,
-        mounted: new Set(),
-        mount: container => {
-          const content = mountReactContent(container, newSlot.node, bridge.current, onError);
-          newSlot.mounted.add(content);
-          return () => {
-            newSlot.mounted.delete(content);
-            content.unmount();
-          };
-        }
-      };
-      slot = newSlot;
+      slot = createSlot(node, () => bridge.current, onError);
       slots.current.set(key, slot);
     }
     rendered.set(key, node);
@@ -293,4 +303,64 @@ export function useWidgetContentProps<PropsT extends object>(
   );
 
   return result as PropsT;
+}
+
+/**
+ * Wraps a `getTooltip` callback whose result may hold React content, as the result itself or as
+ * its `content` field, and returns one that gives the widget a mount function instead. The same
+ * picked object keeps its mount function, so its content updates in place across hovers; another
+ * object gets a fresh tree.
+ *
+ * @param getTooltip The component's `getTooltip` prop.
+ * @returns A stable `getTooltip` for the widget class.
+ */
+export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]>(
+  getTooltip: ((...args: ArgsT) => unknown) | undefined
+): ((...args: ArgsT) => unknown) | undefined {
+  const Bridge = useOptionalContextBridge();
+  const onError = useRethrowContentError();
+  const bridge = useRef(Bridge);
+  const latest = useRef(getTooltip);
+  const current = useRef<{object: unknown; slot: Slot} | null>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    bridge.current = Bridge;
+    latest.current = getTooltip;
+  });
+
+  useEffect(
+    () => () => {
+      for (const content of current.current?.slot.mounted ?? []) {
+        content.unmount();
+      }
+    },
+    []
+  );
+
+  const wrapped = useCallback((...args: ArgsT) => {
+    const result = latest.current?.(...args);
+    const fields = result && typeof result === 'object' && !isValidElement(result) ? result : null;
+    const node = isReactContent(result)
+      ? result
+      : fields && isReactContent((fields as {content?: unknown}).content)
+        ? (fields as {content: ReactNode}).content
+        : undefined;
+    if (node === undefined) {
+      return result;
+    }
+    const {object} = args[0];
+    let entry = current.current;
+    if (!entry || entry.object !== object) {
+      entry = {object, slot: createSlot(node, () => bridge.current, onError)};
+      current.current = entry;
+    }
+    const {slot} = entry;
+    slot.node = node;
+    for (const content of slot.mounted) {
+      content.update(node);
+    }
+    return {...(isReactContent(result) ? null : fields), content: slot.mount};
+  }, []);
+
+  return getTooltip ? wrapped : undefined;
 }

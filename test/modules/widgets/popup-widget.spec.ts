@@ -77,3 +77,34 @@ test('PopupWidget#marker opens popup', async () => {
   expect(onOpenChange).toHaveBeenCalledWith(false);
   expect(testInstance.findElements('.deck-widget-popup-content')).toHaveLength(0);
 });
+
+test('PopupWidget#content mount function', async () => {
+  const log: string[] = [];
+  const mount = (label: string) => (container: HTMLElement) => {
+    container.append(label);
+    log.push(`mount:${label}`);
+    return () => log.push(`cleanup:${label}`);
+  };
+  const first = mount('first');
+  const widget = new PopupWidget({position: [0, 0], content: first});
+  testInstance = new WidgetTester({
+    initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+    widgets: [widget]
+  });
+  await testInstance.idle();
+  const text = () => testInstance!.findElements('.deck-widget-popup-content')[0]?.textContent;
+  expect(text()).toBe('first');
+
+  widget.updateHTML();
+  await testInstance.idle();
+  expect(log, 'the same function stays mounted').toEqual(['mount:first']);
+
+  testInstance.setProps({widgets: [new PopupWidget({position: [0, 0], content: mount('second')})]});
+  await testInstance.idle();
+  expect(text()).toBe('second');
+  expect(log).toEqual(['mount:first', 'cleanup:first', 'mount:second']);
+
+  testInstance.click('.deck-widget-popup-close-button');
+  await testInstance.idle();
+  expect(log.at(-1), 'closing cleans up').toBe('cleanup:second');
+});

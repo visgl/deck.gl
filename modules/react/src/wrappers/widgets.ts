@@ -50,11 +50,12 @@ import type {
   ToggleWidgetProps,
   ZoomWidgetProps
 } from '@deck.gl/widgets';
-import type {ReactElement} from 'react';
+import type {ReactElement, ReactNode} from 'react';
 
 import {renderWidget} from './factories';
 // From `/reconciler`, the one CommonJS entry that owns the widget content state
 import {
+  _useReactTooltip as useReactTooltip,
   _useWidgetContentProps as useWidgetContentProps,
   type _WidgetComponentProps as WidgetComponentProps
 } from '../reconciler/index';
@@ -104,9 +105,28 @@ export function IconWidget(props: IconWidgetProps): ReactElement {
   return renderWidget(new DeckIconWidget(props));
 }
 
-/** Renders `InfoWidget` from `@deck.gl/widgets`; takes the widget's props. */
-export function InfoWidget(props: InfoWidgetProps): ReactElement {
-  return renderWidget(new DeckInfoWidget(props));
+/** What `InfoWidget`'s `getTooltip` returns: the widget's result, or React content in it. */
+type InfoTooltipResult =
+  | ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>
+  | ReactNode
+  | (Exclude<ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>, string | null | undefined> & {
+      content?: ReactNode;
+    });
+
+/** Props of the `InfoWidget` component. */
+export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
+  getTooltip?: (
+    ...args: Parameters<NonNullable<InfoWidgetProps['getTooltip']>>
+  ) => InfoTooltipResult;
+};
+
+/**
+ * Renders `InfoWidget` from `@deck.gl/widgets`; takes the widget's props. `getTooltip` may also
+ * return React content, as the result or as its `content`.
+ */
+export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
+  const getTooltip = useReactTooltip(props.getTooltip);
+  return renderWidget(new DeckInfoWidget({...props, getTooltip} as InfoWidgetProps));
 }
 
 /** Renders `LoadingWidget` from `@deck.gl/widgets`; takes the widget's props. */
@@ -114,9 +134,19 @@ export function LoadingWidget(props: LoadingWidgetProps): ReactElement {
   return renderWidget(new DeckLoadingWidget(props));
 }
 
-/** Renders `PopupWidget` from `@deck.gl/widgets`; takes the widget's props. */
-export function PopupWidget(props: PopupWidgetProps): ReactElement {
-  return renderWidget(new DeckPopupWidget(props));
+/** Slot props of `PopupWidget`. */
+const POPUP_SLOTS = ['content', 'marker'] as const;
+
+/**
+ * Renders `PopupWidget` from `@deck.gl/widgets`; takes the widget's props. `content` and `marker`
+ * also take React content.
+ */
+export function PopupWidget(
+  props: WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>
+): ReactElement {
+  return renderWidget(
+    new DeckPopupWidget(useWidgetContentProps(props as PopupWidgetProps, POPUP_SLOTS))
+  );
 }
 
 /** Renders `ResetViewWidget` from `@deck.gl/widgets`; takes the widget's props. */

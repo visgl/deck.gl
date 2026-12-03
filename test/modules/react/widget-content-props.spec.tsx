@@ -12,12 +12,15 @@ import React, {
   use,
   useContext,
   useEffect,
+  createRef,
   useState,
   type ReactNode
 } from 'react';
 import {createRoot, type Root} from 'react-dom/client';
+import type {Deck} from '@deck.gl/core';
 import {DeckGL} from '@deck.gl/react';
-import {CompassWidget} from '@deck.gl/react/widgets';
+import {CompassWidget, InfoWidget, PopupWidget} from '@deck.gl/react/widgets';
+import {InfoWidget as CoreInfoWidget} from '@deck.gl/widgets';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -188,6 +191,89 @@ test('CompassWidget#tooltip shows committed content while a transition is pendin
 
     await act(async () => resolve());
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+/** A counter whose state shows whether its tree was kept. */
+function Counter({label}: {label: string}) {
+  const [count, setCount] = useState(0);
+  return (
+    <button id="counter" style={{pointerEvents: 'auto'}} onClick={() => setCount(count + 1)}>
+      {label}:{count}
+    </button>
+  );
+}
+
+const counterText = () => document.querySelector('#counter')?.textContent;
+const clickCounter = () => act(() => document.querySelector<HTMLElement>('#counter')!.click());
+
+test('PopupWidget#content keeps React state across prop updates, resets it on reopen', async () => {
+  function App({label, show = true}: {label: string; show?: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {show && (
+          <PopupWidget
+            position={[VIEW_STATE.longitude, VIEW_STATE.latitude]}
+            content={<Counter label={label} />}
+            marker={{text: 'open'}}
+          />
+        )}
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App label="a" />);
+  try {
+    await vi.waitUntil(() => counterText() === 'a:0', {timeout: 5000});
+    clickCounter();
+    await vi.waitUntil(() => counterText() === 'a:1', {timeout: 3000});
+
+    act(() => app.root.render(<App label="b" />));
+    await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
+
+    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-close-button')!.click());
+    await vi.waitUntil(() => !document.querySelector('#counter'), {timeout: 3000});
+    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-marker > div')!.click());
+    await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
+
+    act(() => app.root.render(<App label="b" show={false} />));
+    await vi.waitUntil(() => !document.querySelector('#counter'), {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip keeps React state for the same object, resets it for another', async () => {
+  // The new module's `DeckGL` ref is the `Deck`
+  const ref = createRef<Deck>();
+  const app = renderInto(
+    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+      <InfoWidget
+        mode="hover"
+        getTooltip={({object}) => object && <Counter label={(object as {id: string}).id} />}
+      />
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
+    const a = {id: 'a'};
+    const hover = (object: unknown) => act(() => widget.onHover({coordinate, object} as any));
+
+    hover(a);
+    await vi.waitUntil(() => counterText() === 'a:0', {timeout: 3000});
+    clickCounter();
+    hover(a);
+    await vi.waitUntil(() => counterText() === 'a:1', {timeout: 3000});
+
+    hover({id: 'b'});
+    await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();

@@ -190,6 +190,7 @@ Function to generate the popup contents from the selected element. The returned 
 * `text` (`string`) - Text content to display in the popup
 * `html` (`string`) - HTML content to display in the popup. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the popup
+* `content` - Experimental. Replaces `text`, `html` and `element`. See [Mounting content](./tooltips.md#mounting-content). With `@deck.gl/react`, it also takes React content, as does the returned value itself. The same picked object keeps the content's state; another object resets it.
 * `className` (`string`) - additional class name to add to the popup
 * `style` - CSS style overrides
 

@@ -138,6 +138,7 @@ test('InfoWidget#getTooltip', () => {
     text: 'plain text',
     html: '',
     element: null,
+    content: null,
     className: '',
     style: {}
   });
@@ -156,10 +157,46 @@ test('InfoWidget#getTooltip', () => {
     text: 'custom text',
     html: '<b>html</b>',
     element,
+    content: null,
     className: 'custom-tooltip',
     style: {color: 'red'}
   });
 
   getTooltip.mockReturnValueOnce({text: 'missing position'});
   expect((widget as any)._getTooltip({object: {id: 2}})).toBe(null);
+});
+
+test('InfoWidget#getTooltip content mount function', async () => {
+  const log: string[] = [];
+  const mounts = new Map<unknown, (container: HTMLElement) => () => void>();
+  const getTooltip = ({object}) => {
+    if (!mounts.has(object)) {
+      mounts.set(object, container => {
+        container.append(`id:${object.id}`);
+        log.push(`mount:${object.id}`);
+        return () => log.push(`cleanup:${object.id}`);
+      });
+    }
+    return {content: mounts.get(object)};
+  };
+  const widget = new InfoWidget({mode: 'hover', getTooltip});
+  testInstance = new WidgetTester({
+    initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+    widgets: [widget]
+  });
+  await testInstance.idle();
+  const a = {id: 1};
+  const b = {id: 2};
+
+  widget.onHover({coordinate: [0, 0], object: a} as any);
+  widget.onHover({coordinate: [1, 1], object: a} as any);
+  await testInstance.idle();
+  const popup = () => testInstance!.findElements('.deck-widget-popup-content')[0];
+  expect(popup()?.textContent).toBe('id:1');
+  expect(log).toEqual(['mount:1']);
+
+  widget.onHover({coordinate: [0, 0], object: b} as any);
+  await testInstance.idle();
+  expect(popup()?.textContent).toBe('id:2');
+  expect(log).toEqual(['mount:1', 'cleanup:1', 'mount:2']);
 });

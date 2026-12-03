@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Widget} from '@deck.gl/core';
-import type {Deck, PickingInfo, Viewport, WidgetProps} from '@deck.gl/core';
+import type {Deck, PickingInfo, Viewport, WidgetProps, _WidgetContent} from '@deck.gl/core';
 import {render, JSX} from 'preact';
 import {Popover, type PopoverProps} from './lib/components/popover';
 import {UserContent} from './lib/components/user-content';
@@ -19,6 +19,8 @@ export type TooltipContent = {
   html?: string;
   /** HTML element to attach inside the popup. */
   element?: HTMLElement | null;
+  /** Experimental. Content to display in the popup. Replaces `text`, `html` and `element`. */
+  content?: _WidgetContent | null;
   /** Custom class name to add to the popup */
   className?: string;
   /** CSS style overrides of the popup */
@@ -123,6 +125,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
       text: '',
       html: '',
       element: null,
+      content: null,
       className: '',
       style: {},
       ...normalizedTooltip
@@ -158,6 +161,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
           html={this.tooltip.html}
           text={this.tooltip.text}
           element={this.tooltip.element}
+          content={this.tooltip.content}
         />
       </Popover>
     );
