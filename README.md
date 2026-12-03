@@ -90,11 +90,14 @@ pip install pydeck
 
 ## Agent Skills
 
-An agent-agnostic plugin marketplace at [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)
-registers [`plugins/deckgl`](plugins/deckgl). The [`deckgl`](plugins/deckgl/skills/deckgl) [agent skill](https://agentskills.io/)
+The [`deckgl`](plugins/deckgl/skills/deckgl) [agent skill](https://agentskills.io/)
 routes questions to the canonical pages under [`docs/`](docs/) (full catalog from
 [`docs/table-of-contents.json`](docs/table-of-contents.json); regenerate with
-`node plugins/deckgl/scripts/generate-doc-index.mjs`). Codex and Claude Code manifests are included.
+`node plugins/deckgl/scripts/generate-doc-index.mjs`). Separate install routes:
+
+* Claude Code — [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json): `/plugin marketplace add visgl/deck.gl`, then `/plugin install deckgl@deckgl`
+* Codex — [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json): `codex plugin marketplace add visgl/deck.gl`
+* Direct — nested `.claude-plugin` / `.codex-plugin` manifests under [`plugins/deckgl`](plugins/deckgl) (e.g. `claude --plugin-dir plugins/deckgl`)
 
 ## Contributing
 
