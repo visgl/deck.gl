@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Widget, WidgetProps} from './widget';
+import type {_WidgetContent} from './widget';
 import type {WidgetPlacement} from './widget-manager';
 import type {PickingInfo} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
@@ -26,6 +27,8 @@ export type TooltipContent =
   | {
       text?: string;
       html?: string;
+      /** Experimental. Content to render, including a mount function. Overrides `text` and `html`. */
+      content?: _WidgetContent;
       className?: string;
       style?: Partial<CSSStyleDeclaration>;
     };
@@ -44,6 +47,9 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   isVisible: boolean = false;
   lastViewport?: Viewport;
 
+  /** The mount function whose content is in the tooltip, and its cleanup. */
+  private mounted: {content: _WidgetContent; cleanup: void | (() => void)} | null = null;
+
   constructor(props: TooltipWidgetProps = {}) {
     super(props);
     this.setProps(props);
@@ -58,6 +64,11 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   }
 
   onRenderHTML(rootElement: HTMLElement): void {}
+
+  /** Cleans up mounted content when the tooltip is removed. */
+  onRemove(): void {
+    this.unmountContent();
+  }
 
   onViewportChange(viewport: Viewport) {
     if (
@@ -93,12 +104,20 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     }
 
     if (typeof displayInfo === 'string') {
+      this.unmountContent();
       el.innerText = displayInfo;
     } else if (!displayInfo) {
+      this.unmountContent();
       this.isVisible = false;
       el.style.display = 'none';
       return;
+    } else if (displayInfo.content) {
+      this.renderContent(el, displayInfo.content);
+      if (displayInfo.className) {
+        el.className = displayInfo.className;
+      }
     } else {
+      this.unmountContent();
       if (displayInfo.text) {
         el.innerText = displayInfo.text;
       }
@@ -115,6 +134,34 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
 
     if (displayInfo && typeof displayInfo === 'object' && 'style' in displayInfo) {
       Object.assign(el.style, displayInfo.style);
+    }
+  }
+
+  /**
+   * Renders `content` into `el`. A mount function is called again only when it changes, so the
+   * same function across hovers keeps its content.
+   */
+  private renderContent(el: HTMLElement, content: _WidgetContent): void {
+    if (this.mounted?.content === content) {
+      return;
+    }
+    this.unmountContent();
+    if (typeof content === 'string') {
+      el.innerText = content;
+    } else if (typeof content === 'function') {
+      el.replaceChildren();
+      this.mounted = {content, cleanup: content(el)};
+    } else {
+      el.replaceChildren(content);
+    }
+  }
+
+  /** Runs the cleanup of a mounted function, if any. */
+  private unmountContent(): void {
+    const mounted = this.mounted;
+    this.mounted = null;
+    if (typeof mounted?.cleanup === 'function') {
+      mounted.cleanup();
     }
   }
 }

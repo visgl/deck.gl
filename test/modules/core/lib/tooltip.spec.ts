@@ -174,3 +174,51 @@ test('TooltipWidget#id', () => {
   expect(new TooltipWidget().id).toBe('default-tooltip');
   expect(new TooltipWidget({id: 'custom-tooltip'}).id).toBe('custom-tooltip');
 });
+
+test('TooltipWidget#setTooltip with content', () => {
+  const {widgetManager, tooltip} = setupTest();
+  const el = tooltip.rootElement!;
+
+  tooltip.setTooltip({content: 'Plain', className: 'card'}, 0, 0);
+  expect(el.innerText).toBe('Plain');
+  expect(el.className).toBe('card');
+
+  const element = document.createElement('b');
+  element.textContent = 'Element';
+  tooltip.setTooltip({content: element}, 0, 0);
+  expect(el.firstChild).toBe(element);
+
+  widgetManager.finalize();
+});
+
+test('TooltipWidget#setTooltip mounts and cleans up content functions', () => {
+  const {widgetManager, tooltip} = setupTest();
+  const el = tooltip.rootElement!;
+  const log: string[] = [];
+  const mount = (label: string) => (container: HTMLElement) => {
+    container.append(label);
+    log.push(`mount:${label}`);
+    return () => log.push(`cleanup:${label}`);
+  };
+  const first = mount('first');
+
+  tooltip.setTooltip({content: first}, 0, 0);
+  tooltip.setTooltip({content: first}, 5, 5);
+  expect(el.textContent).toBe('first');
+  expect(log, 'the same function is mounted once').toEqual(['mount:first']);
+
+  tooltip.setTooltip({content: mount('second')}, 0, 0);
+  expect(el.textContent).toBe('second');
+  expect(log).toEqual(['mount:first', 'cleanup:first', 'mount:second']);
+
+  tooltip.setTooltip({text: 'Text'}, 0, 0);
+  expect(log.at(-1), 'text replaces mounted content').toBe('cleanup:second');
+
+  tooltip.setTooltip({content: first}, 0, 0);
+  tooltip.setTooltip(null);
+  expect(log.at(-1), 'hiding cleans up').toBe('cleanup:first');
+
+  tooltip.setTooltip({content: first}, 0, 0);
+  widgetManager.finalize();
+  expect(log.at(-1), 'removal cleans up').toBe('cleanup:first');
+});
