@@ -79,7 +79,7 @@ describe('built-in wrapper types', () => {
     const info = (
       <InfoWidget
         mode="hover"
-        getTooltip={({object}) => object && {content: <b>Card</b>, className: 'card'}}
+        getTooltip={({object}) => object && {element: <b>Card</b>, className: 'card'}}
       />
     );
     const infoNode = <InfoWidget mode="hover" getTooltip={() => <b>Card</b>} />;

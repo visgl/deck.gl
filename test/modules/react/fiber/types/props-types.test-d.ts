@@ -105,7 +105,7 @@ describe('Props Type Tests', () => {
   it('accepts React content from getTooltip on the plain root', () => {
     const node = createElement(DeckGL, {getTooltip: () => createElement('b', null, 'Card')});
     const object = createElement(DeckGL, {
-      getTooltip: () => ({content: createElement('b', null, 'Card'), className: 'card'})
+      getTooltip: () => ({element: createElement('b', null, 'Card'), className: 'card'})
     });
     const text = createElement(DeckGL, {getTooltip: () => 'Card'});
     expect([node, object, text]).toBeDefined();

@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import type {Deck, DeckProps, View, _WidgetContent} from '@deck.gl/core';
+import type {Deck, DeckProps, View} from '@deck.gl/core';
 import type {ReactNode, Ref} from 'react';
 
 /** The `views` value a `Deck` accepts: one view, an array, or `null`. */
@@ -50,7 +50,7 @@ export type MapProp<MapT> = {
 export type DeckGLProps<ViewsT extends ViewOrViews = null> = DeckGLRootProps<
   Deck,
   Omit<DeckProps<ViewsT>, 'getTooltip'> & {
-    /** As `Deck`'s, and may also return React content, as the result or as its `content`. */
+    /** As `Deck`'s, and may also return React content, as the result or as its `element`. */
     getTooltip?: ((...args: Parameters<DeckGetTooltip>) => ReactTooltipResult) | null;
   }
 >;
@@ -63,4 +63,4 @@ type DeckTooltipObject = Exclude<ReturnType<DeckGetTooltip>, string | null | und
 type ReactTooltipResult =
   | ReturnType<DeckGetTooltip>
   | ReactNode
-  | (Omit<DeckTooltipObject, 'content'> & {content?: _WidgetContent | ReactNode});
+  | (Omit<DeckTooltipObject, 'element'> & {element?: DeckTooltipObject['element'] | ReactNode});

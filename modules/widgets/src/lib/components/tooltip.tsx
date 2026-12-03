@@ -5,14 +5,10 @@
 import type {ComponentChildren} from 'preact';
 import {useRef, useState, useEffect, useCallback} from 'preact/hooks';
 import {autoUpdate, computePosition, flip, shift, offset, type Placement} from '@floating-ui/dom';
-import type {_WidgetContent as WidgetContent} from '@deck.gl/core';
 
 export type TooltipProps = {
-  /**
-   * Tooltip content: a string, Preact children, an element (cloned), or a function that renders
-   * into a container and returns an optional cleanup.
-   */
-  content: Exclude<WidgetContent, string> | string | ComponentChildren;
+  /** Tooltip content — string or Preact children. */
+  content: string | ComponentChildren;
   /** Position relative to the trigger.
    * @default 'right'
    */
@@ -71,40 +67,17 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const htmlRef = useCallback(
     (el: HTMLDivElement | null) => {
+      // The element itself, not a copy, so its event listeners and any framework root keep working
       if (el && content instanceof HTMLElement) {
-        el.replaceChildren(content.cloneNode(true));
+        el.replaceChildren(content);
       }
     },
     [content]
   );
-
-  // A mount function renders into its container while the tooltip shows
-  const cleanupRef = useRef<(() => void) | void>();
-  const mountRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      cleanupRef.current?.();
-      cleanupRef.current = undefined;
-      if (el && typeof content === 'function') {
-        cleanupRef.current = (content as (container: HTMLElement) => void | (() => void))(el);
-      }
-    },
-    [content]
-  );
-
-  // Each new content gets a fresh container, so nothing the previous content left behind, such
-  // as a cloned element or what a mount function without a cleanup added, stays visible
-  const contentGeneration = useRef({content, key: 0});
-  if (contentGeneration.current.content !== content) {
-    contentGeneration.current = {content, key: contentGeneration.current.key + 1};
-  }
-  const contentKey = contentGeneration.current.key;
 
   const renderContent = () => {
     if (content instanceof HTMLElement) {
-      return <div key={contentKey} ref={htmlRef} />;
-    }
-    if (typeof content === 'function') {
-      return <div key={contentKey} ref={mountRef} />;
+      return <div ref={htmlRef} />;
     }
     return content;
   };

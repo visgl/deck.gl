@@ -136,7 +136,7 @@ Content to display in the popup. The object may contain the following fields:
 * `html` (`string`) - HTML content to display in the popup. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the popup
 
-Experimental: also takes a string, an `HTMLElement` or a mount function. See [Mounting content](./tooltips.md#mounting-content). Closing the popup unmounts the content. With `@deck.gl/react`, it also takes React content.
+With `@deck.gl/react`, it also takes React content, which keeps its state across updates and while the popup is closed.
 
 #### marker (object, optional) {#marker}
 
@@ -147,7 +147,7 @@ The object may contain the following fields:
 * `html` (`string`) - HTML content to display as the marker. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the marker
 
-Experimental: takes the same content as `content`.
+With `@deck.gl/react`, it also takes React content.
 
 #### defaultIsOpen (boolean, optional) {#defaultisopen}
 

@@ -4,7 +4,7 @@
 
 import {isValidElement, useEffect, useMemo, useRef, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
-import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
+import type {Widget} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {
   mountReactContent,
@@ -203,105 +203,91 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
 const REACT_PORTAL = Symbol.for('react.portal');
 
 /**
- * Whether a value is React content: an element, a portal, a number or an array. Strings, elements,
- * mount functions and plain objects such as `{text, html}` are content the widget renders itself.
+ * Whether a value is React content: an element, a portal, a number or an iterable such as an
+ * array. Strings, DOM elements and plain objects such as `{text, html}` are content the widget
+ * renders itself.
  */
 function isReactContent(value: unknown): value is ReactNode {
   return (
     typeof value === 'number' ||
     typeof value === 'bigint' ||
-    Array.isArray(value) ||
     isValidElement(value) ||
-    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL
+    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function' &&
+      // Some DOM elements, such as forms and selects, are iterable too
+      !(typeof Node !== 'undefined' && value instanceof Node))
   );
 }
 
-/** One slot's latest React content, its stable mount function and the roots it is mounted in. */
+/** One slot: the element its React content renders into, and the root in it. */
 type Slot = {
-  /** The committed content. */
-  node: ReactNode;
-  /** The mount function the widget receives in place of the content. */
-  mount: (container: HTMLElement) => () => void;
-  /** The roots the content is mounted in, one per container. */
-  mounted: Set<MountedReactContent>;
+  /** The element the widget shows. */
+  element: HTMLElement;
+  /** The React root in `element`, once the content has committed. */
+  root: MountedReactContent | null;
 };
 
-/** Creates a slot whose mount function renders its latest committed content. */
-function createSlot(
-  node: ReactNode,
-  getBridge: () => ContextBridge,
-  onError: (error: unknown) => void
-): Slot {
-  const slot: Slot = {
-    node,
-    mounted: new Set(),
-    mount: container => {
-      const content = mountReactContent(container, slot.node, getBridge(), onError);
-      slot.mounted.add(content);
-      return () => {
-        slot.mounted.delete(content);
-        content.unmount();
-      };
-    }
-  };
-  return slot;
-}
-
 /**
- * Replaces React content in a widget component's slot props with mount functions. Each slot's
- * mount function stays the same across renders, and mounted content updates in place. Content
- * and context are published on commit, so a render that doesn't commit never reaches a widget.
+ * Replaces React content in a widget component's slot props with an element that the content
+ * renders into. Each slot keeps its element and root across renders, so content updates in place.
+ * Content is rendered on commit, so a render that doesn't commit never reaches a widget. A slot
+ * whose content stops being React content, or whose component unmounts, unmounts its root.
  *
  * @param props The component's props.
- * @param slotProps The props that take `_WidgetContent`.
+ * @param slotProps The props that take content.
+ * @param toProp Turns a slot's element into the prop value, such as `{element}`. The element
+ *   itself by default.
  * @returns Props for the widget class.
  */
 export function useWidgetContentProps<PropsT extends object>(
   props: PropsT,
-  slotProps: readonly string[]
+  slotProps: readonly string[],
+  toProp: (element: HTMLElement) => unknown = element => element
 ): PropsT {
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
-  const bridge = useRef(Bridge);
   const slots = useRef(new Map<string, Slot>());
-  /** This render's content per slot, published on commit. */
+  /** This render's content per slot, rendered on commit. */
   const rendered = new Map<string, ReactNode>();
 
   const result = {...props} as Record<string, unknown>;
   for (const key of slotProps) {
-    const node = result[key] as ReactNode;
+    const node = result[key];
     if (!isReactContent(node)) {
       continue;
     }
     let slot = slots.current.get(key);
     if (!slot) {
-      slot = createSlot(node, () => bridge.current, onError);
+      slot = {element: document.createElement('div'), root: null};
       slots.current.set(key, slot);
     }
     rendered.set(key, node);
-    result[key] = slot.mount satisfies WidgetContent;
+    result[key] = toProp(slot.element);
   }
 
   useIsomorphicLayoutEffect(() => {
-    bridge.current = Bridge;
-    for (const [key, node] of rendered) {
-      const slot = slots.current.get(key)!;
-      slot.node = node;
-      for (const content of slot.mounted) {
-        content.update(node);
+    for (const [key, slot] of slots.current) {
+      const node = rendered.get(key);
+      if (node === undefined) {
+        // The slot no longer holds React content
+        slot.root?.unmount();
+        slots.current.delete(key);
+      } else if (slot.root) {
+        slot.root.update(node);
+      } else {
+        slot.root = mountReactContent(slot.element, node, Bridge, onError);
       }
     }
   });
 
-  // Unmounts content that is still shown when the component unmounts, such as an open tooltip
   useEffect(
     () => () => {
       for (const slot of slots.current.values()) {
-        for (const content of slot.mounted) {
-          content.unmount();
-        }
-        slot.mounted.clear();
+        slot.root?.unmount();
       }
+      slots.current.clear();
     },
     []
   );
@@ -310,14 +296,15 @@ export function useWidgetContentProps<PropsT extends object>(
 }
 
 /**
- * Wraps a `getTooltip` callback whose result may hold React content, as the result itself or as
- * its `content` field, and returns one that gives the widget a mount function instead. The same
- * picked object keeps its mount function, so its content updates in place across hovers; another
- * object gets a fresh tree. A new wrapper per `getTooltip` makes the widget refresh a shown
- * tooltip on commit, and shown content re-renders after every commit, for context changes.
+ * Wraps a `getTooltip` callback whose result may be React content, or hold it as its `element`,
+ * and returns one that renders the content into an element and passes that instead. The same
+ * picked object keeps its element and React tree, so its content updates in place across hovers;
+ * another object gets a fresh tree, and a result without React content unmounts it. A new wrapper
+ * per `getTooltip` lets the widget refresh a shown tooltip on commit, and shown content re-renders
+ * after every commit, for context changes.
  *
  * @param getTooltip The component's `getTooltip` prop.
- * @returns A `getTooltip` for the widget class.
+ * @returns A `getTooltip` for the widget or `Deck`.
  */
 export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]>(
   getTooltip: ((...args: ArgsT) => unknown) | undefined
@@ -325,57 +312,74 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
-  /** The shown object and its slot. */
-  const current = useRef<{object: unknown; slot: Slot} | null>(null);
+  /** The shown object, the element its content renders into, and the root there. */
+  const current = useRef<{
+    object: unknown;
+    element: HTMLElement;
+    node: ReactNode;
+    root: MountedReactContent;
+  } | null>(null);
 
   useIsomorphicLayoutEffect(() => {
     bridge.current = Bridge;
-    const slot = current.current?.slot;
-    for (const content of slot?.mounted ?? []) {
-      content.update(slot!.node);
-    }
+    const entry = current.current;
+    entry?.root.update(entry.node);
   });
 
   useEffect(
     () => () => {
-      for (const content of current.current?.slot.mounted ?? []) {
-        content.unmount();
-      }
+      current.current?.root.unmount();
+      current.current = null;
     },
     []
   );
 
-  return useMemo(
-    () =>
-      getTooltip &&
-      ((...args: ArgsT) => {
-        const result = getTooltip(...args);
-        const node = getReactContent(result);
-        if (node === undefined) {
-          return result;
-        }
-        const {object} = args[0];
-        let entry = current.current;
-        if (!entry || entry.object !== object) {
-          entry = {object, slot: createSlot(node, () => bridge.current, onError)};
-          current.current = entry;
-        }
-        const {slot} = entry;
-        slot.node = node;
-        for (const content of slot.mounted) {
-          content.update(node);
-        }
-        return {...(isReactContent(result) ? null : (result as object)), content: slot.mount};
-      }),
-    [getTooltip, onError]
-  );
+  return useMemo(() => {
+    if (!getTooltip) {
+      return undefined;
+    }
+    const unmount = () => {
+      current.current?.root.unmount();
+      current.current = null;
+    };
+    return (...args: ArgsT) => {
+      const result = getTooltip(...args);
+      // `object && <Card />` gives `false` without a pick, which hides the tooltip as `null` does
+      if (typeof result === 'boolean') {
+        unmount();
+        return null;
+      }
+      const node = getReactContent(result);
+      if (node === undefined) {
+        unmount();
+        return result;
+      }
+      const {object} = args[0];
+      let entry = current.current;
+      if (entry && entry.object === object) {
+        entry.node = node;
+        entry.root.update(node);
+      } else {
+        unmount();
+        const element = document.createElement('div');
+        entry = {
+          object,
+          element,
+          node,
+          root: mountReactContent(element, node, bridge.current, onError)
+        };
+        current.current = entry;
+      }
+      return {...(isReactContent(result) ? null : (result as object)), element: entry.element};
+    };
+  }, [getTooltip, onError]);
 }
 
-/** The React content of a `getTooltip` result: the result itself, or its `content` field. */
+/** The React content of a `getTooltip` result: the result itself, or its `element` field. */
 function getReactContent(result: unknown): ReactNode | undefined {
   if (isReactContent(result)) {
     return result;
   }
-  const content = (result as {content?: unknown} | null | undefined)?.content;
-  return result && typeof result === 'object' && isReactContent(content) ? content : undefined;
+  const element = (result as {element?: unknown} | null | undefined)?.element;
+  return result && typeof result === 'object' && isReactContent(element) ? element : undefined;
 }

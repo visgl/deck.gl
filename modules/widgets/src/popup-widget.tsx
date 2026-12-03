@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Widget} from '@deck.gl/core';
-import type {Deck, Viewport, WidgetProps, _WidgetContent} from '@deck.gl/core';
+import type {Deck, Viewport, WidgetProps} from '@deck.gl/core';
 import {render, JSX} from 'preact';
 import {Popover, type PopoverProps} from './lib/components/popover';
 import {UserContent} from './lib/components/user-content';
@@ -19,9 +19,9 @@ export type PopupWidgetProps = WidgetProps & {
   /** View to attach to and interact with. Required when using multiple views */
   viewId?: string | null;
   /** Content to display at the anchor. Opens the popup if clicked. */
-  marker?: PopupContent | _WidgetContent | null;
+  marker?: PopupContent | null;
   /** Content to display in the popup */
-  content: PopupContent | _WidgetContent;
+  content: string | PopupContent;
   /** Whether the pop up is open by default
    * @default true
    */
@@ -130,7 +130,7 @@ export class PopupWidget extends Widget<PopupWidgetProps> {
       <div>
         {marker && (
           <div className="deck-widget-popup-marker" style={{left: x, top: y}}>
-            <UserContent {...toUserContent(marker)} onClick={() => this._setIsOpen(true)} />
+            <UserContent {...marker} onClick={() => this._setIsOpen(true)} />
           </div>
         )}
         {this.isOpen && (
@@ -157,7 +157,7 @@ export class PopupWidget extends Widget<PopupWidgetProps> {
                   />
                 </div>
               )}
-              <UserContent {...toUserContent(content)} />
+              <UserContent {...(typeof content === 'string' ? {text: content} : content)} />
             </div>
           </Popover>
         )}
@@ -165,15 +165,4 @@ export class PopupWidget extends Widget<PopupWidgetProps> {
     );
     render(ui, rootElement);
   }
-}
-
-/** Props for `UserContent` from either form of popup content. */
-function toUserContent(
-  content: PopupContent | _WidgetContent
-): PopupContent | {content: _WidgetContent} {
-  return typeof content === 'string' ||
-    typeof content === 'function' ||
-    content instanceof HTMLElement
-    ? {content}
-    : content;
 }

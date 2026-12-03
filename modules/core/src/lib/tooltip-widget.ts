@@ -3,7 +3,6 @@
 // Copyright (c) vis.gl contributors
 
 import {Widget, WidgetProps} from './widget';
-import type {_WidgetContent} from './widget';
 import type {WidgetPlacement} from './widget-manager';
 import type {PickingInfo} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
@@ -27,8 +26,8 @@ export type TooltipContent =
   | {
       text?: string;
       html?: string;
-      /** Experimental. Replaces `text` and `html`. */
-      content?: _WidgetContent;
+      /** An element to show. Replaces `text` and `html`. */
+      element?: HTMLElement | null;
       className?: string;
       style?: Partial<CSSStyleDeclaration>;
     };
@@ -47,9 +46,6 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   isVisible: boolean = false;
   lastViewport?: Viewport;
 
-  /** The element or mount function in the tooltip, and its cleanup. */
-  private mounted: {content: _WidgetContent; cleanup: void | (() => void)} | null = null;
-
   constructor(props: TooltipWidgetProps = {}) {
     super(props);
     this.setProps(props);
@@ -64,11 +60,6 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   }
 
   onRenderHTML(rootElement: HTMLElement): void {}
-
-  /** Cleans up mounted content when the tooltip is removed. */
-  onRemove(): void {
-    this.unmountContent();
-  }
 
   onViewportChange(viewport: Viewport) {
     if (
@@ -104,25 +95,24 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     }
 
     if (typeof displayInfo === 'string') {
-      this.unmountContent();
       el.innerText = displayInfo;
     } else if (!displayInfo) {
-      this.unmountContent();
       this.isVisible = false;
       el.style.display = 'none';
       return;
-    } else if (displayInfo.content !== undefined) {
-      this.renderContent(el, displayInfo.content);
-      if (displayInfo.className) {
-        el.className = displayInfo.className;
-      }
     } else {
-      this.unmountContent();
-      if (displayInfo.text) {
-        el.innerText = displayInfo.text;
-      }
-      if (displayInfo.html) {
-        el.innerHTML = displayInfo.html;
+      if (displayInfo.element) {
+        // The same element across hovers stays attached
+        if (el.childNodes.length !== 1 || el.firstChild !== displayInfo.element) {
+          el.replaceChildren(displayInfo.element);
+        }
+      } else {
+        if (displayInfo.text) {
+          el.innerText = displayInfo.text;
+        }
+        if (displayInfo.html) {
+          el.innerHTML = displayInfo.html;
+        }
       }
       if (displayInfo.className) {
         el.className = displayInfo.className;
@@ -134,34 +124,6 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
 
     if (displayInfo && typeof displayInfo === 'object' && 'style' in displayInfo) {
       Object.assign(el.style, displayInfo.style);
-    }
-  }
-
-  /** Renders `content` into `el`, remounting an element or function only when it changes. */
-  private renderContent(el: HTMLElement, content: _WidgetContent): void {
-    if (this.mounted?.content === content) {
-      return;
-    }
-    this.unmountContent();
-    if (typeof content === 'string') {
-      el.innerText = content;
-    } else if (typeof content === 'function') {
-      // A fresh container per function, so a root a framework unmounts later stays its own
-      const container = document.createElement('div');
-      el.replaceChildren(container);
-      this.mounted = {content, cleanup: content(container)};
-    } else {
-      el.replaceChildren(content);
-      this.mounted = {content, cleanup: undefined};
-    }
-  }
-
-  /** Runs the cleanup of a mounted function, if any. */
-  private unmountContent(): void {
-    const mounted = this.mounted;
-    this.mounted = null;
-    if (typeof mounted?.cleanup === 'function') {
-      mounted.cleanup();
     }
   }
 }

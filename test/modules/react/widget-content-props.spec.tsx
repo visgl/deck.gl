@@ -112,8 +112,17 @@ test('CompassWidget#tooltip renders numbers, arrays and portals, and passes stri
     act(() => app.root.render(<CompassApp tooltip={['a', <b key="b">b</b>]} />));
     await vi.waitUntil(() => tooltipText() === 'ab', {timeout: 3000});
 
+    act(() => app.root.render(<CompassApp tooltip={new Set(['c', <b key="d">d</b>])} />));
+    await vi.waitUntil(() => tooltipText() === 'cd', {timeout: 3000});
+
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+
+    // An iterable DOM element still goes to the widget as an element
+    const select = document.createElement('select');
+    select.append(new Option('South'));
+    act(() => app.root.render(<CompassApp tooltip={select as unknown as ReactNode} />));
+    await vi.waitUntil(() => tooltipText() === 'South', {timeout: 3000});
 
     const target = document.createElement('div');
     document.body.append(target);
@@ -217,20 +226,24 @@ function Counter({label}: {label: string}) {
 const counterText = () => document.querySelector('#counter')?.textContent;
 const clickCounter = () => act(() => document.querySelector<HTMLElement>('#counter')!.click());
 
-test('PopupWidget#content keeps React state across prop updates, resets it on reopen', async () => {
+test('PopupWidget#content keeps React state across updates and reopening', async () => {
   function App({label, show = true}: {label: string; show?: boolean}) {
     return (
       <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
         {show && (
           <PopupWidget
             position={[VIEW_STATE.longitude, VIEW_STATE.latitude]}
-            content={<Counter label={label} />}
+            content={label ? <Counter label={label} /> : null}
             marker={{text: 'open'}}
           />
         )}
       </DeckGL>
     );
   }
+  const close = () =>
+    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-close-button')!.click());
+  const open = () =>
+    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-marker > div')!.click());
   const app = renderInto(<App label="a" />);
   try {
     await vi.waitUntil(() => counterText() === 'a:0', {timeout: 5000});
@@ -240,9 +253,16 @@ test('PopupWidget#content keeps React state across prop updates, resets it on re
     act(() => app.root.render(<App label="b" />));
     await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
 
-    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-close-button')!.click());
+    close();
     await vi.waitUntil(() => !document.querySelector('#counter'), {timeout: 3000});
-    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-marker > div')!.click());
+    open();
+    await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
+
+    // Content that goes away while closed unmounts, so it starts fresh
+    close();
+    act(() => app.root.render(<App label="" />));
+    act(() => app.root.render(<App label="b" />));
+    open();
     await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
 
     act(() => app.root.render(<App label="b" show={false} />));
@@ -260,7 +280,7 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
     <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
       <InfoWidget
         mode="hover"
-        getTooltip={({object}) => object && <Counter label={(object as {id: string}).id} />}
+        getTooltip={({object}) => object != null && <Counter label={(object as {id: string}).id} />}
       />
     </DeckGL>
   );
@@ -281,6 +301,11 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
 
     hover({id: 'b'});
     await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
+
+    hover(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
@@ -323,6 +348,25 @@ test('InfoWidget#getTooltip re-renders shown content from the latest props', asy
     app.container.remove();
   }
 });
+test('CompassWidget#tooltip unmounts React content that is replaced by a string', async () => {
+  let unmounted = 0;
+  function Tip() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>north</b>;
+  }
+  const app = renderInto(<CompassApp tooltip={<Tip />} />);
+  try {
+    await showTooltip();
+    await vi.waitUntil(() => tooltipText() === 'north', {timeout: 3000});
+
+    act(() => app.root.render(<CompassApp tooltip="North" />));
+    await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
 
 test('DeckGL#getTooltip renders React content in the default tooltip', async () => {
   const ref = createRef<Deck>();
@@ -340,7 +384,7 @@ test('DeckGL#getTooltip renders React content in the default tooltip', async () 
         height={200}
         getTooltip={({object, x}) =>
           object && {
-            content: <Card label={`${(object as {id: string}).id}:${x}`} />,
+            element: <Card label={`${(object as {id: string}).id}:${x}`} />,
             className: 'card'
           }
         }
