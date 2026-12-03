@@ -323,3 +323,54 @@ test('InfoWidget#getTooltip re-renders shown content from the latest props', asy
     app.container.remove();
   }
 });
+
+test('DeckGL#getTooltip renders React content in the default tooltip', async () => {
+  const ref = createRef<Deck>();
+  let mounts = 0;
+  function Card({label}: {label: string}) {
+    useEffect(() => void mounts++, []);
+    return <b id="deck-tip">{label}</b>;
+  }
+  const app = renderInto(
+    <AppContext.Provider value="ctx">
+      <DeckGL
+        ref={ref}
+        initialViewState={VIEW_STATE}
+        width={200}
+        height={200}
+        getTooltip={({object, x}) =>
+          object && {
+            content: <Card label={`${(object as {id: string}).id}:${x}`} />,
+            className: 'card'
+          }
+        }
+      />
+    </AppContext.Provider>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.isInitialized, {timeout: 5000});
+    const tooltip = ref
+      .current!.widgetManager!.getWidgets()
+      .find(w => w.id === 'default-tooltip') as any;
+    const hover = (object: unknown, x: number) => act(() => tooltip.onHover({object, x, y: 0}));
+    const a = {id: 'a'};
+    hover(a, 1);
+    const text = () => document.querySelector('#deck-tip')?.textContent;
+    await vi.waitUntil(() => text() === 'a:1', {timeout: 3000});
+    expect(document.querySelector('#deck-tip')!.closest('.card')).toBeTruthy();
+
+    hover(a, 2);
+    await vi.waitUntil(() => text() === 'a:2', {timeout: 3000});
+    expect(mounts, 'updated in place for the same object').toBe(1);
+
+    hover({id: 'b'}, 3);
+    await vi.waitUntil(() => text() === 'b:3', {timeout: 3000});
+    expect(mounts, 'a fresh tree for another object').toBe(2);
+
+    hover(null, 4);
+    await vi.waitUntil(() => !document.querySelector('#deck-tip'), {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});

@@ -9,7 +9,8 @@ import {
   createRoot,
   roots,
   unmountAtNode,
-  _RootErrorBoundary as RootErrorBoundary
+  _RootErrorBoundary as RootErrorBoundary,
+  _useReactTooltip as useReactTooltip
 } from '../reconciler/index';
 import type {
   DeckGLConfiguration,
@@ -175,6 +176,13 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       const {map: hostMap, ...overlayProps} = rootProps;
       map = hostMap;
       deckglProps = overlayProps;
+    }
+    // `getTooltip` may return React content, which the default tooltip mounts
+    const getTooltip = useReactTooltip(
+      (deckglProps as {getTooltip?: (info: {object?: unknown}) => unknown}).getTooltip
+    );
+    if (getTooltip) {
+      deckglProps = {...deckglProps, getTooltip};
     }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {

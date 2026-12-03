@@ -146,8 +146,10 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     if (typeof content === 'string') {
       el.innerText = content;
     } else if (typeof content === 'function') {
-      el.replaceChildren();
-      this.mounted = {content, cleanup: content(el)};
+      // A fresh container per function, so a root a framework unmounts later stays its own
+      const container = document.createElement('div');
+      el.replaceChildren(container);
+      this.mounted = {content, cleanup: content(container)};
     } else {
       el.replaceChildren(content);
       this.mounted = {content, cleanup: undefined};
