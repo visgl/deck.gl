@@ -27,7 +27,7 @@ export type TooltipContent =
   | {
       text?: string;
       html?: string;
-      /** Experimental. Content to render, including a mount function. Overrides `text` and `html`. */
+      /** Experimental. Replaces `text` and `html`. */
       content?: _WidgetContent;
       className?: string;
       style?: Partial<CSSStyleDeclaration>;
@@ -137,10 +137,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     }
   }
 
-  /**
-   * Renders `content` into `el`. A mount function is called again only when it changes, so the
-   * same function across hovers keeps its content.
-   */
+  /** Renders `content` into `el`, remounting a function only when it changes. */
   private renderContent(el: HTMLElement, content: _WidgetContent): void {
     if (this.mounted?.content === content) {
       return;

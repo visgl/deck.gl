@@ -433,7 +433,7 @@ Returns one of the following:
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
-  + `content` (string, `HTMLElement` or function, optional, experimental) - Content to render in the tooltip, in place of `text` and `html`. A function is called with the tooltip element and may return a cleanup, which runs when the content changes, the tooltip hides or the deck is finalized. Return the same function across hovers to keep its content mounted. See [Mounting content](../widgets/tooltips.md#mounting-content).
+  + `content` (string, `HTMLElement` or function, optional) - Experimental. Replaces `text` and `html`. See [Mounting content](../widgets/tooltips.md#mounting-content).
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 
