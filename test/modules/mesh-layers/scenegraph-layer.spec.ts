@@ -73,6 +73,8 @@ test('ScenegraphLayer#WebGPU shader preserves instance picking and highlighting'
 test('ScenegraphLayer#WebGPU shader passes TEXCOORD_1 to pbrMaterial', () => {
   // luma.gl's glTF shader reads texCoords1 at the same location.
   expect(source).toMatch(/#ifdef HAS_UV_1\n\s*@location\(4\) texCoords1: vec2<f32>,\n#endif/);
+  expect(source).toMatch(/#ifdef HAS_UV_1\n\s*texCoord1 = inputs\.texCoords1;\n#endif/);
+  expect(source).toContain('@location(6) pbrUV1: vec2<f32>');
   expect(source).toContain('outputs.pbrUV1 = texCoord1;');
   expect(source).toContain('fragmentInputs.pbr_vUV1 = inputs.pbrUV1;');
 });
