@@ -2,24 +2,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-/* global fetch */
+import {GeoParquetLoader} from '@loaders.gl/tables/parquet';
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
-import {tableFromArrays} from 'apache-arrow';
+import {Map as MapLibre, type MapRef} from 'react-map-gl/maplibre';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {LoadingWidget, _LegendWidget} from '@deck.gl/react/widgets';
+import '@deck.gl/widgets/stylesheet.css';
+import type {Table} from 'apache-arrow';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer, ArcLayer} from '@deck.gl/layers';
-import {scaleQuantile} from 'd3-scale';
+import {isArrowTable} from '@math.gl/core/arrow';
+import {ArcLayer} from '@deck.gl/react/layers';
+import {GeoArrowLayer as DeckGeoArrowLayer} from '@deck.gl/proposals/layers';
+import {queryArrowSQLWithMetadata} from '@math.gl/sql/query';
+import {VISUALIZATION_FUNCTIONS} from '@math.gl/sql/scales';
 
 import type {Color, PickingInfo, MapViewState} from '@deck.gl/core';
-import type {Feature, Polygon, MultiPolygon} from 'geojson';
 
-// Source data GeoJSON
+// Full website geometry in GeoParquet; properties retain their original names.
 const DATA_URL =
-  'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/arc/counties.json'; // eslint-disable-line
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/2b883c56c632778b5cdff76ccc8bbcdef7fa822b/examples/arc/counties.parquet'; // eslint-disable-line
 
-export const inFlowColors: Color[] = [
+const inFlowColors: Color[] = [
   [255, 255, 204],
   [199, 233, 180],
   [127, 205, 187],
@@ -29,7 +34,7 @@ export const inFlowColors: Color[] = [
   [12, 44, 132]
 ];
 
-export const outFlowColors: Color[] = [
+const outFlowColors: Color[] = [
   [255, 255, 178],
   [254, 217, 118],
   [254, 178, 76],
@@ -39,141 +44,159 @@ export const outFlowColors: Color[] = [
   [177, 0, 38]
 ];
 
+/** JSX component for the proposed `GeoArrowLayer`. */
+const GeoArrowLayer = createLayerComponent(DeckGeoArrowLayer);
+
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 40.7,
   zoom: 3,
-  maxZoom: 15,
   pitch: 30,
   bearing: 30
 };
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
-type CountyProperties = {
+type County = {
   /** county name */
   name: string;
   /** county index -> net flow */
   flows: Record<string, number>;
   /** geographical centroid */
-  centroid: [lon: number, lat: number];
+  centroid: Iterable<number>;
 };
 
-type County = Feature<Polygon | MultiPolygon, CountyProperties>;
-
-type MigrationFlow = {
-  source: County;
-  target: County;
-  /** Number of migrants */
-  value: number;
-  quantile: number;
-};
-
-/** Builds columnar arc endpoints and styling values for the selected county. */
-function makeArcTable(data: County[] | undefined, selectedCounty?: County) {
-  if (!data || !data.length) {
-    return null;
-  }
-  if (!selectedCounty) {
-    selectedCounty = data.find(f => f.properties.name === 'Los Angeles, CA')!;
-  }
-  const {flows} = selectedCounty.properties;
-
-  const arcs: MigrationFlow[] = Object.keys(flows).map(toId => {
-    const f = data[Number(toId)];
-    return {
-      source: selectedCounty,
-      target: f,
-      value: flows[toId],
-      quantile: 0
-    };
-  });
-
-  const scale = scaleQuantile()
-    .domain(arcs.map(a => Math.abs(a.value)))
-    .range(inFlowColors.map((c, i) => i));
-
-  arcs.forEach(a => {
-    a.quantile = scale(Math.abs(a.value));
-  });
-
-  return tableFromArrays({
-    source_longitude: Float64Array.from(arcs, arc => arc.source.properties.centroid[0]),
-    source_latitude: Float64Array.from(arcs, arc => arc.source.properties.centroid[1]),
-    target_longitude: Float64Array.from(arcs, arc => arc.target.properties.centroid[0]),
-    target_latitude: Float64Array.from(arcs, arc => arc.target.properties.centroid[1]),
-    value: Float64Array.from(arcs, arc => arc.value),
-    quantile: Uint8Array.from(arcs, arc => arc.quantile)
-  });
+/** Uses the same magnitude domain for both directions. */
+function flowScale(colors: Color[]): string {
+  const palette = colors.map(color =>
+    color
+      .slice(0, 3)
+      .map(channel => channel.toString(16).padStart(2, '0'))
+      .join('')
+  );
+  return `SCALE_QUANTILE(CASE WHEN f.value < 0 THEN -f.value ELSE f.value END, 7, PALETTE(${palette.map(color => `'#${color}'`).join(', ')}))`;
 }
 
+/** SQL quantile scale for the net gain palette. */
+
+const IN_FLOW_SCALE = flowScale(inFlowColors);
+/** SQL quantile scale for the net loss palette. */
+
+const OUT_FLOW_SCALE = flowScale(outFlowColors);
+
 function getTooltip({object}: PickingInfo<County>) {
-  return object && object.properties.name;
+  return object && object.name;
 }
 
 /* eslint-disable react/no-deprecated */
 export default function App({
   device,
-  data,
+  data = DATA_URL,
   strokeWidth = 1,
   mapStyle = MAP_STYLE,
-  onSelectCounty
+  onSelectCounty,
+  onDataLoad,
+  onArcDataLoad
 }: {
   device?: Device;
-  data?: County[];
+  data?: string | Table;
   strokeWidth?: number;
   mapStyle?: string;
   onSelectCounty?: (county: County) => void;
+  /** Reports the loaded county count to the website controls. */
+  onDataLoad?: (stats: {count: number}) => void;
+  /** Reports the number of arcs for the current county. */
+  onArcDataLoad?: (count: number) => void;
 }) {
-  const [selectedCounty, selectCounty] = useState<County>();
+  const [map, setMap] = useState<MapRef | null>(null);
+  /** Index of the county selected by picking. */
+  const [selectedCounty, selectCounty] = useState<number>();
 
-  const arcs = useMemo(() => makeArcTable(data, selectedCounty), [data, selectedCounty]);
+  /** County table supplied by the geometry layer after loading. */
+  const [loadedCounties, setLoadedCounties] = useState<Table>();
+  /** County table used for the migration destination lookup. */
+  const counties = typeof data === 'string' ? loadedCounties : data;
+  /** Index of Los Angeles, or the first row when absent. */
+  const defaultCounty = useMemo(() => {
+    /** County names in source row order. */
+    const names = counties?.getChild('name');
+    return Math.max(0, names ? [...names].indexOf('Los Angeles, CA') : -1);
+  }, [counties]);
+  const arcs = useMemo(() => {
+    const index = selectedCounty ?? defaultCounty;
+    if (!counties || !counties.getChild('flows')?.get(index)?.size) {
+      return null;
+    }
+    return queryArrowSQLWithMetadata(
+      `\
+        SELECT s.centroid::ARRAY[3] AS origin, c.centroid::ARRAY[3] AS target,
+          CASE WHEN f.value > 0 THEN ${IN_FLOW_SCALE} ELSE ${OUT_FLOW_SCALE} END AS source_color,
+          CASE WHEN f.value > 0 THEN ${OUT_FLOW_SCALE} ELSE ${IN_FLOW_SCALE} END AS target_color
+        FROM selected s
+        CROSS JOIN UNNEST(s.flows) AS f(destination, value)
+        JOIN counties c ON f.destination = c.county_id`,
+      new Map([
+        ['selected', counties.select(['centroid', 'flows']).slice(index, index + 1)],
+        ['counties', counties]
+      ]),
+      {functions: VISUALIZATION_FUNCTIONS}
+    );
+  }, [counties, selectedCounty, defaultCounty]);
 
-  const layers = [
-    new GeoJsonLayer<CountyProperties>({
-      id: 'geojson',
-      data,
-      stroked: false,
-      filled: true,
-      getFillColor: [0, 0, 0, 0],
-      onClick: ({object}) => {
-        if (object) {
-          selectCounty(object);
-          onSelectCounty?.(object);
-        }
-      },
-      pickable: true
-    }),
-    arcs &&
-      new ArcLayer<MigrationFlow>({
-        id: 'arc',
-        data: arcs,
-        getSourcePosition: {sql: 'FLOAT64x2(source_longitude, source_latitude)'},
-        getTargetPosition: {sql: 'FLOAT64x2(target_longitude, target_latitude)'},
-        getSourceColor: d => (d.value > 0 ? inFlowColors : outFlowColors)[d.quantile],
-        getTargetColor: d => (d.value > 0 ? outFlowColors : inFlowColors)[d.quantile],
-        getWidth: strokeWidth
-      })
-  ];
+  const [gain, loss] = arcs?.columnMetadata.source_color ?? [];
 
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
+    <MapLibre
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={15}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <LoadingWidget />
+        <_LegendWidget
+          placement="top-left"
+          scales={gain && loss ? {'Net gain': gain.scale, 'Net loss': loss.scale} : {}}
+        />
+        <GeoArrowLayer
+          id="counties"
+          data={data}
+          loaders={[GeoParquetLoader]}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              setLoadedCounties(table);
+              selectCounty(undefined);
+              onDataLoad?.({count: table.numRows});
+            }
+          }}
+          getFillColor={[0, 0, 0, 0]}
+          onClick={({object, index}) => {
+            if (object) {
+              selectCounty(index);
+              onSelectCounty?.(object);
+            }
+          }}
+          pickable={true}
+        />
+        <ArcLayer
+          id="arc"
+          data={arcs?.table ?? null}
+          onDataLoad={table => {
+            onArcDataLoad?.(isArrowTable(table) ? table.numRows : 0);
+          }}
+          getSourcePosition={{sql: 'origin'}}
+          getTargetPosition={{sql: 'target'}}
+          getSourceColor={{sql: 'source_color'}}
+          getTargetColor={{sql: 'target_color'}}
+          getWidth={strokeWidth}
+        />
+      </DeckGL>
+    </MapLibre>
   );
 }
 
-export async function renderToDOM(container: HTMLDivElement) {
-  const root = createRoot(container);
-  root.render(<App />);
-
-  const resp = await fetch(DATA_URL);
-  const {features} = await resp.json();
-  root.render(<App data={features} />);
+/** Mounts the standalone example. */
+export function renderToDOM(container: HTMLDivElement) {
+  createRoot(container).render(<App />);
 }

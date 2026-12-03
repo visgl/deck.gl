@@ -4,16 +4,20 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react';
-import {MapView} from '@deck.gl/core';
-
 import {Map} from 'react-map-gl/maplibre';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 
-import H3GridLayer from './h3-grid-layer';
+import DeckH3GridLayer from './h3-grid-layer';
 import {getMinZoom} from './h3-utils';
+
+/** JSX component for the example's custom layer. */
+const H3GridLayer = createLayerComponent(DeckH3GridLayer);
 
 const CONTROL_PANEL_STYLE = {
   position: 'fixed',
+  // The deck.gl overlay canvas inside the map has z-index 1.
+  zIndex: 1,
   top: 20,
   left: 20,
   padding: 20,
@@ -22,8 +26,6 @@ const CONTROL_PANEL_STYLE = {
 };
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
-// `repeat` will draw multiple copies of the map at low zoom leveles
-const MAP_VIEW = new MapView({repeat: true});
 // hexagon per tile at minZoom
 const MAX_HEX_COUNT = 1000;
 
@@ -34,52 +36,40 @@ const INITIAL_VIEW_STATE = {
 };
 
 export default function App() {
-  const [initialViewState, setInitialViewState] = useState(INITIAL_VIEW_STATE);
+  const [map, setMap] = useState(null);
   const [resolution, setResolution] = useState(1);
-  const [currentViewState] = useState({...INITIAL_VIEW_STATE});
-
-  const onViewStateChange = ({viewState}) => {
-    // Just save a copy of the viewState, no need to trigger rerender
-    Object.assign(currentViewState, viewState);
-  };
+  // The map zooms in to a new minimum zoom by itself, so the camera needs no other update.
+  const [minZoom, setMinZoom] = useState(0);
 
   const onResolutionChange = evt => {
     const newResolution = Number(evt.target.value);
-    const minZoom = getMinZoom(newResolution, MAX_HEX_COUNT);
-
     setResolution(newResolution);
-    setInitialViewState({
-      ...currentViewState,
-      zoom: Math.max(currentViewState.zoom, minZoom),
-      minZoom
-    });
+    setMinZoom(getMinZoom(newResolution, MAX_HEX_COUNT));
   };
-
-  const layer = new H3GridLayer({
-    resolution,
-    maxHexCount: MAX_HEX_COUNT,
-    filled: true,
-    extruded: false,
-    stroked: true,
-    lineWidthUnits: 'pixels',
-    getLineWidth: 2,
-    getFillColor: [0, 0, 0, 1],
-    pickable: true,
-    autoHighlight: true
-  });
 
   return (
     <>
-      <DeckGL
-        initialViewState={initialViewState}
-        controller={true}
-        views={MAP_VIEW}
-        layers={[layer]}
-        onViewStateChange={onViewStateChange}
-        getTooltip={info => info.object}
+      <Map
+        ref={setMap}
+        mapStyle={MAP_STYLE}
+        initialViewState={INITIAL_VIEW_STATE}
+        minZoom={minZoom}
       >
-        <Map mapStyle={MAP_STYLE} />
-      </DeckGL>
+        <DeckGL map={map} getTooltip={info => info.object}>
+          <H3GridLayer
+            resolution={resolution}
+            maxHexCount={MAX_HEX_COUNT}
+            filled={true}
+            extruded={false}
+            stroked={true}
+            lineWidthUnits="pixels"
+            getLineWidth={2}
+            getFillColor={[0, 0, 0, 1]}
+            pickable={true}
+            autoHighlight={true}
+          />
+        </DeckGL>
+      </Map>
       <div style={CONTROL_PANEL_STYLE}>
         <div>Resolution: {resolution}</div>
         <input
@@ -96,6 +86,4 @@ export default function App() {
 }
 
 /* global document */
-document.body.style.overflow = 'hidden';
-const container = document.body.appendChild(document.createElement('div'));
-createRoot(container).render(<App />);
+createRoot(document.getElementById('app')).render(<App />);

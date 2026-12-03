@@ -4,11 +4,14 @@
 
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react';
-import {OrthographicView} from '@deck.gl/core';
-import BezierGraphLayer from './bezier-graph-layer';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import DeckBezierGraphLayer from './bezier-graph-layer';
 
 import SAMPLE_GRAPH from './sample-graph.json';
+
+/** JSX component for the example's custom layer. */
+const BezierGraphLayer = createLayerComponent(DeckBezierGraphLayer);
 
 const INITIAL_VIEW_STATE = {
   target: [0, 0, 0],
@@ -17,14 +20,10 @@ const INITIAL_VIEW_STATE = {
 
 export default function App({data = SAMPLE_GRAPH}) {
   return (
-    <DeckGL
-      width="100%"
-      height="100%"
-      initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      views={new OrthographicView()}
-      layers={[new BezierGraphLayer({data})]}
-    />
+    <DeckGL width="100%" height="100%" initialViewState={INITIAL_VIEW_STATE} controller={true}>
+      <OrthographicView />
+      <BezierGraphLayer data={data} />
+    </DeckGL>
   );
 }
 

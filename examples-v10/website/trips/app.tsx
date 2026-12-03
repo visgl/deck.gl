@@ -4,12 +4,12 @@
 
 import React, {useState, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
 import {AmbientLight, PointLight, LightingEffect} from '@deck.gl/core';
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {PolygonLayer} from '@deck.gl/layers';
-import {TripsLayer} from '@deck.gl/geo-layers';
+import {PolygonLayer} from '@deck.gl/react/layers';
+import {TripsLayer} from '@deck.gl/react/geo-layers';
 import {animate} from 'popmotion';
 
 import type {Position, Color, Material, MapViewState} from '@deck.gl/core';
@@ -106,6 +106,7 @@ export default function App({
   mapStyle?: string;
   theme?: Theme;
 }) {
+  const [map, setMap] = useState<MapRef | null>(null);
   const [time, setTime] = useState(0);
 
   useEffect(() => {
@@ -119,52 +120,43 @@ export default function App({
     return () => animation.stop();
   }, [loopLength, animationSpeed]);
 
-  const layers = [
-    // This is only needed when using shadow effects
-    new PolygonLayer<Position[]>({
-      id: 'ground',
-      data: landCover,
-      getPolygon: f => f,
-      stroked: false,
-      getFillColor: [0, 0, 0, 0]
-    }),
-    new TripsLayer<Trip>({
-      id: 'trips',
-      data: trips,
-      getPath: d => d.path,
-      getTimestamps: d => d.timestamps,
-      getColor: d => (d.vendor === 0 ? theme.trailColor0 : theme.trailColor1),
-      opacity: 0.3,
-      widthMinPixels: 2,
-      rounded: true,
-      trailLength,
-      currentTime: time,
-
-      shadowEnabled: false
-    }),
-    new PolygonLayer<Building>({
-      id: 'buildings',
-      data: buildings,
-      extruded: true,
-      wireframe: false,
-      opacity: 0.5,
-      getPolygon: f => f.polygon,
-      getElevation: f => f.height,
-      getFillColor: theme.buildingColor,
-      material: theme.material
-    })
-  ];
-
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
-      effects={theme.effects}
-      initialViewState={initialViewState}
-      controller={true}
-    >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+    <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={initialViewState}>
+      <DeckGL map={map} device={device} effects={theme.effects}>
+        {/* This is only needed when using shadow effects */}
+        <PolygonLayer<Position[]>
+          id="ground"
+          data={landCover}
+          getPolygon={f => f}
+          stroked={false}
+          getFillColor={[0, 0, 0, 0]}
+        />
+        <TripsLayer<Trip>
+          id="trips"
+          data={trips}
+          getPath={d => d.path}
+          getTimestamps={d => d.timestamps}
+          getColor={d => (d.vendor === 0 ? theme.trailColor0 : theme.trailColor1)}
+          opacity={0.3}
+          widthMinPixels={2}
+          rounded={true}
+          trailLength={trailLength}
+          currentTime={time}
+          shadowEnabled={false}
+        />
+        <PolygonLayer<Building>
+          id="buildings"
+          data={buildings}
+          extruded={true}
+          wireframe={false}
+          opacity={0.5}
+          getPolygon={f => f.polygon}
+          getElevation={f => f.height}
+          getFillColor={theme.buildingColor}
+          material={theme.material}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

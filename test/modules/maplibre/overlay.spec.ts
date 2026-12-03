@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {FlyToInterpolator} from '@deck.gl/core';
 import {BitmapLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {device} from '@deck.gl/test-utils';
-import {addMetersToLngLat} from '@math.gl/web-mercator';
+import {addMetersToLngLat} from '@math.gl/geospatial/web-mercator';
 import {
   Map as MapLibreV4Map,
   addProtocol as addProtocolV4,
@@ -22,6 +23,7 @@ import {
   removeProtocol as removeProtocolV6
 } from 'maplibre-gl-v6';
 import {test, expect, vi} from 'vitest';
+import 'maplibre-gl-v5/dist/maplibre-gl.css';
 
 import {getMapLibreElevation} from '../../../modules/maplibre/src/compatibility';
 import {getMapLibreViewState} from '../../../modules/maplibre/src/deck-utils';
@@ -193,7 +195,12 @@ test('MapLibreOverlay overlaid uses only public MapLibre APIs', () => {
   } as unknown as Parameters<MapLibreOverlay['onAdd']>[0];
   const overlay = new MapLibreOverlay({device, layers: []});
 
-  overlay.onAdd(map);
+  const control = overlay.onAdd(map);
+  const canvasContainer = overlay._deck!.props.parent as HTMLElement;
+  expect(canvasContainer.parentElement).toBe(container);
+  expect(control.contains(canvasContainer)).toBe(false);
+  expect(canvasContainer.style.zIndex).toBe('1');
+  container.appendChild(control);
 
   expect(overlay._deck).toBeTruthy();
   expect(overlay._deck!.props.viewState.position).toEqual([0, 0, 125]);
@@ -201,6 +208,84 @@ test('MapLibreOverlay overlaid uses only public MapLibre APIs', () => {
 
   overlay.onRemove(map);
   expect(overlay._deck).toBeFalsy();
+  expect(container.childElementCount).toBe(0);
+});
+
+/** A map with only the public methods the overlaid overlay uses, plus camera spies. */
+function createCameraMap() {
+  const container = document.createElement('div');
+  Object.defineProperties(container, {
+    clientWidth: {value: 800},
+    clientHeight: {value: 600}
+  });
+  const camera = {jumpTo: vi.fn(), easeTo: vi.fn(), flyTo: vi.fn()};
+  const map = {
+    getCenter: () => ({lng: -122.45, lat: 37.78}),
+    getZoom: () => 14,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
+    getRenderWorldCopies: () => true,
+    getCenterElevation: () => 0,
+    getProjection: () => {
+      throw new Error('Style is not loaded');
+    },
+    getContainer: () => container,
+    on() {},
+    off() {},
+    ...camera
+  } as unknown as Parameters<MapLibreOverlay['onAdd']>[0];
+  return {map, camera};
+}
+
+test('MapLibreOverlay moves the map when deck.gl changes the map view state', () => {
+  const {map, camera} = createCameraMap();
+  const onViewStateChange = vi.fn(() => undefined);
+  const overlay = new MapLibreOverlay({device, layers: [], onViewStateChange});
+  overlay.onAdd(map);
+  const changeViewState = (viewId: string, viewState: Record<string, unknown>) =>
+    overlay._deck!.props.onViewStateChange({viewId, viewState, interactionState: {}} as any);
+  const viewState = {longitude: -122, latitude: 37, zoom: 15, bearing: 10, pitch: 20};
+  const target = {center: [-122, 37], zoom: 15, bearing: 10, pitch: 20};
+
+  // A view state without a transition, such as one from ResetViewWidget without a duration
+  changeViewState('maplibre', viewState);
+  expect(onViewStateChange).toHaveBeenCalledTimes(1);
+  expect(camera.jumpTo).toHaveBeenCalledWith(target);
+
+  // ZoomWidget and ResetViewWidget transition with a FlyToInterpolator
+  changeViewState('maplibre', {
+    ...viewState,
+    transitionDuration: 200,
+    transitionInterpolator: new FlyToInterpolator()
+  });
+  expect(camera.flyTo).toHaveBeenCalledWith({...target, duration: 200});
+
+  changeViewState('maplibre', {...viewState, transitionDuration: 300});
+  expect(camera.easeTo).toHaveBeenCalledWith({...target, duration: 300});
+
+  // Views beside the map's own view don't move the map
+  changeViewState('minimap', viewState);
+  expect(camera.jumpTo).toHaveBeenCalledTimes(1);
+
+  overlay.onRemove(map);
+});
+
+test('MapLibreOverlay moves the map to the view state the app returns', () => {
+  const {map, camera} = createCameraMap();
+  const overlay = new MapLibreOverlay({device, layers: []});
+  overlay.onAdd(map);
+  // A new callback from setProps replaces the old one, and its return value wins
+  overlay.setProps({
+    onViewStateChange: ({viewState}) => ({...viewState, zoom: 3}) as any
+  });
+  overlay._deck!.props.onViewStateChange({
+    viewId: 'maplibre',
+    viewState: {longitude: 0, latitude: 0, zoom: 9},
+    interactionState: {}
+  } as any);
+  expect(camera.jumpTo).toHaveBeenCalledWith({center: [0, 0], zoom: 3});
+  overlay.onRemove(map);
 });
 
 test('MapLibreOverlay targets the terrain elevation like the MapLibre camera', () => {
@@ -699,3 +784,46 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS.slice(1)) {
     }
   );
 }
+
+test('MapLibreOverlay keeps controls above overlaid rendering in every control slot', async () => {
+  const container = document.createElement('div');
+  Object.assign(container.style, {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    zIndex: 1000,
+    width: '400px',
+    height: '300px'
+  });
+  document.body.append(container);
+  const map = new MapLibreV5Map({
+    container,
+    style: {version: 8, sources: {}, layers: []},
+    attributionControl: {compact: false, customAttribution: 'Overlay attribution test'}
+  });
+  try {
+    await new Promise<void>(resolve => map.once('load', () => resolve()));
+    for (const position of ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const) {
+      const overlay = new MapLibreOverlay({device, interleaved: false, layers: []});
+      map.addControl(overlay, position);
+      await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+      const canvasContainer = overlay._deck!.props.parent as HTMLElement;
+      expect(canvasContainer.parentElement).toBe(container);
+      const attribution = container.querySelector('.maplibregl-ctrl-attrib')!;
+      const corner = attribution.parentElement!;
+      expect(Number(getComputedStyle(corner).zIndex)).toBeGreaterThan(
+        Number(getComputedStyle(canvasContainer).zIndex)
+      );
+      const rect = attribution.getBoundingClientRect();
+      expect(attribution.contains(document.elementFromPoint(rect.x + 5, rect.y + 5))).toBe(true);
+      map.removeControl(overlay);
+      expect(canvasContainer.isConnected).toBe(false);
+      expect(
+        container.querySelector(`.maplibregl-ctrl-${position}`)?.contains(canvasContainer)
+      ).toBe(false);
+    }
+  } finally {
+    map.remove();
+    container.remove();
+  }
+});

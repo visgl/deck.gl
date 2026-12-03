@@ -9,6 +9,7 @@ import {
   getMapLibreDefaultView,
   getMapLibreViewState,
   MAPLIBRE_VIEW_ID,
+  moveMapToViewState,
   removeMapLibreDeckInstance
 } from './deck-utils';
 import {getMapLibreProjection} from './compatibility';
@@ -50,6 +51,8 @@ export default class MapLibreOverlay implements IControl {
   private _deck?: Deck<any>;
   private _map?: MapLibreMap;
   private _container?: HTMLDivElement;
+  /** Empty MapLibre control-slot placeholder; the canvas is mounted separately in `_container`. */
+  private _controlContainer?: HTMLDivElement;
   /** Layers whose groups were last resolved into the map, while a newer resolve is deferred */
   private _appliedLayers?: LayersList;
   private readonly _interleaved: boolean;
@@ -87,6 +90,7 @@ export default class MapLibreOverlay implements IControl {
     if (this._deck && this._map) {
       this._deck.setProps({
         ...this._props,
+        onViewStateChange: this._onViewStateChange,
         views: this._getViews(this._map),
         parameters: {
           ...getMapLibreDefaultParameters(this._map, this._interleaved),
@@ -133,6 +137,19 @@ export default class MapLibreOverlay implements IControl {
     this._container = undefined;
   }
 
+  /**
+   * Moves the map when deck.gl is asked to change the map view's camera, as navigation widgets
+   * do. The map owns the camera, so deck.gl's own view state would be overwritten on the next
+   * map render. The app's `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this._props.onViewStateChange?.(params) || params.viewState;
+    if (this._map && params.viewId === MAPLIBRE_VIEW_ID) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
+
   /** Default control position. */
   getDefaultPosition(): ControlPosition {
     return 'top-left';
@@ -177,6 +194,8 @@ export default class MapLibreOverlay implements IControl {
       position: 'absolute',
       left: 0,
       top: 0,
+      // MapLibre control corners use z-index 2. Keep Deck above the map but below controls.
+      zIndex: 1,
       textAlign: 'initial',
       pointerEvents: 'none'
     });
@@ -184,6 +203,7 @@ export default class MapLibreOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
+      onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
         ...this._props.deviceProps,
@@ -214,12 +234,17 @@ export default class MapLibreOverlay implements IControl {
     map.on('dblclick', this._handleMouseEvent);
 
     this._updateContainerSize();
-    return container;
+    // A canvas inside a control corner shares its stacking context and can cover other controls.
+    // Mount it directly on the map; leave an empty element in the requested control slot.
+    map.getContainer().appendChild(container);
+    this._controlContainer = document.createElement('div');
+    return this._controlContainer;
   }
 
   private _onAddInterleaved(map: MapLibreMap): HTMLDivElement {
     this._deck = createMapLibreInterleavedDeck(map, {
       ...this._props,
+      onViewStateChange: this._onViewStateChange,
       views: this._getViews(map),
       parameters: {
         ...getMapLibreDefaultParameters(map, true),
@@ -248,6 +273,8 @@ export default class MapLibreOverlay implements IControl {
     // MapLibre leaves removing the element to the control. A canvas that Deck does not own, such
     // as the `device` prop's, would otherwise stay in this container and stop resizing with the map.
     this._container?.remove();
+    this._controlContainer?.remove();
+    this._controlContainer = undefined;
   }
 
   private _onRemoveInterleaved(map: MapLibreMap): void {

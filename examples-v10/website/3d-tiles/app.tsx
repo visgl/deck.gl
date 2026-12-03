@@ -2,30 +2,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {Tile3DLayer} from '@deck.gl/geo-layers';
-import {CesiumIonLoader} from '@loaders.gl/tiles-3d/3d-tiles';
+import {Tile3DLayer} from '@deck.gl/react/geo-layers';
+import {
+  resolveCesiumIonTileset,
+  type CesiumIonTilesetMetadata
+} from '@loaders.gl/tiles-3d/3d-tiles';
 
 import type {MapViewState} from '@deck.gl/core';
-import type {Tileset3D} from '@loaders.gl/tiles-3d';
+import type {Tileset3D} from '@loaders.gl/tiles-3d/tileset';
 
 const ION_ASSET_ID = 43978;
 const ION_TOKEN =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4OGMyMDVmMS0zNjIyLTRkMDQtYTQ2MS05YmQ3MTc5ZDJhOTAiLCJpZCI6MjYxMzMsImlhdCI6MTc3NjA4NzkxNX0.wfqN4Vu94UsALYDIunRGWO8wKFYMoe67ooozJwDAo-c';
-const TILESET_URL = `https://assets.ion.cesium.com/${ION_ASSET_ID}/tileset.json`;
 
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 40,
   longitude: -75,
   pitch: 45,
-  maxPitch: 60,
   bearing: 0,
-  minZoom: 2,
-  maxZoom: 30,
   zoom: 17
 };
 
@@ -38,16 +37,22 @@ export default function App({
   mapStyle?: string;
   updateAttributions?: (attributions: any) => void;
 }) {
-  const [initialViewState, setInitialViewState] = useState(INITIAL_VIEW_STATE);
+  const [map, setMap] = useState<MapRef | null>(null);
+  const [ionTileset, setIonTileset] = useState<CesiumIonTilesetMetadata | null>(null);
+
+  useEffect(() => {
+    // Resolves the tileset url of the ion asset and a credential for its endpoint
+    resolveCesiumIonTileset(ION_TOKEN, ION_ASSET_ID).then(setIonTileset, console.error);
+  }, []);
 
   const onTilesetLoad = (tileset: Tileset3D) => {
-    // Recenter view to cover the new tileset
+    // Recenter view to cover the new tileset. The map owns the camera, so move it directly.
     const {cartographicCenter, zoom} = tileset;
-    setInitialViewState({
-      ...INITIAL_VIEW_STATE,
-      longitude: cartographicCenter[0],
-      latitude: cartographicCenter[1],
-      zoom
+    map?.jumpTo({
+      center: [cartographicCenter[0], cartographicCenter[1]],
+      zoom,
+      pitch: INITIAL_VIEW_STATE.pitch,
+      bearing: INITIAL_VIEW_STATE.bearing
     });
 
     if (updateAttributions) {
@@ -55,24 +60,28 @@ export default function App({
     }
   };
 
-  const tile3DLayer = new Tile3DLayer({
-    id: 'tile-3d-layer',
-    pointSize: 2,
-    data: TILESET_URL,
-    loaders: [CesiumIonLoader],
-    loadOptions: {'cesium-ion': {accessToken: ION_TOKEN}},
-    onTilesetLoad
-  });
-
   return (
-    <DeckGL
-      device={device}
-      layers={[tile3DLayer]}
-      initialViewState={initialViewState}
-      controller={true}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      maxZoom={30}
+      minZoom={2}
+      maxPitch={60}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device}>
+        {ionTileset && (
+          <Tile3DLayer
+            id="tile-3d-layer"
+            pointSize={2}
+            data={ionTileset.url}
+            loadOptions={{core: {credentials: ionTileset.credentials}}}
+            onTilesetLoad={onTilesetLoad}
+          />
+        )}
+      </DeckGL>
+    </Map>
   );
 }
 

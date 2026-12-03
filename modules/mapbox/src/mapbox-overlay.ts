@@ -10,6 +10,7 @@ import {
   removeDeckInstance,
   getDefaultParameters,
   getProjection,
+  moveMapToViewState,
   MAPBOX_VIEW_ID
 } from './deck-utils';
 
@@ -78,6 +79,7 @@ export default class MapboxOverlay implements IControl {
     if (this._deck && this._map) {
       this._deck.setProps({
         ...this._props,
+        onViewStateChange: this._onViewStateChange,
         views: this._getViews(this._map),
         parameters: {
           ...getDefaultParameters(this._map, this._interleaved),
@@ -109,6 +111,7 @@ export default class MapboxOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
+      onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
         ...this._props.deviceProps,
@@ -151,6 +154,7 @@ export default class MapboxOverlay implements IControl {
       map,
       deck: new Deck({
         ...this._props,
+        onViewStateChange: this._onViewStateChange,
         views: this._getViews(map),
         gl,
         parameters: {...getDefaultParameters(map, true), ...this._props.parameters}
@@ -211,6 +215,19 @@ export default class MapboxOverlay implements IControl {
     this._resolveLayers(map, this._deck, this._props.layers, []);
     removeDeckInstance(map);
   }
+
+  /**
+   * Moves the map when deck.gl is asked to change the map view's camera, as navigation widgets
+   * do. The map owns the camera, so deck.gl's own view state would be overwritten on the next
+   * map render. The app's `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this._props.onViewStateChange?.(params) || params.viewState;
+    if (this._map && params.viewId === MAPBOX_VIEW_ID) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
 
   getDefaultPosition(): ControlPosition {
     return 'top-left';

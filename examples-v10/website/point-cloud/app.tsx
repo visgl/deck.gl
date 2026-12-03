@@ -6,9 +6,10 @@
 import React, {useState, useEffect, useCallback, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react';
-import {OrbitView, LinearInterpolator} from '@deck.gl/core';
-import {isArrowTable} from '@math.gl/arrow';
-import {PointCloudLayer} from '@deck.gl/layers';
+import {OrbitView} from '@deck.gl/react/core';
+import {PointCloudLayer} from '@deck.gl/react/layers';
+import {LinearInterpolator} from '@deck.gl/core';
+import {isArrowTable} from '@math.gl/core/arrow';
 
 import {LASLoader} from '@loaders.gl/pointclouds/las';
 import type {OrbitViewState, Widget} from '@deck.gl/core';
@@ -89,39 +90,36 @@ export default function App({
     [onLoad]
   );
 
-  const layers = [
-    new PointCloudLayer({
-      id: 'laz-point-cloud-layer',
-      // Sample row: {POSITION: [-0.25, 4.5, -5.76]}
-      data: LAZ_SAMPLE,
-      loaders: [LASLoader],
-      _dataLoadOptions: 'batched',
-      loadOptions: {
-        core: {batchSize: 25000, batchMaxRowsPerSecond: 50000},
-        las: {columns: ['POSITION', 'COLOR_0']}
-      },
-      getPosition: {sql: 'POSITION'},
-      onDataProgress,
-      getNormal: [0, 1, 0],
-      getColor: {sql: 'COLOR_0'},
-      opacity: 0.5,
-      pointSize: 0.5,
-      // TODO (kaapp) currently webgpu requirement to ensure instanceColors are supplied
-      pickable: true
-    })
-  ];
-
   return (
     <DeckGL
       device={device}
-      views={new OrbitView({orbitAxis: 'Y', fovy: 50})}
       initialViewState={viewState}
       controller={{
         maxBounds: boundingBox
       }}
-      layers={layers}
       widgets={widgets}
-    />
+    >
+      <OrbitView orbitAxis="Y" fovy={50} />
+      <PointCloudLayer
+        id="laz-point-cloud-layer"
+        // Sample row: {POSITION: [-0.25, 4.5, -5.76]}
+        data={LAZ_SAMPLE}
+        loaders={[LASLoader]}
+        _dataLoadOptions="batched"
+        loadOptions={{
+          core: {batchSize: 25000, batchMaxRowsPerSecond: 50000},
+          las: {columns: ['POSITION', 'COLOR_0']}
+        }}
+        getPosition={{sql: 'POSITION'}}
+        onDataProgress={onDataProgress}
+        getNormal={[0, 1, 0]}
+        getColor={{sql: 'COLOR_0'}}
+        opacity={0.5}
+        pointSize={0.5}
+        // TODO (kaapp) currently webgpu requirement to ensure instanceColors are supplied
+        pickable={true}
+      />
+    </DeckGL>
   );
 }
 
