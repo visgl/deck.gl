@@ -490,3 +490,41 @@ test('InfoWidget#getTooltip renders a string in element through React', async ()
     app.container.remove();
   }
 });
+
+test('InfoWidget#getTooltip takes false in element as no element', async () => {
+  const ref = createRef<Deck>();
+  const app = renderInto(
+    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+      <InfoWidget
+        mode="click"
+        getTooltip={({object}) =>
+          object && {text: 'Plain', element: (object as {card: boolean}).card && <b>Card</b>}
+        }
+      />
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const click = (object: unknown) =>
+      act(() =>
+        widget.onClick({coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude], object} as any)
+      );
+    const popupText = () => document.querySelector('.deck-widget-popup-content')?.textContent;
+    click({card: false});
+    await vi.waitUntil(() => popupText() === 'Plain', {timeout: 3000});
+    click({card: true});
+    await vi.waitUntil(() => popupText()?.includes('Card'), {timeout: 3000});
+    click({card: false});
+    await vi.waitUntil(() => popupText() === 'Plain', {timeout: 3000});
+    click(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
