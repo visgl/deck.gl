@@ -74,13 +74,13 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
     this.setProps(this.props);
   }
 
-  /** Updates the props. A new `getTooltip` refreshes a shown tooltip from its last pick. */
+  /** Updates the props. A new `getTooltip` runs again on the last pick, to show, update or hide. */
   setProps(props: Partial<InfoWidgetProps>) {
     this.viewId = props.viewId ?? this.viewId;
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     super.setProps(props);
     // Position and style included
-    if (getTooltipChanged && this.tooltip && this.lastInfo) {
+    if (getTooltipChanged && this.lastInfo) {
       this.tooltip = this._getTooltip(this.lastInfo);
       this.updateHTML();
     }

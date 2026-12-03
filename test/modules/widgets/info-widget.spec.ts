@@ -183,4 +183,12 @@ test('InfoWidget#setProps refreshes the shown tooltip when getTooltip changes', 
   expect(widget.tooltip).toMatchObject({text: 'second', className: 'second', position: [1, 1]});
   const popup = testInstance.findElements('.deck-widget-popup-content')[0];
   expect(popup?.textContent).toBe('second');
+
+  // A callback that hides the tooltip, then one that shows it again for the same pick
+  widget.setProps({getTooltip: () => null});
+  await testInstance.idle();
+  expect(widget.tooltip).toBe(null);
+  widget.setProps({getTooltip: () => ({text: 'third'})});
+  await testInstance.idle();
+  expect(widget.tooltip?.text).toBe('third');
 });
