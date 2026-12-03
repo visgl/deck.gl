@@ -213,8 +213,11 @@ function isReactContent(value: unknown): boolean {
 
 /** One slot's latest React content, its stable mount function and the roots it is mounted in. */
 type Slot = {
+  /** The committed content. */
   node: ReactNode;
+  /** The mount function the widget receives in place of the content. */
   mount: (container: HTMLElement) => () => void;
+  /** The roots the content is mounted in, one per container. */
   mounted: Set<MountedReactContent>;
 };
 
