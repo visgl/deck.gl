@@ -302,8 +302,8 @@ export function useWidgetContentProps<PropsT extends object>(
  * picked object keeps its element and React tree, so its content updates in place across hovers;
  * another object gets a fresh tree. Without an object, as with binary data, the layer and index
  * identify the pick. A result without React content unmounts it. Shown content re-renders after
- * every commit, for context changes, and a new `getTooltip` runs again on the shown pick, since the
- * widget asks again only on the next hover.
+ * every commit, for context changes. A new wrapper per `getTooltip` lets the widget refresh a shown
+ * tooltip.
  *
  * @param getTooltip The component's `getTooltip` prop.
  * @param resetKey A value whose change unmounts the shown content, such as when the widget that
@@ -318,11 +318,9 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
   const lastResetKey = useRef(resetKey);
-  /** The shown pick, the call that showed it, the element its content renders into, and the root. */
+  /** The shown pick, the element its content renders into, and the root there. */
   const current = useRef<{
     pick: TooltipPick;
-    args: ArgsT;
-    getTooltip: (...args: ArgsT) => unknown;
     element: HTMLElement;
     node: ReactNode;
     root: MountedReactContent;
@@ -341,13 +339,6 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
       entry.root.unmount();
       current.current = null;
       return;
-    }
-    if (entry.getTooltip !== getTooltip) {
-      entry.getTooltip = getTooltip;
-      const node = getReactContent(getTooltip(...entry.args));
-      if (node !== undefined) {
-        entry.node = node;
-      }
     }
     entry.root.update(entry.node);
   });
@@ -387,15 +378,13 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
       const pick = {object, layer, sourceLayer, index};
       let entry = current.current;
       if (entry && isSamePick(entry.pick, pick)) {
-        Object.assign(entry, {args, getTooltip, node});
+        entry.node = node;
         entry.root.update(node);
       } else {
         unmount();
         const element = document.createElement('div');
         entry = {
           pick,
-          args,
-          getTooltip,
           element,
           node,
           root: mountReactContent(element, node, bridge.current, onError)
