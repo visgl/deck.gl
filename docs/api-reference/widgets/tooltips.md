@@ -31,18 +31,18 @@ new ZoomWidget({ zoomInTooltip: tip })
 
 ### Mounting content
 
-Experimental. `CompassWidget`'s `tooltip` also accepts a function. It is called with the tooltip's container each time the tooltip shows, and may return a cleanup function, which runs when the tooltip hides, the content changes or the widget is removed. Frameworks can render their own content this way:
+Experimental. Tooltip props also accept a function. It is called with the tooltip's container each time the tooltip shows, and may return a cleanup function, which runs when the tooltip hides, the content changes or the widget is removed. Frameworks render their own content this way:
 
 ```ts
-new CompassWidget({
-  tooltip: container => {
-    container.textContent = 'Reset to north';
+new ZoomWidget({
+  zoomInTooltip: container => {
+    container.textContent = 'Zoom In';
     return () => container.replaceChildren();
   }
 })
 ```
 
-The type of this content is `_WidgetContent` from `@deck.gl/core`. Other widgets' tooltip props will accept it in later releases.
+The type of this content is `_WidgetContent` from `@deck.gl/core`.
 
 ### Disabling tooltips
 
