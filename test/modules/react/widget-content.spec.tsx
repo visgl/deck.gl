@@ -6,8 +6,11 @@
 import {test, expect, vi} from 'vitest';
 import React, {
   Component,
+  Suspense,
   act,
   createContext,
+  startTransition,
+  use,
   useContext,
   useEffect,
   useState,
@@ -411,6 +414,68 @@ test('createWidgetComponent#render gives widgets without an id unique ids from t
       expect(id, 'built from the class default id').toMatch(/^counter/);
       expect(id).not.toMatch(/react-rendered/);
     }
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('createWidgetComponent#render reads committed context while a transition is pending', async () => {
+  let resolve!: () => void;
+  const pending = new Promise<void>(r => {
+    resolve = r;
+  });
+  let waited = false;
+  /** Suspends until `pending` resolves. */
+  function Waits() {
+    waited = true;
+    use(pending);
+    return null;
+  }
+  let widget: CounterWidget | undefined;
+  /** Shows the app context. */
+  function ContextUI() {
+    return <b id="context-ui">{useContext(AppContext)}</b>;
+  }
+  const Context = createWidgetComponent(CounterWidget, {
+    render: args => {
+      widget = args.widget;
+      return <ContextUI />;
+    }
+  });
+  let setLabel!: (label: string) => void;
+  /** Inside `DeckGL`, so the transition renders the widget component before it commits. */
+  function Inner() {
+    const [label, set] = useState('first');
+    setLabel = set;
+    return (
+      <AppContext.Provider value={label}>
+        <Suspense fallback={null}>
+          <Context id="context" />
+          {label === 'second' && <Waits />}
+        </Suspense>
+      </AppContext.Provider>
+    );
+  }
+  const app = renderInto(
+    <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+      <Inner />
+    </DeckGL>
+  );
+  const text = () => document.querySelector('#context-ui')?.textContent;
+  try {
+    await vi.waitUntil(() => text() === 'first', {timeout: 5000});
+
+    // Outside `act`, which would wait for the suspended render
+    startTransition(() => setLabel('second'));
+    await vi.waitUntil(() => waited, {timeout: 3000});
+    // The widget re-renders its UI, as it would from `onViewportChange`
+    act(() => widget!.updateHTML());
+    await new Promise(r => setTimeout(r, 50));
+    expect(text(), 'uncommitted context stays out').toBe('first');
+
+    await act(async () => resolve());
+    await vi.waitUntil(() => text() === 'second', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
