@@ -515,6 +515,7 @@ Returns one of the following:
 
   * `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   * `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  * `content` (string, `HTMLElement` or function, optional) - Experimental. Replaces `text` and `html`. See [Mounting content](https://deck.gl/next/docs/api-reference/widgets/tooltips.md#mounting-content).
   * `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   * `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 
