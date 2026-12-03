@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {useRef, type ReactNode} from 'react';
+import {useEffect, useRef, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
-import type {Widget} from '@deck.gl/core';
+import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {
   mountReactContent,
@@ -192,4 +192,105 @@ export function useWidgetRenderer(render: WidgetRenderFunction<Widget<any, any>>
   });
 
   return renderer.current;
+}
+
+/** A widget component's props, where each slot prop also takes React content. */
+export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<PropsT, SlotT> & {
+  [K in SlotT]?: PropsT[K] | ReactNode;
+};
+
+/** Whether a slot value is React content, not content the widget renders itself. */
+function isReactContent(value: unknown): boolean {
+  return (
+    value !== null &&
+    value !== undefined &&
+    typeof value !== 'boolean' &&
+    typeof value !== 'string' &&
+    typeof value !== 'function' &&
+    !(typeof HTMLElement !== 'undefined' && value instanceof HTMLElement)
+  );
+}
+
+/** One slot's latest React content, its stable mount function and the roots it is mounted in. */
+type Slot = {
+  /** The committed content. */
+  node: ReactNode;
+  /** The mount function the widget receives in place of the content. */
+  mount: (container: HTMLElement) => () => void;
+  /** The roots the content is mounted in, one per container. */
+  mounted: Set<MountedReactContent>;
+};
+
+/**
+ * Replaces React content in a widget component's slot props with mount functions. Each slot's
+ * mount function stays the same across renders, and mounted content updates in place. Content
+ * and context are published on commit, so a render that doesn't commit never reaches a widget.
+ *
+ * @param props The component's props.
+ * @param slotProps The props that take `_WidgetContent`.
+ * @returns Props for the widget class.
+ */
+export function useWidgetContentProps<PropsT extends object>(
+  props: PropsT,
+  slotProps: readonly string[]
+): PropsT {
+  const Bridge = useOptionalContextBridge();
+  const onError = useRethrowContentError();
+  const bridge = useRef(Bridge);
+  const slots = useRef(new Map<string, Slot>());
+  /** This render's content per slot, published on commit. */
+  const rendered = new Map<string, ReactNode>();
+
+  const result = {...props} as Record<string, unknown>;
+  for (const key of slotProps) {
+    const node = result[key] as ReactNode;
+    if (!isReactContent(node)) {
+      continue;
+    }
+    let slot = slots.current.get(key);
+    if (!slot) {
+      const newSlot: Slot = {
+        node,
+        mounted: new Set(),
+        mount: container => {
+          const content = mountReactContent(container, newSlot.node, bridge.current, onError);
+          newSlot.mounted.add(content);
+          return () => {
+            newSlot.mounted.delete(content);
+            content.unmount();
+          };
+        }
+      };
+      slot = newSlot;
+      slots.current.set(key, slot);
+    }
+    rendered.set(key, node);
+    result[key] = slot.mount satisfies WidgetContent;
+  }
+
+  useIsomorphicLayoutEffect(() => {
+    bridge.current = Bridge;
+    for (const [key, node] of rendered) {
+      const slot = slots.current.get(key)!;
+      slot.node = node;
+      for (const content of slot.mounted) {
+        content.update(node);
+      }
+    }
+  });
+
+  // Unmounts content that is still shown when the component unmounts, such as an open tooltip
+  useEffect(
+    () => () => {
+      for (const slot of slots.current.values()) {
+        for (const content of slot.mounted) {
+          content.unmount();
+        }
+        slot.mounted.clear();
+      }
+    },
+    []
+  );
+
+  return result as PropsT;
 }

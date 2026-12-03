@@ -144,7 +144,7 @@ Tooltip message displayed while hovering a mouse over the widget.
 
 Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
 
-Experimental: a function is called with the tooltip's container when the tooltip shows, and may return a cleanup function, which is called when the tooltip hides, the content changes or the widget is removed. See [Mounting content](./tooltips.md#mounting-content).
+Experimental: a function is called with the tooltip's container when the tooltip shows, and may return a cleanup function, which is called when the tooltip hides, the content changes or the widget is removed. See [Mounting content](./tooltips.md#mounting-content). With `@deck.gl/react`, it also takes React content, such as `tooltip={<Trans id="north" />}`.
 
 #### `transitionDuration` (number, optional) {#transitionduration}
 
