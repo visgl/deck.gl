@@ -5,7 +5,8 @@ import type {JSX} from 'preact';
 import {useEffect, useRef} from 'preact/hooks';
 import type {_WidgetContent as WidgetContent} from '@deck.gl/core';
 
-export type UserContentProps = JSX.HTMLAttributes<HTMLDivElement> & {
+// `content` replaces the HTML attribute of that name, which a div doesn't use
+export type UserContentProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, 'content'> & {
   text?: string;
   html?: string;
   element?: HTMLElement | null;
@@ -31,7 +32,7 @@ export const UserContent = ({content, ...props}: UserContentProps) => {
   return <StaticContent {...props} />;
 };
 
-const StaticContent = ({text, html, element, ...props}: UserContentProps) => {
+const StaticContent = ({text, html, element, ...props}: Omit<UserContentProps, 'content'>) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,7 +58,9 @@ const MountedContent = ({
   html,
   element,
   ...props
-}: UserContentProps & {mount: (container: HTMLElement) => void | (() => void)}) => {
+}: Omit<UserContentProps, 'content'> & {
+  mount: (container: HTMLElement) => void | (() => void);
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
