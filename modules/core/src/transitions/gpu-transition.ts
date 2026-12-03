@@ -106,6 +106,8 @@ export abstract class GPUTransitionBase<SettingsT extends TransitionSettings>
       buffer.destroy();
     }
     this.buffers.length = 0;
+    // Safe: the clone holds transition buffers only as external buffers, so
+    // DataColumn.delete() destroys only the clone's own placeholder buffer.
     this.attributeInTransition.delete();
   }
 }
