@@ -128,17 +128,17 @@ The `PopupWidget` accepts the generic [`WidgetProps`](../core/widget.md#widgetpr
 
 Anchor of the popup in world coordinates, e.g. [longitude, latitude].
 
-#### content (object) {#content}
+#### content (string | object | Function) {#content}
 
-Content to display in the popup. The object may contain the following fields:
+Content to display in the popup: a string, or an object with the following fields:
 
 * `text` (`string`) - Text content to display in the popup
 * `html` (`string`) - HTML content to display in the popup. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the popup
 
-Experimental: also takes a string, an `HTMLElement` or a mount function. See [Mounting content](./tooltips.md#mounting-content). Closing the popup unmounts the content. With `@deck.gl/react`, it also takes React content.
+Experimental: a [mount function](./tooltips.md#mounting-content), which runs its cleanup when the popup closes. With `@deck.gl/react`, React content.
 
-#### marker (object, optional) {#marker}
+#### marker (object | Function, optional) {#marker}
 
 Content to display at the anchor, regardless of whether the popup is open. Clicking on the marker opens the popup.
 The object may contain the following fields:
@@ -147,7 +147,7 @@ The object may contain the following fields:
 * `html` (`string`) - HTML content to display as the marker. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the marker
 
-Experimental: takes the same content as `content`.
+Experimental: a mount function or, with `@deck.gl/react`, React content, as for `content`.
 
 #### defaultIsOpen (boolean, optional) {#defaultisopen}
 
