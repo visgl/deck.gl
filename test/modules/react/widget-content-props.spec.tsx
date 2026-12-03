@@ -335,7 +335,7 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
   }
 });
 
-test('InfoWidget#getTooltip tells picks without objects apart by layer id and index', async () => {
+test('InfoWidget#getTooltip tells picks without objects apart by picked layer id and index', async () => {
   const ref = createRef<Deck>();
   const app = renderInto(
     <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
@@ -369,6 +369,18 @@ test('InfoWidget#getTooltip tells picks without objects apart by layer id and in
     await vi.waitUntil(() => counterText() === '#3:0', {timeout: 3000});
     clickCounter();
     hover(4, 5);
+    await vi.waitUntil(() => counterText() === '#4:0', {timeout: 3000});
+    clickCounter();
+    // The same index in another tile of the same root layer
+    act(() =>
+      widget.onHover({
+        coordinate,
+        index: 4,
+        object: 5,
+        layer: {id: 'points'},
+        sourceLayer: {id: 'points-tile-2'}
+      } as any)
+    );
     await vi.waitUntil(() => counterText() === '#4:0', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
