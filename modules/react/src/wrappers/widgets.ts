@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 // Every widget class that @deck.gl/widgets exports, as a component that takes the widget's props.
-import type {View} from '@deck.gl/core';
+import type {View, _WidgetContent} from '@deck.gl/core';
 import {
   _LegendWidget as DeckColorScaleWidget,
   CompassWidget as DeckCompassWidget,
@@ -109,9 +109,13 @@ export function IconWidget(props: IconWidgetProps): ReactElement {
 type InfoTooltipResult =
   | ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>
   | ReactNode
-  | (Exclude<ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>, string | null | undefined> & {
-      content?: ReactNode;
-    });
+  | (Omit<InfoTooltipContent, 'content'> & {content?: _WidgetContent | ReactNode});
+
+/** The object form of `InfoWidget`'s `getTooltip` result. */
+type InfoTooltipContent = Exclude<
+  ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>,
+  string | null | undefined
+>;
 
 /** Props of the `InfoWidget` component. */
 export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {

@@ -199,16 +199,20 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
   [K in SlotT]?: PropsT[K] | ReactNode;
 };
 
+/** The `$$typeof` of a portal from `createPortal`, which `isValidElement` doesn't accept. */
+const REACT_PORTAL = Symbol.for('react.portal');
+
 /**
- * Whether a value is React content: an element, a number or an array. Strings, elements, mount
- * functions and plain objects such as `{text, html}` are content the widget renders itself.
+ * Whether a value is React content: an element, a portal, a number or an array. Strings, elements,
+ * mount functions and plain objects such as `{text, html}` are content the widget renders itself.
  */
 function isReactContent(value: unknown): value is ReactNode {
   return (
     typeof value === 'number' ||
     typeof value === 'bigint' ||
     Array.isArray(value) ||
-    isValidElement(value)
+    isValidElement(value) ||
+    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL
   );
 }
 

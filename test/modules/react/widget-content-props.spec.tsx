@@ -16,6 +16,7 @@ import React, {
   useState,
   type ReactNode
 } from 'react';
+import {createPortal} from 'react-dom';
 import {createRoot, type Root} from 'react-dom/client';
 import type {Deck} from '@deck.gl/core';
 import {DeckGL} from '@deck.gl/react';
@@ -102,7 +103,7 @@ test('CompassWidget#tooltip updates React content in place', async () => {
   }
 });
 
-test('CompassWidget#tooltip renders numbers and arrays, and passes strings to the widget', async () => {
+test('CompassWidget#tooltip renders numbers, arrays and portals, and passes strings to the widget', async () => {
   const app = renderInto(<CompassApp tooltip={42} />);
   try {
     await showTooltip();
@@ -113,6 +114,12 @@ test('CompassWidget#tooltip renders numbers and arrays, and passes strings to th
 
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+
+    const target = document.createElement('div');
+    document.body.append(target);
+    act(() => app.root.render(<CompassApp tooltip={createPortal(<b>portal</b>, target)} />));
+    await vi.waitUntil(() => target.textContent === 'portal', {timeout: 3000});
+    target.remove();
   } finally {
     act(() => app.root.unmount());
     app.container.remove();

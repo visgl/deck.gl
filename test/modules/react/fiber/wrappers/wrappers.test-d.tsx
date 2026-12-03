@@ -13,7 +13,13 @@ import {LightingEffect, MapView, PostProcessEffect} from '@deck.gl/react/wrapper
 import {createLayerComponent, createViewComponent} from '@deck.gl/react/wrappers/factories';
 import {TileLayer} from '@deck.gl/react/wrappers/geo-layers';
 import {GeoJsonLayer, ScatterplotLayer} from '@deck.gl/react/wrappers/layers';
-import {_SplitterWidget as SplitterWidget, ZoomWidget} from '@deck.gl/react/wrappers/widgets';
+import {
+  _SplitterWidget as SplitterWidget,
+  CompassWidget,
+  InfoWidget,
+  PopupWidget,
+  ZoomWidget
+} from '@deck.gl/react/wrappers/widgets';
 
 type Point = {position: [number, number]; size: number};
 const points: Point[] = [{position: [0, 0], size: 1}];
@@ -65,6 +71,20 @@ describe('built-in wrapper types', () => {
     const _wrong = <GeoJsonLayer<Region> id="regions" getElevation={f => f.properties.area} />;
 
     expect(regions).toBeDefined();
+  });
+
+  it('types React content in widget slot props', () => {
+    const compass = <CompassWidget tooltip={<b>North</b>} />;
+    const popup = <PopupWidget position={[0, 0]} content={<b>Card</b>} marker={{text: 'Open'}} />;
+    const info = (
+      <InfoWidget
+        mode="hover"
+        getTooltip={({object}) => object && {content: <b>Card</b>, className: 'card'}}
+      />
+    );
+    const infoNode = <InfoWidget mode="hover" getTooltip={() => <b>Card</b>} />;
+
+    expect([compass, popup, info, infoNode]).toBeDefined();
   });
 
   it('types views, widgets and effects', () => {
