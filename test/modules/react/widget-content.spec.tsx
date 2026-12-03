@@ -83,6 +83,29 @@ function renderInto(element: React.ReactNode): {container: HTMLDivElement; root:
   return {container, root};
 }
 
+/**
+ * Waits like `vi.waitUntil`, and on timeout reports the state of `container`: which of the
+ * canvas, the widget container and the widget's root exist, and what the root holds.
+ */
+async function waitForWidgetUI(
+  container: HTMLElement,
+  condition: () => unknown,
+  widgetClass: string,
+  timeout = 5000
+): Promise<void> {
+  try {
+    await vi.waitUntil(condition, {timeout});
+  } catch (error) {
+    const root = container.querySelector(`.${widgetClass}`);
+    const state = {
+      canvases: container.querySelectorAll('canvas').length,
+      widgetContainers: container.querySelectorAll('.deck-widget-container').length,
+      widgetRoot: root ? root.outerHTML.slice(0, 200) : null
+    };
+    throw new Error(`${(error as Error).message} ${JSON.stringify(state)}`);
+  }
+}
+
 test('createWidgetComponent#render puts React UI in the widget root, in the shared container', async () => {
   function App({step, theme}: {step: number; theme: string}) {
     return (
@@ -147,7 +170,11 @@ test('createWidgetComponent#render unmounts the UI when the widget is removed', 
   }
   const app = renderInto(<TrackedApp show />);
   try {
-    await vi.waitUntil(() => document.querySelector('#tracked'), {timeout: 5000});
+    await waitForWidgetUI(
+      app.container,
+      () => document.querySelector('#tracked'),
+      'deck-widget-counter'
+    );
     act(() => app.root.render(<TrackedApp show={false} />));
     await vi.waitUntil(() => unmounted === 1 && !document.querySelector('#tracked'), {
       timeout: 3000
