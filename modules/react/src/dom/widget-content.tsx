@@ -282,12 +282,13 @@ export function useWidgetContentProps<PropsT extends object>(
     }
   });
 
+  // Keeps the slots, so an effect replay, as in Strict Mode, mounts their content again
   useEffect(
     () => () => {
       for (const slot of slots.current.values()) {
         slot.root?.unmount();
+        slot.root = null;
       }
-      slots.current.clear();
     },
     []
   );
