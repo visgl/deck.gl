@@ -45,6 +45,8 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
 
   isVisible: boolean = false;
   lastViewport?: Viewport;
+  /** The pick the shown tooltip came from, to refresh it when `getTooltip` changes. */
+  private lastInfo: PickingInfo | null = null;
 
   constructor(props: TooltipWidgetProps = {}) {
     super(props);
@@ -81,11 +83,24 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     if (!getTooltip) {
       return;
     }
+    this.lastInfo = info;
     const displayInfo = getTooltip(info);
     const canvasBounds = this.widgetManager?.getCanvasBounds(info.viewport);
     const x = info.x + (canvasBounds?.x || 0);
     const y = info.y + (canvasBounds?.y || 0);
     this.setTooltip(displayInfo, x, y);
+  }
+
+  /** Shows the tooltip again for its last pick, as after a new `getTooltip`. */
+  refresh(): void {
+    if (!this.isVisible || !this.lastInfo) {
+      return;
+    }
+    if (this.deck?.props.getTooltip) {
+      this.onHover(this.lastInfo);
+    } else {
+      this.setTooltip(null);
+    }
   }
 
   setTooltip(displayInfo: TooltipContent, x?: number, y?: number): void {

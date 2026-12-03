@@ -170,6 +170,39 @@ test('TooltipWidget#onHover accounts for canvas offset', () => {
   widgetManager.finalize();
 });
 
+test('TooltipWidget#refresh shows the last pick with the current getTooltip', () => {
+  const container = document.createElement('div');
+  const deck = {
+    props: {getTooltip: ({object}) => `first ${object.id}`} as {getTooltip: any},
+    getCanvasContext: () => ({
+      getCSSSize: () => [0, 0],
+      getPosition: () => [0, 0],
+      updatePosition() {}
+    })
+  };
+  const widgetManager = new WidgetManager({deck, parentElement: container});
+  const tooltip = new TooltipWidget();
+  widgetManager.addDefault(tooltip);
+
+  tooltip.onHover({object: {id: 'a'}, x: 5, y: 7});
+  expect(tooltip.rootElement?.innerText).toBe('first a');
+
+  deck.props.getTooltip = ({object}) => `second ${object.id}`;
+  tooltip.refresh();
+  expect(tooltip.rootElement?.innerText).toBe('second a');
+  expect(tooltip.rootElement?.style.transform).toBe('translate(5px, 7px)');
+
+  deck.props.getTooltip = () => null;
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  deck.props.getTooltip = () => 'hidden stays hidden';
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  widgetManager.finalize();
+});
+
 test('TooltipWidget#id', () => {
   expect(new TooltipWidget().id).toBe('default-tooltip');
   expect(new TooltipWidget({id: 'custom-tooltip'}).id).toBe('custom-tooltip');

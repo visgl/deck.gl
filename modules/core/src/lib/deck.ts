@@ -544,6 +544,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this.widgetManager?.finalize();
     this.widgetManager = null;
+    this.tooltip = null;
 
     this._canvasManager.finalize();
     if (this._isMultiCanvasMode()) {
@@ -585,7 +586,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Merge with existing props
     assert(!('_canvases' in props) || Array.isArray(props._canvases) === this._isMultiCanvasMode());
+    const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     Object.assign(this.props, props);
+    if (getTooltipChanged) {
+      // The tooltip asks again only on the next hover, so a shown one refreshes now
+      this.tooltip?.refresh();
+    }
     this._validateCanvasConfiguration(this.props);
     this._validateInternalPickingMode();
 
@@ -1814,7 +1820,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       deck: this,
       parentElement: widgetParent
     });
-    this.widgetManager.addDefault(new TooltipWidget());
+    this.tooltip = new TooltipWidget();
+    this.widgetManager.addDefault(this.tooltip);
 
     this.setProps({});
 

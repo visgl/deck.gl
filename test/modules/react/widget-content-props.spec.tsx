@@ -498,7 +498,7 @@ test('DeckGL#getTooltip renders React content in the default tooltip', async () 
   }
 });
 
-test('DeckGL#getTooltip refreshes shown React content from new props', async () => {
+test('DeckGL#getTooltip refreshes a shown tooltip from new props', async () => {
   const ref = createRef<Deck>();
   function App({label}: {label: string}) {
     return (
@@ -507,7 +507,7 @@ test('DeckGL#getTooltip refreshes shown React content from new props', async () 
         initialViewState={VIEW_STATE}
         width={200}
         height={200}
-        getTooltip={({object}) => object && <b id="deck-tip">{label}</b>}
+        getTooltip={({object}) => (object && label ? <b id="deck-tip">{label}</b> : null)}
       />
     );
   }
@@ -517,13 +517,22 @@ test('DeckGL#getTooltip refreshes shown React content from new props', async () 
     const tooltip = ref
       .current!.widgetManager!.getWidgets()
       .find(w => w.id === 'default-tooltip') as any;
+    // Once a frame is drawn, so the camera settling does not hide the tooltip
+    await vi.waitUntil(() => tooltip.lastViewport, {timeout: 3000});
+    await new Promise(resolve => requestAnimationFrame(resolve));
     act(() => tooltip.onHover({object: {id: 'a'}, x: 0, y: 0}));
     const text = () => document.querySelector('#deck-tip')?.textContent;
     await vi.waitUntil(() => text() === 'first', {timeout: 3000});
+    expect(tooltip.isVisible).toBe(true);
 
     // Without another hover
     act(() => app.root.render(<App label="second" />));
     await vi.waitUntil(() => text() === 'second', {timeout: 3000});
+
+    // A new callback that hides the tooltip
+    act(() => app.root.render(<App label="" />));
+    await vi.waitUntil(() => !document.querySelector('#deck-tip'), {timeout: 3000});
+    expect(tooltip.isVisible).toBe(false);
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
