@@ -300,3 +300,82 @@ test('createWidgetComponent#without render keeps the class UI', async () => {
     app.container.remove();
   }
 });
+
+/** Catches an error from its children and shows its message. */
+class FallbackBoundary extends Component<{children?: ReactNode}, {error: unknown}> {
+  state = {error: null as unknown};
+  static getDerivedStateFromError(error: unknown) {
+    return {error};
+  }
+  render() {
+    return this.state.error ? (
+      <p id="fallback">{String((this.state.error as Error).message)}</p>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+test('createWidgetComponent#render hands an error thrown by render itself to the error boundaries', async () => {
+  // Throws on a later update, when deck.gl calls `onRenderHTML` after `setProps`
+  const FailingWidget = createWidgetComponent(CounterWidget, {
+    render: ({props}) => {
+      if (props.step === 3) {
+        throw new Error('render function failed');
+      }
+      return <i id="render-ok">ok</i>;
+    }
+  });
+  function App({step}: {step: number}) {
+    return (
+      <FallbackBoundary>
+        <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+          <FailingWidget id="failing" step={step} />
+        </DeckGL>
+      </FallbackBoundary>
+    );
+  }
+  // React logs caught errors; keep the test output readable
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = renderInto(<App step={1} />);
+  try {
+    await vi.waitUntil(() => document.querySelector('#render-ok'), {timeout: 5000});
+    act(() => app.root.render(<App step={3} />));
+    await vi.waitUntil(() => document.querySelector('#fallback'), {timeout: 5000});
+    expect(document.querySelector('#fallback')!.textContent).toBe('render function failed');
+  } finally {
+    consoleError.mockRestore();
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('createWidgetComponent#switches between the class UI and React UI for the same id', async () => {
+  const Plain = createWidgetComponent(CounterWidget);
+  const Rendered = createWidgetComponent(CounterWidget, {
+    render: () => <i id="switch-ui">react</i>
+  });
+  function App({react}: {react: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {react ? <Rendered id="switch" /> : <Plain id="switch" />}
+      </DeckGL>
+    );
+  }
+  const widgetText = () => document.querySelector('.deck-widget-counter')?.textContent;
+  const app = renderInto(<App react={false} />);
+  try {
+    await vi.waitUntil(() => widgetText() === 'plain:0', {timeout: 5000});
+
+    act(() => app.root.render(<App react />));
+    await vi.waitUntil(() => widgetText() === 'react', {timeout: 3000});
+    expect(document.querySelectorAll('.deck-widget-counter').length, 'one widget').toBe(1);
+
+    act(() => app.root.render(<App react={false} />));
+    await vi.waitUntil(() => widgetText() === 'plain:0', {timeout: 3000});
+    expect(document.querySelector('#switch-ui'), 'the React UI is unmounted').toBeNull();
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});

@@ -48,6 +48,32 @@ export const WIDGET_RENDERER: unique symbol = Symbol('deck.gl React widget rende
 /** The renderer each widget's React UI is mounted with. */
 const mountedWith = new WeakMap<Widget<any, any>, WidgetRenderer>();
 
+/**
+ * Renders a widget's UI, passing an error to the component that rendered the widget, so the
+ * app's error boundary gets it instead of the deck.gl code that called `onRenderHTML`.
+ * @returns The UI, or `undefined` after an error.
+ */
+function renderWidgetUI(renderer: WidgetRenderer, widget: Widget<any, any>): ReactNode | undefined {
+  try {
+    return renderer.render({widget, props: widget.props});
+  } catch (error) {
+    renderer.onError(error);
+    return undefined;
+  }
+}
+
+/**
+ * The widget type of a class's React-rendered subclasses. `WidgetManager` reuses an earlier
+ * widget only when the new one has the same type, the class default id, so a different type
+ * makes it replace the widget when an app switches between a plain component and one with
+ * `render`, instead of keeping the instance that renders the other way.
+ * @param defaultId The class default id.
+ * @returns The type of its React-rendered subclasses.
+ */
+function getRenderedWidgetType(defaultId: string | undefined): string {
+  return `${defaultId ?? 'widget'}-react-rendered`;
+}
+
 /** Unmounts a widget's React UI, if it has one. */
 function unmountWidgetUI(widget: Widget<any, any>): void {
   const renderer = mountedWith.get(widget);
@@ -70,8 +96,12 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
   const Base = WidgetClass as unknown as abstract new (...args: any[]) => Widget<any, any>;
   // Abstract only for TypeScript: `WidgetClass` is concrete, and implements `placement`,
   // `className` and `onRenderHTML`
+  const baseDefaults = (Base as unknown as {defaultProps?: {id?: string}}).defaultProps;
   /** `WidgetClass` with its UI rendered by React from the renderer in its props. */
   abstract class ReactRenderedWidget extends Base {
+    /** The class defaults, with a default id that gives these widgets their own type. */
+    static defaultProps = {...baseDefaults, id: getRenderedWidgetType(baseDefaults?.id)};
+
     onRenderHTML(rootElement: HTMLElement): void {
       const renderer = (this.props as {[WIDGET_RENDERER]?: WidgetRenderer})[WIDGET_RENDERER];
       if (!renderer) {
@@ -83,7 +113,7 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
         // Another component now renders this widget, with its own UI and context
         unmountWidgetUI(this);
       }
-      const node = renderer.render({widget: this, props: this.props});
+      const node = renderWidgetUI(renderer, this);
       const mounted = renderer.mounted.get(this);
       if (mounted) {
         mounted.update(node);
@@ -133,7 +163,7 @@ export function useWidgetRenderer(render: WidgetRenderFunction<Widget<any, any>>
   useIsomorphicLayoutEffect(() => {
     const {mounted} = renderer.current!;
     for (const [widget, content] of mounted) {
-      content.update(renderer.current!.render({widget, props: widget.props}));
+      content.update(renderWidgetUI(renderer.current!, widget));
     }
   });
 

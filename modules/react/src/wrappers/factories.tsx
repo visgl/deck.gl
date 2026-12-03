@@ -139,10 +139,13 @@ export function createWidgetComponent<WidgetClassT extends new (props: never) =>
   // One subclass per component, so deck.gl sees the same widget type on every render
   const RenderedClass = createReactRenderedWidgetClass(WidgetClass);
   const renderFunction = render as unknown as WidgetRenderFunction<Widget<any, any>>;
+  // The subclass has its own default id, as its widget type; widgets keep the class's
+  const defaultId = (WidgetClass as unknown as {defaultProps?: {id?: string}}).defaultProps?.id;
   return nameComponent(function WidgetComponent(props: ConstructorProps<WidgetClassT>) {
     const renderer = useWidgetRenderer(renderFunction);
+    const id = (props as {id?: string}).id || defaultId;
     return renderWidget(
-      new RenderedClass({...(props as object), [WIDGET_RENDERER]: renderer} as never)
+      new RenderedClass({...(props as object), id, [WIDGET_RENDERER]: renderer} as never)
     );
   }, WidgetClass);
 }
