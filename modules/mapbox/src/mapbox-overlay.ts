@@ -44,6 +44,12 @@ export type MapboxOverlayProps = Omit<
  */
 export default class MapboxOverlay implements IControl {
   private _props: MapboxOverlayProps;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck?: Deck<any>;
   private _map?: Map;
   private _container?: HTMLDivElement;

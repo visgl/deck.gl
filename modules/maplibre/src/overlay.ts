@@ -48,6 +48,12 @@ export type MapLibreOverlayProps = Omit<
 /** Renders deck.gl layers over a MapLibre map and synchronizes with its camera. */
 export default class MapLibreOverlay implements IControl {
   private _props: MapLibreOverlayProps;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck?: Deck<any>;
   private _map?: MapLibreMap;
   private _container?: HTMLDivElement;
