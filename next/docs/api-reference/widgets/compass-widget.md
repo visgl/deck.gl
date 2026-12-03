@@ -199,11 +199,13 @@ The `CompassWidget` accepts the generic [`WidgetProps`](https://deck.gl/next/doc
 
 Tooltip message displayed while hovering a mouse over the widget.
 
-#### `tooltip` (string | HTMLElement | false, optional)[​](#tooltip "Direct link to tooltip")
+#### `tooltip` (string | HTMLElement | Function | false, optional)[​](#tooltip "Direct link to tooltip")
 
 * Default: value of `label`
 
 Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
+
+Experimental: a function is called with the tooltip's container when the tooltip shows, and may return a cleanup function, which is called when the tooltip hides, the content changes or the widget is removed. See [Mounting content](https://deck.gl/next/docs/api-reference/widgets/tooltips.md#mounting-content).
 
 #### `transitionDuration` (number, optional)[​](#transitionduration "Direct link to transitionduration")
 
