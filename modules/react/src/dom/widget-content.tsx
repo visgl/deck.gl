@@ -220,7 +220,8 @@ type Slot = {
 
 /**
  * Replaces React content in a widget component's slot props with mount functions. Each slot's
- * mount function stays the same across renders, and mounted content updates in place.
+ * mount function stays the same across renders, and mounted content updates in place. Content
+ * and context are published on commit, so a render that doesn't commit never reaches a widget.
  *
  * @param props The component's props.
  * @param slotProps The props that take `_WidgetContent`.
@@ -233,8 +234,9 @@ export function useWidgetContentProps<PropsT extends object>(
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
-  bridge.current = Bridge;
   const slots = useRef(new Map<string, Slot>());
+  /** This render's content per slot, published on commit. */
+  const rendered = new Map<string, ReactNode>();
 
   const result = {...props} as Record<string, unknown>;
   for (const key of slotProps) {
@@ -259,14 +261,17 @@ export function useWidgetContentProps<PropsT extends object>(
       slot = newSlot;
       slots.current.set(key, slot);
     }
-    slot.node = node;
+    rendered.set(key, node);
     result[key] = slot.mount satisfies WidgetContent;
   }
 
   useIsomorphicLayoutEffect(() => {
-    for (const slot of slots.current.values()) {
+    bridge.current = Bridge;
+    for (const [key, node] of rendered) {
+      const slot = slots.current.get(key)!;
+      slot.node = node;
       for (const content of slot.mounted) {
-        content.update(slot.node);
+        content.update(node);
       }
     }
   });

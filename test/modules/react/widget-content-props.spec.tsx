@@ -4,7 +4,17 @@
 
 // React content in built-in widgets' slot props, such as `CompassWidget`'s `tooltip`.
 import {test, expect, vi} from 'vitest';
-import React, {act, createContext, useContext, useEffect, type ReactNode} from 'react';
+import React, {
+  Suspense,
+  act,
+  createContext,
+  startTransition,
+  use,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode
+} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react';
 import {CompassWidget} from '@deck.gl/react/widgets';
@@ -127,6 +137,57 @@ test('CompassWidget#tooltip unmounts open React content when the widget is remov
     act(() => app.root.render(<App show={false} />));
     await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
     expect(document.querySelector('#open-tip')).toBeFalsy();
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('CompassWidget#tooltip shows committed content while a transition is pending', async () => {
+  let resolve!: () => void;
+  const pending = new Promise<void>(r => {
+    resolve = r;
+  });
+  let waited = false;
+  /** Suspends until `pending` resolves. */
+  function Waits() {
+    waited = true;
+    use(pending);
+    return null;
+  }
+  let setLabel!: (label: string) => void;
+  /** Inside `DeckGL`, so the transition renders the widget component before it commits. */
+  function Inner() {
+    const [label, set] = useState('first');
+    setLabel = set;
+    return (
+      <Suspense fallback={null}>
+        <CompassWidget tooltip={<b>{label}</b>} />
+        {label === 'second' && <Waits />}
+      </Suspense>
+    );
+  }
+  const app = renderInto(
+    <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+      <Inner />
+    </DeckGL>
+  );
+  try {
+    const trigger = await showTooltip();
+    await vi.waitUntil(() => tooltipText() === 'first', {timeout: 3000});
+    act(() => {
+      trigger.dispatchEvent(new PointerEvent('pointerleave', {bubbles: true}));
+    });
+
+    // Outside `act`, which would wait for the suspended render
+    startTransition(() => setLabel('second'));
+    await vi.waitUntil(() => waited, {timeout: 3000});
+    await showTooltip();
+    await vi.waitUntil(() => tooltipText(), {timeout: 3000});
+    expect(tooltipText(), 'uncommitted content stays out').toBe('first');
+
+    await act(async () => resolve());
+    await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
