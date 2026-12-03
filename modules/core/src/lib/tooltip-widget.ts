@@ -111,7 +111,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       this.isVisible = false;
       el.style.display = 'none';
       return;
-    } else if (displayInfo.content) {
+    } else if (displayInfo.content !== undefined) {
       this.renderContent(el, displayInfo.content);
       if (displayInfo.className) {
         el.className = displayInfo.className;

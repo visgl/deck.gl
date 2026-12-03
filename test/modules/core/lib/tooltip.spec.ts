@@ -188,6 +188,9 @@ test('TooltipWidget#setTooltip with content', () => {
   tooltip.setTooltip({content: element}, 0, 0);
   expect(el.firstChild).toBe(element);
 
+  tooltip.setTooltip({content: '', text: 'Ignored'}, 0, 0);
+  expect(el.innerText, 'empty content clears the tooltip').toBe('');
+
   widgetManager.finalize();
 });
 
