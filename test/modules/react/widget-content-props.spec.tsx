@@ -5,6 +5,7 @@
 // React content in built-in widgets' slot props, such as `CompassWidget`'s `tooltip`.
 import {test, expect, vi} from 'vitest';
 import React, {
+  StrictMode,
   Suspense,
   act,
   createContext,
@@ -18,6 +19,7 @@ import React, {
 import {createRoot, type Root} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react';
 import {CompassWidget} from '@deck.gl/react/widgets';
+import {useWidgetContentProps} from '../../../modules/react/src/dom/widget-content';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -93,6 +95,27 @@ test('CompassWidget#tooltip updates React content in place', async () => {
     act(() => app.root.render(<CompassApp tooltip={<Tip label="second" />} />));
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
     expect(mounts, 'not remounted').toBe(1);
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('useWidgetContentProps mounts content again after a Strict Mode effect replay', async () => {
+  let tooltip: HTMLElement | undefined;
+  function Widget() {
+    tooltip = useWidgetContentProps({tooltip: <b>strict</b>}, ['tooltip']).tooltip as HTMLElement;
+    return null;
+  }
+  const app = renderInto(
+    <StrictMode>
+      <Widget />
+    </StrictMode>
+  );
+  try {
+    // After the deferred unmount of the replayed cleanup
+    await act(async () => {});
+    expect(tooltip?.textContent).toBe('strict');
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
