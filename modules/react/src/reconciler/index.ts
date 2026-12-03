@@ -14,6 +14,10 @@ export {RootErrorBoundary as _RootErrorBoundary} from './error-boundary';
 export {
   createReactRenderedWidgetClass as _createReactRenderedWidgetClass,
   useWidgetRenderer as _useWidgetRenderer,
-  WIDGET_RENDERER as _WIDGET_RENDERER
+  WIDGET_RENDERER as _WIDGET_RENDERER,
+  useWidgetContentProps as _useWidgetContentProps
 } from '../dom/widget-content';
-export type {WidgetRenderFunction as _WidgetRenderFunction} from '../dom/widget-content';
+export type {
+  WidgetComponentProps as _WidgetComponentProps,
+  WidgetRenderFunction as _WidgetRenderFunction
+} from '../dom/widget-content';
