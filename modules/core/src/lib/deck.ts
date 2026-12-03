@@ -104,6 +104,12 @@ type CursorState = {
   metaKey: boolean;
 };
 
+/** Modifier keys whose states are passed to `getCursor` */
+const MODIFIER_KEYS = ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as const;
+
+/** Name of a modifier key state in `CursorState` */
+type ModifierKey = (typeof MODIFIER_KEYS)[number];
+
 type InternalPickingMode = 'sync' | 'async';
 type PointPickResult = {
   result: PickingInfo[];
@@ -1644,12 +1650,23 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Basemap integrations forward their own event objects as `srcEvent`, which wrap the DOM event
     // in `originalEvent` (Mapbox, MapLibre) or `domEvent` (Google Maps).
     const srcEvent = event.srcEvent as any;
-    const domEvent = srcEvent?.originalEvent ?? srcEvent?.domEvent ?? srcEvent;
+    this._setModifierKeys(srcEvent?.originalEvent ?? srcEvent?.domEvent ?? srcEvent);
+  }
 
-    this.cursorState.shiftKey = Boolean(domEvent?.shiftKey);
-    this.cursorState.ctrlKey = Boolean(domEvent?.ctrlKey);
-    this.cursorState.altKey = Boolean(domEvent?.altKey);
-    this.cursorState.metaKey = Boolean(domEvent?.metaKey);
+  /**
+   * Stores the modifier key states of an input event, and refreshes the cursor as soon as any of
+   * them changes instead of waiting for the next frame. Omitting `source` releases all keys.
+   */
+  private _setModifierKeys(source?: Partial<Pick<CursorState, ModifierKey>>): void {
+    let changed = false;
+    for (const key of MODIFIER_KEYS) {
+      const pressed = Boolean(source?.[key]);
+      changed ||= this.cursorState[key] !== pressed;
+      this.cursorState[key] = pressed;
+    }
+    if (changed) {
+      this._updateCursor();
+    }
   }
 
   private _updateCursor(): void {

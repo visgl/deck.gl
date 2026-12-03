@@ -1219,6 +1219,36 @@ test('Deck#getCursor receives modifier keys from pointer events', async () => {
   deck.finalize();
 });
 
+test('Deck#modifier key changes refresh the cursor without waiting for a frame', async () => {
+  const getCursor = vi.fn(({shiftKey}) => (shiftKey ? 'crosshair' : 'grab'));
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 12},
+    layers: [],
+    getCursor
+  });
+
+  await waitForRender(deck);
+  const canvas = deck.getCanvas()!;
+  expect(canvas.style.cursor).toBe('grab');
+
+  const shiftEvent = {offsetCenter: {x: 0, y: 0}, srcEvent: {shiftKey: true}};
+  // @ts-expect-error testing with a partial pointer event
+  deck._onPointerDown({...shiftEvent, type: 'pointerdown'});
+  expect(canvas.style.cursor, 'pressing a modifier key updates the cursor right away').toBe(
+    'crosshair'
+  );
+
+  getCursor.mockClear();
+  // @ts-expect-error testing with a partial pointer event
+  deck._onPointerMove({...shiftEvent, type: 'pointermove'});
+  expect(getCursor, 'unchanged modifier keys do not refresh the cursor').not.toHaveBeenCalled();
+
+  deck.finalize();
+});
+
 test('Deck#controller pickPosition returns null in async mode', async () => {
   const deck = new Deck({
     device,
