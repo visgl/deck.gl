@@ -156,11 +156,10 @@ export function App() {
 }
 ```
 
+The base class creates the root element as for any widget, so the `deck-widget` class, the widget's own class name, `props.className` and `props.style` are applied, and the widget sits in the shared widget container at its `placement`. The UI renders with the context of the tree around `DeckGL`, so it can read your application's context, theme provider or store, and an error thrown while rendering it reaches the error boundaries around `DeckGL`. New props reach the widget and the UI, which updates in place and keeps its state.
+
 Remarks:
 
-* The base class creates the root element as for any widget, so the `deck-widget` class, the widget's own class name, `props.className` and `props.style` are applied, and the widget sits in the shared widget container at its `placement`.
-* The UI renders with the context of the tree around `DeckGL`, so it can read your application's context, theme provider or store. An error thrown while rendering it reaches the error boundaries around `DeckGL`.
-* New props reach the widget and the UI, which updates in place and keeps its state.
 * deck.gl keeps the first widget with each `id` and passes it the props of each new one. Give the component an `id`.
 * Widget containers have `pointer-events: none` so they do not block interaction with the map. Interactive elements must set `pointer-events: auto`.
 
