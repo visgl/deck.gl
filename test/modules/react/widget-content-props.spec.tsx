@@ -23,7 +23,10 @@ import type {Deck} from '@deck.gl/core';
 import {DeckGL} from '@deck.gl/react';
 import {CompassWidget, InfoWidget, PopupWidget} from '@deck.gl/react/widgets';
 import {InfoWidget as CoreInfoWidget} from '@deck.gl/widgets';
-import {useWidgetContentProps} from '../../../modules/react/src/dom/widget-content';
+import {
+  useReactTooltip,
+  useWidgetContentProps
+} from '../../../modules/react/src/dom/widget-content';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -594,6 +597,35 @@ test('InfoWidget#getTooltip takes false in element as no element', async () => {
     await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
       timeout: 3000
     });
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('useReactTooltip runs a new getTooltip on the shown pick, and unmounts on a reset', async () => {
+  let getTooltip!: (info: {object?: unknown}) => unknown;
+  let unmounted = 0;
+  function Card({label}: {label: string}) {
+    useEffect(() => () => void unmounted++, []);
+    return <b>{label}</b>;
+  }
+  function Host({label, resetKey}: {label: string; resetKey: number}) {
+    getTooltip = useReactTooltip(({object}) => object && <Card label={label} />, resetKey)!;
+    return null;
+  }
+  const app = renderInto(<Host label="first" resetKey={1} />);
+  try {
+    const {element} = getTooltip({object: {id: 'a'}}) as {element: HTMLElement};
+    await vi.waitUntil(() => element.textContent === 'first', {timeout: 3000});
+
+    // The widget does not ask again until the next hover
+    act(() => app.root.render(<Host label="second" resetKey={1} />));
+    await vi.waitUntil(() => element.textContent === 'second', {timeout: 3000});
+    expect(unmounted).toBe(0);
+
+    act(() => app.root.render(<Host label="second" resetKey={2} />));
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();

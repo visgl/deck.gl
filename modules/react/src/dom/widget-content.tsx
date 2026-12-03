@@ -301,22 +301,28 @@ export function useWidgetContentProps<PropsT extends object>(
  * and returns one that renders the content into an element and passes that instead. The same
  * picked object keeps its element and React tree, so its content updates in place across hovers;
  * another object gets a fresh tree. Without an object, as with binary data, the layer and index
- * identify the pick. A result without React content unmounts it. A new wrapper
- * per `getTooltip` lets the widget refresh a shown tooltip on commit, and shown content re-renders
- * after every commit, for context changes.
+ * identify the pick. A result without React content unmounts it. Shown content re-renders after
+ * every commit, for context changes, and a new `getTooltip` runs again on the shown pick, since the
+ * widget asks again only on the next hover.
  *
  * @param getTooltip The component's `getTooltip` prop.
+ * @param resetKey A value whose change unmounts the shown content, such as when the widget that
+ *   shows it is replaced.
  * @returns A `getTooltip` for the widget or `Deck`.
  */
 export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
-  getTooltip: ((...args: ArgsT) => unknown) | undefined
+  getTooltip: ((...args: ArgsT) => unknown) | undefined,
+  resetKey?: unknown
 ): ((...args: ArgsT) => unknown) | undefined {
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
-  /** The shown pick, the element its content renders into, and the root there. */
+  const lastResetKey = useRef(resetKey);
+  /** The shown pick, the call that showed it, the element its content renders into, and the root. */
   const current = useRef<{
     pick: TooltipPick;
+    args: ArgsT;
+    getTooltip: (...args: ArgsT) => unknown;
     element: HTMLElement;
     node: ReactNode;
     root: MountedReactContent;
@@ -324,17 +330,26 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
 
   useIsomorphicLayoutEffect(() => {
     bridge.current = Bridge;
+    const reset = !Object.is(lastResetKey.current, resetKey);
+    lastResetKey.current = resetKey;
     const entry = current.current;
     if (!entry) {
       return;
     }
-    if (getTooltip) {
-      entry.root.update(entry.node);
-    } else {
-      // Without a callback the widget never asks again, so the shown content is done
+    if (!getTooltip || reset) {
+      // Without a callback, or with a new widget, the shown content is done
       entry.root.unmount();
       current.current = null;
+      return;
     }
+    if (entry.getTooltip !== getTooltip) {
+      entry.getTooltip = getTooltip;
+      const node = getReactContent(getTooltip(...entry.args));
+      if (node !== undefined) {
+        entry.node = node;
+      }
+    }
+    entry.root.update(entry.node);
   });
 
   useEffect(
@@ -372,13 +387,15 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
       const pick = {object, layer, sourceLayer, index};
       let entry = current.current;
       if (entry && isSamePick(entry.pick, pick)) {
-        entry.node = node;
+        Object.assign(entry, {args, getTooltip, node});
         entry.root.update(node);
       } else {
         unmount();
         const element = document.createElement('div');
         entry = {
           pick,
+          args,
+          getTooltip,
           element,
           node,
           root: mountReactContent(element, node, bridge.current, onError)
