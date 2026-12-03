@@ -3,11 +3,17 @@
 // Copyright (c) vis.gl contributors
 
 import 'client-only';
-import type {Effect, Layer, View} from '@deck.gl/core';
+import type {Effect, Layer, View, Widget} from '@deck.gl/core';
 import type {ReactElement, ReactNode} from 'react';
 
 import {markGeneratedEffectId} from '../shared/generated-effect-id';
 import type {AnyWidget} from '../types/jsx';
+import {
+  createReactRenderedWidgetClass,
+  useWidgetRenderer,
+  WIDGET_RENDERER,
+  type WidgetRenderFunction
+} from '../dom/widget-content';
 
 /**
  * The props a layer class's constructor takes. The wrappers cast their public props type, such as
@@ -97,17 +103,47 @@ export function createViewComponent<ViewClassT extends new (props: never) => Vie
   }, ViewClass);
 }
 
+/** Options of `createWidgetComponent`. */
+export type WidgetComponentOptions<WidgetClassT extends new (props: never) => AnyWidget> = {
+  /**
+   * Experimental, for custom widgets only. Renders the widget's UI with React, in place of the
+   * class's `onRenderHTML`, into the root element the widget creates. Receives the widget
+   * deck.gl keeps, so the UI can call its methods, and its current props.
+   */
+  render?: (args: {
+    widget: InstanceType<WidgetClassT>;
+    props: InstanceType<WidgetClassT>['props'];
+  }) => ReactNode;
+};
+
 /**
  * Wraps a widget class as a component that renders a `<deckWidget>` element.
  *
  * deck.gl keeps the first widget with a given id and passes it the props of each new one,
  * so the widget keeps its DOM and state across renders.
+ *
+ * With `render`, the component uses one subclass of `WidgetClass` whose UI React renders. It is
+ * meant for custom widgets: a built-in widget's UI is not replaced this way.
  */
 export function createWidgetComponent<WidgetClassT extends new (props: never) => AnyWidget>(
-  WidgetClass: WidgetClassT
+  WidgetClass: WidgetClassT,
+  options: WidgetComponentOptions<WidgetClassT> = {}
 ): (props: ConstructorProps<WidgetClassT>) => ReactElement {
+  const {render} = options;
+  if (!render) {
+    return nameComponent(function WidgetComponent(props: ConstructorProps<WidgetClassT>) {
+      return renderWidget(new WidgetClass(props as never));
+    }, WidgetClass);
+  }
+
+  // One subclass per component, so deck.gl sees the same widget type on every render
+  const RenderedClass = createReactRenderedWidgetClass(WidgetClass);
+  const renderFunction = render as unknown as WidgetRenderFunction<Widget<any, any>>;
   return nameComponent(function WidgetComponent(props: ConstructorProps<WidgetClassT>) {
-    return renderWidget(new WidgetClass(props as never));
+    const renderer = useWidgetRenderer(renderFunction);
+    return renderWidget(
+      new RenderedClass({...(props as object), [WIDGET_RENDERER]: renderer} as never)
+    );
   }, WidgetClass);
 }
 
