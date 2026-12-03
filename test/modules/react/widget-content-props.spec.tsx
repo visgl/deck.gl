@@ -530,6 +530,40 @@ test('DeckGL#getTooltip refreshes shown React content from new props', async () 
   }
 });
 
+test('InfoWidget#getTooltip unmounts shown React content when the widget is replaced', async () => {
+  const ref = createRef<Deck>();
+  let unmounted = 0;
+  function Card() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>card</b>;
+  }
+  function App({id}: {id: string}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget id={id} mode="hover" getTooltip={({object}) => object != null && <Card />} />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App id="first" />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
+    act(() => widget.onHover({coordinate, object: {id: 'a'}} as any));
+    await vi.waitUntil(() => document.querySelector('.deck-widget-popup-content b'), {
+      timeout: 3000
+    });
+
+    act(() => app.root.render(<App id="second" />));
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
 test('InfoWidget#getTooltip unmounts shown React content when getTooltip is removed', async () => {
   const ref = createRef<Deck>();
   let unmounted = 0;
