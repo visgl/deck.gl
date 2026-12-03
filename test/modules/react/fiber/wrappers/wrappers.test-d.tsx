@@ -83,8 +83,11 @@ describe('built-in wrapper types', () => {
       />
     );
     const infoNode = <InfoWidget mode="hover" getTooltip={() => <b>Card</b>} />;
+    const infoText = <InfoWidget mode="hover" getTooltip={() => ({element: 'Card'})} />;
+    // @ts-expect-error A plain string isn't a marker; wrap it as `{text}`.
+    const _textMarker = <PopupWidget position={[0, 0]} content="Card" marker="Open" />;
 
-    expect([compass, popup, info, infoNode]).toBeDefined();
+    expect([compass, popup, info, infoNode, infoText]).toBeDefined();
   });
 
   it('types views, widgets and effects', () => {

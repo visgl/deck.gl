@@ -146,7 +146,10 @@ const POPUP_SLOTS = ['content', 'marker'] as const;
  * also take React content.
  */
 export function PopupWidget(
-  props: WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>
+  props: Omit<WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>, 'marker'> & {
+    /** As the widget's `marker`, or a React element. A plain string isn't a marker. */
+    marker?: PopupWidgetProps['marker'] | ReactElement;
+  }
 ): ReactElement {
   return renderWidget(
     new DeckPopupWidget(
