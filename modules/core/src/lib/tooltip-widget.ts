@@ -77,6 +77,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     this.lastViewport = viewport;
   }
 
+  /** Shows the tooltip for the hovered pick and remembers the pick for `refresh`. */
   onHover(info: PickingInfo) {
     const {deck} = this;
     const getTooltip = deck && deck.props.getTooltip;
