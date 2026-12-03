@@ -187,6 +187,11 @@ test('TooltipWidget#setTooltip with content', () => {
   element.textContent = 'Element';
   tooltip.setTooltip({content: element}, 0, 0);
   expect(el.firstChild).toBe(element);
+  const observer = new MutationObserver(() => {});
+  observer.observe(el, {childList: true});
+  tooltip.setTooltip({content: element}, 5, 5);
+  expect(observer.takeRecords(), 'the same element stays attached').toEqual([]);
+  observer.disconnect();
 
   tooltip.setTooltip({content: '', text: 'Ignored'}, 0, 0);
   expect(el.innerText, 'empty content clears the tooltip').toBe('');

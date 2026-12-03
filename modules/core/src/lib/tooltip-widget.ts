@@ -47,7 +47,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   isVisible: boolean = false;
   lastViewport?: Viewport;
 
-  /** The mount function whose content is in the tooltip, and its cleanup. */
+  /** The element or mount function in the tooltip, and its cleanup. */
   private mounted: {content: _WidgetContent; cleanup: void | (() => void)} | null = null;
 
   constructor(props: TooltipWidgetProps = {}) {
@@ -137,7 +137,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     }
   }
 
-  /** Renders `content` into `el`, remounting a function only when it changes. */
+  /** Renders `content` into `el`, remounting an element or function only when it changes. */
   private renderContent(el: HTMLElement, content: _WidgetContent): void {
     if (this.mounted?.content === content) {
       return;
@@ -150,6 +150,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       this.mounted = {content, cleanup: content(el)};
     } else {
       el.replaceChildren(content);
+      this.mounted = {content, cleanup: undefined};
     }
   }
 
