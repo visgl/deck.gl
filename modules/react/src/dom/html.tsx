@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+// Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
+
 import {useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
 import {useContextBridge} from 'its-fine';
