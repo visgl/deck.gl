@@ -27,10 +27,10 @@ deck.gl elements, and components that render them: [components](components.md) f
 
 #### `getTooltip` (Function, optional) {#gettooltip}
 
-Same as [`Deck`'s `getTooltip`](../core/deck.md#gettooltip), but it can also return React content, either as the result or in its `element` field. Experimental. The content renders with the app's context. It keeps its state while the same object is hovered, and starts fresh for another object.
+Same as [`Deck`'s `getTooltip`](../core/deck.md#gettooltip), but it can also return React content, either as the result or in its `element` field. Experimental. The content renders with the app's context and updates in place across hovers. To reset its state for each object, give it a `key`.
 
 ```tsx
-<DeckGL getTooltip={({object}) => object && <FeatureCard feature={object} />} />
+<DeckGL getTooltip={({object}) => object && <FeatureCard key={object.id} feature={object} />} />
 ```
 
 #### `onDeckChange` (Function, optional) {#ondeckchange}

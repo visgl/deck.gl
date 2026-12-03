@@ -422,7 +422,12 @@ test('DeckGL#getTooltip renders React content in the default tooltip', async () 
         height={200}
         getTooltip={({object, x}) =>
           object && {
-            element: <Card label={`${(object as {id: string}).id}:${x}`} />,
+            element: (
+              <Card
+                key={(object as {id: string}).id}
+                label={`${(object as {id: string}).id}:${x}`}
+              />
+            ),
             className: 'card'
           }
         }
@@ -447,7 +452,7 @@ test('DeckGL#getTooltip renders React content in the default tooltip', async () 
 
     hover({id: 'b'}, 3);
     await vi.waitUntil(() => text() === 'b:3', {timeout: 3000});
-    expect(mounts, 'a fresh tree for another object').toBe(2);
+    expect(mounts, 'a key resets the tree for another object').toBe(2);
 
     hover(null, 4);
     await vi.waitUntil(() => !document.querySelector('#deck-tip'), {timeout: 3000});
