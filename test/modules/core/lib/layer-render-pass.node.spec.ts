@@ -64,15 +64,20 @@ for (const failure of [null, 'extension', 'layer']) {
 test('Layer composes WebGPU model parameters from the model, not from the previous pass', () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
+  // LayerManager catches errors from layer setup and cleanup and reports them here.
+  const onError = vi.fn();
+  manager.setProps({onError});
   const renderPass = device.beginRenderPass({});
   // Stands in for a WebGPU model of a single-sided, blended material.
   const model = {
     device: {type: 'webgpu'},
     topology: 'triangle-list',
     parameters: {cullMode: 'back', blend: true} as RenderPipelineParameters,
+    shaderInputs: {setProps() {}},
     setParameters(parameters: RenderPipelineParameters) {
       this.parameters = parameters;
-    }
+    },
+    destroy() {}
   };
   const layer = new TestLayer({getPolygonOffset: null});
   vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
@@ -108,4 +113,5 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     renderPass.end();
     device.destroy();
   }
+  expect(onError).not.toHaveBeenCalled();
 });
