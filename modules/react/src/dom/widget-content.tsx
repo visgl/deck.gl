@@ -203,16 +203,19 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
 const REACT_PORTAL = Symbol.for('react.portal');
 
 /**
- * Whether a value is React content: an element, a portal, a number or an array. Strings, elements,
- * mount functions and plain objects such as `{text, html}` are content the widget renders itself.
+ * Whether a value is React content: an element, a portal, a number or an iterable such as an
+ * array. Strings, elements, mount functions and plain objects such as `{text, html}` are content
+ * the widget renders itself.
  */
 function isReactContent(value: unknown): value is ReactNode {
   return (
     typeof value === 'number' ||
     typeof value === 'bigint' ||
-    Array.isArray(value) ||
     isValidElement(value) ||
-    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL
+    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function')
   );
 }
 
@@ -350,6 +353,10 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
       getTooltip &&
       ((...args: ArgsT) => {
         const result = getTooltip(...args);
+        // `object && <Card />` gives `false` without a pick, which hides the tooltip as `null` does
+        if (typeof result === 'boolean') {
+          return null;
+        }
         const node = getReactContent(result);
         if (node === undefined) {
           return result;

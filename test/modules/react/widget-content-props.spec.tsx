@@ -112,6 +112,9 @@ test('CompassWidget#tooltip renders numbers, arrays and portals, and passes stri
     act(() => app.root.render(<CompassApp tooltip={['a', <b key="b">b</b>]} />));
     await vi.waitUntil(() => tooltipText() === 'ab', {timeout: 3000});
 
+    act(() => app.root.render(<CompassApp tooltip={new Set(['c', <b key="d">d</b>])} />));
+    await vi.waitUntil(() => tooltipText() === 'cd', {timeout: 3000});
+
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
 
@@ -260,7 +263,7 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
     <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
       <InfoWidget
         mode="hover"
-        getTooltip={({object}) => object && <Counter label={(object as {id: string}).id} />}
+        getTooltip={({object}) => object != null && <Counter label={(object as {id: string}).id} />}
       />
     </DeckGL>
   );
@@ -281,6 +284,11 @@ test('InfoWidget#getTooltip keeps React state for the same object, resets it for
 
     hover({id: 'b'});
     await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
+
+    hover(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
