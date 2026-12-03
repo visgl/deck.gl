@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {useEffect, useRef, type ReactNode} from 'react';
+import {isValidElement, useEffect, useRef, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
-import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
+import type {Widget} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {
   mountReactContent,
@@ -199,95 +199,95 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
   [K in SlotT]?: PropsT[K] | ReactNode;
 };
 
-/** Whether a slot value is React content, not content the widget renders itself. */
-function isReactContent(value: unknown): boolean {
+/** The `$$typeof` of a portal from `createPortal`, which `isValidElement` doesn't accept. */
+const REACT_PORTAL = Symbol.for('react.portal');
+
+/**
+ * Whether a value is React content: an element, a portal, a number or an iterable such as an
+ * array. Strings, DOM elements and plain objects such as `{text, html}` are content the widget
+ * renders itself.
+ */
+function isReactContent(value: unknown): value is ReactNode {
   return (
-    value !== null &&
-    value !== undefined &&
-    typeof value !== 'boolean' &&
-    typeof value !== 'string' &&
-    typeof value !== 'function' &&
-    !(typeof HTMLElement !== 'undefined' && value instanceof HTMLElement)
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    isValidElement(value) ||
+    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function' &&
+      // Some DOM elements, such as forms and selects, are iterable too
+      !(typeof Node !== 'undefined' && value instanceof Node))
   );
 }
 
-/** One slot's latest React content, its stable mount function and the roots it is mounted in. */
+/** One slot: the element its React content renders into, and the root in it. */
 type Slot = {
-  /** The committed content. */
-  node: ReactNode;
-  /** The mount function the widget receives in place of the content. */
-  mount: (container: HTMLElement) => () => void;
-  /** The roots the content is mounted in, one per container. */
-  mounted: Set<MountedReactContent>;
+  /** The element the widget shows. */
+  element: HTMLElement;
+  /** The React root in `element`, once the content has committed. */
+  root: MountedReactContent | null;
 };
 
 /**
- * Replaces React content in a widget component's slot props with mount functions. Each slot's
- * mount function stays the same across renders, and mounted content updates in place. Content
- * and context are published on commit, so a render that doesn't commit never reaches a widget.
+ * Replaces React content in a widget component's slot props with an element that the content
+ * renders into. Each slot keeps its element and root across renders, so content updates in place.
+ * Content is rendered on commit, so a render that doesn't commit never reaches a widget. A slot
+ * whose content stops being React content, or whose component unmounts, unmounts its root.
  *
  * @param props The component's props.
- * @param slotProps The props that take `_WidgetContent`.
+ * @param slotProps The props that take content.
+ * @param toProp Turns a slot's element into the prop value, such as `{element}`. The element
+ *   itself by default.
  * @returns Props for the widget class.
  */
 export function useWidgetContentProps<PropsT extends object>(
   props: PropsT,
-  slotProps: readonly string[]
+  slotProps: readonly string[],
+  toProp: (element: HTMLElement) => unknown = element => element
 ): PropsT {
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
-  const bridge = useRef(Bridge);
   const slots = useRef(new Map<string, Slot>());
-  /** This render's content per slot, published on commit. */
+  /** This render's content per slot, rendered on commit. */
   const rendered = new Map<string, ReactNode>();
 
   const result = {...props} as Record<string, unknown>;
   for (const key of slotProps) {
-    const node = result[key] as ReactNode;
+    const node = result[key];
     if (!isReactContent(node)) {
       continue;
     }
     let slot = slots.current.get(key);
     if (!slot) {
-      const newSlot: Slot = {
-        node,
-        mounted: new Set(),
-        mount: container => {
-          const content = mountReactContent(container, newSlot.node, bridge.current, onError);
-          newSlot.mounted.add(content);
-          return () => {
-            newSlot.mounted.delete(content);
-            content.unmount();
-          };
-        }
-      };
-      slot = newSlot;
+      slot = {element: document.createElement('div'), root: null};
       slots.current.set(key, slot);
     }
     rendered.set(key, node);
-    result[key] = slot.mount satisfies WidgetContent;
+    result[key] = toProp(slot.element);
   }
 
   useIsomorphicLayoutEffect(() => {
-    bridge.current = Bridge;
-    for (const [key, node] of rendered) {
-      const slot = slots.current.get(key)!;
-      slot.node = node;
-      for (const content of slot.mounted) {
-        content.update(node);
+    for (const [key, slot] of slots.current) {
+      const node = rendered.get(key);
+      if (node === undefined) {
+        // The slot no longer holds React content
+        slot.root?.unmount();
+        slots.current.delete(key);
+      } else if (slot.root) {
+        slot.root.update(node);
+      } else {
+        slot.root = mountReactContent(slot.element, node, Bridge, onError);
       }
     }
   });
 
-  // Unmounts content that is still shown when the component unmounts, such as an open tooltip
   useEffect(
     () => () => {
       for (const slot of slots.current.values()) {
-        for (const content of slot.mounted) {
-          content.unmount();
-        }
-        slot.mounted.clear();
+        slot.root?.unmount();
       }
+      slots.current.clear();
     },
     []
   );

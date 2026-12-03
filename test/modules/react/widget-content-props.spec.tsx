@@ -193,3 +193,23 @@ test('CompassWidget#tooltip shows committed content while a transition is pendin
     app.container.remove();
   }
 });
+
+test('CompassWidget#tooltip unmounts React content that is replaced by a string', async () => {
+  let unmounted = 0;
+  function Tip() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>north</b>;
+  }
+  const app = renderInto(<CompassApp tooltip={<Tip />} />);
+  try {
+    await showTooltip();
+    await vi.waitUntil(() => tooltipText() === 'north', {timeout: 3000});
+
+    act(() => app.root.render(<CompassApp tooltip="North" />));
+    await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
