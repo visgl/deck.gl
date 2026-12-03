@@ -498,6 +498,38 @@ test('DeckGL#getTooltip renders React content in the default tooltip', async () 
   }
 });
 
+test('DeckGL#getTooltip refreshes shown React content from new props', async () => {
+  const ref = createRef<Deck>();
+  function App({label}: {label: string}) {
+    return (
+      <DeckGL
+        ref={ref}
+        initialViewState={VIEW_STATE}
+        width={200}
+        height={200}
+        getTooltip={({object}) => object && <b id="deck-tip">{label}</b>}
+      />
+    );
+  }
+  const app = renderInto(<App label="first" />);
+  try {
+    await vi.waitUntil(() => ref.current?.isInitialized, {timeout: 5000});
+    const tooltip = ref
+      .current!.widgetManager!.getWidgets()
+      .find(w => w.id === 'default-tooltip') as any;
+    act(() => tooltip.onHover({object: {id: 'a'}, x: 0, y: 0}));
+    const text = () => document.querySelector('#deck-tip')?.textContent;
+    await vi.waitUntil(() => text() === 'first', {timeout: 3000});
+
+    // Without another hover
+    act(() => app.root.render(<App label="second" />));
+    await vi.waitUntil(() => text() === 'second', {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
 test('InfoWidget#getTooltip unmounts shown React content when getTooltip is removed', async () => {
   const ref = createRef<Deck>();
   let unmounted = 0;

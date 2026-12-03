@@ -177,10 +177,13 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       map = hostMap;
       deckglProps = overlayProps;
     }
-    // `getTooltip` may return React content, which the default tooltip mounts
-    const getTooltip = useReactTooltip(
-      (deckglProps as {getTooltip?: (info: {object?: unknown}) => unknown}).getTooltip
-    );
+    // `getTooltip` may return React content, which the default tooltip mounts. A new `canvas`
+    // replaces the root and its tooltip, so the shown content unmounts with it.
+    const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
+      getTooltip?: (info: {object?: unknown}) => unknown;
+      canvas?: unknown;
+    };
+    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
     if (getTooltip) {
       deckglProps = {...deckglProps, getTooltip};
     }
