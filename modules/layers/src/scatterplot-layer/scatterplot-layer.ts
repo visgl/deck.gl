@@ -224,9 +224,20 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     return this.state?.columns ? this.state.columns.getBounds() : super.getBounds();
   }
 
+  /** Keeps the existing column model while replacement SQL accessors resolve. */
+  private hasPendingColumnAccessors(): boolean {
+    return Boolean(
+      !this.props.extensions.length &&
+        this.state?.columns &&
+        this.internalState?.accessorQueries?.pending
+    );
+  }
+
   /** Bypasses accessor attribute generation when explicit columns drive the model. */
   protected _getAttributeManager() {
-    return hasScatterplotColumns(this.props) ? null : super._getAttributeManager();
+    return this.hasPendingColumnAccessors() || hasScatterplotColumns(this.props)
+      ? null
+      : super._getAttributeManager();
   }
 
   /** Uses the prepared column length as the instance count in column mode. */
@@ -335,6 +346,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
   }
 
   updateState(params: UpdateParameters<this>) {
+    if (this.hasPendingColumnAccessors()) return;
     if (hasScatterplotColumns(this.props)) {
       this.updateColumnState(params);
       return;

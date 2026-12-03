@@ -319,7 +319,7 @@ export default class ComponentState<ComponentT extends Component> {
     let data: any[] = [];
     let count = 0;
     let arrowBatches: import('apache-arrow').RecordBatch[] = [];
-    let lastResult: unknown = data;
+    let lastResult: unknown;
     let chunkKind: 'rows' | 'arrow' | undefined;
 
     try {
@@ -354,20 +354,22 @@ export default class ComponentState<ComponentT extends Component> {
             }
             return normalizeArrowBatch(batch as import('apache-arrow').RecordBatch, arrowRuntime);
           });
-          if (_dataLoadOptions === 'snapshots') {
-            arrowBatches = [...batches];
+          const schema = batches[0]?.schema ?? normalizeArrowSchema(arrow.schema, arrowRuntime);
+          if (dataTransform) {
+            lastResult = dataTransform(new Table(schema, batches), lastResult);
           } else {
-            // Preserve Arrow columnar storage without converting to row objects.
-            arrowBatches.push(...batches);
+            if (_dataLoadOptions === 'snapshots') {
+              arrowBatches = batches;
+            } else {
+              // Preserve Arrow columnar storage without converting to row objects.
+              arrowBatches.push(...batches);
+            }
+            lastResult = new Table(schema, arrowBatches);
           }
-          const table = new Table(
-            batches[0]?.schema ?? normalizeArrowSchema(arrow.schema, arrowRuntime),
-            arrowBatches
-          );
-          lastResult = table;
-          this._setAsyncPropValue(propName, table, loadCount);
+          if (!this.component || loadCount !== asyncProp.pendingLoadCount) return;
+          this._setAsyncPropValue(propName, lastResult, loadCount);
           if (this.component && loadCount === asyncProp.pendingLoadCount) {
-            this._onProgress(propName, table);
+            this._onProgress(propName, lastResult);
           }
           continue;
         }
@@ -408,6 +410,7 @@ export default class ComponentState<ComponentT extends Component> {
 
       if (this.component && loadCount === asyncProp.pendingLoadCount && !chunkKind) {
         // An empty replacement stream still clears old data and finishes loading.
+        lastResult = data;
         this._setAsyncPropValue(propName, data, loadCount);
       }
       if (this.component && loadCount === asyncProp.pendingLoadCount) {
