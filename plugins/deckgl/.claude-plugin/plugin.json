@@ -1,7 +1,7 @@
 {
   "name": "deckgl",
   "version": "1.0.0",
-  "description": "Agent skills for building deck.gl visualizations: layers and accessors, base map integration, and performance tuning.",
+  "description": "Agent skill that routes deck.gl questions to the canonical docs under docs/ (full API surface via the docs table of contents).",
   "author": {
     "name": "vis.gl",
     "url": "https://deck.gl/"

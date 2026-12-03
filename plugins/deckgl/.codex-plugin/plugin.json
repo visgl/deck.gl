@@ -1,7 +1,7 @@
 {
   "name": "deckgl",
   "version": "1.0.0",
-  "description": "Agent skills for building deck.gl visualizations: layers and accessors, base map integration, and performance tuning.",
+  "description": "Agent skill that routes deck.gl questions to the canonical docs under docs/ (full API surface via the docs table of contents).",
   "author": {
     "name": "vis.gl",
     "url": "https://deck.gl/"
@@ -24,7 +24,7 @@
   "interface": {
     "displayName": "deck.gl",
     "shortDescription": "GPU data visualization",
-    "longDescription": "Skills for deck.gl, the WebGL2/WebGPU framework for large-scale data visualization. Covers composing layers (data, get* accessors, updateTriggers, picking and tooltips, Deck and the React DeckGL component, normalized colors), combining deck.gl with Mapbox GL JS, MapLibre and Google Maps in overlaid or interleaved mode, and diagnosing slow apps with the performance guide (data and accessor changes, binary attributes, visibility toggling and logging).",
+    "longDescription": "Routes coding agents to deck.gl's canonical documentation instead of copying snippets. Covers the full docs table of contents: get-started, developer guide, and API reference for core, layers, aggregation-layers, geo-layers, mesh-layers, extensions, React, Mapbox, MapLibre, Google Maps, ArcGIS, CARTO, JSON, widgets, and test-utils. Prefer docs/ and https://deck.gl/docs/ (or .md siblings / llms.txt) when writing or reviewing deck.gl code.",
     "developerName": "vis.gl",
     "category": "Developer Tools",
     "capabilities": [
