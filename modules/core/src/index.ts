@@ -21,7 +21,10 @@ export {PointLight} from './effects/lighting/point-light';
 export {default as _CameraLight} from './effects/lighting/camera-light';
 export {default as _SunLight} from './effects/lighting/sun-light';
 export {ShadowMapEffect, type ShadowMapEffectProps} from './effects/lighting/shadow-map-effect';
-export {default as PostProcessEffect} from './effects/post-process-effect';
+export {
+  default as PostProcessEffect,
+  type PostProcessEffectOptions
+} from './effects/post-process-effect';
 
 // Passes
 export {default as _LayersPass} from './passes/layers-pass';
@@ -148,7 +151,7 @@ export type {PickingUniforms, ProjectProps, ProjectUniforms} from './shaderlib/i
 export type {DefaultProps} from './lifecycle/prop-types';
 export type {LayersPassRenderOptions} from './passes/layers-pass';
 export {Widget} from './lib/widget';
-export type {WidgetProps} from './lib/widget';
+export type {WidgetProps, _WidgetContent} from './lib/widget';
 export type {WidgetPlacement} from './lib/widget-manager';
 export type {LightingEffectProps} from './effects/lighting/lighting-effect';
 export type {AmbientLightOptions} from './effects/lighting/ambient-light';

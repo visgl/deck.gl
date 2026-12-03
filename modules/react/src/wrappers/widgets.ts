@@ -53,15 +53,30 @@ import type {
 import type {ReactElement} from 'react';
 
 import {renderWidget} from './factories';
+// From `/reconciler`, the one CommonJS entry that owns the widget content state
+import {
+  _useWidgetContentProps as useWidgetContentProps,
+  type _WidgetComponentProps as WidgetComponentProps
+} from '../reconciler/index';
 
 /** Renders `_LegendWidget` from `@deck.gl/widgets`; takes the widget's props. */
 export function _LegendWidget(props: ColorScaleWidgetProps): ReactElement {
   return renderWidget(new DeckColorScaleWidget(props));
 }
 
-/** Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. */
-export function CompassWidget(props: CompassWidgetProps): ReactElement {
-  return renderWidget(new DeckCompassWidget(props));
+/** Slot props of `CompassWidget`. */
+const COMPASS_SLOTS = ['tooltip'] as const;
+
+/**
+ * Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. `tooltip` also takes
+ * React content.
+ */
+export function CompassWidget(
+  props: WidgetComponentProps<CompassWidgetProps, (typeof COMPASS_SLOTS)[number]>
+): ReactElement {
+  return renderWidget(
+    new DeckCompassWidget(useWidgetContentProps(props as CompassWidgetProps, COMPASS_SLOTS))
+  );
 }
 
 /** Renders `ContextMenuWidget` from `@deck.gl/widgets`; takes the widget's props. */

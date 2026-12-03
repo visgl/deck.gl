@@ -173,6 +173,8 @@ Returns
 
 - `Promise<string>` - Resolves to a string containing additional information about the map around the provided pixel
 
+The layer sends a WMS `GetFeatureInfo` request for `text/plain`. It repeats the bounding box, size, layers, styles, CRS and image `FORMAT` of the last image request. It resolves to `null` when the image source is not a WMS service.
+
 
 ## Properties
 
@@ -215,7 +217,7 @@ Specifies names of layers that should be visualized from the image service.
 
 Coordinate reference system (CRS) to request from the image service. The service must support the requested CRS.
 
-With `'auto'`, the layer requests `EPSG:3857` in `MapView` and defaults to `EPSG:4326` elsewhere. In [`CustomProjectionView`](../core/custom-projection-view.md), it requests the view CRS only when the service capabilities advertise it for every requested layer, directly or through a parent layer. It requests `EPSG:4326` while capabilities are unavailable and switches to the view CRS if capabilities later confirm support. With `@loaders.gl/ogc` 5.0.1 and earlier, the capabilities parser ignores a layer that lists only one CRS. For that layer, `auto` requests `EPSG:4326`, unless the service lists a second CRS or you set `srs`.
+With `'auto'`, the layer requests `EPSG:3857` in `MapView` and defaults to `EPSG:4326` elsewhere. In [`CustomProjectionView`](../core/custom-projection-view.md), it requests the view CRS only when the service capabilities advertise it for every requested layer, directly or through a parent layer. It requests `EPSG:4326` while capabilities are unavailable and switches to the view CRS if capabilities later confirm support.
 
 A custom view defined by a PROJ string, WKT, or PROJJSON may have no CRS identifier. In that case, set `srs` to the server's identifier for that CRS, such as `'EPSG:3035'`. When the view has an identifier, the explicit `srs` must match it to use native placement.
 

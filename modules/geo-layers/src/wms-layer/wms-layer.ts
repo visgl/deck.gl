@@ -27,7 +27,7 @@ import type {
   ImageType
 } from '@loaders.gl/core/loader-utils';
 import {createDataSourceSync} from '@loaders.gl/core';
-import {ImageSource, WMSSource} from '@loaders.gl/ogc/wms/bundled';
+import {ImageSource, WMSImageSource, WMSSource} from '@loaders.gl/ogc/wms/bundled';
 import {getProjectedViewportBounds, WGS84ToPseudoMercator} from './utils';
 
 /** All props supported by WMSLayer. */
@@ -92,7 +92,7 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     bounds: [number, number, number, number];
     /** Source CRS signature when the image bounds are in native projection units. */
     boundsCoordinateSystem?: string;
-    /** The parameters of the request that produced `image`. */
+    /** The parameters of the request that produced `image`, reused to query feature info. */
     lastRequestParameters: GetImageParameters;
     lastRequestId: number;
     _nextRequestId: number;
@@ -167,20 +167,43 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     );
   }
 
+  /**
+   * Queries a WMS service for information about the map at a pixel of the last image, as
+   * `text/plain`. Resolves to an empty string before the first image has loaded, and to `null`
+   * for image sources other than WMS.
+   */
   async getFeatureInfoText(x: number, y: number): Promise<string | null> {
-    const {lastRequestParameters} = this.state;
-    if (lastRequestParameters) {
-      // @ts-expect-error Undocumented method
-      const featureInfo = await this.state.imageSource.getFeatureInfoText?.({
-        ...lastRequestParameters,
-        query_layers: lastRequestParameters.layers,
+    const {imageSource, lastRequestParameters} = this.state;
+    if (!lastRequestParameters) {
+      return '';
+    }
+    // Feature info is a WMS request, so other image sources have no equivalent.
+    if (!(imageSource instanceof WMSImageSource)) {
+      return null;
+    }
+    const {boundingBox, layers, styles, width, height, crs} = lastRequestParameters;
+    const layerList = typeof layers === 'string' ? [layers] : layers;
+    // GetFeatureInfo repeats the map request's FORMAT (WMS 1.1.1 §7.3.3.4, 1.3.0 §7.4.3.3).
+    // loaders.gl's GetFeatureInfo parameters have no `format`, so send it as an extra parameter.
+    const format = lastRequestParameters.format ?? imageSource.wmsParameters.format;
+    // The stored parameters use the loaders.gl `boundingBox: [[minX, minY], [maxX, maxY]]` shape
+    // that `getImage` accepts. WMS GetFeatureInfo takes a flat `bbox: [minX, minY, maxX, maxY]`.
+    return await imageSource.getFeatureInfoText(
+      {
+        bbox: [...boundingBox[0], ...boundingBox[1]],
+        layers: layerList,
+        query_layers: layerList,
+        // An `undefined` value would replace the source's configured default, which GetMap used.
+        ...(styles !== undefined && {styles}),
+        ...(crs !== undefined && {crs}),
+        width,
+        height,
         x,
         y,
-        info_format: 'application/vnd.ogc.gml'
-      });
-      return featureInfo;
-    }
-    return '';
+        info_format: 'text/plain'
+      },
+      {format}
+    );
   }
 
   _createImageSource(props: WMSLayerProps): ImageSource {
@@ -285,7 +308,6 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       // If a request takes a long time, later requests may have already loaded.
       if (this.state.lastRequestId < requestId) {
         this.getCurrentLayer()?.props.onImageLoad(requestId);
-        // Not type safe...
         this.setState({
           image,
           bounds,

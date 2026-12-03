@@ -57,9 +57,7 @@ describe('JSX type tests', () => {
     const lighting = new LightingEffect();
     const validEffect: DeckGLElements['deckEffect'] = {effect: lighting};
     const effectElement = createElement('deckEffect', validEffect);
-    const _postProcess = (
-      <deckEffect effect={new PostProcessEffect({name: 'p', passes: []} as never, {} as never)} />
-    );
+    const _postProcess = <deckEffect effect={new PostProcessEffect({name: 'p', passes: []})} />;
     const lightingElement = <deckEffect effect={lighting} />;
     // @ts-expect-error A layer is not an effect.
     const _layerAsEffect: DeckGLElements['deckEffect'] = {effect: new ScatterplotLayer({id: 'x'})};
