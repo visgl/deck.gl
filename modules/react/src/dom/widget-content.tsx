@@ -323,7 +323,16 @@ export function useReactTooltip<ArgsT extends [{object?: unknown}, ...unknown[]]
   useIsomorphicLayoutEffect(() => {
     bridge.current = Bridge;
     const entry = current.current;
-    entry?.root.update(entry.node);
+    if (!entry) {
+      return;
+    }
+    if (getTooltip) {
+      entry.root.update(entry.node);
+    } else {
+      // Without a callback the widget never asks again, so the shown content is done
+      entry.root.unmount();
+      current.current = null;
+    }
   });
 
   useEffect(

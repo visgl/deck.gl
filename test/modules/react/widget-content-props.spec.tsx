@@ -418,3 +418,41 @@ test('DeckGL#getTooltip renders React content in the default tooltip', async () 
     app.container.remove();
   }
 });
+
+test('InfoWidget#getTooltip unmounts shown React content when getTooltip is removed', async () => {
+  const ref = createRef<Deck>();
+  let unmounted = 0;
+  function Card() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>card</b>;
+  }
+  function App({withTooltip}: {withTooltip: boolean}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget mode="click" getTooltip={withTooltip ? () => <Card /> : undefined} />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App withTooltip />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    act(() =>
+      widget.onClick({coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude], object: {}} as any)
+    );
+    await vi.waitUntil(
+      () => document.querySelector('.deck-widget-popup-content')?.textContent === 'card',
+      {
+        timeout: 3000
+      }
+    );
+
+    act(() => app.root.render(<App withTooltip={false} />));
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
