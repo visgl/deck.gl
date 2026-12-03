@@ -197,3 +197,87 @@ test('Tooltip - renders numeric zero content', async () => {
   const tooltip = componentContainer.querySelector('.deck-widget-tooltip');
   expect(tooltip?.textContent).toBe('0');
 });
+
+/** A mount function that records its mounts and cleanups. */
+function createMountRecorder(label: string) {
+  const log: string[] = [];
+  const mount = (container: HTMLElement) => {
+    const span = document.createElement('span');
+    span.className = 'mounted-content';
+    span.textContent = label;
+    container.append(span);
+    log.push(`mount:${label}`);
+    return () => {
+      span.remove();
+      log.push(`cleanup:${label}`);
+    };
+  };
+  return {mount, log};
+}
+
+test('Tooltip - mount function content mounts while shown and cleans up', async () => {
+  const first = createMountRecorder('first');
+  const second = createMountRecorder('second');
+  componentContainer = document.createElement('div');
+  document.body.appendChild(componentContainer);
+  const renderTooltip = (content: (container: HTMLElement) => () => void) =>
+    render(
+      h(Tooltip, {content, children: h('button', {type: 'button'}, 'Trigger')}),
+      componentContainer!
+    );
+
+  renderTooltip(first.mount);
+  expect(first.log, 'nothing mounts while the tooltip is hidden').toEqual([]);
+
+  const button = componentContainer.querySelector('button') as HTMLButtonElement;
+  button.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+  await waitForPositionUpdate();
+  const tooltip = componentContainer.querySelector('.deck-widget-tooltip') as HTMLDivElement;
+  expect(tooltip.querySelector('.mounted-content')?.textContent).toBe('first');
+  expect(first.log).toEqual(['mount:first']);
+
+  // New content while shown: the old content is cleaned up and the new one mounted
+  renderTooltip(second.mount);
+  await waitForPositionUpdate();
+  expect(first.log).toEqual(['mount:first', 'cleanup:first']);
+  expect(second.log).toEqual(['mount:second']);
+  expect(tooltip.querySelectorAll('.mounted-content').length).toBe(1);
+  expect(tooltip.querySelector('.mounted-content')?.textContent).toBe('second');
+
+  // Hiding cleans up
+  button.dispatchEvent(new PointerEvent('pointerleave', {bubbles: true}));
+  await waitForPositionUpdate();
+  expect(second.log).toEqual(['mount:second', 'cleanup:second']);
+  expect(componentContainer.querySelector('.mounted-content')).toBeNull();
+});
+
+test('Tooltip - new content gets a fresh container', async () => {
+  componentContainer = document.createElement('div');
+  document.body.appendChild(componentContainer);
+  const renderTooltip = (content: HTMLElement | ((container: HTMLElement) => void)) =>
+    render(
+      h(Tooltip, {content, children: h('button', {type: 'button'}, 'Trigger')}),
+      componentContainer!
+    );
+  // Mount functions without a cleanup, which `_WidgetContent` allows
+  const appendLabel = (label: string) => (container: HTMLElement) => {
+    container.append(label);
+  };
+
+  const element = document.createElement('b');
+  element.textContent = 'element';
+  renderTooltip(element);
+  const button = componentContainer.querySelector('button') as HTMLButtonElement;
+  button.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+  await waitForPositionUpdate();
+  const tooltip = componentContainer.querySelector('.deck-widget-tooltip') as HTMLDivElement;
+  expect(tooltip.textContent).toBe('element');
+
+  renderTooltip(appendLabel('first'));
+  await waitForPositionUpdate();
+  expect(tooltip.textContent, 'the cloned element is gone').toBe('first');
+
+  renderTooltip(appendLabel('second'));
+  await waitForPositionUpdate();
+  expect(tooltip.textContent, 'the first function left nothing behind').toBe('second');
+});
