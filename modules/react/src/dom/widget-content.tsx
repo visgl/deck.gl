@@ -368,8 +368,8 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
           ? {...(result as object), element: null}
           : result;
       }
-      const {object, layer, index} = args[0];
-      const pick = {object, layer, index};
+      const {object, layer, sourceLayer, index} = args[0];
+      const pick = {object, layer, sourceLayer, index};
       let entry = current.current;
       if (entry && isSamePick(entry.pick, pick)) {
         entry.node = node;
@@ -390,21 +390,26 @@ export function useReactTooltip<ArgsT extends [TooltipPick, ...unknown[]]>(
   }, [getTooltip, onError]);
 }
 
-/** A pick's object, layer and index. */
-type TooltipPick = {object?: unknown; layer?: {id?: string} | null; index?: number};
+/** A pick's object, layers and index. */
+type TooltipPick = {
+  object?: unknown;
+  layer?: {id?: string} | null;
+  sourceLayer?: {id?: string} | null;
+  index?: number;
+};
 
 /**
  * Whether two picks are the same object, or without one, as with binary data or primitive rows,
- * the same value at the same index of the same layer. Layers compare by id, since React apps
- * create new layer instances on every render.
+ * the same value at the same index of the same picked layer. That is the sublayer, such as a
+ * tile's, when there is one. Layers compare by id, since React apps create new layer instances on
+ * every render.
  */
 function isSamePick(a: TooltipPick, b: TooltipPick): boolean {
   const {object} = a;
   const byIdentity =
     (typeof object === 'object' && object !== null) || typeof object === 'function';
-  return (
-    object === b.object && (byIdentity || (a.layer?.id === b.layer?.id && a.index === b.index))
-  );
+  const layerId = (pick: TooltipPick) => (pick.sourceLayer ?? pick.layer)?.id;
+  return object === b.object && (byIdentity || (layerId(a) === layerId(b) && a.index === b.index));
 }
 
 /**
