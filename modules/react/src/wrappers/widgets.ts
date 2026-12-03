@@ -129,7 +129,8 @@ export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
  * return React content, as the result or as its `element`.
  */
 export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
-  const getTooltip = useReactTooltip(props.getTooltip);
+  // A new `id` or `viewId` replaces the widget, and the shown content with it
+  const getTooltip = useReactTooltip(props.getTooltip, `${props.id}\0${props.viewId}`);
   return renderWidget(new DeckInfoWidget({...props, getTooltip} as InfoWidgetProps));
 }
 
