@@ -34,5 +34,15 @@
         "title": "GPU Culled Trace"
       }
     ]
+  },
+  {
+    "label": "WebGPU Effects - deck.gl v10",
+    "examples": [
+      {
+        "id": "ssao",
+        "source": "experimental/ssao",
+        "title": "Screen-space ambient occlusion"
+      }
+    ]
   }
 ]
