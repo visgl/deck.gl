@@ -40,11 +40,21 @@ class CounterWidget extends Widget<CounterWidgetProps> {
   };
   className = 'deck-widget-counter';
   placement: WidgetPlacement = 'top-right';
+  /** The running total that `increment` adds to. */
   total = 0;
+
+  /**
+   * Adds `step` to the total.
+   * @returns The new total.
+   */
   increment() {
     this.total += this.props.step;
     return this.total;
   }
+  /**
+   * The class's own UI, used without a React `render`.
+   * @param rootElement The root element the base class created.
+   */
   onRenderHTML(rootElement: HTMLElement) {
     rootElement.textContent = `plain:${this.total}`;
   }
@@ -53,6 +63,10 @@ class CounterWidget extends Widget<CounterWidgetProps> {
 /** Times `CounterUI` mounted, to tell an update from a remount. */
 let counterMounts = 0;
 
+/**
+ * The counter's React UI: a button that calls the widget's `increment`, showing the app context,
+ * its own total and the step.
+ */
 function CounterUI({widget, step}: {widget: CounterWidget; step: number}) {
   const [total, setTotal] = useState(0);
   const app = useContext(AppContext);
@@ -70,10 +84,12 @@ function CounterUI({widget, step}: {widget: CounterWidget; step: number}) {
   );
 }
 
+/** `CounterWidget` with `CounterUI` as its React UI. */
 const Counter = createWidgetComponent(CounterWidget, {
   render: ({widget, props}) => <CounterUI widget={widget} step={props.step} />
 });
 
+/** Renders `element` into a new React root on a 200 by 200 container in the document. */
 function renderInto(element: React.ReactNode): {container: HTMLDivElement; root: Root} {
   const container = document.createElement('div');
   Object.assign(container.style, {position: 'relative', width: '200px', height: '200px'});
@@ -81,6 +97,29 @@ function renderInto(element: React.ReactNode): {container: HTMLDivElement; root:
   const root = createRoot(container);
   act(() => root.render(element));
   return {container, root};
+}
+
+/** Catches an error from its children and shows its message. */
+class FallbackBoundary extends Component<{children?: ReactNode}, {error: unknown}> {
+  /** The error caught from the children, or `null`. */
+  state = {error: null as unknown};
+
+  /**
+   * Keeps the error, so the next render shows it.
+   * @param error The error a child threw.
+   */
+  static getDerivedStateFromError(error: unknown) {
+    return {error};
+  }
+
+  /** Renders the error's message once one is caught, and the children until then. */
+  render() {
+    return this.state.error ? (
+      <p id="fallback">{String((this.state.error as Error).message)}</p>
+    ) : (
+      this.props.children
+    );
+  }
 }
 
 /**
@@ -249,19 +288,6 @@ test('createWidgetComponent#render starts a fresh tree on a widget kept from ano
 });
 
 test('createWidgetComponent#render hands an error in the UI to the error boundaries around DeckGL', async () => {
-  class Boundary extends Component<{children?: ReactNode}, {error: unknown}> {
-    state = {error: null as unknown};
-    static getDerivedStateFromError(error: unknown) {
-      return {error};
-    }
-    render() {
-      return this.state.error ? (
-        <p id="fallback">{String((this.state.error as Error).message)}</p>
-      ) : (
-        this.props.children
-      );
-    }
-  }
   function Broken(): ReactNode {
     throw new Error('broken widget UI');
   }
@@ -269,11 +295,11 @@ test('createWidgetComponent#render hands an error in the UI to the error boundar
   // React logs caught errors; keep the test output readable
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   const app = renderInto(
-    <Boundary>
+    <FallbackBoundary>
       <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
         <BrokenWidget id="broken" />
       </DeckGL>
-    </Boundary>
+    </FallbackBoundary>
   );
   try {
     await vi.waitUntil(() => document.querySelector('#fallback'), {timeout: 5000});
@@ -300,21 +326,6 @@ test('createWidgetComponent#without render keeps the class UI', async () => {
     app.container.remove();
   }
 });
-
-/** Catches an error from its children and shows its message. */
-class FallbackBoundary extends Component<{children?: ReactNode}, {error: unknown}> {
-  state = {error: null as unknown};
-  static getDerivedStateFromError(error: unknown) {
-    return {error};
-  }
-  render() {
-    return this.state.error ? (
-      <p id="fallback">{String((this.state.error as Error).message)}</p>
-    ) : (
-      this.props.children
-    );
-  }
-}
 
 test('createWidgetComponent#render hands an error thrown by render itself to the error boundaries', async () => {
   // Throws on a later update, when deck.gl calls `onRenderHTML` after `setProps`
