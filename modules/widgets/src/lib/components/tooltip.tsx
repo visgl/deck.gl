@@ -77,7 +77,8 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const renderContent = () => {
     if (content instanceof HTMLElement) {
-      return <div ref={htmlRef} />;
+      // Keyed, so switching to other content replaces this container and the element with it
+      return <div key="element" ref={htmlRef} />;
     }
     return content;
   };
