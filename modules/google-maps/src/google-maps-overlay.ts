@@ -134,6 +134,17 @@ export default class GoogleMapsOverlay {
     return this._deck && this._deck.pickObjects(params);
   }
 
+  /**
+   * Returns the Deck instance that draws this overlay's layers. On a vector map with
+   * `interleaved: true`, it exists once Google Maps provides its WebGL context, and is replaced
+   * when the context is restored. Use it to read state such as viewports; change props through
+   * the overlay's `setProps`.
+   * @returns The Deck, or `null` before it is created and after the overlay is finalized.
+   */
+  getDeck(): Deck | null {
+    return this._deck;
+  }
+
   /** Remove the overlay and release all underlying resources. */
   finalize() {
     this.setMap(null);

@@ -393,6 +393,59 @@ function finalizeOverlay(overlay: GoogleMapsOverlay): void {
   }
 }
 
+test('GoogleMapsOverlay#getDeck returns the Deck on a raster map', () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.RASTER
+  });
+  const overlay = new GoogleMapsOverlay({device, layers: []});
+  expect(overlay.getDeck(), 'before setMap').toBeNull();
+
+  overlay.setMap(map);
+  map.emit({type: 'renderingtype_changed'});
+  expect(overlay.getDeck(), 'the Deck that draws the layers').toBe(overlay._deck);
+  expect(overlay.getDeck()).toBeTruthy();
+
+  overlay.finalize();
+  expect(overlay.getDeck(), 'after finalize').toBeNull();
+});
+
+test('GoogleMapsOverlay#getDeck returns the Deck created with an interleaved vector map', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  // Defer the mock's synchronous callbacks so the vector map's context can be supplied
+  const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+    map._overlays.add(mapOverlay);
+  });
+  const overlay = new GoogleMapsOverlay({interleaved: true, layers: []});
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    expect(overlay.getDeck(), 'waits for the shared context').toBeNull();
+
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay.getDeck();
+    expect(deck, 'the Deck that draws the layers').toBe(overlay._deck);
+    expect(deck!.props.gl, 'created with the map context').toBe(gl);
+    await expect.poll(() => deck!.isInitialized).toBe(true);
+  } finally {
+    addOverlaySpy.mockRestore();
+    finalizeOverlay(overlay);
+  }
+  expect(overlay.getDeck(), 'after finalize').toBeNull();
+});
+
 for (const positioningFirst of [true, false]) {
   test(`GoogleMapsOverlay#interleaved context (positioning first:${positioningFirst})`, async () => {
     const map = new mapsApi.Map({

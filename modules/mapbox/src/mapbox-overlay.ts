@@ -260,6 +260,16 @@ export default class MapboxOverlay implements IControl {
     }
   }
 
+  /**
+   * Returns the Deck instance that draws this overlay's layers. It exists while the overlay is
+   * added to a map, and is replaced when the overlay is added again. Use it to read state such as
+   * viewports; change props through the overlay's `setProps`.
+   * @returns The Deck, or `null` before the overlay is added and after it is removed.
+   */
+  getDeck(): Deck | null {
+    return this._deck ?? null;
+  }
+
   /** If interleaved: true, returns base map's canvas, otherwise forwards the Deck.getCanvas method. */
   getCanvas(): HTMLCanvasElement | null {
     if (!this._map) {

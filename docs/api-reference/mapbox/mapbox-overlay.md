@@ -163,6 +163,10 @@ Removes the control and deletes all resources.
 
 See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`, returns the base map's `canvas`.
 
+##### getDeck
+
+Returns the [Deck](../core/deck.md) instance that draws the overlay's layers, or `null` before the overlay is added to a map and after it is removed. A new instance is created each time the overlay is added. Use it to read state such as `getViewports()`; change props through the overlay's `setProps`.
+
 ## Remarks
 
 ### Antialiasing

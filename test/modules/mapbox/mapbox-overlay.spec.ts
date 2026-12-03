@@ -83,6 +83,27 @@ test('MapboxOverlay#overlaid removes its container', () => {
   expect(map.getContainer().childElementCount, 'container is removed from the map').toBe(0);
 });
 
+test('MapboxOverlay#getDeck returns the overlaid Deck while the overlay is on a map', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({device, layers: []});
+  expect(overlay.getDeck(), 'before addControl').toBeNull();
+
+  map.addControl(overlay);
+  const deck = overlay.getDeck();
+  expect(deck, 'the Deck that draws the layers').toBe(overlay._deck);
+
+  map.removeControl(overlay);
+  expect(overlay.getDeck(), 'after removeControl').toBeNull();
+
+  map.addControl(overlay);
+  expect(overlay.getDeck(), 'a new Deck when added again').not.toBe(deck);
+  overlay.finalize();
+  expect(overlay.getDeck(), 'after finalize').toBeNull();
+});
+
 test('MapboxOverlay moves the map when deck.gl changes the map view state', () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
@@ -489,6 +510,22 @@ webglTest('MapboxOverlay#interleaved#remove and add', () => {
   expect(deck && deck.animationLoop, 'Deck instance is created').toBeTruthy();
   map.removeControl(overlay);
   expect(deck.animationLoop, 'Deck instance is finalized').toBeFalsy();
+});
+
+webglTest('MapboxOverlay#getDeck returns the interleaved Deck', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({interleaved: true, layers: []});
+  expect(overlay.getDeck(), 'before addControl').toBeNull();
+
+  map.addControl(overlay);
+  expect(overlay.getDeck(), 'the Deck that draws the layers').toBe(overlay._deck);
+  expect(overlay.getDeck()).toBeTruthy();
+
+  map.removeControl(overlay);
+  expect(overlay.getDeck(), 'after removeControl').toBeNull();
 });
 
 webglTest('MapboxOverlay#interleavedNoInitialLayers', async () => {

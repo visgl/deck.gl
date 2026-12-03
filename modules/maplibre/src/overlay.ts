@@ -180,6 +180,16 @@ export default class MapLibreOverlay implements IControl {
     this._map?.removeControl(this);
   }
 
+  /**
+   * Returns the Deck instance that draws this overlay's layers. It exists while the overlay is
+   * added to a map, and is replaced when the overlay is added again. Use it to read state such as
+   * viewports; change props through the overlay's `setProps`.
+   * @returns The Deck, or `null` before the overlay is added and after it is removed.
+   */
+  getDeck(): Deck | null {
+    return this._deck ?? null;
+  }
+
   /** Returns the basemap canvas in interleaved mode and Deck's canvas otherwise. */
   getCanvas(): HTMLCanvasElement | null {
     if (!this._map) {
