@@ -55,6 +55,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 * [**React components**](https://deck.gl/next/docs/api-reference/react/overview.md) 🚧 — Compose views, layers, and widgets in JSX, including custom layers wrapped with component factories.
 * **Map integrations** 🚧 — Use dedicated React entry points for [Mapbox](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-maplibre.md), and [Google Maps](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-google-maps.md).
 * **Migration** — The previous React API stays available from [`@deck.gl/react/legacy`](https://deck.gl/next/docs/api-reference/react/legacy/overview.md). See the [upgrade guide](https://deck.gl/next/docs/upgrade-guide.md#deckglreact).
+* [**React widget UI**](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
 
 ### Views[​](#views "Direct link to Views")
 

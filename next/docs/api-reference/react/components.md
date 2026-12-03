@@ -146,12 +146,12 @@ export const LegendWidget = createWidgetComponent(DeckLegendWidget);
 export const OutlineEffect = createEffectComponent(DeckOutlineEffect);
 ```
 
-| Factory                              | Takes                                                  | The component                                                                       |
-| ------------------------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `createLayerComponent(LayerClass)`   | A layer class                                          | Keeps the class's type parameters, so `<FlowLayer<Flow> ... />` types the accessors |
-| `createViewComponent(ViewClass)`     | A view class                                           | Passes children through                                                             |
-| `createWidgetComponent(WidgetClass)` | A widget class whose constructor takes a props object  |                                                                                     |
-| `createEffectComponent(EffectClass)` | An effect class whose constructor takes a props object |                                                                                     |
+| Factory                                        | Takes                                                  | The component                                                                                                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createLayerComponent(LayerClass)`             | A layer class                                          | Keeps the class's type parameters, so `<FlowLayer<Flow> ... />` types the accessors                                                                                                 |
+| `createViewComponent(ViewClass)`               | A view class                                           | Passes children through                                                                                                                                                             |
+| `createWidgetComponent(WidgetClass, options?)` | A widget class whose constructor takes a props object  | With the experimental `render` option, renders a custom widget's UI with React. See [React Widgets](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md) |
+| `createEffectComponent(EffectClass)`           | An effect class whose constructor takes a props object |                                                                                                                                                                                     |
 
 React DevTools shows each component under the class's `layerName`, or its class name.
 
