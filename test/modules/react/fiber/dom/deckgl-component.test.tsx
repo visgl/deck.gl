@@ -28,7 +28,7 @@ import {DeckGL as MapLibreDeckGL} from '@deck.gl/react/dom/maplibre';
 
 // Mock the reconciler module
 vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
-  const {_RootErrorBoundary} = await importOriginal();
+  const {_RootErrorBoundary, _useReactTooltip} = await importOriginal();
   const mockRender = vi.fn<() => void>();
   const mockConfigure = vi.fn<() => void>();
   const mockDeckGL = {};
@@ -67,6 +67,7 @@ vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
 
   return {
     _RootErrorBoundary,
+    _useReactTooltip,
     createRoot: mockCreateRoot,
     mockConfigure,
     mockCreateRoot,
