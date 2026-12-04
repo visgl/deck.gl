@@ -16,6 +16,7 @@ import React, {
 import {createRoot, type Root} from 'react-dom/client';
 import {Widget, type WidgetPlacement, type WidgetProps} from '@deck.gl/core';
 import {DeckGL, createWidgetComponent} from '@deck.gl/react';
+import {watchDeckStartup} from './deck-startup-diagnostics';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -192,6 +193,7 @@ test('createWidgetComponent#render puts React UI in the widget root, in the shar
 });
 
 test('createWidgetComponent#render unmounts the UI when the widget is removed', async () => {
+  const watch = watchDeckStartup();
   let unmounted = 0;
   const Tracked = createWidgetComponent(CounterWidget, {
     render: () => <Unmounts />
@@ -202,7 +204,7 @@ test('createWidgetComponent#render unmounts the UI when the widget is removed', 
   }
   function TrackedApp({show}: {show: boolean}) {
     return (
-      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200} {...watch.deckProps}>
         {show && <Tracked id="tracked-widget" />}
       </DeckGL>
     );
@@ -213,13 +215,16 @@ test('createWidgetComponent#render unmounts the UI when the widget is removed', 
       app.container,
       () => document.querySelector('#tracked'),
       'deck-widget-counter'
-    );
+    ).catch(async error => {
+      throw await watch.explain(error);
+    });
     act(() => app.root.render(<TrackedApp show={false} />));
     await vi.waitUntil(() => unmounted === 1 && !document.querySelector('#tracked'), {
       timeout: 3000
     });
     expect(document.querySelector('.deck-widget-counter'), 'root element removed').toBeFalsy();
   } finally {
+    watch.stop();
     // Unmounting twice is a no-op
     act(() => app.root.unmount());
     app.container.remove();
