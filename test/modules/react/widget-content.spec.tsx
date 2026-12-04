@@ -224,7 +224,6 @@ test('createWidgetComponent#render unmounts the UI when the widget is removed', 
     });
     expect(document.querySelector('.deck-widget-counter'), 'root element removed').toBeFalsy();
   } finally {
-    watch.stop();
     // Unmounting twice is a no-op
     act(() => app.root.unmount());
     app.container.remove();

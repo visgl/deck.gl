@@ -94,7 +94,6 @@ test('CompassWidget#tooltip renders React content with app context', async () =>
     });
     await vi.waitUntil(() => !document.querySelector('#tip'), {timeout: 3000});
   } finally {
-    watch.stop();
     act(() => app.root.unmount());
     app.container.remove();
   }
@@ -122,7 +121,6 @@ test('CompassWidget#tooltip updates React content in place', async () => {
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
     expect(mounts, 'not remounted').toBe(1);
   } finally {
-    watch.stop();
     act(() => app.root.unmount());
     app.container.remove();
   }
