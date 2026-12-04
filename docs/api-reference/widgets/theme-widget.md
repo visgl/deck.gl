@@ -145,7 +145,7 @@ Tooltip message displayed while hovering a mouse over the widget when light mode
 
 * Default: value of `lightModeLabel`
 
-Custom tooltip content when in light mode. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content when in light mode. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `darkModeLabel` (string, optional) {#darkmodelabel}
 
@@ -172,4 +172,4 @@ Custom tooltip content when in dark mode. Overrides the default label text in th
 
 ## Source
 
-[modules/widgets/src/theme-widget.tsx](https://github.com/visgl/deck.gl/tree/master/modules/widgets/src/theme-widget.tsx)
+[modules/widgets/src/theme-widget.tsx](https://github.com/visgl/deck.gl/tree/master/modules/widgets/src/theme-widget.tsx) With `@deck.gl/react`, it also takes React content.
