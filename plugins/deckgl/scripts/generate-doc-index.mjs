@@ -36,6 +36,7 @@ const websiteOrigin = 'https://deck.gl';
  * @returns {{filePath: string, htmlUrl: string, markdownUrl: string}}
  */
 function resolveDoc(docId) {
+  /** Source file used to reject TOC entries without a Markdown page. */
   const filePath = path.join(repoRoot, 'docs', `${docId}.md`);
   if (!existsSync(filePath)) {
     throw new Error(`TOC id "${docId}" has no file at docs/${docId}.md`);
@@ -50,7 +51,9 @@ function resolveDoc(docId) {
     urlPath = `/docs/${docId}`;
   }
 
+  /** Published HTML route for this TOC entry. */
   const htmlUrl = `${websiteOrigin}${urlPath}`;
+  /** Raw content route, including the special case for the docs home. */
   const markdownUrl = urlPath === '/docs' ? `${websiteOrigin}/docs.md` : `${htmlUrl}.md`;
 
   return {
@@ -66,7 +69,9 @@ function resolveDoc(docId) {
  * @returns {string}
  */
 function formatEntry(docId, indent = 0) {
+  /** Verified source path and both published representations. */
   const {filePath, htmlUrl, markdownUrl} = resolveDoc(docId);
+  /** Markdown indentation for the current list depth. */
   const pad = '  '.repeat(indent);
   return `${pad}- \`${filePath}\` — [docs](${htmlUrl}) · [markdown](${markdownUrl})`;
 }
@@ -82,6 +87,7 @@ function renderNodes(nodes, lines, depth, stats) {
     return;
   }
 
+  /** List depth after reserving the first two TOC levels for headings. */
   const entryIndent = Math.max(depth - 2, 0);
 
   for (const node of nodes) {
@@ -95,15 +101,18 @@ function renderNodes(nodes, lines, depth, stats) {
       throw new Error(`Unexpected TOC node: ${JSON.stringify(node)}`);
     }
 
+    /** Visible category name for entries without a label. */
     const label = node.label || 'Untitled';
     // Headings only for top two TOC levels so sibling pages after a nested
     // category stay under the correct parent section in Markdown.
     if (depth < 2) {
       lines.push('');
+      /** Heading level below the generated page title. */
       const headingLevel = depth + 2;
       lines.push(`${'#'.repeat(headingLevel)} ${label}`);
       lines.push('');
     } else {
+      /** Indentation shared with the document entries at this depth. */
       const pad = '  '.repeat(entryIndent);
       lines.push(`${pad}- **${label}**`);
     }
