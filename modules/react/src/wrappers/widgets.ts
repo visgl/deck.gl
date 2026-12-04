@@ -50,13 +50,14 @@ import type {
   ToggleWidgetProps,
   ZoomWidgetProps
 } from '@deck.gl/widgets';
-import type {ReactElement, ReactNode} from 'react';
+import type {ReactElement} from 'react';
 
 import {renderWidget} from './factories';
 // From `/reconciler`, the one CommonJS entry that owns the widget content state
 import {
   _useReactTooltip as useReactTooltip,
   _useWidgetContentProps as useWidgetContentProps,
+  type _ReactContent as ReactContent,
   type _WidgetComponentProps as WidgetComponentProps
 } from '../reconciler/index';
 
@@ -108,8 +109,10 @@ export function IconWidget(props: IconWidgetProps): ReactElement {
 /** What `InfoWidget`'s `getTooltip` can return: anything the widget accepts, plus React content. */
 type InfoTooltipResult =
   | ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>
-  | ReactNode
-  | (Omit<InfoTooltipContent, 'element'> & {element?: InfoTooltipContent['element'] | ReactNode});
+  | ReactContent
+  | (Omit<InfoTooltipContent, 'element'> & {
+      element?: InfoTooltipContent['element'] | ReactContent;
+    });
 
 /** The object form of `InfoWidget`'s `getTooltip` result. */
 type InfoTooltipContent = Exclude<

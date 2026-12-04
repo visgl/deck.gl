@@ -19,6 +19,7 @@ export {
   useReactTooltip as _useReactTooltip
 } from '../dom/widget-content';
 export type {
+  ReactContent as _ReactContent,
   WidgetComponentProps as _WidgetComponentProps,
   WidgetRenderFunction as _WidgetRenderFunction
 } from '../dom/widget-content';
