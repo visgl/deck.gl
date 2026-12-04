@@ -375,15 +375,15 @@ export function useWidgetContentProps<PropsT extends object>(
   return result as PropsT;
 }
 
-/** The host name of a tooltip's content. */
+/** The name the host uses for tooltip content. */
 const TOOLTIP = 'tooltip';
 
 /**
- * Wraps a `getTooltip` callback whose result may be React content, or hold it as its `element`,
- * and returns one that renders the content into an element and passes that instead. The content
- * updates in place across hovers, so a `key`, such as the object's id, resets its state. A result
- * without React content unmounts it. A new wrapper per `getTooltip` lets the widget refresh a
- * shown tooltip.
+ * Wraps a `getTooltip` callback that can return React content, either as the result or in its
+ * `element` field. The wrapper renders that content into an element and returns the element
+ * instead. The content is updated in place between hovers, so give it a `key`, such as the
+ * object's id, to reset its state. When the callback returns no React content, the old content is
+ * unmounted. Each new `getTooltip` gets a new wrapper, so the widget can tell it changed.
  *
  * @param getTooltip The component's `getTooltip` prop.
  * @param resetKey A value whose change unmounts the shown content, such as when the widget that
@@ -398,7 +398,7 @@ export function useReactTooltip<ArgsT extends unknown[]>(
 
   useIsomorphicLayoutEffect(() => {
     if (!getTooltip) {
-      // Without a callback the widget never asks again, so the shown content is done
+      // With no callback, the widget won't ask for content again, so remove what is showing
       host.release(TOOLTIP);
     }
   });
@@ -409,7 +409,7 @@ export function useReactTooltip<ArgsT extends unknown[]>(
     }
     return (...args: ArgsT) => {
       const result = getTooltip(...args);
-      // `object && <Card />` gives `false` without a pick, which hides the tooltip as `null` does
+      // `object && <Card />` returns `false` when nothing is picked. Treat it like `null`.
       if (typeof result === 'boolean') {
         host.release(TOOLTIP);
         return null;
@@ -417,7 +417,7 @@ export function useReactTooltip<ArgsT extends unknown[]>(
       const node = getReactContent(result);
       if (node === undefined) {
         host.release(TOOLTIP);
-        // `{element: show && <Card />}` hides the element, which the widget takes as `null`
+        // `{element: show && <Card />}` can set `element` to `false`. Pass `null` to the widget.
         return (result as {element?: unknown} | null)?.element === false
           ? {...(result as object), element: null}
           : result;
@@ -429,8 +429,8 @@ export function useReactTooltip<ArgsT extends unknown[]>(
 }
 
 /**
- * The React content of a `getTooltip` result: the result itself, or its `element` field. Anything
- * in `element` other than a DOM element, strings included, renders through React.
+ * Returns the React content in a `getTooltip` result: either the result itself or its `element`
+ * field. Anything in `element` that isn't a DOM element, including a string, is rendered by React.
  */
 function getReactContent(result: unknown): ReactNode | undefined {
   if (isReactContent(result)) {

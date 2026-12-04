@@ -105,7 +105,7 @@ export function IconWidget(props: IconWidgetProps): ReactElement {
   return renderWidget(new DeckIconWidget(props));
 }
 
-/** What `InfoWidget`'s `getTooltip` returns: the widget's result, or React content in it. */
+/** What `InfoWidget`'s `getTooltip` can return: anything the widget accepts, plus React content. */
 type InfoTooltipResult =
   | ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>
   | ReactNode
@@ -125,11 +125,11 @@ export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
 };
 
 /**
- * Renders `InfoWidget` from `@deck.gl/widgets`; takes the widget's props. `getTooltip` may also
- * return React content, as the result or as its `element`.
+ * Renders `InfoWidget` from `@deck.gl/widgets` and takes the same props. `getTooltip` can also
+ * return React content, either as the result or in its `element` field.
  */
 export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
-  // A new `id` or `viewId` replaces the widget, and the shown content with it
+  // Changing `id` or `viewId` creates a new widget, so unmount any content still showing
   const getTooltip = useReactTooltip(props.getTooltip, `${props.id}\0${props.viewId}`);
   return renderWidget(new DeckInfoWidget({...props, getTooltip} as InfoWidgetProps));
 }
@@ -143,12 +143,12 @@ export function LoadingWidget(props: LoadingWidgetProps): ReactElement {
 const POPUP_SLOTS = ['content', 'marker'] as const;
 
 /**
- * Renders `PopupWidget` from `@deck.gl/widgets`; takes the widget's props. `content` and `marker`
- * also take React content.
+ * Renders `PopupWidget` from `@deck.gl/widgets` and takes the same props. `content` and `marker`
+ * can also be React content.
  */
 export function PopupWidget(
   props: Omit<WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>, 'marker'> & {
-    /** As the widget's `marker`, or a React element. A plain string isn't a marker. */
+    /** The widget's `marker`, or a React element. A plain string isn't accepted. */
     marker?: PopupWidgetProps['marker'] | ReactElement;
   }
 ): ReactElement {
