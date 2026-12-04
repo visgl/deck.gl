@@ -77,6 +77,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
   /** Updates the props. If `getTooltip` changed, calls it with the last pick and updates the tooltip. */
   setProps(props: Partial<InfoWidgetProps>) {
     this.viewId = props.viewId ?? this.viewId;
+    /** Whether these props replace `getTooltip`. */
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     super.setProps(props);
     // This also updates the position and style
