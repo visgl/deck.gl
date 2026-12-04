@@ -9,7 +9,8 @@ import {
   createRoot,
   roots,
   unmountAtNode,
-  _RootErrorBoundary as RootErrorBoundary
+  _RootErrorBoundary as RootErrorBoundary,
+  _useReactTooltip as useReactTooltip
 } from '../reconciler/index';
 import type {
   DeckGLConfiguration,
@@ -175,6 +176,17 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       const {map: hostMap, ...overlayProps} = rootProps;
       map = hostMap;
       deckglProps = overlayProps;
+    }
+    // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
+    // creates a new root and tooltip, so any content still showing is unmounted.
+    const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
+      getTooltip?: (info: {object?: unknown}) => unknown;
+      canvas?: unknown;
+    };
+    /** The app's `getTooltip`, wrapped so that it can return React content. */
+    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
+    if (getTooltip) {
+      deckglProps = {...deckglProps, getTooltip};
     }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {

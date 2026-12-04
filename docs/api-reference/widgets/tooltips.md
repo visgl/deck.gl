@@ -29,6 +29,8 @@ tip.innerHTML = 'Zoom In <kbd>⌘+</kbd>';
 new ZoomWidget({ zoomInTooltip: tip })
 ```
 
+The tooltip shows the element itself, not a copy, so its event listeners and anything a framework renders into it keep working. With `@deck.gl/react`, tooltip props also take React content, which is rendered into such an element.
+
 ### Disabling tooltips
 
 Pass `false` to suppress the tooltip for a specific button:
