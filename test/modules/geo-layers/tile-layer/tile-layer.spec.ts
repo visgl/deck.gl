@@ -3,13 +3,95 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {WebMercatorViewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {generateLayerTests, testLayerAsync, testLayer} from '@deck.gl/test-utils/vitest';
-import {TileLayer} from '@deck.gl/geo-layers';
+import {TileLayer, type Tile2DHeader, type TileLoadProps} from '@deck.gl/geo-layers';
 
 const DUMMY_DATA =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/test-data/geojson-point.json';
+
+test('TileLayer loads and displays the root tile on an underzoomed globe', async () => {
+  const viewport = new GlobeViewport({
+    width: 800,
+    height: 600,
+    longitude: 167.79,
+    latitude: 76.15,
+    zoom: -1.16,
+    pitch: 30
+  });
+  const requestedTiles: TileLoadProps['index'][] = [];
+  let cachedRootTile: Tile2DHeader | undefined;
+  await testLayerAsync({
+    Layer: TileLayer,
+    viewport,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          getTileData: ({index: {x, y, z}}) => {
+            requestedTiles.push({x, y, z});
+            return [{position: [167.79, 76.15]}];
+          },
+          renderSubLayers: props => new ScatterplotLayer(props)
+        },
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (layer.isLoaded) {
+            expect(subLayers).toHaveLength(1);
+            cachedRootTile = layer.state.tileset!.tiles[0];
+            expect(cachedRootTile.layers).toHaveLength(1);
+          }
+        }
+      },
+      {
+        viewport: new GlobeViewport({
+          width: 800,
+          height: 600,
+          longitude: 167.79,
+          latitude: 76.15,
+          zoom: -1.2,
+          pitch: 30
+        }),
+        onBeforeUpdate: ({layer}) => layer.state.tileset!.setOptions({minZoom: 2}),
+        onAfterUpdate: ({layer, subLayers}) => {
+          expect(layer.props.minZoom).toBe(0);
+          expect(layer.state.tileset!.minZoom).toBe(2);
+          expect(subLayers).toHaveLength(0);
+          expect(cachedRootTile?.layers).toBeNull();
+        }
+      }
+    ]
+  });
+  expect(requestedTiles).toEqual([{x: 0, y: 0, z: 0}]);
+});
+
+test('TileLayer uses a fractional minimum zoom for visibility', async () => {
+  const viewport = new WebMercatorViewport({width: 100, height: 100, zoom: 0.7});
+  await testLayerAsync({
+    Layer: TileLayer,
+    viewport,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          minZoom: 0.5,
+          getTileData: () => [],
+          renderSubLayers: props => new ScatterplotLayer(props)
+        },
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (layer.isLoaded) {
+            expect(layer.state.tileset!.minZoom).toBe(1);
+            expect(subLayers).toHaveLength(4);
+          }
+        }
+      }
+    ]
+  });
+});
 
 test('TileLayer updates default GeoJSON tile colors without refetching', async () => {
   let requests = 0;
