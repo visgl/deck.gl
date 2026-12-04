@@ -29,20 +29,7 @@ tip.innerHTML = 'Zoom In <kbd>⌘+</kbd>';
 new ZoomWidget({ zoomInTooltip: tip })
 ```
 
-### Mounting content
-
-Experimental. Tooltip props also accept a function. It is called with the tooltip's container each time the tooltip shows, and may return a cleanup function, which runs when the tooltip hides, the content changes or the widget is removed. Frameworks render their own content this way:
-
-```ts
-new ZoomWidget({
-  zoomInTooltip: container => {
-    container.textContent = 'Zoom In';
-    return () => container.replaceChildren();
-  }
-})
-```
-
-The type of this content is `_WidgetContent` from `@deck.gl/core`.
+The tooltip shows the element itself, not a copy, so its event listeners and anything a framework renders into it keep working. With `@deck.gl/react`, tooltip props also take React content, which is rendered into such an element.
 
 ### Disabling tooltips
 
