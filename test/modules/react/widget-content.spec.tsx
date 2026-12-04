@@ -194,74 +194,7 @@ test('createWidgetComponent#render puts React UI in the widget root, in the shar
   }
 });
 
-// TEMPORARY diagnostics for a CI-only hang where this test's `Deck` never initializes. Remove once
-// the cause is found.
-type Diagnostics = {start: number; events: string[]};
-
-/** Records Deck lifecycle callbacks, console errors and unhandled rejections during a test. */
-function startDiagnostics(): Diagnostics & {stop: () => void; deckProps: object} {
-  const diagnostics = {start: performance.now(), events: [] as string[]};
-  const log = (event: string) =>
-    diagnostics.events.push(`${Math.round(performance.now() - diagnostics.start)}ms ${event}`);
-  const consoleError = console.error;
-  console.error = (...args: unknown[]) => {
-    log(`console.error ${args.map(String).join(' ').slice(0, 300)}`);
-    consoleError(...args);
-  };
-  const onRejection = (event: PromiseRejectionEvent) =>
-    log(`unhandledrejection ${String(event.reason).slice(0, 300)}`);
-  const onWindowError = (event: ErrorEvent) => log(`error ${event.message}`);
-  const onContextLost = () => log('webglcontextlost');
-  window.addEventListener('unhandledrejection', onRejection);
-  window.addEventListener('error', onWindowError);
-  document.addEventListener('webglcontextlost', onContextLost, true);
-  return {
-    ...diagnostics,
-    deckProps: {
-      onDeviceInitialized: () => log('onDeviceInitialized'),
-      onLoad: () => log('onLoad'),
-      onError: (error: Error) => log(`onError ${error.message}`)
-    },
-    stop: () => {
-      console.error = consoleError;
-      window.removeEventListener('unhandledrejection', onRejection);
-      window.removeEventListener('error', onWindowError);
-      document.removeEventListener('webglcontextlost', onContextLost, true);
-    }
-  };
-}
-
-/** Describes `deck` and the page, for a timed-out wait. */
-async function describeDeck(deck: any, diagnostics: Diagnostics): Promise<object> {
-  const rafFires = await new Promise<boolean>(resolve => {
-    requestAnimationFrame(() => resolve(true));
-    setTimeout(() => resolve(false), 1000);
-  });
-  const loop = deck?.animationLoop;
-  const device = deck?.device;
-  return {
-    elapsedMs: Math.round(performance.now() - diagnostics.start),
-    events: diagnostics.events,
-    deckConstructed: Boolean(deck),
-    isInitialized: deck?.isInitialized,
-    hasDevice: Boolean(device),
-    deviceLost: device?.isLost,
-    loop: loop && {
-      running: loop._running,
-      initialized: loop._initialized,
-      hasDevice: Boolean(loop.device)
-    },
-    hasWidgetManager: Boolean(deck?.widgetManager),
-    rafFires,
-    visibility: document.visibilityState,
-    readyState: document.readyState,
-    canvasesInDocument: document.querySelectorAll('canvas').length
-  };
-}
-
 test('createWidgetComponent#render unmounts the UI when the widget is removed', async () => {
-  const diagnostics = startDiagnostics();
-  const deckRef = React.createRef<any>();
   let unmounted = 0;
   const Tracked = createWidgetComponent(CounterWidget, {
     render: () => <Unmounts />
@@ -272,36 +205,24 @@ test('createWidgetComponent#render unmounts the UI when the widget is removed', 
   }
   function TrackedApp({show}: {show: boolean}) {
     return (
-      <DeckGL
-        ref={deckRef}
-        initialViewState={VIEW_STATE}
-        width={200}
-        height={200}
-        {...diagnostics.deckProps}
-      >
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
         {show && <Tracked id="tracked-widget" />}
       </DeckGL>
     );
   }
   const app = renderInto(<TrackedApp show />);
   try {
-    try {
-      await waitForWidgetUI(
-        app.container,
-        () => document.querySelector('#tracked'),
-        'deck-widget-counter'
-      );
-    } catch (error) {
-      const details = await describeDeck(deckRef.current, diagnostics);
-      throw new Error(`${(error as Error).message} DIAGNOSTICS ${JSON.stringify(details)}`);
-    }
+    await waitForWidgetUI(
+      app.container,
+      () => document.querySelector('#tracked'),
+      'deck-widget-counter'
+    );
     act(() => app.root.render(<TrackedApp show={false} />));
     await vi.waitUntil(() => unmounted === 1 && !document.querySelector('#tracked'), {
       timeout: 3000
     });
     expect(document.querySelector('.deck-widget-counter'), 'root element removed').toBeFalsy();
   } finally {
-    diagnostics.stop();
     // Unmounting twice is a no-op
     act(() => app.root.unmount());
     app.container.remove();
