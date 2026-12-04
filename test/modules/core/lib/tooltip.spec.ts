@@ -259,10 +259,12 @@ test('TooltipWidget#setTooltip with an element', () => {
   widgetManager.finalize();
 });
 
-test('TooltipWidget#onViewportChange compares each view with its own last viewport', () => {
+test('TooltipWidget drops a pick whose view moved or was removed', () => {
   const container = document.createElement('div');
+  let viewports: WebMercatorViewport[] = [];
   const deck = {
     props: {getTooltip: ({object}) => object && `object ${object.id}`} as {getTooltip: any},
+    getViewports: () => viewports,
     getCanvasContext: () => ({
       getCSSSize: () => [0, 0],
       getPosition: () => [0, 0],
@@ -274,26 +276,45 @@ test('TooltipWidget#onViewportChange compares each view with its own last viewpo
   widgetManager.addDefault(tooltip);
   const main = (longitude: number) => new WebMercatorViewport({id: 'main', longitude});
   const inset = (longitude: number) => new WebMercatorViewport({id: 'inset', longitude});
-  // Each redraw draws `main`, then `inset`
-  const redraw = (mainLongitude: number, insetLongitude: number) => {
-    tooltip.onViewportChange(main(mainLongitude));
-    tooltip.onViewportChange(inset(insetLongitude));
+  /** Sets the current views and draws them in order, as a redraw does. */
+  const redraw = (...next: WebMercatorViewport[]) => {
+    viewports = next;
+    for (const viewport of next) {
+      tooltip.onViewportChange(viewport);
+    }
+  };
+  const hoverMain = () => tooltip.onHover({object: {id: 'a'}, viewport: main(0), x: 12, y: 17});
+  const setGetTooltip = (getTooltip: any) => {
+    deck.props.getTooltip = getTooltip;
+    tooltip.refresh();
   };
 
-  redraw(0, 0);
-  tooltip.onHover({object: {id: 'a'}, viewport: main(0), x: 12, y: 17});
-  expect(tooltip.isVisible).toBe(true);
-
-  // Moving the other view keeps the pick
-  redraw(0, 5);
+  // Each redraw draws `main`, then `inset`. Moving the other view keeps the pick.
+  redraw(main(0), inset(0));
+  hoverMain();
+  redraw(main(0), inset(5));
   expect(tooltip.isVisible).toBe(true);
 
   // Moving the picked view hides the tooltip and drops the pick
-  redraw(5, 5);
+  redraw(main(5), inset(5));
   expect(tooltip.isVisible).toBe(false);
-  deck.props.getTooltip = ({object}) => object && `new ${object.id}`;
-  tooltip.refresh();
+  setGetTooltip(({object}) => object && `new ${object.id}`);
   expect(tooltip.isVisible, 'a new getTooltip does not show the old pick').toBe(false);
+
+  // A pick in a view that was removed is dropped
+  redraw(main(0), inset(0));
+  setGetTooltip(() => null);
+  hoverMain();
+  redraw(inset(0));
+  setGetTooltip(({object}) => object && `again ${object.id}`);
+  expect(tooltip.isVisible, 'the removed view').toBe(false);
+
+  // A camera move in the same props as a new getTooltip, before any redraw
+  redraw(main(0), inset(0));
+  hoverMain();
+  viewports = [main(9), inset(0)];
+  setGetTooltip(({object}) => object && `moved ${object.id}`);
+  expect(tooltip.isVisible, 'the view moved before the refresh').toBe(false);
 
   widgetManager.finalize();
 });

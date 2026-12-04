@@ -589,11 +589,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** Whether these props replace `getTooltip`. */
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     Object.assign(this.props, props);
-    if (getTooltipChanged) {
-      // Update the tooltip that is showing now. Otherwise it keeps the old content until the
-      // next hover.
-      this.tooltip?.refresh();
-    }
     this._validateCanvasConfiguration(this.props);
     this._validateInternalPickingMode();
 
@@ -663,6 +658,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this.deckRenderer!.setProps(resolvedProps);
       this.deckPicker!.setProps(resolvedProps);
       this.widgetManager!.setProps(resolvedProps);
+    }
+
+    if (getTooltipChanged) {
+      // Update the tooltip that is showing now. Otherwise it keeps the old content until the
+      // next hover. This runs last, so the tooltip sees any new views from these props.
+      this.tooltip?.refresh();
     }
 
     this.stats.get('setProps Time').timeEnd();

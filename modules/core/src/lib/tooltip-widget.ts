@@ -47,6 +47,8 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   lastViewport?: Viewport;
   /** The last viewport drawn for each view, to tell when that view's camera moves. */
   private lastViewports: Record<string, Viewport> = {};
+  /** The last viewport drawn for the picked view when the pick was made. */
+  private pickViewport: Viewport | null = null;
   /** The most recent pick, so the tooltip can be updated when `getTooltip` changes. */
   private lastInfo: PickingInfo | null = null;
 
@@ -92,6 +94,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       return;
     }
     this.lastInfo = info;
+    this.pickViewport = (info.viewport && this.lastViewports[info.viewport.id]) || null;
     const displayInfo = getTooltip(info);
     const canvasBounds = this.widgetManager?.getCanvasBounds(info.viewport);
     const x = info.x + (canvasBounds?.x || 0);
@@ -104,12 +107,26 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     if (!this.lastInfo) {
       return;
     }
-    if (this.deck?.props.getTooltip) {
+    if (this.deck?.props.getTooltip && this.isPickCurrent()) {
       this.onHover(this.lastInfo);
     } else {
       this.setTooltip(null);
       this.lastInfo = null;
     }
+  }
+
+  /** Whether the last pick's view still exists and its camera hasn't moved since the pick. */
+  private isPickCurrent(): boolean {
+    const viewId = this.lastInfo?.viewport?.id;
+    const viewports = this.deck?.getViewports?.();
+    if (!viewId || !viewports) {
+      return true;
+    }
+    const viewport = viewports.find(v => v.id === viewId);
+    if (!viewport) {
+      return false;
+    }
+    return !this.pickViewport || viewport.equals(this.pickViewport);
   }
 
   setTooltip(displayInfo: TooltipContent, x?: number, y?: number): void {
