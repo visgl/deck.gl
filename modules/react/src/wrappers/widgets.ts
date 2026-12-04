@@ -53,19 +53,32 @@ import type {
 import type {ReactElement} from 'react';
 
 import {renderWidget} from './factories';
-import {useWidgetContentProps, type WidgetComponentProps} from '../dom/widget-content';
+// From `/reconciler`, the one CommonJS entry that owns the widget content state
+import {
+  _useReactTooltip as useReactTooltip,
+  _useWidgetContentProps as useWidgetContentProps,
+  type _ReactContent as ReactContent,
+  type _WidgetComponentProps as WidgetComponentProps
+} from '../reconciler/index';
 
 /** Renders `_LegendWidget` from `@deck.gl/widgets`; takes the widget's props. */
 export function _LegendWidget(props: ColorScaleWidgetProps): ReactElement {
   return renderWidget(new DeckColorScaleWidget(props));
 }
 
+/** Slot props of `CompassWidget`. */
+const COMPASS_SLOTS = ['tooltip'] as const;
+
 /**
- * Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. `tooltip` also
- * accepts a React element.
+ * Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. `tooltip` also takes
+ * React content.
  */
-export function CompassWidget(props: WidgetComponentProps<CompassWidgetProps>): ReactElement {
-  return renderWidget(new DeckCompassWidget(useWidgetContentProps(props as CompassWidgetProps)));
+export function CompassWidget(
+  props: WidgetComponentProps<CompassWidgetProps, (typeof COMPASS_SLOTS)[number]>
+): ReactElement {
+  return renderWidget(
+    new DeckCompassWidget(useWidgetContentProps(props as CompassWidgetProps, COMPASS_SLOTS))
+  );
 }
 
 /** Renders `ContextMenuWidget` from `@deck.gl/widgets`; takes the widget's props. */
@@ -93,9 +106,35 @@ export function IconWidget(props: IconWidgetProps): ReactElement {
   return renderWidget(new DeckIconWidget(props));
 }
 
-/** Renders `InfoWidget` from `@deck.gl/widgets`; takes the widget's props. */
-export function InfoWidget(props: InfoWidgetProps): ReactElement {
-  return renderWidget(new DeckInfoWidget(props));
+/** What `InfoWidget`'s `getTooltip` can return: anything the widget accepts, plus React content. */
+type InfoTooltipResult =
+  | ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>
+  | ReactContent
+  | (Omit<InfoTooltipContent, 'element'> & {
+      element?: InfoTooltipContent['element'] | ReactContent;
+    });
+
+/** The object form of `InfoWidget`'s `getTooltip` result. */
+type InfoTooltipContent = Exclude<
+  ReturnType<NonNullable<InfoWidgetProps['getTooltip']>>,
+  string | null | undefined
+>;
+
+/** Props of the `InfoWidget` component. */
+export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
+  getTooltip?: (
+    ...args: Parameters<NonNullable<InfoWidgetProps['getTooltip']>>
+  ) => InfoTooltipResult;
+};
+
+/**
+ * Renders `InfoWidget` from `@deck.gl/widgets` and takes the same props. `getTooltip` can also
+ * return React content, either as the result or in its `element` field.
+ */
+export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
+  // Changing `id` or `viewId` creates a new widget, so unmount any content still showing
+  const getTooltip = useReactTooltip(props.getTooltip, `${props.id}\0${props.viewId}`);
+  return renderWidget(new DeckInfoWidget({...props, getTooltip} as InfoWidgetProps));
 }
 
 /** Renders `LoadingWidget` from `@deck.gl/widgets`; takes the widget's props. */
@@ -103,9 +142,24 @@ export function LoadingWidget(props: LoadingWidgetProps): ReactElement {
   return renderWidget(new DeckLoadingWidget(props));
 }
 
-/** Renders `PopupWidget` from `@deck.gl/widgets`; takes the widget's props. */
-export function PopupWidget(props: PopupWidgetProps): ReactElement {
-  return renderWidget(new DeckPopupWidget(props));
+/** Slot props of `PopupWidget`. */
+const POPUP_SLOTS = ['content', 'marker'] as const;
+
+/**
+ * Renders `PopupWidget` from `@deck.gl/widgets` and takes the same props. `content` and `marker`
+ * can also be React content.
+ */
+export function PopupWidget(
+  props: Omit<WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>, 'marker'> & {
+    /** The widget's `marker`, or a React element. A plain string isn't accepted. */
+    marker?: PopupWidgetProps['marker'] | ReactElement;
+  }
+): ReactElement {
+  return renderWidget(
+    new DeckPopupWidget(
+      useWidgetContentProps(props as PopupWidgetProps, POPUP_SLOTS, element => ({element}))
+    )
+  );
 }
 
 /** Renders `ResetViewWidget` from `@deck.gl/widgets`; takes the widget's props. */

@@ -3,29 +3,37 @@
 // Copyright (c) vis.gl contributors
 
 import {createContext} from 'react';
-import type {Deck, DeckProps} from '@deck.gl/core';
+import type {Deck, DeckProps, Viewport} from '@deck.gl/core';
 import type {ReconcilerRoot} from '../reconciler/types';
 
 /** Called after each deck.gl render. */
 type RenderListener = () => void;
 
+/** What the root's instance offers for reading viewports: `Deck`, or an overlay that forwards them. */
+type ViewportSource = {
+  getViewports?: () => Viewport[];
+  isInitialized?: boolean;
+};
+
 /**
- * Connects components inside `DeckGL`, and React content they mount elsewhere, to the root's
- * deck.gl instance and its renders.
+ * Lets components inside one `DeckGL` read its `Deck` and viewports, and hear each deck.gl render.
  */
 export type DeckRenderBus = {
-  /** The `Deck` the root renders with, or `null` before it exists. On a map root it is the overlay's. */
+  /** The `Deck` of a standalone root, or `null` before it exists and on map roots. */
   getDeck: () => Deck | null;
+  /** The viewports of the last render, or an empty array before the first one. */
+  getViewports: () => Viewport[];
   /**
-   * Calls `listener` after each deck.gl render, in the same frame, before the browser paints.
+   * Calls `listener` after each deck.gl render, in the same frame.
    * @returns A function that stops the calls.
    */
   subscribe: (listener: RenderListener) => () => void;
-  /** Binds the bus to the root it reads the instance from. */
+  /** Sets the root the bus reads from, or `null` when the root goes away. */
   setRoot: (root: ReconcilerRoot | null) => void;
   /**
-   * Wraps the app's `onAfterRender`, so the bus hears every render without replacing it.
-   * @param onAfterRender The app's callback, or undefined.
+   * Wraps the app's `onAfterRender`, so the bus hears every render and the app's callback still
+   * runs.
+   * @param onAfterRender The app's callback, if any.
    */
   wrapAfterRender: (
     onAfterRender: DeckProps['onAfterRender'] | undefined
@@ -33,59 +41,46 @@ export type DeckRenderBus = {
 };
 
 /**
- * Creates the render bus for one `DeckGL` root.
+ * Creates the render bus for one `DeckGL`.
  * @returns The bus.
  */
 export function createDeckRenderBus(): DeckRenderBus {
+  /** The components listening for renders. */
   const listeners = new Set<RenderListener>();
+  /** The root the bus reads from. */
   let root: ReconcilerRoot | null = null;
 
-  /**
-   * Returns the root's Deck: the standalone root's own, or the overlay's on a map root.
-   * @returns The Deck, or null before it exists.
-   */
-  function getDeck(): Deck | null {
-    const instance = root?.store.getState().deckgl as unknown as
-      | (Deck & {_deck?: undefined})
-      | {_deck?: Deck}
-      | null
-      | undefined;
-    if (!instance) {
-      return null;
-    }
-    // Map roots hold an overlay, which keeps its Deck private.
-    // TODO: a public accessor on MapboxOverlay, MapLibreOverlay and GoogleMapsOverlay.
-    if ('_deck' in instance && instance._deck) {
-      return instance._deck;
-    }
-    return 'getViewports' in instance ? (instance as Deck) : null;
-  }
-
-  /** Calls every listener after a deck.gl render. */
-  function emit(): void {
-    for (const listener of [...listeners]) {
-      listener();
-    }
-  }
-
   return {
-    getDeck,
+    getDeck: () => {
+      const state = root?.store.getState();
+      // A map root's overlay keeps its `Deck` to itself, so changing it can't bypass the overlay
+      return state && !state.isExternalOverlay ? ((state.deckgl as Deck | null) ?? null) : null;
+    },
+    getViewports: () => {
+      const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;
+      // `Deck` has viewports once its device is ready; the overlays check that themselves
+      if (!instance?.getViewports || instance.isInitialized === false) {
+        return [];
+      }
+      return instance.getViewports();
+    },
     subscribe: listener => {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     setRoot: nextRoot => {
       root = nextRoot;
     },
     wrapAfterRender: onAfterRender => context => {
       onAfterRender?.(context);
-      emit();
+      for (const listener of [...listeners]) {
+        listener();
+      }
     }
   };
 }
 
-/** The render bus of the nearest `DeckGL` root. `null` outside one. */
+/** The render bus of the enclosing `DeckGL`, or `null` outside one. */
 export const DeckRenderContext = createContext<DeckRenderBus | null>(null);
-
-/** The view an `<Html>` element is placed in, which `useViewport()` reads by default. */
-export const HtmlViewContext = createContext<string | null>(null);

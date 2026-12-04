@@ -1,0 +1,174 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+// The viewport hooks on a map root, with an overlay that forwards viewports like MapboxOverlay,
+// MapLibreOverlay and GoogleMapsOverlay do. `viewport-hooks.spec.tsx` covers the standalone root.
+import {act, render} from '@testing-library/react';
+import {Component, type ReactNode} from 'react';
+import {describe, expect, it, vi} from 'vitest';
+import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {createDeckGL} from '@deck.gl/react/dom/components';
+import {useDeck, useViewport, useViewportListener} from '@deck.gl/react/dom/viewport-hooks';
+
+type FakeOverlayProps = {onAfterRender?: (context: unknown) => void};
+
+/** An overlay that reports `viewports` and lets the test run a render. */
+class FakeOverlay {
+  /** What `getViewports` returns. */
+  viewports: Viewport[] = [];
+  /** The props the root gave the overlay. */
+  props: FakeOverlayProps;
+
+  constructor(props: FakeOverlayProps) {
+    this.props = props;
+  }
+
+  /** Merges props, as the overlays do. */
+  setProps(props: FakeOverlayProps) {
+    this.props = {...this.props, ...props};
+  }
+
+  /** Does nothing: the fake holds no resources. */
+  finalize() {}
+
+  /** The viewports of the last render. */
+  getViewports(): Viewport[] {
+    return this.viewports;
+  }
+
+  /** Ends a render with new viewports, calling `onAfterRender` as the overlay's `Deck` would. */
+  draw(viewports: Viewport[]) {
+    this.viewports = viewports;
+    act(() => this.props.onAfterRender?.({}));
+  }
+}
+
+/** Creates a map root backed by a `FakeOverlay`, and returns the overlays it creates. */
+function createFakeMapRoot() {
+  const overlays: FakeOverlay[] = [];
+  const MapDeckGL = createDeckGL<FakeOverlayProps, FakeOverlay>({
+    createExternalOverlay: props => {
+      const overlay = new FakeOverlay(props);
+      overlays.push(overlay);
+      return overlay;
+    }
+  });
+  return {MapDeckGL, overlays};
+}
+
+/** A viewport with the given id and longitude. */
+function viewport(id: string, longitude: number): Viewport {
+  return new WebMercatorViewport({id, longitude, latitude: 0, zoom: 1, width: 100, height: 100});
+}
+
+/** Catches an error from its children and shows its message. */
+class Boundary extends Component<{children: ReactNode}, {message: string | null}> {
+  /** The caught error's message, or `null`. */
+  state = {message: null as string | null};
+
+  /** Keeps the message, so the next render shows it. */
+  static getDerivedStateFromError(error: Error) {
+    return {message: error.message};
+  }
+
+  /** Renders the message once an error is caught. */
+  render() {
+    return this.state.message ?? this.props.children;
+  }
+}
+
+describe('viewport hooks on a map root', () => {
+  it('read the overlay viewports, and useDeck returns null', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const seen: {deck: unknown; main: string | null; inset: string | null}[] = [];
+    function Probe() {
+      const deck = useDeck();
+      const main = useViewport();
+      const inset = useViewport('inset');
+      seen.push({
+        deck,
+        main: main && `${main.id}:${main.longitude}`,
+        inset: inset && `${inset.id}:${inset.longitude}`
+      });
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe />
+      </MapDeckGL>
+    );
+    expect(seen.at(-1), 'nothing before the first render').toEqual({
+      deck: null,
+      main: null,
+      inset: null
+    });
+
+    const overlay = overlays[0];
+    overlay.draw([viewport('main', 1), viewport('inset', 2)]);
+    expect(seen.at(-1)).toEqual({deck: null, main: 'main:1', inset: 'inset:2'});
+
+    // A render with the same viewports doesn't re-render React
+    const renders = seen.length;
+    overlay.draw(overlay.viewports);
+    expect(seen.length, 'same viewports').toBe(renders);
+
+    overlay.draw([viewport('main', 3), overlay.viewports[1]]);
+    expect(seen.at(-1)).toEqual({deck: null, main: 'main:3', inset: 'inset:2'});
+    app.unmount();
+  });
+
+  it('useViewportListener gets changed viewports, and runs the app onAfterRender too', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const onAfterRender = vi.fn();
+    const calls: string[] = [];
+    function Follower({tag}: {tag: string}) {
+      useViewportListener(vp => calls.push(`${tag}:${vp.longitude}`), 'main');
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL onAfterRender={onAfterRender}>
+        <Follower tag="a" />
+      </MapDeckGL>
+    );
+    const overlay = overlays[0];
+    const main = viewport('main', 1);
+    overlay.draw([main]);
+    overlay.draw([main]);
+    expect(calls, 'once per changed viewport').toEqual(['a:1']);
+    expect(onAfterRender).toHaveBeenCalledTimes(2);
+
+    // A new listener function, as on every render, uses the latest one without resubscribing
+    app.rerender(
+      <MapDeckGL onAfterRender={onAfterRender}>
+        <Follower tag="b" />
+      </MapDeckGL>
+    );
+    expect(calls.at(-1), 'called after the component renders').toBe('b:1');
+    overlay.draw([viewport('main', 2)]);
+    expect(calls.at(-1)).toBe('b:2');
+
+    app.unmount();
+    const count = calls.length;
+    overlay.draw([viewport('main', 3)]);
+    expect(calls.length, 'not after unmount').toBe(count);
+  });
+
+  it('throw outside DeckGL', () => {
+    function Outside() {
+      useViewport();
+      return null;
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = render(
+      <Boundary>
+        <Outside />
+      </Boundary>
+    );
+    expect(app.container.textContent).toBe('useViewport must be used inside DeckGL');
+    vi.restoreAllMocks();
+    app.unmount();
+  });
+});

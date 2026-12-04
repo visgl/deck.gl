@@ -98,13 +98,16 @@ deckRef.current?.pickObject({x, y});
 ```
 
 To re-render when the instance is created or torn down, store it in state with `onDeckChange`.
-`DeckGLContext` has no equivalent; pass the instance through your own context or props.
+In place of `DeckGLContext`, components inside `DeckGL` can read the instance with
+[`useDeck`](../../api-reference/react/hooks.md#usedeck), and viewports with
+[`useViewport`](../../api-reference/react/hooks.md#useviewport).
 
 ### Remove unsupported children
 
 - **HTML and function children.** `DeckGL` children may only be deck.gl components, native
   elements, and components that render them. Render HTML overlays as siblings of `DeckGL` in a
-  positioned container. For per-view content, read viewports with `deck.getViewports()`.
+  positioned container. For per-view content, read viewports with
+  [`useViewport`](../../api-reference/react/hooks.md#useviewport) or `deck.getViewports()`.
 - **react-map-gl `<Map>` as a child.** Create the map yourself and use a map root. See
   [Reverse-controlled maps](using-with-maps.md#reverse-controlled-maps).
 - **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.

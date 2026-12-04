@@ -5,7 +5,7 @@
 import {createRoot, type Root} from 'react-dom/client';
 import {useContextBridge, type ContextBridge} from 'its-fine';
 import {Fragment, useCallback, useState, type ReactNode} from 'react';
-import {_RootErrorBoundary as RootErrorBoundary} from '../reconciler/index';
+import {RootErrorBoundary} from '../reconciler/error-boundary';
 
 /** React content mounted into a DOM element that React doesn't own. */
 export type MountedReactContent = {
@@ -58,7 +58,7 @@ const roots = new WeakMap<HTMLElement, RootEntry>();
 /**
  * Renders React content into an element that React doesn't own, with the context of the tree
  * that captured `Bridge`. Children of `DeckGL` render in deck.gl's reconciler, which can't render
- * DOM or portals, so `<Html>` and widget content use their own `react-dom` root instead.
+ * DOM or portals, so React UI for widgets uses its own `react-dom` root instead.
  *
  * @param element The element to render into. The caller owns it and removes it.
  * @param content The React content to render.

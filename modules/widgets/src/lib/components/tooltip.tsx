@@ -5,14 +5,10 @@
 import type {ComponentChildren} from 'preact';
 import {useRef, useState, useEffect, useCallback} from 'preact/hooks';
 import {autoUpdate, computePosition, flip, shift, offset, type Placement} from '@floating-ui/dom';
-import type {_WidgetContent as WidgetContent} from '@deck.gl/core';
 
 export type TooltipProps = {
-  /**
-   * Tooltip content: a string, Preact children, an element (cloned), or a function that renders
-   * into a container and returns an optional cleanup.
-   */
-  content: Exclude<WidgetContent, string> | string | ComponentChildren;
+  /** Tooltip content: a string or Preact children. */
+  content: string | ComponentChildren;
   /** Position relative to the trigger.
    * @default 'right'
    */
@@ -71,21 +67,9 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const htmlRef = useCallback(
     (el: HTMLDivElement | null) => {
+      // Use the element itself, not a copy, so its event listeners and any React root keep working
       if (el && content instanceof HTMLElement) {
-        el.replaceChildren(content.cloneNode(true));
-      }
-    },
-    [content]
-  );
-
-  // A mount function renders into its container while the tooltip shows
-  const cleanupRef = useRef<(() => void) | void>();
-  const mountRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      cleanupRef.current?.();
-      cleanupRef.current = undefined;
-      if (el && typeof content === 'function') {
-        cleanupRef.current = (content as (container: HTMLElement) => void | (() => void))(el);
+        el.replaceChildren(content);
       }
     },
     [content]
@@ -93,10 +77,8 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const renderContent = () => {
     if (content instanceof HTMLElement) {
-      return <div ref={htmlRef} />;
-    }
-    if (typeof content === 'function') {
-      return <div ref={mountRef} />;
+      // The key makes Preact remove this container when the content stops being an element
+      return <div key="element" ref={htmlRef} />;
     }
     return content;
   };

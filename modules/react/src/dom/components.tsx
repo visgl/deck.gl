@@ -9,7 +9,8 @@ import {
   createRoot,
   roots,
   unmountAtNode,
-  _RootErrorBoundary as RootErrorBoundary
+  _RootErrorBoundary as RootErrorBoundary,
+  _useReactTooltip as useReactTooltip
 } from '../reconciler/index';
 import type {
   DeckGLConfiguration,
@@ -177,6 +178,17 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       map = hostMap;
       deckglProps = overlayProps;
     }
+    // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
+    // creates a new root and tooltip, so any content still showing is unmounted.
+    const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
+      getTooltip?: (info: {object?: unknown}) => unknown;
+      canvas?: unknown;
+    };
+    /** The app's `getTooltip`, wrapped so that it can return React content. */
+    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
+    if (getTooltip) {
+      deckglProps = {...deckglProps, getTooltip};
+    }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {
       setInstanceRef(deckgl);
@@ -184,7 +196,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     const Bridge: ContextBridge = useContextBridge();
-    // Lets `<Html>` and the viewport hooks find this root's Deck and hear its renders.
+    /** Lets the hooks inside this root read its `Deck` and viewports, and hear its renders. */
     const [renderBus] = useState(createDeckRenderBus);
     // An error caught inside the reconciler root, rethrown below so the application's
     // error boundaries handle it.

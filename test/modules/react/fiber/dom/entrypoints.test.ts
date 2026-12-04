@@ -14,7 +14,6 @@ describe('native entrypoint export matrix', () => {
     // package.json maps `.` to this module.
     expect(Object.keys(dom).sort()).toEqual([
       'DeckGL',
-      'Html',
       'createDeckGL',
       'createEffectComponent',
       'createLayerComponent',

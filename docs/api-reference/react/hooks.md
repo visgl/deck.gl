@@ -1,0 +1,81 @@
+# Hooks
+
+![From v10.0](https://img.shields.io/badge/from-v10.0-green.svg?style=flat-square)
+
+Experimental. Components inside [`DeckGL`](deckgl.md) can read its `Deck` and viewports with these hooks. They work on the standalone root and on the [map roots](deckgl.md#map-root-properties), and throw outside `DeckGL`.
+
+```tsx
+import {useDeck, useViewport, useViewportListener} from '@deck.gl/react';
+```
+
+## `useViewport` {#useviewport}
+
+```tsx
+useViewport(viewId?: string): Viewport | null
+```
+
+Returns a view's current viewport and re-renders the component when it changes. deck.gl keeps a viewport until the view's camera or size changes, so the component re-renders on camera moves and resizes, not on every frame.
+
+* `viewId` - The view's id. Default: the first view.
+
+Returns `null` until deck.gl has rendered the view.
+
+```tsx
+function Labels({data}) {
+  const viewport = useViewport();
+  // Show labels only when zoomed in
+  return <TextLayer id="labels" data={data} visible={(viewport?.zoom ?? 0) > 10} />;
+}
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <Labels data={cities} />
+</DeckGL>;
+```
+
+## `useViewportListener` {#useviewportlistener}
+
+```tsx
+useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): void
+```
+
+Calls `listener` with a view's viewport after each deck.gl render that changed it, in the same frame, without re-rendering the component. Use it to move something on every camera change, such as a map that follows a deck.gl view. It is also called after each render of the component, so a value that arrives later, such as a map from its `onLoad`, gets the current viewport.
+
+* `listener` - Receives the viewport. A new function on each render is fine.
+* `viewId` - The view's id. Default: the first view.
+
+```tsx
+function FollowCamera({map}: {map: maplibregl.Map | null}) {
+  useViewportListener(({longitude, latitude, zoom, pitch, bearing}) => {
+    map?.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+  }, 'main');
+  return null;
+}
+```
+
+## `useDeck` {#usedeck}
+
+```tsx
+useDeck(): Deck | null
+```
+
+Returns the root's `Deck` and re-renders the component once it exists. Returns `null` before then, and on map roots, where the overlay owns its `Deck`: setting its props directly would bypass the overlay. To reach a map root's overlay, use [`onDeckChange`](deckgl.md#ondeckchange) or a [`ref`](deckgl.md#ref).
+
+```tsx
+function PickOnKey() {
+  const deck = useDeck();
+  useEffect(() => {
+    if (!deck) return undefined;
+    // Log the object at (100, 100) when P is pressed
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'p') console.log(deck.pickObject({x: 100, y: 100}));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deck]);
+  return null;
+}
+```
+
+## Source
+
+[modules/react/src/dom/viewport-hooks.ts](https://github.com/visgl/deck.gl/tree/master/modules/react/src/dom/viewport-hooks.ts)
