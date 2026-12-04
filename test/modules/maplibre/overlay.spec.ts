@@ -238,6 +238,20 @@ function createCameraMap() {
   return {map, camera};
 }
 
+test('MapLibreOverlay#getViewports forwards to the overlaid Deck while the overlay is on a map', async () => {
+  const {map} = createCameraMap();
+  const overlay = new MapLibreOverlay({device, layers: []});
+  expect(overlay.getViewports(), 'before onAdd').toEqual([]);
+
+  overlay.onAdd(map);
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  overlay.onRemove(map);
+  expect(overlay.getViewports(), 'after onRemove').toEqual([]);
+});
+
 test('MapLibreOverlay moves the map when deck.gl changes the map view state', () => {
   const {map, camera} = createCameraMap();
   const onViewStateChange = vi.fn(() => undefined);
@@ -566,6 +580,36 @@ for (const {version, MapClass, addProtocol, removeProtocol} of MAPLIBRE_VERSIONS
     }
   );
 }
+
+webglTest('MapLibreOverlay#getViewports returns the map view of the interleaved Deck', async () => {
+  const {MapClass} = MAPLIBRE_VERSIONS[MAPLIBRE_VERSIONS.length - 1];
+  const container = document.createElement('div');
+  Object.assign(container.style, {width: '200px', height: '150px'});
+  document.body.append(container);
+  const map = new MapClass({
+    container,
+    style: {version: 8, sources: {}, layers: []},
+    center: [-122.45, 37.78],
+    zoom: 14,
+    attributionControl: false
+  }) as unknown as MapLibreMap;
+  const overlay = new MapLibreOverlay({interleaved: true, layers: []});
+
+  try {
+    await new Promise<void>(resolve => map.once('load', () => resolve()));
+    expect(overlay.getViewports(), 'before addControl').toEqual([]);
+
+    map.addControl(overlay);
+    await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+    expect(overlay.getViewports()[0].id).toBe('maplibre');
+
+    map.removeControl(overlay);
+    expect(overlay.getViewports(), 'after removeControl').toEqual([]);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+});
 
 // MapLibre has a globe from 5.0. Its globe blends into Web Mercator from zoom 11 to 12, where
 // map.project() does not follow the rendered camera, so this compares below and above the blend
