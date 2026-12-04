@@ -26,12 +26,11 @@ import type {PickingProps} from '@luma.gl/shaders';
 
 export type Rect = {x: number; y: number; width: number; height: number};
 
-// WebGPU complication: Matching attachment state of the renderpass requires including a depth buffer
+// WebGPU layer shaders write premultiplied color, so these blend factors go over each model's own.
+// The default depth state goes under each model's own, in Layer.
 const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   // Models retain pipeline state across mask and screen passes.
   colorMask: 0xf,
-  depthWriteEnabled: true,
-  depthCompare: 'less-equal',
   blendColorOperation: 'add',
   blendColorSrcFactor: 'one',
   blendColorDstFactor: 'one-minus-src-alpha',

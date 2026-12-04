@@ -61,6 +61,75 @@ for (const failure of [null, 'extension', 'layer']) {
   });
 }
 
+test('Layer composes WebGPU depth state and depth bias from the model, under the layer parameters', () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn();
+  manager.setProps({onError});
+  const renderPass = device.beginRenderPass({});
+  const makeModel = (parameters: RenderPipelineParameters) => ({
+    device: {type: 'webgpu'},
+    topology: 'triangle-list',
+    parameters,
+    shaderInputs: {setProps() {}},
+    setParameters(next: RenderPipelineParameters) {
+      this.parameters = next;
+    },
+    destroy() {}
+  });
+  // A decal that its owner gave a depth bias and turned depth writes off for, and a model without
+  // depth state of its own.
+  const decal = makeModel({depthWriteEnabled: false, depthBias: -8, depthBiasSlopeScale: -1});
+  const plain = makeModel({});
+  const layer = new TestLayer({getPolygonOffset: () => [1, 100]});
+  vi.spyOn(layer, 'getModels').mockReturnValue([decal, plain] as unknown as GPUVectorModel[]);
+  const drawnParameters: RenderPipelineParameters[][] = [];
+  vi.spyOn(layer, 'draw').mockImplementation(() => {
+    drawnParameters.push([decal.parameters, plain.parameters]);
+  });
+  const draw = (parameters: RenderPipelineParameters) =>
+    layer._drawLayer({renderPass, shaderModuleProps: null, uniforms: {}, parameters});
+  try {
+    manager.setLayers([layer]);
+    // A screen pass, a shadow caster pass with its own depth bias, a screen pass whose layer
+    // `parameters` turn depth writes on, and a screen pass again.
+    draw({colorMask: 0xf});
+    draw({colorMask: 0xf, depthBias: 2, depthBiasSlopeScale: 1.5});
+    draw({colorMask: 0xf, depthWriteEnabled: true});
+    draw({colorMask: 0xf});
+    const decalParameters = {
+      colorMask: 0xf,
+      depthWriteEnabled: false,
+      depthCompare: 'less-equal',
+      depthBias: -8,
+      depthBiasSlopeScale: -1
+    };
+    const plainParameters = {
+      colorMask: 0xf,
+      depthWriteEnabled: true,
+      depthCompare: 'less-equal',
+      depthBias: 100,
+      depthBiasSlopeScale: 1
+    };
+    const casterBias = {depthBias: 2, depthBiasSlopeScale: 1.5};
+    expect(drawnParameters[0]).toEqual([decalParameters, plainParameters]);
+    expect(drawnParameters[1]).toEqual([
+      {...decalParameters, ...casterBias},
+      {...plainParameters, ...casterBias}
+    ]);
+    expect(drawnParameters[2]).toEqual([
+      {...decalParameters, depthWriteEnabled: true},
+      plainParameters
+    ]);
+    expect(drawnParameters[3]).toEqual([decalParameters, plainParameters]);
+  } finally {
+    manager.finalize();
+    renderPass.end();
+    device.destroy();
+  }
+  expect(onError).not.toHaveBeenCalled();
+});
+
 test('Layer composes WebGPU model parameters from the model, not from the previous pass', () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
@@ -106,6 +175,7 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       cullMode: 'front',
       depthBias: 0,
       depthBiasSlopeScale: 0,
+      depthCompare: 'less-equal',
       depthWriteEnabled: true
     });
   } finally {

@@ -1988,6 +1988,15 @@ const lastModelParameters = new WeakMap<
   {base: LumaGPUVectorModel['parameters']; composed: LumaGPUVectorModel['parameters']}
 >();
 
+/**
+ * A WebGPU pipeline needs a depth state that matches the render pass's depth attachment. A model's
+ * own depth state wins over this default.
+ */
+const WEBGPU_DEFAULT_DEPTH_PARAMETERS: LumaParameters = {
+  depthWriteEnabled: true,
+  depthCompare: 'less-equal'
+};
+
 function applyModelParameters(
   models: LumaGPUVectorModel[],
   parameters: LumaParameters,
@@ -2003,12 +2012,16 @@ function applyModelParameters(
       const base =
         lastDraw && lastDraw.composed === model.parameters ? lastDraw.base : model.parameters;
       model.setParameters({
+        ...WEBGPU_DEFAULT_DEPTH_PARAMETERS,
         ...base,
-        // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
-        ...(model.topology.startsWith('triangle') && {
-          depthBias: Math.round(polygonOffset[1]),
-          depthBiasSlopeScale: polygonOffset[0]
-        }),
+        // WebGPU depth bias, like WebGL polygon offset, applies only to triangles. A model's own
+        // depth bias replaces the layer's polygon offset, as luma.gl does on WebGL.
+        ...(model.topology.startsWith('triangle') &&
+          base.depthBias === undefined &&
+          base.depthBiasSlopeScale === undefined && {
+            depthBias: Math.round(polygonOffset[1]),
+            depthBiasSlopeScale: polygonOffset[0]
+          }),
         ...webGPUDrawParameters?.pipelineParameters
       });
       lastModelParameters.set(model, {base, composed: model.parameters});

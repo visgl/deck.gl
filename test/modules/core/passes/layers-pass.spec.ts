@@ -576,6 +576,75 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
   }
 });
 
+test('LayersPass#WebGPU models keep their own depth writes unless layer parameters set them', async ({
+  skip
+}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  // Each stands in for the model of a blended material that its owner turned depth writes off for.
+  const drawnParameters: Record<string, Record<string, unknown>> = {};
+  const layers = ['own', 'forced'].map(id => {
+    const model = {
+      device: webgpuDevice,
+      topology: 'triangle-list',
+      parameters: {depthWriteEnabled: false},
+      shaderInputs: {setProps() {}},
+      setParameters(parameters) {
+        this.parameters = parameters;
+      },
+      destroy() {}
+    };
+    const layer = new TestLayer({
+      id,
+      parameters: id === 'forced' ? {depthWriteEnabled: true} : {}
+    });
+    vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
+    vi.spyOn(layer, 'draw').mockImplementation(() => {
+      drawnParameters[id] = model.parameters;
+    });
+    return layer;
+  });
+  const viewport = new OrthographicView().makeViewport({
+    width: 4,
+    height: 4,
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const framebuffer = webgpuDevice.createFramebuffer({
+    width: 4,
+    height: 4,
+    colorAttachments: ['rgba8unorm'],
+    depthStencilAttachment: 'depth24plus'
+  });
+  const layerManager = new LayerManager(webgpuDevice, {viewport});
+
+  try {
+    layerManager.setLayers(layers);
+    new DrawLayersPass(webgpuDevice).render({
+      target: framebuffer,
+      viewports: [viewport],
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      onError: err => expect(err).toBeFalsy()
+    });
+
+    expect(drawnParameters.own, 'the model keeps its own depth writes').toMatchObject({
+      depthWriteEnabled: false,
+      depthCompare: 'less-equal'
+    });
+    expect(drawnParameters.forced, 'layer parameters win').toMatchObject({
+      depthWriteEnabled: true,
+      depthCompare: 'less-equal'
+    });
+  } finally {
+    layerManager.finalize();
+    framebuffer.destroy();
+  }
+});
+
 test('LayersPass#uses the supplied canvas context for viewport and clear passes', () => {
   const layer = new TestLayer({id: 'canvas-context-layer'});
   const viewport = new Viewport({id: 'canvas-context-view', x: 2, y: 3, width: 10, height: 8});
