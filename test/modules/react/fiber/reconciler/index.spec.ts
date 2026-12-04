@@ -28,6 +28,7 @@ describe('index', () => {
       '_RootErrorBoundary',
       '_WIDGET_RENDERER',
       '_createReactRenderedWidgetClass',
+      '_useReactTooltip',
       '_useWidgetContentProps',
       '_useWidgetRenderer',
       'createRoot',
