@@ -721,24 +721,30 @@ test('useReactTooltip unmounts shown content when its reset key changes', async 
   }
 });
 
-/** Each widget component with tooltip props beyond `CompassWidget`, and those props. */
-const TOOLTIP_WIDGETS: [string, React.ComponentType<any>, string[]][] = [
-  ['FullscreenWidget', FullscreenWidget, ['enterTooltip', 'exitTooltip']],
-  ['GimbalWidget', GimbalWidget, ['tooltip']],
-  ['IconWidget', IconWidget, ['tooltip']],
-  ['LoadingWidget', LoadingWidget, ['tooltip']],
-  ['ResetViewWidget', ResetViewWidget, ['tooltip']],
-  ['ScreenshotWidget', ScreenshotWidget, ['tooltip']],
-  ['SelectorWidget', SelectorWidget, ['tooltip']],
-  ['ThemeWidget', ThemeWidget, ['lightModeTooltip', 'darkModeTooltip']],
-  ['_TimelineWidget', TimelineWidget, ['playTooltip', 'pauseTooltip']],
-  ['ToggleWidget', ToggleWidget, ['tooltip', 'onTooltip']],
-  ['ZoomWidget', ZoomWidget, ['zoomInTooltip', 'zoomOutTooltip']]
+/** A data URL icon for widgets that require one. */
+const ICON = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
+
+/**
+ * Each widget component with tooltip props beyond `CompassWidget`, those props, and the other props
+ * the widget needs to render. `LoadingWidget` draws nothing while no layer is loading.
+ */
+const TOOLTIP_WIDGETS: [string, React.ComponentType<any>, string[], object, boolean?][] = [
+  ['FullscreenWidget', FullscreenWidget, ['enterTooltip', 'exitTooltip'], {}],
+  ['GimbalWidget', GimbalWidget, ['tooltip'], {}],
+  ['IconWidget', IconWidget, ['tooltip'], {icon: ICON}],
+  ['LoadingWidget', LoadingWidget, ['tooltip'], {}, false],
+  ['ResetViewWidget', ResetViewWidget, ['tooltip'], {}],
+  ['ScreenshotWidget', ScreenshotWidget, ['tooltip'], {}],
+  ['SelectorWidget', SelectorWidget, ['tooltip'], {options: [{value: 'a', icon: ICON}]}],
+  ['ThemeWidget', ThemeWidget, ['lightModeTooltip', 'darkModeTooltip'], {}],
+  ['_TimelineWidget', TimelineWidget, ['playTooltip', 'pauseTooltip'], {}],
+  ['ToggleWidget', ToggleWidget, ['tooltip', 'onTooltip'], {icon: ICON}],
+  ['ZoomWidget', ZoomWidget, ['zoomInTooltip', 'zoomOutTooltip'], {}]
 ];
 
 test.each(TOOLTIP_WIDGETS)(
   '%s passes React content in its tooltip props as elements',
-  async (_name, Component, slots) => {
+  async (_name, Component, slots, otherProps, drawsUI = true) => {
     function Tip({slot}: {slot: string}) {
       return (
         <b>
@@ -751,13 +757,17 @@ test.each(TOOLTIP_WIDGETS)(
     const app = renderInto(
       <AppContext.Provider value="ctx">
         <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
-          <Component id="tested" {...content} />
+          <Component id="tested" {...otherProps} {...content} />
         </DeckGL>
       </AppContext.Provider>
     );
     try {
       await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
       const widget = ref.current!.props.widgets!.find(w => w.id === 'tested')!;
+      // The widget rendered its UI, so the props it needs are there
+      if (drawsUI) {
+        await vi.waitUntil(() => widget.rootElement?.firstElementChild, {timeout: 3000});
+      }
       for (const slot of slots) {
         const element = (widget.props as Record<string, unknown>)[slot];
         expect(element, slot).toBeInstanceOf(HTMLElement);
