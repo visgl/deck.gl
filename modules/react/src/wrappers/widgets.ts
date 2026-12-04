@@ -61,18 +61,15 @@ import {
   type _WidgetComponentProps as WidgetComponentProps
 } from '../reconciler/index';
 
-/** Renders `_LegendWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `_LegendWidget` from `@deck.gl/widgets`. */
 export function _LegendWidget(props: ColorScaleWidgetProps): ReactElement {
   return renderWidget(new DeckColorScaleWidget(props));
 }
 
-/** The slot prop of widgets whose only content prop is `tooltip`. */
+/** Props that take React content, for widgets whose only such prop is `tooltip`. */
 const TOOLTIP_SLOT = ['tooltip'] as const;
 
-/**
- * Renders `CompassWidget` from `@deck.gl/widgets`; takes the widget's props. `tooltip` also takes
- * React content.
- */
+/** Renders `CompassWidget` from `@deck.gl/widgets`. */
 export function CompassWidget(
   props: WidgetComponentProps<CompassWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -81,18 +78,15 @@ export function CompassWidget(
   );
 }
 
-/** Renders `ContextMenuWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `ContextMenuWidget` from `@deck.gl/widgets`. */
 export function ContextMenuWidget(props: ContextMenuWidgetProps): ReactElement {
   return renderWidget(new DeckContextMenuWidget(props));
 }
 
-/** Slot props of `FullscreenWidget`. */
+/** Props of `FullscreenWidget` that take React content. */
 const FULLSCREEN_SLOTS = ['enterTooltip', 'exitTooltip'] as const;
 
-/**
- * Renders `FullscreenWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `enterTooltip` and `exitTooltip` also take React content.
- */
+/** Renders `FullscreenWidget` from `@deck.gl/widgets`. */
 export function FullscreenWidget(
   props: WidgetComponentProps<FullscreenWidgetProps, (typeof FULLSCREEN_SLOTS)[number]>
 ): ReactElement {
@@ -103,15 +97,12 @@ export function FullscreenWidget(
   );
 }
 
-/** Renders `_GeocoderWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `_GeocoderWidget` from `@deck.gl/widgets`. */
 export function _GeocoderWidget(props: GeocoderWidgetProps): ReactElement {
   return renderWidget(new DeckGeocoderWidget(props));
 }
 
-/**
- * Renders `GimbalWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` also takes React content.
- */
+/** Renders `GimbalWidget` from `@deck.gl/widgets`. */
 export function GimbalWidget(
   props: WidgetComponentProps<GimbalWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -120,10 +111,7 @@ export function GimbalWidget(
   );
 }
 
-/**
- * Renders `IconWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` also takes React content.
- */
+/** Renders `IconWidget` from `@deck.gl/widgets`. */
 export function IconWidget(
   props: WidgetComponentProps<IconWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -153,20 +141,14 @@ export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
   ) => InfoTooltipResult;
 };
 
-/**
- * Renders `InfoWidget` from `@deck.gl/widgets` and takes the same props. `getTooltip` can also
- * return React content, either as the result or in its `element` field.
- */
+/** Renders `InfoWidget` from `@deck.gl/widgets`. */
 export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
   // Changing `id` or `viewId` creates a new widget, so unmount any content still showing
   const getTooltip = useReactTooltip(props.getTooltip, `${props.id}\0${props.viewId}`);
   return renderWidget(new DeckInfoWidget({...props, getTooltip} as InfoWidgetProps));
 }
 
-/**
- * Renders `LoadingWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` also takes React content.
- */
+/** Renders `LoadingWidget` from `@deck.gl/widgets`. */
 export function LoadingWidget(
   props: WidgetComponentProps<LoadingWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -175,13 +157,10 @@ export function LoadingWidget(
   );
 }
 
-/** Slot props of `PopupWidget`. */
+/** Props of `PopupWidget` that take React content. */
 const POPUP_SLOTS = ['content', 'marker'] as const;
 
-/**
- * Renders `PopupWidget` from `@deck.gl/widgets` and takes the same props. `content` and `marker`
- * can also be React content.
- */
+/** Renders `PopupWidget` from `@deck.gl/widgets`. */
 export function PopupWidget(
   props: Omit<WidgetComponentProps<PopupWidgetProps, (typeof POPUP_SLOTS)[number]>, 'marker'> & {
     /** The widget's `marker`, or a React element. A plain string isn't accepted. */
@@ -195,10 +174,7 @@ export function PopupWidget(
   );
 }
 
-/**
- * Renders `ResetViewWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` also takes React content.
- */
+/** Renders `ResetViewWidget` from `@deck.gl/widgets`. */
 export function ResetViewWidget<ViewsT extends View | View[] | null = null>(
   props: WidgetComponentProps<ResetViewWidgetProps<ViewsT>, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -209,15 +185,12 @@ export function ResetViewWidget<ViewsT extends View | View[] | null = null>(
   );
 }
 
-/** Renders `_ScaleWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `_ScaleWidget` from `@deck.gl/widgets`. */
 export function _ScaleWidget(props: ScaleWidgetProps): ReactElement {
   return renderWidget(new DeckScaleWidget(props));
 }
 
-/**
- * Renders `ScreenshotWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` also takes React content.
- */
+/** Renders `ScreenshotWidget` from `@deck.gl/widgets`. */
 export function ScreenshotWidget(
   props: WidgetComponentProps<ScreenshotWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -226,15 +199,12 @@ export function ScreenshotWidget(
   );
 }
 
-/** Renders `ScrollbarWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `ScrollbarWidget` from `@deck.gl/widgets`. */
 export function ScrollbarWidget(props: ScrollbarWidgetProps): ReactElement {
   return renderWidget(new DeckScrollbarWidget(props));
 }
 
-/**
- * Renders `SelectorWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` also takes React content.
- */
+/** Renders `SelectorWidget` from `@deck.gl/widgets`. */
 export function SelectorWidget<ValueT = string>(
   props: WidgetComponentProps<SelectorWidgetProps<ValueT>, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
@@ -245,25 +215,22 @@ export function SelectorWidget<ValueT = string>(
   );
 }
 
-/** Renders `_SplitterWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `_SplitterWidget` from `@deck.gl/widgets`. */
 export function _SplitterWidget<ViewsT extends View[] = View[]>(
   props: SplitterWidgetProps<ViewsT>
 ): ReactElement {
   return renderWidget(new DeckSplitterWidget(props));
 }
 
-/** Renders `_StatsWidget` from `@deck.gl/widgets`; takes the widget's props. */
+/** Renders `_StatsWidget` from `@deck.gl/widgets`. */
 export function _StatsWidget(props: StatsWidgetProps): ReactElement {
   return renderWidget(new DeckStatsWidget(props));
 }
 
-/** Slot props of `ThemeWidget`. */
+/** Props of `ThemeWidget` that take React content. */
 const THEME_SLOTS = ['lightModeTooltip', 'darkModeTooltip'] as const;
 
-/**
- * Renders `ThemeWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `lightModeTooltip` and `darkModeTooltip` also take React content.
- */
+/** Renders `ThemeWidget` from `@deck.gl/widgets`. */
 export function ThemeWidget(
   props: WidgetComponentProps<ThemeWidgetProps, (typeof THEME_SLOTS)[number]>
 ): ReactElement {
@@ -272,13 +239,10 @@ export function ThemeWidget(
   );
 }
 
-/** Slot props of `_TimelineWidget`. */
+/** Props of `_TimelineWidget` that take React content. */
 const TIMELINE_SLOTS = ['playTooltip', 'pauseTooltip'] as const;
 
-/**
- * Renders `_TimelineWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `playTooltip` and `pauseTooltip` also take React content.
- */
+/** Renders `_TimelineWidget` from `@deck.gl/widgets`. */
 export function _TimelineWidget(
   props: WidgetComponentProps<TimelineWidgetProps, (typeof TIMELINE_SLOTS)[number]>
 ): ReactElement {
@@ -287,13 +251,10 @@ export function _TimelineWidget(
   );
 }
 
-/** Slot props of `ToggleWidget`. */
+/** Props of `ToggleWidget` that take React content. */
 const TOGGLE_SLOTS = ['tooltip', 'onTooltip'] as const;
 
-/**
- * Renders `ToggleWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `tooltip` and `onTooltip` also take React content.
- */
+/** Renders `ToggleWidget` from `@deck.gl/widgets`. */
 export function ToggleWidget(
   props: WidgetComponentProps<ToggleWidgetProps, (typeof TOGGLE_SLOTS)[number]>
 ): ReactElement {
@@ -302,13 +263,10 @@ export function ToggleWidget(
   );
 }
 
-/** Slot props of `ZoomWidget`. */
+/** Props of `ZoomWidget` that take React content. */
 const ZOOM_SLOTS = ['zoomInTooltip', 'zoomOutTooltip'] as const;
 
-/**
- * Renders `ZoomWidget` from `@deck.gl/widgets`; takes the widget's props.
- * `zoomInTooltip` and `zoomOutTooltip` also take React content.
- */
+/** Renders `ZoomWidget` from `@deck.gl/widgets`. */
 export function ZoomWidget(
   props: WidgetComponentProps<ZoomWidgetProps, (typeof ZOOM_SLOTS)[number]>
 ): ReactElement {
