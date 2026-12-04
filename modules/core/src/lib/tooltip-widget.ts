@@ -47,7 +47,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   lastViewport?: Viewport;
   /** The last viewport drawn for each view, to tell when that view's camera moves. */
   private lastViewports: Record<string, Viewport> = {};
-  /** The last viewport drawn for the picked view when the pick was made. */
+  /** The picked view's viewport when the pick was made, to tell later if its camera moved. */
   private pickViewport: Viewport | null = null;
   /** The most recent pick, so the tooltip can be updated when `getTooltip` changes. */
   private lastInfo: PickingInfo | null = null;
@@ -94,7 +94,11 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       return;
     }
     this.lastInfo = info;
-    this.pickViewport = (info.viewport && this.lastViewports[info.viewport.id]) || null;
+    // From the same source as `isPickCurrent`, since Deck can pick before it draws a view
+    const viewId = info.viewport?.id;
+    this.pickViewport = viewId
+      ? deck?.getViewports?.().find(v => v.id === viewId) || this.lastViewports[viewId] || null
+      : null;
     const displayInfo = getTooltip(info);
     const canvasBounds = this.widgetManager?.getCanvasBounds(info.viewport);
     const x = info.x + (canvasBounds?.x || 0);

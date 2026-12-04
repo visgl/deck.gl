@@ -309,6 +309,16 @@ test('TooltipWidget drops a pick whose view moved or was removed', () => {
   setGetTooltip(({object}) => object && `again ${object.id}`);
   expect(tooltip.isVisible, 'the removed view').toBe(false);
 
+  // A pick made before its view was ever drawn, then a camera move with a new getTooltip
+  const fresh = new TooltipWidget({id: 'fresh-tooltip'});
+  widgetManager.addDefault(fresh);
+  viewports = [main(0)];
+  fresh.onHover({object: {id: 'b'}, viewport: main(0), x: 1, y: 1});
+  viewports = [main(3)];
+  deck.props.getTooltip = ({object}) => object && `fresh ${object.id}`;
+  fresh.refresh();
+  expect(fresh.isVisible, 'the view moved before it was first drawn').toBe(false);
+
   // A camera move in the same props as a new getTooltip, before any redraw
   redraw(main(0), inset(0));
   hoverMain();
