@@ -575,6 +575,31 @@ test('Deck#no views', async () => {
   console.log('Deck constructor did not throw');
 });
 
+test('Deck#idle frames do not submit', async () => {
+  let deck!: Deck;
+  await new Promise<void>(resolve => {
+    deck = new Deck({
+      device,
+      width: 1,
+      height: 1,
+      viewState: {longitude: 0, latitude: 0, zoom: 0},
+      layers: [],
+      onAfterRender: () => resolve()
+    });
+  });
+
+  const submitSpy = vi.spyOn(device, 'submit');
+  await sleep(200);
+  expect(submitSpy, 'idle frames submit').not.toHaveBeenCalled();
+
+  deck.setProps({viewState: {longitude: 1, latitude: 0, zoom: 0}});
+  await sleep(200);
+  expect(submitSpy, 'drawn frame submits').toHaveBeenCalled();
+
+  submitSpy.mockRestore();
+  deck.finalize();
+});
+
 webglTest('Deck#rendering, picking, logging', async () => {
   // Test logging functionalities
   log.priority = 4;
