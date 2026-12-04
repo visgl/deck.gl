@@ -365,7 +365,15 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
         native: false
       };
     }
-    return {srs, native: false};
+    if (srs === 'EPSG:4326' || srs === 'EPSG:3857') {
+      return {srs, native: false};
+    }
+    // Only a custom projection view has bounds in a projected CRS.
+    if (!this.state.srsMismatchWarned) {
+      this.state.srsMismatchWarned = true;
+      log.warn(`WMSLayer: srs ${srs} needs a CustomProjectionView. Using EPSG:4326.`)();
+    }
+    return {srs: 'EPSG:4326', native: false};
   }
 
   /** Global counter for issuing unique request ids */

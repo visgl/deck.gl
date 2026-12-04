@@ -609,3 +609,33 @@ test.each([
     }
   }
 );
+
+test('WMSLayer requests EPSG:4326 with a projected srs outside a custom projection view', async () => {
+  const viewport = new WebMercatorViewport({
+    width: 800,
+    height: 600,
+    longitude: 9,
+    latitude: 45,
+    zoom: 6
+  });
+  const {layer, requests, finalize} = initializeRecordingLayer(viewport, 'EPSG:32632');
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  try {
+    await layer.loadImage(viewport, 'test');
+    await layer.loadImage(viewport, 'test');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('srs EPSG:32632'));
+    const bounds = viewport.getBounds();
+    expect(requests).toHaveLength(2);
+    for (const request of requests) {
+      expect(request).toMatchObject({
+        crs: 'EPSG:4326',
+        boundingBox: [bounds.slice(0, 2), bounds.slice(2)]
+      });
+    }
+    expect(layer.renderLayers().props).toMatchObject({_imageCoordinateSystem: 'lnglat'});
+  } finally {
+    warn.mockRestore();
+    finalize();
+  }
+});

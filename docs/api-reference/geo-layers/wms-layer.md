@@ -221,7 +221,7 @@ With `'auto'`, the layer requests `EPSG:3857` in `MapView` and defaults to `EPSG
 
 A custom view defined by a PROJ string, WKT, or PROJJSON may have no CRS identifier. In that case, set `srs` to the server's identifier for that CRS, such as `'EPSG:3035'`. When the view has an identifier, the explicit `srs` must match it to use native placement.
 
-Native requests use a bounding box in the view's CRS units and place the image directly in that CRS. If the projection's bounds clip the requested area, the image dimensions shrink in proportion. In a custom view, `'EPSG:4326'` requests approximate placement. An explicit `'EPSG:3857'` or a mismatched identifier logs one warning per layer and falls back to `EPSG:4326`.
+Native requests use a bounding box in the view's CRS units and place the image directly in that CRS. If the projection's bounds clip the requested area, the image dimensions shrink in proportion. In a custom view, `'EPSG:4326'` requests approximate placement. An explicit `'EPSG:3857'` or a mismatched identifier logs one warning per layer and falls back to `EPSG:4326`. Outside a custom view, a CRS other than `'EPSG:4326'` and `'EPSG:3857'` also logs one warning per layer and falls back to `EPSG:4326`.
 
 The layer supplies bounding boxes in X/Y order. For WMS 1.3.0, the loaders.gl WMS source swaps axes for `EPSG:4326` by default. Other geographic CRSs lack automatic axis handling. For a projected CRS that requires Y/X order, use WMS 1.1.1 if the service supports it or add the CRS to `WMSImageSource.flipCRS`.
 
