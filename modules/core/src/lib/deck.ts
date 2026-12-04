@@ -589,7 +589,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     Object.assign(this.props, props);
     if (getTooltipChanged) {
-      // The tooltip asks again only on the next hover, so a shown one refreshes now
+      // Update the tooltip that is showing now. Otherwise it keeps the old content until the
+      // next hover.
       this.tooltip?.refresh();
     }
     this._validateCanvasConfiguration(this.props);

@@ -53,8 +53,8 @@ export type DeckGLProps<ViewsT extends ViewOrViews = null> = DeckGLRootProps<
 >;
 
 /**
- * `Props` with a `getTooltip`, if it has one, that may also return React content, as the result
- * or as its `element`. Every root's props, the map overlays' included, take it.
+ * Lets `getTooltip` return React content, either as the result or in its `element` field. Applies
+ * to every root that has a `getTooltip` prop, including the map overlays.
  */
 type WithReactTooltip<Props> = 'getTooltip' extends keyof Props
   ? Omit<Props, 'getTooltip'> & {
@@ -66,7 +66,7 @@ type WithReactTooltip<Props> = 'getTooltip' extends keyof Props
 type DeckGetTooltip = NonNullable<DeckProps['getTooltip']>;
 /** The object form of `Deck`'s `getTooltip` result. */
 type DeckTooltipObject = Exclude<ReturnType<DeckGetTooltip>, string | null | undefined>;
-/** What `DeckGL`'s `getTooltip` returns: `Deck`'s result, or React content in it. */
+/** What `DeckGL`'s `getTooltip` can return: anything `Deck`'s can, plus React content. */
 type ReactTooltipResult =
   | ReturnType<DeckGetTooltip>
   | ReactNode

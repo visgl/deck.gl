@@ -45,7 +45,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
 
   isVisible: boolean = false;
   lastViewport?: Viewport;
-  /** The pick the shown tooltip came from, to refresh it when `getTooltip` changes. */
+  /** The most recent pick, so the tooltip can be updated when `getTooltip` changes. */
   private lastInfo: PickingInfo | null = null;
 
   constructor(props: TooltipWidgetProps = {}) {
@@ -65,7 +65,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
 
   onViewportChange(viewport: Viewport) {
     if (viewport.id === this.lastViewport?.id && !viewport.equals(this.lastViewport)) {
-      // Camera has moved, clear tooltip. Its pick no longer matches the screen, so a refresh skips it.
+      // The camera moved, so hide the tooltip and forget the last pick, which is now out of date.
       if (this.isVisible) {
         this.setTooltip(null);
       }
@@ -76,7 +76,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     this.lastViewport = viewport;
   }
 
-  /** Shows the tooltip for the hovered pick and remembers the pick for `refresh`. */
+  /** Shows the tooltip for the hovered object, and saves the pick for `refresh`. */
   onHover(info: PickingInfo) {
     const {deck} = this;
     const getTooltip = deck && deck.props.getTooltip;
@@ -92,7 +92,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     this.setTooltip(displayInfo, x, y);
   }
 
-  /** Runs `getTooltip` again on the last pick, as after a new one, to show, update or hide. */
+  /** Calls the current `getTooltip` with the last pick, and shows, updates or hides the tooltip. */
   refresh(): void {
     if (!this.lastInfo) {
       return;
