@@ -393,6 +393,64 @@ function finalizeOverlay(overlay: GoogleMapsOverlay): void {
   }
 }
 
+test('GoogleMapsOverlay#getViewports and getCanvas forward to the Deck on a raster map', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.RASTER
+  });
+  const overlay = new GoogleMapsOverlay({device, layers: []});
+  expect(overlay.getViewports(), 'before setMap').toEqual([]);
+  expect(overlay.getCanvas(), 'before setMap').toBeNull();
+
+  overlay.setMap(map);
+  map.emit({type: 'renderingtype_changed'});
+  const deck = overlay._deck;
+  expect(overlay.getCanvas(), "the Deck's canvas").toBe(deck.getCanvas());
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  overlay.finalize();
+  expect(overlay.getViewports(), 'after finalize').toEqual([]);
+  expect(overlay.getCanvas(), 'after finalize').toBeNull();
+});
+
+test('GoogleMapsOverlay#getViewports and getCanvas forward to the Deck of an interleaved vector map', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  // Defer the mock's synchronous callbacks so the vector map's context can be supplied
+  const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+    map._overlays.add(mapOverlay);
+  });
+  const overlay = new GoogleMapsOverlay({interleaved: true, layers: []});
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    expect(overlay.getViewports(), 'waits for the shared context').toEqual([]);
+    expect(overlay.getCanvas(), 'waits for the shared context').toBeNull();
+
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay._deck;
+    expect(overlay.getCanvas(), "the Deck's canvas").toBe(deck.getCanvas());
+    await expect.poll(() => deck.isInitialized).toBe(true);
+    expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+  } finally {
+    addOverlaySpy.mockRestore();
+    finalizeOverlay(overlay);
+  }
+  expect(overlay.getViewports(), 'after finalize').toEqual([]);
+});
+
 for (const positioningFirst of [true, false]) {
   test(`GoogleMapsOverlay#interleaved context (positioning first:${positioningFirst})`, async () => {
     const map = new mapsApi.Map({
