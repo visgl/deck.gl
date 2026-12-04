@@ -5,6 +5,7 @@
 // React content in built-in widgets' slot props, such as `CompassWidget`'s `tooltip`.
 import {test, expect, vi} from 'vitest';
 import React, {
+  StrictMode,
   Suspense,
   act,
   createContext,
@@ -18,6 +19,11 @@ import React, {
 import {createRoot, type Root} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react';
 import {CompassWidget} from '@deck.gl/react/widgets';
+import {
+  useReactElementHost,
+  useWidgetContentProps,
+  type ReactElementHost
+} from '../../../modules/react/src/dom/widget-content';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -93,6 +99,63 @@ test('CompassWidget#tooltip updates React content in place', async () => {
     act(() => app.root.render(<CompassApp tooltip={<Tip label="second" />} />));
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
     expect(mounts, 'not remounted').toBe(1);
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('useWidgetContentProps mounts content again after a Strict Mode effect replay', async () => {
+  let tooltip: HTMLElement | undefined;
+  function Widget() {
+    tooltip = useWidgetContentProps({tooltip: <b>strict</b>}, ['tooltip']).tooltip as HTMLElement;
+    return null;
+  }
+  const app = renderInto(
+    <StrictMode>
+      <Widget />
+    </StrictMode>
+  );
+  try {
+    // After the deferred unmount of the replayed cleanup
+    await act(async () => {});
+    expect(tooltip?.textContent).toBe('strict');
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('useReactElementHost keeps elements across a reset and starts content fresh', async () => {
+  let host!: ReactElementHost;
+  let element!: HTMLElement;
+  function Host({resetKey}: {resetKey: number}) {
+    host = useReactElementHost(resetKey);
+    element = host.element('slot');
+    return null;
+  }
+  function Count() {
+    const [count, setCount] = useState(0);
+    return (
+      <button id="host-count" onClick={() => setCount(count + 1)}>
+        {count}
+      </button>
+    );
+  }
+  const app = renderInto(<Host resetKey={1} />);
+  try {
+    act(() => void host.render('slot', <Count />));
+    await vi.waitUntil(() => element.textContent === '0', {timeout: 3000});
+    act(() => element.querySelector<HTMLElement>('#host-count')!.click());
+    expect(element.textContent).toBe('1');
+
+    const before = element;
+    act(() => app.root.render(<Host resetKey={2} />));
+    await vi.waitUntil(() => element.textContent === '', {timeout: 3000});
+    expect(element, 'the widget keeps its element').toBe(before);
+
+    act(() => void host.render('slot', <Count />));
+    await vi.waitUntil(() => element.textContent === '0', {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
@@ -188,6 +251,26 @@ test('CompassWidget#tooltip shows committed content while a transition is pendin
 
     await act(async () => resolve());
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('CompassWidget#tooltip unmounts React content that is replaced by a string', async () => {
+  let unmounted = 0;
+  function Tip() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>north</b>;
+  }
+  const app = renderInto(<CompassApp tooltip={<Tip />} />);
+  try {
+    await showTooltip();
+    await vi.waitUntil(() => tooltipText() === 'north', {timeout: 3000});
+
+    act(() => app.root.render(<CompassApp tooltip="North" />));
+    await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
     app.container.remove();

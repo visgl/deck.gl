@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {useEffect, useRef, type ReactNode} from 'react';
+import {isValidElement, useEffect, useMemo, useRef, type ReactNode} from 'react';
 import type {ContextBridge} from 'its-fine';
-import type {Widget, _WidgetContent as WidgetContent} from '@deck.gl/core';
+import type {Widget} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {
   mountReactContent,
@@ -199,98 +199,178 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
   [K in SlotT]?: PropsT[K] | ReactNode;
 };
 
-/** Whether a slot value is React content, not content the widget renders itself. */
-function isReactContent(value: unknown): boolean {
+/** The `$$typeof` of a portal from `createPortal`, which `isValidElement` doesn't accept. */
+const REACT_PORTAL = Symbol.for('react.portal');
+
+/**
+ * Whether a value is React content: an element, a portal, a number or an iterable such as an
+ * array. Strings, DOM elements and plain objects such as `{text, html}` are content the widget
+ * renders itself.
+ */
+function isReactContent(value: unknown): value is ReactNode {
   return (
-    value !== null &&
-    value !== undefined &&
-    typeof value !== 'boolean' &&
-    typeof value !== 'string' &&
-    typeof value !== 'function' &&
-    !(typeof HTMLElement !== 'undefined' && value instanceof HTMLElement)
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    isValidElement(value) ||
+    (value as {$$typeof?: unknown} | null)?.$$typeof === REACT_PORTAL ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function' &&
+      // Some DOM elements, such as forms and selects, are iterable too
+      !(typeof Node !== 'undefined' && value instanceof Node))
   );
 }
 
-/** One slot's latest React content, its stable mount function and the roots it is mounted in. */
-type Slot = {
-  /** The committed content. */
-  node: ReactNode;
-  /** The mount function the widget receives in place of the content. */
-  mount: (container: HTMLElement) => () => void;
-  /** The roots the content is mounted in, one per container. */
-  mounted: Set<MountedReactContent>;
+/** A named element, the React content shown in it, and its root once mounted. */
+type HostEntry = {
+  element: HTMLElement;
+  node: ReactNode | undefined;
+  root: MountedReactContent | null;
+  /** Counts resets, so content mounted after one starts a fresh tree. */
+  generation: number;
+};
+
+/** Renders React content into elements that widgets show, one React root per name. */
+export type ReactElementHost = {
+  /** The element for `name`, which keeps its identity until the name is released. */
+  element: (name: string) => HTMLElement;
+  /** Renders `node` into the element for `name`, updating its content in place. */
+  render: (name: string, node: ReactNode) => HTMLElement;
+  /** Unmounts the content for `name`; its next use gets a new element. */
+  release: (name: string) => void;
 };
 
 /**
- * Replaces React content in a widget component's slot props with mount functions. Each slot's
- * mount function stays the same across renders, and mounted content updates in place. Content
- * and context are published on commit, so a render that doesn't commit never reaches a widget.
+ * Renders React content into elements that widgets show, with the app's context. Content under the
+ * same name updates in place, so its state follows React's rules: it is kept while the component
+ * type is the same, and a `key` resets it. Shown content re-renders after every commit, for
+ * context changes, and unmounts with the component.
  *
- * @param props The component's props.
- * @param slotProps The props that take `_WidgetContent`.
- * @returns Props for the widget class.
+ * @param resetKey A value whose change unmounts all content, such as when the widget is replaced.
+ *   Elements keep their identity, and content rendered afterwards starts with fresh state.
+ * @returns A host that keeps its identity across renders.
  */
-export function useWidgetContentProps<PropsT extends object>(
-  props: PropsT,
-  slotProps: readonly string[]
-): PropsT {
+export function useReactElementHost(resetKey?: unknown): ReactElementHost {
   const Bridge = useOptionalContextBridge();
   const onError = useRethrowContentError();
   const bridge = useRef(Bridge);
-  const slots = useRef(new Map<string, Slot>());
-  /** This render's content per slot, published on commit. */
-  const rendered = new Map<string, ReactNode>();
+  const lastResetKey = useRef(resetKey);
+  const entries = useRef(new Map<string, HostEntry>());
 
-  const result = {...props} as Record<string, unknown>;
-  for (const key of slotProps) {
-    const node = result[key] as ReactNode;
-    if (!isReactContent(node)) {
-      continue;
-    }
-    let slot = slots.current.get(key);
-    if (!slot) {
-      const newSlot: Slot = {
-        node,
-        mounted: new Set(),
-        mount: container => {
-          const content = mountReactContent(container, newSlot.node, bridge.current, onError);
-          newSlot.mounted.add(content);
-          return () => {
-            newSlot.mounted.delete(content);
-            content.unmount();
-          };
+  const host = useMemo<ReactElementHost>(() => {
+    const getEntry = (name: string): HostEntry => {
+      let entry = entries.current.get(name);
+      if (!entry) {
+        entry = {
+          element: document.createElement('div'),
+          node: undefined,
+          root: null,
+          generation: 0
+        };
+        entries.current.set(name, entry);
+      }
+      return entry;
+    };
+    const release = (name: string) => {
+      entries.current.get(name)?.root?.unmount();
+      entries.current.delete(name);
+    };
+    return {
+      element: name => getEntry(name).element,
+      render: (name, node) => {
+        const entry = getEntry(name);
+        entry.node = node;
+        if (entry.root) {
+          entry.root.update(node);
+        } else {
+          entry.root = mountReactContent(
+            entry.element,
+            node,
+            bridge.current,
+            onError,
+            String(entry.generation)
+          );
         }
-      };
-      slot = newSlot;
-      slots.current.set(key, slot);
-    }
-    rendered.set(key, node);
-    result[key] = slot.mount satisfies WidgetContent;
-  }
+        return entry.element;
+      },
+      release
+    };
+  }, [onError]);
 
   useIsomorphicLayoutEffect(() => {
     bridge.current = Bridge;
-    for (const [key, node] of rendered) {
-      const slot = slots.current.get(key)!;
-      slot.node = node;
-      for (const content of slot.mounted) {
-        content.update(node);
+    if (!Object.is(lastResetKey.current, resetKey)) {
+      lastResetKey.current = resetKey;
+      // Widgets may already hold the elements, so only the content goes
+      for (const entry of entries.current.values()) {
+        entry.root?.unmount();
+        entry.root = null;
+        entry.node = undefined;
+        entry.generation++;
+      }
+      return;
+    }
+    // Re-renders shown content with this commit's context, and mounts it again after an effect
+    // replay, as in Strict Mode
+    for (const [name, entry] of entries.current) {
+      if (entry.node !== undefined) {
+        host.render(name, entry.node);
       }
     }
   });
 
-  // Unmounts content that is still shown when the component unmounts, such as an open tooltip
+  // Keeps the entries, so an effect replay mounts their content again
   useEffect(
     () => () => {
-      for (const slot of slots.current.values()) {
-        for (const content of slot.mounted) {
-          content.unmount();
-        }
-        slot.mounted.clear();
+      for (const entry of entries.current.values()) {
+        entry.root?.unmount();
+        entry.root = null;
       }
     },
     []
   );
+
+  return host;
+}
+
+/**
+ * Replaces React content in a widget component's slot props with an element that the content
+ * renders into, one per slot. Content is rendered on commit, so a render that doesn't commit never
+ * reaches a widget. A slot whose content stops being React content unmounts it.
+ *
+ * @param props The component's props.
+ * @param slotProps The props that take content.
+ * @param toProp Turns a slot's element into the prop value, such as `{element}`. The element
+ *   itself by default.
+ * @returns Props for the widget class.
+ */
+export function useWidgetContentProps<PropsT extends object>(
+  props: PropsT,
+  slotProps: readonly string[],
+  toProp: (element: HTMLElement) => unknown = element => element
+): PropsT {
+  const host = useReactElementHost();
+  const result = {...props} as Record<string, unknown>;
+  /** This render's content per slot, rendered on commit. */
+  const rendered = new Map<string, ReactNode>();
+  for (const key of slotProps) {
+    const node = result[key];
+    if (isReactContent(node)) {
+      rendered.set(key, node);
+      result[key] = toProp(host.element(key));
+    }
+  }
+
+  useIsomorphicLayoutEffect(() => {
+    for (const key of slotProps) {
+      const node = rendered.get(key);
+      if (node === undefined) {
+        host.release(key);
+      } else {
+        host.render(key, node);
+      }
+    }
+  });
 
   return result as PropsT;
 }
