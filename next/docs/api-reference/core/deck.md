@@ -497,7 +497,7 @@ Remarks:
 
 #### `getTooltip` (Function)[​](#gettooltip "Direct link to gettooltip")
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
