@@ -15,9 +15,11 @@ export {
   createReactRenderedWidgetClass as _createReactRenderedWidgetClass,
   useWidgetRenderer as _useWidgetRenderer,
   WIDGET_RENDERER as _WIDGET_RENDERER,
-  useWidgetContentProps as _useWidgetContentProps
+  useWidgetContentProps as _useWidgetContentProps,
+  useReactTooltip as _useReactTooltip
 } from '../dom/widget-content';
 export type {
+  ReactContent as _ReactContent,
   WidgetComponentProps as _WidgetComponentProps,
   WidgetRenderFunction as _WidgetRenderFunction
 } from '../dom/widget-content';

@@ -194,9 +194,15 @@ export function useWidgetRenderer(render: WidgetRenderFunction<Widget<any, any>>
   return renderer.current;
 }
 
+/**
+ * React content that a widget can show: any React node except a promise. Widgets show content as
+ * soon as they get it, so they can't wait for a promise to resolve.
+ */
+export type ReactContent = Exclude<ReactNode, Promise<unknown>>;
+
 /** A widget component's props, where each slot prop also takes React content. */
 export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<PropsT, SlotT> & {
-  [K in SlotT]?: PropsT[K] | ReactNode;
+  [K in SlotT]?: PropsT[K] | ReactContent;
 };
 
 /** The `$$typeof` of a portal from `createPortal`, which `isValidElement` doesn't accept. */
@@ -373,4 +379,75 @@ export function useWidgetContentProps<PropsT extends object>(
   });
 
   return result as PropsT;
+}
+
+/** The name the host uses for tooltip content. */
+const TOOLTIP = 'tooltip';
+
+/**
+ * Wraps a `getTooltip` callback that can return React content, either as the result or in its
+ * `element` field. The wrapper renders that content into an element and returns the element
+ * instead. The content is updated in place between hovers, so give it a `key`, such as the
+ * object's id, to reset its state. When the callback returns no React content, the old content is
+ * unmounted. Each new `getTooltip` gets a new wrapper, so the widget can tell it changed.
+ *
+ * @param getTooltip The component's `getTooltip` prop.
+ * @param resetKey A value whose change unmounts the shown content, such as when the widget that
+ *   shows it is replaced.
+ * @returns A `getTooltip` for the widget or `Deck`.
+ */
+export function useReactTooltip<ArgsT extends unknown[]>(
+  getTooltip: ((...args: ArgsT) => unknown) | undefined,
+  resetKey?: unknown
+): ((...args: ArgsT) => unknown) | undefined {
+  const host = useReactElementHost(resetKey);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!getTooltip) {
+      // With no callback, the widget won't ask for content again, so remove what is showing
+      host.release(TOOLTIP);
+    }
+  });
+
+  return useMemo(() => {
+    if (!getTooltip) {
+      return undefined;
+    }
+    return (...args: ArgsT) => {
+      const result = getTooltip(...args);
+      // `object && <Card />` returns `false` when nothing is picked. Treat it like `null`.
+      if (typeof result === 'boolean') {
+        host.release(TOOLTIP);
+        return null;
+      }
+      const node = getReactContent(result);
+      if (node === undefined) {
+        host.release(TOOLTIP);
+        // `{element: show && <Card />}` can set `element` to `false`. Pass `null` to the widget.
+        return (result as {element?: unknown} | null)?.element === false
+          ? {...(result as object), element: null}
+          : result;
+      }
+      const element = host.render(TOOLTIP, node);
+      return {...(isReactContent(result) ? null : (result as object)), element};
+    };
+  }, [getTooltip, host]);
+}
+
+/**
+ * Returns the React content in a `getTooltip` result: either the result itself or its `element`
+ * field. Anything in `element` that isn't a DOM element, including a string, is rendered by React.
+ */
+function getReactContent(result: unknown): ReactNode | undefined {
+  if (isReactContent(result)) {
+    return result;
+  }
+  if (!result || typeof result !== 'object') {
+    return undefined;
+  }
+  const element = (result as {element?: unknown}).element;
+  const isDomElement = typeof Node !== 'undefined' && element instanceof Node;
+  return element === null || element === undefined || element === false || isDomElement
+    ? undefined
+    : (element as ReactNode);
 }

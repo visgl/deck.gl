@@ -13,14 +13,19 @@ import React, {
   use,
   useContext,
   useEffect,
+  createRef,
   useState,
   type ReactNode
 } from 'react';
+import {createPortal} from 'react-dom';
 import {createRoot, type Root} from 'react-dom/client';
+import type {Deck} from '@deck.gl/core';
 import {DeckGL} from '@deck.gl/react';
-import {CompassWidget} from '@deck.gl/react/widgets';
+import {CompassWidget, InfoWidget, PopupWidget} from '@deck.gl/react/widgets';
+import {InfoWidget as CoreInfoWidget} from '@deck.gl/widgets';
 import {
   useReactElementHost,
+  useReactTooltip,
   useWidgetContentProps,
   type ReactElementHost
 } from '../../../modules/react/src/dom/widget-content';
@@ -162,7 +167,7 @@ test('useReactElementHost keeps elements across a reset and starts content fresh
   }
 });
 
-test('CompassWidget#tooltip renders numbers and arrays, and passes strings to the widget', async () => {
+test('CompassWidget#tooltip renders numbers, arrays and portals, and passes strings to the widget', async () => {
   const app = renderInto(<CompassApp tooltip={42} />);
   try {
     await showTooltip();
@@ -171,8 +176,23 @@ test('CompassWidget#tooltip renders numbers and arrays, and passes strings to th
     act(() => app.root.render(<CompassApp tooltip={['a', <b key="b">b</b>]} />));
     await vi.waitUntil(() => tooltipText() === 'ab', {timeout: 3000});
 
+    act(() => app.root.render(<CompassApp tooltip={new Set(['c', <b key="d">d</b>])} />));
+    await vi.waitUntil(() => tooltipText() === 'cd', {timeout: 3000});
+
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+
+    // An iterable DOM element still goes to the widget as an element
+    const select = document.createElement('select');
+    select.append(new Option('South'));
+    act(() => app.root.render(<CompassApp tooltip={select as unknown as ReactNode} />));
+    await vi.waitUntil(() => tooltipText() === 'South', {timeout: 3000});
+
+    const target = document.createElement('div');
+    document.body.append(target);
+    act(() => app.root.render(<CompassApp tooltip={createPortal(<b>portal</b>, target)} />));
+    await vi.waitUntil(() => target.textContent === 'portal', {timeout: 3000});
+    target.remove();
   } finally {
     act(() => app.root.unmount());
     app.container.remove();
@@ -257,6 +277,153 @@ test('CompassWidget#tooltip shows committed content while a transition is pendin
   }
 });
 
+/** A counter whose state shows whether its tree was kept. */
+function Counter({label}: {label: string}) {
+  const [count, setCount] = useState(0);
+  return (
+    <button id="counter" style={{pointerEvents: 'auto'}} onClick={() => setCount(count + 1)}>
+      {label}:{count}
+    </button>
+  );
+}
+
+const counterText = () => document.querySelector('#counter')?.textContent;
+const clickCounter = () => act(() => document.querySelector<HTMLElement>('#counter')!.click());
+
+test('PopupWidget#content keeps React state across updates and reopening', async () => {
+  function App({label, show = true}: {label: string; show?: boolean}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        {show && (
+          <PopupWidget
+            position={[VIEW_STATE.longitude, VIEW_STATE.latitude]}
+            content={label ? <Counter label={label} /> : null}
+            marker={{text: 'open'}}
+          />
+        )}
+      </DeckGL>
+    );
+  }
+  const close = () =>
+    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-close-button')!.click());
+  const open = () =>
+    act(() => document.querySelector<HTMLElement>('.deck-widget-popup-marker > div')!.click());
+  const app = renderInto(<App label="a" />);
+  try {
+    await vi.waitUntil(() => counterText() === 'a:0', {timeout: 5000});
+    clickCounter();
+    await vi.waitUntil(() => counterText() === 'a:1', {timeout: 3000});
+
+    act(() => app.root.render(<App label="b" />));
+    await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
+
+    close();
+    await vi.waitUntil(() => !document.querySelector('#counter'), {timeout: 3000});
+    open();
+    await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
+
+    // Content that goes away while closed unmounts, so it starts fresh
+    close();
+    act(() => app.root.render(<App label="" />));
+    act(() => app.root.render(<App label="b" />));
+    open();
+    await vi.waitUntil(() => counterText() === 'b:0', {timeout: 3000});
+
+    act(() => app.root.render(<App label="b" show={false} />));
+    await vi.waitUntil(() => !document.querySelector('#counter'), {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip updates React content in place, and a key resets its state', async () => {
+  // The new module's `DeckGL` ref is the `Deck`
+  const ref = createRef<Deck>();
+  function App({keyed}: {keyed: boolean}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget
+          mode="hover"
+          getTooltip={({object}) => {
+            const id = (object as {id: string} | null)?.id;
+            return id !== undefined && <Counter key={keyed ? id : undefined} label={id} />;
+          }}
+        />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App keyed={false} />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
+    const hover = (id: string | null) =>
+      act(() => widget.onHover({coordinate, object: id && {id}} as any));
+
+    hover('a');
+    await vi.waitUntil(() => counterText() === 'a:0', {timeout: 3000});
+    clickCounter();
+    hover('b');
+    await vi.waitUntil(() => counterText() === 'b:1', {timeout: 3000});
+
+    act(() => app.root.render(<App keyed />));
+    hover('c');
+    await vi.waitUntil(() => counterText() === 'c:0', {timeout: 3000});
+    clickCounter();
+    hover('c');
+    await vi.waitUntil(() => counterText() === 'c:1', {timeout: 3000});
+    hover('d');
+    await vi.waitUntil(() => counterText() === 'd:0', {timeout: 3000});
+
+    hover(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip re-renders shown content from the latest props', async () => {
+  const ref = createRef<Deck>();
+  function App({suffix}: {suffix: string}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget
+          mode="click"
+          getTooltip={({object}) =>
+            object && <b id="info">{`${(object as {id: string}).id}${suffix}`}</b>
+          }
+        />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App suffix="!" />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    act(() =>
+      widget.onClick({
+        coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude],
+        object: {id: 'a'}
+      } as any)
+    );
+    const text = () => document.querySelector('#info')?.textContent;
+    await vi.waitUntil(() => text() === 'a!', {timeout: 3000});
+
+    act(() => app.root.render(<App suffix="?" />));
+    await vi.waitUntil(() => text() === 'a?', {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
 test('CompassWidget#tooltip unmounts React content that is replaced by a string', async () => {
   let unmounted = 0;
   function Tip() {
@@ -270,6 +437,171 @@ test('CompassWidget#tooltip unmounts React content that is replaced by a string'
 
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip unmounts shown React content when the widget is replaced', async () => {
+  const ref = createRef<Deck>();
+  let unmounted = 0;
+  function Card() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>card</b>;
+  }
+  function App({id}: {id: string}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget id={id} mode="hover" getTooltip={({object}) => object != null && <Card />} />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App id="first" />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const coordinate = [VIEW_STATE.longitude, VIEW_STATE.latitude];
+    act(() => widget.onHover({coordinate, object: {id: 'a'}} as any));
+    await vi.waitUntil(() => document.querySelector('.deck-widget-popup-content b'), {
+      timeout: 3000
+    });
+
+    act(() => app.root.render(<App id="second" />));
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip unmounts shown React content when getTooltip is removed', async () => {
+  const ref = createRef<Deck>();
+  let unmounted = 0;
+  function Card() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>card</b>;
+  }
+  function App({withTooltip}: {withTooltip: boolean}) {
+    return (
+      <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+        <InfoWidget mode="click" getTooltip={withTooltip ? () => <Card /> : undefined} />
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App withTooltip />);
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    act(() =>
+      widget.onClick({coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude], object: {}} as any)
+    );
+    await vi.waitUntil(
+      () => document.querySelector('.deck-widget-popup-content')?.textContent === 'card',
+      {
+        timeout: 3000
+      }
+    );
+
+    act(() => app.root.render(<App withTooltip={false} />));
+    await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip renders a string in element through React', async () => {
+  const ref = createRef<Deck>();
+  const app = renderInto(
+    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+      <InfoWidget mode="click" getTooltip={({object}) => object && {element: 'Details'}} />
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const click = (object: unknown) =>
+      act(() =>
+        widget.onClick({coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude], object} as any)
+      );
+    const popupText = () => document.querySelector('.deck-widget-popup-content')?.textContent;
+    click({id: 'a'});
+    await vi.waitUntil(() => popupText() === 'Details', {timeout: 3000});
+    click(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('InfoWidget#getTooltip takes false in element as no element', async () => {
+  const ref = createRef<Deck>();
+  const app = renderInto(
+    <DeckGL ref={ref} initialViewState={VIEW_STATE} width={200} height={200}>
+      <InfoWidget
+        mode="click"
+        getTooltip={({object}) =>
+          object && {text: 'Plain', element: (object as {card: boolean}).card && <b>Card</b>}
+        }
+      />
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.props.widgets?.length, {timeout: 5000});
+    const widget = ref.current!.props.widgets!.find(
+      w => w instanceof CoreInfoWidget
+    ) as CoreInfoWidget;
+    const click = (object: unknown) =>
+      act(() =>
+        widget.onClick({coordinate: [VIEW_STATE.longitude, VIEW_STATE.latitude], object} as any)
+      );
+    const popupText = () => document.querySelector('.deck-widget-popup-content')?.textContent;
+    click({card: false});
+    await vi.waitUntil(() => popupText() === 'Plain', {timeout: 3000});
+    click({card: true});
+    await vi.waitUntil(() => popupText()?.includes('Card'), {timeout: 3000});
+    click({card: false});
+    await vi.waitUntil(() => popupText() === 'Plain', {timeout: 3000});
+    click(null);
+    await vi.waitUntil(() => !document.querySelector('.deck-widget-popup-content'), {
+      timeout: 3000
+    });
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('useReactTooltip unmounts shown content when its reset key changes', async () => {
+  let getTooltip!: (info: {object?: unknown}) => unknown;
+  let unmounted = 0;
+  function Card() {
+    useEffect(() => () => void unmounted++, []);
+    return <b>card</b>;
+  }
+  function Host({resetKey}: {resetKey: number}) {
+    getTooltip = useReactTooltip(({object}) => object && <Card />, resetKey)!;
+    return null;
+  }
+  const app = renderInto(<Host resetKey={1} />);
+  try {
+    const {element} = getTooltip({object: {id: 'a'}}) as {element: HTMLElement};
+    await vi.waitUntil(() => element.textContent === 'card', {timeout: 3000});
+
+    act(() => app.root.render(<Host resetKey={1} />));
+    expect(unmounted).toBe(0);
+    act(() => app.root.render(<Host resetKey={2} />));
     await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
   } finally {
     act(() => app.root.unmount());
