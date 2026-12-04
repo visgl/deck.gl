@@ -11,6 +11,9 @@ struct VertexInputs {
 #ifdef HAS_UV
   @location(3) texCoords: vec2<f32>,
 #endif
+#ifdef HAS_UV_1
+  @location(4) texCoords1: vec2<f32>,
+#endif
   @location(6) instancePositions: vec3<f32>,
   @location(7) instancePositions64Low: vec3<f32>,
   @location(8) instanceColors: vec4<f32>,
@@ -28,6 +31,7 @@ struct FragmentInputs {
   @location(3) pbrUV: vec2<f32>,
   @location(4) pbrNormal: vec3<f32>,
   @location(5) pickingColor: vec3<f32>,
+  @location(6) pbrUV1: vec2<f32>,
 };
 
 @vertex
@@ -42,10 +46,14 @@ fn vertexMain(
 
   var vertexPosition = inputs.positions;
   var texCoord = vec2<f32>(0.0, 0.0);
+  var texCoord1 = vec2<f32>(0.0, 0.0);
   var normal = vec3<f32>(0.0, 0.0, 1.0);
 
 #ifdef HAS_UV
   texCoord = inputs.texCoords;
+#endif
+#ifdef HAS_UV_1
+  texCoord1 = inputs.texCoords1;
 #endif
 #ifdef HAS_NORMALS
   normal = inputs.normals;
@@ -97,6 +105,7 @@ fn vertexMain(
   outputs.vTexCoord = texCoord;
   outputs.pbrPosition = geometry.position.xyz;
   outputs.pbrUV = texCoord;
+  outputs.pbrUV1 = texCoord1;
   outputs.pbrNormal = geometry.normal;
   outputs.pickingColor = geometry.pickingColor;
   DECKGL_FILTER_GL_POSITION(&outputs.position, geometry);
@@ -123,7 +132,7 @@ fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
   fragmentInputs.pbr_vPosition = inputs.pbrPosition;
   // scenegraphPbrMaterial uses the indexed UV fields from the current PBR module.
   fragmentInputs.pbr_vUV0 = inputs.pbrUV;
-  fragmentInputs.pbr_vUV1 = vec2<f32>(0.0);
+  fragmentInputs.pbr_vUV1 = inputs.pbrUV1;
   fragmentInputs.pbr_vNormal = inputs.pbrNormal;
   // Vertex color is part of the material base color and must be applied before lighting.
   fragColor = pbr_filterColor(fragColor);

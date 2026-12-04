@@ -21,6 +21,9 @@ in vec3 positions;
 #ifdef HAS_UV
   in vec2 texCoords;
 #endif
+#ifdef HAS_UV_1
+  in vec2 texCoords1;
+#endif
 #ifdef LIGHTING_PBR
   #ifdef HAS_NORMALS
     in vec3 normals;
@@ -90,7 +93,11 @@ void main(void) {
     #else
       pbr_vUV0 = vec2(0., 0.);
     #endif
-    pbr_vUV1 = vec2(0., 0.);
+    #ifdef HAS_UV_1
+      pbr_vUV1 = texCoords1;
+    #else
+      pbr_vUV1 = vec2(0., 0.);
+    #endif
     geometry.uv = pbr_vUV0;
   #endif
 
