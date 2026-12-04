@@ -183,6 +183,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       getTooltip?: (info: {object?: unknown}) => unknown;
       canvas?: unknown;
     };
+    /** The app's `getTooltip`, wrapped so that it can return React content. */
     const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
     if (getTooltip) {
       deckglProps = {...deckglProps, getTooltip};
