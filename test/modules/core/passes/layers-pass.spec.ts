@@ -366,6 +366,82 @@ test('LayersPass#viewParameters', () => {
   submit.mockRestore();
 });
 
+test('LayersPass#WebGL models keep their own parameters under Deck, view and layer parameters', () => {
+  // Stands in for the WebGL model of a single-sided, blended glTF material, to which the
+  // application gave a depth bias and turned depth writes off.
+  const model = {
+    device: {type: 'webgl'},
+    topology: 'triangle-list',
+    parameters: {
+      cullMode: 'back',
+      blend: true,
+      blendColorSrcFactor: 'src-alpha',
+      depthWriteEnabled: false,
+      depthBias: -8
+    },
+    shaderInputs: {setProps() {}},
+    setParameters(parameters) {
+      this.parameters = parameters;
+    },
+    destroy() {}
+  };
+  const layer = new TestLayer({id: 'model', pickable: true, parameters: {cullMode: 'none'}});
+  vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
+  const drawnParameters: Record<string, unknown>[] = [];
+  vi.spyOn(layer, 'draw').mockImplementation(() => {
+    drawnParameters.push(model.parameters);
+  });
+
+  const viewport = new MapView({id: 'A'}).makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const views = {A: new MapView({id: 'A', parameters: {depthWriteEnabled: true}})};
+  const layerManager = new LayerManager(device, {
+    viewport,
+    deck: {props: {parameters: {blendColorSrcFactor: 'one'}}} as any
+  });
+  layerManager.setLayers([layer]);
+  const renderOptions = {
+    viewports: [viewport],
+    views,
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    onError: err => expect(err).toBeFalsy()
+  };
+  const pickingFBO = device.createFramebuffer({colorAttachments: ['rgba8unorm']});
+  pickingFBO.resize({width: 100, height: 100});
+
+  // A picking pass between two screen passes
+  new DrawLayersPass(device).render(renderOptions);
+  new PickLayersPass(device).render({
+    ...renderOptions,
+    pickingFBO,
+    deviceRect: {x: 0, y: 0, width: 100, height: 100}
+  });
+  new DrawLayersPass(device).render(renderOptions);
+
+  const screenParameters = {
+    cullMode: 'none',
+    blend: true,
+    blendColorSrcFactor: 'one',
+    depthWriteEnabled: true,
+    depthBias: -8
+  };
+  expect(drawnParameters, 'drawn in each pass').toHaveLength(3);
+  expect(drawnParameters[0], 'Deck, view and layer parameters win').toEqual(screenParameters);
+  expect(drawnParameters[1], 'picking blending wins').toMatchObject({
+    blend: true,
+    blendColorDstFactor: 'zero',
+    blendAlphaSrcFactor: 'constant',
+    depthBias: -8
+  });
+  expect(drawnParameters[2], 'picking blending does not stay').toEqual(screenParameters);
+  layerManager.finalize();
+  pickingFBO.destroy();
+});
+
 test('LayersPass#WebGPU renders and picks each repeated world in a separate pass', async ({
   skip
 }) => {

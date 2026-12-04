@@ -1979,9 +1979,10 @@ function splitWebGPUDrawParameters(parameters: LumaParameters): {
 }
 
 /**
- * Records the parameters that the last draw set on each WebGPU model and the parameters it composed
- * them from. The next draw composes from the latter. A pass that overrides parameters for its own
- * draws then leaves the model as it was for the passes after it.
+ * Records the parameters that the last draw set on each model and the parameters it composed them
+ * from. The next draw composes from the latter. A pass that overrides parameters for its own draws
+ * then leaves the model as it was for the passes after it, and the parameters that the model's owner
+ * set survive every draw.
  */
 const lastModelParameters = new WeakMap<
   LumaGPUVectorModel,
@@ -1995,13 +1996,13 @@ function applyModelParameters(
   polygonOffset: number[]
 ): void {
   for (const model of models) {
+    // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
+    // Compose from the parameters the model had before the last draw. If the owner has set new
+    // parameters since, those are the base.
+    const lastDraw = lastModelParameters.get(model);
+    const base =
+      lastDraw && lastDraw.composed === model.parameters ? lastDraw.base : model.parameters;
     if (model.device.type === 'webgpu') {
-      // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
-      // Compose from the parameters the model had before the last draw. If the owner has set new
-      // parameters since, those are the base.
-      const lastDraw = lastModelParameters.get(model);
-      const base =
-        lastDraw && lastDraw.composed === model.parameters ? lastDraw.base : model.parameters;
       model.setParameters({
         ...base,
         // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
@@ -2011,10 +2012,12 @@ function applyModelParameters(
         }),
         ...webGPUDrawParameters?.pipelineParameters
       });
-      lastModelParameters.set(model, {base, composed: model.parameters});
     } else {
-      model.setParameters(parameters);
+      // The layer's parameters win on the keys that both set. luma.gl applies the model's
+      // parameters inside the layer's WebGL state, so the model's other keys apply on top of it.
+      model.setParameters({...base, ...parameters});
     }
+    lastModelParameters.set(model, {base, composed: model.parameters});
   }
 }
 // Resolve the current layer at invocation: layer instances are replaced while attributes survive.
