@@ -14,7 +14,7 @@ import {
 } from './utils';
 import {Deck, _flatten as flatten} from '@deck.gl/core';
 
-import type {DeckProps, Layer, MapViewState} from '@deck.gl/core';
+import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
 import type {Device, Framebuffer} from '@luma.gl/core';
 const HIDE_ALL_LAYERS = () => false;
 
@@ -44,6 +44,12 @@ export type GoogleMapsOverlayProps = Omit<
 export default class GoogleMapsOverlay {
   private props: GoogleMapsOverlayProps = {};
   private _map: google.maps.Map | null = null;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck: Deck | null = null;
   private _overlay: google.maps.WebGLOverlayView | google.maps.OverlayView | null = null;
   private _positioningOverlay: google.maps.OverlayView | null = null;
@@ -132,6 +138,23 @@ export default class GoogleMapsOverlay {
   /** Equivalent of `deck.pickMultipleObjects`. */
   pickObjects(params) {
     return this._deck && this._deck.pickObjects(params);
+  }
+
+  /**
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
+   */
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
+  }
+
+  /**
+   * Forwards `Deck.getCanvas`.
+   * @returns The canvas the overlay draws to, or `null` before it is created.
+   */
+  getCanvas(): HTMLCanvasElement | null {
+    return this._deck?.getCanvas() ?? null;
   }
 
   /** Remove the overlay and release all underlying resources. */

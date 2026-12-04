@@ -13,7 +13,13 @@ import {LightingEffect, MapView, PostProcessEffect} from '@deck.gl/react/wrapper
 import {createLayerComponent, createViewComponent} from '@deck.gl/react/wrappers/factories';
 import {TileLayer} from '@deck.gl/react/wrappers/geo-layers';
 import {GeoJsonLayer, ScatterplotLayer} from '@deck.gl/react/wrappers/layers';
-import {_SplitterWidget as SplitterWidget, ZoomWidget} from '@deck.gl/react/wrappers/widgets';
+import {
+  _SplitterWidget as SplitterWidget,
+  CompassWidget,
+  InfoWidget,
+  PopupWidget,
+  ZoomWidget
+} from '@deck.gl/react/wrappers/widgets';
 
 type Point = {position: [number, number]; size: number};
 const points: Point[] = [{position: [0, 0], size: 1}];
@@ -65,6 +71,27 @@ describe('built-in wrapper types', () => {
     const _wrong = <GeoJsonLayer<Region> id="regions" getElevation={f => f.properties.area} />;
 
     expect(regions).toBeDefined();
+  });
+
+  it('types React content in widget slot props', () => {
+    const compass = <CompassWidget tooltip={<b>North</b>} />;
+    const popup = <PopupWidget position={[0, 0]} content={<b>Card</b>} marker={{text: 'Open'}} />;
+    const info = (
+      <InfoWidget
+        mode="hover"
+        getTooltip={({object}) => object && {element: <b>Card</b>, className: 'card'}}
+      />
+    );
+    const infoNode = <InfoWidget mode="hover" getTooltip={() => <b>Card</b>} />;
+    const infoText = <InfoWidget mode="hover" getTooltip={() => ({element: 'Card'})} />;
+    // @ts-expect-error A plain string isn't a marker; wrap it as `{text}`.
+    const _textMarker = <PopupWidget position={[0, 0]} content="Card" marker="Open" />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _asyncTooltip = <InfoWidget mode="hover" getTooltip={async () => <b>Card</b>} />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _asyncCompass = <CompassWidget tooltip={Promise.resolve(<b>North</b>)} />;
+
+    expect([compass, popup, info, infoNode, infoText]).toBeDefined();
   });
 
   it('types views, widgets and effects', () => {
