@@ -194,9 +194,15 @@ export function useWidgetRenderer(render: WidgetRenderFunction<Widget<any, any>>
   return renderer.current;
 }
 
+/**
+ * React content that a widget can show: any React node except a promise. Widgets show content as
+ * soon as they get it, so they can't wait for a promise to resolve.
+ */
+export type ReactContent = Exclude<ReactNode, Promise<unknown>>;
+
 /** A widget component's props, where each slot prop also takes React content. */
 export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<PropsT, SlotT> & {
-  [K in SlotT]?: PropsT[K] | ReactNode;
+  [K in SlotT]?: PropsT[K] | ReactContent;
 };
 
 /** The `$$typeof` of a portal from `createPortal`, which `isValidElement` doesn't accept. */

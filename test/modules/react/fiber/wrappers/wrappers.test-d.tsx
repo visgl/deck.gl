@@ -86,6 +86,10 @@ describe('built-in wrapper types', () => {
     const infoText = <InfoWidget mode="hover" getTooltip={() => ({element: 'Card'})} />;
     // @ts-expect-error A plain string isn't a marker; wrap it as `{text}`.
     const _textMarker = <PopupWidget position={[0, 0]} content="Card" marker="Open" />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _asyncTooltip = <InfoWidget mode="hover" getTooltip={async () => <b>Card</b>} />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _asyncCompass = <CompassWidget tooltip={Promise.resolve(<b>North</b>)} />;
 
     expect([compass, popup, info, infoNode, infoText]).toBeDefined();
   });
