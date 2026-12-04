@@ -40,17 +40,12 @@ struct VertexOutput {
   @location(1) @interpolate(flat) pickingColor: vec3<f32>,
 };
 
-fn encodePickingColor(rowIndex: u32) -> vec3<f32> {
-  let value = rowIndex + 1u;
-  return vec3<f32>(f32(value % 256u), f32((value / 256u) % 256u), f32((value / 65536u) % 256u)) / 255.0;
-}
-
 @vertex fn vertexMain(
   @location(0) positions: vec4<f32>,
   @location(1) colors: vec4<f32>,
   @location(2) rowIndices: u32
 ) -> VertexOutput {
-  let pickingColor = encodePickingColor(rowIndices);
+  let pickingColor = picking_getPickingColorFromIndex(rowIndices);
   geometry.worldPosition = positions.xyz;
   geometry.pickingColor = pickingColor;
   var output: VertexOutput;
@@ -61,7 +56,12 @@ fn encodePickingColor(rowIndex: u32) -> vec3<f32> {
 }
 
 @fragment fn fragmentMain(input: VertexOutput) -> @location(0) vec4<f32> {
-  if (picking.isActive > 0.5) { return vec4<f32>(input.pickingColor, 1.0); }
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(input.pickingColor)) {
+      discard;
+    }
+    return vec4<f32>(input.pickingColor, 1.0);
+  }
   return vec4<f32>(input.color.rgb, input.color.a * layer.opacity);
 }`;
 
