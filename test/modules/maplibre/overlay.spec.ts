@@ -418,6 +418,47 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
   });
 }
 
+// The overlay forwards the same event shape with every MapLibre major, so testing the latest is enough
+webglTest('MapLibreOverlay passes modifier keys of map mouse events to getCursor', async () => {
+  const {MapClass} = MAPLIBRE_VERSIONS[MAPLIBRE_VERSIONS.length - 1];
+  const container = document.createElement('div');
+  Object.assign(container.style, {width: '400px', height: '300px'});
+  document.body.append(container);
+
+  const map = new MapClass({
+    container,
+    style: {version: 8, sources: {}, layers: []},
+    center: [-122.45, 37.78],
+    zoom: 14,
+    attributionControl: false
+  }) as unknown as MapLibreMap;
+  try {
+    await waitForMapEvent(map, 'load');
+    const getCursor = vi.fn(({shiftKey}) => (shiftKey ? 'crosshair' : 'grab'));
+    const overlay = new MapLibreOverlay({device, layers: [], getCursor});
+    map.addControl(overlay);
+    await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+
+    // MapLibre wraps this DOM event in a MapMouseEvent, which the overlay forwards as `srcEvent`
+    const canvas = map.getCanvas();
+    const {left, top} = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(
+      new MouseEvent('mousemove', {
+        bubbles: true,
+        clientX: left + 10,
+        clientY: top + 10,
+        shiftKey: true
+      })
+    );
+    expect(getCursor).toHaveBeenLastCalledWith(expect.objectContaining({shiftKey: true}));
+
+    map.removeControl(overlay);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+});
+
 const TERRAIN_CASES = MAPLIBRE_VERSIONS.flatMap(({version, MapClass}) =>
   ['interleaved', 'overlaid'].map(mode => ({version, MapClass, mode}))
 );
