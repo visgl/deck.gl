@@ -209,6 +209,25 @@ test('TooltipWidget#refresh runs the current getTooltip on the last pick', () =>
   tooltip.refresh();
   expect(tooltip.isVisible).toBe(false);
 
+  // Without a callback the pick is dropped, so restoring one doesn't show an old tooltip
+  tooltip.onHover({object: {id: 'b'}, x: 1, y: 1});
+  deck.props.getTooltip = null;
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+  tooltip.onHover({object: {id: 'c'}, x: 2, y: 2});
+  deck.props.getTooltip = ({object}) => `restored ${object.id}`;
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  // A camera move while hidden also drops the pick
+  tooltip.onHover({object: {id: 'd'}, x: 3, y: 3});
+  deck.props.getTooltip = () => null;
+  tooltip.refresh();
+  tooltip.onViewportChange(new WebMercatorViewport({id: 'map', longitude: 20}));
+  deck.props.getTooltip = () => 'after the move';
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
   widgetManager.finalize();
 });
 

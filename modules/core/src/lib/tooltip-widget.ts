@@ -64,13 +64,11 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   onRenderHTML(rootElement: HTMLElement): void {}
 
   onViewportChange(viewport: Viewport) {
-    if (
-      this.isVisible &&
-      viewport.id === this.lastViewport?.id &&
-      !viewport.equals(this.lastViewport)
-    ) {
+    if (viewport.id === this.lastViewport?.id && !viewport.equals(this.lastViewport)) {
       // Camera has moved, clear tooltip. Its pick no longer matches the screen, so a refresh skips it.
-      this.setTooltip(null);
+      if (this.isVisible) {
+        this.setTooltip(null);
+      }
       this.lastInfo = null;
     }
     // Always update lastViewport from the render loop to ensure consistent
@@ -83,6 +81,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     const {deck} = this;
     const getTooltip = deck && deck.props.getTooltip;
     if (!getTooltip) {
+      this.lastInfo = null;
       return;
     }
     this.lastInfo = info;
@@ -102,6 +101,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       this.onHover(this.lastInfo);
     } else {
       this.setTooltip(null);
+      this.lastInfo = null;
     }
   }
 

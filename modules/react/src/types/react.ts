@@ -17,7 +17,7 @@ type ViewOrViews = View | View[] | null;
 export type OnDeckChange<Instance = Deck> = (instance: Instance | null) => void;
 
 /** Shared React-owned props for a concrete deck.gl renderer root. */
-export type DeckGLRootProps<Instance, Props, MapT = never> = Props & {
+export type DeckGLRootProps<Instance, Props, MapT = never> = WithReactTooltip<Props> & {
   /** deck.gl elements, and components that render them. */
   children?: ReactNode;
   /** Lifecycle notification for the root-specific deck.gl instance and its cleanup. */
@@ -49,11 +49,18 @@ export type MapProp<MapT> = {
  */
 export type DeckGLProps<ViewsT extends ViewOrViews = null> = DeckGLRootProps<
   Deck,
-  Omit<DeckProps<ViewsT>, 'getTooltip'> & {
-    /** As `Deck`'s, and may also return React content, as the result or as its `element`. */
-    getTooltip?: ((...args: Parameters<DeckGetTooltip>) => ReactTooltipResult) | null;
-  }
+  DeckProps<ViewsT>
 >;
+
+/**
+ * `Props` with a `getTooltip`, if it has one, that may also return React content, as the result
+ * or as its `element`. Every root's props, the map overlays' included, take it.
+ */
+type WithReactTooltip<Props> = 'getTooltip' extends keyof Props
+  ? Omit<Props, 'getTooltip'> & {
+      getTooltip?: ((...args: Parameters<DeckGetTooltip>) => ReactTooltipResult) | null;
+    }
+  : Props;
 
 /** `Deck`'s `getTooltip`. */
 type DeckGetTooltip = NonNullable<DeckProps['getTooltip']>;

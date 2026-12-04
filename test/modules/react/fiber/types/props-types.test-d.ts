@@ -111,6 +111,16 @@ describe('Props Type Tests', () => {
     expect([node, object, text]).toBeDefined();
   });
 
+  it('accepts React content from getTooltip on the map roots', () => {
+    const mapbox = createElement(MapboxDeckGL, {
+      getTooltip: () => createElement('b', null, 'Card')
+    });
+    const maplibre = createElement(MapLibreDeckGL, {
+      getTooltip: () => ({element: createElement('b', null, 'Card')})
+    });
+    expect([mapbox, maplibre]).toBeDefined();
+  });
+
   it('accepts every root without children', () => {
     const layers = [new ScatterplotLayer({data: [], id: 'points'})];
     const plain = {layers} satisfies ComponentProps<typeof DeckGL>;
