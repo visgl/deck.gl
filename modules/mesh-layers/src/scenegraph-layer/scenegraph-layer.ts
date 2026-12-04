@@ -6,6 +6,7 @@ import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
   Layer,
+  OrbitViewport,
   project32,
   color,
   picking,
@@ -14,7 +15,6 @@ import {
   _deepEqual as deepEqual
 } from '@deck.gl/core';
 import {type Device, type RenderPipelineParameters} from '@luma.gl/core';
-import {pbrMaterial} from '@luma.gl/shaders';
 import {ScenegraphNode, GroupNode, ModelNode, Model} from '@luma.gl/engine';
 import {
   GLTFAnimator,
@@ -228,11 +228,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     const isWebGPU = this.context.device?.type === 'webgpu';
 
     if (this.props._lighting === 'pbr') {
-      // The stock pbrMaterial module supplies the existing GLSL PBR path.
-      // WebGPU uses a Scenegraph-specific wrapper because its WGSL source must
-      // adapt the PBR position/normal inputs and camera binding to deck.gl's
-      // project module.
-      pbr = isWebGPU ? scenegraphPbrMaterial : pbrMaterial;
+      pbr = scenegraphPbrMaterial;
       defines.LIGHTING_PBR = 1;
     } else if (isWebGPU) {
       // The flat WGSL path can still sample a glTF base-color texture, so it
@@ -521,6 +517,9 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     const pbrProjectionProps = {
       camera: viewport.cameraPosition as [number, number, number]
     };
+    // Common space is +Y up in an OrbitView that orbits the Y axis. Other views count as +Z up,
+    // which in a GlobeView is the polar axis rather than the local vertical.
+    const zUp = viewport instanceof OrbitViewport && viewport.orbitAxis === 'Y' ? 0 : 1;
 
     const numInstances = this.getNumInstances();
     this.state.scenegraph.traverse((node, {worldMatrix}) => {
@@ -540,7 +539,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           )
             ? 1
             : 0,
-          sceneModelMatrix: worldMatrix
+          sceneModelMatrix: worldMatrix,
+          zUp
         };
 
         model.shaderInputs.setProps({

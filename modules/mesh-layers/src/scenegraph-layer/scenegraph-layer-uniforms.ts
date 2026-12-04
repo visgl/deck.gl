@@ -13,6 +13,7 @@ struct ScenegraphUniforms {
   sizeMaxPixels: f32,
   sceneModelMatrix: mat4x4<f32>,
   composeModelMatrix: f32,
+  zUp: f32,
 };
 
 @group(0) @binding(auto)
@@ -27,6 +28,7 @@ layout(std140) uniform scenegraphUniforms {
   float sizeMaxPixels;
   mat4 sceneModelMatrix;
   float composeModelMatrix;
+  float zUp;
 } scenegraph;
 `;
 
@@ -37,6 +39,8 @@ export type ScenegraphProps = {
   sizeMaxPixels: number;
   sceneModelMatrix: Matrix4;
   composeModelMatrix: number;
+  /** 1 when common space is +Z up, 0 when it is +Y up. */
+  zUp: number;
 };
 
 export const scenegraphUniforms = {
@@ -50,6 +54,7 @@ export const scenegraphUniforms = {
     sizeMinPixels: 'f32',
     sizeMaxPixels: 'f32',
     sceneModelMatrix: 'mat4x4<f32>',
-    composeModelMatrix: 'f32'
+    composeModelMatrix: 'f32',
+    zUp: 'f32'
   }
 } as const satisfies ShaderModule<ScenegraphProps>;

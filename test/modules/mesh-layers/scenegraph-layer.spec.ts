@@ -5,7 +5,8 @@
 import {test, expect} from 'vitest';
 import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 
-import {project32} from '@deck.gl/core';
+import {OrbitViewport, WebMercatorViewport, project32} from '@deck.gl/core';
+import type {Viewport} from '@deck.gl/core';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
 import {CubeGeometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
@@ -133,4 +134,111 @@ test('ScenegraphLayer#tests', () => {
   });
 
   testLayer({Layer: ScenegraphLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('ScenegraphLayer#environment up axis follows the view', () => {
+  // Image-based lighting environments are +Y up. Common space is +Y up only in an OrbitView that
+  // orbits the Y axis.
+  const views: {title: string; viewport: Viewport; zUp: number}[] = [
+    {
+      title: 'map view',
+      viewport: new WebMercatorViewport({
+        width: 100,
+        height: 100,
+        longitude: -122.4,
+        latitude: 37.8,
+        zoom: 11,
+        pitch: 60
+      }),
+      zUp: 1
+    },
+    {
+      title: 'orbit view about Z',
+      viewport: new OrbitViewport({width: 100, height: 100, orbitAxis: 'Z'}),
+      zUp: 1
+    },
+    {
+      title: 'orbit view about Y',
+      viewport: new OrbitViewport({width: 100, height: 100, orbitAxis: 'Y'}),
+      zUp: 0
+    }
+  ];
+
+  for (const {title, viewport, zUp} of views) {
+    let model: Model | undefined;
+    testLayer({
+      Layer: ScenegraphLayer,
+      viewport,
+      testCases: [
+        {
+          title,
+          props: {
+            data: [{position: [0, 0]}],
+            getPosition: d => d.position,
+            scenegraph: true,
+            _lighting: 'pbr',
+            getScene: (_scenegraph, {device, layer}) => {
+              model = new Model(device!, {
+                ...layer.getShaders(),
+                geometry: new CubeGeometry(),
+                isInstanced: true,
+                bufferLayout: layer.getAttributeManager()!.getBufferLayouts()
+              });
+              return new GroupNode([new ModelNode({model})]);
+            }
+          },
+          onAfterUpdate: () => {
+            const {scenegraph} = model!.shaderInputs.getUniformValues() as Record<
+              string,
+              Record<string, unknown>
+            >;
+            expect(scenegraph.zUp, title).toBe(zUp);
+          }
+        }
+      ],
+      onError: err => expect(err).toBeFalsy()
+    });
+  }
+});
+
+test('ScenegraphLayer#PBR shaders convert directions before every environment lookup', () => {
+  const shaders = [
+    {
+      language: 'GLSL',
+      stage: 'fs',
+      functionStart: /^\w+ \w+\(/gm,
+      lookup: /texture(?:Lod)?\(pbr_(?:diffuse|specular)EnvSampler,/g
+    },
+    {
+      language: 'WGSL',
+      stage: 'source',
+      functionStart: /^fn \w+\(/gm,
+      lookup: /textureSampleLevel\(\s*pbr_(?:diffuse|specular)EnvSampler,/g
+    }
+  ];
+  testLayer({
+    Layer: ScenegraphLayer,
+    testCases: [
+      {
+        props: {data: [], scenegraph: null, _lighting: 'pbr'},
+        onAfterUpdate: ({layer}) => {
+          const pbr = layer.getShaders().modules.find(module => module.name === 'pbrMaterial');
+          for (const {language, stage, functionStart, lookup} of shaders) {
+            const shader: string = pbr[stage];
+            const functionStarts = [...shader.matchAll(functionStart)].map(match => match.index);
+            const lookups = [...shader.matchAll(lookup)].map(match => match.index);
+            expect(lookups.length, `${language} environment lookups`).toBeGreaterThan(0);
+            for (const index of lookups) {
+              const start = Math.max(...functionStarts.filter(position => position < index));
+              expect(
+                shader.slice(start, index),
+                `${language} ${shader.slice(start, shader.indexOf('(', start))}`
+              ).toContain('scenegraph_getEnvironmentDirection(');
+            }
+          }
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
 });
