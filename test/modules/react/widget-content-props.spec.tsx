@@ -23,6 +23,7 @@ import type {Deck} from '@deck.gl/core';
 import {DeckGL} from '@deck.gl/react';
 import {CompassWidget, InfoWidget, PopupWidget} from '@deck.gl/react/widgets';
 import {InfoWidget as CoreInfoWidget} from '@deck.gl/widgets';
+import {watchDeckStartup} from './deck-startup-diagnostics';
 import {
   useReactElementHost,
   useReactTooltip,
@@ -47,10 +48,10 @@ function renderInto(element: ReactNode): {container: HTMLDivElement; root: Root}
 }
 
 /** Renders `tooltip` on a `CompassWidget` inside `DeckGL`. */
-function CompassApp({tooltip}: {tooltip: ReactNode}) {
+function CompassApp({tooltip, deckProps}: {tooltip: ReactNode; deckProps?: object}) {
   return (
     <AppContext.Provider value="ctx">
-      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200} {...deckProps}>
         <CompassWidget tooltip={tooltip} />
       </DeckGL>
     </AppContext.Provider>
@@ -75,9 +76,17 @@ test('CompassWidget#tooltip renders React content with app context', async () =>
   function Tip() {
     return <b id="tip">north:{useContext(AppContext)}</b>;
   }
-  const app = renderInto(<CompassApp tooltip={<Tip />} />);
+  const watch = watchDeckStartup();
+  const app = renderInto(<CompassApp tooltip={<Tip />} deckProps={watch.deckProps} />);
   try {
-    const trigger = await showTooltip();
+    const start = performance.now();
+    const trigger = await showTooltip().catch(async error => {
+      throw await watch.explain(error);
+    });
+    // TEMPORARY: a slow start here comes before the hang in the next test, so report it
+    if (performance.now() - start > 1000) {
+      console.warn((await watch.explain(new Error('Slow DeckGL start'))).message);
+    }
     await vi.waitUntil(() => tooltipText() === 'north:ctx', {timeout: 3000});
 
     act(() => {
@@ -91,17 +100,24 @@ test('CompassWidget#tooltip renders React content with app context', async () =>
 });
 
 test('CompassWidget#tooltip updates React content in place', async () => {
+  const watch = watchDeckStartup();
   let mounts = 0;
   function Tip({label}: {label: string}) {
     useEffect(() => void mounts++, []);
     return <b>{label}</b>;
   }
-  const app = renderInto(<CompassApp tooltip={<Tip label="first" />} />);
+  const app = renderInto(
+    <CompassApp tooltip={<Tip label="first" />} deckProps={watch.deckProps} />
+  );
   try {
-    await showTooltip();
+    await showTooltip().catch(async error => {
+      throw await watch.explain(error);
+    });
     await vi.waitUntil(() => tooltipText() === 'first', {timeout: 3000});
 
-    act(() => app.root.render(<CompassApp tooltip={<Tip label="second" />} />));
+    act(() =>
+      app.root.render(<CompassApp tooltip={<Tip label="second" />} deckProps={watch.deckProps} />)
+    );
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
     expect(mounts, 'not remounted').toBe(1);
   } finally {
@@ -438,6 +454,103 @@ test('CompassWidget#tooltip unmounts React content that is replaced by a string'
     act(() => app.root.render(<CompassApp tooltip="North" />));
     await vi.waitUntil(() => tooltipText() === 'North', {timeout: 3000});
     await vi.waitUntil(() => unmounted === 1, {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('DeckGL#getTooltip renders React content in the default tooltip', async () => {
+  const ref = createRef<Deck>();
+  let mounts = 0;
+  function Card({label}: {label: string}) {
+    useEffect(() => void mounts++, []);
+    return <b id="deck-tip">{label}</b>;
+  }
+  const app = renderInto(
+    <AppContext.Provider value="ctx">
+      <DeckGL
+        ref={ref}
+        initialViewState={VIEW_STATE}
+        width={200}
+        height={200}
+        getTooltip={({object, x}) =>
+          object && {
+            element: (
+              <Card
+                key={(object as {id: string}).id}
+                label={`${(object as {id: string}).id}:${x}`}
+              />
+            ),
+            className: 'card'
+          }
+        }
+      />
+    </AppContext.Provider>
+  );
+  try {
+    await vi.waitUntil(() => ref.current?.isInitialized, {timeout: 5000});
+    const tooltip = ref
+      .current!.widgetManager!.getWidgets()
+      .find(w => w.id === 'default-tooltip') as any;
+    const hover = (object: unknown, x: number) => act(() => tooltip.onHover({object, x, y: 0}));
+    const a = {id: 'a'};
+    hover(a, 1);
+    const text = () => document.querySelector('#deck-tip')?.textContent;
+    await vi.waitUntil(() => text() === 'a:1', {timeout: 3000});
+    expect(document.querySelector('#deck-tip')!.closest('.card')).toBeTruthy();
+
+    hover(a, 2);
+    await vi.waitUntil(() => text() === 'a:2', {timeout: 3000});
+    expect(mounts, 'updated in place for the same object').toBe(1);
+
+    hover({id: 'b'}, 3);
+    await vi.waitUntil(() => text() === 'b:3', {timeout: 3000});
+    expect(mounts, 'a key resets the tree for another object').toBe(2);
+
+    hover(null, 4);
+    await vi.waitUntil(() => !document.querySelector('#deck-tip'), {timeout: 3000});
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
+
+test('DeckGL#getTooltip refreshes a shown tooltip from new props', async () => {
+  const ref = createRef<Deck>();
+  function App({label}: {label: string}) {
+    return (
+      <DeckGL
+        ref={ref}
+        initialViewState={VIEW_STATE}
+        width={200}
+        height={200}
+        getTooltip={({object}) => (object && label ? <b id="deck-tip">{label}</b> : null)}
+      />
+    );
+  }
+  const app = renderInto(<App label="first" />);
+  try {
+    await vi.waitUntil(() => ref.current?.isInitialized, {timeout: 5000});
+    const tooltip = ref
+      .current!.widgetManager!.getWidgets()
+      .find(w => w.id === 'default-tooltip') as any;
+    // Once a frame is drawn, so the camera settling does not hide the tooltip
+    await vi.waitUntil(() => tooltip.lastViewport, {timeout: 3000});
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    act(() => tooltip.onHover({object: {id: 'a'}, x: 0, y: 0}));
+    const text = () => document.querySelector('#deck-tip')?.textContent;
+    await vi.waitUntil(() => text() === 'first', {timeout: 3000});
+    expect(tooltip.isVisible).toBe(true);
+
+    // Without another hover
+    act(() => app.root.render(<App label="second" />));
+    await vi.waitUntil(() => text() === 'second', {timeout: 3000});
+
+    // A new callback that hides the tooltip
+    act(() => app.root.render(<App label="" />));
+    await vi.waitUntil(() => !document.querySelector('#deck-tip'), {timeout: 3000});
+    expect(tooltip.isVisible).toBe(false);
   } finally {
     act(() => app.root.unmount());
     app.container.remove();

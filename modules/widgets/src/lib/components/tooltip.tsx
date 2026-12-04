@@ -7,7 +7,7 @@ import {useRef, useState, useEffect, useCallback} from 'preact/hooks';
 import {autoUpdate, computePosition, flip, shift, offset, type Placement} from '@floating-ui/dom';
 
 export type TooltipProps = {
-  /** Tooltip content — string or Preact children. */
+  /** Tooltip content: a string or Preact children. */
   content: string | ComponentChildren;
   /** Position relative to the trigger.
    * @default 'right'
@@ -67,7 +67,7 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const htmlRef = useCallback(
     (el: HTMLDivElement | null) => {
-      // The element itself, not a copy, so its event listeners and any framework root keep working
+      // Use the element itself, not a copy, so its event listeners and any React root keep working
       if (el && content instanceof HTMLElement) {
         el.replaceChildren(content);
       }
@@ -77,7 +77,7 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const renderContent = () => {
     if (content instanceof HTMLElement) {
-      // Keyed, so switching to other content replaces this container and the element with it
+      // The key makes Preact remove this container when the content stops being an element
       return <div key="element" ref={htmlRef} />;
     }
     return content;
