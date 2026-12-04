@@ -5,6 +5,7 @@
 
 import type {Deck, DeckProps, View} from '@deck.gl/core';
 import type {ReactNode, Ref} from 'react';
+import type {ReactContent} from '../dom/widget-content';
 
 /** The `views` value a `Deck` accepts: one view, an array, or `null`. */
 type ViewOrViews = View | View[] | null;
@@ -69,5 +70,5 @@ type DeckTooltipObject = Exclude<ReturnType<DeckGetTooltip>, string | null | und
 /** What `DeckGL`'s `getTooltip` can return: anything `Deck`'s can, plus React content. */
 type ReactTooltipResult =
   | ReturnType<DeckGetTooltip>
-  | ReactNode
-  | (Omit<DeckTooltipObject, 'element'> & {element?: DeckTooltipObject['element'] | ReactNode});
+  | ReactContent
+  | (Omit<DeckTooltipObject, 'element'> & {element?: DeckTooltipObject['element'] | ReactContent});

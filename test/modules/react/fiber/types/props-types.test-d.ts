@@ -108,6 +108,10 @@ describe('Props Type Tests', () => {
       getTooltip: () => ({element: createElement('b', null, 'Card'), className: 'card'})
     });
     const text = createElement(DeckGL, {getTooltip: () => 'Card'});
+    const _async = createElement(DeckGL, {
+      // @ts-expect-error The tooltip can't wait for a promise.
+      getTooltip: async () => createElement('b', null, 'Card')
+    });
     expect([node, object, text]).toBeDefined();
   });
 
