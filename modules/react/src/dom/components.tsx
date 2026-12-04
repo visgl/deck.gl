@@ -9,7 +9,8 @@ import {
   createRoot,
   roots,
   unmountAtNode,
-  _RootErrorBoundary as RootErrorBoundary
+  _RootErrorBoundary as RootErrorBoundary,
+  _useReactTooltip as useReactTooltip
 } from '../reconciler/index';
 import type {
   DeckGLConfiguration,
@@ -176,6 +177,17 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       map = hostMap;
       deckglProps = overlayProps;
     }
+    // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
+    // creates a new root and tooltip, so any content still showing is unmounted.
+    const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
+      getTooltip?: (info: {object?: unknown}) => unknown;
+      canvas?: unknown;
+    };
+    /** The app's `getTooltip`, wrapped so that it can return React content. */
+    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
+    if (getTooltip) {
+      deckglProps = {...deckglProps, getTooltip};
+    }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {
       setInstanceRef(deckgl);
@@ -248,19 +260,28 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         ? createRoot(rootElement, rootOptions.current)
         : createRoot(rootElement);
 
+      const tree = (
+        <Bridge>
+          <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
+        </Bridge>
+      );
+      // A new root commits its first tree before `configure`, which creates deck.gl with it.
+      const isNewRoot = configured.current?.root !== root;
+      if (isNewRoot) {
+        root.render(tree);
+      }
+
       // Each `configure` calls deck.gl `setProps`. Only call it for a new root or a changed
       // config; new children reach deck.gl through the render commit alone.
-      if (configured.current?.root !== root || configured.current.config !== config) {
+      if (isNewRoot || configured.current?.config !== config) {
         configured.current = {config, root};
         root.configure(rootConfig);
         overlay.current = root.store.getState().deckgl as Instance | null;
         notifyDeckChange(overlay.current);
       }
-      root.render(
-        <Bridge>
-          <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
-        </Bridge>
-      );
+      if (!isNewRoot) {
+        root.render(tree);
+      }
     }, [children, config, Bridge, handleRootError]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect

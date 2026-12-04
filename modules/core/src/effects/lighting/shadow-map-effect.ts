@@ -147,12 +147,14 @@ export class ShadowMapEffect implements Effect {
     const shadowProps = this.renderer.render({
       camera,
       directionalLights: [{direction: [-x, -y, -z]}],
-      // Layers update the same uniform buffers for every cascade.
-      prepareShadowCasters: () => device.submit(),
-      drawShadowCasters: view =>
-        this.casterPass!.draw(view, viewport, options, this.emptyShadowProps!)
+      drawShadowCasters: view => {
+        this.casterPass!.draw(view, viewport, options, this.emptyShadowProps!);
+        // Submit before the next cascade updates the same layer uniform buffers.
+        // The renderer also ends the pass, which is safe after it has ended here.
+        view.renderPass.end();
+        device.submit();
+      }
     });
-    device.submit();
     this.frame = {shadow: shadowProps, camera, viewport};
   }
 

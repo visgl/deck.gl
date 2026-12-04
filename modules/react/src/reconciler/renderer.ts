@@ -444,21 +444,39 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
 
     previousProps = props;
 
+    // Start deck.gl with the first committed JSX tree, as a commit would send it. A view that
+    // arrived after creation would leave deck.gl drawing its default view until then, and a
+    // resize in between would fail on a view state that the default view can't use.
+    const {jsxDescriptors} = containerInfo;
+    const initialProps = jsxDescriptors
+      ? {...props, ...prepareRootUpdate(containerInfo, jsxDescriptors)}
+      : props;
+
     const state = store.getState();
     const deckgl = createExternalOverlay
-      ? createExternalOverlay(props)
-      : new Deck<View | View[] | null>(props);
+      ? createExternalOverlay(initialProps)
+      : new Deck<View | View[] | null>(initialProps);
 
     state.setDeckGL(deckgl);
-    // The instance starts with the `views` prop, so removing it later must send `null`.
-    containerInfo.sentViews = Boolean(props.views);
+    if (!jsxDescriptors) {
+      // The instance starts with the `views` prop, so removing it later must send `null`.
+      containerInfo.sentViews = Boolean(props.views);
+    }
 
     configured = true;
   }
 
-  /** Renders `children` into the root. */
+  /**
+   * Renders `children` into the root. Before the first `configure`, the render commits
+   * synchronously, so `configure` can create deck.gl with its layers, views, widgets and effects.
+   */
   function render(children: ReactNode) {
-    renderer.updateContainer(children, container, null, noop);
+    if (configured) {
+      renderer.updateContainer(children, container, null, noop);
+    } else {
+      renderer.updateContainerSync(children, container, null, noop);
+      renderer.flushSyncWork();
+    }
   }
 
   const root: ReconcilerRoot = {

@@ -5,7 +5,7 @@
 import {AmbientLight, OrthographicView as DeckOrthographicView} from '@deck.gl/core';
 import {DataFilterExtension, type DataFilterExtensionProps} from '@deck.gl/extensions';
 import {ScatterplotLayer as DeckScatterplotLayer} from '@deck.gl/layers';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {describe, expect, it} from 'vitest';
 
 import '@deck.gl/react/types/jsx';
@@ -13,17 +13,17 @@ import {LightingEffect, MapView, PostProcessEffect} from '@deck.gl/react/wrapper
 import {createLayerComponent, createViewComponent} from '@deck.gl/react/wrappers/factories';
 import {TileLayer} from '@deck.gl/react/wrappers/geo-layers';
 import {GeoJsonLayer, ScatterplotLayer} from '@deck.gl/react/wrappers/layers';
-import {_SplitterWidget as SplitterWidget, ZoomWidget} from '@deck.gl/react/wrappers/widgets';
+import {
+  _SplitterWidget as SplitterWidget,
+  CompassWidget,
+  InfoWidget,
+  PopupWidget,
+  ZoomWidget
+} from '@deck.gl/react/wrappers/widgets';
 
 type Point = {position: [number, number]; size: number};
 const points: Point[] = [{position: [0, 0], size: 1}];
-type TintProps = {amount?: number};
-const tint: ShaderPass<TintProps, TintProps> = {
-  name: 'tint',
-  fs: '',
-  uniformTypes: {amount: 'f32'},
-  passes: [{filter: true}]
-};
+const tint = {name: 'tint', passes: []} satisfies EffectDefinition;
 
 describe('built-in wrapper types', () => {
   it('infers the data type from `data`, or takes it as a type argument', () => {
@@ -73,6 +73,27 @@ describe('built-in wrapper types', () => {
     expect(regions).toBeDefined();
   });
 
+  it('types React content in widget slot props', () => {
+    const compass = <CompassWidget tooltip={<b>North</b>} />;
+    const popup = <PopupWidget position={[0, 0]} content={<b>Card</b>} marker={{text: 'Open'}} />;
+    const info = (
+      <InfoWidget
+        mode="hover"
+        getTooltip={({object}) => object && {element: <b>Card</b>, className: 'card'}}
+      />
+    );
+    const infoNode = <InfoWidget mode="hover" getTooltip={() => <b>Card</b>} />;
+    const infoText = <InfoWidget mode="hover" getTooltip={() => ({element: 'Card'})} />;
+    // @ts-expect-error A plain string isn't a marker; wrap it as `{text}`.
+    const _textMarker = <PopupWidget position={[0, 0]} content="Card" marker="Open" />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _asyncTooltip = <InfoWidget mode="hover" getTooltip={async () => <b>Card</b>} />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _asyncCompass = <CompassWidget tooltip={Promise.resolve(<b>North</b>)} />;
+
+    expect([compass, popup, info, infoNode, infoText]).toBeDefined();
+  });
+
   it('types views, widgets and effects', () => {
     const tree = (
       <MapView id="main" controller>
@@ -90,7 +111,7 @@ describe('built-in wrapper types', () => {
       />
     );
     const lighting = <LightingEffect ambient={new AmbientLight({intensity: 1})} />;
-    const postProcess = <PostProcessEffect module={tint} amount={0.5} />;
+    const postProcess = <PostProcessEffect definition={tint} uniforms={{tint: {amount: 0.5}}} />;
 
     // @ts-expect-error MapView has no `zoom` prop.
     const _wrongView = <MapView id="main" zoom={3} />;
@@ -98,10 +119,10 @@ describe('built-in wrapper types', () => {
     const _wrongPlacement = <ZoomWidget placement="middle" />;
     // @ts-expect-error Lights are light instances.
     const _wrongLight = <LightingEffect ambient="bright" />;
-    // @ts-expect-error The pass's props are checked against the module.
-    const _wrongPassProp = <PostProcessEffect module={tint} amount="half" />;
-    // @ts-expect-error `module` is required.
-    const _missingModule = <PostProcessEffect amount={0.5} />;
+    // @ts-expect-error Uniforms are grouped by shader module.
+    const _wrongPassProp = <PostProcessEffect definition={tint} uniforms={{amount: 0.5}} />;
+    // @ts-expect-error `definition` is required.
+    const _missingModule = <PostProcessEffect uniforms={{tint: {amount: 0.5}}} />;
 
     expect([tree, zoom, splitter, lighting, postProcess]).toBeDefined();
   });
