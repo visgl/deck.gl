@@ -484,13 +484,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       }
     }
 
-    const parameters =
-      this.context.device.type === 'webgpu'
-        ? ({
-            depthWriteEnabled: true,
-            depthCompare: 'less-equal'
-          } satisfies RenderPipelineParameters)
-        : undefined;
+    // deck.gl's depth test. Depth writes, culling and blending stay the glTF material's.
+    const parameters = {depthCompare: 'less-equal'} satisfies RenderPipelineParameters;
 
     return {
       imageBasedLightingEnvironment: env,
