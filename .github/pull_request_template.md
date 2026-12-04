@@ -7,6 +7,8 @@ Closes #
 <!-- Optional: 1-3 sentences on what is wrong or missing today and how this PR addresses it. Remove the section if the linked issue already explains it. -->
 #### Background
 
+<!-- New or changed public API? Add a "#### Usage" section here with a short code snippet. -->
+
 <!-- One bullet per module, class, API or artifact changed, ten words or less. Include updated golden images (and why), removed workarounds and breaking changes (reasoning and impact as sub-bullets). End with `Unit tests` / `Render tests` / `Documentation` / `Upgrade guide` as applicable. -->
 #### Change List
 -
