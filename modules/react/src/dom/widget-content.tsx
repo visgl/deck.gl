@@ -199,13 +199,13 @@ export type WidgetComponentProps<PropsT, SlotT extends keyof PropsT> = Omit<Prop
   [K in SlotT]?: PropsT[K] | ReactNode;
 };
 
-/** The `$$typeof` of a portal from `createPortal`, which `isValidElement` doesn't accept. */
+/** The `$$typeof` of a portal from `createPortal`. `isValidElement` returns false for portals. */
 const REACT_PORTAL = Symbol.for('react.portal');
 
 /**
- * Whether a value is React content: an element, a portal, a number or an iterable such as an
- * array. Strings, DOM elements and plain objects such as `{text, html}` are content the widget
- * renders itself.
+ * Whether a value is React content: an element, a portal, a number, or an iterable such as an
+ * array. Strings, DOM elements and plain objects such as `{text, html}` are not, because the widget
+ * renders those itself.
  */
 function isReactContent(value: unknown): value is ReactNode {
   return (
@@ -216,38 +216,38 @@ function isReactContent(value: unknown): value is ReactNode {
     (typeof value === 'object' &&
       value !== null &&
       typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function' &&
-      // Some DOM elements, such as forms and selects, are iterable too
+      // Some DOM elements, such as forms and selects, are also iterable
       !(typeof Node !== 'undefined' && value instanceof Node))
   );
 }
 
-/** A named element, the React content shown in it, and its root once mounted. */
+/** An element, the React content rendered into it, and the React root once it is mounted. */
 type HostEntry = {
   element: HTMLElement;
   node: ReactNode | undefined;
   root: MountedReactContent | null;
-  /** Counts resets, so content mounted after one starts a fresh tree. */
+  /** Goes up on each reset, so content mounted afterwards starts with fresh state. */
   generation: number;
 };
 
-/** Renders React content into elements that widgets show, one React root per name. */
+/** Renders React content into elements that widgets show. Each name has its own React root. */
 export type ReactElementHost = {
-  /** The element for `name`, which keeps its identity until the name is released. */
+  /** Returns the element for `name`. It stays the same element until the name is released. */
   element: (name: string) => HTMLElement;
-  /** Renders `node` into the element for `name`, updating its content in place. */
+  /** Renders `node` into the element for `name`, updating any content already there. */
   render: (name: string, node: ReactNode) => HTMLElement;
-  /** Unmounts the content for `name`; its next use gets a new element. */
+  /** Unmounts the content for `name`. The next use of the name gets a new element. */
   release: (name: string) => void;
 };
 
 /**
  * Renders React content into elements that widgets show, with the app's context. Content under the
- * same name updates in place, so its state follows React's rules: it is kept while the component
- * type is the same, and a `key` resets it. Shown content re-renders after every commit, for
- * context changes, and unmounts with the component.
+ * same name is updated in place, so React's usual rules apply to its state: the state is kept while
+ * the component type stays the same, and a `key` resets it. Content that is showing re-renders
+ * after every commit, so it picks up context changes, and it unmounts with the component.
  *
- * @param resetKey A value whose change unmounts all content, such as when the widget is replaced.
- *   Elements keep their identity, and content rendered afterwards starts with fresh state.
+ * @param resetKey When this value changes, all content is unmounted, for example when the widget
+ *   is replaced. The elements stay the same, and content rendered afterwards starts fresh.
  * @returns A host that keeps its identity across renders.
  */
 export function useReactElementHost(resetKey?: unknown): ReactElementHost {
@@ -301,7 +301,7 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
     bridge.current = Bridge;
     if (!Object.is(lastResetKey.current, resetKey)) {
       lastResetKey.current = resetKey;
-      // Widgets may already hold the elements, so only the content goes
+      // Widgets may already hold the elements, so keep them and only unmount the content
       for (const entry of entries.current.values()) {
         entry.root?.unmount();
         entry.root = null;
@@ -310,8 +310,8 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
       }
       return;
     }
-    // Re-renders shown content with this commit's context, and mounts it again after an effect
-    // replay, as in Strict Mode
+    // Re-render content that is showing, so it gets this commit's context. This also mounts it
+    // again after Strict Mode runs the effects twice
     for (const [name, entry] of entries.current) {
       if (entry.node !== undefined) {
         host.render(name, entry.node);
@@ -319,7 +319,7 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
     }
   });
 
-  // Keeps the entries, so an effect replay mounts their content again
+  // Keep the entries, so that if Strict Mode runs the effects again, the content is mounted again
   useEffect(
     () => () => {
       for (const entry of entries.current.values()) {
@@ -334,9 +334,9 @@ export function useReactElementHost(resetKey?: unknown): ReactElementHost {
 }
 
 /**
- * Replaces React content in a widget component's slot props with an element that the content
- * renders into, one per slot. Content is rendered on commit, so a render that doesn't commit never
- * reaches a widget. A slot whose content stops being React content unmounts it.
+ * Replaces React content in a widget component's slot props with an element, one per slot, and
+ * renders the content into it. Rendering happens on commit, so a render that React throws away
+ * never reaches a widget. When a slot no longer holds React content, its content is unmounted.
  *
  * @param props The component's props.
  * @param slotProps The props that take content.
@@ -351,7 +351,7 @@ export function useWidgetContentProps<PropsT extends object>(
 ): PropsT {
   const host = useReactElementHost();
   const result = {...props} as Record<string, unknown>;
-  /** This render's content per slot, rendered on commit. */
+  /** The React content of each slot in this render, rendered on commit. */
   const rendered = new Map<string, ReactNode>();
   for (const key of slotProps) {
     const node = result[key];
