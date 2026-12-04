@@ -66,7 +66,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
   placement = 'fill' as const;
   viewport?: Viewport;
   tooltip: Required<TooltipContent> | null = null;
-  /** The pick the shown tooltip came from, to refresh it when `getTooltip` changes. */
+  /** The most recent pick, so the tooltip can be updated when `getTooltip` changes. */
   private lastInfo: PickingInfo | null = null;
 
   constructor(props: InfoWidgetProps) {
@@ -74,12 +74,12 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
     this.setProps(this.props);
   }
 
-  /** Updates the props. A new `getTooltip` runs again on the last pick, to show, update or hide. */
+  /** Updates the props. If `getTooltip` changed, calls it with the last pick and updates the tooltip. */
   setProps(props: Partial<InfoWidgetProps>) {
     this.viewId = props.viewId ?? this.viewId;
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     super.setProps(props);
-    // Position and style included
+    // This also updates the position and style
     if (getTooltipChanged && this.lastInfo) {
       this.tooltip = this._getTooltip(this.lastInfo);
       this.updateHTML();
@@ -102,7 +102,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
     this.updateHTML();
   }
 
-  /** In `hover` mode, shows the tooltip for the hovered pick and remembers the pick. */
+  /** In `hover` mode, shows the tooltip for the hovered object and saves the pick. */
   onHover(info: PickingInfo): void {
     if (this.props.mode === 'hover') {
       this.lastInfo = info;
@@ -111,7 +111,7 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
     }
   }
 
-  /** In `click` mode, shows the tooltip for the clicked pick and remembers the pick. */
+  /** In `click` mode, shows the tooltip for the clicked object and saves the pick. */
   onClick(info: PickingInfo): void {
     if (this.props.mode === 'click') {
       this.lastInfo = info;
