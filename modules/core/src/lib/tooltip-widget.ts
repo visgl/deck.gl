@@ -72,7 +72,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     const previous = this.lastViewports[viewport.id];
     this.lastViewports[viewport.id] = viewport;
     const pickViewId = this.lastInfo?.viewport?.id;
-    // Deck picks before it draws, so the pick may already have been made with this camera
+    /** Whether the pick was made with this camera. Deck picks before it draws, so it can be. */
     const pickedWithThisCamera = Boolean(this.pickViewport && viewport.equals(this.pickViewport));
     if (
       previous &&
