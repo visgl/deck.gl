@@ -1978,6 +1978,16 @@ function splitWebGPUDrawParameters(parameters: LumaParameters): {
     : {pipelineParameters};
 }
 
+/**
+ * Records the parameters that the last draw set on each WebGPU model and the parameters it composed
+ * them from. The next draw composes from the latter. A pass that overrides parameters for its own
+ * draws then leaves the model as it was for the passes after it.
+ */
+const lastModelParameters = new WeakMap<
+  LumaGPUVectorModel,
+  {base: LumaGPUVectorModel['parameters']; composed: LumaGPUVectorModel['parameters']}
+>();
+
 function applyModelParameters(
   models: LumaGPUVectorModel[],
   parameters: LumaParameters,
@@ -1987,8 +1997,13 @@ function applyModelParameters(
   for (const model of models) {
     if (model.device.type === 'webgpu') {
       // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
+      // Compose from the parameters the model had before the last draw. If the owner has set new
+      // parameters since, those are the base.
+      const lastDraw = lastModelParameters.get(model);
+      const base =
+        lastDraw && lastDraw.composed === model.parameters ? lastDraw.base : model.parameters;
       model.setParameters({
-        ...model.parameters,
+        ...base,
         // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
         ...(model.topology.startsWith('triangle') && {
           depthBias: Math.round(polygonOffset[1]),
@@ -1996,6 +2011,7 @@ function applyModelParameters(
         }),
         ...webGPUDrawParameters?.pipelineParameters
       });
+      lastModelParameters.set(model, {base, composed: model.parameters});
     } else {
       model.setParameters(parameters);
     }
