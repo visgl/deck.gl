@@ -102,7 +102,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
       return;
     } else {
       if (displayInfo.element) {
-        // The same element across hovers stays attached
+        // Leave the element in place if it is already showing
         if (el.childNodes.length !== 1 || el.firstChild !== displayInfo.element) {
           el.replaceChildren(displayInfo.element);
         }
