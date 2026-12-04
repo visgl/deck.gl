@@ -72,12 +72,16 @@ export function watchDeckStartup(): DeckStartupWatch {
       }
     },
     explain: async (error: unknown) => {
+      /** The `Deck`, if `DeckGL` created one. */
       const deck = ref.current;
+      /** The `Deck`'s animation loop. */
       const loop = deck?.animationLoop;
+      /** Whether the page still runs animation frames. */
       const rafFires = await new Promise<boolean>(resolve => {
         requestAnimationFrame(() => resolve(true));
         setTimeout(() => resolve(false), 1000);
       });
+      /** What `Deck` got to, and the state of the page. */
       const report = {
         elapsedMs: Math.round(performance.now() - start),
         events,
