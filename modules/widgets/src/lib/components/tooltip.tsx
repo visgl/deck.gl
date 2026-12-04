@@ -77,7 +77,7 @@ export const Tooltip = ({content, placement = 'right', children}: TooltipProps) 
 
   const renderContent = () => {
     if (content instanceof HTMLElement) {
-      // The key makes Preact replace this container, with the element in it, when the content changes
+      // The key makes Preact remove this container when the content stops being an element
       return <div key="element" ref={htmlRef} />;
     }
     return content;
