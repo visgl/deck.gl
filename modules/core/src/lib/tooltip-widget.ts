@@ -45,6 +45,8 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
 
   isVisible: boolean = false;
   lastViewport?: Viewport;
+  /** The last viewport drawn for each view, to tell when that view's camera moves. */
+  private lastViewports: Record<string, Viewport> = {};
   /** The most recent pick, so the tooltip can be updated when `getTooltip` changes. */
   private lastInfo: PickingInfo | null = null;
 
@@ -64,8 +66,13 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
   onRenderHTML(rootElement: HTMLElement): void {}
 
   onViewportChange(viewport: Viewport) {
-    if (viewport.id === this.lastViewport?.id && !viewport.equals(this.lastViewport)) {
-      // The camera moved, so hide the tooltip and forget the last pick, which is now out of date.
+    // Views are drawn one after another, so compare each viewport with the same view's last one
+    const previous = this.lastViewports[viewport.id];
+    this.lastViewports[viewport.id] = viewport;
+    const pickViewId = this.lastInfo?.viewport?.id;
+    if (previous && !viewport.equals(previous) && (!pickViewId || pickViewId === viewport.id)) {
+      // The camera of the picked view moved, so hide the tooltip and forget the pick, which is
+      // now out of date
       if (this.isVisible) {
         this.setTooltip(null);
       }
