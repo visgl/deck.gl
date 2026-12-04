@@ -72,7 +72,14 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     const previous = this.lastViewports[viewport.id];
     this.lastViewports[viewport.id] = viewport;
     const pickViewId = this.lastInfo?.viewport?.id;
-    if (previous && !viewport.equals(previous) && (!pickViewId || pickViewId === viewport.id)) {
+    // Deck picks before it draws, so the pick may already have been made with this camera
+    const pickedWithThisCamera = Boolean(this.pickViewport && viewport.equals(this.pickViewport));
+    if (
+      previous &&
+      !viewport.equals(previous) &&
+      (!pickViewId || pickViewId === viewport.id) &&
+      !pickedWithThisCamera
+    ) {
       // The camera of the picked view moved, so hide the tooltip and forget the pick, which is
       // now out of date
       if (this.isVisible) {

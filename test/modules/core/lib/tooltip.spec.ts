@@ -326,5 +326,13 @@ test('TooltipWidget drops a pick whose view moved or was removed', () => {
   setGetTooltip(({object}) => object && `moved ${object.id}`);
   expect(tooltip.isVisible, 'the view moved before the refresh').toBe(false);
 
+  // The camera moves and the pointer moves in the same frame, so Deck picks with the new camera
+  // before it draws
+  redraw(main(0), inset(0));
+  viewports = [main(4), inset(0)];
+  hoverMain();
+  redraw(main(4), inset(0));
+  expect(tooltip.isVisible, 'a pick made with the camera being drawn').toBe(true);
+
   widgetManager.finalize();
 });
