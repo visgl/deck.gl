@@ -1,0 +1,93 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+import {beforeAll, expect, test} from 'vitest';
+import {_CustomProjectionView as CustomProjectionView, type Viewport} from '@deck.gl/core';
+import {TerrainLayer, Tile2DHeader} from '@deck.gl/geo-layers';
+import type {MeshAttributes} from '@loaders.gl/core/schema';
+import {tileToBoundingBox} from '../../../modules/geo-layers/src/tileset-2d';
+
+/** Source tile zoom shared by the fixtures. */
+const TILE_ZOOM = 3;
+/** Texture coordinates of the four terrain corners. */
+const TEXCOORD_0 = {size: 2, value: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1])};
+
+let viewport: Viewport;
+beforeAll(async () => {
+  const view = new CustomProjectionView({crs: '+proj=eqearth +datum=WGS84 +units=m'});
+  await view.initialize();
+  viewport = view.makeViewport({
+    width: 400,
+    height: 300,
+    viewState: {center: [0, 0, 0], zoom: TILE_ZOOM}
+  })!;
+});
+
+/** Load a mesh whose corners use the overlapped bounds sent to the terrain loader. */
+async function loadTerrainTile(x: number, extraAttributes: MeshAttributes = {}) {
+  const y = 2 ** (TILE_ZOOM - 1);
+  const tile = new Tile2DHeader({x, y, z: TILE_ZOOM});
+  tile.id = `${TILE_ZOOM}/${x}/${y}`;
+  tile.bbox = tileToBoundingBox(viewport, x, y, TILE_ZOOM);
+  const layer = new TerrainLayer({
+    elevationData: 'terrain/{z}/{x}/{y}.png',
+    fetch: async (_url, {loadOptions}) => {
+      const [minX, minY, maxX, maxY] = loadOptions.terrain.bounds;
+      return {
+        attributes: {
+          POSITION: {
+            size: 3,
+            value: new Float32Array([
+              minX,
+              minY,
+              0,
+              maxX,
+              minY,
+              0,
+              maxX,
+              maxY,
+              100,
+              minX,
+              maxY,
+              100
+            ])
+          },
+          TEXCOORD_0,
+          ...extraAttributes
+        }
+      };
+    }
+  });
+  layer.context = {viewport} as typeof layer.context;
+  layer.state = {isTiled: true};
+  tile.content = await layer.getTiledTerrainData(tile);
+  const meshLayer = layer.renderSubLayers({...layer.props, id: tile.id, data: tile.content, tile})!;
+  const {attributes} = meshLayer.props.mesh as {attributes: MeshAttributes};
+  return {attributes, origin: meshLayer.props.coordinateOrigin};
+}
+
+test.each([
+  {side: 'west', x: 0, sign: -1},
+  {side: 'east', x: 2 ** TILE_ZOOM - 1, sign: 1}
+])(
+  'TerrainLayer#CustomProjectionView keeps the $side tile on its side of the antimeridian',
+  async ({x, sign}) => {
+    const {attributes, origin} = await loadTerrainTile(x);
+    const positions = attributes.POSITION.value;
+    for (let i = 0; i < positions.length; i += 3) {
+      expect((positions[i] + origin[0]) * sign, `vertex ${i / 3}`).toBeGreaterThan(0);
+    }
+  }
+);
+
+test.each(['NORMAL', 'normals'])(
+  'TerrainLayer#CustomProjectionView drops %s but keeps texture coordinates',
+  async normalName => {
+    const {attributes} = await loadTerrainTile(3, {
+      [normalName]: {size: 3, value: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])}
+    });
+    expect(attributes).not.toHaveProperty(normalName);
+    expect(attributes.TEXCOORD_0).toBe(TEXCOORD_0);
+  }
+);
