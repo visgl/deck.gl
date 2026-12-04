@@ -99,6 +99,13 @@ export class CompassWidget extends Widget<CompassWidgetProps> {
     render(ui, rootElement);
   }
 
+  /** Unmounts the Preact tree, so that an open tooltip cleans up its effects. */
+  onRemove(): void {
+    if (this.rootElement) {
+      render(null, this.rootElement);
+    }
+  }
+
   onViewportChange(viewport: Viewport) {
     // no need to update if viewport is the same
     if (!viewport.equals(this.viewports[viewport.id])) {

@@ -3,13 +3,16 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
+import {testLayer, generateLayerTests, device} from '@deck.gl/test-utils/vitest';
 
-import {project32} from '@deck.gl/core';
+import {LayerManager, OrbitView, project32} from '@deck.gl/core';
+import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
 import {CubeGeometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
 import {GLTFAnimator} from '@luma.gl/engine/gltf';
+import {load} from '@loaders.gl/core';
+import {GLTFLoader} from '@loaders.gl/scene/gltf';
 
 import * as FIXTURES from 'deck.gl-test/data';
 
@@ -133,4 +136,40 @@ test('ScenegraphLayer#tests', () => {
   });
 
   testLayer({Layer: ScenegraphLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('ScenegraphLayer#draws with the cull mode of each glTF material on WebGL', async () => {
+  // Both materials of BoxAnimated are single-sided, so luma.gl gives their models cullMode 'back'.
+  const scenegraph = await load('/test/data/BoxAnimated.glb', GLTFLoader);
+  const viewport = new OrbitView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const layer = new ScenegraphLayer({
+    id: 'scenegraph',
+    data: [{position: [0, 0, 0]}],
+    getPosition: d => d.position,
+    scenegraph,
+    parameters: {depthWriteEnabled: true}
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  layerManager.setLayers([layer]);
+  new DrawLayersPass(device).render({
+    viewports: [viewport],
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    onError: err => expect(err).toBeFalsy()
+  });
+
+  const {models} = layer.state;
+  expect(models, 'one model per glTF primitive').toHaveLength(2);
+  for (const model of models) {
+    expect(model.parameters, 'material and layer parameters are drawn').toMatchObject({
+      cullMode: 'back',
+      depthCompare: 'less-equal',
+      depthWriteEnabled: true
+    });
+  }
+  layerManager.finalize();
 });
