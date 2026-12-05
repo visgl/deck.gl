@@ -263,7 +263,8 @@ test.each([
   );
 
   const cullRect = {x: 395, y: 295, width: 10, height: 10};
-  for (const longitude of [179.5, -179.5, 0]) {
+  // Far world copies, such as the view of a repeated world centered at 539.5 or -900.5.
+  for (const longitude of [179.5, -179.5, 0, 539.5, 899.5, -540.5, -900.5, 720]) {
     const seamViewport = new WebMercatorViewport({
       longitude,
       latitude: 0,
@@ -275,7 +276,7 @@ test.each([
     view.update(seamViewport);
 
     const [tile] = tileset.selectedTiles!;
-    const expectedVisible = longitude !== 0;
+    const expectedVisible = longitude % 360 !== 0;
     expect(tileset.isTileVisible(tile, cullRect)).toBe(expectedVisible);
     expect(view.isTileVisible(tile, cullRect)).toBe(expectedVisible);
     const priority = tileset['_getTileDistancePriority'](tile);

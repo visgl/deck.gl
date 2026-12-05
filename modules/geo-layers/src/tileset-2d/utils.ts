@@ -209,21 +209,25 @@ export function normalizeTileCullBoundingBox(bbox?: GeoBoundingBox | null): GeoB
   if (east - west >= 360) {
     return {west: -Infinity, east: Infinity, south, north};
   }
-  // Move the box to the base world so the adjacent copies cover the culling bounds.
+  // Move the box to the base world. The overlap test then checks each world copy.
   const offset = 360 * Math.round((west + east) / 720);
   return {west: west - offset, east: east - offset, south, north};
 }
 
-/** Tests a geographic box and its adjacent world copies against culling bounds. */
+/** Tests a geographic box and all of its world copies against culling bounds. */
 export function geoBoundingBoxOverlapsBounds(
   {west, east, south, north}: GeoBoundingBox,
   [minX, minY, maxX, maxY]: Bounds
 ): boolean {
-  return (
-    south < maxY &&
-    north > minY &&
-    [-360, 0, 360].some(offset => west + offset < maxX && east + offset > minX)
-  );
+  if (south >= maxY || north <= minY) {
+    return false;
+  }
+  if (!Number.isFinite(west) || !Number.isFinite(east)) {
+    return true;
+  }
+  // The copy shifted by 360 * k overlaps when (minX - east) / 360 < k < (maxX - west) / 360.
+  const firstCopy = Math.floor((minX - east) / 360) + 1;
+  return west + firstCopy * 360 < maxX;
 }
 
 /** Get culling bounds in world space */
