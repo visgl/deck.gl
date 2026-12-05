@@ -88,6 +88,10 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ---
 
+### Layers
+
+- [`TileLayer.getTileLoadingState`](./api-reference/geo-layers/tile-layer.md#gettileloadingstate) counts the selected tiles whose requests succeeded, failed, or are still pending. Empty results count as loaded.
+
 ## deck.gl v9.4
 
 Release date: September 5, 2026
