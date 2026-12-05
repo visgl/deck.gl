@@ -5,7 +5,7 @@
 // The viewport hooks on a map root, with an overlay that forwards viewports like MapboxOverlay,
 // MapLibreOverlay and GoogleMapsOverlay do. `viewport-hooks.spec.tsx` covers the standalone root.
 import {act, render} from '@testing-library/react';
-import {Component, useEffect, type ReactNode} from 'react';
+import {Component, StrictMode, useEffect, type ReactNode} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
@@ -63,6 +63,11 @@ function createFakeMapRoot() {
 /** A viewport with the given id and longitude. */
 function viewport(id: string, longitude: number): Viewport {
   return new WebMercatorViewport({id, longitude, latitude: 0, zoom: 1, width: 100, height: 100});
+}
+
+/** A viewport with the given id and zoom. */
+function zoomed(id: string, zoom: number): Viewport {
+  return new WebMercatorViewport({id, longitude: 0, latitude: 0, zoom, width: 100, height: 100});
 }
 
 /** Catches an error from its children and shows its message. */
@@ -213,24 +218,60 @@ describe('viewport hooks on a map root', () => {
     app.unmount();
   });
 
-  it('useViewportListener with useViewport in one component gets each viewport once', () => {
+  it('useViewportListener runs with values computed from the new viewport', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
-    const calls: number[] = [];
-    /** Re-renders on each viewport through `useViewport`, and follows it too. */
-    function Both() {
-      useViewport('main');
-      useViewportListener(vp => calls.push(vp.longitude), 'main');
+    /** The camera moves the follower applied. */
+    const moved: number[] = [];
+    /** Follows the camera only when zoomed in past 10. */
+    function Follower() {
+      const zoom = useViewport('main')?.zoom ?? 0;
+      const follow = zoom > 10;
+      useViewportListener(vp => {
+        if (follow) moved.push(vp.zoom);
+      }, 'main');
       return null;
     }
     const app = render(
       <MapDeckGL>
-        <Both />
+        <Follower />
       </MapDeckGL>
     );
     const overlay = overlays[0];
+    overlay.draw([zoomed('main', 9)]);
+    // One move from 9 to 11: the frame's call still has `follow` from zoom 9, the call after the
+    // re-render has it from zoom 11
+    overlay.draw([zoomed('main', 11)]);
+    expect(moved).toEqual([11]);
+    app.unmount();
+  });
+
+  it('works in StrictMode', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const decks: unknown[] = [];
+    const calls: number[] = [];
+    /** Reads the instance and follows the main view. */
+    function Probe() {
+      decks.push(useDeck());
+      useViewportListener(vp => calls.push(vp.longitude), 'main');
+      return null;
+    }
+    const app = render(
+      <StrictMode>
+        <MapDeckGL>
+          <Probe />
+        </MapDeckGL>
+      </StrictMode>
+    );
+    // StrictMode replays the root's effects, which creates a second overlay; the hooks follow it
+    expect(overlays).toHaveLength(2);
+    const overlay = overlays[1];
+    expect(decks.at(-1)).toBe(overlay);
     overlay.draw([viewport('main', 1)]);
     overlay.draw([viewport('main', 2)]);
-    expect(calls, 'not again after the re-render the frame caused').toEqual([1, 2]);
+    expect(calls, 'once per frame, so no subscription was left behind').toEqual([1, 2]);
+    // The overlay the replay replaced no longer reaches the hooks
+    overlays[0].draw([viewport('main', 3)]);
+    expect(calls).toEqual([1, 2]);
     app.unmount();
   });
 

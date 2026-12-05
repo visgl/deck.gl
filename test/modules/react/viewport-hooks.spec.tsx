@@ -129,3 +129,41 @@ test('useViewportListener gets each new viewport without re-rendering', async ()
     app.container.remove();
   }
 });
+
+test('the hooks work in StrictMode', async () => {
+  const ref = createRef<Deck>();
+  /** What `useDeck` returned on each render. */
+  const decks: (Deck | null)[] = [];
+  /** The zoom `useViewport` returned on each render. */
+  const zooms: (number | null)[] = [];
+  /** The zoom of each viewport the listener got. */
+  const followed: number[] = [];
+  /** Reads all three hooks. */
+  function Probe() {
+    decks.push(useDeck());
+    zooms.push(useViewport()?.zoom ?? null);
+    useViewportListener(viewport => followed.push(viewport.zoom));
+    return null;
+  }
+  /** Renders a controlled camera in StrictMode. */
+  function App({zoom}: {zoom: number}) {
+    return (
+      <React.StrictMode>
+        <DeckGL ref={ref} viewState={{...VIEW_STATE, zoom}} width={200} height={200}>
+          <Probe />
+        </DeckGL>
+      </React.StrictMode>
+    );
+  }
+  const app = renderInto(<App zoom={12} />);
+  try {
+    await vi.waitUntil(() => zooms.at(-1) === 12, {timeout: 5000});
+    expect(decks.at(-1), 'the Deck that the root kept').toBe(ref.current);
+    act(() => app.root.render(<App zoom={11} />));
+    await vi.waitUntil(() => zooms.at(-1) === 11, {timeout: 3000});
+    expect(followed.at(-1)).toBe(11);
+  } finally {
+    act(() => app.root.unmount());
+    app.container.remove();
+  }
+});
