@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {Matrix4} from '@math.gl/core/matrix';
-import type {Bounds, TileBoundingBox, TileIndex, ZRange} from './types';
+import type {Bounds, GeoBoundingBox, TileBoundingBox, TileIndex, ZRange} from './types';
 
 /** Traversal inputs required by a {@link Tileset2DAdapter}. */
 export type Tileset2DTraversalContext<ViewStateT> = {
@@ -60,8 +60,9 @@ export type Tileset2DAdapter<ViewStateT> = {
     index: TileIndex
   ) => Record<string, unknown>;
   /**
-   * Returns a ring of [longitude, latitude] positions enclosing the tile for culling and request
-   * priority, or null if no outline is available.
+   * Returns an approximate ring of [longitude, latitude] positions around the tile for request
+   * priority, or null if no outline is available. A sampled ring can be smaller than the tile, so
+   * deck.gl does not cull with it. Use `getTileCullBoundingBox` for culling.
    * Longitudes may be normalized to [-180, 180] or continuous. deck.gl unwraps the ring across
    * the antimeridian and falls back to bounding-box behavior for rings that encircle a pole.
    */
@@ -69,4 +70,17 @@ export type Tileset2DAdapter<ViewStateT> = {
     context: Tileset2DTileContext<ViewStateT>,
     index: TileIndex
   ) => number[][] | null;
+  /**
+   * Returns a geographic bounding box that contains all of the tile, for hard culling in
+   * geospatial views, or null if no such bound is available.
+   * The bound must be conservative: a tile that is outside of it is not drawn or picked. If the
+   * adapter does not supply a bound, deck.gl culls with `getTileBoundingBox` only when that box is
+   * geographic, and otherwise keeps the tile.
+   * `west > east` or `east > 180` marks a box that crosses the antimeridian. A box that is 360
+   * degrees or more wide, for example a tile that contains a pole, matches all longitudes.
+   */
+  getTileCullBoundingBox?: (
+    context: Tileset2DTileContext<ViewStateT>,
+    index: TileIndex
+  ) => GeoBoundingBox | null;
 };

@@ -4,7 +4,7 @@
 
 /* eslint-env browser */
 import {RequestScheduler} from '@loaders.gl/core/loader-utils';
-import {TileBoundingBox, TileIndex, TileLoadProps} from './types';
+import {GeoBoundingBox, TileBoundingBox, TileIndex, TileLoadProps} from './types';
 import type {Layer} from '@deck.gl/core';
 
 /** Loader and scheduler callbacks for one tile request. */
@@ -48,8 +48,10 @@ export class Tile2DHeader<DataT = any> {
   userData?: Record<string, any>; // _may be_ assigned with result of `getTileMetadata`
   /** Bounds in the form [[minX, minY], [maxX, maxY]]. */
   boundingBox!: [min: number[], max: number[]]; // assigned _always_ with bbox from `getTileMetadata`
-  /** Geographic outline as [longitude, latitude] positions for culling and request priority only. */
+  /** Approximate geographic outline as [longitude, latitude] positions for request priority only. */
   declare outline?: number[][] | null;
+  /** Conservative geographic bounds that contain the whole tile, for culling only. */
+  declare cullBoundingBox?: GeoBoundingBox | null;
 
   /** Abort controller for the current request. */
   private _abortController: AbortController | null;

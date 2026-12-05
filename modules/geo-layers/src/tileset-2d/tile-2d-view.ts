@@ -9,7 +9,11 @@ import {memoize} from '../tileset-2d/memoize';
 import {STRATEGY_DEFAULT, Tile2DHeader, type Tileset2D} from '../tileset-2d/index';
 import {getCullBounds, tile2DDeckAdapter, transformBox} from '../tileset-2d/deck-tileset-adapter';
 import type {TileBoundingBox} from './types';
-import {canCullTileBoundingBox, tileOutlineOverlapsBounds, unwrapTileOutline} from './utils';
+import {
+  canCullTileBoundingBox,
+  geoBoundingBoxOverlapsBounds,
+  normalizeTileCullBoundingBox
+} from './utils';
 
 import {refineTileStates} from './refinement';
 
@@ -158,9 +162,11 @@ export class Tile2DView<DataT = any> {
     if (!cullRect || !this._viewport) {
       return true;
     }
-    const outlineBounds = this._viewport.isGeospatial && unwrapTileOutline(tile.outline)?.bounds;
+    // Sampled outlines can be smaller than the tile, so only a conservative bound can cull.
+    const cullBounds =
+      this._viewport.isGeospatial && normalizeTileCullBoundingBox(tile.cullBoundingBox);
     const bbox = tile.bbox;
-    if (!outlineBounds && !canCullTileBoundingBox(this._viewport, bbox)) {
+    if (!cullBounds && !canCullTileBoundingBox(this._viewport, bbox)) {
       return true;
     }
     const boundsArr = this._getCullBounds({
@@ -168,8 +174,8 @@ export class Tile2DView<DataT = any> {
       z: this._zRange,
       cullRect
     });
-    if (outlineBounds) {
-      return boundsArr.some(bounds => tileOutlineOverlapsBounds(outlineBounds, bounds));
+    if (cullBounds) {
+      return boundsArr.some(bounds => geoBoundingBoxOverlapsBounds(cullBounds, bounds));
     }
     return boundsArr.some(bounds => this._tileOverlapsBounds(bbox, bounds, modelMatrix));
   }

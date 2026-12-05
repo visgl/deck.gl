@@ -190,8 +190,32 @@ export function unwrapTileOutline(
   return {coordinates, bounds: {west, east, south, north}};
 }
 
-/** Tests a geographic outline box and its adjacent world copies against culling bounds. */
-export function tileOutlineOverlapsBounds(
+/**
+ * Validates a conservative geographic culling box and unwraps it across the antimeridian.
+ * Returns null for an invalid box. A box 360 degrees or more wide matches all longitudes.
+ */
+export function normalizeTileCullBoundingBox(bbox?: GeoBoundingBox | null): GeoBoundingBox | null {
+  if (!bbox) {
+    return null;
+  }
+  const {west, south, north} = bbox;
+  let {east} = bbox;
+  if (![west, east, south, north].every(Number.isFinite) || south > north) {
+    return null;
+  }
+  if (east < west) {
+    east += 360;
+  }
+  if (east - west >= 360) {
+    return {west: -Infinity, east: Infinity, south, north};
+  }
+  // Move the box to the base world so the adjacent copies cover the culling bounds.
+  const offset = 360 * Math.round((west + east) / 720);
+  return {west: west - offset, east: east - offset, south, north};
+}
+
+/** Tests a geographic box and its adjacent world copies against culling bounds. */
+export function geoBoundingBoxOverlapsBounds(
   {west, east, south, north}: GeoBoundingBox,
   [minX, minY, maxX, maxY]: Bounds
 ): boolean {

@@ -20,7 +20,8 @@ import {
   getTileIndices,
   tileToBoundingBox,
   getCullBounds,
-  tileOutlineOverlapsBounds,
+  geoBoundingBoxOverlapsBounds,
+  normalizeTileCullBoundingBox,
   unwrapTileOutline,
   transformBox
 } from './utils';
@@ -498,16 +499,18 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     if (!cullRect || !this._viewport) {
       return true;
     }
-    const outlineBounds = this._viewport.isGeospatial && unwrapTileOutline(tile.outline)?.bounds;
+    // Sampled outlines can be smaller than the tile, so only a conservative bound can cull.
+    const cullBounds =
+      this._viewport.isGeospatial && normalizeTileCullBoundingBox(tile.cullBoundingBox);
     let bbox = tile.bbox;
-    if (outlineBounds || canCullTileBoundingBox(this._viewport, bbox)) {
+    if (cullBounds || canCullTileBoundingBox(this._viewport, bbox)) {
       const boundsArr = this._getCullBounds({
         viewport: this._viewport,
         z: this._zRange,
         cullRect
       });
-      if (outlineBounds) {
-        return boundsArr.some(bounds => tileOutlineOverlapsBounds(outlineBounds, bounds));
+      if (cullBounds) {
+        return boundsArr.some(bounds => geoBoundingBoxOverlapsBounds(cullBounds, bounds));
       }
       for (const [minX, minY, maxX, maxY] of boundsArr) {
         let overlaps;
@@ -612,7 +615,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return this.opts.adapter?.getTileZoom?.(index) ?? index.z;
   }
 
-  /** Returns tile bounds and any additional metadata and outline supplied by the adapter. */
+  /** Returns tile bounds and any additional metadata, outline, and culling bounds from the adapter. */
   getTileMetadata(index: TileIndex): Record<string, any> {
     const {adapter, tileSize} = this.opts;
     const viewport = this._tileViewport || this._viewport!;
@@ -623,7 +626,10 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return {
       bbox: adapter.getTileBoundingBox(context, index),
       ...adapter.getTileMetadata?.(context, index),
-      ...(adapter.getTileOutline && {outline: adapter.getTileOutline(context, index)})
+      ...(adapter.getTileOutline && {outline: adapter.getTileOutline(context, index)}),
+      ...(adapter.getTileCullBoundingBox && {
+        cullBoundingBox: adapter.getTileCullBoundingBox(context, index)
+      })
     };
   }
 
