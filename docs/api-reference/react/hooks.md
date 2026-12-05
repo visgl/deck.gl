@@ -58,6 +58,12 @@ function FollowCamera({map}: {map: maplibregl.Map | null}) {
 }
 ```
 
+The listener is for updates that are safe to repeat, such as `jumpTo`. It can run more than once with the same viewport: after any render of the component, and twice per camera move when the component also uses `useViewport`. So:
+
+* Don't set React state in it. A new value re-renders the component, which calls the listener again, until React stops with "Maximum update depth exceeded". To render from the viewport, use [`useViewport`](#useviewport).
+* Don't start animations in it, such as `easeTo` or `flyTo`. Each repeated call restarts the animation.
+* Don't send requests or count events in it, since repeated calls send or count them again.
+
 ## `useDeck` {#usedeck}
 
 ```tsx

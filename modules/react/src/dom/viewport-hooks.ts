@@ -66,7 +66,9 @@ export function useViewport(viewId?: string): Viewport | null {
  * Calls `listener` with a view's viewport after each frame deck.gl draws in which it changed,
  * without re-rendering. Use it to move something every frame, such as a base map with `jumpTo`.
  * It is also called after each render of the component, so something that arrives later, such as
- * a map from its `onLoad`, gets the current viewport. Experimental.
+ * a map from its `onLoad`, gets the current viewport. It can run more than once with the same
+ * viewport, so keep it to updates that are safe to repeat, and don't set React state in it.
+ * Experimental.
  * @param listener Receives the viewport.
  * @param viewId The view's id. Default: the first view.
  */
