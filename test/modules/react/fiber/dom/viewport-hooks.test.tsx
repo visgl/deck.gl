@@ -82,7 +82,7 @@ class Boundary extends Component<{children: ReactNode}, {message: string | null}
 }
 
 describe('viewport hooks on a map root', () => {
-  it('read the overlay viewports, and useDeck returns null', () => {
+  it('read the overlay viewports, and useDeck returns the overlay', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
     /** What the hooks returned on each render. */
     const seen: {deck: unknown; main: string | null; inset: string | null}[] = [];
@@ -112,7 +112,7 @@ describe('viewport hooks on a map root', () => {
 
     const overlay = overlays[0];
     overlay.draw([viewport('main', 1), viewport('inset', 2)]);
-    expect(seen.at(-1)).toEqual({deck: null, main: 'main:1', inset: 'inset:2'});
+    expect(seen.at(-1)).toEqual({deck: overlay, main: 'main:1', inset: 'inset:2'});
 
     // A render with the same viewports doesn't re-render React
     const renders = seen.length;
@@ -120,7 +120,7 @@ describe('viewport hooks on a map root', () => {
     expect(seen.length, 'same viewports').toBe(renders);
 
     overlay.draw([viewport('main', 3), overlay.viewports[1]]);
-    expect(seen.at(-1)).toEqual({deck: null, main: 'main:3', inset: 'inset:2'});
+    expect(seen.at(-1)).toEqual({deck: overlay, main: 'main:3', inset: 'inset:2'});
     app.unmount();
   });
 

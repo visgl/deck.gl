@@ -5,6 +5,7 @@
 import {useCallback, useContext, useRef, useSyncExternalStore} from 'react';
 import type {Deck, Viewport} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
+import type {DeckGLRenderer} from '../shared/store';
 import {DeckConnectionContext, type DeckConnection} from './deck-connection';
 
 /**
@@ -34,12 +35,17 @@ function findViewport(connection: DeckConnection, viewId: string | undefined): V
 }
 
 /**
- * Returns the `Deck` of the enclosing `DeckGL`, and re-renders once it exists. Returns `null`
- * before then, and on map roots, where the overlay owns its `Deck`. Experimental.
+ * Returns the enclosing `DeckGL`'s `Deck`, or its overlay on a map root, and re-renders once it
+ * exists. Returns `null` before then. Experimental.
+ * @typeParam InstanceT The overlay's type on a map root, such as `MapboxOverlay`. Default: `Deck`.
  */
-export function useDeck(): Deck | null {
+export function useDeck<InstanceT extends DeckGLRenderer = Deck>(): InstanceT | null {
   const connection = useDeckConnection('useDeck');
-  return useSyncExternalStore(connection.subscribe, connection.getDeck, () => null);
+  return useSyncExternalStore(
+    connection.subscribe,
+    connection.getDeck,
+    () => null
+  ) as InstanceT | null;
 }
 
 /**

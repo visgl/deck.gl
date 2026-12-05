@@ -5,6 +5,7 @@
 import {createContext} from 'react';
 import type {Deck, DeckProps, Viewport} from '@deck.gl/core';
 import type {ReconcilerRoot} from '../reconciler/types';
+import type {DeckGLRenderer} from '../shared/store';
 
 /** Called after each frame deck.gl draws. */
 type FrameListener = () => void;
@@ -17,11 +18,11 @@ type ViewportSource = {
 
 /**
  * What `useDeck`, `useViewport` and `useViewportListener` read from the enclosing `DeckGL`: its
- * `Deck`, its viewports, and a call after each frame deck.gl draws.
+ * `Deck` or overlay, its viewports, and a call after each frame deck.gl draws.
  */
 export type DeckConnection = {
-  /** The `Deck` of a standalone root, or `null` before it exists and on map roots. */
-  getDeck: () => Deck | null;
+  /** The root's `Deck`, or its overlay on a map root. `null` before it exists. */
+  getDeck: () => DeckGLRenderer | null;
   /** The viewports of the last frame, or an empty array before the first one. */
   getViewports: () => Viewport[];
   /**
@@ -52,11 +53,7 @@ export function createDeckConnection(): DeckConnection {
   let root: ReconcilerRoot | null = null;
 
   return {
-    getDeck: () => {
-      const state = root?.store.getState();
-      // A map root's overlay keeps its `Deck` to itself, so changing it can't bypass the overlay
-      return state && !state.isExternalOverlay ? ((state.deckgl as Deck | null) ?? null) : null;
-    },
+    getDeck: () => root?.store.getState().deckgl ?? null,
     getViewports: () => {
       const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;
       // `Deck` has viewports once its device is ready; the overlays check that themselves

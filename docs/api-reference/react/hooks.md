@@ -61,10 +61,10 @@ function FollowCamera({map}: {map: maplibregl.Map | null}) {
 ## `useDeck` {#usedeck}
 
 ```tsx
-useDeck(): Deck | null
+useDeck<InstanceT = Deck>(): InstanceT | null
 ```
 
-Returns the root's `Deck` and re-renders the component once it exists. Returns `null` before then, and on map roots, where the overlay owns its `Deck`: setting its props directly would bypass the overlay. To reach a map root's overlay, use [`onDeckChange`](deckgl.md#ondeckchange) or a [`ref`](deckgl.md#ref).
+Returns the root's instance and re-renders the component once it exists: the `Deck` on the standalone root, and the overlay on a [map root](deckgl.md#map-root-properties), as [`onDeckChange`](deckgl.md#ondeckchange) and [`ref`](deckgl.md#ref) do. Returns `null` before then. On a map root, pass the overlay's type, such as `useDeck<MapboxOverlay>()`.
 
 ```tsx
 function PickOnKey() {
