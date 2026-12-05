@@ -184,6 +184,60 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
   await cleanup(app);
 });
 
+test('Html#leaves placed behind elements in place across frames, keeping focus', async () => {
+  /** The `Deck` the root created. */
+  let deck: {redraw: (reason: string) => void} | null = null;
+  /** How many frames deck.gl has drawn. */
+  let frames = 0;
+  const app = renderInto(
+    <DeckGL
+      initialViewState={VIEW_STATE}
+      width={200}
+      height={200}
+      onDeckChange={instance => {
+        deck = instance;
+      }}
+      onAfterRender={() => frames++}
+    >
+      <Html behind pointerEvents="auto">
+        <input id="behind-a" />
+      </Html>
+      <Html behind>
+        <i id="behind-b" />
+      </Html>
+    </DeckGL>
+  );
+  try {
+    await vi.waitUntil(
+      () =>
+        document.querySelector('#behind-a') && document.querySelector('#behind-b') && frames > 0,
+      {timeout: 5000}
+    );
+    const canvas = app.container.querySelector('canvas')!;
+    const a = document.querySelector('#behind-a')!.parentElement!;
+    const b = document.querySelector('#behind-b')!.parentElement!;
+    expect(a.nextElementSibling, 'tree order').toBe(b);
+    expect(b.nextElementSibling, 'both before the canvas').toBe(canvas);
+
+    const input = document.querySelector<HTMLInputElement>('#behind-a')!;
+    input.focus();
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(list => records.push(...list));
+    observer.observe(canvas.parentElement!, {childList: true});
+    for (let i = 0; i < 3; i++) {
+      const drawn = frames;
+      deck!.redraw('test');
+      await vi.waitUntil(() => frames > drawn, {timeout: 3000});
+    }
+    await Promise.resolve();
+    observer.disconnect();
+    expect(records, 'no element moved').toHaveLength(0);
+    expect(document.activeElement, 'the input keeps focus').toBe(input);
+  } finally {
+    await cleanup(app);
+  }
+});
+
 test('Html#keeps tree order for elements mounted in one commit, and clears removed styles', async () => {
   function App({background}: {background?: string}) {
     return (

@@ -80,7 +80,13 @@ export function placeElement(
     return false;
   }
   if (placement.behind) {
-    if (element.nextSibling !== canvas || element.parentElement !== container) {
+    // Placed when only other `<Html>` elements lie between it and the canvas. Checking for the
+    // canvas right after it would move each of two `behind` elements on every frame.
+    let next = element.parentElement === container ? element.nextElementSibling : null;
+    while (next && next !== canvas && isHtmlHost(next)) {
+      next = next.nextElementSibling;
+    }
+    if (next !== canvas) {
       container.insertBefore(element, canvas);
     }
   } else if (
