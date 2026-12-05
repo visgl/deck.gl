@@ -55,7 +55,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - **Migration** — The previous React API stays available from [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). See the [upgrade guide](./upgrade-guide.md#deckglreact).
 - [**React widget UI**](./developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
 - [**Viewport hooks**](./api-reference/react/hooks.md) 🧪 — `useViewport`, `useViewportListener` and `useDeck` let components inside `DeckGL` read its viewports and `Deck`.
-- **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, `CompassWidget`'s `tooltip`, `PopupWidget`'s `content` and `marker`, and `InfoWidget`'s `getTooltip` take React content, rendered with the app's context.
+- **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, the built-in widgets' tooltip props, and `PopupWidget`'s `content` and `marker` take React content, rendered with the app's context.
 
 ### Views
 
