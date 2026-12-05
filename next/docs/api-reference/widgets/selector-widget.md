@@ -236,6 +236,12 @@ Initial selected value. If it does not match any option, the first option is dis
 
 Callback invoked when a new option is selected.
 
+#### `tooltip` (string | HTMLElement | false, optional)[​](#tooltip "Direct link to tooltip")
+
+* Default: the selected option's `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
+
 ### `SelectorWidgetOption`[​](#selectorwidgetoption "Direct link to selectorwidgetoption")
 
 #### `value` (any, required)[​](#value "Direct link to value")
@@ -249,12 +255,6 @@ Data URL used as the option icon mask.
 #### `label` (string, optional)[​](#label "Direct link to label")
 
 Text shown in the menu and used as the button's `aria-label` and styled [tooltip](https://deck.gl/next/docs/api-reference/widgets/tooltips.md) when selected.
-
-#### `tooltip` (string | HTMLElement | false, optional)[​](#tooltip "Direct link to tooltip")
-
-* Default: value of `label`
-
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
 
 ## Styles[​](#styles "Direct link to Styles")
 

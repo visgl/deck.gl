@@ -106,7 +106,7 @@ Text used as the button's `aria-label` and displayed as a styled [tooltip](https
 
 * Default: value of `label`
 
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `onLoadingChange` (Function, optional)[​](#onloadingchange "Direct link to onloadingchange")
 
