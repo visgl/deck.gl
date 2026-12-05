@@ -77,22 +77,25 @@ export function useViewportListener(listener: (viewport: Viewport) => void, view
   useIsomorphicLayoutEffect(() => {
     latest.current = listener;
   });
+  /** The viewport last passed to the listener, by either call below. */
+  const last = useRef<Viewport | null>(null);
 
-  useIsomorphicLayoutEffect(() => {
-    /** The viewport last passed to the listener. */
-    let last: Viewport | null = null;
-    return connection.subscribe(() => {
-      const viewport = findViewport(connection, viewId);
-      if (viewport && viewport !== last) {
-        last = viewport;
-        latest.current(viewport);
-      }
-    });
-  }, [connection, viewId]);
+  useIsomorphicLayoutEffect(
+    () =>
+      connection.subscribe(() => {
+        const viewport = findViewport(connection, viewId);
+        if (viewport && viewport !== last.current) {
+          last.current = viewport;
+          latest.current(viewport);
+        }
+      }),
+    [connection, viewId]
+  );
 
   useIsomorphicLayoutEffect(() => {
     const viewport = findViewport(connection, viewId);
     if (viewport) {
+      last.current = viewport;
       latest.current(viewport);
     }
   });

@@ -188,6 +188,30 @@ describe('viewport hooks on a map root', () => {
     expect(calls.length, 'not after unmount').toBe(count);
   });
 
+  it('useViewportListener mounted after a frame is not called twice for one viewport', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const calls: string[] = [];
+    /** Follows the main view. */
+    function Follower() {
+      useViewportListener(vp => calls.push(`${vp.longitude}`), 'main');
+      return null;
+    }
+
+    const app = render(<MapDeckGL>{null}</MapDeckGL>);
+    const overlay = overlays[0];
+    overlay.draw([viewport('main', 1)]);
+    // Mounts with a viewport already there, so it gets it on render
+    app.rerender(
+      <MapDeckGL>
+        <Follower />
+      </MapDeckGL>
+    );
+    expect(calls).toEqual(['1']);
+    overlay.draw(overlay.viewports);
+    expect(calls, 'not again on the next frame').toEqual(['1']);
+    app.unmount();
+  });
+
   it('throw outside DeckGL', () => {
     /** Calls a hook outside `DeckGL`. */
     function Outside() {
