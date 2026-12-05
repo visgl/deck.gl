@@ -4,6 +4,7 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 export {createDeckGL, DeckGL} from './components';
+export {useDeck, useViewport, useViewportListener} from './viewport-hooks';
 /**
  * Re-export public types from the package root.
  *
