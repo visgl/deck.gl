@@ -5,7 +5,7 @@
 // The viewport hooks on a map root, with an overlay that forwards viewports like MapboxOverlay,
 // MapLibreOverlay and GoogleMapsOverlay do. `viewport-hooks.spec.tsx` covers the standalone root.
 import {act, render} from '@testing-library/react';
-import {Component, type ReactNode} from 'react';
+import {Component, useEffect, type ReactNode} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
@@ -104,13 +104,13 @@ describe('viewport hooks on a map root', () => {
         <Probe />
       </MapDeckGL>
     );
-    expect(seen.at(-1), 'nothing before the first render').toEqual({
-      deck: null,
+    const overlay = overlays[0];
+    expect(seen.at(-1), 'the overlay, and no viewports before its first frame').toEqual({
+      deck: overlay,
       main: null,
       inset: null
     });
 
-    const overlay = overlays[0];
     overlay.draw([viewport('main', 1), viewport('inset', 2)]);
     expect(seen.at(-1)).toEqual({deck: overlay, main: 'main:1', inset: 'inset:2'});
 
@@ -121,6 +121,30 @@ describe('viewport hooks on a map root', () => {
 
     overlay.draw([viewport('main', 3), overlay.viewports[1]]);
     expect(seen.at(-1)).toEqual({deck: overlay, main: 'main:3', inset: 'inset:2'});
+    app.unmount();
+  });
+
+  it('useDeck returns the overlay before its first frame, so a component can add it to a map', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The overlays a component added to its map. */
+    const added: FakeOverlay[] = [];
+    /** Adds the root's overlay to a map, as an app might without `DeckGL`'s `map` prop. */
+    function AddToMap() {
+      const overlay = useDeck<FakeOverlay>();
+      useEffect(() => {
+        if (overlay) {
+          added.push(overlay);
+        }
+      }, [overlay]);
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <AddToMap />
+      </MapDeckGL>
+    );
+    expect(added, 'added without any frame').toEqual([overlays[0]]);
     app.unmount();
   });
 

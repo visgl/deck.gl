@@ -7,7 +7,7 @@ import type {DeckProps, Viewport} from '@deck.gl/core';
 import type {ReconcilerRoot} from '../reconciler/types';
 import type {DeckGLRenderer} from '../shared/store';
 
-/** Called after each frame deck.gl draws. */
+/** Called after each frame deck.gl draws, and when the root's instance is created. */
 type FrameListener = () => void;
 
 /** A `Deck`, or an overlay that forwards its viewports. */
@@ -30,6 +30,11 @@ export type DeckConnection = {
    * @returns A function that stops the calls.
    */
   subscribe: (listener: FrameListener) => () => void;
+  /**
+   * Calls the listeners. `DeckGL` calls it once it creates its `Deck` or overlay, since an overlay
+   * draws only after it is added to a map, which a component may do with `useDeck`.
+   */
+  notify: () => void;
   /** Sets the root to read from, or `null` when the root goes away. */
   setRoot: (root: ReconcilerRoot | null) => void;
   /**
@@ -51,6 +56,12 @@ export function createDeckConnection(): DeckConnection {
   const listeners = new Set<FrameListener>();
   /** The root to read from. */
   let root: ReconcilerRoot | null = null;
+  /** Calls every listener. */
+  const notify = () => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
 
   return {
     getDeck: () => root?.store.getState().deckgl ?? null,
@@ -68,14 +79,13 @@ export function createDeckConnection(): DeckConnection {
         listeners.delete(listener);
       };
     },
+    notify,
     setRoot: nextRoot => {
       root = nextRoot;
     },
     wrapAfterRender: onAfterRender => context => {
       onAfterRender?.(context);
-      for (const listener of [...listeners]) {
-        listener();
-      }
+      notify();
     }
   };
 }

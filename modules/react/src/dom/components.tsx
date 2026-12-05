@@ -285,6 +285,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         root.configure(rootConfig);
         overlay.current = root.store.getState().deckgl as Instance | null;
         notifyDeckChange(overlay.current);
+        // `useDeck` returns the new instance before its first frame
+        connection.notify();
       }
       if (!isNewRoot) {
         root.render(tree);
