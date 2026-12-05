@@ -51,6 +51,7 @@ export function useDeck(): Deck | null {
  */
 export function useViewport(viewId?: string): Viewport | null {
   const bus = useRenderBus('useViewport');
+  /** Reads the view's viewport, for `useSyncExternalStore` to compare between renders. */
   const getViewport = useCallback(() => findViewport(bus, viewId), [bus, viewId]);
   return useSyncExternalStore(bus.subscribe, getViewport, () => null);
 }

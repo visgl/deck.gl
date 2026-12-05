@@ -44,9 +44,15 @@ Calls `listener` with a view's viewport after each deck.gl render that changed i
 * `viewId` - The view's id. Default: the first view.
 
 ```tsx
+import {WebMercatorViewport} from '@deck.gl/core';
+
 function FollowCamera({map}: {map: maplibregl.Map | null}) {
-  useViewportListener(({longitude, latitude, zoom, pitch, bearing}) => {
-    map?.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+  useViewportListener(viewport => {
+    // Only a map view's viewport has a longitude, latitude, pitch and bearing
+    if (viewport instanceof WebMercatorViewport) {
+      const {longitude, latitude, zoom, pitch, bearing} = viewport;
+      map?.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+    }
   }, 'main');
   return null;
 }

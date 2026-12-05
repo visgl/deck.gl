@@ -11,6 +11,7 @@ import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 import {useDeck, useViewport, useViewportListener} from '@deck.gl/react/dom/viewport-hooks';
 
+/** The props `FakeOverlay` reads. */
 type FakeOverlayProps = {onAfterRender?: (context: unknown) => void};
 
 /** An overlay that reports `viewports` and lets the test run a render. */
@@ -46,7 +47,9 @@ class FakeOverlay {
 
 /** Creates a map root backed by a `FakeOverlay`, and returns the overlays it creates. */
 function createFakeMapRoot() {
+  /** The overlays the root created, in order. */
   const overlays: FakeOverlay[] = [];
+  /** A map root that creates a `FakeOverlay`. */
   const MapDeckGL = createDeckGL<FakeOverlayProps, FakeOverlay>({
     createExternalOverlay: props => {
       const overlay = new FakeOverlay(props);
@@ -81,7 +84,9 @@ class Boundary extends Component<{children: ReactNode}, {message: string | null}
 describe('viewport hooks on a map root', () => {
   it('read the overlay viewports, and useDeck returns null', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** What the hooks returned on each render. */
     const seen: {deck: unknown; main: string | null; inset: string | null}[] = [];
+    /** Records what the hooks return. */
     function Probe() {
       const deck = useDeck();
       const main = useViewport();
@@ -121,8 +126,11 @@ describe('viewport hooks on a map root', () => {
 
   it('useViewportListener gets changed viewports, and runs the app onAfterRender too', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The app's own callback. */
     const onAfterRender = vi.fn();
+    /** Each listener call, as `tag:longitude`. */
     const calls: string[] = [];
+    /** Follows the main view, tagging each call. */
     function Follower({tag}: {tag: string}) {
       useViewportListener(vp => calls.push(`${tag}:${vp.longitude}`), 'main');
       return null;
@@ -157,6 +165,7 @@ describe('viewport hooks on a map root', () => {
   });
 
   it('throw outside DeckGL', () => {
+    /** Calls a hook outside `DeckGL`. */
     function Outside() {
       useViewport();
       return null;

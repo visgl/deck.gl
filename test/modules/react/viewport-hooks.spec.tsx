@@ -14,7 +14,9 @@ import {DeckGL, useDeck, useViewport, useViewportListener} from '@deck.gl/react'
 // @ts-expect-error undefined global flag
 self.IS_REACT_ACT_ENVIRONMENT = true;
 
+/** The camera the tests start from. */
 const VIEW_STATE: MapViewState = {longitude: -122.45, latitude: 37.78, zoom: 12};
+/** A main view and an inset in its top-right quarter. */
 const VIEWS = [
   new MapView({id: 'main'}),
   new MapView({id: 'inset', x: '50%', width: '50%', height: '50%'})
@@ -30,8 +32,11 @@ function renderInto(element: ReactNode): {container: HTMLDivElement; root: Root}
 }
 
 test('useDeck returns the Deck once it exists', async () => {
+  /** Receives the root's `Deck`. */
   const ref = createRef<Deck>();
+  /** What `useDeck` returned on each render. */
   const seen: (Deck | null)[] = [];
+  /** Records what `useDeck` returns. */
   function Probe() {
     seen.push(useDeck());
     return null;
@@ -52,7 +57,9 @@ test('useDeck returns the Deck once it exists', async () => {
 });
 
 test('useViewport follows a view, and re-renders only when its viewport changes', async () => {
+  /** The two viewports on each render, as `id:value`. */
   const seen: {main: string | null; inset: string | null}[] = [];
+  /** Records both views' viewports. */
   function Probe() {
     const main = useViewport();
     const inset = useViewport('inset');
@@ -90,13 +97,17 @@ test('useViewport follows a view, and re-renders only when its viewport changes'
 });
 
 test('useViewportListener gets each new viewport without re-rendering', async () => {
+  /** How many times `Follower` rendered. */
   let renders = 0;
+  /** The zoom of each viewport the listener got. */
   const zooms: number[] = [];
+  /** Follows the main view's camera. */
   function Follower() {
     renders++;
     useViewportListener((viewport: Viewport) => zooms.push(viewport.zoom), 'main');
     return null;
   }
+  /** Renders a controlled camera, so the test can move it. */
   function App({zoom}: {zoom: number}) {
     return (
       <DeckGL views={VIEWS} viewState={{...VIEW_STATE, zoom}} width={200} height={200}>
