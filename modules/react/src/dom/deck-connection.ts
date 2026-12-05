@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {createContext} from 'react';
-import type {Deck, DeckProps, Viewport} from '@deck.gl/core';
+import type {DeckProps, Viewport} from '@deck.gl/core';
 import type {ReconcilerRoot} from '../reconciler/types';
 import type {DeckGLRenderer} from '../shared/store';
 
