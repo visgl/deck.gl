@@ -5,28 +5,28 @@
 import {useCallback, useContext, useRef, useSyncExternalStore} from 'react';
 import type {Deck, Viewport} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
-import {DeckRenderContext, type DeckRenderBus} from './deck-render-context';
+import {DeckConnectionContext, type DeckConnection} from './deck-connection';
 
 /**
- * Returns the render bus of the enclosing `DeckGL`.
+ * Returns the connection of the enclosing `DeckGL`.
  * @param hookName The calling hook, for the error outside `DeckGL`.
  */
-function useRenderBus(hookName: string): DeckRenderBus {
-  const bus = useContext(DeckRenderContext);
-  if (!bus) {
+function useDeckConnection(hookName: string): DeckConnection {
+  const connection = useContext(DeckConnectionContext);
+  if (!connection) {
     throw new Error(`${hookName} must be used inside DeckGL`);
   }
-  return bus;
+  return connection;
 }
 
 /**
- * Finds a view's viewport in the last render.
- * @param bus The render bus to read from.
+ * Finds a view's viewport in the last frame deck.gl drew.
+ * @param connection The connection to read from.
  * @param viewId The view's id, or `undefined` for the first view.
  * @returns The viewport, or `null` if there is none yet.
  */
-function findViewport(bus: DeckRenderBus, viewId: string | undefined): Viewport | null {
-  const viewports = bus.getViewports();
+function findViewport(connection: DeckConnection, viewId: string | undefined): Viewport | null {
+  const viewports = connection.getViewports();
   if (viewId === undefined) {
     return viewports[0] ?? null;
   }
@@ -38,8 +38,8 @@ function findViewport(bus: DeckRenderBus, viewId: string | undefined): Viewport 
  * before then, and on map roots, where the overlay owns its `Deck`. Experimental.
  */
 export function useDeck(): Deck | null {
-  const bus = useRenderBus('useDeck');
-  return useSyncExternalStore(bus.subscribe, bus.getDeck, () => null);
+  const connection = useDeckConnection('useDeck');
+  return useSyncExternalStore(connection.subscribe, connection.getDeck, () => null);
 }
 
 /**
@@ -47,25 +47,25 @@ export function useDeck(): Deck | null {
  * view's camera or size changes, so this re-renders on camera moves and resizes, not every frame.
  * Experimental.
  * @param viewId The view's id. Default: the first view.
- * @returns The viewport, or `null` before the first render.
+ * @returns The viewport, or `null` before deck.gl first draws the view.
  */
 export function useViewport(viewId?: string): Viewport | null {
-  const bus = useRenderBus('useViewport');
+  const connection = useDeckConnection('useViewport');
   /** Reads the view's viewport, for `useSyncExternalStore` to compare between renders. */
-  const getViewport = useCallback(() => findViewport(bus, viewId), [bus, viewId]);
-  return useSyncExternalStore(bus.subscribe, getViewport, () => null);
+  const getViewport = useCallback(() => findViewport(connection, viewId), [connection, viewId]);
+  return useSyncExternalStore(connection.subscribe, getViewport, () => null);
 }
 
 /**
- * Calls `listener` with a view's viewport after each deck.gl render that changed it, without
- * re-rendering. Use it to move something every frame, such as a base map with `jumpTo`. It is
- * also called after each render of the component, so something that arrives later, such as a map
- * from its `onLoad`, gets the current viewport. Experimental.
+ * Calls `listener` with a view's viewport after each frame deck.gl draws in which it changed,
+ * without re-rendering. Use it to move something every frame, such as a base map with `jumpTo`.
+ * It is also called after each render of the component, so something that arrives later, such as
+ * a map from its `onLoad`, gets the current viewport. Experimental.
  * @param listener Receives the viewport.
  * @param viewId The view's id. Default: the first view.
  */
 export function useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): void {
-  const bus = useRenderBus('useViewportListener');
+  const connection = useDeckConnection('useViewportListener');
   /** The latest `listener`, so a new function each render doesn't resubscribe. */
   const latest = useRef(listener);
   useIsomorphicLayoutEffect(() => {
@@ -75,17 +75,17 @@ export function useViewportListener(listener: (viewport: Viewport) => void, view
   useIsomorphicLayoutEffect(() => {
     /** The viewport last passed to the listener. */
     let last: Viewport | null = null;
-    return bus.subscribe(() => {
-      const viewport = findViewport(bus, viewId);
+    return connection.subscribe(() => {
+      const viewport = findViewport(connection, viewId);
       if (viewport && viewport !== last) {
         last = viewport;
         latest.current(viewport);
       }
     });
-  }, [bus, viewId]);
+  }, [connection, viewId]);
 
   useIsomorphicLayoutEffect(() => {
-    const viewport = findViewport(bus, viewId);
+    const viewport = findViewport(connection, viewId);
     if (viewport) {
       latest.current(viewport);
     }

@@ -26,7 +26,7 @@ import {createDeckGL, DeckGL} from '@deck.gl/react/dom/components';
 import {DeckGL as MapboxDeckGL} from '@deck.gl/react/dom/mapbox';
 import {DeckGL as MapLibreDeckGL} from '@deck.gl/react/dom/maplibre';
 
-/** The `onAfterRender` that `DeckGL` adds, so the viewport hooks hear each render. */
+/** The `onAfterRender` that `DeckGL` adds for `useViewport` and `useViewportListener`. */
 const AFTER_RENDER = expect.any(Function);
 
 // Mock the reconciler module

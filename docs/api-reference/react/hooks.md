@@ -38,7 +38,7 @@ function Labels({data}) {
 useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): void
 ```
 
-Calls `listener` with a view's viewport after each deck.gl render that changed it, in the same frame, without re-rendering the component. Use it to move something on every camera change, such as a map that follows a deck.gl view. It is also called after each render of the component, so a value that arrives later, such as a map from its `onLoad`, gets the current viewport.
+Calls `listener` with a view's viewport after each frame deck.gl draws in which it changed, without re-rendering the component. Use it to move something on every camera change, such as a map that follows a deck.gl view. It is also called after each render of the component, so a value that arrives later, such as a map from its `onLoad`, gets the current viewport.
 
 * `listener` - Receives the viewport. A new function on each render is fine.
 * `viewId` - The view's id. Default: the first view.

@@ -10,7 +10,7 @@ import {StrictMode} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 
-/** The `onAfterRender` that `DeckGL` adds, so the viewport hooks hear each render. */
+/** The `onAfterRender` that `DeckGL` adds for `useViewport` and `useViewportListener`. */
 const AFTER_RENDER = expect.any(Function);
 
 type FakeOverlayProps = {enabled?: boolean; pickingRadius?: number};
