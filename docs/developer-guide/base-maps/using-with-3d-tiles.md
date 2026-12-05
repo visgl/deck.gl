@@ -99,6 +99,10 @@ Without `TerrainController`, the camera will orbit around the sea-level plane, w
 
 ![Top-down synthetic scene. The cyan surface at −300 m is clipped with the default 0 m floor and visible with a −500 m floor.](/images/using-with-3d-tiles/minimum-elevation-comparison.png)
 
+If the data is far below sea level, also set the third component of `viewState.position` to the elevation you want to inspect. For example, use `position: [0, 0, -2000]` for bathymetry around -2000 m. This shifts the camera target vertically without changing `longitude`, `latitude` or `zoom`, making zoom behavior relative to the data rather than sea level. It does not replace `minimumElevation`: `position` changes the view, while `minimumElevation` controls the clipping floor.
+
+`position` is a viewport setting, not a tileset or level-of-detail control. Tile loading and selection can still change indirectly because the camera view changes.
+
 With an interleaved Mapbox or MapLibre overlay, the base map controls clipping, so configure its camera instead.
 
 ## Integrating Layers with the Terrain
