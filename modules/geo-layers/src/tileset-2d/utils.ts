@@ -143,6 +143,93 @@ export function canCullTileBoundingBox(viewport: Viewport, bbox: TileBoundingBox
   return 'west' in bbox || !viewport.isGeospatial;
 }
 
+/** Shifts a longitude to the world copy within 180 degrees of the reference. */
+function unwrapLongitude(longitude: number, reference: number): number {
+  const delta = longitude - reference;
+  if (Math.abs(delta) <= 180) {
+    return longitude;
+  }
+  const wrappedDelta = delta % 360;
+  return Math.abs(wrappedDelta) > 180
+    ? reference + wrappedDelta - 360 * Math.sign(wrappedDelta)
+    : reference + wrappedDelta;
+}
+
+/** Unwraps a geographic ring and returns its bounds if it fits within one world. */
+export function unwrapTileOutline(
+  outline?: number[][] | null
+): {coordinates: number[][]; bounds: GeoBoundingBox} | null {
+  if (!outline || outline.length < 3) {
+    return null;
+  }
+  let west = Infinity;
+  let east = -Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  // Start in the base world so the bounds can be compared with adjacent copies.
+  let previousLongitude = 0;
+  const coordinates: number[][] = [];
+  for (const [longitude, latitude] of outline) {
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      return null;
+    }
+    const unwrappedLongitude = unwrapLongitude(longitude, previousLongitude);
+    coordinates.push([unwrappedLongitude, latitude]);
+    previousLongitude = unwrappedLongitude;
+    west = Math.min(west, unwrappedLongitude);
+    east = Math.max(east, unwrappedLongitude);
+    south = Math.min(south, latitude);
+    north = Math.max(north, latitude);
+  }
+  const firstLongitude = coordinates[0][0];
+  const closingLongitude = unwrapLongitude(firstLongitude, previousLongitude);
+  // A ring that winds around a pole closes in a different world copy.
+  if (Math.abs(closingLongitude - firstLongitude) > 180 || east - west >= 360) {
+    return null;
+  }
+  return {coordinates, bounds: {west, east, south, north}};
+}
+
+/**
+ * Validates a conservative geographic culling box and unwraps it across the antimeridian.
+ * Returns null for an invalid box. A box 360 degrees or more wide matches all longitudes.
+ */
+export function normalizeTileCullBoundingBox(bbox?: GeoBoundingBox | null): GeoBoundingBox | null {
+  if (!bbox) {
+    return null;
+  }
+  const {west, south, north} = bbox;
+  let {east} = bbox;
+  if (![west, east, south, north].every(Number.isFinite) || south > north) {
+    return null;
+  }
+  if (east < west) {
+    east += 360;
+  }
+  if (east - west >= 360) {
+    return {west: -Infinity, east: Infinity, south, north};
+  }
+  // Move the box to the base world. The overlap test then checks each world copy.
+  const offset = 360 * Math.round((west + east) / 720);
+  return {west: west - offset, east: east - offset, south, north};
+}
+
+/** Tests a geographic box and all of its world copies against culling bounds. */
+export function geoBoundingBoxOverlapsBounds(
+  {west, east, south, north}: GeoBoundingBox,
+  [minX, minY, maxX, maxY]: Bounds
+): boolean {
+  if (south >= maxY || north <= minY) {
+    return false;
+  }
+  if (!Number.isFinite(west) || !Number.isFinite(east)) {
+    return true;
+  }
+  // The copy shifted by 360 * k overlaps when (minX - east) / 360 < k < (maxX - west) / 360.
+  const firstCopy = Math.floor((minX - east) / 360) + 1;
+  return west + firstCopy * 360 < maxX;
+}
+
 /** Get culling bounds in world space */
 export function getCullBounds({
   viewport,
