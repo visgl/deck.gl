@@ -148,7 +148,7 @@ describe('viewport hooks on a map root', () => {
     app.unmount();
   });
 
-  it('useViewportListener gets changed viewports, and runs the app onAfterRender too', () => {
+  it('useViewportListener gets changed viewports, and runs the app onAfterRender too', async () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
     /** The app's own callback. */
     const onAfterRender = vi.fn();
@@ -172,7 +172,8 @@ describe('viewport hooks on a map root', () => {
     expect(calls, 'once per changed viewport').toEqual(['a:1']);
     expect(onAfterRender).toHaveBeenCalledTimes(2);
 
-    // A new listener function, as on every render, uses the latest one without resubscribing
+    // A later render, such as when a map loads, calls the new listener with the current viewport
+    await new Promise(resolve => setTimeout(resolve, 0));
     app.rerender(
       <MapDeckGL onAfterRender={onAfterRender}>
         <Follower tag="b" />
@@ -209,6 +210,27 @@ describe('viewport hooks on a map root', () => {
     expect(calls).toEqual(['1']);
     overlay.draw(overlay.viewports);
     expect(calls, 'not again on the next frame').toEqual(['1']);
+    app.unmount();
+  });
+
+  it('useViewportListener with useViewport in one component gets each viewport once', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const calls: number[] = [];
+    /** Re-renders on each viewport through `useViewport`, and follows it too. */
+    function Both() {
+      useViewport('main');
+      useViewportListener(vp => calls.push(vp.longitude), 'main');
+      return null;
+    }
+    const app = render(
+      <MapDeckGL>
+        <Both />
+      </MapDeckGL>
+    );
+    const overlay = overlays[0];
+    overlay.draw([viewport('main', 1)]);
+    overlay.draw([viewport('main', 2)]);
+    expect(calls, 'not again after the re-render the frame caused').toEqual([1, 2]);
     app.unmount();
   });
 

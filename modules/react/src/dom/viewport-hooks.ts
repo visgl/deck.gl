@@ -79,6 +79,12 @@ export function useViewportListener(listener: (viewport: Viewport) => void, view
   });
   /** The viewport last passed to the listener, by either call below. */
   const last = useRef<Viewport | null>(null);
+  /**
+   * The viewport a frame just passed to the listener, until the end of the current task. A
+   * component that also uses `useViewport` re-renders for that frame in the same task, and the
+   * call after that render would repeat it.
+   */
+  const fromFrame = useRef<Viewport | null>(null);
 
   useIsomorphicLayoutEffect(
     () =>
@@ -86,6 +92,12 @@ export function useViewportListener(listener: (viewport: Viewport) => void, view
         const viewport = findViewport(connection, viewId);
         if (viewport && viewport !== last.current) {
           last.current = viewport;
+          fromFrame.current = viewport;
+          setTimeout(() => {
+            if (fromFrame.current === viewport) {
+              fromFrame.current = null;
+            }
+          }, 0);
           latest.current(viewport);
         }
       }),
@@ -94,7 +106,7 @@ export function useViewportListener(listener: (viewport: Viewport) => void, view
 
   useIsomorphicLayoutEffect(() => {
     const viewport = findViewport(connection, viewId);
-    if (viewport) {
+    if (viewport && viewport !== fromFrame.current) {
       last.current = viewport;
       latest.current(viewport);
     }
