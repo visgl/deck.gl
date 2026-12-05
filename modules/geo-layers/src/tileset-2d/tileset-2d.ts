@@ -21,7 +21,7 @@ import {
   tileToBoundingBox,
   getCullBounds,
   geoBoundingBoxOverlapsBounds,
-  normalizeTileCullBoundingBox,
+  getTileCullBoundingBox,
   unwrapTileOutline,
   transformBox
 } from './utils';
@@ -500,8 +500,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       return true;
     }
     // Sampled outlines can be smaller than the tile, so only a conservative bound can cull.
-    const cullBounds =
-      this._viewport.isGeospatial && normalizeTileCullBoundingBox(tile.cullBoundingBox);
+    const cullBounds = getTileCullBoundingBox(this._viewport, tile.cullBoundingBox);
     let bbox = tile.bbox;
     if (cullBounds || canCullTileBoundingBox(this._viewport, bbox)) {
       const boundsArr = this._getCullBounds({

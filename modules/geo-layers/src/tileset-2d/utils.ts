@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Viewport} from '@deck.gl/core';
+import {GlobeViewport, Viewport} from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {getOSMTileIndices} from './tile-2d-traversal';
 import {Bounds, GeoBoundingBox, TileBoundingBox, TileIndex, ZRange} from './types';
@@ -212,6 +212,21 @@ export function normalizeTileCullBoundingBox(bbox?: GeoBoundingBox | null): GeoB
   // Move the box to the base world. The overlap test then checks each world copy.
   const offset = 360 * Math.round((west + east) / 720);
   return {west: west - offset, east: east - offset, south, north};
+}
+
+/**
+ * Returns the conservative geographic culling box of a tile, or null if the viewport cannot use it.
+ * In a GlobeViewport, the corners of a pick rectangle do not bound its geographic footprint, for
+ * example near a pole. Until that footprint has a conservative bound, the box does not cull.
+ */
+export function getTileCullBoundingBox(
+  viewport: Viewport,
+  bbox?: GeoBoundingBox | null
+): GeoBoundingBox | null {
+  if (!viewport.isGeospatial || viewport instanceof GlobeViewport) {
+    return null;
+  }
+  return normalizeTileCullBoundingBox(bbox);
 }
 
 /** Tests a geographic box and all of its world copies against culling bounds. */

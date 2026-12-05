@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {afterEach, expect, test, vi} from 'vitest';
-import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {Tileset2D, type Tileset2DAdapter} from '@deck.gl/geo-layers';
 import {Matrix4} from '@math.gl/core/matrix';
 import {Tile2DView} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
@@ -507,4 +507,46 @@ test('Tileset2D and Tile2DView cull the EPSG:3031 tiles with conservative bounds
   // Request priority still uses the sampled outline, which is north of the view.
   expect(tileset['_getTileDistancePriority'](tile)).toBeGreaterThan(0);
   expect(tileset['_getTileDistancePriority'](tile)).toBeLessThan(99999999);
+});
+
+test.each([
+  {name: 'near the antimeridian', west: 170, east: 179, point: [174, 89.94]},
+  {name: 'at an interior longitude', west: 0, east: 10, point: [5, 89.94]}
+])('Tileset2D and Tile2DView keep a GlobeView pole tile $name', ({west, east, point}) => {
+  const globeViewport = new GlobeViewport({
+    longitude: 0,
+    latitude: 90,
+    zoom: 3,
+    width: 800,
+    height: 600
+  });
+  const cullRect = {x: 390, y: 290, width: 20, height: 20};
+  // The point is inside the pick rectangle and inside the tile box.
+  const [px, py] = globeViewport.project(point);
+  expect(px > cullRect.x && px < cullRect.x + cullRect.width).toBe(true);
+  expect(py > cullRect.y && py < cullRect.y + cullRect.height).toBe(true);
+  // The rectangle corners do not reach the latitude of the point.
+  const cornerLatitude = globeViewport.unproject([cullRect.x, cullRect.y], {targetZ: 0})[1];
+  expect(cornerLatitude).toBeCloseTo(89.892772, 5);
+
+  const tileset = new Tileset2D({
+    adapter: {
+      getTileIndices: () => [{x: 0, y: 0, z: 0}],
+      getTileBoundingBox: () => ({left: 0, top: 0, right: 1, bottom: 1}),
+      getTileCullBoundingBox: () => ({west, east, south: 89.93, north: 89.95})
+    },
+    getTileData: () => [],
+    refinementStrategy: 'never'
+  });
+  const view = new Tile2DView(tileset);
+  cleanups.push(
+    () => view.finalize(),
+    () => tileset.finalize()
+  );
+  tileset.update(globeViewport);
+  view.update(globeViewport);
+
+  const [tile] = tileset.selectedTiles!;
+  expect(tileset.isTileVisible(tile, cullRect)).toBe(true);
+  expect(view.isTileVisible(tile, cullRect)).toBe(true);
 });

@@ -78,6 +78,8 @@ export type Tileset2DAdapter<ViewStateT> = {
    * geographic, and otherwise keeps the tile.
    * `west > east` or `east > 180` marks a box that crosses the antimeridian. A box that is 360
    * degrees or more wide, for example a tile that contains a pole, matches all longitudes.
+   * `GlobeView` does not cull with this box yet, because its pick footprint has no conservative
+   * geographic bound.
    */
   getTileCullBoundingBox?: (
     context: Tileset2DTileContext<ViewStateT>,
