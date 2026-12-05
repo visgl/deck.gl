@@ -3,9 +3,15 @@
 // Copyright (c) vis.gl contributors
 
 import {afterEach, expect, test, vi} from 'vitest';
-import {GlobeViewport, WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {
+  _CustomProjectionViewport as CustomProjectionViewport,
+  GlobeViewport,
+  WebMercatorViewport,
+  type Viewport
+} from '@deck.gl/core';
 import {Tileset2D, type Tileset2DAdapter} from '@deck.gl/geo-layers';
 import {Matrix4} from '@math.gl/core/matrix';
+import {projectionEngine} from '@math.gl/geospatial/projection';
 import {Tile2DView} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 import type {TileIndex} from '../../../../modules/geo-layers/src/tileset-2d/types';
 
@@ -547,6 +553,64 @@ test.each([
   view.update(globeViewport);
 
   const [tile] = tileset.selectedTiles!;
+  expect(tileset.isTileVisible(tile, cullRect)).toBe(true);
+  expect(view.isTileVisible(tile, cullRect)).toBe(true);
+});
+
+test('Tileset2D and Tile2DView keep a pole tile in a custom projection', async () => {
+  // EPSG:3031, Antarctic polar stereographic.
+  const crs = await projectionEngine.getCRS(
+    '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m'
+  );
+  const customViewport = new CustomProjectionViewport({
+    crs,
+    center: [0, -90, 0],
+    width: 800,
+    height: 600,
+    zoom: 6.29,
+    pitch: 0,
+    bearing: 0
+  });
+  const cullRect = {x: 390, y: 290, width: 20, height: 20};
+  // Native EPSG:3031 tile as [left, bottom, right, top], and a native point inside it.
+  const [left, bottom, right, top] = [-100, 900, 100, 1100];
+  const point = epsg3031ToLngLat([0, 1000]);
+  // The point is inside the pick rectangle.
+  const [px, py] = customViewport.project(point);
+  expect(px > cullRect.x && px < cullRect.x + cullRect.width).toBe(true);
+  expect(py > cullRect.y && py < cullRect.y + cullRect.height).toBe(true);
+  // The rectangle corners do not reach the latitude of the tile.
+  const cornerLatitude = customViewport.unproject([cullRect.x, cullRect.y], {targetZ: 0})[1];
+  expect(cornerLatitude).toBeCloseTo(-89.869803, 5);
+  // Exact geographic bounds: corners give the longitudes, x = 0 the north edge nearest the pole.
+  const cullBoundingBox = {
+    west: epsg3031ToLngLat([left, bottom])[0],
+    east: epsg3031ToLngLat([right, bottom])[0],
+    south: epsg3031ToLngLat([0, bottom])[1],
+    north: epsg3031ToLngLat([right, top])[1]
+  };
+  expect(cullBoundingBox.south).toBeCloseTo(-89.991717, 5);
+  expect(cullBoundingBox.north).toBeCloseTo(-89.989834, 5);
+
+  const tileset = new Tileset2D({
+    adapter: {
+      getTileIndices: () => [{x: 0, y: 0, z: 0}],
+      getTileBoundingBox: () => ({left, top, right, bottom}),
+      getTileCullBoundingBox: () => cullBoundingBox
+    },
+    getTileData: () => [],
+    refinementStrategy: 'never'
+  });
+  const view = new Tile2DView(tileset);
+  cleanups.push(
+    () => view.finalize(),
+    () => tileset.finalize()
+  );
+  tileset.update(customViewport);
+  view.update(customViewport);
+
+  const [tile] = tileset.selectedTiles!;
+  expect(tile.cullBoundingBox).toEqual(cullBoundingBox);
   expect(tileset.isTileVisible(tile, cullRect)).toBe(true);
   expect(view.isTileVisible(tile, cullRect)).toBe(true);
 });

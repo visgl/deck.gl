@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {GlobeViewport, Viewport} from '@deck.gl/core';
+import {Viewport, WebMercatorViewport} from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {getOSMTileIndices} from './tile-2d-traversal';
 import {Bounds, GeoBoundingBox, TileBoundingBox, TileIndex, ZRange} from './types';
@@ -216,14 +216,16 @@ export function normalizeTileCullBoundingBox(bbox?: GeoBoundingBox | null): GeoB
 
 /**
  * Returns the conservative geographic culling box of a tile, or null if the viewport cannot use it.
- * In a GlobeViewport, the corners of a pick rectangle do not bound its geographic footprint, for
- * example near a pole. Until that footprint has a conservative bound, the box does not cull.
+ * Only in a geospatial WebMercatorViewport do the corners of a pick rectangle bound its geographic
+ * footprint. In other views, for example GlobeView or a custom projection near a pole, all corners
+ * can unproject away from points inside the rectangle. Until that footprint has a conservative
+ * bound, the box does not cull in those views.
  */
 export function getTileCullBoundingBox(
   viewport: Viewport,
   bbox?: GeoBoundingBox | null
 ): GeoBoundingBox | null {
-  if (!viewport.isGeospatial || viewport instanceof GlobeViewport) {
+  if (!viewport.isGeospatial || !(viewport instanceof WebMercatorViewport)) {
     return null;
   }
   return normalizeTileCullBoundingBox(bbox);
