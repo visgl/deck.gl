@@ -10,9 +10,12 @@ import type {DeckGLRenderer} from '../shared/store';
 /** Called after each frame deck.gl draws, and when the root's instance is created. */
 type FrameListener = () => void;
 
-/** A `Deck`, or an overlay that forwards its viewports. */
+/** A `Deck`, or an overlay that forwards its viewports and canvas. */
 type ViewportSource = {
   getViewports?: () => Viewport[];
+  getCanvas?: () => HTMLCanvasElement | null;
+  /** On `Deck` only: the canvas of a view in multi-canvas mode. */
+  getCanvasContext?: (viewId?: string) => {canvas?: unknown} | null;
   isInitialized?: boolean;
 };
 
@@ -25,6 +28,11 @@ export type DeckConnection = {
   getDeck: () => DeckGLRenderer | null;
   /** The viewports of the last frame, or an empty array before the first one. */
   getViewports: () => Viewport[];
+  /**
+   * The canvas a view draws into, or `null` before it exists. A view has its own canvas only in
+   * `Deck`'s multi-canvas mode; otherwise it is the root's canvas, or the map's when interleaved.
+   */
+  getCanvas: (viewId?: string) => HTMLCanvasElement | null;
   /**
    * Calls `listener` after each frame deck.gl draws, before the browser shows it.
    * @returns A function that stops the calls.
@@ -72,6 +80,14 @@ export function createDeckConnection(): DeckConnection {
         return [];
       }
       return instance.getViewports();
+    },
+    getCanvas: viewId => {
+      const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;
+      const viewCanvas = viewId ? instance?.getCanvasContext?.(viewId)?.canvas : null;
+      if (typeof HTMLCanvasElement !== 'undefined' && viewCanvas instanceof HTMLCanvasElement) {
+        return viewCanvas;
+      }
+      return instance?.getCanvas?.() ?? null;
     },
     subscribe: listener => {
       listeners.add(listener);

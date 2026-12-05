@@ -1,0 +1,86 @@
+# Html
+
+![From v10.0](https://img.shields.io/badge/from-v10.0-green.svg?style=flat-square)
+
+Experimental. Renders HTML inside [`DeckGL`](deckgl.md): over the canvas, in one view's area, pinned to a position, or behind the canvas.
+
+```tsx
+import {Html} from '@deck.gl/react';
+```
+
+`DeckGL` children are deck.gl elements, so HTML can't be a direct child. `<Html>` renders its children with `react-dom` into an element beside the canvas, with the context of the tree around it. deck.gl places the element after each frame it draws, so pinned content moves with the camera in the same frame, without a React render. It works on the standalone root and on the [map roots](deckgl.md#map-root-properties).
+
+## Usage
+
+```tsx
+import {DeckGL, Html, useViewport} from '@deck.gl/react';
+import {MapView} from '@deck.gl/react/core';
+
+function ZoomLabel() {
+  // Reads the enclosing <Html>'s view
+  const viewport = useViewport();
+  return <span>Zoom {viewport?.zoom.toFixed(1)}</span>;
+}
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <MapView id="main" />
+  <MapView id="minimap" x="75%" y="75%" width="25%" height="25%" />
+
+  {/* Pinned to a position, and centered on it */}
+  <Html position={[-122.45, 37.78]} center>
+    <div className="marker">San Francisco</div>
+  </Html>
+
+  {/* In the minimap's area */}
+  <Html viewId="minimap">
+    <ZoomLabel />
+  </Html>
+</DeckGL>;
+```
+
+## Properties
+
+#### `children` (ReactNode, optional) {#children}
+
+The content. It renders in its own React root, with the context of the tree around `<Html>`. An error it throws reaches the error boundaries around `DeckGL`.
+
+#### `viewId` (string, optional) {#viewid}
+
+Places the element in this view's area. Default: over the whole canvas.
+
+The [viewport hooks](hooks.md) inside `<Html>` read this view when they are called without a `viewId`.
+
+#### `position` (number[], optional) {#position}
+
+Pins the element's top-left corner to a position in the view's coordinates, such as `[longitude, latitude]` or `[longitude, latitude, altitude]`. It moves with the camera.
+
+#### `center` (boolean, optional) {#center}
+
+With `position`, centers the element on the position instead.
+
+#### `behind` (boolean, optional) {#behind}
+
+Puts the element before the canvas, so deck.gl draws over it. Use it for a base map that follows a deck.gl view. The element has no z-index, so a map's controls, which have one, stay above the canvas.
+
+#### `pointerEvents` (string, optional) {#pointerevents}
+
+CSS `pointer-events` of the element. Default: `'none'`, so the canvas keeps getting input. Set it to `'auto'` for interactive content.
+
+#### `className` (string, optional) {#classname}
+
+Class name of the element.
+
+#### `style` (object, optional) {#style}
+
+More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, `width`, `height` and `transform`.
+
+## Remarks
+
+- The element is hidden until deck.gl has drawn the view it is placed in.
+- Elements without `behind` stay in tree order, and below deck.gl's widgets.
+- On the server, `<Html>` renders nothing.
+- To place content from a viewport in a React render instead, read it with [`useViewport`](hooks.md#useviewport). To update the DOM on every camera change without a render, use [`useViewportListener`](hooks.md#useviewportlistener).
+
+## Source
+
+[modules/react/src/dom/html.tsx](https://github.com/visgl/deck.gl/blob/master/modules/react/src/dom/html.tsx)
