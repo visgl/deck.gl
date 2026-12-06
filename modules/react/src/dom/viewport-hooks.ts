@@ -3,8 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {createContext, useCallback, useContext, useMemo, useRef, useSyncExternalStore} from 'react';
-import type {Deck, Viewport} from '@deck.gl/core';
-import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
+import type {Deck, MapViewState, Viewport} from '@deck.gl/core';
 import type {DeckGLRenderer} from '../shared/store';
 import {DeckConnectionContext, type DeckConnection} from './deck-connection';
 
@@ -57,12 +56,13 @@ export function useDeck<InstanceT extends DeckGLRenderer = Deck>(): InstanceT | 
 /**
  * Returns a view's viewport, and re-renders when it changes. deck.gl keeps a viewport until the
  * view's camera or size changes, so this re-renders on camera moves and resizes, not every frame.
- * Experimental.
  * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
+ * @param hookName The public hook that calls it, for the error outside `DeckGL`.
  * @returns The viewport, or `null` before deck.gl first draws the view.
+ * @internal
  */
-export function useViewport(viewId?: string): Viewport | null {
-  const connection = useDeckConnection('useViewport');
+export function useViewport(viewId: string | undefined, hookName: string): Viewport | null {
+  const connection = useDeckConnection(hookName);
   const htmlViewId = useContext(HtmlViewContext);
   viewId ??= htmlViewId;
   /** Reads the view's viewport, for `useSyncExternalStore` to compare between renders. */
@@ -71,102 +71,62 @@ export function useViewport(viewId?: string): Viewport | null {
 }
 
 /**
- * The camera of a geospatial view, in the props that base map components take, such as
- * react-map-gl's `Map`.
+ * Returns a view's view state, as deck.gl resolved it for the last frame, and re-renders the
+ * component when the view's camera changes. It includes the overrides in the view's own
+ * `viewState` prop. Experimental.
+ * @typeParam ViewStateT The view's view state type, such as `OrbitViewState`. Default:
+ * `MapViewState`.
+ * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
+ * @returns The view state, or `null` before deck.gl first draws the view.
  */
-export type BaseMapViewState = {
-  /** Longitude of the view's center. */
-  longitude: number;
-  /** Latitude of the view's center. */
-  latitude: number;
-  /** Zoom level. */
-  zoom: number;
-  /** Pitch in degrees. */
-  pitch: number;
-  /** Bearing in degrees. */
-  bearing: number;
-  /** The view's padding in pixels. */
-  padding: {top: number; bottom: number; left: number; right: number};
+export function useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null {
+  const connection = useDeckConnection('useViewState');
+  const htmlViewId = useContext(HtmlViewContext);
+  viewId ??= htmlViewId;
+  /** The view state read for the last viewport, so a new object is only made on camera changes. */
+  const cache = useRef<{viewport: Viewport; viewState: unknown} | null>(null);
+  /** Reads the view state once for each new viewport, for `useSyncExternalStore` to compare. */
+  const getViewState = useCallback(() => {
+    const viewport = findViewport(connection, viewId);
+    if (!viewport) {
+      return null;
+    }
+    if (cache.current?.viewport !== viewport) {
+      cache.current = {viewport, viewState: connection.getViewState(viewport.id)};
+    }
+    return cache.current.viewState;
+  }, [connection, viewId]);
+  return useSyncExternalStore(connection.subscribe, getViewState, () => null) as ViewStateT | null;
+}
+
+/** Converts between positions in a view's coordinates and pixels in its area. */
+export type Projection = {
+  /**
+   * Returns the pixel of a position, from the top-left corner of the view's area.
+   * @param position A position in the view's coordinates, such as `[longitude, latitude]`.
+   */
+  project: (position: number[]) => number[];
+  /**
+   * Returns the position under a pixel, at the ground plane unless the pixel has a depth.
+   * @param pixel `[x, y]` or `[x, y, depth]`, from the top-left corner of the view's area.
+   */
+  unproject: (pixel: number[]) => number[];
 };
 
 /**
- * Reads a geospatial viewport's camera as base map props.
- * @param viewport A viewport.
- * @returns The camera, or `null` if the viewport isn't geospatial.
- */
-function toBaseMapViewState(viewport: Viewport): BaseMapViewState | null {
-  if (!viewport.isGeospatial) {
-    return null;
-  }
-  const {
-    longitude,
-    latitude,
-    zoom,
-    pitch = 0,
-    bearing = 0
-  } = viewport as Viewport &
-    Partial<Pick<BaseMapViewState, 'longitude' | 'latitude' | 'pitch' | 'bearing'>>;
-  if (longitude === undefined || latitude === undefined) {
-    return null;
-  }
-  const {top = 0, bottom = 0, left = 0, right = 0} = viewport.padding ?? {};
-  return {longitude, latitude, zoom, pitch, bearing, padding: {top, bottom, left, right}};
-}
-
-/**
- * Returns a geospatial view's camera as base map props, and re-renders the component when it
- * changes. Spread it on a controlled base map, such as react-map-gl's `Map`, in `<Html behind>`.
- * Experimental.
+ * Returns the projection of a view's camera, and re-renders the component when the camera or the
+ * view's size changes. Experimental.
  * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
- * @returns The camera, or `null` before deck.gl first draws the view, or if it isn't geospatial.
+ * @returns The projection, or `null` before deck.gl first draws the view.
  */
-export function useViewState(viewId?: string): BaseMapViewState | null {
-  const viewport = useViewport(viewId);
-  return useMemo(() => viewport && toBaseMapViewState(viewport), [viewport]);
-}
-
-/**
- * Calls `listener` with a view's viewport after each frame deck.gl draws in which it changed,
- * without re-rendering. Use it to move something every frame, such as a base map with `jumpTo`.
- * It is also called after each render of the component, so something that arrives later, such as
- * a map from its `onLoad`, gets the current viewport. It can run more than once with the same
- * viewport, so keep it to updates that are safe to repeat, and don't set React state in it.
- * Experimental.
- * @param listener Receives the viewport.
- * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
- */
-export function useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): void {
-  const connection = useDeckConnection('useViewportListener');
-  const htmlViewId = useContext(HtmlViewContext);
-  viewId ??= htmlViewId;
-  /** The latest `listener`, so a new function each render doesn't resubscribe. */
-  const latest = useRef(listener);
-  useIsomorphicLayoutEffect(() => {
-    latest.current = listener;
-  });
-  /** The viewport last passed to the listener, by either call below. */
-  const last = useRef<Viewport | null>(null);
-
-  useIsomorphicLayoutEffect(
+export function useProjection(viewId?: string): Projection | null {
+  const viewport = useViewport(viewId, 'useProjection');
+  return useMemo(
     () =>
-      connection.subscribe(() => {
-        const viewport = findViewport(connection, viewId);
-        if (viewport && viewport !== last.current) {
-          last.current = viewport;
-          latest.current(viewport);
-        }
-      }),
-    [connection, viewId]
+      viewport && {
+        project: position => viewport.project(position),
+        unproject: pixel => viewport.unproject(pixel)
+      },
+    [viewport]
   );
-
-  // After every render, so the listener always runs with the component's current values. A
-  // component that also uses `useViewport` re-renders when the viewport changes, so it gets the
-  // same viewport again, this time with values computed from it.
-  useIsomorphicLayoutEffect(() => {
-    const viewport = findViewport(connection, viewId);
-    if (viewport) {
-      last.current = viewport;
-      latest.current(viewport);
-    }
-  });
 }

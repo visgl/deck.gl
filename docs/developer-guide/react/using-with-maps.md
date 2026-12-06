@@ -151,9 +151,8 @@ a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
 the view's area under the deck.gl canvas. A [render function](../../api-reference/react/html.md#children)
-child receives the view's camera as base map props, such as react-map-gl's `Map` takes. To move
-the map without a React render, call its `jumpTo` from
-[`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener). The
+child receives the view's camera as base map props, such as react-map-gl's `Map` takes. The map
+renders in the same frame as deck.gl, so it stays in step with the layers. The
 [MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
 [Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 

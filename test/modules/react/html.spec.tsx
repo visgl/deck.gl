@@ -16,8 +16,13 @@ import React, {
   type ReactNode
 } from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {MapView, OrthographicView, type Viewport} from '@deck.gl/core';
-import {DeckGL, Html, useViewport} from '@deck.gl/react';
+import {
+  MapView,
+  OrthographicView,
+  type MapViewState,
+  type OrthographicViewState
+} from '@deck.gl/core';
+import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {placeElement} from '../../../modules/react/src/dom/html';
 import {watchDeckStartup} from './deck-startup-diagnostics';
 
@@ -110,9 +115,9 @@ test('Html#places by viewId, position and behind', async () => {
     new MapView({id: 'main'}),
     new MapView({id: 'mini', x: 100, y: 20, width: 80, height: 60})
   ];
-  let seen: Viewport | null = null;
+  let seen: MapViewState | null = null;
   function Probe() {
-    seen = useViewport();
+    seen = useViewState();
     return null;
   }
   // TEMPORARY: this test once timed out in CI before deck.gl's first frame, so report startup
@@ -153,7 +158,7 @@ test('Html#places by viewId, position and behind', async () => {
       '80px',
       '60px'
     ]);
-    expect(seen!.id, 'useViewport inside Html reads its view').toBe('mini');
+    expect(seen!.zoom, 'useViewState inside Html reads its view').toBe(8);
 
     // The view's center projects to the middle of the 200 x 200 main view. A first frame can
     // still be at the canvas's default size, and placement follows on the next render.
@@ -460,8 +465,7 @@ test('Html#calls a render function with the camera of its view', async () => {
   await vi.waitUntil(() => text('main-camera') === '-122.45,37.78,13,30', {timeout: 5000});
 });
 
-test('Html#skips a render function in a view that is not geospatial', async () => {
-  let calls = 0;
+test('Html#calls a render function with the view state of a view that is not geospatial', async () => {
   const app = renderInto(
     <DeckGL
       views={new OrthographicView({id: 'flat'})}
@@ -470,22 +474,16 @@ test('Html#skips a render function in a view that is not geospatial', async () =
       height={200}
     >
       <Html>
-        <i id="flat-static" />
-      </Html>
-      <Html>
-        {() => {
-          calls++;
-          return <i id="flat-camera" />;
-        }}
+        {(viewState: OrthographicViewState) => (
+          <i id="flat-camera">
+            {String(viewState.target)},{viewState.zoom}
+          </i>
+        )}
       </Html>
     </DeckGL>
   );
-  await vi.waitUntil(() => document.querySelector('#flat-static'), {timeout: 5000});
-  await vi.waitUntil(() => !document.querySelector('#flat-static')!.parentElement!.hidden, {
-    timeout: 5000
-  });
-  expect(calls).toBe(0);
-  expect(document.querySelector('#flat-camera')).toBeNull();
+  await vi.waitUntil(() => document.querySelector('#flat-camera'), {timeout: 5000});
+  expect(document.querySelector('#flat-camera')!.textContent).toBe('0,0,0,0');
   await cleanup(app);
 });
 
