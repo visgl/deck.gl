@@ -146,11 +146,53 @@ time. See [Using with custom overlays](base-maps/using-with-custom-overlays.md).
 
 ## Reverse-controlled maps
 
-deck.gl's guides describe a third mode, reverse controlled, in which the `@deck.gl/react/legacy` `DeckGL`
-component is the root, a React Map GL `<Map>` is its child, and deck.gl owns the camera. Provider
-roots do not support this mode. `DeckGL` renders its children with the deck.gl reconciler, which accepts only deck.gl elements, so it cannot render a `<Map>` child. An application
-that needs reverse-controlled rendering should keep using
-[`@deck.gl/react/legacy`](../../api-reference/react/legacy/deckgl.md) for that map.
+In a reverse-controlled map, deck.gl owns the camera and the base map follows it. Use this when
+deck.gl drives the views, such as a minimap or several views that each need a base map.
+
+`DeckGL` can't render a React Map GL `<Map>` as a child, because its children are deck.gl
+elements. Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which puts
+it in the view's area, under the deck.gl canvas. Inside it, move the map after each frame that
+changes the view with
+[`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener):
+
+```tsx
+import {useState} from 'react';
+import {Map} from 'react-map-gl/maplibre';
+import type {Map as MapLibreMap} from 'maplibre-gl';
+import {WebMercatorViewport} from '@deck.gl/core';
+import {DeckGL, Html, useViewportListener} from '@deck.gl/react';
+
+function BaseMap() {
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  // Called with the view of the enclosing <Html>, without re-rendering React
+  useViewportListener(viewport => {
+    if (map && viewport instanceof WebMercatorViewport) {
+      const {longitude, latitude, zoom, pitch, bearing} = viewport;
+      map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+    }
+  });
+  return (
+    <Map
+      mapStyle={MAP_STYLE}
+      interactive={false}
+      onLoad={event => setMap(event.target)}
+      style={{width: '100%', height: '100%'}}
+    />
+  );
+}
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <Html behind>
+    <BaseMap />
+  </Html>
+  <ScatterplotLayer id="points" data={POINTS} getPosition={d => d.position} />
+</DeckGL>;
+```
+
+The map is not interactive: deck.gl's controller handles input. The map's controls, such as its
+attribution, stay above the canvas. When a view changes size, call `map.resize()`. See the
+[html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap)
+for a main view and a minimap, each over its own map.
 
 ## Base map renderer and data provider
 
