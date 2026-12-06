@@ -37,8 +37,8 @@ export type DeckConnection = {
   /** The viewports of the last frame, or an empty array before the first one. */
   getViewports: () => Viewport[];
   /**
-   * A view's view state, as deck.gl resolves it for drawing, or `null` before the root's `Deck`
-   * exists or if it has no such view.
+   * A view's view state in the last frame, or `null` before the first one or if the frame has no
+   * such view.
    */
   getViewState: (viewId: string) => unknown;
   /**
@@ -59,14 +59,39 @@ export type DeckConnection = {
   /** Sets the root to read from, or `null` when the root goes away. */
   setRoot: (root: ReconcilerRoot | null) => void;
   /**
-   * Wraps the app's `onAfterRender`, which `Deck` calls after each frame, so the listeners are
-   * called too. The app's callback still runs.
+   * Wraps the app's `onAfterRender`, which `Deck` calls after each frame, so the frame's viewports
+   * and view states are copied and the listeners are called. The app's callback still runs.
    * @param onAfterRender The app's callback, if any.
    */
   wrapAfterRender: (
     onAfterRender: DeckProps['onAfterRender'] | undefined
   ) => DeckProps['onAfterRender'];
 };
+
+/** The viewports and view states of one frame. */
+type Frame = {
+  /** The viewports deck.gl drew. */
+  viewports: Viewport[];
+  /** Each viewport's view state, by view id. */
+  viewStates: Map<string, unknown>;
+};
+
+/**
+ * Adds a viewport's padding to its view state. A view's `padding` prop is applied to the viewport,
+ * not kept in the view state, and a base map needs it to center like deck.gl.
+ * @param viewState The view state, if any.
+ * @param viewport The viewport drawn with it.
+ * @returns The view state, with `padding` when the viewport has one.
+ */
+function withPadding(viewState: unknown, viewport: Viewport): unknown {
+  if (!viewState || !viewport.padding) {
+    return viewState ?? null;
+  }
+  return {...(viewState as object), padding: viewport.padding};
+}
+
+/** The frame before deck.gl has drawn. */
+const EMPTY_FRAME: Frame = {viewports: [], viewStates: new Map()};
 
 /**
  * Creates the connection for one `DeckGL`.
@@ -77,6 +102,39 @@ export function createDeckConnection(): DeckConnection {
   const listeners = new Set<FrameListener>();
   /** The root to read from. */
   let root: ReconcilerRoot | null = null;
+  /**
+   * The viewports and view states of the last frame. `Deck` moves a camera transition to its next
+   * step right after drawing, before React renders, so the hooks read this copy, not `Deck`.
+   */
+  let frame: Frame = EMPTY_FRAME;
+
+  /** Copies the viewports and view states that deck.gl just drew. */
+  const captureFrame = () => {
+    /** The root's `Deck` or overlay. */
+    const instance = root?.store.getState().deckgl as
+      | (ViewportSource & ViewStateSource)
+      | null
+      | undefined;
+    // `Deck` has viewports once its device is ready; the overlays check that themselves
+    if (!instance?.getViewports || instance.isInitialized === false) {
+      frame = EMPTY_FRAME;
+      return;
+    }
+    /** The viewports deck.gl drew. */
+    const viewports = instance.getViewports();
+    /** The view manager of the `Deck`, or of the overlay's `Deck`. */
+    const viewManager = (instance._deck ?? instance).viewManager;
+    frame = {
+      viewports,
+      viewStates: new Map(
+        viewports.map(viewport => [
+          viewport.id,
+          withPadding(viewManager?.getViewState(viewport.id), viewport)
+        ])
+      )
+    };
+  };
+
   /** Calls every listener. */
   const notify = () => {
     for (const listener of [...listeners]) {
@@ -86,21 +144,8 @@ export function createDeckConnection(): DeckConnection {
 
   return {
     getDeck: () => root?.store.getState().deckgl ?? null,
-    getViewports: () => {
-      const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;
-      // `Deck` has viewports once its device is ready; the overlays check that themselves
-      if (!instance?.getViewports || instance.isInitialized === false) {
-        return [];
-      }
-      return instance.getViewports();
-    },
-    getViewState: viewId => {
-      /** The root's `Deck` or overlay. */
-      const instance = root?.store.getState().deckgl as ViewStateSource | null | undefined;
-      /** The view manager of the `Deck`, or of the overlay's `Deck`. */
-      const viewManager = (instance?._deck ?? instance)?.viewManager;
-      return viewManager?.getViewState(viewId) ?? null;
-    },
+    getViewports: () => frame.viewports,
+    getViewState: viewId => frame.viewStates.get(viewId) ?? null,
     getCanvas: viewId => {
       const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;
       const viewCanvas = viewId ? instance?.getCanvasContext?.(viewId)?.canvas : null;
@@ -117,9 +162,13 @@ export function createDeckConnection(): DeckConnection {
     },
     notify,
     setRoot: nextRoot => {
+      if (nextRoot !== root) {
+        frame = EMPTY_FRAME;
+      }
       root = nextRoot;
     },
     wrapAfterRender: onAfterRender => context => {
+      captureFrame();
       onAfterRender?.(context);
       notify();
     }
