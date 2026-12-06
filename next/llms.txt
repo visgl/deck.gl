@@ -381,6 +381,7 @@ For first-time deck.gl developers, it is helpful to read the following pages bef
 - [Components](https://deck.gl/next/docs/api-reference/react/components.md): From v10.0
 - [DeckGL](https://deck.gl/next/docs/api-reference/react/deckgl.md): From v10.0
 - [Hooks](https://deck.gl/next/docs/api-reference/react/hooks.md): From v10.0
+- [Html](https://deck.gl/next/docs/api-reference/react/html.md): From v10.0
 - [DeckGL (React Component)](https://deck.gl/next/docs/api-reference/react/legacy/deckgl.md): DeckGL is the main interface to deck.gl for React applications. DeckGL is a React component that takes a list of deck.gl layer instances and a view state, and renders those layers on a transparent canvas that can be used as an overlay over other components like maps.
 - [@deck.gl/react](https://deck.gl/next/docs/api-reference/react/legacy/overview.md): This module integrates deck.gl with React. First-time deck.gl developers may find it helpful to read Using deck.gl with React before getting started.
 - [useWidget](https://deck.gl/next/docs/api-reference/react/legacy/use-widget.md): The useWidget hook is used to create React wrappers for normal (non-React) deck.gl widgets, or to create custom widgets with UI rendered by React.

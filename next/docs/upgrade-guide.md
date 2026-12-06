@@ -8,6 +8,41 @@
 
 * To keep the previous API, change the imports from `@deck.gl/react` to [`@deck.gl/react/legacy`](https://deck.gl/next/docs/api-reference/react/legacy/overview.md). It also requires React 19.2.
 * To move to the renderer, follow [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md).
+* HTML and function children of `DeckGL` move into [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md), which reads viewports with [`useViewport`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewport):
+
+```
+// Before
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+
+  {({viewport}) => <span className="label">Zoom {viewport.zoom.toFixed(1)}</span>}
+
+</DeckGL>
+
+
+
+// After
+
+function ZoomLabel() {
+
+  const viewport = useViewport();
+
+  return <span className="label">Zoom {viewport?.zoom.toFixed(1)}</span>;
+
+}
+
+
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+
+  <Html>
+
+    <ZoomLabel />
+
+  </Html>
+
+</DeckGL>;
+```
 
 ### PostProcessEffect[​](#postprocesseffect "Direct link to PostProcessEffect")
 
