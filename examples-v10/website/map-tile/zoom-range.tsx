@@ -3,81 +3,27 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {Widget, type WidgetPlacement, type WidgetProps} from '@deck.gl/core';
-import {createWidgetComponent} from '@deck.gl/react';
+import {useViewport} from '@deck.gl/react';
 
 /** The highest zoom the bar shows. */
 const RANGE_MAX = 20;
 
-/** Props of `ZoomRangeWidget`. */
-export type ZoomRangeWidgetProps = WidgetProps & {
-  /** The current zoom. */
-  zoom?: number;
-  /** The lowest zoom the tile layer fetches. */
-  minZoom?: number;
-  /** The highest zoom the tile layer fetches. */
-  maxZoom?: number;
-  /** The lowest zoom the tiles show at. */
-  visibleMinZoom?: number;
-  /** The highest zoom the tiles show at. */
-  visibleMaxZoom?: number;
-};
-
 /**
- * A widget that shows the tile layer's fetch and visible zoom ranges, and the current zoom, in a
- * bar along the bottom of the view. React renders its UI, through `createWidgetComponent`.
+ * A bar with the tile layer's fetch and visible zoom ranges, and the current zoom, which it reads
+ * from the enclosing `DeckGL` with `useViewport`. Render it in `<Html>`.
  */
-class ZoomRangeWidgetClass extends Widget<ZoomRangeWidgetProps> {
-  /** Defaults for the widget's props. */
-  static defaultProps: Required<ZoomRangeWidgetProps> = {
-    ...Widget.defaultProps,
-    id: 'zoom-range',
-    zoom: 0,
-    minZoom: 0,
-    maxZoom: RANGE_MAX,
-    visibleMinZoom: 0,
-    visibleMaxZoom: RANGE_MAX
-  };
-
-  /** The widget's CSS class. */
-  className = 'deck-widget-zoom-range';
-  /** Covers the view, so the bar can span its width. */
-  placement: WidgetPlacement = 'fill';
-
-  /** Empties the root when the class is used without React, which renders the UI otherwise. */
-  onRenderHTML(rootElement: HTMLElement) {
-    rootElement.textContent = '';
-  }
-}
-
-/** The tile zoom ranges as a deck.gl widget, whose UI React renders. */
-const ZoomRangeWidget = createWidgetComponent(ZoomRangeWidgetClass, {
-  render: ({props}) => (
-    <ZoomRangeBar
-      zoom={props.zoom}
-      minZoom={props.minZoom}
-      maxZoom={props.maxZoom}
-      visibleMinZoom={props.visibleMinZoom}
-      visibleMaxZoom={props.visibleMaxZoom}
-    />
-  )
-});
-export default ZoomRangeWidget;
-
-/** The bar with the fetch and visible zoom ranges and the current zoom. */
-function ZoomRangeBar({
-  zoom,
+export function ZoomRange({
   minZoom,
   maxZoom,
   visibleMinZoom,
   visibleMaxZoom
 }: {
-  zoom: number;
   minZoom: number;
   maxZoom: number;
   visibleMinZoom?: number;
   visibleMaxZoom?: number;
 }) {
+  const zoom = useViewport()?.zoom ?? 0;
   const toPercent = (z: number) => (z / RANGE_MAX) * 100;
   const barHeight = 12;
 

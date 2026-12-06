@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState, useCallback} from 'react';
+import React, {useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL, Html} from '@deck.gl/react';
+import {DeckGL, Html, useViewport} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
 import {TileLayer} from '@deck.gl/react/geo-layers';
 import {BitmapLayer, PathLayer} from '@deck.gl/layers';
-import ZoomRangeWidget from './zoom-range-widget';
+import {ZoomRange} from './zoom-range';
 
 import type {Position, MapViewState} from '@deck.gl/core';
 import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
@@ -44,6 +44,17 @@ const LINK_STYLE: React.CSSProperties = {
   cursor: 'grab'
 };
 
+/** Reports the camera's zoom to the website's controls when it changes. */
+function ZoomReporter({onZoomChange}: {onZoomChange?: (zoom: number) => void}) {
+  const zoom = useViewport()?.zoom;
+  useEffect(() => {
+    if (zoom !== undefined) {
+      onZoomChange?.(zoom);
+    }
+  }, [zoom, onZoomChange]);
+  return null;
+}
+
 function getTooltip({tile}: TileLayerPickingInfo) {
   if (tile) {
     const {x, y, z} = tile.index;
@@ -75,22 +86,12 @@ export default function App({
   useExtent?: boolean;
   device?: Device;
 }) {
-  const [zoom, setZoom] = useState(INITIAL_VIEW_STATE.zoom);
-  const onViewStateChange = useCallback(
-    ({viewState}) => {
-      setZoom(viewState.zoom);
-      onZoomChange?.(viewState.zoom);
-    },
-    [onZoomChange]
-  );
-
   return (
     <DeckGL
       device={device}
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       getTooltip={getTooltip}
-      onViewStateChange={onViewStateChange}
     >
       <MapView repeat />
       <TileLayer<ImageBitmap>
@@ -140,13 +141,15 @@ export default function App({
           ];
         }}
       />
-      <ZoomRangeWidget
-        zoom={zoom}
-        minZoom={minZoom}
-        maxZoom={maxZoom}
-        visibleMinZoom={visibleMinZoom}
-        visibleMaxZoom={visibleMaxZoom}
-      />
+      <ZoomReporter onZoomChange={onZoomChange} />
+      <Html>
+        <ZoomRange
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          visibleMinZoom={visibleMinZoom}
+          visibleMaxZoom={visibleMaxZoom}
+        />
+      </Html>
       <Html>
         <div style={COPYRIGHT_LICENSE_STYLE}>
           {'© '}

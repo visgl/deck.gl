@@ -15,7 +15,7 @@ import {ParquetLoader} from '@loaders.gl/tables/parquet';
 import {JSONTableLoader} from '@loaders.gl/tables/json';
 import {isArrowTable} from '@math.gl/core/arrow';
 
-import DeckIconClusterLayer from './icon-cluster-layer';
+import {IconClusterLayer as DeckIconClusterLayer} from './icon-cluster-layer';
 import type {IconClusterLayerPickingInfo} from './icon-cluster-layer';
 import type {PickingInfo, MapViewState} from '@deck.gl/core';
 import {Device} from '@luma.gl/core';
