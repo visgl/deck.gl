@@ -16,7 +16,7 @@ useViewport(viewId?: string): Viewport | null
 
 Returns a view's current viewport and re-renders the component when it changes. deck.gl keeps a viewport until the view's camera or size changes, so the component re-renders on camera moves and resizes, not on every frame.
 
-* `viewId` - The view's id. Default: the first view.
+* `viewId` - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
 
 Returns `null` until deck.gl has rendered the view.
 
@@ -41,7 +41,7 @@ useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): vo
 Calls `listener` with a view's viewport after each frame deck.gl draws in which it changed, without re-rendering the component. Use it to move something on every camera change, such as a map that follows a deck.gl view. It is also called after each render of the component, so a value that arrives later, such as a map from its `onLoad`, gets the current viewport.
 
 * `listener` - Receives the viewport. A new function on each render is fine.
-* `viewId` - The view's id. Default: the first view.
+* `viewId` - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
 
 ```tsx
 import {WebMercatorViewport} from '@deck.gl/core';
