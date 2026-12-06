@@ -4,11 +4,7 @@
 
 import type {Effect, EffectContext} from '@deck.gl/core';
 import {Buffer, type Device} from '@luma.gl/core';
-import {
-  type CompiledGPUCommandGraph,
-  DrawCommandBuffer,
-  GPUCommandGraph
-} from '@luma.gl/graph/api';
+import {type CompiledGPUCommandGraph, DrawCommandBuffer, GPUCommandGraph} from '@luma.gl/graph/api';
 import {
   GPUCommandGraphInspector,
   type GPUCommandGraphInspectorObservation,

@@ -13,12 +13,7 @@ import {Buffer, type Device, type CommandEncoder} from '@luma.gl/core';
 import {GPUVector} from '@luma.gl/graph/api';
 import {Computation} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
-import {
-  GPUGraph,
-  GPUGraphCompiler,
-  GPUGraphGroupAggregation,
-  gpuGraph
-} from '@luma.gl/graph/api';
+import {GPUGraph, GPUGraphCompiler, GPUGraphGroupAggregation, gpuGraph} from '@luma.gl/graph/api';
 import type {CompiledGPUCommandGraph} from '@luma.gl/graph/api';
 
 const assignmentSource = (binning: string, filtering: boolean) => `

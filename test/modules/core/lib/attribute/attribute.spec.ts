@@ -1389,11 +1389,9 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     });
     try {
       attribute.setConstantValue(null, [255, 0, 0, 255]);
-      const original = attribute.getGPUVector()
-        .colors as import('@luma.gl/graph/api').GPUConstant;
+      const original = attribute.getGPUVector().colors as import('@luma.gl/graph/api').GPUConstant;
       expect(attribute.setData({constant: true, value: [0, 255, 0, 255]})).toBe(true);
-      const current = attribute.getGPUVector()
-        .colors as import('@luma.gl/graph/api').GPUConstant;
+      const current = attribute.getGPUVector().colors as import('@luma.gl/graph/api').GPUConstant;
       expect(current.value).toEqual(new Uint8Array([0, 255, 0, 255]));
       expect(original.value).toEqual(new Uint8Array([255, 0, 0, 255]));
       expect(attribute.value).toEqual(new Float32Array([0, 1, 0, 1]));

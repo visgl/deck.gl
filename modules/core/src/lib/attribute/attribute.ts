@@ -19,12 +19,7 @@ import {bufferLayoutEqual} from './gl-utils';
 import {normalizeTransitionSettings, TransitionSettings} from './transition-settings';
 import {Buffer, getTypedArrayFromDataType} from '@luma.gl/core';
 import type {Device, BufferLayout} from '@luma.gl/core';
-import {
-  GPUConstant,
-  GPUVector,
-  getGPUVectorData,
-  getGPUVectorFormatInfo
-} from '@luma.gl/graph/api';
+import {GPUConstant, GPUVector, getGPUVectorData, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {NumericArray, TypedArray} from '../../types/types';
 

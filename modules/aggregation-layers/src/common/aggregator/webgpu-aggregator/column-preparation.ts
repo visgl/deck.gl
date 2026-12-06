@@ -3,12 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Buffer, type Device, type CommandEncoder} from '@luma.gl/core';
-import {
-  GPUConstant,
-  GPUVector,
-  getGPUVectorData,
-  getGPUVectorFormatInfo
-} from '@luma.gl/graph/api';
+import {GPUConstant, GPUVector, getGPUVectorData, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 /** Storage binding and float-element layout used by aggregation kernels. */
 type PreparedColumn = {buffer: Buffer; layout: [number, number, number, number]};
