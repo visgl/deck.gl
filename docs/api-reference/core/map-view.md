@@ -72,7 +72,7 @@ To render, `MapView` needs to be used together with a `viewState` with the follo
 - `minZoom` (number, optional) - min zoom level. Default `0`.
 - `maxPitch` (number, optional) - max pitch angle. Default `60`.
 - `minPitch` (number, optional) - min pitch angle. Default `0`.
-- `position` (number[3], optional) - Viewport center offsets from lng, lat in meters. The third component shifts the camera target vertically, which is useful when inspecting terrain or tiles below sea level. Default: `[0,0,0]`. See [Below-ellipsoid terrain and clipping](../../developer-guide/base-maps/using-with-3d-tiles.md#below-ellipsoid-terrain-and-clipping).
+- `position` (number[3], optional) - Viewport center offsets from lng, lat in meters. With a fixed target and the standard `MapController`, the third component can shift the camera target vertically, which is useful when inspecting tiles below sea level. Default: `[0,0,0]`. See [Below-ellipsoid terrain and clipping](../../developer-guide/base-maps/using-with-3d-tiles.md#below-ellipsoid-terrain-and-clipping).
 
 ## Controller
 
