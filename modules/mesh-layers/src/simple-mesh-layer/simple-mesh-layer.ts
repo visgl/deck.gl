@@ -130,6 +130,14 @@ type Mesh =
     }
   | MeshAttributes;
 
+/** Keeps caller-provided GPU geometry reusable across layer model lifetimes. */
+function borrowMesh(mesh: GPUVectorGeometry): GPUVectorGeometry {
+  if (mesh.owner === undefined) {
+    mesh.transferOwnershipTo(null);
+  }
+  return mesh;
+}
+
 /** Rejects GPU meshes that would need multiple geometry bindings per draw. */
 function validateMeshChunks(mesh: GPUVectorGeometry): void {
   if (
@@ -480,7 +488,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     if (!mesh) return;
     const geometry =
       mesh instanceof GPUVectorGeometry
-        ? mesh
+        ? borrowMesh(mesh)
         : makeGPUVectorGeometry(this.context.device, getGeometry(mesh));
     if (geometry !== mesh) this.state.ownedArrowGeometry = geometry;
     this.state.hasNormals = hasMeshNormals(mesh);
@@ -614,7 +622,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
       ...this.getShaders(),
       id: this.props.id,
       bufferLayout: this.getAttributeManager()!.getBufferLayouts(),
-      geometry: mesh instanceof GPUVectorGeometry ? mesh : getGeometry(mesh),
+      geometry: mesh instanceof GPUVectorGeometry ? borrowMesh(mesh) : getGeometry(mesh),
       isInstanced: true
     });
 

@@ -76,8 +76,6 @@ const excludedTests = [
   // Mask tests were commented out on master (luma.gl v9 uniforms API change)
   'test/modules/extensions/mask/mask.spec.ts',
   'test/modules/extensions/mask/mask-pass.spec.ts',
-  // Commented out on master - Transform not exported from @luma.gl/engine
-  'test/modules/layers/path-layer/path-layer-vertex.spec.ts',
   // Commented out on master - collision-filter extension test
   'test/modules/extensions/collision-filter/collision-filter.spec.ts'
 ];

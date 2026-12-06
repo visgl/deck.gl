@@ -218,6 +218,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     columns?: LayerColumns;
     scenegraph: GroupNode | null;
     animator: GLTFAnimator | null;
+    /** Owns resources shared by the scenes loaded from glTF. */
     gltfAsset?: GLTFScenegraphs | null;
     models: Model[];
     firstDrawSignaled: boolean;
@@ -427,16 +428,20 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     }
   }
 
+  /** Releases both custom scene resources and the loaded glTF asset. */
   private _destroyScenegraphAssets(): void {
-    if (this.state.gltfAsset) {
-      this.state.gltfAsset.destroy();
-    } else {
-      this.state.scenegraph?.destroy();
-    }
+    const {scenegraph, gltfAsset} = this.state;
     this.state.scenegraph = null;
     this.state.animator = null;
     this.state.gltfAsset = null;
     this.state.models = [];
+    try {
+      if (scenegraph && !gltfAsset?.scenes.includes(scenegraph)) {
+        scenegraph.destroy();
+      }
+    } finally {
+      gltfAsset?.destroy();
+    }
   }
 
   private _applyAnimationsProp(animator: GLTFAnimator | null, animationsProp: any): void {

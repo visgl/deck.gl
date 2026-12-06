@@ -134,3 +134,33 @@ test('ScenegraphLayer#tests', () => {
 
   testLayer({Layer: ScenegraphLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
+
+test('ScenegraphLayer releases a custom scene and the loaded glTF asset', () => {
+  const customScene = new GroupNode();
+  let loadedAsset: {destroyed: boolean} | undefined;
+
+  testLayer({
+    Layer: ScenegraphLayer,
+    draw: false,
+    testCases: [
+      {
+        title: 'select a custom scene after loading glTF',
+        props: {
+          scenegraph: {
+            asset: {version: '2.0'},
+            meshes: [],
+            nodes: [],
+            scenes: [{id: 'authored', nodes: []}]
+          },
+          getScene: asset => {
+            loadedAsset = asset;
+            return customScene;
+          }
+        }
+      }
+    ]
+  });
+
+  expect(loadedAsset?.destroyed).toBe(true);
+  expect(customScene.destroyed).toBe(true);
+});

@@ -3,42 +3,36 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-
-// import {COORDINATE_SYSTEM, Viewport, WebMercatorViewport} from 'deck.gl';
 import {device} from '@deck.gl/test-utils/vitest';
-import {picking, project32} from '@deck.gl/core';
-import {Buffer} from '@luma.gl/core';
 import {BufferTransform} from '@luma.gl/engine';
-import VS from '../../../../modules/layers/src/path-layer/path-layer-vertex.glsl';
+import pathVertexShader from '../../../../modules/layers/src/path-layer/path-layer-vertex.glsl';
 
-test('path-layer-vertex#flipIfTrue', async () => {
-  if (!BufferTransform.isSupported(device)) {
-    console.log('BufferTransform not supported skipping the test');
-    return;
-  }
+const webglTest = BufferTransform.isSupported(device) ? test : test.skip;
 
-  const inject = {
-    'vs:#decl': `
+webglTest('path-layer-vertex#flipIfTrue', () => {
+  const helper = pathVertexShader.match(/float flipIfTrue\(bool flag\) \{[\s\S]*?\n\}/)?.[0];
+  expect(helper).toBeDefined();
+
+  const inFlag = device.createBuffer({data: new Float32Array([0, 1])});
+  const output = device.createBuffer({byteLength: 2 * Float32Array.BYTES_PER_ELEMENT});
+  const transform = new BufferTransform(device, {
+    vs: `#version 300 es
+${helper}
 in float inFlag;
 out float result;
+void main() {
+  result = flipIfTrue(bool(inFlag));
+  gl_Position = vec4(0.0);
+}
 `,
-    'vs:#main-start': '  if (true) { result = flipIfTrue(bool(inFlag)); } else {\n',
-    'vs:#main-end': '  }\n'
-  };
-  const inFlag = device.createBuffer({data: Float32Array([0, 1])});
-  const output = device.createBuffer({byteLength: 8, usage: Buffer.COPY_SRC | Buffer.VERTEX});
-  const transform = new BufferTransform(device, {
-    vs: VS,
-    modules: [picking, project32],
-    inject,
     outputs: ['result'],
-    bufferLayout: [{name: 'inFlag', format: 'float32'}],
-    vertexCount: 2
+    bufferLayout: [{name: 'inFlag', format: 'float32'}]
   });
+
   try {
+    transform.model.setVertexCount(2);
     transform.run({inputBuffers: {inFlag}, outputBuffers: {result: output}});
-    const result = await output.readAsync();
-    expect(Array.from(new Float32Array(result.buffer, result.byteOffset, 2))).toEqual([1, -1]);
+    expect(Array.from(new Float32Array(output.readSyncWebGL().buffer))).toEqual([1, -1]);
   } finally {
     transform.destroy();
     inFlag.destroy();
