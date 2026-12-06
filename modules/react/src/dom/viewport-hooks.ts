@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {useCallback, useContext, useRef, useSyncExternalStore} from 'react';
+import {createContext, useCallback, useContext, useRef, useSyncExternalStore} from 'react';
 import type {Deck, Viewport} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckGLRenderer} from '../shared/store';
 import {DeckConnectionContext, type DeckConnection} from './deck-connection';
 
+/** The `viewId` of the enclosing `<Html>`, which the viewport hooks use by default. */
+export const HtmlViewContext = createContext<string | undefined>(undefined);
+
 /**
  * Returns the connection of the enclosing `DeckGL`.
  * @param hookName The calling hook, for the error outside `DeckGL`.
  */
-function useDeckConnection(hookName: string): DeckConnection {
+export function useDeckConnection(hookName: string): DeckConnection {
   const connection = useContext(DeckConnectionContext);
   if (!connection) {
     throw new Error(`${hookName} must be used inside DeckGL`);
@@ -26,7 +29,10 @@ function useDeckConnection(hookName: string): DeckConnection {
  * @param viewId The view's id, or `undefined` for the first view.
  * @returns The viewport, or `null` if there is none yet.
  */
-function findViewport(connection: DeckConnection, viewId: string | undefined): Viewport | null {
+export function findViewport(
+  connection: DeckConnection,
+  viewId: string | undefined
+): Viewport | null {
   const viewports = connection.getViewports();
   if (viewId === undefined) {
     return viewports[0] ?? null;
@@ -52,11 +58,13 @@ export function useDeck<InstanceT extends DeckGLRenderer = Deck>(): InstanceT | 
  * Returns a view's viewport, and re-renders when it changes. deck.gl keeps a viewport until the
  * view's camera or size changes, so this re-renders on camera moves and resizes, not every frame.
  * Experimental.
- * @param viewId The view's id. Default: the first view.
+ * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
  * @returns The viewport, or `null` before deck.gl first draws the view.
  */
 export function useViewport(viewId?: string): Viewport | null {
   const connection = useDeckConnection('useViewport');
+  const htmlViewId = useContext(HtmlViewContext);
+  viewId ??= htmlViewId;
   /** Reads the view's viewport, for `useSyncExternalStore` to compare between renders. */
   const getViewport = useCallback(() => findViewport(connection, viewId), [connection, viewId]);
   return useSyncExternalStore(connection.subscribe, getViewport, () => null);
@@ -70,10 +78,12 @@ export function useViewport(viewId?: string): Viewport | null {
  * viewport, so keep it to updates that are safe to repeat, and don't set React state in it.
  * Experimental.
  * @param listener Receives the viewport.
- * @param viewId The view's id. Default: the first view.
+ * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
  */
 export function useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): void {
   const connection = useDeckConnection('useViewportListener');
+  const htmlViewId = useContext(HtmlViewContext);
+  viewId ??= htmlViewId;
   /** The latest `listener`, so a new function each render doesn't resubscribe. */
   const latest = useRef(listener);
   useIsomorphicLayoutEffect(() => {
