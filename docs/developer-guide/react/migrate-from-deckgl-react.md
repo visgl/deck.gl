@@ -155,7 +155,9 @@ To pin content to a position, which needed `viewport.project` in a function chil
 - **HTML and function children.** `DeckGL` children may only be deck.gl components, native
   elements, and components that render them. Wrap HTML in
   [`<Html>`](../../api-reference/react/html.md). See [Replace HTML and function children](#replace-html-and-function-children).
-- **react-map-gl `<Map>` as a child.** Create the map yourself and use a map root. See
+- **react-map-gl `<Map>` as a child.** To let the map own the camera, use a map root. To keep
+  deck.gl owning the camera, render the map in `<Html behind>` with a render function, which
+  passes it the view state as `/legacy` did: `<Html behind>{viewState => <Map {...viewState} />}</Html>`. See
   [Reverse-controlled maps](using-with-maps.md#reverse-controlled-maps).
 - **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.
 - **A custom `Deck` class.** For a custom overlay, use

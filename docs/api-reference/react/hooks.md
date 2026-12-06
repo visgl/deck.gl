@@ -5,7 +5,7 @@
 Experimental. Components inside [`DeckGL`](deckgl.md) can read its `Deck` and viewports with these hooks. They work on the standalone root and on the [map roots](deckgl.md#map-root-properties), and throw outside `DeckGL`.
 
 ```tsx
-import {useDeck, useViewport, useViewportListener} from '@deck.gl/react';
+import {useDeck, useViewport, useViewportListener, useViewState} from '@deck.gl/react';
 ```
 
 ## `useViewport` {#useviewport}
@@ -63,6 +63,27 @@ The listener is for updates that are safe to repeat, such as `jumpTo`. It can ru
 * Don't set React state in it. A new value re-renders the component, which calls the listener again, until React stops with "Maximum update depth exceeded". To render from the viewport, use [`useViewport`](#useviewport).
 * Don't start animations in it, such as `easeTo` or `flyTo`. Each repeated call restarts the animation.
 * Don't send requests or count events in it, since repeated calls send or count them again.
+
+## `useViewState` {#useviewstate}
+
+```tsx
+useViewState(viewId?: string): BaseMapViewState | null
+```
+
+Returns the camera of a geospatial view as base map props, `{longitude, latitude, zoom, pitch, bearing, padding}`, and re-renders the component when it changes. Spread it on a controlled base map, such as react-map-gl's `Map`, in [`<Html behind>`](html.md). An [`<Html>`](html.md#children) render function receives the same value.
+
+* `viewId` - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
+
+Returns `null` until deck.gl has rendered the view, and for views that are not geospatial, such as `OrthographicView`.
+
+```tsx
+function BaseMap() {
+  const viewState = useViewState();
+  return viewState && <Map {...viewState} mapStyle={MAP_STYLE} interactive={false} />;
+}
+```
+
+The map renders with React on each camera change. To move it without a React render, call its `jumpTo` from [`useViewportListener`](#useviewportlistener).
 
 ## `useDeck` {#usedeck}
 
