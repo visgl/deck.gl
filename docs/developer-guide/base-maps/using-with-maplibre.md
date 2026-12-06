@@ -186,7 +186,7 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 
   <TabItem value="react" label="React">
 
-Reverse-controlled maps, with `DeckGL` as the root and the map as its child, need `@deck.gl/react/legacy`. To add deck.gl to a map you create with `@deck.gl/react`, see [Using with maps](../react/using-with-maps.md).
+With `@deck.gl/react`, a reverse-controlled map renders in `<Html behind>` instead of as a child of `DeckGL`. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](../react/using-with-maps.md).
 
 ```tsx
 import React from 'react';
