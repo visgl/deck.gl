@@ -54,6 +54,7 @@ const POINTS: Point[] = Array.from({length: 400}, (_, i) => ({
  * after each frame that changes the view, without re-rendering React.
  */
 function BaseMap({mapStyle, attribution = true}: {mapStyle: string; attribution?: boolean}) {
+  /** The MapLibre map, once it has loaded. */
   const [map, setMap] = useState<MapLibreMap | null>(null);
   /** The view's size the map was last resized to. */
   const size = useRef('');
@@ -62,7 +63,7 @@ function BaseMap({mapStyle, attribution = true}: {mapStyle: string; attribution?
     if (!map || !(viewport instanceof WebMercatorViewport)) {
       return;
     }
-    // Resizing reallocates the map's canvas, so only when the view's size changes
+    /** The view's size. Resizing reallocates the map's canvas, so only when this changes. */
     const nextSize = `${viewport.width}x${viewport.height}`;
     if (nextSize !== size.current) {
       size.current = nextSize;
@@ -72,7 +73,7 @@ function BaseMap({mapStyle, attribution = true}: {mapStyle: string; attribution?
     map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
   });
 
-  // The map instance arrives with onLoad; react-map-gl's ref is set before the map exists
+  /** Keeps the map from onLoad. react-map-gl's ref is set before the map exists. */
   const onLoad = useCallback((event: MapEvent) => setMap(event.target), []);
 
   return (
@@ -88,6 +89,7 @@ function BaseMap({mapStyle, attribution = true}: {mapStyle: string; attribution?
 
 /** Two reverse-controlled base maps under a standalone `DeckGL`, with a pinned marker. */
 function App() {
+  /** The widgets, created once so deck.gl keeps them across renders. */
   const widgets = useMemo(() => [new FullscreenWidget()], []);
 
   return (
