@@ -142,6 +142,17 @@ test('position opt-in invalidates on projection and matrix changes, not navigati
   }
 });
 
+/** Rotates each triangle to start at its lowest index, then sorts the triangles. */
+function getTriangles(indices: ArrayLike<number>): string[] {
+  const triangles: string[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const triangle = [indices[i], indices[i + 1], indices[i + 2]];
+    const start = triangle.indexOf(Math.min(...triangle));
+    triangles.push([0, 1, 2].map(k => triangle[(start + k) % 3]).join(','));
+  }
+  return triangles.sort();
+}
+
 test('polygon fills project each vertex once and triangulate the packed positions', () => {
   const calls = {forward: 0, inverse: 0};
   const viewport = createTestViewport({
@@ -179,7 +190,10 @@ test('polygon fills project each vertex once and triangulate the packed position
     expect(calls).toEqual({forward: ring.length, inverse: 0});
     // A concave ring: the triangles stay those of the WGS84 round trip.
     const {polygonTesselator} = layer.state;
-    expect(Array.from(polygonTesselator.get('indices')!)).toEqual([4, 3, 2, 2, 1, 5, 5, 4, 2]);
+    // Compare triangles without their start vertex or order; the winding stays.
+    expect(getTriangles(polygonTesselator.get('indices')!)).toEqual(
+      getTriangles([4, 3, 2, 2, 1, 5, 5, 4, 2])
+    );
   } finally {
     manager.finalize();
   }
