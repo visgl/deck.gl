@@ -186,7 +186,7 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 
   <TabItem value="react" label="React">
 
-With `@deck.gl/react`, a reverse-controlled map renders in `<Html behind>` instead of as a child of `DeckGL`. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](../react/using-with-maps.md).
+With `@deck.gl/react`, a reverse-controlled map renders in `<Html behind>`, under the deck.gl canvas, and follows deck.gl's camera. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](../react/using-with-maps.md).
 
 ```tsx
 import React, {useState} from 'react';
@@ -259,7 +259,7 @@ All the [examples on this website](https://github.com/visgl/deck.gl/tree/master/
 
 When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component acts as the root component, and [MapLibreOverlay](../../api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
 
-When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) renders in [`<Html behind>`](../../api-reference/react/html.md) under the deck.gl canvas. The map follows deck.gl's camera through [`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener), so deck.gl layers render as a synchronized geospatial overlay over the underlying map. With [`@deck.gl/react/legacy`](../../api-reference/react/legacy/deckgl.md), the `Map` can instead be a child of `DeckGL`, which passes it the view state.
+When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) renders in [`<Html behind>`](../../api-reference/react/html.md) under the deck.gl canvas. The map follows deck.gl's camera through [`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener), so deck.gl layers render as a synchronized geospatial overlay over the underlying map. With [`@deck.gl/react/legacy`](../../api-reference/react/legacy/deckgl.md), the `Map` is a child of `DeckGL`, which passes it the view state.
 
 
 ### Choosing a map tile service
