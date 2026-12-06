@@ -56,11 +56,9 @@ fn terrain_sample_height(uv: vec2<f32>) -> f32 {
 }
 
 fn terrain_get_height(commonPosition: vec3<f32>) -> f32 {
+  // Positions outside the height map use its nearest edge instead of sea level.
   let uv = (commonPosition.xy - terrain.bounds.xy) / terrain.bounds.zw;
-  if (all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0))) {
-    return terrain_sample_height(uv);
-  }
-  return 0.0;
+  return terrain_sample_height(clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)));
 }
 `;
 

@@ -412,6 +412,25 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
     }
   });
 
+  it('fits path vertices outside the height map to its nearest edge', async () => {
+    // The terrain is wider than twice the viewport, so the height map covers only part of it
+    // and both ends of the long path fall outside the height map.
+    const terrain = createTerrain(() => 40).clone({getScale: [10, 10, 1]});
+    const path = [
+      [-1000, 0],
+      [1000, 0]
+    ];
+    const reference = await renderFrame({data: [{path: path.map(([x, y]) => [x, y, 40])}]}, 35);
+    const fitted = await renderFrame(
+      {data: [{path}], extensions: [new TerrainExtension()], terrainDrawMode: 'offset'},
+      35,
+      0,
+      terrain
+    );
+    expect(totalBrightness(reference)).toBeGreaterThan(1000);
+    expect(pixelDifference(reference, fitted)).toBeLessThan(0.08);
+  });
+
   it('preserves billboard path width and joins while fitting terrain', async () => {
     const props = {
       billboard: true,

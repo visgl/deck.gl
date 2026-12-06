@@ -222,19 +222,19 @@ if (terrain.mode == TERRAIN_MODE_USE_HEIGHT_MAP) {
   vec2 anchorMercPos = (project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)
     ? terrain_globe_to_mercator(anchorCommon)
     : anchorCommon.xy;
-  vec2 texCoords = (anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw;
-  if (texCoords.x >= 0.0 && texCoords.y >= 0.0 && texCoords.x <= 1.0 && texCoords.y <= 1.0) {
-    float terrainZ = texture(terrain_map, texCoords).r;
-    if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
-      // Height map is written in Mercator common space (units = TILE_SIZE / EARTH_CIRCUMFERENCE / cos(lat))
-      // Convert to globe radial units (units = GLOBE_RADIUS / EARTH_RADIUS)
-      terrainZ *= terrain_globe_latitude_scale(anchorCommon) * PI;
-      geometry.position.xyz += normalize(geometry.position.xyz) * terrainZ;
-    } else {
-      geometry.position.z += terrainZ;
-    }
-    position = project_common_position_to_clipspace(geometry.position);
+  // The height map covers only part of the terrain near the viewport.
+  // Anchors outside it use the nearest edge instead of staying at sea level.
+  vec2 texCoords = clamp((anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw, 0.0, 1.0);
+  float terrainZ = texture(terrain_map, texCoords).r;
+  if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
+    // Height map is written in Mercator common space (units = TILE_SIZE / EARTH_CIRCUMFERENCE / cos(lat))
+    // Convert to globe radial units (units = GLOBE_RADIUS / EARTH_RADIUS)
+    terrainZ *= terrain_globe_latitude_scale(anchorCommon) * PI;
+    geometry.position.xyz += normalize(geometry.position.xyz) * terrainZ;
+  } else {
+    geometry.position.z += terrainZ;
   }
+  position = project_common_position_to_clipspace(geometry.position);
 }
     `,
     'glsl:fs:#main-start': /* glsl */ `
