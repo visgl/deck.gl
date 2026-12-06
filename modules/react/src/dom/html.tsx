@@ -6,6 +6,7 @@
 
 import {Activity, useEffect, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
+import type {MapViewState} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckConnection} from './deck-connection';
 // Through the reconciler entry, so the CommonJS bundles share one copy
@@ -15,15 +16,23 @@ import {
   _useRethrowContentError as useRethrowContentError,
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
-import {HtmlViewContext, findViewport, useDeckConnection} from './viewport-hooks';
+import {HtmlViewContext, findViewport, useDeckConnection, useViewState} from './viewport-hooks';
 
-/** Props of `<Html>`. */
-export type HtmlProps = {
-  /** React content. Renders in its own root, with the context of the tree around `<Html>`. */
-  children?: ReactNode;
+/**
+ * Props of `<Html>`.
+ * @typeParam ViewStateT The view state type of `viewId`'s view, which a render function child
+ * receives. Default: `MapViewState`.
+ */
+export type HtmlProps<ViewStateT = MapViewState> = {
   /**
-   * Places the element in this view's area. Default: over the whole canvas. The viewport hooks
-   * inside `<Html>` use this view too.
+   * React content. Renders in its own root, with the context of the tree around `<Html>`. A
+   * function receives the view state of the view, as `useViewState` returns it, and renders again
+   * when the camera changes. It renders once deck.gl has drawn the view.
+   */
+  children?: ReactNode | ((viewState: ViewStateT) => ReactNode);
+  /**
+   * Places the element in this view's area. Default: over the whole canvas. The view hooks inside
+   * `<Html>` use this view too.
    */
   viewId?: string;
   /**
@@ -144,12 +153,21 @@ export function placeElement(
 }
 
 /**
+ * Calls an `<Html>` render function with the view state of its view, inside the content's root.
+ * @param props.render The render function.
+ */
+function ViewStateChildren<ViewStateT>({render}: {render: (viewState: ViewStateT) => ReactNode}) {
+  const viewState = useViewState<ViewStateT>();
+  return viewState ? render(viewState) : null;
+}
+
+/**
  * Renders HTML inside `DeckGL`: over the canvas, in one view's area, pinned to a position, or
  * behind the canvas. Its children render with `react-dom` into an element beside the canvas, with
  * the context of the tree around `<Html>`. The element is placed after each frame deck.gl draws,
  * so it moves with the camera in the same frame. Experimental.
  */
-export function Html({
+export function Html<ViewStateT = MapViewState>({
   children,
   viewId,
   position,
@@ -158,7 +176,7 @@ export function Html({
   pointerEvents = 'none',
   className,
   style
-}: HtmlProps): null {
+}: HtmlProps<ViewStateT>): null {
   const connection = useDeckConnection('Html');
   const Bridge = useOptionalContextBridge();
   const onContentError = useRethrowContentError();
@@ -247,7 +265,9 @@ export function Html({
 
   useIsomorphicLayoutEffect(() => {
     content.current = (
-      <HtmlViewContext.Provider value={viewId}>{children}</HtmlViewContext.Provider>
+      <HtmlViewContext.Provider value={viewId}>
+        {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+      </HtmlViewContext.Provider>
     );
     renderContent();
   });

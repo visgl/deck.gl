@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-// The viewport hooks on the MapLibre root with a real map, overlaid and interleaved. The overlay
+// The view hooks on the MapLibre root with a real map, overlaid and interleaved. The overlay
 // draws when the map renders, so this checks that the hooks follow the map's frames.
-import type {Viewport} from '@deck.gl/core';
 import type {MapLibreOverlay} from '@deck.gl/maplibre';
 import {Map as MapLibreMap} from 'maplibre-gl';
 import {act} from 'react';
@@ -12,7 +11,7 @@ import {createRoot} from 'react-dom/client';
 import {describe, expect, test, vi} from 'vitest';
 
 import {DeckGL} from '@deck.gl/react/dom/maplibre';
-import {useDeck, useViewport, useViewportListener} from '@deck.gl/react/dom/viewport-hooks';
+import {useDeck, useProjection, useViewState} from '@deck.gl/react/dom/viewport-hooks';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -38,7 +37,7 @@ async function waitForMapFrames(map: MapLibreMap, count: number): Promise<void> 
   }
 }
 
-describe.each([false, true])('viewport hooks on a MapLibre map (interleaved: %s)', interleaved => {
+describe.each([false, true])('view hooks on a MapLibre map (interleaved: %s)', interleaved => {
   webglTest(
     'follow the map camera, and stay still while it does',
     async () => {
@@ -58,16 +57,18 @@ describe.each([false, true])('viewport hooks on a MapLibre map (interleaved: %s)
       let overlay: MapLibreOverlay | null = null;
       /** What `useDeck` returned on each render. */
       const decks: unknown[] = [];
-      /** The viewport `useViewport` returned on each render, as `zoom@width`. */
+      /** The zoom and the map center's pixel x on each render, as `zoom@x`. */
       const rendered: (string | null)[] = [];
-      /** The zoom of each viewport the listener got. */
-      const followed: number[] = [];
-      /** Reads all three hooks. */
+      /** Reads the three hooks. */
       function Probe() {
         decks.push(useDeck<MapLibreOverlay>());
-        const viewport = useViewport();
-        rendered.push(viewport && `${viewport.zoom}@${viewport.width}`);
-        useViewportListener((viewport: Viewport) => followed.push(viewport.zoom));
+        const viewState = useViewState();
+        const projection = useProjection();
+        rendered.push(
+          viewState &&
+            projection &&
+            `${viewState.zoom}@${Math.round(projection.project([-122.45, 37.78])[0])}`
+        );
         return null;
       }
 
@@ -88,23 +89,17 @@ describe.each([false, true])('viewport hooks on a MapLibre map (interleaved: %s)
         });
         expect(decks.at(-1), 'the overlay').toBe(overlay);
 
-        // The canvas takes the map's size after its first frame, which is a new viewport too
-        await vi.waitFor(() => expect(rendered.at(-1)).toBe('12@400'), {timeout: 10_000});
-        expect(followed.at(-1)).toBe(12);
+        // The canvas takes the map's 400px width after its first frame, which is a new viewport too
+        await vi.waitFor(() => expect(rendered.at(-1)).toBe('12@200'), {timeout: 10_000});
 
         // Repaints with a still camera
         const renders = rendered.length;
-        const calls = followed.length;
         await waitForMapFrames(map, 5);
         expect(rendered.length, 'no re-render').toBe(renders);
-        expect(followed.length, 'no listener call').toBe(calls);
 
         // A camera move
         map.jumpTo({zoom: 13});
-        await vi.waitFor(() => expect(rendered.at(-1)).toBe('13@400'), {timeout: 10_000});
-        expect(followed.at(-1)).toBe(13);
-        // Once from the frame, and once after the re-render `useViewport` causes in this component
-        expect(followed.filter(zoom => zoom === 13).length).toBeLessThanOrEqual(2);
+        await vi.waitFor(() => expect(rendered.at(-1)).toBe('13@200'), {timeout: 10_000});
       } finally {
         await act(async () => reactRoot.unmount());
         map.remove();

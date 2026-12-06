@@ -19,8 +19,16 @@ type ViewportSource = {
   isInitialized?: boolean;
 };
 
+/** What the view state is read from: `Deck`, or the `Deck` inside an overlay. */
+type ViewStateSource = {
+  /** On `Deck`: resolves each view's view state. Protected in its types. */
+  viewManager?: {getViewState: (viewId: string) => unknown} | null;
+  /** On the overlays: the `Deck` they create. Private in their types. */
+  _deck?: ViewStateSource | null;
+};
+
 /**
- * What `useDeck`, `useViewport` and `useViewportListener` read from the enclosing `DeckGL`: its
+ * What `useDeck`, the view hooks and `<Html>` read from the enclosing `DeckGL`: its
  * `Deck` or overlay, its viewports, and a call after each frame deck.gl draws.
  */
 export type DeckConnection = {
@@ -28,6 +36,11 @@ export type DeckConnection = {
   getDeck: () => DeckGLRenderer | null;
   /** The viewports of the last frame, or an empty array before the first one. */
   getViewports: () => Viewport[];
+  /**
+   * A view's view state, as deck.gl resolves it for drawing, or `null` before the root's `Deck`
+   * exists or if it has no such view.
+   */
+  getViewState: (viewId: string) => unknown;
   /**
    * The canvas a view draws into, or `null` before it exists. A view has its own canvas only in
    * `Deck`'s multi-canvas mode; otherwise it is the root's canvas, or the map's when interleaved.
@@ -80,6 +93,13 @@ export function createDeckConnection(): DeckConnection {
         return [];
       }
       return instance.getViewports();
+    },
+    getViewState: viewId => {
+      /** The root's `Deck` or overlay. */
+      const instance = root?.store.getState().deckgl as ViewStateSource | null | undefined;
+      /** The view manager of the `Deck`, or of the overlay's `Deck`. */
+      const viewManager = (instance?._deck ?? instance)?.viewManager;
+      return viewManager?.getViewState(viewId) ?? null;
     },
     getCanvas: viewId => {
       const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;

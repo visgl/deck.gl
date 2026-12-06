@@ -21,8 +21,8 @@ describe('native entrypoint export matrix', () => {
       'createViewComponent',
       'createWidgetComponent',
       'useDeck',
-      'useViewport',
-      'useViewportListener'
+      'useProjection',
+      'useViewState'
     ]);
     expect(dom).not.toHaveProperty('Deckgl');
   });
