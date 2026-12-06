@@ -3,8 +3,18 @@
 // Copyright (c) vis.gl contributors
 
 import {createRoot, type Root} from 'react-dom/client';
-import {useContextBridge, type ContextBridge} from 'its-fine';
-import {Fragment, useCallback, useState, type ReactNode} from 'react';
+import {FiberProvider, useContextMap, type ContextBridge} from 'its-fine';
+import {
+  Fragment,
+  createElement,
+  useCallback,
+  useRef,
+  useState,
+  type Context,
+  type ReactNode,
+  type RefObject
+} from 'react';
+import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {RootErrorBoundary} from '../reconciler/error-boundary';
 
 /** React content mounted into a DOM element that React doesn't own. */
@@ -18,18 +28,44 @@ export type MountedReactContent = {
 /** Passes children through, for trees with no context to bridge. */
 const NoBridge = Fragment as ContextBridge;
 
+/** Context values of a component, keyed by context. */
+type ContextValues = Map<Context<unknown>, unknown>;
+
+/** A bridge that provides the context values in `values` when it renders. */
+function createCommittedBridge(values: RefObject<ContextValues>): ContextBridge {
+  return function CommittedBridge({children}) {
+    let node: ReactNode = children;
+    for (const [context, value] of values.current) {
+      node = createElement(context.Provider, {value}, node);
+    }
+    return createElement(FiberProvider, null, node);
+  };
+}
+
 /**
  * Captures the context bridge of the calling component. Children of `DeckGL` always have a
  * `FiberProvider` above them; a bare reconciler root doesn't, and then there is nothing to bridge.
  * `useFiber` throws after one `useContext` and before any other hook, so the hook order stays the
  * same for a given tree.
+ *
+ * Unlike `its-fine`'s `useContextBridge`, which reads the latest render's values, the bridge
+ * provides the values of the last commit, so a render that doesn't commit never reaches content.
+ * Content picks up new values when it re-renders after a commit.
  */
 export function useOptionalContextBridge(): ContextBridge {
+  let values: ContextValues | null;
   try {
-    return useContextBridge();
+    // A copy: `its-fine` refills the same map on every render, committed or not
+    values = new Map(useContextMap());
   } catch {
-    return NoBridge;
+    values = null;
   }
+  const committed = useRef<ContextValues>(values ?? new Map());
+  useIsomorphicLayoutEffect(() => {
+    committed.current = values ?? new Map();
+  });
+  const [Bridge] = useState(() => createCommittedBridge(committed));
+  return values ? Bridge : NoBridge;
 }
 
 /**

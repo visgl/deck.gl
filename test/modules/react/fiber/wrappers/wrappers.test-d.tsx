@@ -18,8 +18,14 @@ import {
   CompassWidget,
   InfoWidget,
   PopupWidget,
+  ResetViewWidget,
+  SelectorWidget,
+  ToggleWidget,
   ZoomWidget
 } from '@deck.gl/react/wrappers/widgets';
+
+/** A data URL icon for widgets that require one. */
+const ICON = 'data:image/svg+xml,<svg/>';
 
 type Point = {position: [number, number]; size: number};
 const points: Point[] = [{position: [0, 0], size: 1}];
@@ -92,6 +98,22 @@ describe('built-in wrapper types', () => {
     const _asyncCompass = <CompassWidget tooltip={Promise.resolve(<b>North</b>)} />;
 
     expect([compass, popup, info, infoNode, infoText]).toBeDefined();
+  });
+
+  it("types React content in the other widgets' tooltip props", () => {
+    const zoom = <ZoomWidget zoomInTooltip={<b>In</b>} zoomOutTooltip="Out" />;
+    const toggle = <ToggleWidget icon={ICON} tooltip={<b>Off</b>} onTooltip={false} />;
+    // Generic widget components keep their type arguments
+    const reset = <ResetViewWidget<null> tooltip={<b>Reset</b>} />;
+    const selector = (
+      <SelectorWidget<number> tooltip={<b>Pick</b>} options={[{value: 1, icon: ICON}]} />
+    );
+    // @ts-expect-error Labels stay strings: they are also the buttons' accessible names.
+    const _label = <ZoomWidget zoomInLabel={<b>In</b>} />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _async = <ToggleWidget icon={ICON} tooltip={Promise.resolve(<b>Off</b>)} />;
+
+    expect([zoom, toggle, reset, selector]).toBeDefined();
   });
 
   it('types views, widgets and effects', () => {
