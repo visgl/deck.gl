@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 // `<Html>` in the standalone `DeckGL` root.
-import {test, expect, vi} from 'vitest';
+import {test, expect, onTestFinished, vi} from 'vitest';
 import React, {
   Component,
   Suspense,
@@ -41,21 +41,37 @@ function Counter({label}: {label: string}) {
   );
 }
 
-/** Renders into a new container and returns it with its root. */
-function renderInto(element: ReactNode, size = 200): {container: HTMLDivElement; root: Root} {
+/** An app rendered by `renderInto`. */
+type App = {container: HTMLDivElement; root: Root};
+
+/** The apps not cleaned up yet. */
+const liveApps = new Set<App>();
+
+/**
+ * Renders into a new container and returns it with its root. The app is cleaned up when the test
+ * ends, even if it fails, so no `DeckGL` or `<Html>` element is left in the page that later test
+ * files share.
+ */
+function renderInto(element: ReactNode, size = 200): App {
   const container = document.createElement('div');
   Object.assign(container.style, {position: 'relative', width: `${size}px`, height: `${size}px`});
   document.body.append(container);
   const root = createRoot(container);
+  const app = {container, root};
+  liveApps.add(app);
+  onTestFinished(() => cleanup(app));
   act(() => root.render(element));
-  return {container, root};
+  return app;
 }
 
-/** Unmounts the app, waits for deferred unmounts, and removes its container. */
-async function cleanup({container, root}: {container: HTMLDivElement; root: Root}) {
-  act(() => root.unmount());
+/** Unmounts the app, waits for deferred unmounts, and removes its container. Runs once per app. */
+async function cleanup(app: App) {
+  if (!liveApps.delete(app)) {
+    return;
+  }
+  act(() => app.root.unmount());
   await new Promise(resolve => setTimeout(resolve, 0));
-  container.remove();
+  app.container.remove();
 }
 
 test('Html#renders beside the canvas with context from above DeckGL', async () => {
@@ -156,9 +172,9 @@ test('Html#places by viewId, position and behind', async () => {
 });
 
 test('Html#moves one mounted host across the canvas when behind toggles', async () => {
-  function App({behind}: {behind: boolean}) {
+  function App({behind, deckProps}: {behind: boolean; deckProps?: Record<string, unknown>}) {
     return (
-      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200} {...deckProps}>
         <Html>
           <div id="first" />
         </Html>
@@ -168,9 +184,15 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
       </DeckGL>
     );
   }
-  const app = renderInto(<App behind={false} />);
+  // TEMPORARY: this test once timed out in CI before deck.gl started, so report startup
+  const watch = watchDeckStartup();
+  const app = renderInto(<App behind={false} deckProps={watch.deckProps} />);
   const button = () => document.querySelector<HTMLButtonElement>('#counter-toggle');
-  await vi.waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000});
+  await vi
+    .waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000})
+    .catch(async error => {
+      throw await watch.explain(error);
+    });
   const canvas = app.container.querySelector('canvas')!;
   const container = canvas.parentElement!;
   const host = button()!.parentElement!;
@@ -182,11 +204,11 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
   await vi.waitUntil(() => button()?.textContent === 'toggle:none:1');
   expect(order(), 'foreground: after the canvas').toBeGreaterThan(0);
 
-  act(() => app.root.render(<App behind />));
+  act(() => app.root.render(<App behind deckProps={watch.deckProps} />));
   await vi.waitUntil(() => order() < 0, {timeout: 5000});
   expect(host.nextElementSibling, 'behind: right before the canvas').toBe(canvas);
 
-  act(() => app.root.render(<App behind={false} />));
+  act(() => app.root.render(<App behind={false} deckProps={watch.deckProps} />));
   await vi.waitUntil(() => order() > 0, {timeout: 5000});
   expect(button()!.parentElement, 'the same host').toBe(host);
   expect(button()!.textContent, 'its state survives').toBe('toggle:none:1');
