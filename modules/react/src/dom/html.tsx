@@ -4,7 +4,7 @@
 
 // Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
 
-import {useEffect, useRef, useState} from 'react';
+import {Activity, useEffect, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckConnection} from './deck-connection';
@@ -177,6 +177,39 @@ export function Html({
   const mounted = useRef<MountedReactContent | null>(null);
   /** The styles last applied from `style`, so removed keys can be cleared. */
   const appliedStyle = useRef<Partial<CSSStyleDeclaration>>({});
+  /** The latest children, with the view context. */
+  const content = useRef<ReactNode>(null);
+  /** False while a Suspense boundary hides the tree around `<Html>`. */
+  const revealed = useRef(true);
+  /** Whether the children render visible, which needs a placed element and a shown tree. */
+  const shown = useRef(false);
+
+  /** Renders the latest children, hidden in an `Activity` while the element is hidden. */
+  const renderContent = () => {
+    const tree = <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>;
+    if (mounted.current) {
+      mounted.current.update(tree);
+    } else if (element) {
+      mounted.current = mountReactContent(element, tree, Bridge, onContentError);
+    }
+  };
+
+  /**
+   * Places the element and hides it when it can't be placed. While it is hidden, the children are
+   * in a hidden `Activity`: React cleans up their effects and runs them again once they are shown,
+   * so content that measures itself never reads the hidden element's empty box.
+   */
+  const place = () => {
+    if (!element) {
+      return;
+    }
+    const placed = revealed.current && placeElement(element, connection, placement.current);
+    element.hidden = !placed;
+    if (placed !== shown.current) {
+      shown.current = placed;
+      renderContent();
+    }
+  };
 
   useIsomorphicLayoutEffect(() => {
     placement.current = {viewId, position, center, behind};
@@ -192,37 +225,31 @@ export function Html({
     appliedStyle.current = {...style};
     Object.assign(element.style, style, {position: 'absolute', pointerEvents});
     // Place now too: a prop that moves the element applies without waiting for a frame
-    element.hidden = !placeElement(element, connection, placement.current);
+    place();
   });
 
   // Place after each frame. React also runs this cleanup when a Suspense boundary hides the tree
-  // around `<Html>`. The element is outside that tree, so React can't hide it: hide it here, and
-  // show it again when the effect runs on reveal.
+  // around `<Html>`. The element and its children are outside that tree, so React can't hide
+  // them: hide them here. The effect runs again when the tree is shown.
   useIsomorphicLayoutEffect(() => {
     if (!element) {
       return undefined;
     }
-    const place = () => {
-      element.hidden = !placeElement(element, connection, placement.current);
-    };
+    revealed.current = true;
     place();
     const unsubscribe = connection.subscribe(place);
     return () => {
       unsubscribe();
-      element.hidden = true;
+      revealed.current = false;
+      place();
     };
   }, [connection, element]);
 
   useIsomorphicLayoutEffect(() => {
-    if (!element) {
-      return;
-    }
-    const content = <HtmlViewContext.Provider value={viewId}>{children}</HtmlViewContext.Provider>;
-    if (mounted.current) {
-      mounted.current.update(content);
-    } else {
-      mounted.current = mountReactContent(element, content, Bridge, onContentError);
-    }
+    content.current = (
+      <HtmlViewContext.Provider value={viewId}>{children}</HtmlViewContext.Provider>
+    );
+    renderContent();
   });
 
   useEffect(
