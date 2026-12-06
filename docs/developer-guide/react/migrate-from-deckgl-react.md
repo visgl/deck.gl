@@ -99,7 +99,7 @@ deckRef.current?.pickObject({x, y});
 
 To re-render when the instance is created or torn down, store it in state with `onDeckChange`.
 In place of `DeckGLContext`, components inside `DeckGL` can read the instance with
-[`useDeck`](../../api-reference/react/hooks.md#usedeck), and a view's camera with
+[`useDeck`](../../api-reference/react/hooks.md#usedeck), and a view's view state with
 [`useViewState`](../../api-reference/react/hooks.md#useviewstate).
 
 ### Replace HTML and function children
