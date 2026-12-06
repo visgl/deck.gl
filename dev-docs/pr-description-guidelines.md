@@ -18,6 +18,9 @@ The PR template has three parts. Keep the headings as they are (`####` level) an
 
 Optional additions:
 
+* **Usage** - If the PR adds or changes a public API, show it in a short code snippet under a
+  `#### Usage` heading, before the Change List. A few lines that call the API the way an app
+  would are enough.
 * **Screenshot or GIF** - If the change is visual, add a before/after image next to the text that describes the change, with a short caption on what to look for.
 * **TODO** - If some work is intentionally left for a follow up PR, list it under a `#### TODO` heading.
 * **Questions** - Open design questions for the reviewers, e.g. under `#### Questions`.
@@ -46,6 +49,13 @@ Most good descriptions are between 300 and 900 characters. The length should dep
   not help the reviewer.
 * If the reasoning is long, e.g. a performance analysis or a comparison of alternatives, it is fine
   to add a subheading such as `#### Performance` or `#### Cause`. Keep it at the `####` level.
+
+### Usage
+
+* Show the new or changed API as an app would call it, in a few lines. Leave out imports and
+  setup the reader can infer.
+* Use the same snippet as the documentation where there is one.
+* One snippet is usually enough. Add a second only when the API has two distinct forms.
 
 ### Change List
 
@@ -381,6 +391,7 @@ When drafting a PR description for a contributor, follow the guidelines above. I
 * Use the headings from the PR template as they are. Do not add `Summary`, `Test plan`,
   `Validation`, `Impact`, `Goal` or `Motivation` sections. Testing goes in the Change List or in
   one sentence at the end.
+* For a new or changed public API, add a `#### Usage` section with a short snippet.
 * Keep the description under 900 characters unless the cause or the design is genuinely hard to
   explain.
 * Do not add footers, emoji, links to tool sessions, `Co-Authored-By` lines, or a table of files.
