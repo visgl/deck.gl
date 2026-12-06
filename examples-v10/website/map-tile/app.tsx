@@ -140,15 +140,13 @@ export default function App({
           ];
         }}
       />
-      <Html>
-        <ZoomRangeWidget
-          zoom={zoom}
-          minZoom={minZoom}
-          maxZoom={maxZoom}
-          visibleMinZoom={visibleMinZoom}
-          visibleMaxZoom={visibleMaxZoom}
-        />
-      </Html>
+      <ZoomRangeWidget
+        zoom={zoom}
+        minZoom={minZoom}
+        maxZoom={maxZoom}
+        visibleMinZoom={visibleMinZoom}
+        visibleMaxZoom={visibleMaxZoom}
+      />
       <Html>
         <div style={COPYRIGHT_LICENSE_STYLE}>
           {'© '}
