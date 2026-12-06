@@ -53,7 +53,7 @@ export type HtmlProps = {
 /** The props that place the element, read after each frame without a React render. */
 type Placement = Pick<HtmlProps, 'viewId' | 'position' | 'center' | 'behind'>;
 
-/** Marks the elements `<Html>` creates, so placement keeps them in tree order. */
+/** Marks the elements `<Html>` creates, so placement keeps them in mount order. */
 const HTML_HOST_ATTRIBUTE = 'data-deck-html';
 
 /** Whether an element is one that `<Html>` created. */
@@ -95,7 +95,7 @@ export function placeElement(
     canvas.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING
   ) {
     // Only a misplaced element moves. It goes after the `<Html>` elements that already follow the
-    // canvas, so elements mounted in one commit keep their tree order, and before deck.gl's widget
+    // canvas, so elements keep the order they were mounted in, and before deck.gl's widget
     // container, which stays on top.
     let anchor: Element = canvas;
     while (anchor.nextElementSibling && isHtmlHost(anchor.nextElementSibling)) {
@@ -133,12 +133,11 @@ export function placeElement(
     style.width = `${viewport.width}px`;
     style.height = `${viewport.height}px`;
   } else {
-    // Over the canvas: its parent's box, unless the canvas is offset in it
-    const offset = offsetX !== 0 || offsetY !== 0;
+    // Over the canvas, which may not fill its parent
     style.left = `${offsetX}px`;
     style.top = `${offsetY}px`;
-    style.width = offset ? `${canvas.offsetWidth}px` : '100%';
-    style.height = offset ? `${canvas.offsetHeight}px` : '100%';
+    style.width = `${canvas.offsetWidth}px`;
+    style.height = `${canvas.offsetHeight}px`;
   }
   style.transform = '';
   return true;
@@ -196,14 +195,22 @@ export function Html({
     element.hidden = !placeElement(element, connection, placement.current);
   });
 
-  // Place after each frame
+  // Place after each frame. React also runs this cleanup when a Suspense boundary hides the tree
+  // around `<Html>`. The element is outside that tree, so React can't hide it: hide it here, and
+  // show it again when the effect runs on reveal.
   useIsomorphicLayoutEffect(() => {
     if (!element) {
       return undefined;
     }
-    return connection.subscribe(() => {
+    const place = () => {
       element.hidden = !placeElement(element, connection, placement.current);
-    });
+    };
+    place();
+    const unsubscribe = connection.subscribe(place);
+    return () => {
+      unsubscribe();
+      element.hidden = true;
+    };
   }, [connection, element]);
 
   useIsomorphicLayoutEffect(() => {
