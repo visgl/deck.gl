@@ -160,7 +160,7 @@ const optimizeDepsConfig = {
     '@luma.gl/shaders',
     '@luma.gl/engine/effects',
     '@luma.gl/engine/lighting',
-    '@luma.gl/graph/gpu-graph',
+    '@luma.gl/graph/api',
     'maplibre-gl-v4',
     'maplibre-gl-v5',
     // loaders.gl dependencies

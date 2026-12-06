@@ -1540,14 +1540,14 @@
     probe.gl "^5.0.0"
     zod "^4.1.12"
 
-"@luma.gl/anari@^10.0.0":
-  version "10.0.0"
-  resolved "https://registry.npmjs.org/@luma.gl/anari/-/anari-10.0.0.tgz#98f3312eb35fdf02c92244dcbc19c8484d05118c"
-  integrity sha512-kaOsuDU//ZTEcd/h1f/voE9Um95kkTCovXBLN1KYNAaZEWF6qYLDSHiytul32y43vP3c3YieWH/+rwPWOtfthg==
+"@luma.gl/anari@^10.0.1":
+  version "10.0.1"
+  resolved "https://registry.npmjs.org/@luma.gl/anari/-/anari-10.0.1.tgz#6cab6212f839b02ca84db1e8b1ba8b69fb685047"
+  integrity sha512-UlpLu2Q4rc5dirGLrSOn6zCkVOPhUB2TZXHEq/J9q5dtuvE7I7aisZN0nHTOW+h9mLtXMjZbdRC7bHYHyQ+DUg==
   dependencies:
-    "@luma.gl/graph" "10.0.0"
-    "@math.gl/core" "^5.0.5"
-    "@math.gl/geometry" "^5.0.5"
+    "@luma.gl/graph" "10.0.1"
+    "@math.gl/core" "^5.0.6"
+    "@math.gl/geometry" "^5.0.6"
     zod "^4.4.3"
 
 "@luma.gl/constants@^9.0.0":
@@ -1555,45 +1555,46 @@
   resolved "https://registry.yarnpkg.com/@luma.gl/constants/-/constants-9.0.27.tgz#65d65fa1ea407fd5f74bfa92dfba43261be33763"
   integrity sha512-NBkMim3u0xt4UDe4e69L6E/pq5XNxfX60GrggJDzfilVRfIbx5XwKhBXTyNjjtNEk4oc6uYLHWd/05jGRHcfLg==
 
-"@luma.gl/core@^10.0.0":
-  version "10.0.0"
-  resolved "https://registry.npmjs.org/@luma.gl/core/-/core-10.0.0.tgz#d29f6b3d2ad223155e216c3c6272b1798a8a7a25"
-  integrity sha512-t3Sks+E2GO6Asc4iUQvY1vuCJeaXPNw5O37GWkT6LTWPpOyXEl502uGn2iqxDo5WEQh8kR0LIGCwPPEO7jNG4g==
+"@luma.gl/core@^10.0.1":
+  version "10.0.1"
+  resolved "https://registry.npmjs.org/@luma.gl/core/-/core-10.0.1.tgz#71d12a3e033023e5c9dd3a5796a07c9bbffc95f1"
+  integrity sha512-XMInrypvlAjmEQLT16RocghdR352QoV7tkcRcvKln4eKI7VJuO01iWypBfjYmY6JWCFoBPsBY0/K0dnrA1cglQ==
   dependencies:
-    "@luma.gl/shaders" "10.0.0"
-    "@math.gl/core" "^5.0.5"
+    "@luma.gl/shaders" "10.0.1"
+    "@math.gl/core" "^5.0.6"
     "@types/offscreencanvas" "^2019.7.3"
     "@webgpu/types" "^0.1.69"
     probe.gl "^5.0.0"
 
-"@luma.gl/engine@^10.0.0":
-  version "10.0.0"
-  resolved "https://registry.npmjs.org/@luma.gl/engine/-/engine-10.0.0.tgz#2f178c62c40e8b857dd13313d360a69c36471e22"
-  integrity sha512-IaMYfWgb7uJ6MBJDJBm7T17xJVz6qg7fFnf588ySvtXKQZVmTAqcFhSq0fKcDUih4zeUs0q3nbYvuKJZ0UjCSw==
+"@luma.gl/engine@^10.0.1":
+  version "10.0.1"
+  resolved "https://registry.npmjs.org/@luma.gl/engine/-/engine-10.0.1.tgz#a0b20ebac1e3aba51df206a2ecc7456eaa930015"
+  integrity sha512-IYaq59Vi0nWMqQw3bBdE8qNxBMUugSHn4FVd6gErzsMj9OMl+ghAMdxIo55Qf0hXkCeiMXY2AUZ6xidF3oOsow==
   dependencies:
-    "@luma.gl/graph" "10.0.0"
+    "@luma.gl/graph" "10.0.1"
     "@mapbox/tiny-sdf" "^2.0.7"
-    "@math.gl/core" "^5.0.5"
-    "@math.gl/geometry" "^5.0.5"
+    "@math.gl/core" "^5.0.6"
+    "@math.gl/geometry" "^5.0.6"
     probe.gl "^5.0.0"
 
-"@luma.gl/graph@10.0.0", "@luma.gl/graph@^10.0.0":
-  version "10.0.0"
-  resolved "https://registry.npmjs.org/@luma.gl/graph/-/graph-10.0.0.tgz#34a05307f1193b26edb8e7eacdc46a3d24670baf"
-  integrity sha512-rk0eYUOp/cZndjdKiovIyER6Rw7L8Q9AAi27GogFVsh+cx5zAPXAMz+MwmNMqrLyFVmZLE8MeYw9WMgUm+eRfA==
+"@luma.gl/graph@10.0.1", "@luma.gl/graph@^10.0.1":
+  version "10.0.1"
+  resolved "https://registry.npmjs.org/@luma.gl/graph/-/graph-10.0.1.tgz#6ad3e88847f4adfc078606a6892b8fe15985ffdb"
+  integrity sha512-Gqw49rB1k3UEOlSTVACMOeiRze79ovU3VtoCvhCGfrO5p8qcP/CWjuqWu4/kvNcY+4U3pR0xYQX3lxuGfNZlzQ==
   dependencies:
-    "@math.gl/core" "^5.0.5"
-    "@math.gl/geometry" "^5.0.5"
-    "@math.gl/geospatial" "^5.0.5"
-    "@math.gl/sql" "^5.0.5"
+    "@math.gl/core" "^5.0.6"
+    "@math.gl/geometry" "^5.0.6"
+    "@math.gl/geospatial" "^5.0.6"
+    "@math.gl/sql" "^5.0.6"
+    ml-matrix "^6.12.1"
     probe.gl "^5.0.0"
 
-"@luma.gl/shaders@10.0.0", "@luma.gl/shaders@^10.0.0":
-  version "10.0.0"
-  resolved "https://registry.npmjs.org/@luma.gl/shaders/-/shaders-10.0.0.tgz#e5b6b40330d70ef6557101f15d8892c99b60d903"
-  integrity sha512-w+fMvZ0HrQHgBOcSpPlU371m8IJAwh570objKmsLAwhVLIVr5GxC2KzoOaPFPxCsDMJV/BelDO+VzTumiB9DAA==
+"@luma.gl/shaders@10.0.1", "@luma.gl/shaders@^10.0.1":
+  version "10.0.1"
+  resolved "https://registry.npmjs.org/@luma.gl/shaders/-/shaders-10.0.1.tgz#60af38140d9c6af754d5f9d33cd0e9f62cc44b5b"
+  integrity sha512-cl4VtER4bdpmjpfjspuvmYnEM2q/NwE/SFfvn1EMYIAy4gV8Pey2Piy+j3nS0t5ruukRUjmAzX92qWmg2oy6hQ==
   dependencies:
-    "@math.gl/core" "^5.0.5"
+    "@math.gl/core" "^5.0.6"
 
 "@lumino/algorithm@^1.9.0", "@lumino/algorithm@^1.9.2":
   version "1.9.2"
@@ -1916,7 +1917,7 @@
   dependencies:
     "@math.gl/types" "4.1.0"
 
-"@math.gl/core@5.0.6", "@math.gl/core@^5.0.5", "@math.gl/core@^5.0.6":
+"@math.gl/core@5.0.6", "@math.gl/core@^5.0.6":
   version "5.0.6"
   resolved "https://registry.npmjs.org/@math.gl/core/-/core-5.0.6.tgz#4a560fea9c8fd52f620a25b3f9771ee71ff34978"
   integrity sha512-QE3kr4FmkypmaG5TKKggOnpG7IiCLRZnwSoRk8j2P7OwYxvRkwQfC2QKwjcGvnFHzLvNlMSFUjUoJZHndTuVxw==
@@ -1941,7 +1942,7 @@
     "@math.gl/core" "5.0.6"
     astronomy-engine "2.1.19"
 
-"@math.gl/geometry@5.0.6", "@math.gl/geometry@^5.0.5", "@math.gl/geometry@^5.0.6":
+"@math.gl/geometry@5.0.6", "@math.gl/geometry@^5.0.6":
   version "5.0.6"
   resolved "https://registry.npmjs.org/@math.gl/geometry/-/geometry-5.0.6.tgz#3ee7015f8e7ac695f7550444270c1dc7c8768ed5"
   integrity sha512-N+OKsteKZmCNLVJbvLOCSq0Hu9KZIAlVazqkF6SJUjZqdVahSWV8tEbBHUNbTQWSfRJn3rBAu6SozrYK0DX68A==
@@ -1951,7 +1952,7 @@
     robust-predicates "^3.0.2"
     splaytree "^3.1.0"
 
-"@math.gl/geospatial@^5.0.5", "@math.gl/geospatial@^5.0.6":
+"@math.gl/geospatial@^5.0.6":
   version "5.0.6"
   resolved "https://registry.npmjs.org/@math.gl/geospatial/-/geospatial-5.0.6.tgz#d92c16d0a895630fdf0f455eb6185de5992a75a8"
   integrity sha512-RonFAHyZL3N55goy0TiE4BiBqya84uODCwWvSGD+XIN0lNwWJyJs0UEr2YwOhty23kkcqL6SQZ1hNkPQnpea3A==
@@ -1964,7 +1965,7 @@
     cdt2d "1.0.0"
     robust-predicates "^3.0.2"
 
-"@math.gl/sql@5.0.6", "@math.gl/sql@^5.0.5", "@math.gl/sql@^5.0.6":
+"@math.gl/sql@5.0.6", "@math.gl/sql@^5.0.6":
   version "5.0.6"
   resolved "https://registry.npmjs.org/@math.gl/sql/-/sql-5.0.6.tgz#b72a11d5c36bc04fd76595ac5404041d31769238"
   integrity sha512-BzwWMuYm78WdW0osle2tIJWVBebQ2Lwu9qhBGEmu1rF0narykZvZJXvRPGXAu7IZrylxHph5IQ6K0lEjRL/Z7g==
@@ -5732,6 +5733,11 @@ ip-address@^9.0.5:
     jsbn "1.1.0"
     sprintf-js "^1.1.3"
 
+is-any-array@^3.0.0:
+  version "3.0.0"
+  resolved "https://registry.npmjs.org/is-any-array/-/is-any-array-3.0.0.tgz#19364d7bd888ad6c79ce169b949a6d4bd9f44f2d"
+  integrity sha512-o4h+tylWykC4BD1vaejp6gDxoM13bwW8FGuNs4yIKpj8xbBJcRxJx8vZpq0dCr7ZDEfeKjmsi/euolKhX6f/ww==
+
 is-arguments@^1.1.1:
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/is-arguments/-/is-arguments-1.2.0.tgz#ad58c6aecf563b78ef2bf04df540da8f5d7d8e1b"
@@ -6880,6 +6886,37 @@ mjolnir.js@^3.1.1:
   version "3.1.1"
   resolved "https://registry.yarnpkg.com/mjolnir.js/-/mjolnir.js-3.1.1.tgz#21e6c51cbb87576cf09bb765cabf412cccfdbb04"
   integrity sha512-Em3+0p6n2RamaiiDenHByvaWNolr+K0fWsFpgUgUXRssFI59ramCMdp0crU6V75clbA4fDJBVTBXfBF5rlPB9A==
+
+ml-array-max@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.npmjs.org/ml-array-max/-/ml-array-max-2.0.0.tgz#263ce6f371d80c37914941a7d4e413b83c5cb722"
+  integrity sha512-QQZ4kENwpWmyNb98UXRDFXrmtIXuXtt1+bSbda/2KA85+F+rrJP8hZk6QOkCQXM2Th9mUDYdq/PNByPdT9ID4A==
+  dependencies:
+    is-any-array "^3.0.0"
+
+ml-array-min@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.npmjs.org/ml-array-min/-/ml-array-min-2.0.0.tgz#d3268e62dcd8607d77fd9d4489fced151c76311f"
+  integrity sha512-GRj6Ky6sW9vGL6yIjgsHmXZ9YgrdmcQ8nCxPqEGeKc6dkfYg1XDYxGFxADUjNuZyoCd5PUscWAS4N+cFaX6hFg==
+  dependencies:
+    is-any-array "^3.0.0"
+
+ml-array-rescale@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.npmjs.org/ml-array-rescale/-/ml-array-rescale-2.0.0.tgz#6fcaa3010863a7eac339bb6072618ba7fa17eefe"
+  integrity sha512-2GGtKfSno94/kIloWGvpp/U5Q5vLvLrza+SAaGsLeo6Xj4mEbA6Gqx+oTfZFkxnd1grT2X007HfJNs3T5BsiVg==
+  dependencies:
+    is-any-array "^3.0.0"
+    ml-array-max "^2.0.0"
+    ml-array-min "^2.0.0"
+
+ml-matrix@^6.12.1:
+  version "6.15.1"
+  resolved "https://registry.npmjs.org/ml-matrix/-/ml-matrix-6.15.1.tgz#7f1962316975d4f4d2eeeb051459a76f9d3135bb"
+  integrity sha512-DUVxsB+hsXhha9FTp6kQiy6UopxW9F7IXsbWhYVTHRfKdb0UimLYUDYqLQ1WwGPERnp8T5Usbwb47xxkAzSfOg==
+  dependencies:
+    is-any-array "^3.0.0"
+    ml-array-rescale "^2.0.0"
 
 mock-property@^1.1.0:
   version "1.1.2"

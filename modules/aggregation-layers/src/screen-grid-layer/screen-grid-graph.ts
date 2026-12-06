@@ -10,7 +10,7 @@ import {
   type DeckAggregationInputs
 } from '../common/aggregator/deck-graph/deck-aggregation-inputs-operation';
 import {Buffer, type Device, type CommandEncoder} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {Computation} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {
@@ -18,8 +18,8 @@ import {
   GPUGraphCompiler,
   GPUGraphGroupAggregation,
   gpuGraph
-} from '@luma.gl/graph/gpu-graph';
-import type {CompiledGPUCommandGraph} from '@luma.gl/graph/gpu-graph';
+} from '@luma.gl/graph/api';
+import type {CompiledGPUCommandGraph} from '@luma.gl/graph/api';
 
 const assignmentSource = (binning: string, filtering: boolean) => `
 @group(0) @binding(auto) var<storage, read> positions: array<f32>;

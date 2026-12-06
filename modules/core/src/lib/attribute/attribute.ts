@@ -24,7 +24,7 @@ import {
   GPUVector,
   getGPUVectorData,
   getGPUVectorFormatInfo
-} from '@luma.gl/graph/gpu-data';
+} from '@luma.gl/graph/api';
 
 import type {NumericArray, TypedArray} from '../../types/types';
 

@@ -8,10 +8,9 @@ import {Computation} from '@luma.gl/engine';
 import {
   DrawCommandBuffer,
   GPUCommandGraph,
-  GPUCompaction,
-  GPUTextSelection,
   type CompiledGPUCommandGraph
-} from '@luma.gl/graph/gpu-core';
+} from '@luma.gl/graph/api';
+import {GPUCompaction, GPUTextSelection} from '@luma.gl/graph/gpu-primitives';
 import type {DeckTraceData} from './trace-data';
 import {GPUCulledArrowTextLayer, type GPUCulledTextSource} from './gpu-culled-arrow-text-layer';
 

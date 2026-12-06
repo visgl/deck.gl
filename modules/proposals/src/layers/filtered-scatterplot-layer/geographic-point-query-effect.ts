@@ -7,17 +7,19 @@ import {Buffer, type Device} from '@luma.gl/core';
 import {
   type CompiledGPUCommandGraph,
   DrawCommandBuffer,
-  GPUCommandGraph,
+  GPUCommandGraph
+} from '@luma.gl/graph/api';
+import {
   GPUCommandGraphInspector,
   type GPUCommandGraphInspectorObservation,
   type GPUCommandGraphInspectorSnapshot
-} from '@luma.gl/graph/gpu-core';
+} from '@luma.gl/graph/api/diagnostics';
 import {
   GPUGridIndex,
   type GPUGridIndexBounds,
   type GPUGridIndexSize,
   GPUPointSpatialQuery
-} from '@luma.gl/graph/geospatial';
+} from '@luma.gl/graph/gpu-geospatial';
 import {
   compileProjectionPlan,
   GPUProjection,

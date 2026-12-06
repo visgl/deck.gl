@@ -50,12 +50,12 @@ opaque. To keep an opaque clear, pass alpha `255` or omit it.
 `WebGLAggregator.getBins()` and `getResult(channel)` now return borrowed `GPUVector`
 views instead of binary attribute descriptors. They can still be passed directly
 as layer binary attributes. For direct buffer access, use `getGPUVectorData(vector)`
-from `@luma.gl/graph/gpu-data` and read its `buffer`, `byteOffset`, and `byteStride`
+from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.0`.
+Update direct luma.gl dependencies to `^10.0.1`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and

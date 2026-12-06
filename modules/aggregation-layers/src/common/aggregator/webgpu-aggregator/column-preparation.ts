@@ -8,7 +8,7 @@ import {
   GPUVector,
   getGPUVectorData,
   getGPUVectorFormatInfo
-} from '@luma.gl/graph/gpu-data';
+} from '@luma.gl/graph/api';
 
 /** Storage binding and float-element layout used by aggregation kernels. */
 type PreparedColumn = {buffer: Buffer; layout: [number, number, number, number]};
