@@ -205,8 +205,8 @@ function App() {
         {viewState => (
           <Map
             {...viewState}
-          mapStyle="mapbox://styles/mapbox/light-v9"
-          mapboxAccessToken="<mapbox_access_token>"
+            mapStyle="mapbox://styles/mapbox/light-v9"
+            mapboxAccessToken="<mapbox_access_token>"
             interactive={false}
           />
         )}

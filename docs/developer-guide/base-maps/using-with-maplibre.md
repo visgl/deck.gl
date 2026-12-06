@@ -209,7 +209,7 @@ function App() {
         {viewState => (
           <Map
             {...viewState}
-          mapStyle="https://tiles.openfreemap.org/styles/positron"
+            mapStyle="https://tiles.openfreemap.org/styles/positron"
             interactive={false}
           />
         )}
