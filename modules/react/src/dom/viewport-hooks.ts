@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {createContext, useCallback, useContext, useRef, useSyncExternalStore} from 'react';
+import {createContext, useCallback, useContext, useMemo, useRef, useSyncExternalStore} from 'react';
 import type {Deck, Viewport} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckGLRenderer} from '../shared/store';
@@ -68,6 +68,61 @@ export function useViewport(viewId?: string): Viewport | null {
   /** Reads the view's viewport, for `useSyncExternalStore` to compare between renders. */
   const getViewport = useCallback(() => findViewport(connection, viewId), [connection, viewId]);
   return useSyncExternalStore(connection.subscribe, getViewport, () => null);
+}
+
+/**
+ * The camera of a geospatial view, in the props that base map components take, such as
+ * react-map-gl's `Map`.
+ */
+export type BaseMapViewState = {
+  /** Longitude of the view's center. */
+  longitude: number;
+  /** Latitude of the view's center. */
+  latitude: number;
+  /** Zoom level. */
+  zoom: number;
+  /** Pitch in degrees. */
+  pitch: number;
+  /** Bearing in degrees. */
+  bearing: number;
+  /** The view's padding in pixels. */
+  padding: {top: number; bottom: number; left: number; right: number};
+};
+
+/**
+ * Reads a geospatial viewport's camera as base map props.
+ * @param viewport A viewport.
+ * @returns The camera, or `null` if the viewport isn't geospatial.
+ */
+function toBaseMapViewState(viewport: Viewport): BaseMapViewState | null {
+  if (!viewport.isGeospatial) {
+    return null;
+  }
+  const {
+    longitude,
+    latitude,
+    zoom,
+    pitch = 0,
+    bearing = 0
+  } = viewport as Viewport &
+    Partial<Pick<BaseMapViewState, 'longitude' | 'latitude' | 'pitch' | 'bearing'>>;
+  if (longitude === undefined || latitude === undefined) {
+    return null;
+  }
+  const {top = 0, bottom = 0, left = 0, right = 0} = viewport.padding ?? {};
+  return {longitude, latitude, zoom, pitch, bearing, padding: {top, bottom, left, right}};
+}
+
+/**
+ * Returns a geospatial view's camera as base map props, and re-renders the component when it
+ * changes. Spread it on a controlled base map, such as react-map-gl's `Map`, in `<Html behind>`.
+ * Experimental.
+ * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
+ * @returns The camera, or `null` before deck.gl first draws the view, or if it isn't geospatial.
+ */
+export function useViewState(viewId?: string): BaseMapViewState | null {
+  const viewport = useViewport(viewId);
+  return useMemo(() => viewport && toBaseMapViewState(viewport), [viewport]);
 }
 
 /**
