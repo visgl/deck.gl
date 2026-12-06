@@ -17,6 +17,7 @@ import {createRoot, type Root} from 'react-dom/client';
 import {MapView, type Viewport} from '@deck.gl/core';
 import {DeckGL, Html, useViewport} from '@deck.gl/react';
 import {placeElement} from '../../../modules/react/src/dom/html';
+import {watchDeckStartup} from './deck-startup-diagnostics';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -96,12 +97,15 @@ test('Html#places by viewId, position and behind', async () => {
     seen = useViewport();
     return null;
   }
+  // TEMPORARY: this test once timed out in CI before deck.gl's first frame, so report startup
+  const watch = watchDeckStartup();
   const app = renderInto(
     <DeckGL
       views={views}
       initialViewState={{main: VIEW_STATE, mini: {...VIEW_STATE, zoom: 8}}}
       width={200}
       height={200}
+      {...watch.deckProps}
     >
       <Html viewId="mini">
         <div id="in-mini" />
@@ -117,7 +121,11 @@ test('Html#places by viewId, position and behind', async () => {
   );
   // A failure must not leave this DeckGL in the page that later test files share
   try {
-    await vi.waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000});
+    await vi
+      .waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000})
+      .catch(async error => {
+        throw await watch.explain(error);
+      });
     const canvas = app.container.querySelector('canvas')!;
 
     const mini = document.querySelector('#in-mini')!.parentElement!;
