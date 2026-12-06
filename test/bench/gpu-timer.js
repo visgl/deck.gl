@@ -2,36 +2,38 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-const QUERY_TIMEOUT = 5000;
-
-/** Times explicit Deck redraws after the benchmark has stopped its animation loop. */
+/** Times the first render pass of an explicit Deck redraw on a single-viewport benchmark. */
 export function createGpuTimer(device) {
-  const querySet = device.createQuerySet({type: 'timestamp', count: 256});
-  const encoder = device.commandEncoder;
-  device.commandEncoder = device.createCommandEncoder({
-    id: encoder.props.id,
-    timeProfilingQuerySet: querySet
-  });
-  encoder.destroy();
+  const querySet = device.createQuerySet({type: 'timestamp', count: 2});
+  const beginRenderPass = device.beginRenderPass;
+  let measuredPass = false;
 
   return {
     async measure(draw) {
-      device.commandEncoder._gpuTimeMs = undefined;
-      draw();
-      const start = performance.now();
-      while (performance.now() - start < QUERY_TIMEOUT) {
-        const time = device.commandEncoder._gpuTimeMs;
-        if (Number.isFinite(time)) {
-          return time;
+      measuredPass = false;
+      device.beginRenderPass = props => {
+        if (measuredPass) {
+          return beginRenderPass.call(device, props);
         }
-        await new Promise(resolve => requestAnimationFrame(resolve));
+        measuredPass = true;
+        return beginRenderPass.call(device, {
+          ...props,
+          timestampQuerySet: querySet,
+          beginTimestampIndex: 0,
+          endTimestampIndex: 1
+        });
+      };
+      try {
+        draw();
+      } finally {
+        device.beginRenderPass = beginRenderPass;
       }
-      throw new Error('Timed out waiting for a GPU timestamp query.');
+      if (!measuredPass) {
+        throw new Error('Deck did not open a render pass for the benchmark frame.');
+      }
+      return await querySet.readTimestampDuration(0, 1);
     },
     destroy() {
-      const activeEncoder = device.commandEncoder;
-      device.commandEncoder = device.createCommandEncoder({id: activeEncoder.props.id});
-      activeEncoder.destroy();
       querySet.destroy();
     }
   };

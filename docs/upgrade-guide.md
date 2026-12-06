@@ -67,12 +67,21 @@ dependency is no longer needed.
 
 `@luma.gl/shadertools` becomes `@luma.gl/shaders`. The glTF, effects, text, splats, and
 Arrow rendering integrations move to the corresponding `@luma.gl/engine` subpaths.
-`@luma.gl/gpgpu` is consolidated into `@luma.gl/graph`: use `/gpu-data` for
-typed GPU columns and `/gpu-simple-graph` for the legacy evaluator operations.
+Use `@luma.gl/engine/text/2d` for the 2D renderer and `@luma.gl/engine/text/fonts`
+for font atlases.
+
+Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which
+replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points.
+Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
+Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations.
 WebGPU evaluator operations use `/gpu-simple-graph/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
 `@luma.gl/core/test-utils`. The Arrow integration is now published,
 so website builds no longer require a pinned luma.gl source checkout.
+
+Call `destroy()` on GPU resources such as textures and framebuffers. For glTF
+loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release
+its shared geometry and materials.
 
 `ShaderAssembler.getDefaultShaderAssembler()` is removed. Import `getShaderAssembler`
 from `@deck.gl/core` and call `getShaderAssembler('glsl')` or `getShaderAssembler('wgsl')`
