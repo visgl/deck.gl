@@ -151,41 +151,9 @@ a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
 the view's area under the deck.gl canvas. Move the map to the view's camera with
-[`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener):
-
-```tsx
-import {useState} from 'react';
-import {Map} from 'react-map-gl/maplibre';
-import type {Map as MapLibreMap} from 'maplibre-gl';
-import {WebMercatorViewport} from '@deck.gl/core';
-import {DeckGL, Html, useViewportListener} from '@deck.gl/react';
-
-function BaseMap() {
-  const [map, setMap] = useState<MapLibreMap | null>(null);
-  // Runs after each frame that changes the view of the enclosing <Html>, without a React render
-  useViewportListener(viewport => {
-    if (map && viewport instanceof WebMercatorViewport) {
-      const {longitude, latitude, zoom, pitch, bearing} = viewport;
-      map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
-    }
-  });
-  return (
-    <Map
-      mapStyle={MAP_STYLE}
-      interactive={false}
-      onLoad={event => setMap(event.target)}
-      style={{width: '100%', height: '100%'}}
-    />
-  );
-}
-
-<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-  <Html behind>
-    <BaseMap />
-  </Html>
-  <ScatterplotLayer id="points" data={POINTS} getPosition={d => d.position} />
-</DeckGL>;
-```
+[`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener). The
+[MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
+[Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 
 Users pan and zoom the map through deck.gl's controller, which moves the camera that the map
 follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
