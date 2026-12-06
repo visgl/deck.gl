@@ -14,9 +14,9 @@ import {useDeck, useProjection, useViewState} from '@deck.gl/react';
 useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null
 ```
 
-Returns a view's view state and re-renders the component when the view's camera changes. It is the view state deck.gl drew the view with: the app's `viewState`, or the controller's camera with `initialViewState`, with the overrides in the view's own [`viewState`](../core/view.md#viewstate) prop applied, and the view's [`padding`](../core/view.md#padding) when it has one. On a map root, it is the map's camera.
+Returns a view's view state and re-renders the component when the camera changes. The view state matches the frame deck.gl last drew. It includes the view's own [`viewState`](../core/view.md#viewstate) overrides and its [`padding`](../core/view.md#padding). On a map root, it is the map's camera.
 
-* `viewId` - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
+* `viewId` (string, optional) - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
 
 Returns `null` until deck.gl has rendered the view. For a view other than `MapView`, pass its view state type, such as `useViewState<OrbitViewState>('orbit')`.
 
@@ -32,7 +32,7 @@ function Labels({data}) {
 </DeckGL>;
 ```
 
-With several views, pass the id of the view to read. A function child of [`<Html>`](html.md#children) receives the view state of its `viewId`'s view, for example to spread on a controlled base map.
+An [`<Html>` function child](html.md#children) receives the same view state.
 
 ## `useProjection` {#useprojection}
 
@@ -42,7 +42,7 @@ useProjection(viewId?: string): Projection | null
 
 Returns the projection of a view's camera and re-renders the component when the camera or the view's size changes.
 
-* `viewId` - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
+* `viewId` (string, optional) - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
 
 Returns `null` until deck.gl has rendered the view. A `Projection` has:
 
@@ -70,7 +70,7 @@ function Route({path}: {path: [number, number][]}) {
 </DeckGL>;
 ```
 
-To pin one element to a position, use `<Html position>`, which moves it with the camera without a React render.
+To pin one element to a position, use [`<Html position>`](html.md#position). It moves with the camera without a React render.
 
 ## `useDeck` {#usedeck}
 
