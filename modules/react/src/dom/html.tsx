@@ -15,12 +15,22 @@ import {
   _useRethrowContentError as useRethrowContentError,
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
-import {HtmlViewContext, findViewport, useDeckConnection} from './viewport-hooks';
+import {
+  HtmlViewContext,
+  findViewport,
+  useDeckConnection,
+  useViewState,
+  type BaseMapViewState
+} from './viewport-hooks';
 
 /** Props of `<Html>`. */
 export type HtmlProps = {
-  /** React content. Renders in its own root, with the context of the tree around `<Html>`. */
-  children?: ReactNode;
+  /**
+   * React content. Renders in its own root, with the context of the tree around `<Html>`. A
+   * function receives the camera of the view, as base map props, and renders again when it
+   * changes. It renders once deck.gl has drawn a geospatial view.
+   */
+  children?: ReactNode | ((viewState: BaseMapViewState) => ReactNode);
   /**
    * Places the element in this view's area. Default: over the whole canvas. The viewport hooks
    * inside `<Html>` use this view too.
@@ -144,6 +154,15 @@ export function placeElement(
 }
 
 /**
+ * Calls an `<Html>` render function with the camera of its view, inside the content's root.
+ * @param props.render The render function.
+ */
+function ViewStateChildren({render}: {render: (viewState: BaseMapViewState) => ReactNode}) {
+  const viewState = useViewState();
+  return viewState ? render(viewState) : null;
+}
+
+/**
  * Renders HTML inside `DeckGL`: over the canvas, in one view's area, pinned to a position, or
  * behind the canvas. Its children render with `react-dom` into an element beside the canvas, with
  * the context of the tree around `<Html>`. The element is placed after each frame deck.gl draws,
@@ -247,7 +266,9 @@ export function Html({
 
   useIsomorphicLayoutEffect(() => {
     content.current = (
-      <HtmlViewContext.Provider value={viewId}>{children}</HtmlViewContext.Provider>
+      <HtmlViewContext.Provider value={viewId}>
+        {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+      </HtmlViewContext.Provider>
     );
     renderContent();
   });

@@ -16,7 +16,7 @@ import React, {
   type ReactNode
 } from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {MapView, type Viewport} from '@deck.gl/core';
+import {MapView, OrthographicView, type Viewport} from '@deck.gl/core';
 import {DeckGL, Html, useViewport} from '@deck.gl/react';
 import {placeElement} from '../../../modules/react/src/dom/html';
 import {watchDeckStartup} from './deck-startup-diagnostics';
@@ -422,6 +422,71 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
   } finally {
     await cleanup(app);
   }
+});
+
+test('Html#calls a render function with the camera of its view', async () => {
+  const views = [
+    new MapView({id: 'main'}),
+    new MapView({
+      id: 'mini',
+      x: 100,
+      y: 20,
+      width: 80,
+      height: 60,
+      viewState: {id: 'main', zoom: 8, pitch: 0, bearing: 0}
+    })
+  ];
+  function App({zoom}: {zoom: number}) {
+    return (
+      <DeckGL views={views} viewState={{...VIEW_STATE, zoom, pitch: 30}} width={200} height={200}>
+        <Html behind>
+          {viewState => (
+            <i id="main-camera">
+              {viewState.longitude},{viewState.latitude},{viewState.zoom},{viewState.pitch}
+            </i>
+          )}
+        </Html>
+        <Html viewId="mini">{viewState => <i id="mini-camera">{viewState.zoom}</i>}</Html>
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App zoom={12} />);
+  const text = (id: string) => document.querySelector(`#${id}`)?.textContent;
+  await vi.waitUntil(() => text('main-camera') && text('mini-camera'), {timeout: 5000});
+  expect(text('main-camera')).toBe('-122.45,37.78,12,30');
+  expect(text('mini-camera'), "the minimap's own zoom").toBe('8');
+
+  act(() => app.root.render(<App zoom={13} />));
+  await vi.waitUntil(() => text('main-camera') === '-122.45,37.78,13,30', {timeout: 5000});
+});
+
+test('Html#skips a render function in a view that is not geospatial', async () => {
+  let calls = 0;
+  const app = renderInto(
+    <DeckGL
+      views={new OrthographicView({id: 'flat'})}
+      initialViewState={{target: [0, 0, 0], zoom: 0}}
+      width={200}
+      height={200}
+    >
+      <Html>
+        <i id="flat-static" />
+      </Html>
+      <Html>
+        {() => {
+          calls++;
+          return <i id="flat-camera" />;
+        }}
+      </Html>
+    </DeckGL>
+  );
+  await vi.waitUntil(() => document.querySelector('#flat-static'), {timeout: 5000});
+  await vi.waitUntil(() => !document.querySelector('#flat-static')!.parentElement!.hidden, {
+    timeout: 5000
+  });
+  expect(calls).toBe(0);
+  expect(document.querySelector('#flat-camera')).toBeNull();
+  await cleanup(app);
 });
 
 test('placeElement#sizes the element to a canvas smaller than its parent', () => {
