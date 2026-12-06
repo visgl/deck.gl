@@ -95,7 +95,9 @@ export function createDeckConnection(): DeckConnection {
       return instance.getViewports();
     },
     getViewState: viewId => {
+      /** The root's `Deck` or overlay. */
       const instance = root?.store.getState().deckgl as ViewStateSource | null | undefined;
+      /** The view manager of the `Deck`, or of the overlay's `Deck`. */
       const viewManager = (instance?._deck ?? instance)?.viewManager;
       return viewManager?.getViewState(viewId) ?? null;
     },

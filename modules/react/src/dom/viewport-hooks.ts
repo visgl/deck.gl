@@ -62,7 +62,9 @@ export function useDeck<InstanceT extends DeckGLRenderer = Deck>(): InstanceT | 
  * @internal
  */
 export function useViewport(viewId: string | undefined, hookName: string): Viewport | null {
+  /** The enclosing `DeckGL`'s connection. */
   const connection = useDeckConnection(hookName);
+  /** The enclosing `<Html>`'s `viewId`, the default view. */
   const htmlViewId = useContext(HtmlViewContext);
   viewId ??= htmlViewId;
   /** Reads the view's viewport, for `useSyncExternalStore` to compare between renders. */
@@ -80,13 +82,16 @@ export function useViewport(viewId: string | undefined, hookName: string): Viewp
  * @returns The view state, or `null` before deck.gl first draws the view.
  */
 export function useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null {
+  /** The enclosing `DeckGL`'s connection. */
   const connection = useDeckConnection('useViewState');
+  /** The enclosing `<Html>`'s `viewId`, the default view. */
   const htmlViewId = useContext(HtmlViewContext);
   viewId ??= htmlViewId;
   /** The view state read for the last viewport, so a new object is only made on camera changes. */
   const cache = useRef<{viewport: Viewport; viewState: unknown} | null>(null);
   /** Reads the view state once for each new viewport, for `useSyncExternalStore` to compare. */
   const getViewState = useCallback(() => {
+    /** The view's viewport in the last frame. */
     const viewport = findViewport(connection, viewId);
     if (!viewport) {
       return null;
@@ -120,6 +125,7 @@ export type Projection = {
  * @returns The projection, or `null` before deck.gl first draws the view.
  */
 export function useProjection(viewId?: string): Projection | null {
+  /** The view's viewport in the last frame. */
   const viewport = useViewport(viewId, 'useProjection');
   return useMemo(
     () =>
