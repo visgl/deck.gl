@@ -182,28 +182,38 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 
   <TabItem value="react" label="React">
 
-Reverse-controlled maps, with `DeckGL` as the root and the map as its child, need `@deck.gl/react/legacy`. To add deck.gl to a map you create with `@deck.gl/react`, see [Using with maps](../react/using-with-maps.md).
+With `@deck.gl/react`, a reverse-controlled map renders in `<Html behind>`, under the deck.gl canvas, and follows deck.gl's camera. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](../react/using-with-maps.md).
 
 ```tsx
-import React from 'react';
+import React, {useState} from 'react';
 import {Map} from 'react-map-gl/mapbox';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import type {Map as MapboxMap} from 'mapbox-gl';
+import {WebMercatorViewport} from '@deck.gl/core';
+import {DeckGL, Html, useViewportListener} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-function App() {
-  const layers: [
-    new ScatterplotLayer({
-      id: 'deckgl-circle',
-      data: [
-        {position: [0.45, 51.47]}
-      ],
-      getPosition: d => d.position,
-      getFillColor: [255, 0, 0, 100],
-      getRadius: 1000,
-    })
-  ];
+function BaseMap() {
+  const [map, setMap] = useState<MapboxMap | null>(null);
+  // Moves the map after each frame that changes the view, without re-rendering React
+  useViewportListener(viewport => {
+    if (map && viewport instanceof WebMercatorViewport) {
+      const {longitude, latitude, zoom, pitch, bearing} = viewport;
+      map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+    }
+  });
+  return (
+    <Map
+      mapStyle="mapbox://styles/mapbox/light-v9"
+      mapboxAccessToken="<mapbox_access_token>"
+      interactive={false}
+      onLoad={event => setMap(event.target)}
+      style={{width: '100%', height: '100%'}}
+    />
+  );
+}
 
+function App() {
   return (
     <DeckGL
       initialViewState={{
@@ -212,11 +222,16 @@ function App() {
         zoom: 11
       }}
       controller
-      layers={layers}
     >
-      <Map
-        mapStyle="mapbox://styles/mapbox/light-v9"
-        mapboxAccessToken="<mapbox_access_token>"
+      <Html behind>
+        <BaseMap />
+      </Html>
+      <ScatterplotLayer
+        id="deckgl-circle"
+        data={[{position: [0.45, 51.47]}]}
+        getPosition={d => d.position}
+        getFillColor={[255, 0, 0, 100]}
+        getRadius={1000}
       />
     </DeckGL>
   );
@@ -241,7 +256,7 @@ All the [examples on this website](https://github.com/visgl/deck.gl/tree/master/
 
 When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component acts as the root component, and [MapboxOverlay](../../api-reference/mapbox/mapbox-overlay#example) is used with react-map-gl's `useControl` hook. 
 
-When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) is a child. In this case, `Map` will automatically interpret the deck.gl view state (i.e. latitude, longitude, zoom etc), so that deck.gl layers will render as a synchronized geospatial overlay over the underlying map.
+When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) renders in [`<Html behind>`](../../api-reference/react/html.md) under the deck.gl canvas. The map follows deck.gl's camera through [`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener), so deck.gl layers render as a synchronized geospatial overlay over the underlying map. With [`@deck.gl/react/legacy`](../../api-reference/react/legacy/deckgl.md), the `Map` is a child of `DeckGL`, which passes it the view state.
 
 
 ### Mapbox Token

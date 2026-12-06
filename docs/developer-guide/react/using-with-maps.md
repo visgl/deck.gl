@@ -146,11 +146,20 @@ time. See [Using with custom overlays](base-maps/using-with-custom-overlays.md).
 
 ## Reverse-controlled maps
 
-deck.gl's guides describe a third mode, reverse controlled, in which the `@deck.gl/react/legacy` `DeckGL`
-component is the root, a React Map GL `<Map>` is its child, and deck.gl owns the camera. Provider
-roots do not support this mode. `DeckGL` renders its children with the deck.gl reconciler, which accepts only deck.gl elements, so it cannot render a `<Map>` child. An application
-that needs reverse-controlled rendering should keep using
-[`@deck.gl/react/legacy`](../../api-reference/react/legacy/deckgl.md) for that map.
+In a reverse-controlled map, deck.gl owns the camera and the base map follows it, for example in
+a minimap or in several views that each have a base map.
+
+Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
+the view's area under the deck.gl canvas. Move the map to the view's camera with
+[`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener). The
+[MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
+[Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
+
+Users pan and zoom the map through deck.gl's controller, which moves the camera that the map
+follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
+such as its attribution, stay above the canvas. Call `map.resize()` when the view's size changes.
+The [html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap)
+has a main view and a minimap, each over its own map.
 
 ## Base map renderer and data provider
 
