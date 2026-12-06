@@ -10,7 +10,7 @@ import {
   PostProcessEffect
 } from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect, test} from 'vitest';
@@ -22,13 +22,20 @@ const webglTest = navigator.userAgent.includes('jsdom') ? test.skip : test;
 /** A post-processing pass that inverts colors, so its effect is easy to read back. */
 const invert = {
   name: 'invert',
-  fs: /* glsl */ `\
+  passes: [
+    {
+      kind: 'filter',
+      module: {
+        name: 'invert',
+        fs: /* glsl */ `\
 vec4 invert_filterColor_ext(vec4 color, vec2 texSize, vec2 texCoord) {
   return vec4(1.0 - color.rgb, color.a);
 }
-`,
-  passes: [{filter: true}]
-} as unknown as ShaderPass;
+`
+      }
+    }
+  ]
+} satisfies EffectDefinition;
 
 function createLayer(radius = 2e6) {
   return new ScatterplotLayer<[number, number]>({
@@ -190,6 +197,7 @@ webglTest('<deckEffect> elements apply and remove effects alongside the effects 
   try {
     await renderAndWait(true);
     await waitFor(() => center.join() === '0,255,255,255');
+    // The effect takes the id `invert-pass` from its shader module. `<deckEffect>` keeps it.
     const [mounted] = getEffects(deck).filter(effect => effect.id === 'invert-pass');
     expect(mounted).toBeDefined();
     expect(getEffects(deck)).toContain(lighting);

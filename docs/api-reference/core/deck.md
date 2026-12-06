@@ -2,7 +2,7 @@
 
 `Deck` is a class that takes deck.gl layer instances and viewport parameters, renders those layers as a transparent overlay, and handles events.
 
-If you are using React, you should not use this class directly. Instead you should be rendering the [DeckGL](../react/legacy/deckgl.md) React component.
+If you are using React, you should not use this class directly. Instead you should be rendering the [DeckGL](../react/deckgl.md) React component.
 
 
 ## Usage
@@ -47,6 +47,8 @@ The following properties are used to initialize a `Deck` instance. Any custom va
 #### `canvas` (HTMLCanvasElement | String, optional) {#canvas}
 
 The canvas to render into. It can be either a HTMLCanvasElement or the element id, and will be auto-created if not supplied.
+
+When Deck creates a WebGL device for a supplied canvas, finalizing the last Deck using it disposes of the device wrapper and its resize observers. By default the WebGL context stays available for reuse. Pass `deviceProps.ownsHandle: true` if Deck should also release the context when the canvas is removed during finalization.
 
 #### `_canvases` ((HTMLCanvasElement | String)[], optional) {#_canvases}
 
@@ -418,7 +420,7 @@ Remarks:
 
 #### `getTooltip` (Function) {#gettooltip}
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
@@ -431,6 +433,7 @@ Returns one of the following:
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  + `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 
@@ -956,11 +959,13 @@ new Deck({
 The two scene buffers use rounded drawing-buffer dimensions, with a minimum of one
 pixel per axis, and sampleable depth. The last post-process effect receives the
 full-size output target and is responsible for temporal reconstruction and upscaling.
+The experimental `_TemporalUpscaleEffect` does this with the luma.gl `TemporalUpscaler` on WebGPU.
 Invalid scales fall back to `1`; values above `1` are clamped to `1`.
 
 Effects receive `options.temporal`, typed as `TemporalFrame`, in `preRender` and
 `postRender`. It contains `frameIndex`, `renderScale`, `renderSize`, `outputSize`,
-`jitter` (render pixels), `jitterClip` (NDC), `phaseCount`, `targetId`, `objectVelocity`, and `reset`.
+`jitter` (render pixels), `jitterClip` (NDC), `currentJitter` and `previousJitter` (top-left UV units),
+`phaseCount`, `targetId`, `objectVelocity`, and `resetHistory`.
 `objectVelocity` reports whether the object pass ran.
 `depthTexture` and `velocityTexture` are initially `null` in `preRender`, and populated
 before `postRender`. Treat these textures as renderer-owned, valid for the current
@@ -969,7 +974,7 @@ WebGL).
 
 UV coordinates start at the top left, with positive X right and positive Y down.
 Depth is non-reversed device depth: near = 0, far = 1. The render-size `rgba16float`
-velocity texture stores unjittered `previousUV - currentUV` in XY, one minus the expected
+velocity texture stores unjittered `currentUV - previousUV` in XY (the luma.gl convention), one minus the expected
 previous device depth in Z, and validity in W. Background pixels and pixels without history
 have W = 0. Changing the projection coordinate system also requires a history reset.
 

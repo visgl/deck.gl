@@ -80,14 +80,14 @@ async function runVelocityPassTest(device: Device): Promise<void> {
     phaseCount: 8,
     depthTexture: scene.depthStencilAttachment!.texture,
     velocityTexture: null,
-    reset: true
+    resetHistory: true
   };
   const viewports = [new Viewport({id: 'main', x: 2, y: 2, width: 4, height: 4})];
   try {
     let texture = velocityPass.render(frame, viewports, 1)!;
     expect(texture.format).toBe('rgba16float');
     expect(await readPixel(device, texture, 3, 3)).toEqual([0, 0, 0, 0]);
-    frame.reset = false;
+    frame.resetHistory = false;
     frame.frameIndex++;
     texture = velocityPass.render(frame, viewports, 1)!;
     // Half-float bits for zero velocity, 1 - 0.25 depth and validity 1.
@@ -95,7 +95,7 @@ async function runVelocityPassTest(device: Device): Promise<void> {
     expect(stationary.slice(0, 2).map(value => value & 0x7fff)).toEqual([0, 0]);
     expect(stationary.slice(2)).toEqual([0x3a00, 0x3c00]);
     expect(await readPixel(device, texture, 0, 0)).toEqual([0, 0, 0, 0]);
-    frame.reset = true;
+    frame.resetHistory = true;
     texture = velocityPass.render(frame, viewports, 1)!;
     expect(await readPixel(device, texture, 3, 3)).toEqual([0, 0, 0, 0]);
   } finally {

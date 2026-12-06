@@ -332,6 +332,24 @@ test('SQL color scales accept one-based Arrow list subscripts', () => {
   ]);
 });
 
+test('SQL color scales share the default SQRT function with plain accessors', () => {
+  const {table} = evaluateAccessorQueries(
+    tableFromArrays({count: [1, 9, 100]}),
+    {
+      getSize: 'SQRT(count)',
+      getColor:
+        "SCALE_COLOR(SQRT(count), DOMAIN(1, 3, 10), PALETTE('#edf8b1', '#7fcdbb', '#2c7fb8'))"
+    },
+    undefined
+  );
+  expect(Array.from(table.getChild('getSize')!)).toEqual([1, 3, 10]);
+  expect(Array.from(table.getChild('getColor')!, color => Array.from(color))).toEqual([
+    [237, 248, 177, 255],
+    [127, 205, 187, 255],
+    [44, 127, 184, 255]
+  ]);
+});
+
 test('SQL scales use the caller parser and SQL functions', () => {
   const data = tableFromArrays({value: [0, 5]});
   const parse = vi.fn(() =>
@@ -442,4 +460,21 @@ test('resolved color scales remain available while SQL accessors refresh', async
     manager.finalize();
     device.destroy();
   }
+});
+
+test('SQL accessors resolve numeric, cyclic, and threshold scales', () => {
+  const data = tableFromArrays({value: [1, 2, 4]});
+  const {table, scales} = evaluateAccessorQueries(
+    data,
+    {
+      getRadius: 'SCALE_LINEAR(value, DOMAIN(1, 4), RANGE(10, 40))',
+      getLineColor: "SCALE_CYCLIC(value, DOMAIN(0, 4), PALETTE('#ff0000', '#0000ff'))",
+      getFillColor: "SCALE_THRESHOLD(value, ARRAY[2], PALETTE('#000000', '#ffffff'))"
+    },
+    undefined
+  );
+  expect(Array.from(table.getChild('getRadius')!)).toEqual([10, 20, 40]);
+  expect(scales.getLineColor.descriptor.type).toBe('cyclic');
+  expect(Array.from(table.getChild('getFillColor')!.get(0))).toEqual([0, 0, 0, 255]);
+  expect(Array.from(table.getChild('getFillColor')!.get(2))).toEqual([255, 255, 255, 255]);
 });

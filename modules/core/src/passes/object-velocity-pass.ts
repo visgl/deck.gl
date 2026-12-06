@@ -4,7 +4,7 @@
 
 import {Texture} from '@luma.gl/core';
 import type {Framebuffer, Parameters} from '@luma.gl/core';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import LayersPass from './layers-pass';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import type {LayersPassRenderOptions} from './layers-pass';
@@ -58,7 +58,7 @@ export default class ObjectVelocityPass extends LayersPass {
       this.release();
       return null;
     }
-    if (frame.reset) {
+    if (frame.resetHistory) {
       this.reset();
       for (const layer of options.layers) {
         if (this.shouldDrawLayer(layer)) (layer.state.motionVectors as MotionVectors).reset();

@@ -34,6 +34,8 @@ type TargetState = {
   key: string;
   buffers: Framebuffer[];
   temporalBuffers: boolean;
+  /** Jitter of the last active frame in top-left UV units. */
+  lastJitter: [number, number] | null;
   velocityPass: VelocityPass | null;
   objectVelocityPass: ObjectVelocityPass | null;
   lastUsed: number;
@@ -273,6 +275,7 @@ export default class DeckRenderer {
         key: '',
         buffers: this.targetStates.size ? [] : this.renderBuffers,
         temporalBuffers: false,
+        lastJitter: null,
         velocityPass: null,
         objectVelocityPass: null,
         lastUsed: this.renderCount,
@@ -355,6 +358,11 @@ export default class DeckRenderer {
       (2 * jitter[0]) / renderSize[0],
       (-2 * jitter[1]) / renderSize[1]
     ];
+    const resetHistory = key !== this.targetState.key;
+    const currentJitter: [number, number] = [jitter[0] / renderSize[0], jitter[1] / renderSize[1]];
+    const previousJitter: [number, number] =
+      resetHistory || !this.targetState.lastJitter ? currentJitter : this.targetState.lastJitter;
+    this.targetState.lastJitter = currentJitter;
     opts.temporal = {
       targetId: this.targetState.id,
       objectVelocity: false,
@@ -364,10 +372,12 @@ export default class DeckRenderer {
       outputSize,
       jitter,
       jitterClip,
+      currentJitter,
+      previousJitter,
       phaseCount,
       depthTexture: null,
       velocityTexture: null,
-      reset: key !== this.targetState.key
+      resetHistory
     };
     this.targetState.key = key;
     // The layers passes read `opts.temporal`. Each scene pass applies the jitter and the render
@@ -438,7 +448,10 @@ export default class DeckRenderer {
         renderBuffers.push(
           this.device.createFramebuffer({
             id: `deck-renderbuffer-${i}`,
-            colorAttachments: [texture]
+            colorAttachments: [texture],
+            ...(this.device.type === 'webgpu'
+              ? {depthStencilAttachment: 'depth24plus' as const}
+              : {})
           })
         );
       });
@@ -454,7 +467,8 @@ export default class DeckRenderer {
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
-      swapBuffer: renderBuffers[1]
+      swapBuffer: renderBuffers[1],
+      depthTexture: renderBuffers[0]?.depthStencilAttachment?.texture
     };
     for (const effect of effects) {
       if (effect.postRender) {

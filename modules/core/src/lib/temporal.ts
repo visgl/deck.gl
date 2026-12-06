@@ -32,6 +32,10 @@ export type TemporalFrame = {
   outputSize: [number, number];
   /** Top-left-origin render-pixel jitter; zero when disabled. */
   jitter: [number, number];
+  /** Current jitter in top-left UV units at render resolution (luma.gl `TemporalFrame`). */
+  currentJitter: [number, number];
+  /** Jitter of the previous frame in top-left UV units; equal to `currentJitter` after a reset. */
+  previousJitter: [number, number];
   /** Same jitter as a clip-space offset. */
   jitterClip: [number, number];
   /** Number of Halton samples before repetition. */
@@ -39,10 +43,10 @@ export type TemporalFrame = {
   /** Main-pass sampleable depth, with near = 0 and far = 1. */
   depthTexture: Texture | null;
   /**
-   * Render-size rgba16float: xy = previousUV - currentUV without jitter, z = 1 - expected
+   * Render-size rgba16float: xy = currentUV - previousUV without jitter, z = 1 - expected
    * previous device depth, w = validity. Object pixels approximate z with current depth. WebGPU only.
    */
   velocityTexture: Texture | null;
   /** History invalidated by activation, configuration, resize, or viewport set changes. */
-  reset: boolean;
+  resetHistory: boolean;
 };

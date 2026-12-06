@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Matrix4} from '@math.gl/core';
-import type {Matrix4Like} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
+import type {Matrix4Like} from '@math.gl/core/matrix';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import {getUniformsFromViewport} from '../shaderlib/project/viewport-uniforms';
 

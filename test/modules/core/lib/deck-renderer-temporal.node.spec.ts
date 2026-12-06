@@ -69,7 +69,7 @@ test('DeckRenderer temporal activation, history, picking and buffer reuse', () =
   expect(frame.renderSize).toEqual([40, 20]);
   expect(frame.outputSize).toEqual([80, 40]);
   expect(frame.phaseCount).toBe(32);
-  expect(frame.reset).toBe(true);
+  expect(frame.resetHistory).toBe(true);
   expect(frame.depthTexture!.props.usage & Texture.SAMPLE).toBeTruthy();
   expect(frame.velocityTexture).toBeNull();
   // The scene passes read `temporal`. The shared module props stay as they were, so that
@@ -78,7 +78,7 @@ test('DeckRenderer temporal activation, history, picking and buffer reuse', () =
   expect(frame.jitterClip[0]).toBeCloseTo((2 * frame.jitter[0]) / 40, 15);
   expect(frame.jitterClip[1]).toBeCloseTo((-2 * frame.jitter[1]) / 20, 15);
   renderer.renderLayers(options);
-  expect(frames[2].temporal!.reset).toBe(false);
+  expect(frames[2].temporal!.resetHistory).toBe(false);
   expect(frames[2].temporal!.jitter).not.toEqual(frame.jitter);
   expect(frames[2].temporal!.frameIndex).toBe(1);
   renderer.renderLayers({...options, isPicking: true});
@@ -86,14 +86,14 @@ test('DeckRenderer temporal activation, history, picking and buffer reuse', () =
   expect(frames[3].shaderModuleProps).toBeUndefined();
   expect((frames[3] as any).inputBuffer.width).toBe(80);
   renderer.renderLayers(options);
-  expect(frames[4].temporal!.reset).toBe(true);
+  expect(frames[4].temporal!.resetHistory).toBe(true);
   renderer.setProps({...props, _temporal: {jitter: false, velocity: false}});
   renderer.renderLayers(options);
   expect(frames[5].temporal!.jitter).toEqual([0, 0]);
   expect(frames[5].temporal!.frameIndex).toBe(0);
   renderer.setProps({...props, _temporal: {jitter: false, velocity: false}});
   renderer.renderLayers(options);
-  expect(frames[6].temporal!.reset).toBe(true);
+  expect(frames[6].temporal!.resetHistory).toBe(true);
   renderer.setProps({...props, _temporal: null});
   renderer.renderLayers(options);
   expect(frames[7].temporal).toBeUndefined();
@@ -153,13 +153,13 @@ test('DeckRenderer reuses sampleable external buffers and replaces unsampleable 
   expect(buffers[0].depthStencilAttachment!.texture.props.usage & Texture.SAMPLE).toBeTruthy();
   width = 100;
   renderer.renderLayers(options);
-  expect(frames[1].temporal.reset).toBe(true);
+  expect(frames[1].temporal.resetHistory).toBe(true);
   expect(frames[1].temporal.renderSize).toEqual([50, 20]);
   renderer.renderLayers({
     ...options,
     viewports: [new Viewport({id: 'other', width: 80, height: 40})]
   });
-  expect(frames[2].temporal.reset).toBe(true);
+  expect(frames[2].temporal.resetHistory).toBe(true);
   const unsampleable = device.createTexture({format: 'depth24plus', usage: Texture.RENDER});
   buffers[0].depthStencilAttachment = unsampleable.view;
   renderer.renderLayers(options);
@@ -285,7 +285,7 @@ test('temporal targets retain independent counters, buffers, resize and overlap 
   renderer.setProps({layerFilter: null, drawPickingColors: false, _temporal: {}});
   for (const canvasContext of [a, b, a, b]) renderer.renderLayers({...options, canvasContext});
   expect(frames.map(f => f.temporal.frameIndex)).toEqual([0, 0, 1, 1]);
-  expect(frames.map(f => f.temporal.reset)).toEqual([true, true, false, false]);
+  expect(frames.map(f => f.temporal.resetHistory)).toEqual([true, true, false, false]);
   expect(frames[0].temporal.targetId).toBe(frames[2].temporal.targetId);
   expect(frames[0].temporal.targetId).not.toBe(frames[1].temporal.targetId);
   expect(frames[0].inputBuffer).toBe(frames[2].inputBuffer);
@@ -293,8 +293,8 @@ test('temporal targets retain independent counters, buffers, resize and overlap 
   width = 100;
   renderer.renderLayers({...options, canvasContext: a});
   renderer.renderLayers({...options, canvasContext: b});
-  expect(frames[4].temporal.reset).toBe(true);
-  expect(frames[5].temporal.reset).toBe(false);
+  expect(frames[4].temporal.resetHistory).toBe(true);
+  expect(frames[5].temporal.resetHistory).toBe(false);
   const warn = vi.spyOn(log, 'warn');
   renderer.renderLayers({
     ...options,
@@ -314,7 +314,7 @@ test('temporal targets retain independent counters, buffers, resize and overlap 
   expect(warn.mock.calls[0][0]).toContain('inset');
   warn.mockRestore();
   renderer.renderLayers({...options, canvasContext: a});
-  expect(frames[8].temporal.reset).toBe(true);
+  expect(frames[8].temporal.resetHistory).toBe(true);
   expect(frames[8].temporal.frameIndex).toBe(0);
   renderer.finalize();
   device.destroy();

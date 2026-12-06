@@ -3,28 +3,20 @@
 // Copyright (c) vis.gl contributors
 
 /* global google */
-import type {GLParameters} from '@luma.gl/core/webgl-constants';
-import {GL} from '@luma.gl/core/webgl-constants';
 import {WebGLDevice} from '@luma.gl/core/webgl';
 import {
   createDeckInstance,
   destroyDeckInstance,
   getViewPropsFromOverlay,
   getViewPropsFromCoordinateTransformer,
+  moveMapToViewState,
   POSITIONING_CONTAINER_ID
 } from './utils';
 import {Deck, _flatten as flatten} from '@deck.gl/core';
 
-import type {DeckProps, Layer, MapViewState} from '@deck.gl/core';
+import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
 import type {Device, Framebuffer} from '@luma.gl/core';
 const HIDE_ALL_LAYERS = () => false;
-const GL_STATE: GLParameters = {
-  depthMask: true,
-  depthTest: true,
-  blend: true,
-  blendFunc: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA, GL.ONE, GL.ONE_MINUS_SRC_ALPHA],
-  blendEquation: GL.FUNC_ADD
-};
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
@@ -52,6 +44,12 @@ export type GoogleMapsOverlayProps = Omit<
 export default class GoogleMapsOverlay {
   private props: GoogleMapsOverlayProps = {};
   private _map: google.maps.Map | null = null;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck: Deck | null = null;
   private _overlay: google.maps.WebGLOverlayView | google.maps.OverlayView | null = null;
   private _positioningOverlay: google.maps.OverlayView | null = null;
@@ -108,9 +106,24 @@ export default class GoogleMapsOverlay {
         Object.assign(parentStyle, props.style);
         props.style = null;
       }
-      this._deck.setProps(props);
+      // The overlay's own handler stays on deck.gl; it calls the app's from `this.props`
+      const {onViewStateChange: _onViewStateChange, ...deckProps} = props;
+      this._deck.setProps(deckProps);
     }
   }
+
+  /**
+   * Moves the map when deck.gl is asked to change its camera, as navigation widgets do. The map
+   * owns the camera, so deck.gl's own view state would be overwritten on the next draw. The app's
+   * `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this.props.onViewStateChange?.(params) || params.viewState;
+    if (this._map) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
 
   /** Equivalent of `deck.pickObject`. */
   pickObject(params) {
@@ -125,6 +138,23 @@ export default class GoogleMapsOverlay {
   /** Equivalent of `deck.pickMultipleObjects`. */
   pickObjects(params) {
     return this._deck && this._deck.pickObjects(params);
+  }
+
+  /**
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
+   */
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
+  }
+
+  /**
+   * Forwards `Deck.getCanvas`.
+   * @returns The canvas the overlay draws to, or `null` before it is created.
+   */
+  getCanvas(): HTMLCanvasElement | null {
+    return this._deck?.getCanvas() ?? null;
   }
 
   /** Remove the overlay and release all underlying resources. */
@@ -239,7 +269,7 @@ export default class GoogleMapsOverlay {
       this._map,
       (this._overlay as google.maps.OverlayView).getPanes()?.overlayLayer,
       this._deck,
-      this.props
+      {...this.props, onViewStateChange: this._onViewStateChange}
     );
   }
 
@@ -262,7 +292,7 @@ export default class GoogleMapsOverlay {
         this._map,
         this._positioningContainer,
         this._deck,
-        this.props
+        {...this.props, onViewStateChange: this._onViewStateChange}
       );
     } else if (this._deck?.props.parent && this._positioningContainer) {
       // _onContextRestored creates Deck with Google's context, and may have run first
@@ -310,7 +340,8 @@ export default class GoogleMapsOverlay {
     const deck = createDeckInstance(this._map, this._positioningContainer, this._deck, {
       gl,
       _customRender,
-      ...this.props
+      ...this.props,
+      onViewStateChange: this._onViewStateChange
     });
     this._deck = deck;
 
@@ -320,13 +351,12 @@ export default class GoogleMapsOverlay {
     // @ts-ignore accessing protected member
     const animationLoop = deck.animationLoop!;
     animationLoop._renderFrame = () => {
-      const ab = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
       // @ts-expect-error accessing protected member
       const device: Device = deck.device;
-      device.withParametersWebGL({}, () => {
+      const arrayBuffer = device.getParametersWebGL(gl.ARRAY_BUFFER_BINDING);
+      device.withParametersWebGL({[gl.ARRAY_BUFFER_BINDING]: arrayBuffer}, () => {
         animationLoop.props.onRender(animationLoop.animationProps!);
       });
-      gl.bindBuffer(gl.ARRAY_BUFFER, ab);
     };
   }
 
@@ -390,7 +420,7 @@ export default class GoogleMapsOverlay {
       // which we need to pass onto deck. Wrap external handle so luma.gl
       // treats it as a proper Framebuffer resource.
       if (device instanceof WebGLDevice) {
-        const externalFbo = device.getParametersWebGL(GL.FRAMEBUFFER_BINDING);
+        const externalFbo = device.getParametersWebGL(gl.FRAMEBUFFER_BINDING);
         let _framebuffer: Framebuffer | null = null;
         if (externalFbo) {
           if (this._externalFramebuffer?.handle !== externalFbo) {
@@ -421,11 +451,18 @@ export default class GoogleMapsOverlay {
           stencilFunc: [gl.ALWAYS, 0, 255, gl.ALWAYS, 0, 255]
         });
 
-        device.withParametersWebGL(GL_STATE, () => {
-          deck._drawLayers('google-vector', {
-            clearCanvas: false
-          });
-        });
+        device.withParametersWebGL(
+          {
+            depthMask: true,
+            depthTest: true,
+            blend: true,
+            blendFunc: [gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
+            blendEquation: gl.FUNC_ADD
+          },
+          () => {
+            deck._drawLayers('google-vector', {clearCanvas: false});
+          }
+        );
       }
     } else if (!interleaved) {
       deck.redraw();

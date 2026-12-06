@@ -4,7 +4,7 @@
 
 import {test, expect, vi} from 'vitest';
 import {NullDevice} from '@luma.gl/core/test-utils';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import {Viewport} from '@deck.gl/core';
 import type {TemporalFrame} from '@deck.gl/core';
 import VelocityPass from '@deck.gl/core/passes/velocity-pass';
@@ -31,7 +31,7 @@ test('VelocityPass assembles WGSL and updates per-viewport history and resources
     phaseCount: 8,
     depthTexture: depth,
     velocityTexture: null,
-    reset: true
+    resetHistory: true
   };
   const viewports = [new Viewport({id: 'main', width: 8, height: 8})];
   const pass = new VelocityPass(device);
@@ -39,14 +39,14 @@ test('VelocityPass assembles WGSL and updates per-viewport history and resources
   expect(texture.format).toBe('rgba16float');
   expect(texture.width).toBe(8);
   const setProps = vi.spyOn((pass as any).model.shaderInputs, 'setProps');
-  frame.reset = false;
+  frame.resetHistory = false;
   pass.render(frame, viewports, 1);
   expect(setProps.mock.calls[0][0]).toMatchObject({
     velocity: {valid: 1, reprojection: new Matrix4()}
   });
   pass.render(frame, [new Viewport({id: 'main', width: 4, height: 8})], 1);
   expect(setProps.mock.calls[1][0]).toMatchObject({velocity: {valid: 0}});
-  frame.reset = true;
+  frame.resetHistory = true;
   pass.render(frame, viewports, 1);
   expect(setProps.mock.calls[2][0]).toMatchObject({velocity: {valid: 0}});
   pass.delete();

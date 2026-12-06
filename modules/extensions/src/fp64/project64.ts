@@ -3,8 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-disable camelcase */
-import {Matrix4} from '@math.gl/core';
-import type {NumberArray16} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
+import type {NumberArray16} from '@math.gl/core/matrix';
 import {fp64} from '@luma.gl/shaders';
 import type {ShaderModule} from '@luma.gl/shaders';
 const {fp64ify, fp64ifyMatrix4} = fp64;

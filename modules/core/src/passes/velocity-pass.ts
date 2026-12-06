@@ -4,7 +4,7 @@
 
 import {Texture} from '@luma.gl/core';
 import type {Device, Framebuffer, TextureFormatDepthStencil} from '@luma.gl/core';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import {ClipSpace} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import type Viewport from '../viewports/viewport';
@@ -56,7 +56,8 @@ fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0);
   }
   let ndc = previous.xyz / previous.w;
-  let displacement = (ndc.xy - clip.xy) * vec2<f32>(0.5, -0.5);
+  // luma.gl motion convention: current unjittered UV minus previous UV.
+  let displacement = (clip.xy - ndc.xy) * vec2<f32>(0.5, -0.5);
   // Convert viewport-relative displacement to full texture UV displacement.
   let size = vec2<f32>(textureDimensions(sceneDepth));
   // One minus the previous device depth. Most depth values are close to 1, and the half-float
@@ -135,7 +136,7 @@ export default class VelocityPass {
       this.framebuffer.attachResource(texture);
     }
     this.framebuffer.resize(frame.renderSize);
-    if (frame.reset) this.reset();
+    if (frame.resetHistory) this.reset();
     const clearPass = this.device.beginRenderPass({
       framebuffer: this.framebuffer,
       clearColor: [0, 0, 0, 0],

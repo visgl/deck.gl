@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import {WebMercatorViewport, Viewport, getShaderAssembler} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {SimpleMeshLayer, ScenegraphLayer} from '@deck.gl/mesh-layers';
@@ -425,7 +425,7 @@ test('object pass releases absent owners and copies only after every viewport dr
     views: {},
     viewports: [viewport, new Viewport({id: 'b', width: 64, height: 64})],
     onViewportActive() {},
-    temporal: {targetId: 'a', depthTexture: depth, renderSize: [64, 64], reset: false}
+    temporal: {targetId: 'a', depthTexture: depth, renderSize: [64, 64], resetHistory: false}
   } as any;
   pass.renderVelocity(options);
   expect(draw).toHaveBeenCalledTimes(2);

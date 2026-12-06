@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {ShaderModule} from '@luma.gl/shaders';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 
 /** Packs viewport UV motion into two unorm8 pairs; x == 0 is reserved for the clear value. */
 export function packObjectVelocity(value: readonly number[]): [number, number, number, number] {
@@ -41,7 +41,7 @@ fn velocity_pack(displacement: vec2<f32>) -> vec4<f32> {
 }
 fn velocity_color(previous: vec4<f32>, current: vec4<f32>) -> vec4<f32> {
   if (previous.w <= 0.0 || current.w <= 0.0) { return vec4<f32>(0.0); }
-  return velocity_pack((previous.xy / previous.w - current.xy / current.w) * vec2<f32>(0.5, -0.5));
+  return velocity_pack((current.xy / current.w - previous.xy / previous.w) * vec2<f32>(0.5, -0.5));
 }
 `,
   uniformTypes: {

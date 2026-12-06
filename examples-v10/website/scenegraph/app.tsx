@@ -5,10 +5,10 @@
 /* global fetch */
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {ScenegraphLayer} from '@deck.gl/mesh-layers';
+import {ScenegraphLayer} from '@deck.gl/react/mesh-layers';
 import {log} from '@deck.gl/core';
 import {tableFromArrays} from 'apache-arrow';
 import sampleData from './all.json';
@@ -32,7 +32,6 @@ const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 39.1,
   longitude: -94.57,
   zoom: 3.8,
-  maxZoom: 16,
   pitch: 0,
   bearing: 0
 };
@@ -131,6 +130,7 @@ export default function App({
   onDataLoad?: (count: number) => void;
   mapStyle?: string;
 }) {
+  const [map, setMap] = useState<MapRef | null>(null);
   const [data, setData] = useState(DATA);
   useEffect(() => {
     const abortController = new AbortController();
@@ -144,42 +144,42 @@ export default function App({
     return () => abortController.abort();
   }, []);
 
-  const layer = new ScenegraphLayer<AircraftRow>({
-    id: 'scenegraph-layer',
-    data,
-    dataTransform: normalizeData,
-    onDataLoad: () => onDataLoad?.(data.states.length),
-    pickable: true,
-    sizeScale,
-    scenegraph: MODEL_URL,
-    _animations: ANIMATIONS,
-    sizeMinPixels: 0.1,
-    sizeMaxPixels: 1.5,
-    getPosition: {sql: 'ARRAY_FLOAT64(longitude, latitude, altitude)'},
-    getOrientation: ({verticalRate, velocity, trueTrack}) => {
-      // -90 looking up, +90 looking down
-      const pitch = (-Math.atan2(verticalRate ?? 0, velocity ?? 0) * 180) / Math.PI;
-      return [pitch, -(trueTrack ?? 0), 90];
-    },
-    getScale: {
-      sql: `\
+  return (
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      maxZoom={16}
+    >
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <ScenegraphLayer<AircraftRow>
+          id="scenegraph-layer"
+          data={data}
+          dataTransform={normalizeData}
+          onDataLoad={() => onDataLoad?.(data.states.length)}
+          pickable={true}
+          sizeScale={sizeScale}
+          scenegraph={MODEL_URL}
+          _animations={ANIMATIONS}
+          sizeMinPixels={0.1}
+          sizeMaxPixels={1.5}
+          getPosition={{sql: 'ARRAY[longitude, latitude, altitude]'}}
+          getOrientation={({verticalRate, velocity, trueTrack}) => {
+            // -90 looking up, +90 looking down
+            const pitch = (-Math.atan2(verticalRate ?? 0, velocity ?? 0) * 180) / Math.PI;
+            return [pitch, -(trueTrack ?? 0), 90];
+          }}
+          getScale={{
+            sql: `\
         CASE WHEN lastContact < -${DROP_IF_OLDER_THAN_SECONDS}
           THEN ARRAY_FLOAT32(0, 0, 0)
           ELSE ARRAY_FLOAT32(1, 1, 1)
         END`
-    }
-  });
-
-  return (
-    <DeckGL
-      device={device}
-      layers={[layer]}
-      initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
-    >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+          }}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

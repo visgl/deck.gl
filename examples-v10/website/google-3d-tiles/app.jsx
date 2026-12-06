@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState, useMemo, useCallback} from 'react';
+import React, {useState, useCallback} from 'react';
 import {scaleLinear} from 'd3-scale';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {MapView, _GlobeView as GlobeView, TerrainController} from '@deck.gl/core';
-import {GeoJsonLayer} from '@deck.gl/layers';
-import {Tile3DLayer} from '@deck.gl/geo-layers';
+import {DeckGL} from '@deck.gl/react';
+import {GlobeView, MapView} from '@deck.gl/react/core';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
+import {Tile3DLayer} from '@deck.gl/react/geo-layers';
+import {TerrainController} from '@deck.gl/core';
 import {DataFilterExtension, _TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
 
 const GOOGLE_MAPS_API_KEY = process.env.GoogleMapsAPIKey; // eslint-disable-line
@@ -48,6 +49,9 @@ function getTooltip({object}) {
   );
 }
 
+/** Controller of the map view, kept stable so deck.gl does not rebuild it on each render. */
+const MAP_CONTROLLER = {type: TerrainController, touchRotate: true, inertia: 500};
+
 /**
  * @param {{
  *   device?: import('@luma.gl/core').Device,
@@ -71,53 +75,12 @@ export default function App({
   const onTraversalComplete = selectedTiles => {
     const uniqueCredits = new Set();
     selectedTiles.forEach(tile => {
-      const {copyright} = tile.content.gltf.asset;
+      const {copyright} = tile.content.gltf.json.asset;
       copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
     });
     setCredits([...uniqueCredits].join('; '));
     return selectedTiles;
   };
-
-  const layers = [
-    new Tile3DLayer({
-      id: 'google-3d-tiles',
-      data: TILESET_URL,
-      loadOptions: {
-        core: {fetch: {headers: {'X-GOOG-API-KEY': GOOGLE_MAPS_API_KEY}}},
-        tileset: {
-          maximumScreenSpaceError: 20,
-          maximumMemoryUsage: 512,
-          memoryAdjustedScreenSpaceError: true,
-          onTraversalComplete
-        }
-      },
-      pickable: '3d',
-      operation: 'terrain+draw'
-    }),
-    new GeoJsonLayer({
-      id: 'buildings',
-      data: BUILDING_DATA,
-      extensions: [new DataFilterExtension({filterSize: 1}), new TerrainExtension()],
-      stroked: false,
-      filled: true,
-      getFillColor: ({properties}) => colorScale(properties.distance_to_nearest_tree),
-      opacity,
-      getFilterValue: f => f.properties.distance_to_nearest_tree,
-      filterRange: [distance, 500],
-      pickable: true
-    })
-  ];
-
-  const view = useMemo(
-    () =>
-      globeView
-        ? new GlobeView({id: 'view', controller: true})
-        : new MapView({
-            id: 'view',
-            controller: {type: TerrainController, touchRotate: true, inertia: 500}
-          }),
-    [globeView]
-  );
 
   return (
     <div>
@@ -125,12 +88,43 @@ export default function App({
         device={device}
         key={globeView ? 'globe' : 'map'}
         style={{backgroundColor: '#061714'}}
-        views={view}
         viewState={viewState}
         onViewStateChange={onViewStateChange}
-        layers={layers}
         getTooltip={getTooltip}
-      />
+      >
+        {globeView ? (
+          <GlobeView id="view" controller={true} minimumElevation={-500} />
+        ) : (
+          <MapView id="view" minimumElevation={-500} controller={MAP_CONTROLLER} />
+        )}
+        <Tile3DLayer
+          id="google-3d-tiles"
+          data={TILESET_URL}
+          loadOptions={{
+            core: {fetch: {headers: {'X-GOOG-API-KEY': GOOGLE_MAPS_API_KEY}}},
+            tileset: {
+              maximumScreenSpaceError: 20,
+              maximumMemoryUsage: 512,
+              memoryAdjustedScreenSpaceError: true,
+              onTraversalComplete
+            }
+          }}
+          pickable="3d"
+          operation="terrain+draw"
+        />
+        <GeoJsonLayer
+          id="buildings"
+          data={BUILDING_DATA}
+          extensions={[new DataFilterExtension({filterSize: 1}), new TerrainExtension()]}
+          stroked={false}
+          filled={true}
+          getFillColor={({properties}) => colorScale(properties.distance_to_nearest_tree)}
+          opacity={opacity}
+          getFilterValue={f => f.properties.distance_to_nearest_tree}
+          filterRange={[distance, 500]}
+          pickable={true}
+        />
+      </DeckGL>
       <div
         style={{position: 'absolute', left: '8px', bottom: '4px', color: 'white', fontSize: '10px'}}
       >
