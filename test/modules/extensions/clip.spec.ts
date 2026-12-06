@@ -343,7 +343,10 @@ function getClipTestPositions([west, south, east, north]: number[]): {
   const outside: number[][] = [];
   for (const lng of [west, east]) {
     for (const lat of [south, north]) {
-      const dLng = lng === west ? 0.4 : -0.4;
+      // The same ground distance as the latitude offset, so that each point is a few pixels
+      // from the edge also near the pole
+      const lngOffset = 0.3 / Math.cos((lat * Math.PI) / 180);
+      const dLng = lng === west ? lngOffset : -lngOffset;
       const dLat = lat === south ? 0.3 : -0.3;
       inside.push([lng + dLng, lat + dLat]);
       outside.push([lng - dLng, lat + dLat], [lng + dLng, lat - dLat]);
