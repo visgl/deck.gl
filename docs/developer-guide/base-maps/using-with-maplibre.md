@@ -226,7 +226,7 @@ function App() {
 }
 ```
 
-The map renders with React on each camera change. To move it without a React render, call its `jumpTo` from [`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener), as the [html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap) does.
+The map renders in the same frame as deck.gl, so it stays in step with the layers. The [html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap) has a main view and a minimap, each over its own map.
 
   </TabItem>
 </Tabs>

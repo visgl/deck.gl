@@ -196,7 +196,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     const Bridge: ContextBridge = useContextBridge();
-    /** For `useDeck`, `useViewport` and `useViewportListener` inside this root. */
+    /** For `useDeck`, the view hooks and `<Html>` inside this root. */
     const [connection] = useState(createDeckConnection);
     // An error caught inside the reconciler root, rethrown below so the application's
     // error boundaries handle it.

@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapEvent} from 'react-map-gl/maplibre';
-import type {Map as MapLibreMap} from 'maplibre-gl';
-import {MapView, WebMercatorViewport} from '@deck.gl/core';
+import {Map} from 'react-map-gl/maplibre';
+import {MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
-import {DeckGL, Html, useViewportListener} from '@deck.gl/react';
+import {DeckGL, Html} from '@deck.gl/react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -22,6 +21,9 @@ const LIGHT = 'https://tiles.openfreemap.org/styles/positron';
 const SF = {longitude: -122.42, latitude: 37.77};
 /** The main view's starting camera. */
 const INITIAL_VIEW_STATE = {main: {...SF, zoom: 11, pitch: 30, bearing: 0}};
+
+/** Fills the `<Html>` element, which has the view's size. */
+const MAP_SIZE = {width: '100%', height: '100%'};
 
 /** The main view, and a minimap in its top-right corner. */
 const VIEWS = [
@@ -49,44 +51,6 @@ const POINTS: Point[] = Array.from({length: 400}, (_, i) => ({
   ]
 }));
 
-/**
- * A MapLibre map that follows the camera of the enclosing `<Html>`'s view. It moves with `jumpTo`
- * after each frame that changes the view, without re-rendering React.
- */
-function BaseMap({mapStyle, attribution = true}: {mapStyle: string; attribution?: boolean}) {
-  /** The MapLibre map, once it has loaded. */
-  const [map, setMap] = useState<MapLibreMap | null>(null);
-  /** The view's size the map was last resized to. */
-  const size = useRef('');
-
-  useViewportListener(viewport => {
-    if (!map || !(viewport instanceof WebMercatorViewport)) {
-      return;
-    }
-    /** The view's size. Resizing reallocates the map's canvas, so only when this changes. */
-    const nextSize = `${viewport.width}x${viewport.height}`;
-    if (nextSize !== size.current) {
-      size.current = nextSize;
-      map.resize();
-    }
-    const {longitude, latitude, zoom, pitch, bearing} = viewport;
-    map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
-  });
-
-  /** Keeps the map from onLoad. react-map-gl's ref is set before the map exists. */
-  const onLoad = useCallback((event: MapEvent) => setMap(event.target), []);
-
-  return (
-    <Map
-      mapStyle={mapStyle}
-      interactive={false}
-      attributionControl={attribution ? undefined : false}
-      onLoad={onLoad}
-      style={{width: '100%', height: '100%'}}
-    />
-  );
-}
-
 /** Two reverse-controlled base maps under a standalone `DeckGL`, with a pinned marker. */
 function App() {
   /** The widgets, created once so deck.gl keeps them across renders. */
@@ -95,11 +59,19 @@ function App() {
   return (
     <DeckGL views={VIEWS} initialViewState={INITIAL_VIEW_STATE} widgets={widgets}>
       <Html behind viewId="main">
-        <BaseMap mapStyle={DARK} />
+        {viewState => <Map {...viewState} mapStyle={DARK} interactive={false} style={MAP_SIZE} />}
       </Html>
       <Html behind viewId="minimap">
         {/* The main map credits the same data, and the minimap is too small for a second credit */}
-        <BaseMap mapStyle={LIGHT} attribution={false} />
+        {viewState => (
+          <Map
+            {...viewState}
+            mapStyle={LIGHT}
+            interactive={false}
+            attributionControl={false}
+            style={MAP_SIZE}
+          />
+        )}
       </Html>
 
       <ScatterplotLayer<Point>

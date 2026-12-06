@@ -99,14 +99,14 @@ deckRef.current?.pickObject({x, y});
 
 To re-render when the instance is created or torn down, store it in state with `onDeckChange`.
 In place of `DeckGLContext`, components inside `DeckGL` can read the instance with
-[`useDeck`](../../api-reference/react/hooks.md#usedeck), and viewports with
-[`useViewport`](../../api-reference/react/hooks.md#useviewport).
+[`useDeck`](../../api-reference/react/hooks.md#usedeck), and a view's camera with
+[`useViewState`](../../api-reference/react/hooks.md#useviewstate).
 
 ### Replace HTML and function children
 
-HTML children and function children become [`<Html>`](../../api-reference/react/html.md). Inside
-it, [`useViewport`](../../api-reference/react/hooks.md#useviewport) reads the viewport that a
-function child received as an argument:
+HTML children and function children become [`<Html>`](../../api-reference/react/html.md). A
+function child of `<Html>` receives the view state of its view, as the `viewState` argument of a
+function child did:
 
 ```tsx
 // Before
@@ -117,17 +117,12 @@ function child received as an argument:
 </DeckGL>
 
 // After
-function ZoomLabel() {
-  const viewport = useViewport();
-  return <span className="label">Zoom {viewport?.zoom.toFixed(1)}</span>;
-}
-
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
   <MapView id="minimap" x="75%" width="25%" height="25%" />
   <Html viewId="minimap">
-    <ZoomLabel />
+    {viewState => <span className="label">Zoom {viewState.zoom.toFixed(1)}</span>}
   </Html>
-</DeckGL>;
+</DeckGL>
 ```
 
 To pin content to a position, which needed `viewport.project` in a function child, use the
