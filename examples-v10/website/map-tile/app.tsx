@@ -5,7 +5,7 @@
 import React, {useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL, Html, useViewport} from '@deck.gl/react';
+import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
 import {TileLayer} from '@deck.gl/react/geo-layers';
 import {BitmapLayer, PathLayer} from '@deck.gl/layers';
@@ -46,7 +46,7 @@ const LINK_STYLE: React.CSSProperties = {
 
 /** Reports the camera's zoom to the website's controls when it changes. */
 function ZoomReporter({onZoomChange}: {onZoomChange?: (zoom: number) => void}) {
-  const zoom = useViewport()?.zoom;
+  const zoom = useViewState()?.zoom;
   useEffect(() => {
     if (zoom !== undefined) {
       onZoomChange?.(zoom);
