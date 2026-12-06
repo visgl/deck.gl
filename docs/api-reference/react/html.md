@@ -76,9 +76,9 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 
 ## Remarks
 
-- The element is hidden until deck.gl has drawn the view it is placed in.
+- The element is hidden until deck.gl has drawn the view it is placed in. While it is hidden, its children render in a hidden [`Activity`](https://react.dev/reference/react/Activity): their effects run once the element is shown, so content that measures itself sees its laid-out size.
 - Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
-- Inside a `Suspense` boundary that shows its fallback, the element is hidden.
+- Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.
 - On the server, `<Html>` renders nothing.
 - To place content from a viewport in a React render instead, read it with [`useViewport`](hooks.md#useviewport). To update the DOM on every camera change without a render, use [`useViewportListener`](hooks.md#useviewportlistener).
 

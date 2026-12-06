@@ -11,6 +11,8 @@ import React, {
   createContext,
   useContext,
   useState,
+  useLayoutEffect,
+  useRef,
   type ReactNode
 } from 'react';
 import {createRoot, type Root} from 'react-dom/client';
@@ -340,6 +342,17 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     }
     return null;
   }
+  /** What the layout effect of a child of `<Html>` saw, in order. */
+  const layout: string[] = [];
+  /** Measures its box in a layout effect, as content that sizes itself would. */
+  function Measure() {
+    const ref = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+      layout.push(`mount ${ref.current!.getBoundingClientRect().width > 0}`);
+      return () => void layout.push('cleanup');
+    }, []);
+    return <i ref={ref} style={{display: 'block', width: 10, height: 10}} />;
+  }
   /** Renders the app, inside `act`. */
   const render = () =>
     act(() =>
@@ -348,6 +361,7 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
           <Suspense fallback={null}>
             <Html>
               <Counter label="suspended" />
+              <Measure />
             </Html>
             <Pending />
           </Suspense>
@@ -367,6 +381,7 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     suspended = true;
     render();
     await vi.waitUntil(() => host.hidden, {timeout: 3000});
+    await vi.waitUntil(() => layout.at(-1) === 'cleanup', {timeout: 3000});
 
     suspended = false;
     await act(async () => {
@@ -376,6 +391,12 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     await vi.waitUntil(() => !host.hidden, {timeout: 3000});
     expect(button()!.parentElement, 'the same element').toBe(host);
     expect(button()!.textContent, 'its state survives').toBe('suspended:none:1');
+    await vi.waitUntil(() => layout.length === 3, {timeout: 3000});
+    expect(layout, "the content's effects run again on reveal, with a laid-out box").toEqual([
+      'mount true',
+      'cleanup',
+      'mount true'
+    ]);
   } finally {
     await cleanup(app);
   }
