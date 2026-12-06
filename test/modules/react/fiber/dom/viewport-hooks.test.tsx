@@ -200,6 +200,37 @@ describe('view hooks on a map root', () => {
     app.unmount();
   });
 
+  it("useViewState includes the viewport's padding, as a base map needs", () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The padding on each render. */
+    const paddings: unknown[] = [];
+    /** Reads the main view's padding. */
+    function Probe() {
+      paddings.push(useViewState('main')?.padding);
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe />
+      </MapDeckGL>
+    );
+    const padding = {top: 10, bottom: 0, left: 20, right: 0};
+    overlays[0].draw([
+      new WebMercatorViewport({
+        id: 'main',
+        longitude: 0,
+        latitude: 0,
+        zoom: 1,
+        width: 100,
+        height: 100,
+        padding
+      })
+    ]);
+    expect(paddings.at(-1)).toEqual(padding);
+    app.unmount();
+  });
+
   it('the hooks read the drawn camera, not the next step of a transition', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
     /** The longitude and the pixel of a fixed position on each render. */

@@ -14,7 +14,7 @@ import {useDeck, useProjection, useViewState} from '@deck.gl/react';
 useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null
 ```
 
-Returns a view's view state and re-renders the component when the view's camera changes. It is the view state deck.gl drew the view with: the app's `viewState`, or the controller's camera with `initialViewState`, with the overrides in the view's own [`viewState`](../core/view.md#viewstate) prop applied. On a map root, it is the map's camera.
+Returns a view's view state and re-renders the component when the view's camera changes. It is the view state deck.gl drew the view with: the app's `viewState`, or the controller's camera with `initialViewState`, with the overrides in the view's own [`viewState`](../core/view.md#viewstate) prop applied, and the view's [`padding`](../core/view.md#padding) when it has one. On a map root, it is the map's camera.
 
 * `viewId` - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
 

@@ -76,6 +76,20 @@ type Frame = {
   viewStates: Map<string, unknown>;
 };
 
+/**
+ * Adds a viewport's padding to its view state. A view's `padding` prop is applied to the viewport,
+ * not kept in the view state, and a base map needs it to center like deck.gl.
+ * @param viewState The view state, if any.
+ * @param viewport The viewport drawn with it.
+ * @returns The view state, with `padding` when the viewport has one.
+ */
+function withPadding(viewState: unknown, viewport: Viewport): unknown {
+  if (!viewState || !viewport.padding) {
+    return viewState ?? null;
+  }
+  return {...(viewState as object), padding: viewport.padding};
+}
+
 /** The frame before deck.gl has drawn. */
 const EMPTY_FRAME: Frame = {viewports: [], viewStates: new Map()};
 
@@ -113,7 +127,10 @@ export function createDeckConnection(): DeckConnection {
     frame = {
       viewports,
       viewStates: new Map(
-        viewports.map(viewport => [viewport.id, viewManager?.getViewState(viewport.id) ?? null])
+        viewports.map(viewport => [
+          viewport.id,
+          withPadding(viewManager?.getViewState(viewport.id), viewport)
+        ])
       )
     };
   };
