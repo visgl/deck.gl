@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useCallback, useMemo, useRef, useState} from 'react';
-import {DeckGL, Html, useViewportListener, type DeckGLProps} from '@deck.gl/react';
-import {WebMercatorViewport, type View} from '@deck.gl/core';
+import React, {useCallback, useMemo, useState} from 'react';
+import {DeckGL, Html, type DeckGLProps} from '@deck.gl/react';
+import type {View} from '@deck.gl/core';
 import {Map, type MapSourceDataEvent, type MapStyleDataEvent} from 'react-map-gl/maplibre';
 import type {Map as MapLibreMap} from 'maplibre-gl';
 
@@ -101,74 +101,32 @@ function readCredits(map: MapLibreMap): string[] {
 }
 
 /**
- * A MapLibre map behind one deck.gl view. It follows the view's camera with `jumpTo` after each
- * frame that changes it, without a React render.
- * @param props.mapStyle The map's style.
- * @param props.onCredits Receives the credits of the map's sources whenever they change.
+ * The base map's event handlers that report its credits.
+ * @param onCredits Receives the credits of the map's sources whenever they change.
  */
-function BaseMap({
-  mapStyle,
-  onCredits
-}: {
-  mapStyle?: string;
-  onCredits: (credits: string[]) => void;
-}) {
-  /** The MapLibre map, once it has loaded. react-map-gl's ref is set before the map exists. */
-  const [map, setMap] = useState<MapLibreMap | null>(null);
-  /** The view's size the map was last resized to. */
-  const size = useRef('');
-  /** The camera the map was last moved to. */
-  const camera = useRef('');
-
-  useViewportListener(viewport => {
-    if (!map || !(viewport instanceof WebMercatorViewport)) {
-      return;
-    }
-    const {width, height, longitude, latitude, zoom, pitch, bearing} = viewport;
-    /** Resizing reallocates the map's canvas, so only when the view's size changes. */
-    const nextSize = `${width}x${height}`;
-    if (nextSize !== size.current) {
-      size.current = nextSize;
-      map.resize();
-    }
-    /** The view's camera, to skip `jumpTo` when only the component re-rendered. */
-    const nextCamera = [longitude, latitude, zoom, pitch, bearing].join();
-    if (nextCamera !== camera.current) {
-      camera.current = nextCamera;
-      map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
-    }
-  });
-
-  return (
-    <Map
-      mapStyle={mapStyle}
-      interactive={false}
-      attributionControl={false}
-      style={{width: '100%', height: '100%'}}
-      onLoad={event => {
-        setMap(event.target);
+function getCreditHandlers(onCredits: (credits: string[]) => void) {
+  return {
+    onLoad: (event: {target: MapLibreMap}) => onCredits(readCredits(event.target)),
+    // A source's attribution arrives with its metadata, or changes with its visibility
+    onSourceData: (event: MapSourceDataEvent) => {
+      if (event.sourceDataType === 'metadata' || event.sourceDataType === 'visibility') {
         onCredits(readCredits(event.target));
-      }}
-      // A source's attribution arrives with its metadata, or changes with its visibility
-      onSourceData={(event: MapSourceDataEvent) => {
-        if (event.sourceDataType === 'metadata' || event.sourceDataType === 'visibility') {
-          onCredits(readCredits(event.target));
-        }
-      }}
-      // A new `mapStyle` can drop every source, which sends no source event
-      onStyleData={(event: MapStyleDataEvent) => {
-        if (event.target.isStyleLoaded()) {
-          onCredits(readCredits(event.target));
-        }
-      }}
-    />
-  );
+      }
+    },
+    // A new `mapStyle` can drop every source, which sends no source event
+    onStyleData: (event: MapStyleDataEvent) => {
+      if (event.target.isStyleLoaded()) {
+        onCredits(readCredits(event.target));
+      }
+    }
+  };
 }
 
 /**
  * Renders the JSON views with deck.gl owning the camera. Each view with a `mapStyle` gets a
- * MapLibre map in `<Html behind viewId>`, under the deck.gl canvas in that view's area. A map
- * root cannot do this: it lets the map own the camera, and supports only one map.
+ * MapLibre map in `<Html behind viewId>`, under the deck.gl canvas in that view's area, which
+ * follows the view's camera from the `<Html>` render function. A map root cannot do this: it lets
+ * the map own the camera, and supports only one map.
  *
  * The maps' own attribution controls are off, because the canvas would cover them. Their credits
  * show in one `<Html>` above the canvas instead. The `<Html>` elements share the canvas's
@@ -200,8 +158,19 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
       {mapViews.map(view => {
         const {id, mapStyle} = view.props;
         return (
+          // The render function gets the view's camera after each frame that changes it. The
+          // controlled map redraws when React commits, in the same frame as deck.gl.
           <Html key={id} behind viewId={id} style={BASE_MAP_STYLE}>
-            <BaseMap mapStyle={mapStyle} onCredits={mapCredits => updateCredits(id, mapCredits)} />
+            {viewState => (
+              <Map
+                {...viewState}
+                {...getCreditHandlers(mapCredits => updateCredits(id, mapCredits))}
+                mapStyle={mapStyle}
+                interactive={false}
+                attributionControl={false}
+                style={{width: '100%', height: '100%'}}
+              />
+            )}
           </Html>
         );
       })}
