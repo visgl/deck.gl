@@ -146,13 +146,11 @@ time. See [Using with custom overlays](base-maps/using-with-custom-overlays.md).
 
 ## Reverse-controlled maps
 
-In a reverse-controlled map, deck.gl owns the camera and the base map follows it. Use this when
-deck.gl drives the views, such as a minimap or several views that each need a base map.
+In a reverse-controlled map, deck.gl owns the camera and the base map follows it, for example in
+a minimap or in several views that each have a base map.
 
-`DeckGL` can't render a React Map GL `<Map>` as a child, because its children are deck.gl
-elements. Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which puts
-it in the view's area, under the deck.gl canvas. Inside it, move the map after each frame that
-changes the view with
+Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
+the view's area under the deck.gl canvas. Move the map to the view's camera with
 [`useViewportListener`](../../api-reference/react/hooks.md#useviewportlistener):
 
 ```tsx
@@ -164,7 +162,7 @@ import {DeckGL, Html, useViewportListener} from '@deck.gl/react';
 
 function BaseMap() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  // Called with the view of the enclosing <Html>, without re-rendering React
+  // Runs after each frame that changes the view of the enclosing <Html>, without a React render
   useViewportListener(viewport => {
     if (map && viewport instanceof WebMercatorViewport) {
       const {longitude, latitude, zoom, pitch, bearing} = viewport;
@@ -189,10 +187,11 @@ function BaseMap() {
 </DeckGL>;
 ```
 
-The map is not interactive: deck.gl's controller handles input. The map's controls, such as its
-attribution, stay above the canvas. When a view changes size, call `map.resize()`. See the
-[html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap)
-for a main view and a minimap, each over its own map.
+Users pan and zoom the map through deck.gl's controller, which moves the camera that the map
+follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
+such as its attribution, stay above the canvas. Call `map.resize()` when the view's size changes.
+The [html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap)
+has a main view and a minimap, each over its own map.
 
 ## Base map renderer and data provider
 
