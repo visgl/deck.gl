@@ -44,7 +44,7 @@ function ZoomLabel() {
 
 The content. It renders in its own React root, with the context of the tree around `<Html>`. An error it throws reaches the error boundaries around `DeckGL`.
 
-A function receives the view state of the view, as [`useViewState`](hooks.md#useviewstate) returns it, and renders again when the camera changes. It renders once deck.gl has drawn the view. Use it for a controlled base map:
+A function receives the view's view state from [`useViewState`](hooks.md#useviewstate) and renders again when the camera changes. It first renders once deck.gl has drawn the view. Use it for a controlled base map:
 
 ```tsx
 <Html behind>

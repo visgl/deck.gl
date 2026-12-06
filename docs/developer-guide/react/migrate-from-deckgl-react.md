@@ -105,8 +105,8 @@ In place of `DeckGLContext`, components inside `DeckGL` can read the instance wi
 ### Replace HTML and function children
 
 HTML children and function children become [`<Html>`](../../api-reference/react/html.md). A
-function child of `<Html>` receives the view state of its view, as the `viewState` argument of a
-function child did:
+function child of `<Html>` receives the view state of its view, like the `viewState` argument of a
+`DeckGL` function child:
 
 ```tsx
 // Before
