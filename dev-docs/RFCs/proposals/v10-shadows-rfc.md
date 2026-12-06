@@ -125,7 +125,7 @@ These apply to both steps.
 * **Interleaved mode.** MapLibre and Mapbox interleaved mode uses WebGL2. Deck runs `preRender` once per layer group with that group's `layerFilter`, so each group would build its own shadow map with only its own casters. The RFC needs a v10 scope for interleaved mode.
 * **`SunLight`.** `SunLight` computes its direction per viewport and rotates it on `GlobeView`. The shadow camera must take the projected direction, not a static one.
 * **Attenuation, not tint.** Today the shadow mixes the final color toward `shadowColor`. That also darkens ambient light and faces that already point away from the light. Per-light shadows need the factor inside each light's direct term, as luma.gl does for PBR.
-* **Views.** `repeat: true` and multi-view setups get no shadows today. The RFC needs a support matrix per view type.
+* **Views.** `ShadowMapEffect` skips `repeat: true` and multi-view setups today. The `LightingEffect` shadow path does not skip them, so v10 must keep that. The RFC needs a support matrix per view type.
 * **Layer props.** `shadowEnabled` controls only whether a layer casts. `LightingEffect` does not take part in picking.
 * **Cost.** There is no performance budget yet for shadow passes.
 
