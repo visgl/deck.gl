@@ -4,7 +4,15 @@
 
 // `<Html>` in the standalone `DeckGL` root.
 import {test, expect, vi} from 'vitest';
-import React, {Component, act, createContext, useContext, useState, type ReactNode} from 'react';
+import React, {
+  Component,
+  Suspense,
+  act,
+  createContext,
+  useContext,
+  useState,
+  type ReactNode
+} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {MapView, type Viewport} from '@deck.gl/core';
 import {DeckGL, Html, useViewport} from '@deck.gl/react';
@@ -67,7 +75,7 @@ test('Html#renders beside the canvas with context from above DeckGL', async () =
   const canvas = app.container.querySelector('canvas')!;
   expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
   expect(element.style.pointerEvents, 'lets input through').toBe('none');
-  expect(element.style.width).toBe('100%');
+  expect(element.style.width, "the canvas's width").toBe(`${canvas.offsetWidth}px`);
 
   act(() => button()!.click());
   await vi.waitUntil(() => button()?.textContent === 'x:app:1');
@@ -307,6 +315,82 @@ test('Html#hands an error in its content to the error boundaries around DeckGL',
   } finally {
     consoleError.mockRestore();
     await cleanup(app);
+  }
+});
+
+test('Html#hides its element while a Suspense boundary shows its fallback', async () => {
+  let resume = () => {};
+  const pending = new Promise<void>(resolve => {
+    resume = resolve;
+  });
+  /** Whether `Pending` suspends. */
+  let suspended = false;
+  /** Suspends on `pending` while `suspended` is set. */
+  function Pending(): null {
+    if (suspended) {
+      throw pending;
+    }
+    return null;
+  }
+  /** Renders the app, inside `act`. */
+  const render = () =>
+    act(() =>
+      app.root.render(
+        <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+          <Suspense fallback={null}>
+            <Html>
+              <Counter label="suspended" />
+            </Html>
+            <Pending />
+          </Suspense>
+        </DeckGL>
+      )
+    );
+  const app = renderInto(null);
+  try {
+    render();
+    const button = () => document.querySelector<HTMLButtonElement>('#counter-suspended');
+    await vi.waitUntil(() => button(), {timeout: 5000});
+    const host = button()!.parentElement!;
+    await vi.waitUntil(() => !host.hidden, {timeout: 5000});
+    act(() => button()!.click());
+    await vi.waitUntil(() => button()?.textContent === 'suspended:none:1');
+
+    suspended = true;
+    render();
+    await vi.waitUntil(() => host.hidden, {timeout: 3000});
+
+    suspended = false;
+    await act(async () => {
+      resume();
+      await pending;
+    });
+    await vi.waitUntil(() => !host.hidden, {timeout: 3000});
+    expect(button()!.parentElement, 'the same element').toBe(host);
+    expect(button()!.textContent, 'its state survives').toBe('suspended:none:1');
+  } finally {
+    await cleanup(app);
+  }
+});
+
+test('placeElement#sizes the element to a canvas smaller than its parent', () => {
+  const parent = document.createElement('div');
+  Object.assign(parent.style, {position: 'relative', width: '800px', height: '600px'});
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas.style, {display: 'block', width: '400px', height: '300px'});
+  parent.append(canvas);
+  document.body.append(parent);
+  const connection = {
+    getCanvas: () => canvas,
+    getViewports: () => []
+  } as unknown as Parameters<typeof placeElement>[1];
+  const element = document.createElement('div');
+  try {
+    expect(placeElement(element, connection, {})).toBe(true);
+    expect([element.style.left, element.style.top]).toEqual(['0px', '0px']);
+    expect([element.style.width, element.style.height]).toEqual(['400px', '300px']);
+  } finally {
+    parent.remove();
   }
 });
 
