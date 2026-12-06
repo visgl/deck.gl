@@ -13,7 +13,7 @@ import {Html} from '@deck.gl/react';
 ## Usage[​](#usage "Direct link to Usage")
 
 ```
-import {DeckGL, Html, useViewport} from '@deck.gl/react';
+import {DeckGL, Html, useViewState} from '@deck.gl/react';
 
 import {MapView} from '@deck.gl/react/core';
 
@@ -23,9 +23,9 @@ function ZoomLabel() {
 
   // Reads the enclosing <Html>'s view
 
-  const viewport = useViewport();
+  const viewState = useViewState();
 
-  return <span>Zoom {viewport?.zoom.toFixed(1)}</span>;
+  return <span>Zoom {viewState?.zoom.toFixed(1)}</span>;
 
 }
 
@@ -62,15 +62,25 @@ function ZoomLabel() {
 
 ## Properties[​](#properties "Direct link to Properties")
 
-#### `children` (ReactNode, optional)[​](#children "Direct link to children")
+#### `children` (ReactNode | Function, optional)[​](#children "Direct link to children")
 
 The content. It renders in its own React root, with the context of the tree around `<Html>`. An error it throws reaches the error boundaries around `DeckGL`.
+
+A function receives the view's view state from [`useViewState`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewstate) and renders again when the camera changes. It first renders once deck.gl has drawn the view. Use it for a controlled base map:
+
+```
+<Html behind>
+
+  {viewState => <Map {...viewState} mapStyle={MAP_STYLE} interactive={false} />}
+
+</Html>
+```
 
 #### `viewId` (string, optional)[​](#viewid "Direct link to viewid")
 
 Places the element in this view's area. Default: over the whole canvas.
 
-The [viewport hooks](https://deck.gl/next/docs/api-reference/react/hooks.md) inside `<Html>` read this view when they are called without a `viewId`.
+The [view hooks](https://deck.gl/next/docs/api-reference/react/hooks.md) inside `<Html>` read this view when they are called without a `viewId`.
 
 #### `position` (number\[], optional)[​](#position "Direct link to position")
 
@@ -102,7 +112,7 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 * Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
 * Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.
 * On the server, `<Html>` renders nothing.
-* To place content from a viewport in a React render instead, read it with [`useViewport`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewport). To update the DOM on every camera change without a render, use [`useViewportListener`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewportlistener).
+* To place content in a React render, such as an SVG overlay, project positions with [`useProjection`](https://deck.gl/next/docs/api-reference/react/hooks.md#useprojection).
 
 ## Source[​](#source "Direct link to Source")
 

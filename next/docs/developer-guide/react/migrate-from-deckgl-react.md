@@ -101,11 +101,11 @@ const deckRef = useRef<Deck>(null);
 deckRef.current?.pickObject({x, y});
 ```
 
-To re-render when the instance is created or torn down, store it in state with `onDeckChange`. In place of `DeckGLContext`, components inside `DeckGL` can read the instance with [`useDeck`](https://deck.gl/next/docs/api-reference/react/hooks.md#usedeck), and viewports with [`useViewport`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewport).
+To re-render when the instance is created or torn down, store it in state with `onDeckChange`. In place of `DeckGLContext`, components inside `DeckGL` can read the instance with [`useDeck`](https://deck.gl/next/docs/api-reference/react/hooks.md#usedeck), and a view's view state with [`useViewState`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewstate).
 
 ### Replace HTML and function children[​](#replace-html-and-function-children "Direct link to Replace HTML and function children")
 
-HTML children and function children become [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md). Inside it, [`useViewport`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewport) reads the viewport that a function child received as an argument:
+HTML children and function children become [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md). A function child of `<Html>` receives the view state of its view, like the `viewState` argument of a `DeckGL` function child:
 
 ```
 // Before
@@ -124,27 +124,17 @@ HTML children and function children become [`<Html>`](https://deck.gl/next/docs/
 
 // After
 
-function ZoomLabel() {
-
-  const viewport = useViewport();
-
-  return <span className="label">Zoom {viewport?.zoom.toFixed(1)}</span>;
-
-}
-
-
-
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
 
   <MapView id="minimap" x="75%" width="25%" height="25%" />
 
   <Html viewId="minimap">
 
-    <ZoomLabel />
+    {viewState => <span className="label">Zoom {viewState.zoom.toFixed(1)}</span>}
 
   </Html>
 
-</DeckGL>;
+</DeckGL>
 ```
 
 To pin content to a position, which needed `viewport.project` in a function child, use the `position` prop. It moves with the camera without a React render:

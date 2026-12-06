@@ -2,32 +2,32 @@
 
 ![From v10.0](https://img.shields.io/badge/from-v10.0-green.svg?style=flat-square)
 
-Experimental. Components inside [`DeckGL`](https://deck.gl/next/docs/api-reference/react/deckgl.md) can read its `Deck` and viewports with these hooks. They work on the standalone root and on the [map roots](https://deck.gl/next/docs/api-reference/react/deckgl.md#map-root-properties), and throw outside `DeckGL`.
+Experimental. Components inside [`DeckGL`](https://deck.gl/next/docs/api-reference/react/deckgl.md) can read its views and `Deck` with these hooks. They work on the standalone root and on the [map roots](https://deck.gl/next/docs/api-reference/react/deckgl.md#map-root-properties), and throw outside `DeckGL`.
 
 ```
-import {useDeck, useViewport, useViewportListener} from '@deck.gl/react';
+import {useDeck, useProjection, useViewState} from '@deck.gl/react';
 ```
 
-## `useViewport`[​](#useviewport "Direct link to useviewport")
+## `useViewState`[​](#useviewstate "Direct link to useviewstate")
 
 ```
-useViewport(viewId?: string): Viewport | null
+useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null
 ```
 
-Returns a view's current viewport and re-renders the component when it changes. deck.gl keeps a viewport until the view's camera or size changes, so the component re-renders on camera moves and resizes, not on every frame.
+Returns a view's view state and re-renders the component when the camera changes. The view state matches the frame deck.gl last drew. It includes the view's own [`viewState`](https://deck.gl/next/docs/api-reference/core/view.md#viewstate) overrides and its [`padding`](https://deck.gl/next/docs/api-reference/core/view.md#padding). On a map root, it is the map's camera.
 
-* `viewId` - The view's id. Default: the enclosing [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md)'s `viewId`, then the first view.
+* `viewId` (string, optional) - The view's id. Default: the enclosing [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md)'s `viewId`, then the first view.
 
-Returns `null` until deck.gl has rendered the view.
+Returns `null` until deck.gl has rendered the view. For a view other than `MapView`, pass its view state type, such as `useViewState<OrbitViewState>('orbit')`.
 
 ```
 function Labels({data}) {
 
-  const viewport = useViewport();
+  const viewState = useViewState();
 
   // Show labels only when zoomed in
 
-  return <TextLayer id="labels" data={data} visible={(viewport?.zoom ?? 0) > 10} />;
+  return <TextLayer id="labels" data={data} visible={(viewState?.zoom ?? 0) > 10} />;
 
 }
 
@@ -40,48 +40,62 @@ function Labels({data}) {
 </DeckGL>;
 ```
 
-## `useViewportListener`[​](#useviewportlistener "Direct link to useviewportlistener")
+An [`<Html>` function child](https://deck.gl/next/docs/api-reference/react/html.md#children) receives the same view state.
+
+## `useProjection`[​](#useprojection "Direct link to useprojection")
 
 ```
-useViewportListener(listener: (viewport: Viewport) => void, viewId?: string): void
+useProjection(viewId?: string): Projection | null
 ```
 
-Calls `listener` with a view's viewport after each frame deck.gl draws in which it changed, without re-rendering the component. Use it to move something on every camera change, such as a map that follows a deck.gl view. It is also called after each render of the component, so a value that arrives later, such as a map from its `onLoad`, gets the current viewport.
+Returns the projection of a view's camera and re-renders the component when the camera or the view's size changes.
 
-* `listener` - Receives the viewport. A new function on each render is fine.
-* `viewId` - The view's id. Default: the enclosing [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md)'s `viewId`, then the first view.
+* `viewId` (string, optional) - The view's id. Default: the enclosing [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md)'s `viewId`, then the first view.
+
+Returns `null` until deck.gl has rendered the view. A `Projection` has:
+
+* `project(position)` - The pixel of a position in the view's coordinates, such as `[longitude, latitude]`, from the top-left corner of the view's area.
+* `unproject(pixel)` - The position under a pixel, `[x, y]` or `[x, y, depth]`, from the top-left corner of the view's area.
 
 ```
-import {WebMercatorViewport} from '@deck.gl/core';
+function Route({path}: {path: [number, number][]}) {
 
+  const projection = useProjection();
 
+  if (!projection) {
 
-function FollowCamera({map}: {map: maplibregl.Map | null}) {
+    return null;
 
-  useViewportListener(viewport => {
+  }
 
-    // Only a map view's viewport has a longitude, latitude, pitch and bearing
+  const points = path.map(position => projection.project(position).join(',')).join(' ');
 
-    if (viewport instanceof WebMercatorViewport) {
+  return (
 
-      const {longitude, latitude, zoom, pitch, bearing} = viewport;
+    <svg width="100%" height="100%">
 
-      map?.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+      <polyline points={points} fill="none" stroke="orange" />
 
-    }
+    </svg>
 
-  }, 'main');
-
-  return null;
+  );
 
 }
+
+
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+
+  <Html>
+
+    <Route path={ROUTE} />
+
+  </Html>
+
+</DeckGL>;
 ```
 
-The listener is for updates that are safe to repeat, such as `jumpTo`. It can run more than once with the same viewport: after any render of the component, and twice per camera move when the component also uses `useViewport`. So:
-
-* Don't set React state in it. A new value re-renders the component, which calls the listener again, until React stops with "Maximum update depth exceeded". To render from the viewport, use [`useViewport`](#useviewport).
-* Don't start animations in it, such as `easeTo` or `flyTo`. Each repeated call restarts the animation.
-* Don't send requests or count events in it, since repeated calls send or count them again.
+To pin one element to a position, use [`<Html position>`](https://deck.gl/next/docs/api-reference/react/html.md#position). It moves with the camera without a React render.
 
 ## `useDeck`[​](#usedeck "Direct link to usedeck")
 
