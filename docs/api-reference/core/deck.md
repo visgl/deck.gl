@@ -980,8 +980,10 @@ have W = 0. Changing the projection coordinate system also requires a history re
 
 History resets on activation, target resize, viewport set or rectangle changes, and
 changes to `_temporal`. Supply a new `_temporal` object after a camera cut, even if
-its settings are unchanged. Jitter affects shader projection only; viewport
-projection/unprojection and picking remain unjittered. The jitter sequence uses the
+its settings are unchanged. Keep the same `_temporal` object across ordinary view state
+updates. In React, use a constant or `useMemo`: a new inline object resets the history
+on each render, even when its values are the same. Jitter affects shader projection
+only; viewport projection/unprojection and picking remain unjittered. The jitter sequence uses the
 FSR 2 phase-count rule, based on the actual rounded render width.
 
 `TemporalProps` and `TemporalFrame` are exported from `@deck.gl/core`.
