@@ -21,6 +21,17 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-alpha.3] - Nov 28 2026
+
+- Upgrade luma.gl to ^10.0.0 (#11383), loaders.gl to ^5.0.2 (#11364), and math.gl to ^5.0.4 (#11357).
+- Support WebGPU post-processing and use luma.gl effect definitions (#11354, #11377).
+- Add the opt-in cascaded shadow map effect (#11355).
+- Support typed BitmapLayer meshes and projection-aware UV generation (#11030, #11031).
+- Use luma.gl for TextLayer font atlas generation (#11034).
+- Keep below-ellipsoid tiles visible in top-down views (#10749).
+- Fix FullscreenWidget on iPhone (#11148).
+- Consolidate Arrow and GPU proposal layers and examples (#11348, #11349, #11350, #11351).
+
 #### deck.gl [v10.0.0-alpha.2] - Nov 23 2026
 
 - fix(core): give duplicate view ids one controller in ViewManager (#11065)

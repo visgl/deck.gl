@@ -134,7 +134,7 @@ const defaultProps: DefaultProps<LayerProps> = {
     ) => {
       const {resourceManager} = layer.context;
       loadOptions = loadOptions || layer.getLoadOptions();
-      loaders = loaders || layer.props.loaders;
+      loaders = loaders || layer._getLoadersForProp(propName);
       if (signal) {
         loadOptions = {
           ...loadOptions,
@@ -473,6 +473,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     (When reacting to an async event, this layer may no longer be the latest) */
   getCurrentLayer(): Layer<PropsT> | null {
     return this.internalState && this.internalState.layer;
+  }
+
+  /** @internal Selects loaders for a URL-valued async prop. */
+  _getLoadersForProp(_propName: string): Loader[] {
+    return this.props.loaders ?? [];
   }
 
   /** Returns the default parse options for async props */

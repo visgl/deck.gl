@@ -12,6 +12,30 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 - To keep the previous API, change the imports from `@deck.gl/react` to [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). It also requires React 19.2.
 - To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
+- HTML and function children of `DeckGL` move into [`<Html>`](./api-reference/react/html.md), which reads viewports with [`useViewport`](./api-reference/react/hooks.md#useviewport):
+
+```tsx
+// Before
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  {({viewport}) => <span className="label">Zoom {viewport.zoom.toFixed(1)}</span>}
+</DeckGL>
+
+// After
+function ZoomLabel() {
+  const viewport = useViewport();
+  return <span className="label">Zoom {viewport?.zoom.toFixed(1)}</span>;
+}
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <Html>
+    <ZoomLabel />
+  </Html>
+</DeckGL>;
+```
+
+### PostProcessEffect
+
+Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
 
 ### GlobeView
 
@@ -36,7 +60,9 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/gpu-data` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
-### luma.gl v10 alpha.11
+### luma.gl v10
+
+Update direct luma.gl dependencies to `^10.0.0`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -103,7 +129,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `^5.0.1` and math.gl dependencies to `^5.0.4`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `^5.0.3` and math.gl dependencies to `^5.0.5`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |
