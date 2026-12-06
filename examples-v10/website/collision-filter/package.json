@@ -10,11 +10,12 @@
   },
   "dependencies": {
     "@turf/turf": "^7.0.0",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
-    "deck.gl": "^9.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "deck.gl": "^10.0.0-alpha.2",
+    "@deck.gl/react": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "maplibre-gl": "^5.0.0",
     "react-map-gl": "^8.0.0"
   },
