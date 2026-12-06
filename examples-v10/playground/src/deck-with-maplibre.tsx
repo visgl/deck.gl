@@ -3,9 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import React, {useCallback, useMemo, useRef, useState} from 'react';
-import {DeckGL, type DeckGLProps} from '@deck.gl/react';
-import type {Deck, View, Viewport, WebMercatorViewport} from '@deck.gl/core';
-import {FullscreenWidget} from '@deck.gl/widgets';
+import {DeckGL, Html, useViewportListener, type DeckGLProps} from '@deck.gl/react';
+import {WebMercatorViewport, type View} from '@deck.gl/core';
 import {Map, type MapSourceDataEvent, type MapStyleDataEvent} from 'react-map-gl/maplibre';
 import type {Map as MapLibreMap} from 'maplibre-gl';
 
@@ -14,39 +13,21 @@ export type DeckWithMapLibreProps = Omit<DeckGLProps, 'initialViewState' | 'view
   views?: View | View[];
 };
 
-/** A base map behind one deck.gl view, the viewport it follows and what it last applied. */
-type BaseMap = {
-  container: HTMLDivElement | null;
-  map: MapLibreMap | null;
-  viewport?: WebMercatorViewport;
-  size?: string;
-  camera?: string;
-  /** Stable callbacks, so React does not detach and reattach them on every render. */
-  setContainer: (element: HTMLDivElement | null) => void;
-  onLoad: (event: {target: MapLibreMap}) => void;
-  onSourceData: (event: MapSourceDataEvent) => void;
-  onStyleData: (event: MapStyleDataEvent) => void;
-};
-
-/** Holds the base maps, the deck.gl canvas and the credits, so fullscreen shows all three. */
-const FRAME_STYLE: React.CSSProperties = {position: 'absolute', inset: 0};
-
 /**
- * `zIndex: 0` makes each container a stacking context, so nothing in a base map can paint over
- * the deck.gl canvas that follows in the DOM.
+ * `zIndex: 0` makes each base map's element a stacking context, so nothing in the map can paint
+ * over the deck.gl canvas that follows it.
  */
-const BASE_MAP_STYLE: React.CSSProperties = {position: 'absolute', overflow: 'hidden', zIndex: 0};
+const BASE_MAP_STYLE: Partial<CSSStyleDeclaration> = {zIndex: '0'};
 
 /**
- * The base maps' credits, above the deck.gl canvas so dense layers can't cover them. Only the
- * credits take pointer events (from MapLibre's `maplibregl-ctrl` class); dragging beside them
- * still moves deck.gl's camera.
+ * The base maps' credits, in an `<Html>` above the deck.gl canvas so dense layers can't cover
+ * them. Only the credits take pointer events (from MapLibre's `maplibregl-ctrl` class); dragging
+ * beside them still moves deck.gl's camera.
  */
 const CREDITS_STYLE: React.CSSProperties = {
   position: 'absolute',
   right: 0,
   bottom: 0,
-  zIndex: 1,
   maxWidth: '100%',
   margin: 0
 };
@@ -119,93 +100,85 @@ function readCredits(map: MapLibreMap): string[] {
     .filter((attribution): attribution is string => Boolean(attribution));
 }
 
-/** Places a base map over its view and moves its camera to the view's viewport. */
-function applyViewport(baseMap: BaseMap): void {
-  const {container, map, viewport} = baseMap;
-  if (!container || !viewport) {
-    return;
-  }
-  const {x, y, width, height, longitude, latitude, zoom, pitch, bearing} = viewport;
-  Object.assign(container.style, {
-    left: `${x}px`,
-    top: `${y}px`,
-    width: `${width}px`,
-    height: `${height}px`
-  });
-  if (!map) {
-    return;
-  }
-  // Resizing reallocates the map canvas, so only do it when the view's size changes
-  const size = `${width}x${height}`;
-  if (size !== baseMap.size) {
-    baseMap.size = size;
-    map.resize();
-  }
-  const camera = [longitude, latitude, zoom, pitch, bearing].join();
-  if (camera !== baseMap.camera) {
-    baseMap.camera = camera;
-    map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
-  }
-}
-
 /**
- * Creates the record for one base map.
- * @param onCredits Receives the credits of the map's style whenever its sources or style change
+ * A MapLibre map behind one deck.gl view. It follows the view's camera with `jumpTo` after each
+ * frame that changes it, without a React render.
+ * @param props.mapStyle The map's style.
+ * @param props.onCredits Receives the credits of the map's sources whenever they change.
  */
-function createBaseMap(onCredits: (credits: string[]) => void): BaseMap {
-  const baseMap: BaseMap = {
-    container: null,
-    map: null,
-    setContainer: element => {
-      baseMap.container = element;
-      if (element) {
-        applyViewport(baseMap);
-      } else {
-        // The map unmounts with its container
-        baseMap.map = null;
-      }
-    },
-    // The react-map-gl ref is set before the map exists, so take the map when it loads.
-    // deck.gl may have rendered before then.
-    onLoad: event => {
-      baseMap.map = event.target;
-      baseMap.size = undefined;
-      baseMap.camera = undefined;
-      applyViewport(baseMap);
-      onCredits(readCredits(event.target));
-    },
-    // A source's attribution arrives with its metadata, or changes with its visibility
-    onSourceData: event => {
-      if (event.sourceDataType === 'metadata' || event.sourceDataType === 'visibility') {
-        onCredits(readCredits(event.target));
-      }
-    },
-    // A new `mapStyle` can drop every source, which sends no source event
-    onStyleData: event => {
-      if (event.target.isStyleLoaded()) {
-        onCredits(readCredits(event.target));
-      }
+function BaseMap({
+  mapStyle,
+  onCredits
+}: {
+  mapStyle?: string;
+  onCredits: (credits: string[]) => void;
+}) {
+  /** The MapLibre map, once it has loaded. react-map-gl's ref is set before the map exists. */
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  /** The view's size the map was last resized to. */
+  const size = useRef('');
+  /** The camera the map was last moved to. */
+  const camera = useRef('');
+
+  useViewportListener(viewport => {
+    if (!map || !(viewport instanceof WebMercatorViewport)) {
+      return;
     }
-  };
-  return baseMap;
+    const {width, height, longitude, latitude, zoom, pitch, bearing} = viewport;
+    /** Resizing reallocates the map's canvas, so only when the view's size changes. */
+    const nextSize = `${width}x${height}`;
+    if (nextSize !== size.current) {
+      size.current = nextSize;
+      map.resize();
+    }
+    /** The view's camera, to skip `jumpTo` when only the component re-rendered. */
+    const nextCamera = [longitude, latitude, zoom, pitch, bearing].join();
+    if (nextCamera !== camera.current) {
+      camera.current = nextCamera;
+      map.jumpTo({center: [longitude, latitude], zoom, pitch, bearing});
+    }
+  });
+
+  return (
+    <Map
+      mapStyle={mapStyle}
+      interactive={false}
+      attributionControl={false}
+      style={{width: '100%', height: '100%'}}
+      onLoad={event => {
+        setMap(event.target);
+        onCredits(readCredits(event.target));
+      }}
+      // A source's attribution arrives with its metadata, or changes with its visibility
+      onSourceData={(event: MapSourceDataEvent) => {
+        if (event.sourceDataType === 'metadata' || event.sourceDataType === 'visibility') {
+          onCredits(readCredits(event.target));
+        }
+      }}
+      // A new `mapStyle` can drop every source, which sends no source event
+      onStyleData={(event: MapStyleDataEvent) => {
+        if (event.target.isStyleLoaded()) {
+          onCredits(readCredits(event.target));
+        }
+      }}
+    />
+  );
 }
 
 /**
  * Renders the JSON views with deck.gl owning the camera. Each view with a `mapStyle` gets a
- * MapLibre map behind the deck.gl canvas, which follows that view's viewport after every render.
- * A map root cannot do this: it lets the map own the camera, and supports only one map.
+ * MapLibre map in `<Html behind viewId>`, under the deck.gl canvas in that view's area. A map
+ * root cannot do this: it lets the map own the camera, and supports only one map.
  *
  * The maps' own attribution controls are off, because the canvas would cover them. Their credits
- * show in one overlay above the canvas instead.
+ * show in one `<Html>` above the canvas instead. The `<Html>` elements share the canvas's
+ * container, so fullscreen shows them too.
  */
 export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
-  const {views, widgets, onAfterRender} = props;
+  const {views} = props;
   const viewList = views ? ([] as View[]).concat(views) : [];
   const mapViews = viewList.filter(view => view.props.map || view.props.mapStyle);
 
-  const baseMaps = useRef<Record<string, BaseMap>>({});
-  const deckRef = useRef<Deck | null>(null);
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   /** Credits of each base map, by view id. */
   const [credits, setCredits] = useState<Record<string, string[]>>({});
 
@@ -216,87 +189,40 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
     );
   }, []);
 
-  // Fullscreen should show the base maps and credits too, not only the canvas's parent
-  const frameWidgets = useMemo(() => {
-    if (!frame || !Array.isArray(widgets)) {
-      return widgets;
-    }
-    for (const widget of widgets) {
-      if (widget instanceof FullscreenWidget && !widget.props.container) {
-        widget.setProps({container: frame});
-      }
-    }
-    return widgets;
-  }, [widgets, frame]);
-
   // One credit per source, across the maps that are showing
   const shownCredits = useMemo(() => {
     const shown = mapViews.flatMap(view => credits[view.props.id] ?? []);
     return shown.length ? [MAPLIBRE_CREDIT, ...new Set(shown)] : [];
   }, [mapViews, credits]);
 
-  /** Records each view's viewport and moves its base map there. */
-  const syncBaseMaps = useCallback(() => {
-    for (const viewport of (deckRef.current?.getViewports() ?? []) as Viewport[]) {
-      const baseMap = baseMaps.current[viewport.id];
-      if (baseMap) {
-        baseMap.viewport = viewport as WebMercatorViewport;
-        applyViewport(baseMap);
-      }
-    }
-  }, []);
-
-  const onDeckAfterRender = useCallback(
-    (context: Parameters<NonNullable<DeckGLProps['onAfterRender']>>[0]) => {
-      syncBaseMaps();
-      onAfterRender?.(context);
-    },
-    [syncBaseMaps, onAfterRender]
-  );
-
   return (
-    <div ref={setFrame} style={FRAME_STYLE}>
+    <DeckGL id="json-deck" {...(props as DeckGLProps)}>
       {mapViews.map(view => {
         const {id, mapStyle} = view.props;
-        const baseMap = (baseMaps.current[id] ||= createBaseMap(mapCredits =>
-          updateCredits(id, mapCredits)
-        ));
         return (
-          <div key={id} ref={baseMap.setContainer} style={BASE_MAP_STYLE}>
-            <Map
-              mapStyle={mapStyle}
-              interactive={false}
-              attributionControl={false}
-              onLoad={baseMap.onLoad}
-              onSourceData={baseMap.onSourceData}
-              onStyleData={baseMap.onStyleData}
-            />
-          </div>
+          <Html key={id} behind viewId={id} style={BASE_MAP_STYLE}>
+            <BaseMap mapStyle={mapStyle} onCredits={mapCredits => updateCredits(id, mapCredits)} />
+          </Html>
         );
       })}
-      <DeckGL
-        id="json-deck"
-        {...(props as DeckGLProps)}
-        widgets={frameWidgets}
-        ref={deckRef}
-        onAfterRender={onDeckAfterRender}
-      />
       {shownCredits.length > 0 && (
-        // MapLibre's attribution classes give the credits its usual look and pointer events
-        <div
-          className="base-map-credits maplibregl-ctrl maplibregl-ctrl-attrib"
-          style={CREDITS_STYLE}
-        >
-          <div className="maplibregl-ctrl-attrib-inner">
-            {shownCredits.map((credit, index) => (
-              <React.Fragment key={credit}>
-                {index > 0 && ' | '}
-                {renderCredit(credit)}
-              </React.Fragment>
-            ))}
+        <Html>
+          {/* MapLibre's attribution classes give the credits its usual look and pointer events */}
+          <div
+            className="base-map-credits maplibregl-ctrl maplibregl-ctrl-attrib"
+            style={CREDITS_STYLE}
+          >
+            <div className="maplibregl-ctrl-attrib-inner">
+              {shownCredits.map((credit, index) => (
+                <React.Fragment key={credit}>
+                  {index > 0 && ' | '}
+                  {renderCredit(credit)}
+                </React.Fragment>
+              ))}
+            </div>
           </div>
-        </div>
+        </Html>
       )}
-    </div>
+    </DeckGL>
   );
 }
