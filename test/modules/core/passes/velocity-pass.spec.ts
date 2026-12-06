@@ -34,24 +34,27 @@ async function readPixel(
 
 // The shared test device is a WebGL device, so this test makes its own WebGPU device. Without
 // WebGPU in the browser, the test is reported as skipped. It does not pass silently.
-const hasWebGPU = typeof navigator !== 'undefined' && 'gpu' in navigator;
 
-test.skipIf(!hasWebGPU)(
-  'VelocityPass WebGPU validity, static motion, previous depth and viewport coverage',
-  async () => {
-    const device = await luma.createDevice({
-      type: 'webgpu',
-      adapters: [webgpuAdapter],
-      createCanvasContext: {width: 8, height: 8}
-    });
-    expect(device.type).toBe('webgpu');
-    try {
-      await runVelocityPassTest(device);
-    } finally {
-      device.destroy();
-    }
+test('VelocityPass WebGPU validity, static motion, previous depth and viewport coverage', async ({
+  skip
+}) => {
+  const adapter = await navigator.gpu?.requestAdapter();
+  if (import.meta.env.RENDER_TEST_DEVICE === 'webgpu') {
+    expect(adapter, 'The required WebGPU test lane must expose an adapter').toBeTruthy();
   }
-);
+  if (!adapter) skip('WebGPU is unavailable in this browser');
+  const device = await luma.createDevice({
+    type: 'webgpu',
+    adapters: [webgpuAdapter],
+    createCanvasContext: {width: 8, height: 8}
+  });
+  expect(device.type).toBe('webgpu');
+  try {
+    await runVelocityPassTest(device);
+  } finally {
+    device.destroy();
+  }
+});
 
 async function runVelocityPassTest(device: Device): Promise<void> {
   const scene = device.createFramebuffer({
