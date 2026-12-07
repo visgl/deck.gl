@@ -52,7 +52,13 @@ import type {Loader} from '@loaders.gl/core/loader-utils';
 import type {CoordinateSystem} from './constants';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import type Attribute from './attribute/attribute';
-import type {Model, ModelDrawOptions, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
+import type {
+  Model,
+  ModelDrawOptions,
+  GPUVectorModel as LumaGPUVectorModel,
+  GPUVectorModelDrawBatchesOptions,
+  GPUVectorModelInputs
+} from '@luma.gl/engine';
 import type {PickingInfo, GetPickingInfoParams} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
 import type {NumericArray} from '../types/types';
@@ -2020,7 +2026,20 @@ function withModelDrawOptions(
   try {
     for (const model of new Set(models)) {
       const draw = model.draw;
-      const ownDraw = Object.hasOwn(model, 'draw');
+      const drawBatches = model.drawBatches;
+      const drawIndirect = model.drawIndirect;
+      const drawMethods = ['draw', 'drawBatches', 'drawIndirect'] as const;
+      const descriptors = drawMethods.map(method => Object.getOwnPropertyDescriptor(model, method));
+      restore.push(() => {
+        drawMethods.forEach((method, index) => {
+          const descriptor = descriptors[index];
+          if (descriptor) {
+            Object.defineProperty(model, method, descriptor);
+          } else {
+            Reflect.deleteProperty(model, method);
+          }
+        });
+      });
       model.draw = function (pass, options) {
         if (pass !== renderPass) {
           return draw.call(this, pass, options);
@@ -2033,13 +2052,26 @@ function withModelDrawOptions(
             : pipelineParameters
         });
       };
-      restore.push(() => {
-        if (ownDraw) {
-          model.draw = draw;
-        } else {
-          Reflect.deleteProperty(model, 'draw');
-        }
-      });
+      // luma.gl 10.0.2's batch and indirect entry points do not accept ModelDrawOptions.
+      if (drawBatches) {
+        model.drawBatches = function <Inputs extends GPUVectorModelInputs>(
+          pass: RenderPass,
+          options: GPUVectorModelDrawBatchesOptions<Inputs>
+        ) {
+          const drawBatch = () => (drawBatches<Inputs>).call(this, pass, options);
+          return pass === renderPass
+            ? withLegacyModelDrawParameters(this, getOptions(this), drawBatch)
+            : drawBatch();
+        };
+      }
+      if (drawIndirect) {
+        model.drawIndirect = function (pass, buffer, byteOffset) {
+          const drawRecord = () => drawIndirect.call(this, pass, buffer, byteOffset);
+          return pass === renderPass
+            ? withLegacyModelDrawParameters(this, getOptions(this), drawRecord)
+            : drawRecord();
+        };
+      }
     }
     drawLayer();
   } finally {
@@ -2048,6 +2080,21 @@ function withModelDrawOptions(
     }
   }
 }
+/** Scopes fixed state on legacy luma.gl draws that have no options argument. */
+function withLegacyModelDrawParameters(
+  model: LumaGPUVectorModel,
+  options: ModelDrawOptions,
+  draw: () => boolean
+): boolean {
+  const previousParameters = model.parameters;
+  model.setParameters({...previousParameters, ...options.pipelineParameters});
+  try {
+    return draw();
+  } finally {
+    model.setParameters(previousParameters);
+  }
+}
+
 // Resolve the current layer at invocation: layer instances are replaced while attributes survive.
 function transformPosition(this: Layer, input: number[]): [number, number, number] {
   const position: [number, number, number] = [input[0], input[1], input[2] ?? 0];

@@ -82,8 +82,13 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       return true;
     },
+    drawBatches(_pass: RenderPass) {
+      drawnParameters.push(this.parameters);
+      throw new Error('batch draw failed');
+    },
     destroy() {}
   };
+  const originalBatchDraw = model.drawBatches;
   const originalDraw = model.draw;
   const layer = new TestLayer({getPolygonOffset: null});
   vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
@@ -116,6 +121,15 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       depthBiasSlopeScale: 0,
       depthWriteEnabled: true
     });
+
+    // Explicit GPU batches bypass Model.draw() in luma.gl 10.0.2.
+    vi.mocked(layer.draw).mockImplementation(() => {
+      model.drawBatches(renderPass);
+    });
+    expect(() => draw({blend: false})).toThrow('batch draw failed');
+    expect(drawnParameters[3]).toMatchObject({cullMode: 'front', blend: false});
+    expect(model.parameters).toEqual({cullMode: 'front'});
+    expect(model.drawBatches).toBe(originalBatchDraw);
   } finally {
     manager.finalize();
     renderPass.end();
