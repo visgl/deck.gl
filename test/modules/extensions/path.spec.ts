@@ -1679,27 +1679,27 @@ test('PathStyleExtension#source distances drive object metrics and shader varian
     const size = enabled ? 3 : 2;
     expect(glsl).toContain(`in vec${size} instanceDashOffsets;`);
     expect(wgsl).toContain(`@location(14) _luma_instanceDashOffsets: vec${size}<f32>`);
-    for (const [shader, rescale, newLength, renderedLength] of [
+    for (const [shader, sourceScale, patternScale, renderedLength] of [
       [
         glsl,
-        'vDashSegment.x *= sourceLen / vDashSegment.y;',
-        'vDashSegment.y = sourceLen;',
+        'float renderedPerSource = vDashSegment.y / sourceDistances.z;',
+        'pathStyle_dashArray *= renderedPerSource;',
         'vec2 dashOffsetAndLength = (instanceDashOffsets * project.scale) / dashWidthPixels;'
       ],
       [
         wgsl,
-        '(*dashSegment).x *= sourceLen / (*dashSegment).y;',
-        '(*dashSegment).y = sourceLen;',
+        'let renderedPerSource = (*dashSegment).y / sourceDistances.z;',
+        'pathStyle_dashArray *= renderedPerSource;',
         'let offsetAndLength = instanceDashOffsets * project.scale / dashWidthPixels;'
       ]
     ]) {
       if (enabled) {
-        expect(shader).toContain(rescale);
-        expect(shader).toContain(newLength);
+        expect(shader).toContain(sourceScale);
+        expect(shader).toContain(patternScale);
         expect(shader).not.toContain(renderedLength);
       } else {
-        expect(shader).not.toContain(rescale);
-        expect(shader).not.toContain(newLength);
+        expect(shader).not.toContain(sourceScale);
+        expect(shader).not.toContain(patternScale);
         expect(shader).toContain(renderedLength);
       }
     }

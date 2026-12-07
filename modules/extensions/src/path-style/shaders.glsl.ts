@@ -96,11 +96,16 @@ pathStyle_dashArray = instanceDashArrays * (dashUnitPixels / dashWidthPixels);
 #ifdef DASH_SOURCE_DISTANCE
 vec3 sourceDistances = instanceDashOffsets * (project_size_to_pixel(1.0) / dashWidthPixels);
 vec2 dashOffsetAndLength = sourceDistances.xy;
-float sourceLen = sourceDistances.z;
-if (vDashSegment.y > 0.0) {
-  vDashSegment.x *= sourceLen / vDashSegment.y;
+// Keep vDashSegment in rendered half-widths, because the rounded cap test compares it with
+// vPathPosition.x. Scale the source pattern to the rendered length of this segment instead.
+if (vDashSegment.y > 0.0 && sourceDistances.z > 0.0) {
+  float renderedPerSource = vDashSegment.y / sourceDistances.z;
+  pathStyle_dashArray *= renderedPerSource;
+  dashOffsetAndLength *= renderedPerSource;
+} else if (vDashSegment.y > 0.0) {
+  // A segment with no source length keeps the dash phase of its start.
+  vDashSegment.x = 0.0;
 }
-vDashSegment.y = sourceLen;
 #else
 // instanceDashOffsets accumulates common-space distance on the CPU. Convert it to pixels, then
 // divide by the pixel half-width so both extrusion branches use the same dash coordinate.

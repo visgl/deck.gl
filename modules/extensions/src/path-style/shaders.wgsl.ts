@@ -93,12 +93,17 @@ var offsetWidth = 1.0;
   #ifdef DASH_MODE_PATH
   #ifdef DASH_SOURCE_DISTANCE
     let sourceDistances = instanceDashOffsets * (project_unit_size_to_pixel(1.0, UNIT_METERS) / dashWidthPixels);
-    let offsetAndLength = sourceDistances.xy;
-    let sourceLen = sourceDistances.z;
-    if ((*dashSegment).y > 0.0) {
-      (*dashSegment).x *= sourceLen / (*dashSegment).y;
+    var offsetAndLength = sourceDistances.xy;
+    // Keep dashSegment in rendered half-widths, because the rounded cap test compares it with
+    // pathPosition.x. Scale the source pattern to the rendered length of this segment instead.
+    if ((*dashSegment).y > 0.0 && sourceDistances.z > 0.0) {
+      let renderedPerSource = (*dashSegment).y / sourceDistances.z;
+      pathStyle_dashArray *= renderedPerSource;
+      offsetAndLength *= renderedPerSource;
+    } else if ((*dashSegment).y > 0.0) {
+      // A segment with no source length keeps the dash phase of its start.
+      (*dashSegment).x = 0.0;
     }
-    (*dashSegment).y = sourceLen;
   #else
     let offsetAndLength = instanceDashOffsets * project.scale / dashWidthPixels;
   #endif
