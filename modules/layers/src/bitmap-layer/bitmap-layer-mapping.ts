@@ -5,7 +5,7 @@
 import {subdivideTriangleMesh} from '@math.gl/geometry/polygon';
 import {projectionEngine} from '@math.gl/geospatial/projection';
 import type {CRSInput, ReadonlyCRSDefinition} from '@math.gl/geospatial/crs';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {DataType, Field, FixedSizeList, Float64, Float32, makeData, makeVector} from 'apache-arrow';
 import type {BitmapBoundingBox} from './bitmap-layer';
 import type {BitmapMeshProps, BitmapMeshSource} from './bitmap-layer-mesh';
