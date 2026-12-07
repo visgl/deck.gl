@@ -25,11 +25,10 @@ type PaddedViewState = MapViewState & {
 };
 
 /**
- * The camera of a view state, for a base map, with zoom and pitch limits that always include it.
- * The map applies its limits to its own camera, so it must not get the view state's limits or
- * MapLibre's defaults: in the minimap template the shared `minZoom: 5` would hold the minimap's
- * map at zoom 5 while its view draws at zoom 4, and the 3D tiles templates zoom past MapLibre's
- * default `maxZoom` of 22.
+ * The camera of a view state, for a base map, with the map's own zoom and pitch limits. The map
+ * applies its limits to its camera, so it must not get the view state's limits: in the minimap
+ * template the shared `minZoom: 5` would hold the minimap's map at zoom 5 while its view draws at
+ * zoom 4.
  */
 function getMapCamera({longitude, latitude, zoom, pitch = 0, bearing, padding}: PaddedViewState) {
   return {
@@ -39,9 +38,11 @@ function getMapCamera({longitude, latitude, zoom, pitch = 0, bearing, padding}: 
     pitch,
     bearing,
     padding: padding ? {top: 0, bottom: 0, left: 0, right: 0, ...padding} : undefined,
-    // -2 is the lowest zoom MapLibre allows. Its default pitch range is 0 to 60.
+    // -2 is the lowest zoom MapLibre allows. Above zoom 22, MapLibre throws while placing the dark
+    // style's labels, which unmounts the app, so the map stops at 22 while deck.gl zooms on.
+    // MapLibre's default pitch range is 0 to 60.
     minZoom: -2,
-    maxZoom: Math.max(zoom, 22),
+    maxZoom: 22,
     minPitch: 0,
     maxPitch: Math.max(pitch, 60)
   };
