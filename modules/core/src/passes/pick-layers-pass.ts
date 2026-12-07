@@ -145,6 +145,12 @@ export default class PickLayersPass extends LayersPass {
     const pickParameters: any = {
       ...layer.props.parameters
     };
+    if (this.pickZ) {
+      // The depth pick stores gl_FragCoord.z, which includes the per-layer polygon offset
+      // (`getPolygonOffset`). Draw without it, so that the depth is the depth of the surface.
+      pickParameters.depthBias = 0;
+      pickParameters.depthBiasSlopeScale = 0;
+    }
     const {pickable, operation} = layer.props;
 
     if (!this._colorEncoderState) {
