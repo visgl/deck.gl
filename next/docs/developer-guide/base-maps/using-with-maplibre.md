@@ -266,46 +266,22 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 </script>
 ```
 
-Reverse-controlled maps, with `DeckGL` as the root and the map as its child, need `@deck.gl/react/legacy`. To add deck.gl to a map you create with `@deck.gl/react`, see [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md).
+With `@deck.gl/react`, render the map in `<Html behind>` under the deck.gl canvas. See [Reverse-controlled maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md).
 
 ```
 import React from 'react';
 
 import {Map} from 'react-map-gl/maplibre';
 
-import {DeckGL} from '@deck.gl/react/legacy';
+import {DeckGL, Html} from '@deck.gl/react';
 
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 
 
 function App() {
-
-  const layers = [
-
-    new ScatterplotLayer({
-
-      id: 'deckgl-circle',
-
-      data: [
-
-        {position: [0.45, 51.47]}
-
-      ],
-
-      getPosition: d => d.position,
-
-      getFillColor: [255, 0, 0, 100],
-
-      getRadius: 1000,
-
-    })
-
-  ];
-
-
 
   return (
 
@@ -323,11 +299,39 @@ function App() {
 
       controller
 
-      layers={layers}
-
     >
 
-      <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
+      <Html behind>
+
+        {viewState => (
+
+          <Map
+
+            {...viewState}
+
+            mapStyle="https://tiles.openfreemap.org/styles/positron"
+
+            interactive={false}
+
+          />
+
+        )}
+
+      </Html>
+
+      <ScatterplotLayer
+
+        id="deckgl-circle"
+
+        data={[{position: [0.45, 51.47]}]}
+
+        getPosition={d => d.position}
+
+        getFillColor={[255, 0, 0, 100]}
+
+        getRadius={1000}
+
+      />
 
     </DeckGL>
 
@@ -348,9 +352,9 @@ To fade, resize or filter deck.gl layers by zoom the way MapLibre's `minzoom`, `
 
 All the [examples on this website](https://github.com/visgl/deck.gl/tree/master/examples/website) are implemented using the React integration.
 
-When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component acts as the root component, and [MapLibreOverlay](https://deck.gl/next/docs/api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
+When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component is the root component, and [MapLibreOverlay](https://deck.gl/next/docs/api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
 
-When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) is a child. In this case, `Map` will automatically interpret the deck.gl view state (i.e. latitude, longitude, zoom etc), so that deck.gl layers will render as a synchronized geospatial overlay over the underlying map.
+When you choose the reverse-controlled option, the `DeckGL` React component is the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) renders in [`<Html behind>`](https://deck.gl/next/docs/api-reference/react/html.md) under the deck.gl canvas and follows deck.gl's camera. See [Reverse-controlled maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 ### Choosing a map tile service[​](#choosing-a-map-tile-service "Direct link to Choosing a map tile service")
 
