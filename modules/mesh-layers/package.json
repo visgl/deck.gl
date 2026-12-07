@@ -50,6 +50,7 @@
     "@loaders.gl/core": "^5.0.5",
     "@loaders.gl/scene": "^5.0.5",
     "@luma.gl/engine": "^10.0.1",
+    "@luma.gl/graph": "^10.0.1",
     "@luma.gl/shaders": "^10.0.1"
   },
   "peerDependencies": {

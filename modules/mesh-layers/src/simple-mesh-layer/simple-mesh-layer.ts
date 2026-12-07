@@ -168,6 +168,7 @@ type _SimpleMeshLayerProps<DataT> = {
   positions?: GPUVector | null;
   /** @experimental GPU-resident column. */
   colors?: GPUVector | null;
+  /** Geometry to instance. The caller retains ownership of a supplied GPUVectorGeometry. */
   mesh: string | Mesh | Promise<Mesh> | null;
   texture?: string | TextureSource | Promise<TextureSource>;
   /** Customize the [texture parameters](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texParameter). */

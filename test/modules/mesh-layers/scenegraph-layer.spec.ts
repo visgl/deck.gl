@@ -9,7 +9,7 @@ import {project32} from '@deck.gl/core';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
 import {CubeGeometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
-import {GLTFAnimator} from '@luma.gl/engine/gltf';
+import {GLTFAnimator, type GLTFScenegraphs} from '@luma.gl/engine/gltf';
 
 import * as FIXTURES from 'deck.gl-test/data';
 
@@ -135,9 +135,15 @@ test('ScenegraphLayer#tests', () => {
   testLayer({Layer: ScenegraphLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
 
-test('ScenegraphLayer releases a custom scene and the loaded glTF asset', () => {
+test('ScenegraphLayer preserves a reused custom root and releases each loaded glTF asset', () => {
   const customScene = new GroupNode();
-  let loadedAsset: {destroyed: boolean} | undefined;
+  const loadedAssets: GLTFScenegraphs[] = [];
+  const gltf = {
+    asset: {version: '2.0'},
+    meshes: [],
+    nodes: [],
+    scenes: [{id: 'authored', nodes: []}]
+  };
 
   testLayer({
     Layer: ScenegraphLayer,
@@ -146,21 +152,27 @@ test('ScenegraphLayer releases a custom scene and the loaded glTF asset', () => 
       {
         title: 'select a custom scene after loading glTF',
         props: {
-          scenegraph: {
-            asset: {version: '2.0'},
-            meshes: [],
-            nodes: [],
-            scenes: [{id: 'authored', nodes: []}]
-          },
-          getScene: asset => {
-            loadedAsset = asset;
+          scenegraph: gltf,
+          getScene: (asset: GLTFScenegraphs) => {
+            loadedAssets.push(asset);
+            customScene.add(asset.scenes[0]);
             return customScene;
           }
+        }
+      },
+      {
+        title: 'reuse the custom scene after replacing glTF',
+        updateProps: {scenegraph: {...gltf}},
+        onAfterUpdate: ({layer}) => {
+          expect(layer.state.scenegraph).toBe(customScene);
+          expect(customScene.destroyed).toBe(false);
+          expect(loadedAssets[0].destroyed).toBe(true);
+          expect(loadedAssets[1].scenes[0].destroyed).toBe(false);
         }
       }
     ]
   });
 
-  expect(loadedAsset?.destroyed).toBe(true);
+  expect(loadedAssets[1].destroyed).toBe(true);
   expect(customScene.destroyed).toBe(true);
 });

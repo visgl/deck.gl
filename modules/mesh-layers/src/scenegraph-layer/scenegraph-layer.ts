@@ -400,7 +400,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       const animator = props.getAnimator(scenegraphData, options);
 
       if (scenegraph instanceof GroupNode) {
-        this._destroyScenegraphAssets();
+        this._destroyScenegraphAssets(scenegraph);
 
         this._applyAnimationsProp(animator, props._animations);
 
@@ -428,15 +428,15 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     }
   }
 
-  /** Releases both custom scene resources and the loaded glTF asset. */
-  private _destroyScenegraphAssets(): void {
+  /** Releases the previous glTF asset and any custom root that the next update does not reuse. */
+  private _destroyScenegraphAssets(nextScenegraph?: GroupNode): void {
     const {scenegraph, gltfAsset} = this.state;
     this.state.scenegraph = null;
     this.state.animator = null;
     this.state.gltfAsset = null;
     this.state.models = [];
     try {
-      if (scenegraph && !gltfAsset?.scenes.includes(scenegraph)) {
+      if (scenegraph && scenegraph !== nextScenegraph && !gltfAsset?.scenes.includes(scenegraph)) {
         scenegraph.destroy();
       }
     } finally {
