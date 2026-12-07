@@ -74,13 +74,16 @@ const tile2DDataType = {
 
 /** Applies the parent tile layer's color convention in the default renderer. */
 class TileGeoJsonLayer extends GeoJsonLayer<any, {_normalizedTileColors?: boolean}> {
+  /** Identifies the default GeoJSON tile sublayer in deck.gl diagnostics. */
   static layerName = 'TileGeoJsonLayer';
 
+  /** Reads the color convention forwarded by the parent tile layer. */
   protected usesNormalizedColors(): boolean {
     return Boolean(this.props._normalizedTileColors);
   }
 }
 
+/** Creates the default GeoJSON sublayer for a loaded tile. */
 const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileColors?: boolean}) =>
   new TileGeoJsonLayer(props as ConstructorParameters<typeof TileGeoJsonLayer>[0]);
 
