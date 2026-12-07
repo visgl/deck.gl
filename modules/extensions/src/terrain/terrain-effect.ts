@@ -131,7 +131,7 @@ export class TerrainEffect implements Effect {
 
   cleanup({deck}: EffectContext): void {
     if (this.dummyHeightMap) {
-      this.dummyHeightMap.delete();
+      this.dummyHeightMap.destroy();
       this.dummyHeightMap = undefined;
     }
 
@@ -165,6 +165,7 @@ export class TerrainEffect implements Effect {
       shaderModuleProps: {
         terrain: {
           heightMapBounds: this.heightMap.bounds,
+          heightMapRange: this.heightMap.heightRange,
           dummyHeightMap: this.dummyHeightMap,
           drawToTerrainHeightMap: true
         },

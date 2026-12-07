@@ -7,9 +7,14 @@ import {test, expect, vi} from 'vitest';
 import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
-import {getDeckInstance, getProjection} from '@deck.gl/mapbox/deck-utils';
+import {
+  getDeckInstance,
+  getProjection,
+  getViewState,
+  moveMapToViewState
+} from '@deck.gl/mapbox/deck-utils';
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
-import {_GlobeView as GlobeView, MapView} from '@deck.gl/core';
+import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 
 import MockMapboxMap from './mapbox-gl-mock/map';
@@ -76,6 +81,60 @@ test('MapboxOverlay#overlaid removes its container', () => {
 
   map.removeControl(overlay);
   expect(map.getContainer().childElementCount, 'container is removed from the map').toBe(0);
+});
+
+test('MapboxOverlay#getViewports forwards to the overlaid Deck while the overlay is on a map', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({device, layers: []});
+  expect(overlay.getViewports(), 'before addControl').toEqual([]);
+
+  map.addControl(overlay);
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  map.removeControl(overlay);
+  expect(overlay.getViewports(), 'after removeControl').toEqual([]);
+  overlay.finalize();
+});
+
+test('MapboxOverlay moves the map when deck.gl changes the map view state', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const camera = {jumpTo: vi.fn(), easeTo: vi.fn(), flyTo: vi.fn()};
+  Object.assign(map, camera);
+  const onViewStateChange = vi.fn(() => undefined);
+  const overlay = new MapboxOverlay({device, onViewStateChange});
+  map.addControl(overlay);
+  const changeViewState = (viewId: string, viewState: Record<string, unknown>) =>
+    overlay._deck!.props.onViewStateChange({viewId, viewState, interactionState: {}} as any);
+  const viewState = {longitude: -122, latitude: 37, zoom: 15, bearing: 10, pitch: 20};
+  const target = {center: [-122, 37], zoom: 15, bearing: 10, pitch: 20};
+
+  changeViewState('mapbox', viewState);
+  expect(onViewStateChange).toHaveBeenCalledTimes(1);
+  expect(camera.jumpTo).toHaveBeenCalledWith(target);
+
+  changeViewState('mapbox', {
+    ...viewState,
+    transitionDuration: 200,
+    transitionInterpolator: new FlyToInterpolator()
+  });
+  expect(camera.flyTo).toHaveBeenCalledWith({...target, duration: 200});
+
+  changeViewState('mapbox', {...viewState, transitionDuration: 300});
+  expect(camera.easeTo).toHaveBeenCalledWith({...target, duration: 300});
+
+  // Views beside the map's own view don't move the map
+  changeViewState('minimap', viewState);
+  expect(camera.jumpTo).toHaveBeenCalledTimes(1);
+
+  map.removeControl(overlay);
 });
 
 test('MapboxOverlay#overlaid', async () => {
@@ -450,6 +509,23 @@ webglTest('MapboxOverlay#interleaved#remove and add', () => {
   expect(deck.animationLoop, 'Deck instance is finalized').toBeFalsy();
 });
 
+webglTest('MapboxOverlay#getViewports forwards to the interleaved Deck', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({interleaved: true, layers: []});
+  expect(overlay.getViewports(), 'before addControl').toEqual([]);
+
+  map.addControl(overlay);
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  map.removeControl(overlay);
+  expect(overlay.getViewports(), 'after removeControl').toEqual([]);
+});
+
 webglTest('MapboxOverlay#interleavedNoInitialLayers', async () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
@@ -686,6 +762,62 @@ for (const {projection, ExpectedView} of PROJECTION_TEST_CASES) {
     await renderPromise;
   });
 }
+
+test('MapboxOverlay#getViewState targets the MapLibre terrain like the MapLibre camera', () => {
+  const TEST_CASES = [
+    {projection: 'mercator', zoom: 10, position: [0, 0, 125]},
+    // MapLibre's globe camera targets sea level, it transitions to Web Mercator from zoom 11 to 12
+    {projection: 'globe', zoom: 10, position: [0, 0, 0]},
+    {projection: 'globe', zoom: 11.5, position: [0, 0, 62.5]},
+    {projection: 'globe', zoom: 12, position: [0, 0, 125]},
+    {projection: 'globe', zoom: 13, position: [0, 0, 125]}
+  ];
+
+  for (const {projection, zoom, position} of TEST_CASES) {
+    // maplibre-gl with terrain
+    const map = {
+      transform: {elevation: 125},
+      getCenter: () => ({lng: 13.47, lat: 48.57}),
+      getZoom: () => zoom,
+      getBearing: () => 0,
+      getPitch: () => 60,
+      getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
+      getRenderWorldCopies: () => true,
+      getTerrain: () => ({source: 'terrain'}),
+      getProjection: () => ({type: projection})
+    } as unknown as Parameters<typeof getViewState>[0];
+
+    expect(getViewState(map).position, `${projection} at zoom ${zoom}`).toEqual(position);
+  }
+});
+
+test('moveMapToViewState converts a zoom from deck.gl back to the mapbox-gl terrain zoom', () => {
+  // mapbox-gl v2 with terrain: the camera is above a raised surface, so deck.gl's zoom differs
+  const map = {
+    transform: {height: 600},
+    getCenter: () => ({lng: 0, lat: 0}),
+    getZoom: () => 10,
+    getBearing: () => 0,
+    getPitch: () => 45,
+    getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
+    getRenderWorldCopies: () => true,
+    getTerrain: () => ({source: 'terrain'}),
+    getFreeCameraOptions: () => ({position: {x: 0.5, y: 0.5005, z: 0.0008}}),
+    jumpTo: vi.fn()
+  } as unknown as Parameters<typeof moveMapToViewState>[0] & {jumpTo: ReturnType<typeof vi.fn>};
+
+  const deckZoom = getViewState(map).zoom;
+  expect(deckZoom, 'deck.gl zoom differs from the map zoom').not.toBeCloseTo(10, 2);
+
+  // A zoom-in widget adds 1 to deck.gl's zoom; the map should end one level in
+  moveMapToViewState(map, {zoom: deckZoom + 1});
+  expect(map.jumpTo.mock.calls[0][0].zoom).toBeCloseTo(11, 6);
+
+  // Without terrain, the zoom passes through
+  const flatMap = {...map, getTerrain: () => null, jumpTo: vi.fn()};
+  moveMapToViewState(flatMap, {zoom: 12});
+  expect(flatMap.jumpTo).toHaveBeenCalledWith({zoom: 12});
+});
 
 webglTest('MapboxOverlay#renderLayersInGroups - constructor', async () => {
   const map = new MockMapboxMap({

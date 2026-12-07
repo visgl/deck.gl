@@ -2,16 +2,66 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, _GlobeView as GlobeView, _flatten as flatten} from '@deck.gl/core';
+import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '@deck.gl/core';
 import type {Viewport, MapViewState, Layer} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type MapboxLayerGroup from './mapbox-layer-group';
-import type {LayerOverlayProps, Map} from './types';
+import type {CameraOptions, LayerOverlayProps, Map} from './types';
 import {getLayerGroupId} from './resolve-layer-groups';
 
-import {lngLatToWorld, unitsPerMeter} from '@math.gl/web-mercator';
+import {clamp} from '@math.gl/core/matrix';
+import {lngLatToWorld, unitsPerMeter} from '@math.gl/geospatial/web-mercator';
 
 export const MAPBOX_VIEW_ID = 'mapbox';
+
+/** A deck.gl view state with the transition props a widget or app may pass. */
+type MapViewStateChange = Partial<MapViewState> & {
+  transitionDuration?: number | 'auto';
+  transitionInterpolator?: unknown;
+};
+
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * The map owns the camera, so deck.gl's own transitions don't apply: a `FlyToInterpolator` or an
+ * `'auto'` duration flies, a positive duration eases, and anything else jumps.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(map: Map, viewState: MapViewStateChange): void {
+  const {longitude, latitude, zoom, bearing, pitch, transitionDuration, transitionInterpolator} =
+    viewState;
+  const camera: CameraOptions = {
+    ...(longitude !== undefined && latitude !== undefined && {center: [longitude, latitude]}),
+    ...(zoom !== undefined && {zoom: zoom - getTerrainZoomOffset(map)}),
+    ...(bearing !== undefined && {bearing}),
+    ...(pitch !== undefined && {pitch})
+  };
+
+  if (transitionInterpolator instanceof FlyToInterpolator || transitionDuration === 'auto') {
+    map.flyTo(
+      typeof transitionDuration === 'number' ? {...camera, duration: transitionDuration} : camera
+    );
+  } else if (typeof transitionDuration === 'number' && transitionDuration > 0) {
+    map.easeTo({...camera, duration: transitionDuration});
+  } else {
+    map.jumpTo(camera);
+  }
+}
+
+/**
+ * With terrain, mapbox-gl v2+ reports a zoom that `getViewState` replaces with the zoom of the
+ * terrain surface, so deck.gl's view state is offset from the map's own zoom. A zoom coming back
+ * from deck.gl has to be shifted by the same amount.
+ * @param map The map
+ * @returns deck.gl's zoom minus the map's zoom, or 0 without mapbox-gl terrain
+ */
+function getTerrainZoomOffset(map: Map): number {
+  if (!map.getTerrain?.() || !map.getFreeCameraOptions) {
+    return 0;
+  }
+  const offset = getViewState(map).zoom - map.getZoom();
+  return Number.isFinite(offset) ? offset : 0;
+}
 
 type UserData = {
   currentViewport?: Viewport | null;
@@ -20,6 +70,8 @@ type UserData = {
 // Mercator constants
 const TILE_SIZE = 512;
 const DEGREES_TO_RADIANS = Math.PI / 180;
+// Zoom range in which maplibre-gl's `globe` projection transitions to Web Mercator
+const MAPLIBRE_GLOBE_TRANSITION_ZOOMS = [11, 12] as const;
 
 // Create an interleaved deck instance.
 export function getDeckInstance({
@@ -267,7 +319,14 @@ function centerCameraOnTerrain(map: Map, viewState: MapViewState) {
   else if (typeof map.transform.elevation === 'number') {
     // maplibre-gl
     // @ts-ignore transform is not typed
-    viewState.position = [0, 0, map.transform.elevation];
+    let elevation: number = map.transform.elevation;
+    if (getProjection(map) === 'globe') {
+      // The globe camera targets sea level and the Web Mercator camera the terrain.
+      // During the transition, maplibre-gl blends the two, which a target in between approximates
+      const [startZoom, endZoom] = MAPLIBRE_GLOBE_TRANSITION_ZOOMS;
+      elevation *= clamp((viewState.zoom! - startZoom) / (endZoom - startZoom), 0, 1);
+    }
+    viewState.position = [0, 0, elevation];
   }
 }
 
