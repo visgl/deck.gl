@@ -122,6 +122,7 @@ const EMPTY_POLYGON: ClipModuleProps['polygon'] = Array.from(
 /** Largest distance, in pixels at the view center, from the clip polygon to the projected bounds */
 const OUTLINE_TOLERANCE = 0.5;
 
+/** A vertex of the projected outline of the clip bounds */
 type OutlineVertex = {
   /** In the source coordinates of the layer */
   position: number[];
@@ -149,6 +150,7 @@ function getProjectedOutline(
   });
   const getMidpoint = (a: OutlineVertex, b: OutlineVertex): OutlineVertex =>
     getVertex(a.position.map((value, i) => (value + b.position[i]) / 2));
+  /** The points of a segment that getProjectedOutline measures to find the error */
   type Segment = {quarter: OutlineVertex; midpoint: OutlineVertex; threeQuarter: OutlineVertex};
   // A quarter point is the midpoint of a half. A half uses it again as its midpoint.
   const getSegment = (
