@@ -45,7 +45,7 @@
     "maplibre-gl": "^4.5.1 || ^5.0.0 || ^6.0.0"
   },
   "devDependencies": {
-    "maplibre-gl": "^6.3.0",
+    "maplibre-gl": "^5.24.1",
     "maplibre-gl-v4": "npm:maplibre-gl@4.5.1",
     "maplibre-gl-v5": "npm:maplibre-gl@5.0.0",
     "maplibre-gl-v6": "npm:maplibre-gl@6.0.0"
