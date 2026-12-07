@@ -219,6 +219,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     animator: GLTFAnimator | null;
     materials?: {destroy(): void}[] | null;
     models: Model[];
+    /** Models whose glTF material blends. They draw after every other model. */
+    blendedModels: Set<Model>;
     firstDrawSignaled: boolean;
   } & Layer['state'];
 
@@ -401,9 +403,14 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       this._applyAnimationsProp(animator, props._animations);
 
       const models: Model[] = [];
+      // Read the blend state now. Layer replaces a model's parameters when it draws.
+      const blendedModels = new Set<Model>();
       scenegraph.traverse(node => {
         if (node instanceof ModelNode) {
           models.push(node.model);
+          if (node.model.parameters.blend) {
+            blendedModels.add(node.model);
+          }
         }
       });
 
@@ -412,6 +419,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         animator,
         materials: scenegraphData?.materials || null,
         models,
+        blendedModels,
         firstDrawSignaled: false
       });
       this.getAttributeManager()?.invalidateAll();
@@ -427,6 +435,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     this.state.animator = null;
     this.state.materials = null;
     this.state.models = [];
+    this.state.blendedModels = new Set();
   }
 
   private _applyAnimationsProp(animator: GLTFAnimator | null, animationsProp: any): void {
@@ -523,40 +532,52 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     };
 
     const numInstances = this.getNumInstances();
+    const {blendedModels} = this.state;
+    // Opaque and masked models draw first, so that blended models composite over them. Blended
+    // models keep scene order among themselves: one draw covers every instance, so no single
+    // camera distance orders them.
+    const draws: {model: Model; worldMatrix: ScenegraphProps['sceneModelMatrix']}[] = [];
+    const blendedDraws: typeof draws = [];
     this.state.scenegraph.traverse((node, {worldMatrix}) => {
       if (node instanceof ModelNode) {
-        const {model} = node;
-        model.setInstanceCount(numInstances);
-
-        const scenegraphProps: ScenegraphProps = {
-          rowIndexOffset: 0,
-          sizeScale,
-          sizeMinPixels,
-          sizeMaxPixels,
-          composeModelMatrix: shouldComposeModelMatrix(
-            viewport,
-            this.state.sourceCrs?.signature || coordinateSystem,
-            Boolean(this.state.preproject)
-          )
-            ? 1
-            : 0,
-          sceneModelMatrix: worldMatrix
-        };
-
-        model.shaderInputs.setProps({
-          pbrProjection: pbrProjectionProps,
-          scenegraph: scenegraphProps
+        (blendedModels.has(node.model) ? blendedDraws : draws).push({
+          model: node.model,
+          worldMatrix
         });
-        if (this.state.columns) {
-          this.state.columns.draw(model, renderPass, (offset, rowCount) => {
-            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-          });
-        } else {
-          model.draw(renderPass);
-        }
       }
     });
+
+    for (const {model, worldMatrix} of draws.concat(blendedDraws)) {
+      model.setInstanceCount(numInstances);
+
+      const scenegraphProps: ScenegraphProps = {
+        rowIndexOffset: 0,
+        sizeScale,
+        sizeMinPixels,
+        sizeMaxPixels,
+        composeModelMatrix: shouldComposeModelMatrix(
+          viewport,
+          this.state.sourceCrs?.signature || coordinateSystem,
+          Boolean(this.state.preproject)
+        )
+          ? 1
+          : 0,
+        sceneModelMatrix: worldMatrix
+      };
+
+      model.shaderInputs.setProps({
+        pbrProjection: pbrProjectionProps,
+        scenegraph: scenegraphProps
+      });
+      if (this.state.columns) {
+        this.state.columns.draw(model, renderPass, (offset, rowCount) => {
+          model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
+          model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
+        });
+      } else {
+        model.draw(renderPass);
+      }
+    }
 
     if (!this.state.firstDrawSignaled) {
       this.state.firstDrawSignaled = true;

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
-import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
+import {test, expect, vi} from 'vitest';
+import {testLayer, generateLayerTests, device} from '@deck.gl/test-utils/vitest';
 
-import {project32} from '@deck.gl/core';
+import {LayerManager, OrbitView, project32} from '@deck.gl/core';
+import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
 import {CubeGeometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
@@ -133,4 +134,60 @@ test('ScenegraphLayer#tests', () => {
   });
 
   testLayer({Layer: ScenegraphLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('ScenegraphLayer#draws blended models after opaque models', () => {
+  const drawOrder: string[] = [];
+  const createNode = (id: string, blend: boolean) => {
+    const model = new Model(device, {
+      id,
+      geometry: new CubeGeometry(),
+      vs,
+      fs,
+      modules: [project32],
+      parameters: blend ? {blend: true, depthWriteEnabled: false} : {},
+      disableWarnings: true
+    });
+    vi.spyOn(model, 'draw').mockImplementation(() => {
+      drawOrder.push(id);
+      return true;
+    });
+    return new ModelNode({model});
+  };
+
+  const viewport = new OrbitView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const layer = new ScenegraphLayer({
+    id: 'scenegraph',
+    data: [{position: [0, 0, 0]}],
+    getPosition: d => d.position,
+    scenegraph: true as any,
+    // The asset lists a blended primitive before the opaque ones.
+    getScene: () =>
+      new GroupNode([
+        createNode('blended-1', true),
+        createNode('opaque-1', false),
+        createNode('blended-2', true),
+        createNode('opaque-2', false)
+      ])
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  layerManager.setLayers([layer]);
+  new DrawLayersPass(device).render({
+    viewports: [viewport],
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    onError: err => expect(err).toBeFalsy()
+  });
+
+  expect(drawOrder, 'opaque first, then blended in scene order').toEqual([
+    'opaque-1',
+    'opaque-2',
+    'blended-1',
+    'blended-2'
+  ]);
+  layerManager.finalize();
 });
