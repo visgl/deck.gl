@@ -6,17 +6,20 @@
 import React, {useState, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react/legacy';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
 import type {Device} from '@luma.gl/core';
-import {OrthographicView} from '@deck.gl/core';
-import {TileLayer} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import {load} from '@loaders.gl/core';
-import {clamp} from '@math.gl/core';
+import {clamp} from '@math.gl/core/matrix';
 
 import type {OrthographicViewState} from '@deck.gl/core';
-import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
+
+/** Renders the Deep Zoom image tile layer as a React component. */
+const Tile2DLayer = createLayerComponent(DeckTile2DLayer);
 
 const INITIAL_VIEW_STATE: OrthographicViewState = {
   target: [13000, 13000, 0],
@@ -26,7 +29,7 @@ const INITIAL_VIEW_STATE: OrthographicViewState = {
 const ROOT_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/image-tiles/moon.image';
 
-function getTooltip({tile, bitmap}: TileLayerPickingInfo<ImageBitmap, BitmapLayerPickingInfo>) {
+function getTooltip({tile, bitmap}: Tile2DLayerPickingInfo<ImageBitmap, BitmapLayerPickingInfo>) {
   if (tile && bitmap) {
     const {x, y, z} = tile.index;
     return `\
@@ -78,49 +81,48 @@ export default function App({
     getMetaData();
   }, []);
 
-  const tileLayer =
-    dimensions &&
-    new TileLayer<ImageBitmap>({
-      pickable: autoHighlight,
-      tileSize: dimensions.tileSize,
-      autoHighlight,
-      highlightColor: [60, 60, 60, 100],
-      minZoom: -7,
-      maxZoom: 0,
-      extent: [0, 0, dimensions.width, dimensions.height],
-      getTileData: ({index}) => {
-        const {x, y, z} = index;
-        return load(
-          `${ROOT_URL}/moon.image_files/${15 + z}/${x}_${y}.jpeg`
-        ) as Promise<ImageBitmap>;
-      },
-      onViewportLoad: onTilesLoad,
-
-      renderSubLayers: props => {
-        const [[left, bottom], [right, top]] = props.tile.boundingBox;
-        const {width, height} = dimensions;
-        const {data, ...otherProps} = props;
-        return new BitmapLayer(otherProps, {
-          image: data,
-          bounds: [
-            clamp(left, 0, width),
-            clamp(top, 0, height),
-            clamp(right, 0, width),
-            clamp(bottom, 0, height)
-          ]
-        });
-      }
-    });
-
   return (
     <DeckGL
       device={device}
-      views={[new OrthographicView({id: 'ortho'})]}
-      layers={[tileLayer]}
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       getTooltip={getTooltip}
-    />
+    >
+      <OrthographicView id="ortho" />
+      {dimensions && (
+        <Tile2DLayer<ImageBitmap>
+          data={null}
+          pickable={autoHighlight}
+          tileSize={dimensions.tileSize}
+          autoHighlight={autoHighlight}
+          highlightColor={[60, 60, 60, 100]}
+          minZoom={-7}
+          maxZoom={0}
+          extent={[0, 0, dimensions.width, dimensions.height]}
+          getTileData={({index}) => {
+            const {x, y, z} = index;
+            return load(
+              `${ROOT_URL}/moon.image_files/${15 + z}/${x}_${y}.jpeg`
+            ) as Promise<ImageBitmap>;
+          }}
+          onViewportLoad={onTilesLoad}
+          renderSubLayers={props => {
+            const [[left, bottom], [right, top]] = props.tile.boundingBox;
+            const {width, height} = dimensions;
+            const {data, ...otherProps} = props;
+            return new BitmapLayer(otherProps, {
+              image: data,
+              bounds: [
+                clamp(left, 0, width),
+                clamp(top, 0, height),
+                clamp(right, 0, width),
+                clamp(bottom, 0, height)
+              ]
+            });
+          }}
+        />
+      )}
+    </DeckGL>
   );
 }
 

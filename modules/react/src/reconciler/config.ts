@@ -3,7 +3,6 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import type {Layer, View} from '@deck.gl/core';
 import {assert, log} from '@deck.gl/core';
 import {RENDERER_PACKAGE_NAME, RENDERER_VERSION, globalScope} from '../shared/constants';
 import {createContext} from 'react';
@@ -27,7 +26,7 @@ import type {
   UpdatePayload
 } from './types';
 import {
-  combineRootDescriptors,
+  prepareRootUpdate,
   flattenTree,
   isLayer,
   isView,
@@ -35,6 +34,7 @@ import {
   isWidget,
   organizeList
 } from './utils';
+import {getElementPath, withEffectId, withLayerId, withViewId, withWidgetId} from './element-ids';
 
 /** A React reconciler event priority lane, such as `DiscreteEventPriority`. */
 type EventPriority = number;
@@ -127,12 +127,13 @@ function describeValue(value: unknown): string {
   return (value as object | null | undefined)?.constructor?.name ?? String(value);
 }
 
-/** Warns, outside production builds, when a layer or view keeps a default id. */
-function warnIfDefaultId(descriptor: Layer | View): void {
-  if (process.env.NODE_ENV !== 'production' && (!descriptor.id || descriptor.id === 'unknown')) {
-    log.warn(`${descriptor.constructor.name} needs a stable id`)();
-  }
-}
+/** The prop that carries each element's descriptor. */
+const DESCRIPTOR_PROPS: Record<string, string> = {
+  deckEffect: 'effect',
+  deckLayer: 'layer',
+  deckView: 'view',
+  deckWidget: 'widget'
+};
 
 /**
  * Creates the supported native deck.gl elements.
@@ -142,14 +143,13 @@ function warnIfDefaultId(descriptor: Layer | View): void {
  * callers receive the same runtime contract as TypeScript callers. A wrong or missing
  * descriptor throws in every build.
  */
-function createDeckGLObject(type: Type, props: Props): Instance {
+function createDeckGLObject(type: Type, props: Props, path: string[]): Instance {
   if (type === 'deckView') {
     const view = props.view;
     if (!isView(view)) {
       throw new Error(`<deckView> needs a View, got ${describeValue(view)}`);
     }
-    warnIfDefaultId(view);
-    return {children: [], node: view};
+    return {children: [], node: withViewId(view, path), path};
   }
 
   if (type === 'deckLayer') {
@@ -157,8 +157,7 @@ function createDeckGLObject(type: Type, props: Props): Instance {
     if (!isLayer(layer)) {
       throw new Error(`<deckLayer> needs a Layer, got ${describeValue(layer)}`);
     }
-    warnIfDefaultId(layer);
-    return {children: [], node: layer};
+    return {children: [], node: withLayerId(layer, path), path};
   }
 
   if (type === 'deckWidget') {
@@ -166,7 +165,7 @@ function createDeckGLObject(type: Type, props: Props): Instance {
     if (!isWidget(widget)) {
       throw new Error(`<deckWidget> needs a Widget, got ${describeValue(widget)}`);
     }
-    return {children: [], node: widget};
+    return {children: [], node: withWidgetId(widget, path), path};
   }
 
   if (type === 'deckEffect') {
@@ -174,7 +173,7 @@ function createDeckGLObject(type: Type, props: Props): Instance {
     if (!isEffect(effect)) {
       throw new Error(`<deckEffect> needs a deck.gl effect, got ${describeValue(effect)}`);
     }
-    return {children: [], node: effect};
+    return {children: [], node: withEffectId(effect, path), path};
   }
 
   throw new Error(`Unsupported element <${type}>`);
@@ -237,7 +236,8 @@ export function createInstance(
   hostContext: HostContext,
   fiber: Fiber
 ): Instance {
-  return createDeckGLObject(type, props);
+  // Only createInstance sees the fiber, so the element's path is kept on its instance for clones.
+  return createDeckGLObject(type, props, getElementPath(fiber));
 }
 
 /**
@@ -348,7 +348,13 @@ export function cloneInstance(
     return undefined;
   }
 
-  const cloned = createDeckGLObject(type, newProps);
+  // When the element still renders the same descriptor, reuse the one given an id, so that a
+  // memoized layer or view reaches deck.gl as the same instance.
+  const descriptorProp = DESCRIPTOR_PROPS[type];
+  const cloned: Instance =
+    descriptorProp && newProps[descriptorProp] === oldProps[descriptorProp]
+      ? {children: [], node: instance.node, path: instance.path}
+      : createDeckGLObject(type, newProps, instance.path ?? []);
 
   // Handle children based on keepChildren flag
   // If we're not keeping children and there's a recyclable instance with children, use those
@@ -401,7 +407,9 @@ export function cloneHiddenInstance(instance: Instance, type: Type, props: Props
   return {
     children: instance.children,
     hidden: true,
-    node: instance.node
+    node: instance.node,
+    // A later clone builds its id from the path, so a hidden element keeps its id when shown.
+    path: instance.path
   };
 }
 
@@ -608,22 +616,27 @@ export function finalizeContainerChildren(): void {
  * @see {@link https://deck.gl/docs/developer-guide/using-layers Layer Lifecycle in Deck.gl}
  */
 export function replaceContainerChildren(container: Container, newChildren: ChildSet): void {
+  // The final empty tree runs effect cleanups while Deck still has its last valid view state.
+  if (container.unmounting) {
+    return;
+  }
   const state = container.store.getState();
   const {deckgl} = state;
 
+  // NOTE: takes our infinitely nestable tree of layers/views and flattens them
+  const list = flattenTree(newChildren);
+
+  // NOTE: splits views and layers into separate arrays
+  const types = organizeList(list);
+
+  // NOTE: keep the committed descriptors so a prop-only reconfigure can reapply them. The first
+  // commit runs before deck.gl exists, and `configure` creates deck.gl with these descriptors.
+  container.jsxDescriptors = types;
+
   // NOTE: we may have already cleaned up deckgl at the point this is called
   if (deckgl) {
-    // NOTE: takes our infinitely nestable tree of layers/views and flattens them
-    const list = flattenTree(newChildren);
-
-    // NOTE: splits views and layers into separate arrays
-    const types = organizeList(list);
-
-    // NOTE: keep the committed descriptors so a prop-only reconfigure can reapply them,
-    // then combine them with the `layers` prop on `<DeckGL />` (JSX layers first)
-    container.jsxDescriptors = types;
-    const propsUpdate = combineRootDescriptors(state, types, container.sentViews);
-    container.sentViews = Boolean(propsUpdate.views);
+    // NOTE: combine the descriptors with the `layers` prop on `<DeckGL />` (JSX layers first)
+    const propsUpdate = prepareRootUpdate(container, types);
 
     log.log(3, 'DeckGL commit', propsUpdate)();
 

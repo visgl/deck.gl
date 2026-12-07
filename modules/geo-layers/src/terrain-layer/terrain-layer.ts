@@ -17,7 +17,7 @@ import {
 } from '@deck.gl/core';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import type {MeshAttributes} from '@loaders.gl/core/schema';
-import {TerrainWorkerLoader} from '@loaders.gl/raster/terrain/index';
+import {TerrainWorkerLoader} from '@loaders.gl/raster/terrain';
 import TileLayer, {TileLayerProps} from '../tile-layer/tile-layer';
 import type {
   Bounds,
@@ -368,6 +368,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       maxCacheSize,
       maxCacheByteSize,
       refinementStrategy,
+      lodStrategy,
       zoomOffset
     } = this.props;
 
@@ -403,6 +404,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
           maxCacheSize,
           maxCacheByteSize,
           refinementStrategy,
+          lodStrategy,
           zoomOffset
         }
       );

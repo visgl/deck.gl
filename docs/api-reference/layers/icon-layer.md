@@ -13,7 +13,7 @@ The `IconLayer` renders raster icons at given coordinates.
 
 There are two approaches to load icons. You can pre-generated a sprite image (`iconAtlas`), which packs all your icons
 into one layout, and a JSON descriptor (`iconMapping`), which describes the position and size of each icon in the `iconAtlas`.
-You can create sprite images with tools such as [TexturePacker](https://www.codeandweb.com/texturepacker). This is the
+You can create sprite images with tools such as [TexturePacker](https://www.codeandweb.com/texturepacker) or [SpriteSheet.dev](https://spritesheet.dev). This is the
 most efficient way to load icons.
 
 It is also possible to ask `IconLayer` to generate `iconAtlas` dynamically. This is slower but might be useful in certain
@@ -356,7 +356,7 @@ If you choose to use auto packing, this prop should be left empty.
 
 #### `iconMapping` (object | string, optional) {#iconmapping}
 
-Icon names mapped to icon definitions, or a URL to load such mapping from a JSON file. Each icon is defined with the following values:
+Icon names mapped to icon definitions, or the URL of a JSON mapping file. The default fetch implementation parses mapping URLs as JSON independently of the layer’s data loaders. Each icon is defined with the following values:
 
 - `x` (number, required): x position of icon on the atlas image
 - `y` (number, required): y position of icon on the atlas image
