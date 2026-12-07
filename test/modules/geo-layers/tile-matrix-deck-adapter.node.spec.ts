@@ -57,6 +57,10 @@ test('TileMatrix headers, source requests, URL templates and refinement retain n
     const {index} = tile;
     expect(tileset.getTile({...index, x: 1}, true)).toBe(tile);
     await tile.data;
+    expect(tile.boundingBox).toEqual([
+      [100, 198],
+      [108, 200]
+    ]);
 
     expect(getTileData).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

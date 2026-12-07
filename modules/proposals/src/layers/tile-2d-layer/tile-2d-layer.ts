@@ -139,7 +139,7 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
       /** Tile cache entry associated with these sublayer props. */
       tile: Tile2DHeader<DataT>;
       /** Effective source bounds for clipping a rendered tile. */
-      sourceBounds: readonly number[] | null;
+      sourceBounds: readonly [number, number, number, number] | null;
     }
   ) => Layer | null | LayersList;
   /** Optional tile loader used with URL-template data. */
@@ -587,7 +587,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       /** Tile cache entry associated with these sublayer props. */
       tile: Tile2DHeader<DataT>;
       /** Effective source bounds for clipping a rendered tile. */
-      sourceBounds: readonly number[] | null;
+      sourceBounds: readonly [number, number, number, number] | null;
     }
   ): Layer | null | LayersList {
     return this.props.renderSubLayers(props);

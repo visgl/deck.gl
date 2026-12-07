@@ -180,4 +180,7 @@ URL templates accept `{tileMatrix}` alongside the usual coordinate tokens.
 
 Sublayer renderers receive `sourceBounds`, the resolved extent in the tileset's
 traversal coordinates. Use it to clip edge raster tiles to the advertised coverage,
-including when the bounds arrive asynchronously from a TileSource.
+including when the bounds arrive asynchronously from a TileSource. A BitmapLayer
+renderer can pass `sourceBounds` as `clipBounds` with the
+[ClipExtension](../extensions/clip-extension.md) when the bitmap and bounds share
+the same coordinate system.

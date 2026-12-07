@@ -105,6 +105,11 @@ export class Tile2DHeader<DataT = any> {
         [value.west, value.south],
         [value.east, value.north]
       ];
+    } else if (this.index.tileMatrix !== undefined) {
+      this.boundingBox = [
+        [value.left, value.bottom],
+        [value.right, value.top]
+      ];
     } else {
       this.boundingBox = [
         [value.left, value.top],
