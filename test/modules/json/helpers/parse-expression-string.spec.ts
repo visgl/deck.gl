@@ -140,3 +140,14 @@ test('JSON accessors short-circuit logical expressions', () => {
   expect(parseExpressionString('false && unused')(row)).toBe(false);
   expect(parseExpressionString('true || unused')(row)).toBe(true);
 });
+
+test('JSON accessors reject restricted members', () => {
+  for (const key of ['__proto__', 'prototype', 'constructor']) {
+    const row = {data: {}, key};
+    for (const expression of [`data.${key}`, `data["${key}"]`, 'data[key]']) {
+      expect(() => parseExpressionString(expression)(row)).toThrow(
+        `Access to member "${key}" disallowed`
+      );
+    }
+  }
+});
