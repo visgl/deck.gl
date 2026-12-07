@@ -453,4 +453,39 @@ describe('Tileset2D compatibility and independent consumers', () => {
       tileset.finalize();
     }
   });
+
+  it('rebuilds cached sublayers when TileSource bounds arrive', async () => {
+    const boundingBox: [[number, number], [number, number]] = [
+      [-12, -12],
+      [12, 12]
+    ];
+    let resolveMetadata: (metadata: {boundingBox: typeof boundingBox}) => void = () => {};
+    const metadata = new Promise<{boundingBox: typeof boundingBox}>(resolve => {
+      resolveMetadata = resolve;
+    });
+    const source = {getMetadata: () => metadata, getTileData: async () => []};
+    const renderSubLayers = vi.fn(() => null);
+    const layer = new Tile2DLayer({data: source as any, maxZoom: 0, renderSubLayers});
+    layer.context = {viewport: viewport()} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
+    try {
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+      layer.renderLayers();
+      expect(renderSubLayers).toHaveBeenLastCalledWith(
+        expect.objectContaining({sourceBounds: null})
+      );
+
+      resolveMetadata({boundingBox});
+      await vi.waitFor(() => expect(layer.state.tileset?.extent).toEqual([-12, -12, 12, 12]));
+      layer.renderLayers();
+      expect(renderSubLayers).toHaveBeenLastCalledWith(
+        expect.objectContaining({sourceBounds: [-12, -12, 12, 12]})
+      );
+    } finally {
+      layer.finalizeState();
+    }
+  });
 });

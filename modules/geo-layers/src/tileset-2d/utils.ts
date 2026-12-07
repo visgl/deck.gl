@@ -72,12 +72,14 @@ export function getURLFromTemplate(
   tile: {
     index: TileIndex;
     id: string;
+    tileMatrix?: string;
   }
 ): string | null {
   if (!template || !template.length) {
     return null;
   }
   const {index, id} = tile;
+  const matrix = tile.tileMatrix ?? index.tileMatrix;
 
   if (Array.isArray(template)) {
     const i = stringHash(id) % template.length;
@@ -86,8 +88,13 @@ export function getURLFromTemplate(
 
   let url = template;
   for (const key of Object.keys(index)) {
+    if (key === 'tileMatrix') continue;
     const regex = new RegExp(`{${key}}`, 'g');
     url = url.replace(regex, String(index[key]));
+  }
+
+  if (matrix !== undefined) {
+    url = url.replaceAll('{tileMatrix}', () => encodeURIComponent(matrix));
   }
 
   // Back-compatible support for {-y}

@@ -589,7 +589,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
   /** Returns unique string key for a tile index */
   getTileId(index: TileIndex) {
-    return `${index.x}-${index.y}-${index.z}`;
+    return this.opts.adapter?.getTileId?.(index) ?? `${index.x}-${index.y}-${index.z}`;
   }
 
   /** Returns a zoom level for a tile index */
@@ -601,9 +601,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   getTileMetadata(index: TileIndex): Record<string, any> {
     const {tileSize} = this.opts;
     const viewport = this._tileViewport || this._viewport!;
+    const context = {viewState: viewport as ViewStateT, tileSize};
     return {
+      ...this.opts.adapter?.getTileMetadata?.(context, index),
       bbox: this.opts.adapter
-        ? this.opts.adapter.getTileBoundingBox({viewState: viewport as ViewStateT, tileSize}, index)
+        ? this.opts.adapter.getTileBoundingBox(context, index)
         : tileToBoundingBox(viewport, index.x, index.y, index.z, tileSize)
     };
   }
@@ -858,6 +860,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   private _getTile(index: TileIndex, create?: false): Tile2DHeader | undefined;
   /** Compatibility lookup used by default-view traversal and subclass helpers. */
   private _getTile(index: TileIndex, create?: boolean): Tile2DHeader | undefined {
+    index = this.opts.adapter?.resolveTileIndex?.(index) ?? index;
     const id = this.getTileId(index);
     let tile = this._cache.get(id);
     let needsReload = false;
@@ -893,7 +896,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
     let index = tile.index;
     while (this.getTileZoom(index) > _minZoom) {
-      index = this.getParentIndex(index);
+      const parentIndex = this.opts.adapter?.getParentIndex
+        ? this.opts.adapter.getParentIndex(index)
+        : this.getParentIndex(index);
+      if (!parentIndex) return null;
+      index = parentIndex;
       const parent = this._getTile(index);
       if (parent) {
         return parent;
@@ -942,6 +949,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   }
 
   /** Adapter currently used for traversal and tile metadata. */
+  /** Effective source bounds in the coordinates used for traversal. */
+  get extent(): Bounds | null {
+    return (this.opts.extent as Bounds | null) ?? null;
+  }
+
   get adapter(): Tileset2DAdapter<ViewStateT> | null {
     return this.opts.adapter;
   }
@@ -1033,6 +1045,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
         tileSource.getTileData(loadProps) as Promise<DataT | null> | DataT | null;
     }
 
+    if (resolvedOpts.extent) resolvedOpts.adapter?.validateExtent?.(resolvedOpts.extent);
     this.opts = resolvedOpts;
     this._maxZoom =
       typeof this.opts.maxZoom === 'number' && Number.isFinite(this.opts.maxZoom)
@@ -1058,7 +1071,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     if (!this._explicitOptionKeys.has('maxZoom') && Number.isFinite(metadata.maxZoom)) {
       overrides.maxZoom = metadata.maxZoom;
     }
-    if (!this._explicitOptionKeys.has('extent') && metadata.boundingBox) {
+    if (
+      this._baseOpts.adapter?.useSourceExtent !== false &&
+      !this._explicitOptionKeys.has('extent') &&
+      metadata.boundingBox
+    ) {
       overrides.extent = [
         metadata.boundingBox[0][0],
         metadata.boundingBox[0][1],
