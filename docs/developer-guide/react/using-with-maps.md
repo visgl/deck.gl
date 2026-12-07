@@ -160,8 +160,7 @@ Users pan and zoom the map through deck.gl's controller, which moves the camera 
 follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
 such as its attribution, stay above the canvas. MapLibre GL resizes the map with its element.
 Mapbox GL resizes it only when the window does, so call `map.resize()` after the view's size
-changes. The [html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap)
-has a main view and a minimap, each over its own map.
+changes.
 
 ## Base map renderer and data provider
 
