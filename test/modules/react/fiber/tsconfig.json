@@ -1,5 +1,4 @@
-// The React renderer's tests use the automatic JSX runtime. `include` lists the type tests, which
-// the `react` vitest project type-checks.
+// Apply the automatic React JSX runtime to every renderer test.
 {
   "extends": "../../../../tsconfig.json",
   "compilerOptions": {
@@ -93,7 +92,7 @@
     }
   },
   "include": [
-    "./**/*.test-d.ts",
-    "./**/*.test-d.tsx"
+    "./**/*.ts",
+    "./**/*.tsx"
   ]
 }
