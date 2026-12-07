@@ -37,9 +37,6 @@ const MINIMAP_BOUNDS = {x: 20, y: 20, width: '20%', height: '20%'} as const;
 /** The minimap follows the map's center at a fixed zoom, pitch and bearing. */
 const MINIMAP_VIEW_STATE = {id: MAP_VIEW_ID, zoom: 1, pitch: 0, bearing: 0};
 
-/** Style of the minimap's base map, dark against the main map. */
-const MINIMAP_MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
-
 /** Shadow around the minimap's `<Html>` element. */
 const MINIMAP_HTML_STYLE = {boxShadow: '0 0 8px 2px rgba(0,0,0,0.15)'};
 
@@ -202,7 +199,7 @@ export default function App({
             {(minimapViewState: MapViewState) => (
               <Map
                 {...minimapViewState}
-                mapStyle={MINIMAP_MAP_STYLE}
+                mapStyle={mapStyle}
                 interactive={false}
                 attributionControl={false}
                 style={MINIMAP_MAP_SIZE}
