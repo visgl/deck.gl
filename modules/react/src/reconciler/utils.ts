@@ -6,7 +6,8 @@
 import {Layer, View, Widget} from '@deck.gl/core';
 import type {DeckProps, Effect, LayersList} from '@deck.gl/core';
 
-import type {Instance, JsxDescriptors, ViewOrViews} from './types';
+import {warnOnDuplicateIds} from './element-ids';
+import type {Container, Instance, JsxDescriptors, ViewOrViews} from './types';
 
 /**
  * Type guard to check if a node is a View instance.
@@ -66,7 +67,7 @@ export function isLayer(instance: unknown): instance is Layer {
  * reconciler tree structure. Optimized using accumulator pattern to avoid
  * O(N*D) allocations from recursive spreading.
  *
- * @param arr - Array of root Instance nodes to flatten
+ * @param roots - Array of root Instance nodes to flatten
  * @returns Flat array of all Layer and View nodes in depth-first order
  *
  * @example
@@ -83,22 +84,26 @@ export function isLayer(instance: unknown): instance is Layer {
  * // [layer1, layer2] - depth-first order
  * ```
  */
-export function flattenTree(arr: Instance[]): Instance['node'][] {
+export function flattenTree(roots: Instance[]): Instance['node'][] {
   // PERF: avoid-allocations.md - accumulator pattern instead of recursive spread
   // Issue: Recursive spread creates O(N*D) allocations for N nodes at depth D
   // Gain: 5-20x speedup for trees with 100+ nodes
   const result: Instance['node'][] = [];
 
+  /** Appends each instance's node, then its children's, skipping hidden subtrees. */
   function flatten(instances: Instance[]): void {
-    for (const val of instances) {
-      result.push(val.node);
-      if (val.children.length > 0) {
-        flatten(val.children);
+    for (const instance of instances) {
+      if (instance.hidden) {
+        continue;
+      }
+      result.push(instance.node);
+      if (instance.children.length > 0) {
+        flatten(instance.children);
       }
     }
   }
 
-  flatten(arr);
+  flatten(roots);
   return result;
 }
 
@@ -123,17 +128,17 @@ export function flattenTree(arr: Instance[]): Instance['node'][] {
 export function organizeList(list: Instance['node'][]) {
   // oxlint-disable-next-line unicorn/no-array-reduce
   return list.reduce<JsxDescriptors>(
-    (acc, curr) => {
-      if (isView(curr)) {
-        acc.views.push(curr);
-      } else if (isWidget(curr)) {
-        acc.widgets.push(curr);
-      } else if (isEffect(curr)) {
-        acc.effects.push(curr);
+    (descriptors, node) => {
+      if (isView(node)) {
+        descriptors.views.push(node);
+      } else if (isWidget(node)) {
+        descriptors.widgets.push(node);
+      } else if (isEffect(node)) {
+        descriptors.effects.push(node);
       } else {
-        acc.layers.push(curr);
+        descriptors.layers.push(node);
       }
-      return acc;
+      return descriptors;
     },
     {effects: [], layers: [], views: [], widgets: []}
   );
@@ -144,12 +149,46 @@ type RootWidgets = DeckProps<ViewOrViews>['widgets'];
 
 /** The root props that are combined with committed JSX descriptors. */
 interface RootDescriptorProps {
+  /** The root's `effects` prop. */
   _passedEffects?: Effect[];
+  /** The root's `layers` prop. */
   _passedLayers: LayersList;
+  /** The root's `views` prop. */
   _passedViews?: ViewOrViews;
+  /** The root's `widgets` prop. */
   _passedWidgets?: RootWidgets;
+  /** True when the root drives a map overlay instead of a standalone `Deck`. */
   isExternalOverlay?: boolean;
+  /** Sends JSX views to the external overlay. */
   forwardViews?: boolean;
+}
+
+/**
+ * Merges JSX descriptors with a prop's descriptors by their final id.
+ *
+ * JSX entries with one id collapse into the last of them, at the first one's place. A prop entry
+ * then replaces the entry with its id, so the prop wins over JSX. Other prop entries follow the
+ * JSX entries. Only the final id is compared: elements without an id get distinct ids from their
+ * paths, so a prop entry with the class's default id, such as `new MapView()`, matches none of
+ * them and is added beside them, instead of replacing every one built from that class.
+ */
+function mergeById<T extends {id: string}>(
+  jsxEntries: readonly T[],
+  passedEntries: readonly (T | null | undefined | false)[]
+): T[] {
+  const merged: T[] = [];
+  for (const entry of [...jsxEntries, ...passedEntries]) {
+    if (!entry) {
+      continue;
+    }
+    const index = merged.findIndex(other => other.id === entry.id);
+    if (index < 0) {
+      merged.push(entry);
+    } else {
+      merged[index] = entry;
+    }
+  }
+  return merged;
 }
 
 /**
@@ -168,17 +207,7 @@ function mergeViews(jsxViews: View[], passedViews: ViewOrViews | undefined): Vie
   if (!passedViews) {
     return jsxViews;
   }
-
-  const viewsById = new Map<string, View>();
-  for (const view of jsxViews) {
-    viewsById.set(view.id, view);
-  }
-  for (const view of Array.isArray(passedViews) ? passedViews : [passedViews]) {
-    if (view) {
-      viewsById.set(view.id, view);
-    }
-  }
-  return [...viewsById.values()];
+  return mergeById(jsxViews, Array.isArray(passedViews) ? passedViews : [passedViews]);
 }
 
 /**
@@ -199,14 +228,7 @@ function mergeWidgets(
   if (!passedWidgets) {
     return jsxWidgets;
   }
-
-  const widgetsById = new Map<string, NonNullable<RootWidgets>[number]>();
-  for (const widget of [...jsxWidgets, ...passedWidgets]) {
-    if (widget) {
-      widgetsById.set(widget.id, widget);
-    }
-  }
-  return [...widgetsById.values()];
+  return mergeById<NonNullable<NonNullable<RootWidgets>[number]>>(jsxWidgets, passedWidgets);
 }
 
 /**
@@ -223,14 +245,7 @@ function mergeEffects(jsxEffects: Effect[], passedEffects: Effect[] | undefined)
   if (!passedEffects) {
     return jsxEffects;
   }
-
-  const effectsById = new Map<string, Effect>();
-  for (const effect of [...jsxEffects, ...passedEffects]) {
-    if (effect) {
-      effectsById.set(effect.id, effect);
-    }
-  }
-  return [...effectsById.values()];
+  return mergeById(jsxEffects, passedEffects);
 }
 
 /**
@@ -241,12 +256,13 @@ function mergeEffects(jsxEffects: Effect[], passedEffects: Effect[] | undefined)
  * prop layers draw above JSX layers, and JSX views are merged with the `views` prop by id,
  * with the prop winning. JSX widgets and effects are merged with the `widgets` and `effects`
  * props the same way.
- * An external overlay receives views only when its root forwards them, as the Mapbox and
- * MapLibre roots do; other overlays keep only their `views` prop.
+ * An external overlay receives JSX views only when its root forwards them, as the Mapbox and
+ * MapLibre roots do; other overlays use only their `views` prop.
  *
  * A root with no views leaves deck.gl's `views` alone, as `@deck.gl/react` does, so a
- * widget such as `SplitterWidget` can set them. After the last view is removed, the root
- * sends `null` once, which restores deck.gl's default view.
+ * widget such as `SplitterWidget` can set them. After the last view is removed, whether a
+ * JSX view or the `views` prop, the root sends `null` once, which restores deck.gl's default
+ * view.
  *
  * @param props - The root's passed descriptors, and whether it is an external overlay that
  *   forwards views
@@ -266,12 +282,34 @@ export function combineRootDescriptors(
     widgets: mergeWidgets(jsx.widgets, props._passedWidgets)
   };
 
-  if (!props.isExternalOverlay || props.forwardViews) {
-    const views = mergeViews(jsx.views, props._passedViews);
-    if (views || sentViews) {
-      descriptors.views = views;
-    }
+  // An overlay that does not forward JSX views still owns its `views` prop, so it follows the
+  // same rule with that prop alone.
+  const views =
+    !props.isExternalOverlay || props.forwardViews
+      ? mergeViews(jsx.views, props._passedViews)
+      : (props._passedViews ?? null);
+  if (views || sentViews) {
+    descriptors.views = views;
   }
 
+  return descriptors;
+}
+
+/**
+ * Builds the update a root sends to deck.gl from its JSX descriptors and its props, and checks
+ * it for duplicate ids. Commits and prop-only reconfigures both send their updates through it.
+ */
+export function prepareRootUpdate(
+  container: Container,
+  jsx: JsxDescriptors
+): ReturnType<typeof combineRootDescriptors> {
+  const state = container.store.getState();
+  container.duplicateIdWarnings = warnOnDuplicateIds(
+    jsx,
+    state._passedLayers,
+    container.duplicateIdWarnings
+  );
+  const descriptors = combineRootDescriptors(state, jsx, container.sentViews);
+  container.sentViews = Boolean(descriptors.views);
   return descriptors;
 }

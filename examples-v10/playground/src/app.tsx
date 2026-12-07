@@ -234,12 +234,7 @@ export default function App({schemaUrl = '/schema.generated.json'}: AppProps) {
         googleMapsToken={GOOGLE_MAPS_TOKEN}
       />
     ) : (
-      <DeckWithMapLibre
-        id="json-deck"
-        {...jsonProps}
-        initialViewState={initialViewState}
-        Map={Map}
-      />
+      <DeckWithMapLibre id="json-deck" {...jsonProps} initialViewState={initialViewState} />
     );
 
   return (

@@ -48,6 +48,8 @@ The following properties are used to initialize a `Deck` instance. Any custom va
 
 The canvas to render into. It can be either a HTMLCanvasElement or the element id, and will be auto-created if not supplied.
 
+When Deck creates a WebGL device for a supplied canvas, finalizing the last Deck using it disposes of the device wrapper and its resize observers. By default the WebGL context stays available for reuse. Pass `deviceProps.ownsHandle: true` if Deck should also release the context when the canvas is removed during finalization.
+
 #### `_canvases` ((HTMLCanvasElement | String)[], optional) {#_canvases}
 
 Experimental: presentation canvases for multi-canvas mode. Deck renders into an offscreen default context and presents the result into one `PresentationContext` per canvas entry. String entries are resolved as DOM element ids. Views without an explicit [`canvasId`](./view.md#canvasid) render into the first configured canvas.
@@ -418,7 +420,7 @@ Remarks:
 
 #### `getTooltip` (Function) {#gettooltip}
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
@@ -431,6 +433,7 @@ Returns one of the following:
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  + `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 

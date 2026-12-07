@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import {ParquetLoader} from '@loaders.gl/tables/parquet';
 import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
 import type {Device} from '@luma.gl/core';
-import {ContourLayer} from '@deck.gl/aggregation-layers';
+import {ContourLayer} from '@deck.gl/react/aggregation-layers';
 
 import type {ContourLayerProps} from '@deck.gl/aggregation-layers';
 import type {PickingInfo, MapViewState} from '@deck.gl/core';
@@ -21,7 +21,8 @@ const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 40,
   zoom: 3,
-  maxZoom: 10
+  pitch: 0,
+  bearing: 0
 };
 
 export const BANDS: ContourLayerProps['contours'] = [
@@ -59,25 +60,7 @@ export default function App({
   cellSize?: number;
   mapStyle?: string;
 }) {
-  const layers = [
-    new ContourLayer({
-      // Sample row: {longitude: -75.5024, latitude: 39.084, population: 180786, casesByWeek: [0, 0, ...]}
-      data,
-      loaders: [ParquetLoader],
-      loadOptions: {parquet: {workerUrl: parquetWorkerUrl}},
-      id: 'contour-layer',
-      getPosition: {sql: 'ARRAY_FLOAT64(longitude, latitude)'},
-      getWeight: {
-        sql: `CAST(COALESCE(casesByWeek[${week + 1}], 0) AS DOUBLE PRECISION) *
-          CAST(100000 AS DOUBLE PRECISION) / CAST(population AS DOUBLE PRECISION)`
-      },
-      pickable: true,
-      aggregation: 'MAX',
-      contours,
-      cellSize
-    })
-  ];
-
+  const [map, setMap] = useState<MapRef | null>(null);
   const getTooltip = (info: PickingInfo) => {
     if (!info.object) {
       return null;
@@ -99,16 +82,32 @@ export default function App({
   };
 
   return (
-    <DeckGL
-      device={device}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      layers={layers}
-      getTooltip={getTooltip}
-      style={{mixBlendMode: 'lighten'}}
+      maxZoom={10}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip} style={{mixBlendMode: 'lighten'}}>
+        <ContourLayer
+          // Sample row: {longitude: -75.5024, latitude: 39.084, population: 180786, casesByWeek: [0, 0, ...]}
+          data={data}
+          loaders={[ParquetLoader]}
+          loadOptions={{parquet: {workerUrl: parquetWorkerUrl}}}
+          id="contour-layer"
+          getPosition={{sql: 'ARRAY[longitude, latitude]'}}
+          getWeight={{
+            sql: `CAST(COALESCE(casesByWeek[${week + 1}], 0) AS DOUBLE PRECISION) *
+          CAST(100000 AS DOUBLE PRECISION) / CAST(population AS DOUBLE PRECISION)`
+          }}
+          pickable={true}
+          aggregation="MAX"
+          contours={contours}
+          cellSize={cellSize}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

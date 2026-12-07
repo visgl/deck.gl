@@ -1,13 +1,12 @@
 // deck.gl
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-// Copyright (c) Deckgl Fiber Renderer contributors
 
 // The views and effects that @deck.gl/core exports, as components that take their props.
 import {
   _CustomProjectionView as DeckCustomProjectionView,
   FirstPersonView as DeckFirstPersonView,
-  _GlobeView as DeckGlobeView,
+  GlobeView as DeckGlobeView,
   LightingEffect as DeckLightingEffect,
   MapView as DeckMapView,
   OrbitView as DeckOrbitView,
@@ -35,6 +34,7 @@ export function _CustomProjectionView({
   return renderView(new DeckCustomProjectionView(props), children);
 }
 
+/** Renders `FirstPersonView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
 export function FirstPersonView({
   children,
   ...props
@@ -42,17 +42,23 @@ export function FirstPersonView({
   return renderView(new DeckFirstPersonView(props), children);
 }
 
-export function _GlobeView({
+/** Renders a globe with the supplied view props. */
+export function GlobeView({
   children,
   ...props
 }: GlobeViewProps & {children?: ReactNode}): ReactElement {
   return renderView(new DeckGlobeView(props), children);
 }
 
+/** @deprecated Use GlobeView. */
+export const _GlobeView = GlobeView;
+
+/** Renders `MapView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
 export function MapView({children, ...props}: MapViewProps & {children?: ReactNode}): ReactElement {
   return renderView(new DeckMapView(props), children);
 }
 
+/** Renders `OrbitView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
 export function OrbitView({
   children,
   ...props
@@ -60,6 +66,7 @@ export function OrbitView({
   return renderView(new DeckOrbitView(props), children);
 }
 
+/** Renders `OrthographicView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
 export function OrthographicView({
   children,
   ...props
@@ -72,18 +79,12 @@ export function LightingEffect(props: LightingEffectProps): ReactElement {
   return renderEffect(new DeckLightingEffect(props));
 }
 
-/** The shader pass a `PostProcessEffect` runs. */
-type ShaderPassModule = ConstructorParameters<typeof DeckPostProcessEffect>[0];
+/** A luma.gl effect definition and its per-frame inputs. */
+export type PostProcessEffectProps = {
+  definition: ConstructorParameters<typeof DeckPostProcessEffect>[0];
+} & NonNullable<ConstructorParameters<typeof DeckPostProcessEffect>[1]>;
 
-/** The shader pass, plus that pass's props: `<PostProcessEffect module={vignette} radius={0.5} />`. */
-export type PostProcessEffectProps<ModuleT extends ShaderPassModule> = {
-  module: ModuleT;
-} & NonNullable<ModuleT['props']>;
-
-/** `PostProcessEffect` takes its shader pass as a prop, next to that pass's props. */
-export function PostProcessEffect<ModuleT extends ShaderPassModule>({
-  module,
-  ...props
-}: PostProcessEffectProps<ModuleT>): ReactElement {
-  return renderEffect(new DeckPostProcessEffect(module, props as ModuleT['props']));
+/** Applies a luma.gl effect definition to Deck’s rendered layers. */
+export function PostProcessEffect({definition, ...props}: PostProcessEffectProps): ReactElement {
+  return renderEffect(new DeckPostProcessEffect(definition, props));
 }

@@ -4,16 +4,18 @@
 
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {GridLayer} from '@deck.gl/aggregation-layers';
-import {ScatterplotLayer} from '@deck.gl/layers';
-import {DeckGL} from '@deck.gl/react/legacy';
+// Renamed so the global `Map` stays available to summarizeTrees.
+import {Map as MapLibre, type MapRef, type ViewStateChangeEvent} from 'react-map-gl/maplibre';
+import {GridLayer} from '@deck.gl/react/aggregation-layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 import {isArrowTable} from '@math.gl/core/arrow';
-import type {Table} from 'apache-arrow';
+import {queryArrowSQL} from '@math.gl/sql/query';
+import type {FixedSizeList, Float64, Table, Vector} from 'apache-arrow';
 
-import type {Color, Layer, MapViewState, PickingInfo} from '@deck.gl/core';
-import type {GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import type {Color, MapViewState, PickingInfo} from '@deck.gl/core';
+import type {GridLayer as DeckGridLayer, GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 // Street trees managed by the City of Paris, https://opendata.paris.fr
 const DATA_URL =
@@ -23,13 +25,11 @@ const INITIAL_VIEW_STATE: MapViewState = {
   longitude: 2.345,
   latitude: 48.857,
   zoom: 11.5,
-  minZoom: 9,
-  maxZoom: 20,
   pitch: 0,
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 /**
  * Grid cell sizes in meters, coarse to fine. Each size is half of the previous one, so every cell
@@ -48,20 +48,16 @@ export const colorRange: Color[] = [
   [255, 255, 204]
 ];
 
-const TREE_COLOR: Color = [173, 221, 142];
+const TREE_COLOR: Color = [49, 163, 84];
 
 /** Circumference of the earth in meters */
 const EARTH_CIRCUMFERENCE = 40075016.686;
 
 type Trees = {
-  length: number;
-  /**
-   * Packed [longitude, latitude, 0] triplets.
-   * Float64Array matches the 64-bit layout of `getPosition`, which GridLayer's GPU aggregation expects.
-   */
-  positions: Float64Array;
-  species: string[];
-  circumferences: Float32Array;
+  data: Table;
+  positions: Vector<FixedSizeList<Float64>>;
+  species: Vector;
+  circumferences: Vector;
   /** Latitude at the center of the data bounds, used by GridLayer to convert cellSize to common space */
   latitude: number;
 };
@@ -124,35 +120,20 @@ function getBandOpacityStops(
 
 /** Loads the Paris tree inventory from CSV. */
 const LOADERS = [CSVLoader];
-/** Leaves numeric conversion to the table query. */
-const LOAD_OPTIONS = {csv: {dynamicTyping: false}};
 
 /** Collects queried tree positions and statistics for the grid and tooltip. */
 function summarizeTrees(data: Table): Trees {
-  const trees = data.toArray() as unknown as {
-    longitude: number;
-    latitude: number;
-    LIBELLEFRANCAIS: string;
-    circumference: number;
-  }[];
-  const positions = new Float64Array(trees.length * 3);
-  const circumferences = new Float32Array(trees.length);
-  let minLatitude = Infinity;
-  let maxLatitude = -Infinity;
-  trees.forEach((d, i) => {
-    positions[i * 3] = d.longitude;
-    positions[i * 3 + 1] = d.latitude;
-    circumferences[i] = d.circumference;
-    minLatitude = Math.min(minLatitude, d.latitude);
-    maxLatitude = Math.max(maxLatitude, d.latitude);
-  });
+  const extent = queryArrowSQL(
+    'SELECT (MIN(latitude) + MAX(latitude)) / 2 AS center_latitude FROM trees',
+    new Map([['trees', data]])
+  );
 
   return {
-    length: trees.length,
-    positions,
-    species: trees.map(d => d.LIBELLEFRANCAIS),
-    circumferences,
-    latitude: (minLatitude + maxLatitude) / 2
+    data,
+    positions: data.getChild('position')! as Vector<FixedSizeList<Float64>>,
+    species: data.getChild('LIBELLEFRANCAIS')!,
+    circumferences: data.getChild('circumference')!,
+    latitude: extent.getChild('center_latitude')?.get(0) ?? INITIAL_VIEW_STATE.latitude
   };
 }
 
@@ -171,9 +152,11 @@ export default function App({
   onDataLoad?: (count: number) => void;
   onBandChange?: (band: string) => void;
 }) {
+  const [map, setMap] = useState<MapRef | null>(null);
   const [zoom, setZoom] = useState(INITIAL_VIEW_STATE.zoom);
   const [trees, setTrees] = useState<Trees | null>(null);
-  const onViewStateChange = useCallback(({viewState}) => setZoom(viewState.zoom), []);
+  // The map owns the camera, so its move events report the zoom.
+  const onMove = useCallback((event: ViewStateChangeEvent) => setZoom(event.viewState.zoom), []);
 
   /** Shares the queried tree positions with the grid bands and reports their count. */
   const onTreesLoaded = useCallback(
@@ -183,22 +166,9 @@ export default function App({
       }
       const result = summarizeTrees(source);
       setTrees(result);
-      onDataLoad?.(result.length);
+      onDataLoad?.(source.numRows);
     },
     [onDataLoad]
-  );
-
-  // Keep `data` referentially stable, so that zooming never triggers re-aggregation.
-  // Every layer reads the same typed array; each uploads its own GPU copy.
-  const data = useMemo(
-    () =>
-      trees && {
-        length: trees.length,
-        attributes: {
-          getPosition: {value: trees.positions, size: 3}
-        }
-      },
-    [trees]
   );
 
   const opacityStops = useMemo(
@@ -215,64 +185,7 @@ export default function App({
     onBandChange?.(activeBandLabel);
   }, [activeBandLabel]);
 
-  const layers: Layer[] = [];
-  if (data) {
-    CELL_SIZES.forEach((cellSize, band) => {
-      const opacity = opacities[band];
-      layers.push(
-        new GridLayer({
-          id: `grid-${cellSize}m`,
-          data,
-          cellSize,
-          gpuAggregation: true,
-          extruded: false,
-          coverage: 0.9,
-          colorRange,
-          colorScaleType: 'quantile',
-          opacity,
-          // Hidden layers keep their aggregation results
-          visible: opacity > 0,
-          // Layers are pickable at any opacity, so only pick the dominant band
-          pickable: opacity >= 0.5,
-          // Flat bands are drawn in order, finer on top
-          parameters: {depthCompare: 'always'}
-        })
-      );
-    });
-  }
-
-  const opacity = opacities[CELL_SIZES.length];
-  layers.push(
-    new ScatterplotLayer({
-      id: 'trees',
-      // Source fields: LIBELLEFRANCAIS;CIRCONFERENCE(CM);LATITUDE;LONGITUDE
-      // Sample row: Platane;0.0;48.9029892;2.4097097
-      data: DATA_URL,
-      loaders: LOADERS,
-      loadOptions: LOAD_OPTIONS,
-      query: `\
-          SELECT
-            LONGITUDE::DOUBLE PRECISION AS longitude,
-            LATITUDE::DOUBLE PRECISION AS latitude,
-            "CIRCONFERENCE(CM)"::DOUBLE PRECISION AS circumference,
-            LIBELLEFRANCAIS
-          WHERE LONGITUDE <> '' AND LATITUDE <> ''
-        `,
-      getPosition: {sql: 'ARRAY_FLOAT64(longitude, latitude)'},
-      onDataLoad: onTreesLoaded,
-      radiusUnits: 'pixels',
-      getRadius: 1,
-      radiusScale: interpolateZoom(zoom, [
-        [16, 2],
-        [20, 6]
-      ]),
-      getFillColor: TREE_COLOR,
-      opacity,
-      visible: opacity > 0,
-      pickable: opacity >= 0.5,
-      parameters: {depthCompare: 'always'}
-    })
-  );
+  const treeOpacity = opacities[CELL_SIZES.length];
 
   const getTooltip = useCallback(
     (info: PickingInfo) => {
@@ -280,29 +193,86 @@ export default function App({
         return null;
       }
       if (info.layer?.id === 'trees') {
-        const circumference = trees.circumferences[info.index];
-        return `${trees.species[info.index] || 'Unknown species'}\n${
+        const circumference = trees.circumferences.get(info.index);
+        return `${trees.species.get(info.index) || 'Unknown species'}\n${
           circumference ? `Circumference: ${circumference} cm` : ''
         }`;
       }
       const {object, layer} = info as GridLayerPickingInfo<unknown>;
       return (
-        object && `${object.count} trees in this ${(layer as GridLayer).props.cellSize} m cell`
+        object && `${object.count} trees in this ${(layer as DeckGridLayer).props.cellSize} m cell`
       );
     },
     [trees]
   );
 
   return (
-    <DeckGL
-      layers={layers}
+    <MapLibre
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      onViewStateChange={onViewStateChange}
-      getTooltip={getTooltip}
+      minZoom={9}
+      maxZoom={20}
+      onMove={onMove}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} getTooltip={getTooltip}>
+        {trees &&
+          CELL_SIZES.map((cellSize, band) => {
+            const opacity = opacities[band];
+            return (
+              <GridLayer
+                key={cellSize}
+                id={`grid-${cellSize}m`}
+                // Reuse the loaded table and column while zoom only changes presentation.
+                data={trees.data}
+                getPosition={trees.positions}
+                cellSize={cellSize}
+                gpuAggregation={true}
+                extruded={false}
+                coverage={0.9}
+                colorRange={colorRange}
+                colorScaleType="quantile"
+                opacity={opacity}
+                // Hidden layers keep their aggregation results
+                visible={opacity > 0}
+                // Layers are pickable at any opacity, so only pick the dominant band
+                pickable={opacity >= 0.5}
+                // Flat bands are drawn in order, finer on top
+                parameters={{depthCompare: 'always'}}
+              />
+            );
+          })}
+        <ScatterplotLayer
+          id="trees"
+          // Source fields: LIBELLEFRANCAIS;CIRCONFERENCE(CM);LATITUDE;LONGITUDE
+          // Sample row: Platane;0.0;48.9029892;2.4097097
+          data={DATA_URL}
+          loaders={LOADERS}
+          query={`\
+          SELECT
+            ARRAY[LONGITUDE, LATITUDE, 0] AS position,
+            LATITUDE AS latitude,
+            "CIRCONFERENCE(CM)" AS circumference,
+            LIBELLEFRANCAIS
+          WHERE LONGITUDE IS NOT NULL AND LATITUDE IS NOT NULL
+        `}
+          getPosition={{sql: 'position'}}
+          onDataLoad={onTreesLoaded}
+          radiusUnits="pixels"
+          getRadius={1}
+          radiusScale={interpolateZoom(zoom, [
+            [16, 2],
+            [20, 6]
+          ])}
+          getFillColor={TREE_COLOR}
+          opacity={treeOpacity}
+          visible={treeOpacity > 0}
+          pickable={treeOpacity >= 0.5}
+          parameters={{depthCompare: 'always'}}
+        />
+      </DeckGL>
+    </MapLibre>
   );
 }
 

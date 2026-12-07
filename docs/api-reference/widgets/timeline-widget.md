@@ -91,7 +91,8 @@ const deck = new Deck({
 
 ```tsx
 import React, {useState} from 'react';
-import DeckGL, {_TimelineWidget as TimelineWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {_TimelineWidget as TimelineWidget} from '@deck.gl/react/widgets';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -127,7 +128,8 @@ function App() {
 
 ```tsx
 import React, {useState} from 'react';
-import DeckGL, {_TimelineWidget as TimelineWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {_TimelineWidget as TimelineWidget} from '@deck.gl/react/widgets';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -255,13 +257,13 @@ Callback when play/pause button is clicked.
 
 * Default: `'Play'`
 
-Custom tooltip content for the play button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the play button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `pauseTooltip` (string | HTMLElement | false, optional) {#pausetooltip}
 
 * Default: `'Pause'`
 
-Custom tooltip content for the pause button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the pause button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `formatLabel` (function, optional) {#formatlabel}
 

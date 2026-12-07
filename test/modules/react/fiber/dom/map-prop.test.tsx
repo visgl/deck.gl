@@ -1,7 +1,6 @@
 // deck.gl
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-// Copyright (c) Deckgl Fiber Renderer contributors
 
 // Uses the real reconciler, so each overlay is created and finalized as it is in an app.
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -90,7 +89,8 @@ describe('the map prop', () => {
     await flush();
 
     expect(map.hasControl(overlays[0])).toBe(true);
-    expect(overlays[0].setProps).toHaveBeenCalledWith(expect.objectContaining({layers: [LAYER]}));
+    // The overlay starts with the committed JSX layers.
+    expect(overlays[0].props).toEqual(expect.objectContaining({layers: [LAYER]}));
 
     unmount();
     expect(map.controls.size).toBe(0);

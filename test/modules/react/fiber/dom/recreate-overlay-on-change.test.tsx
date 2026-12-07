@@ -1,7 +1,6 @@
 // deck.gl
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-// Copyright (c) Deckgl Fiber Renderer contributors
 
 // Uses the real reconciler: a recreated overlay must receive the JSX layers through a
 // full commit into its new root, not only the `layers` prop.
@@ -10,6 +9,9 @@ import {act, render} from '@testing-library/react';
 import {StrictMode} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {createDeckGL} from '@deck.gl/react/dom/components';
+
+/** The `onAfterRender` that `DeckGL` adds for the view hooks and `<Html>`. */
+const AFTER_RENDER = expect.any(Function);
 
 type FakeOverlayProps = {enabled?: boolean; pickingRadius?: number};
 
@@ -63,7 +65,14 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     await flush();
 
     expect(createExternalOverlay).toHaveBeenCalledTimes(2);
-    expect(createExternalOverlay).toHaveBeenLastCalledWith({enabled: true});
+    // The new overlay starts with the committed JSX layers.
+    expect(createExternalOverlay).toHaveBeenLastCalledWith({
+      enabled: true,
+      onAfterRender: AFTER_RENDER,
+      layers: [LAYER],
+      widgets: [],
+      effects: []
+    });
     expect(events).toEqual([
       'create:0',
       'change:0',
@@ -72,7 +81,6 @@ describe('createDeckGL recreateOverlayOnChange', () => {
       'create:1',
       'change:1'
     ]);
-    expect(overlays[1].setProps).toHaveBeenCalledWith(expect.objectContaining({layers: [LAYER]}));
 
     unmount();
   });
@@ -97,6 +105,7 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     expect(overlays[0].finalize).not.toHaveBeenCalled();
     expect(overlays[0].setProps).toHaveBeenCalledWith({
       enabled: true,
+      onAfterRender: AFTER_RENDER,
       layers: [LAYER],
       pickingRadius: 5,
       widgets: [],
@@ -130,7 +139,13 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     // StrictMode replays the new root's mount effects exactly as it did on first mount.
     expect(overlays).toHaveLength(createdOnMount * 2);
     expect(overlays.slice(createdOnMount).every(overlay => overlay.props.enabled)).toBe(true);
-    expect(overlays.at(-1)?.props).toEqual({enabled: true});
+    expect(overlays.at(-1)?.props).toEqual({
+      enabled: true,
+      onAfterRender: AFTER_RENDER,
+      layers: [LAYER],
+      widgets: [],
+      effects: []
+    });
     expect(onDeckChange).toHaveBeenLastCalledWith(overlays.at(-1));
 
     unmount();

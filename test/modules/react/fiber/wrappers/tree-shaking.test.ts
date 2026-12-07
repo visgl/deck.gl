@@ -1,7 +1,6 @@
 // deck.gl
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
-// Copyright (c) Deckgl Fiber Renderer contributors
 
 // @vitest-environment node
 // esbuild's JS API rejects jsdom's TextEncoder, so this file runs in Node.
@@ -9,17 +8,34 @@ import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
 
-const WRAPPERS = fileURLToPath(
-  new URL('../../../../../modules/react/src/wrappers/', import.meta.url)
+const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
+const WRAPPERS = `${ROOT}modules/react/src/wrappers`;
+
+// Resolve the deck.gl modules from source, as the test projects do.
+const SOURCE_ALIASES = Object.fromEntries(
+  ['layers', 'widgets'].map(name => [`@deck.gl/${name}`, `${ROOT}modules/${name}/src/index.ts`])
 );
 
 // Everything a deck.gl app already ships, so the sizes count only the layer module and the wrappers.
-const EXTERNAL = ['react', 'react/*', '@deck.gl/core', '@luma.gl/*', '@loaders.gl/*', '@math.gl/*'];
+// `react-dom` is a peer dependency, and `DeckGL` imports the same reconciler entry that widget
+// wrappers with React content use.
+const EXTERNAL = [
+  'react',
+  'react/*',
+  'react-dom',
+  'react-dom/*',
+  '../reconciler/index',
+  '@deck.gl/core',
+  '@luma.gl/*',
+  '@loaders.gl/*',
+  '@math.gl/*'
+];
 
 /** Bundles and minifies `source` the way an app's production build would. */
 async function bundle(source: string): Promise<string> {
   const result = await build({
     stdin: {contents: source, loader: 'ts', resolveDir: WRAPPERS},
+    alias: SOURCE_ALIASES,
     bundle: true,
     external: EXTERNAL,
     format: 'esm',

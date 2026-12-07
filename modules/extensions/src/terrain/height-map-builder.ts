@@ -13,7 +13,7 @@ import {
 } from '../utils/projection-utils';
 import {createRenderTarget} from './utils';
 
-import {_GlobeViewport as GlobeViewport} from '@deck.gl/core';
+import {GlobeViewport} from '@deck.gl/core';
 import type {Viewport, Layer} from '@deck.gl/core';
 
 const MAP_MAX_SIZE = 2048;
@@ -172,8 +172,8 @@ export class HeightMapBuilder {
 
   delete() {
     if (this.fbo) {
-      this.fbo.colorAttachments[0].delete();
-      this.fbo.delete();
+      this.fbo.colorAttachments[0].texture.destroy();
+      this.fbo.destroy();
     }
   }
 }
