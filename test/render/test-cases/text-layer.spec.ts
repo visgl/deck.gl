@@ -431,6 +431,8 @@ const testCases = [
     goldenImage: './test/render/golden-images/text-layer-multi-lines.png'
   },
   {
+    // Golden: letter spacing grows from top to bottom; lines align right, left and center, and the
+    // yellow blocks start at, center on and end at the vertical center line.
     name: 'text-layer-letter-spacing-align',
     viewState: {
       target: [0, 0, 0],
