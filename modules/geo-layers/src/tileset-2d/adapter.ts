@@ -80,7 +80,8 @@ export type Tileset2DAdapter<ViewStateT> = {
    * degrees or more wide, for example a tile that contains a pole, matches all longitudes.
    * Only `MapView` (Web Mercator) culls with this box. Other views, for example `GlobeView` and
    * custom projections, do not cull with it yet, because their pick footprints have no
-   * conservative geographic bound.
+   * conservative geographic bound. These views also do not cull a tile that has this box with
+   * `getTileBoundingBox`.
    */
   getTileCullBoundingBox?: (
     context: Tileset2DTileContext<ViewStateT>,

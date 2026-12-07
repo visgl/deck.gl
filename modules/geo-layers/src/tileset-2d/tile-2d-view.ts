@@ -165,7 +165,7 @@ export class Tile2DView<DataT = any> {
     // Sampled outlines can be smaller than the tile, so only a conservative bound can cull.
     const cullBounds = getTileCullBoundingBox(this._viewport, tile.cullBoundingBox);
     const bbox = tile.bbox;
-    if (!cullBounds && !canCullTileBoundingBox(this._viewport, bbox)) {
+    if (!cullBounds && !canCullTileBoundingBox(this._viewport, bbox, tile.cullBoundingBox)) {
       return true;
     }
     const boundsArr = this._getCullBounds({

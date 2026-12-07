@@ -138,9 +138,18 @@ function getBoundingBox(viewport: Viewport, zRange: number[] | null, extent: Bou
  * For a geospatial viewport, the cull bounds are longitude and latitude. A `{left, top, right,
  * bottom}` box from a custom tileset is then in other units, for example projected meters, and
  * cannot be compared with them.
+ * If the tile has a valid geographic culling box, the tile box does not cull in a geospatial
+ * viewport: that viewport uses the culling box, or does not cull, see `getTileCullBoundingBox`.
  */
-export function canCullTileBoundingBox(viewport: Viewport, bbox: TileBoundingBox): boolean {
-  return 'west' in bbox || !viewport.isGeospatial;
+export function canCullTileBoundingBox(
+  viewport: Viewport,
+  bbox: TileBoundingBox,
+  cullBoundingBox?: GeoBoundingBox | null
+): boolean {
+  if (!viewport.isGeospatial) {
+    return true;
+  }
+  return 'west' in bbox && !normalizeTileCullBoundingBox(cullBoundingBox);
 }
 
 /** Shifts a longitude to the world copy within 180 degrees of the reference. */

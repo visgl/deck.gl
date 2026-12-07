@@ -614,3 +614,40 @@ test('Tileset2D and Tile2DView keep a pole tile in a custom projection', async (
   expect(tileset.isTileVisible(tile, cullRect)).toBe(true);
   expect(view.isTileVisible(tile, cullRect)).toBe(true);
 });
+
+test('Tileset2D and Tile2DView keep a GlobeView pole tile with a geographic bounding box', () => {
+  const globeViewport = new GlobeViewport({
+    longitude: 0,
+    latitude: 90,
+    zoom: 3,
+    width: 800,
+    height: 600
+  });
+  const cullRect = {x: 390, y: 290, width: 20, height: 20};
+  // The point [5, 89.94] is inside the pick rectangle and inside the tile box.
+  const [px, py] = globeViewport.project([5, 89.94]);
+  expect(px > cullRect.x && px < cullRect.x + cullRect.width).toBe(true);
+  expect(py > cullRect.y && py < cullRect.y + cullRect.height).toBe(true);
+  const bbox = {west: 0, east: 10, south: 89.93, north: 89.95};
+
+  const tileset = new Tileset2D({
+    adapter: {
+      getTileIndices: () => [{x: 0, y: 0, z: 0}],
+      getTileBoundingBox: () => bbox,
+      getTileCullBoundingBox: () => bbox
+    },
+    getTileData: () => [],
+    refinementStrategy: 'never'
+  });
+  const view = new Tile2DView(tileset);
+  cleanups.push(
+    () => view.finalize(),
+    () => tileset.finalize()
+  );
+  tileset.update(globeViewport);
+  view.update(globeViewport);
+
+  const [tile] = tileset.selectedTiles!;
+  expect(tileset.isTileVisible(tile, cullRect)).toBe(true);
+  expect(view.isTileVisible(tile, cullRect)).toBe(true);
+});
