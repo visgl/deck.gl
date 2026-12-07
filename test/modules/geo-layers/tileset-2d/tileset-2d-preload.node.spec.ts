@@ -49,74 +49,66 @@ async function settle() {
   await new Promise(resolve => setTimeout(resolve, 10));
 }
 
-test.each(['default', 'independent'] as const)(
-  'Tileset2D preload: %s consumer requests the target tiles first without selecting them',
-  async consumer => {
-    const {tileset, requests} = makeTileset({maxRequests: 1});
-    const view = consumer === 'independent' ? new Tile2DView(tileset) : null;
-    const targetIds = getIds(tileset, TARGET);
-    const currentIds = getIds(tileset, CURRENT);
-    expect(
-      targetIds.some(id => currentIds.includes(id)),
-      'disjoint sets'
-    ).toBe(false);
+test('Tileset2D preload: view requests the target tiles first without selecting them', async () => {
+  const {tileset, requests} = makeTileset({maxRequests: 1});
+  const view = new Tile2DView(tileset);
+  const targetIds = getIds(tileset, TARGET);
+  const currentIds = getIds(tileset, CURRENT);
+  expect(
+    targetIds.some(id => currentIds.includes(id)),
+    'disjoint sets'
+  ).toBe(false);
 
-    (view || tileset).update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  await settle();
+
+  expect(
+    requests.map(r => r.id),
+    'one slot, given to the first target tile'
+  ).toEqual([targetIds[0]]);
+  expect(ids(view.selectedTiles), 'selection is the current view').toEqual([...currentIds].sort());
+  for (const tile of tileset.tiles.filter(t => targetIds.includes(t.id))) {
+    expect(tile.isSelected, `${tile.id} not selected`).toBe(false);
+    expect(view.isTileVisible(tile), `${tile.id} not visible`).toBe(false);
+  }
+
+  // The preload set drains before the selected tiles, in index order.
+  for (let i = 0; i < targetIds.length + currentIds.length; i++) {
+    requests[i].resolve();
     await settle();
-
-    expect(
-      requests.map(r => r.id),
-      'one slot, given to the first target tile'
-    ).toEqual([targetIds[0]]);
-    expect(ids((view || tileset).selectedTiles), 'selection is the current view').toEqual(
-      [...currentIds].sort()
-    );
-    for (const tile of tileset.tiles.filter(t => targetIds.includes(t.id))) {
-      expect(tile.isSelected, `${tile.id} not selected`).toBe(false);
-      expect((view || tileset).isTileVisible(tile), `${tile.id} not visible`).toBe(false);
-    }
-
-    // The preload set drains before the selected tiles, in index order.
-    for (let i = 0; i < targetIds.length + currentIds.length; i++) {
-      requests[i].resolve();
-      await settle();
-    }
-    expect(requests.map(r => r.id)).toEqual([...targetIds, ...currentIds]);
-    view?.finalize();
   }
-);
+  expect(requests.map(r => r.id)).toEqual([...targetIds, ...currentIds]);
+  view.finalize();
+});
 
-test.each(['default', 'independent'] as const)(
-  'Tileset2D preload: %s consumer requests destination, selected, then coverage tiles',
-  async consumer => {
-    const {tileset, requests} = makeTileset({lodStrategy: 'coverage', maxRequests: 1});
-    const view = consumer === 'independent' ? new Tile2DView(tileset) : null;
-    const targetIds = getIds(tileset, TARGET);
-    const currentIds = getIds(tileset, CURRENT);
-    (view || tileset).update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
-    const coverageIds = tileset.tiles
-      .map(tile => tile.id)
-      .filter(id => !targetIds.includes(id) && !currentIds.includes(id));
-    expect(coverageIds.length).toBeGreaterThan(0);
-    const total = targetIds.length + currentIds.length + coverageIds.length;
-    for (let i = 0; i < total; i++) {
-      await vi.waitFor(() => expect(requests.length).toBeGreaterThan(i));
-      requests[i].resolve();
-    }
-    const loaded = requests.map(request => request.id);
-    expect(loaded.slice(0, targetIds.length)).toEqual(targetIds);
-    expect(loaded.slice(targetIds.length, targetIds.length + currentIds.length).sort()).toEqual(
-      currentIds.sort()
-    );
-    expect(loaded.slice(-coverageIds.length).sort()).toEqual(coverageIds.sort());
-    view?.finalize();
-    tileset.finalize();
+test('Tileset2D preload: view requests destination, selected, then coverage tiles', async () => {
+  const {tileset, requests} = makeTileset({lodStrategy: 'coverage', maxRequests: 1});
+  const view = new Tile2DView(tileset);
+  const targetIds = getIds(tileset, TARGET);
+  const currentIds = getIds(tileset, CURRENT);
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  const coverageIds = tileset.tiles
+    .map(tile => tile.id)
+    .filter(id => !targetIds.includes(id) && !currentIds.includes(id));
+  expect(coverageIds.length).toBeGreaterThan(0);
+  const total = targetIds.length + currentIds.length + coverageIds.length;
+  for (let i = 0; i < total; i++) {
+    await vi.waitFor(() => expect(requests.length).toBeGreaterThan(i));
+    requests[i].resolve();
   }
-);
+  const loaded = requests.map(request => request.id);
+  expect(loaded.slice(0, targetIds.length)).toEqual(targetIds);
+  expect(loaded.slice(targetIds.length, targetIds.length + currentIds.length).sort()).toEqual(
+    currentIds.sort()
+  );
+  expect(loaded.slice(-coverageIds.length).sort()).toEqual(coverageIds.sort());
+  view.finalize();
+  tileset.finalize();
+});
 
 test('Tileset2D preload: without a preload viewport the selected tiles load first', async () => {
   const {tileset, requests} = makeTileset({maxRequests: 1});
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: null});
+  tileset.update(CURRENT, {zRange: null, modelMatrix: null});
   await settle();
   expect(getIds(tileset, CURRENT)).toContain(requests[0].id);
   expect(tileset.tiles.length, 'no target tiles in the cache').toBe(
@@ -132,7 +124,8 @@ test('Tileset2D preload: the set is capped by the tile-count limit of the cache'
 
   const maxCacheSize = currentIds.length + 1;
   const {tileset} = makeTileset({maxCacheSize});
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  const view = new Tile2DView(tileset);
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
   const cached = tileset.tiles.map(tile => tile.id);
   expect(
     targetIds.filter(id => cached.includes(id)),
@@ -143,14 +136,15 @@ test('Tileset2D preload: the set is capped by the tile-count limit of the cache'
 
 test('Tileset2D preload: queued and loading preload tiles are not aborted', async () => {
   const {tileset, requests} = makeTileset({maxRequests: 2});
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  const view = new Tile2DView(tileset);
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
   await settle();
   const targetIds = getIds(tileset, TARGET);
   expect(requests.map(r => r.id)).toEqual(targetIds.slice(0, 2));
 
   // Move the current view: more selected tiles than slots, so pruning runs.
   const moved = new WebMercatorViewport({...CURRENT, longitude: -60});
-  tileset.update(moved, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  view.update(moved, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
   await settle();
   expect(
     requests.some(r => r.signal?.aborted),
@@ -169,7 +163,8 @@ test('Tileset2D preload: loaded preload tiles survive eviction until the set cle
   });
   const targetIds = getIds(tileset, TARGET);
   const firstVisitIds = getIds(tileset, new WebMercatorViewport({...CURRENT, longitude: -120}));
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  const view = new Tile2DView(tileset);
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
   await settle();
   requests.forEach(r => r.resolve());
   await settle();
@@ -177,7 +172,7 @@ test('Tileset2D preload: loaded preload tiles survive eviction until the set cle
   // Visit other places; each visit adds new selected tiles and overflows the cache.
   for (const longitude of [-120, -60, 100, 150]) {
     const viewport = new WebMercatorViewport({...CURRENT, longitude});
-    tileset.update(viewport, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+    view.update(viewport, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
     await settle();
     requests.forEach(r => r.resolve());
     await settle();
@@ -199,7 +194,7 @@ test('Tileset2D preload: loaded preload tiles survive eviction until the set cle
   // Interrupt: the preload set clears and the target tiles become ordinary unused tiles.
   for (const longitude of [-150, -90, 60, 120, -30, 30]) {
     const viewport = new WebMercatorViewport({...CURRENT, longitude});
-    tileset.update(viewport, {zRange: null, modelMatrix: null, preloadViewport: null});
+    view.update(viewport, {zRange: null, modelMatrix: null, preloadViewport: null});
     await settle();
     requests.forEach(r => r.resolve());
     await settle();
@@ -215,11 +210,12 @@ test('Tileset2D preload: a cleared set cancels the queued preload requests', asy
   const {tileset, requests} = makeTileset({maxRequests: 1});
   const targetIds = getIds(tileset, TARGET);
   const currentIds = getIds(tileset, CURRENT);
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  const view = new Tile2DView(tileset);
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
   await settle();
   expect(requests.map(r => r.id)).toEqual([targetIds[0]]);
 
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: null});
+  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: null});
   await settle();
   requests[0].resolve();
   await vi.waitFor(() => expect(requests.length).toBeGreaterThan(1));
@@ -254,15 +250,18 @@ test('Tileset2D preload: visible placeholders do not push preload tiles out of t
     refinementStrategy: 'best-available',
     onTileUnload: tile => unloaded.push(tile.id)
   });
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null});
+  const view = new Tile2DView(tileset);
+  view.update(CURRENT, {zRange: null, modelMatrix: null});
   await settle();
   requests.forEach(r => r.resolve());
   await settle();
 
   // Zoom in: the new tiles are not loaded, so the loaded parents stay visible as placeholders.
-  tileset.update(zoomed, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  view.update(zoomed, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
   await settle();
-  const placeholders = tileset.tiles.filter(t => t.isVisible && currentIds.includes(t.id));
+  const placeholders = tileset.tiles.filter(
+    t => view.isTileVisible(t) && currentIds.includes(t.id)
+  );
   expect(placeholders.length, 'placeholders exist').toBe(currentIds.length);
 
   expect(
@@ -373,19 +372,20 @@ test('Tileset2D preload: best-available shows a loaded preload tile as a placeho
   for (const refinementStrategy of ['best-available', 'no-overlap'] as const) {
     const {tileset, requests} = makeTileset({maxRequests: 1, refinementStrategy});
     const targetIds = getIds(tileset, target);
-    tileset.update(current, {zRange: null, modelMatrix: null, preloadViewport: target});
+    const view = new Tile2DView(tileset);
+    view.update(current, {zRange: null, modelMatrix: null, preloadViewport: target});
     await settle();
     // Load only the preload tiles. The selected tiles stay pending.
     for (let i = 0; i < targetIds.length; i++) {
       requests[i].resolve();
       await settle();
     }
-    tileset.update(current, {zRange: null, modelMatrix: null, preloadViewport: target});
+    view.update(current, {zRange: null, modelMatrix: null, preloadViewport: target});
     const visible = tileset.tiles.filter(
-      tile => targetIds.includes(tile.id) && tileset.isTileVisible(tile)
+      tile => targetIds.includes(tile.id) && view.isTileVisible(tile)
     );
     expect(
-      tileset.selectedTiles!.every(tile => !tile.isLoaded),
+      view.selectedTiles!.every(tile => !tile.isLoaded),
       refinementStrategy
     ).toBe(true);
     expect(visible.length, refinementStrategy).toBeGreaterThan(0);

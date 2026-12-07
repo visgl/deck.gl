@@ -140,7 +140,7 @@ unsubscribe();
 
 ## Compatibility and Adapters
 
-Legacy `update(viewport, {zRange, modelMatrix, preloadViewport})` drives one default consumer and returns its visibility revision. The experimental `preloadViewport` requests the tiles of a second viewport (for example the end of a view transition) first, without selecting them; `null` clears the set. `selectedTiles`, `isLoaded`, and `isTileVisible(tile, cullRect, modelMatrix)` retain that consumer's behavior. When no legacy update has run, `selectedTiles` instead exposes registered consumers' union; the new layers compute their own loaded state.
+Legacy `update(viewport, {zRange, modelMatrix})` drives one default consumer and returns its visibility revision. `selectedTiles`, `isLoaded`, and `isTileVisible(tile, cullRect, modelMatrix)` retain that consumer's behavior. When no legacy update has run, `selectedTiles` instead exposes registered consumers' union; the new layers compute their own loaded state.
 
 Standard applications do not need a custom adapter. `Tileset2DAdapter<ViewStateT>` is useful when a source has a different tile pyramid or an application uses a non-deck view representation. Its `getTileIndices(context)` selects indices, and `getTileBoundingBox(context, index)` supplies geographic or planar bounds. The public `tile2DDeckAdapter` delegates to the same traversal utility as the compatibility layers.
 

@@ -220,8 +220,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   private _zRange: ZRange | null;
   /** Tiles selected by the compatibility default consumer, or null before its first update. */
   private _selectedTiles: Tile2DHeader[] | null;
-  /** Tiles preloaded by the default consumer, with their request rank. */
-  private _preloadTiles = new Map<Tile2DHeader<DataT>, number>();
   /** Coverage ancestors prefetched for the default consumer, by request rank. */
   private _prefetchTiles = new Map<Tile2DHeader, number>();
   /** Default-consumer visibility revision returned by update. */
@@ -380,7 +378,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     this._cache.clear();
     this._tiles = [];
     this._selectedTiles = null;
-    this._preloadTiles.clear();
     this._prefetchTiles.clear();
     this._consumers.clear();
     this._cacheByteSize = 0;
@@ -426,18 +423,12 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     viewport: Viewport,
     {
       zRange,
-      modelMatrix,
-      preloadViewport
+      modelMatrix
     }: {
       /** Minimum and maximum elevations used for tile selection and culling. */
       zRange: ZRange | null;
       /** Optional transform from layer coordinates to world coordinates. */
       modelMatrix: NumericArray | null;
-      /**
-       * Experimental. A second viewport, for example the end of a view transition, whose tiles
-       * load first without being selected. Null or omitted clears the preload set.
-       */
-      preloadViewport?: Viewport | null;
     } = {
       zRange: null,
       modelMatrix: null
@@ -480,23 +471,9 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
     // Update tile states
     const changed = this.updateTileStates();
-    // After the visibility update, so that the preload cap counts this frame's placeholders.
-    const hadPreloads = this._preloadTiles.size > 0;
-    if (preloadViewport || hadPreloads) {
-      const indices = preloadViewport
-        ? this.getPreloadIndices(
-            preloadViewport,
-            zRange,
-            this._modelMatrix,
-            this._modelMatrixInverse
-          )
-        : [];
-      this._preloadTiles.clear();
-      this._preloadTiles = this._createPreloadTiles(indices);
-    }
     this._pruneRequests();
 
-    if (this._dirty || hadPreloads) {
+    if (this._dirty) {
       // cache size is either the user defined maxSize or 5 * number of current tiles in the viewport.
       this._resizeCache();
     }
@@ -724,8 +701,8 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
    * @experimental
    */
   _getRequestPriority(tile: Tile2DHeader): number {
-    let preloadRank = this._preloadTiles.get(tile) ?? Infinity;
-    let hasPreloads = this._preloadTiles.size > 0;
+    let preloadRank = Infinity;
+    let hasPreloads = false;
     for (const consumer of this._consumers.values()) {
       hasPreloads ||= consumer.preloadTiles.size > 0;
       preloadRank = Math.min(preloadRank, consumer.preloadTiles.get(tile) ?? Infinity);
@@ -834,7 +811,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
         if (!preloadTiles.has(tile)) tiles.delete(tile);
       }
     };
-    cap(this._preloadTiles);
     for (const consumer of this._consumers.values()) cap(consumer.preloadTiles);
     return preloadTiles;
   }
@@ -1165,7 +1141,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /**
    * Updates the selected, visible and coverage tile sets for one consumer.
    * @param preloadIndices - Experimental. Tiles to load first without selecting them, for
-   * example the tiles of a view transition's end viewport. Capped like the default preload set.
+   * example the tiles of a view transition's end viewport.
    */
   updateConsumer(
     id: symbol,
@@ -1376,7 +1352,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
         }
       }
     };
-    add(this._preloadTiles);
     for (const consumer of this._consumers.values()) add(consumer.preloadTiles);
     return union;
   }
