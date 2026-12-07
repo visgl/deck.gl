@@ -16,7 +16,13 @@ import {
   _useRethrowContentError as useRethrowContentError,
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
-import {HtmlViewContext, findViewport, useDeckConnection, useViewState} from './viewport-hooks';
+import {
+  HtmlViewContext,
+  findViewport,
+  useDeckConnection,
+  useViewState,
+  type SizedViewState
+} from './viewport-hooks';
 
 /**
  * Props of `<Html>`.
@@ -29,7 +35,7 @@ export type HtmlProps<ViewStateT = MapViewState> = {
    * function receives the view state of the view, as `useViewState` returns it, and renders again
    * when the camera changes. It renders once deck.gl has drawn the view.
    */
-  children?: ReactNode | ((viewState: ViewStateT) => ReactNode);
+  children?: ReactNode | ((viewState: SizedViewState<ViewStateT>) => ReactNode);
   /**
    * Places the element in this view's area. Default: over the whole canvas. The view hooks inside
    * `<Html>` use this view too.
@@ -156,7 +162,11 @@ export function placeElement(
  * Calls an `<Html>` render function with the view state of its view, inside the content's root.
  * @param props.render The render function.
  */
-function ViewStateChildren<ViewStateT>({render}: {render: (viewState: ViewStateT) => ReactNode}) {
+function ViewStateChildren<ViewStateT>({
+  render
+}: {
+  render: (viewState: SizedViewState<ViewStateT>) => ReactNode;
+}) {
   const viewState = useViewState<ViewStateT>();
   return viewState ? render(viewState) : null;
 }

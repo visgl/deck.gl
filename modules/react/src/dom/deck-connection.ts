@@ -77,17 +77,21 @@ type Frame = {
 };
 
 /**
- * Adds a viewport's padding to its view state. A view's `padding` prop is applied to the viewport,
- * not kept in the view state, and a base map needs it to center like deck.gl.
+ * Adds a viewport's size and padding to its view state. A view's size and `padding` props are
+ * applied to the viewport, not kept in the view state. A base map needs them: react-map-gl's
+ * `viewState` prop resizes the map whenever its `width` and `height` differ from the map's, and
+ * `padding` centers the map like deck.gl.
  * @param viewState The view state, if any.
  * @param viewport The viewport drawn with it.
- * @returns The view state, with `padding` when the viewport has one.
+ * @returns The view state, with the viewport's `width` and `height`, and `padding` when the
+ * viewport has one.
  */
-function withPadding(viewState: unknown, viewport: Viewport): unknown {
-  if (!viewState || !viewport.padding) {
-    return viewState ?? null;
+function withViewportProps(viewState: unknown, viewport: Viewport): unknown {
+  if (!viewState) {
+    return null;
   }
-  return {...(viewState as object), padding: viewport.padding};
+  const {width, height, padding} = viewport;
+  return {...(viewState as object), width, height, ...(padding && {padding})};
 }
 
 /** The frame before deck.gl has drawn. */
@@ -129,7 +133,7 @@ export function createDeckConnection(): DeckConnection {
       viewStates: new Map(
         viewports.map(viewport => [
           viewport.id,
-          withPadding(viewManager?.getViewState(viewport.id), viewport)
+          withViewportProps(viewManager?.getViewState(viewport.id), viewport)
         ])
       )
     };

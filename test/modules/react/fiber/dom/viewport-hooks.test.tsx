@@ -200,13 +200,20 @@ describe('view hooks on a map root', () => {
     app.unmount();
   });
 
-  it("useViewState includes the viewport's padding, as a base map needs", () => {
+  it("useViewState includes the viewport's size and padding, as a base map needs", () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
-    /** The padding on each render. */
-    const paddings: unknown[] = [];
-    /** Reads the main view's padding. */
+    /** The size and padding on each render. */
+    const seen: unknown[] = [];
+    /** Reads the main view's size and padding. */
     function Probe() {
-      paddings.push(useViewState('main')?.padding);
+      const viewState = useViewState('main');
+      seen.push(
+        viewState && {
+          width: viewState.width,
+          height: viewState.height,
+          padding: viewState.padding
+        }
+      );
       return null;
     }
 
@@ -222,12 +229,14 @@ describe('view hooks on a map root', () => {
         longitude: 0,
         latitude: 0,
         zoom: 1,
-        width: 100,
-        height: 100,
+        width: 120,
+        height: 80,
         padding
       })
     ]);
-    expect(paddings.at(-1)).toEqual(padding);
+    expect(seen.at(-1)).toEqual({width: 120, height: 80, padding});
+    overlays[0].draw([viewport('main', 2)]);
+    expect(seen.at(-1)).toEqual({width: 100, height: 100, padding: undefined});
     app.unmount();
   });
 

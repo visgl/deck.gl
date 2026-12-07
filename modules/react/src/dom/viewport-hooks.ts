@@ -73,15 +73,29 @@ export function useViewport(viewId: string | undefined, hookName: string): Viewp
 }
 
 /**
+ * A view state as the view hooks return it, with the view's size in pixels, as react-map-gl's
+ * `viewState` prop expects.
+ * @typeParam ViewStateT The view's view state type.
+ */
+export type SizedViewState<ViewStateT> = ViewStateT & {
+  /** The view's width, in pixels. */
+  width: number;
+  /** The view's height, in pixels. */
+  height: number;
+};
+
+/**
  * Returns a view's view state, as deck.gl resolved it for the last frame, and re-renders the
  * component when the view's camera changes. It includes the overrides in the view's own
- * `viewState` prop. Experimental.
+ * `viewState` prop, and the view's `width`, `height` and `padding`. Experimental.
  * @typeParam ViewStateT The view's view state type, such as `OrbitViewState`. Default:
  * `MapViewState`.
  * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
  * @returns The view state, or `null` before deck.gl first draws the view.
  */
-export function useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null {
+export function useViewState<ViewStateT = MapViewState>(
+  viewId?: string
+): SizedViewState<ViewStateT> | null {
   /** The enclosing `DeckGL`'s connection. */
   const connection = useDeckConnection('useViewState');
   /** The enclosing `<Html>`'s `viewId`, the default view. */
@@ -101,7 +115,11 @@ export function useViewState<ViewStateT = MapViewState>(viewId?: string): ViewSt
     }
     return cache.current.viewState;
   }, [connection, viewId]);
-  return useSyncExternalStore(connection.subscribe, getViewState, () => null) as ViewStateT | null;
+  return useSyncExternalStore(
+    connection.subscribe,
+    getViewState,
+    () => null
+  ) as SizedViewState<ViewStateT> | null;
 }
 
 /** Converts between positions in a view's coordinates and pixels in its area. */
