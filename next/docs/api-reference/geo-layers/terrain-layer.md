@@ -222,6 +222,8 @@ For data below the WGS84 ellipsoid, set [`MapView.minimumElevation`](https://dec
 
 When in Tiled Mode, inherits from all [TileLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md) properties. Forwards `wireframe` property to [SimpleMeshLayer](https://deck.gl/next/docs/api-reference/mesh-layers/simple-mesh-layer.md).
 
+Set [`lodStrategy: 'coverage'`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) to show lower resolution terrain while sharper tiles load.
+
 ### Data Options[​](#data-options "Direct link to Data Options")
 
 #### `elevationData` (string | string\[], required)[​](#elevationdata "Direct link to elevationdata")

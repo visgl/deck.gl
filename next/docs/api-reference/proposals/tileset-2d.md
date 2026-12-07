@@ -76,23 +76,24 @@ Provide either `getTileData` or `tileSource`. Standard deck.gl viewports work wi
 
 ## Options[​](#options "Direct link to Options")
 
-| Option                                      | Default            | Behavior                                                                                              |
-| ------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `getTileData`                               | Returns `null`     | Receives `{id, index, bbox, url?, signal?}`; returns content, `null`, or a promise                    |
-| `tileSource`                                | None               | Uses `source.getTileData(loadProps)` instead of `getTileData`                                         |
-| `adapter`                                   | `null`             | Optional index/bounds adapter; omitted for standard deck.gl viewports                                 |
-| `tileSize`                                  | `512`              | Source tile size in pixels, used during zoom selection                                                |
-| `minZoom`, `maxZoom`                        | `null`             | Requested source zoom bounds; min rounds up, max rounds down                                          |
-| `extent`                                    | `null`             | Source bounds as `[west, south, east, north]`                                                         |
-| `maxCacheSize`                              | `null`             | New consumers use a 100-entry high-water mark; legacy default view uses five times its selected count |
-| `maxCacheByteSize`                          | `null`             | Optional byte high-water mark; counts finite `content.byteLength` values                              |
-| `maxRequests`                               | `6`                | Concurrency budget across all consumers; nonpositive values disable concurrency throttling            |
-| `debounceTime`                              | `0`                | Quiet period in milliseconds before queued requests start                                             |
-| `zoomOffset`                                | `0`                | Adjustment applied before source-zoom rounding                                                        |
-| `visibleMinZoom`, `visibleMaxZoom`          | `null`             | View zoom range where selection and rendering are enabled                                             |
-| `refinementStrategy`                        | `'best-available'` | Placeholder policy described below                                                                    |
-| `zRange`                                    | `null`             | Optional elevation bounds for traversal                                                               |
-| `onTileLoad`, `onTileUnload`, `onTileError` | No-op              | Owner callbacks for cache events; layers also subscribe independently                                 |
+| Option                                      | Default            | Behavior                                                                                                                                                                           |
+| ------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getTileData`                               | Returns `null`     | Receives `{id, index, bbox, url?, signal?}`; returns content, `null`, or a promise                                                                                                 |
+| `tileSource`                                | None               | Uses `source.getTileData(loadProps)` instead of `getTileData`                                                                                                                      |
+| `adapter`                                   | `null`             | Optional index/bounds adapter; omitted for standard deck.gl viewports                                                                                                              |
+| `tileSize`                                  | `512`              | Source tile size in pixels, used during zoom selection                                                                                                                             |
+| `minZoom`, `maxZoom`                        | `null`             | Requested source zoom bounds; min rounds up, max rounds down                                                                                                                       |
+| `extent`                                    | `null`             | Source bounds as `[west, south, east, north]`                                                                                                                                      |
+| `maxCacheSize`                              | `null`             | New consumers use a 100-entry high-water mark; legacy default view uses five times its selected count                                                                              |
+| `maxCacheByteSize`                          | `null`             | Optional byte high-water mark; counts finite `content.byteLength` values                                                                                                           |
+| `maxRequests`                               | `6`                | Concurrency budget across all consumers; nonpositive values disable concurrency throttling                                                                                         |
+| `debounceTime`                              | `0`                | Quiet period in milliseconds before queued requests start                                                                                                                          |
+| `zoomOffset`                                | `0`                | Adjustment applied before source-zoom rounding                                                                                                                                     |
+| `visibleMinZoom`, `visibleMaxZoom`          | `null`             | View zoom range where selection and rendering are enabled                                                                                                                          |
+| `refinementStrategy`                        | `'best-available'` | Placeholder policy described below                                                                                                                                                 |
+| `lodStrategy`                               | `'none'`           | `'coverage'` also requests lower resolution ancestors of each view's selection; see [TileLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) |
+| `zRange`                                    | `null`             | Optional elevation bounds for traversal                                                                                                                                            |
+| `onTileLoad`, `onTileUnload`, `onTileError` | No-op              | Owner callbacks for cache events; layers also subscribe independently                                                                                                              |
 
 Byte accounting is an estimate of CPU tile content, not GPU memory. Objects without `byteLength`, including `ImageBitmap` and GeoJSON arrays, contribute zero. Set a count limit when byte sizes are not supplied. Both limits preserve required tiles rather than cause holes in visible coverage.
 
@@ -183,6 +184,6 @@ Legacy `update(viewport, {zRange, modelMatrix})` drives one default consumer and
 
 Standard applications do not need a custom adapter. `Tileset2DAdapter<ViewStateT>` is useful when a source has a different tile pyramid or an application uses a non-deck view representation. Its `getTileIndices(context)` selects indices, and `getTileBoundingBox(context, index)` supplies geographic or planar bounds. The public `tile2DDeckAdapter` delegates to the same traversal utility as the compatibility layers.
 
-Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
+Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles, prefetchTiles?)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `getPrefetchTiles(viewport, selectedTiles)` starts or reuses the coverage requests of a view; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
 
 See the [shared-tileset example](https://deck.gl/next/examples-v10/shared-tile-2d-layer) for ownership, subscriptions, and multiple consumers in one application.

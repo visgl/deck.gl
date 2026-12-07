@@ -81,6 +81,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 * [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/proposals/tile-2d-layer.md) and [`MVT2DLayer`](https://deck.gl/next/docs/api-reference/proposals/mvt-2d-layer.md) 🚧 can now share a [`Tileset2D`](https://deck.gl/next/docs/api-reference/proposals/tileset-2d.md) and reuse loaded tiles across layers and views.
 
+* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
+
 ### Aggregation Layers[​](#aggregation-layers "Direct link to Aggregation Layers")
 
 * [GridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/grid-layer.md), [HexagonLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/hexagon-layer.md), [ScreenGridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/screen-grid-layer.md), and [ContourLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/contour-layer.md) now accept [custom aggregators](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md) with GPUVector results.
