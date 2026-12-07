@@ -40,23 +40,25 @@ async function measureAltitudeError(
 ): Promise<number> {
   const deckProps = {width: SIZE, height: SIZE, useDevicePixels: false, ...props};
   const deck = new Deck(deckProps);
-  await updateDeckProps(deck, {...deckProps, layers: [layer]});
-
   let maxError = 0;
   let hits = 0;
-  for (let y = 20; y < SIZE; y += 40) {
-    for (let x = 20; x < SIZE; x += 40) {
-      const coordinate = (await deck.pickObjectAsync({x, y, unproject3D: true}))?.coordinate;
-      if (coordinate?.length === 3) {
-        hits++;
-        maxError = Math.max(maxError, Math.abs(coordinate[2] - groundAltitude));
+  try {
+    await updateDeckProps(deck, {...deckProps, layers: [layer]});
+    for (let y = 20; y < SIZE; y += 40) {
+      for (let x = 20; x < SIZE; x += 40) {
+        const coordinate = (await deck.pickObjectAsync({x, y, unproject3D: true}))?.coordinate;
+        if (coordinate?.length === 3) {
+          hits++;
+          maxError = Math.max(maxError, Math.abs(coordinate[2] - groundAltitude));
+        }
       }
     }
+  } finally {
+    // @ts-expect-error protected member
+    const ownedDevice = props.deviceProps && deck.device;
+    deck.finalize();
+    ownedDevice?.destroy();
   }
-  // @ts-expect-error protected member
-  const ownedDevice = props.deviceProps && deck.device;
-  deck.finalize();
-  ownedDevice?.destroy();
   expect(hits, 'most grid pixels hit the layer').toBeGreaterThan(50);
   return maxError;
 }
@@ -205,35 +207,38 @@ test('depthPicking#SolidPolygonLayer in a tilted GlobeView at GlobeViewport zoom
     layers: [makeGlobeGridLayer()]
   };
   const deck = new Deck(deckProps);
-  await updateDeckProps(deck, deckProps);
-  expect(deck.getViewports()[0], 'the tilted view draws with a GlobeViewport').toBeInstanceOf(
-    GlobeViewport
-  );
-
-  const picked: number[][] = [];
-  for (let y = 20; y < SIZE; y += 40) {
-    for (let x = 20; x < SIZE; x += 40) {
-      const coordinate = (await deck.pickObjectAsync({x, y, unproject3D: true}))?.coordinate;
-      if (coordinate?.length === 3) {
-        picked.push(coordinate);
-      }
-    }
-  }
-  expect(picked.length, 'most grid pixels hit the layer').toBeGreaterThan(50);
-
   let maxError = 0;
-  for (const [longitude, latitude, altitude] of picked) {
-    const viewState = {longitude, latitude, zoom: GLOBE_NADIR_ZOOM, pitch: 0, bearing: 0};
-    await updateDeckProps(deck, {...deckProps, viewState});
-    expect(deck.getViewports()[0], 'the nadir view draws with a GlobeViewport').toBeInstanceOf(
+  try {
+    await updateDeckProps(deck, deckProps);
+    expect(deck.getViewports()[0], 'the tilted view draws with a GlobeViewport').toBeInstanceOf(
       GlobeViewport
     );
-    const center = {x: SIZE / 2, y: SIZE / 2, unproject3D: true};
-    const surface = (await deck.pickObjectAsync(center))?.coordinate;
-    expect(surface?.length, 'the nadir view hits the layer').toBe(3);
-    maxError = Math.max(maxError, Math.abs(altitude - surface![2]));
+
+    const picked: number[][] = [];
+    for (let y = 20; y < SIZE; y += 40) {
+      for (let x = 20; x < SIZE; x += 40) {
+        const coordinate = (await deck.pickObjectAsync({x, y, unproject3D: true}))?.coordinate;
+        if (coordinate?.length === 3) {
+          picked.push(coordinate);
+        }
+      }
+    }
+    expect(picked.length, 'most grid pixels hit the layer').toBeGreaterThan(50);
+
+    for (const [longitude, latitude, altitude] of picked) {
+      const viewState = {longitude, latitude, zoom: GLOBE_NADIR_ZOOM, pitch: 0, bearing: 0};
+      await updateDeckProps(deck, {...deckProps, viewState});
+      expect(deck.getViewports()[0], 'the nadir view draws with a GlobeViewport').toBeInstanceOf(
+        GlobeViewport
+      );
+      const center = {x: SIZE / 2, y: SIZE / 2, unproject3D: true};
+      const surface = (await deck.pickObjectAsync(center))?.coordinate;
+      expect(surface?.length, 'the nadir view hits the layer').toBe(3);
+      maxError = Math.max(maxError, Math.abs(altitude - surface![2]));
+    }
+  } finally {
+    deck.finalize();
   }
-  deck.finalize();
   // Depth precision is about 1 cm here. The rest is the software rasterizer placing vertices
   // to about 1 m. The picked point is on the ray of the sampled pixel, so its distance from the
   // drawn surface along that ray is this error divided by the cosine of the incidence angle.
