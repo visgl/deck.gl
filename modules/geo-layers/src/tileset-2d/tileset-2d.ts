@@ -788,9 +788,13 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const keptTiles = new Set([
       ...this._getSelectedTilesUnion(),
       ...this._getVisibleTilesUnion(),
+      ...this._getPrefetchTilesUnion(),
       ...this._getPreloadTilesUnion().keys()
     ]);
-    let room = this._getMaxCacheSize() - keptTiles.size;
+    // Prospective tile sizes are unknown until their data loads.
+    let room = Number.isFinite(this.opts.maxCacheByteSize)
+      ? 0
+      : this._getMaxCacheSize() - keptTiles.size;
     const preloadTiles = new Map<Tile2DHeader<DataT>, number>();
     for (const index of indices) {
       const cached = this._cache.get(this.getTileId(index));
@@ -816,8 +820,12 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const preloadTiles = new Set<Tile2DHeader<DataT>>();
     const ranked = [...this._getPreloadTilesUnion()].sort((a, b) => a[1] - b[1]);
     if (!ranked.length) return preloadTiles;
-    const keptTiles = new Set([...selectedTiles, ...visibleTiles]);
-    let room = maxCacheSize - keptTiles.size;
+    const keptTiles = new Set([
+      ...selectedTiles,
+      ...visibleTiles,
+      ...this._getPrefetchTilesUnion()
+    ]);
+    let room = Number.isFinite(this.opts.maxCacheByteSize) ? 0 : maxCacheSize - keptTiles.size;
     for (const [tile] of ranked) {
       if (keptTiles.has(tile) || room-- > 0) preloadTiles.add(tile);
     }

@@ -395,3 +395,20 @@ test('Tileset2D preload: best-available shows a loaded preload tile as a placeho
     ).toBe(true);
   }
 });
+
+test('preloads respect byte budgets and leave room for coverage requests', () => {
+  const {tileset: probe} = makeTileset({lodStrategy: 'coverage'});
+  const view = new Tile2DView(probe);
+  view.update(CURRENT, {zRange: null, modelMatrix: null});
+  const retained = ids(probe.tiles);
+  for (const budget of [{maxCacheSize: retained.length}, {maxCacheByteSize: 128}]) {
+    const {tileset} = makeTileset({...budget, lodStrategy: 'coverage'});
+    const consumer = new Tile2DView(tileset);
+    consumer.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+    expect(ids(tileset.tiles)).toEqual(retained);
+    consumer.finalize();
+    tileset.finalize();
+  }
+  view.finalize();
+  probe.finalize();
+});
