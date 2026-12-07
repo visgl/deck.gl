@@ -23,6 +23,7 @@ import type {TileSource} from '@loaders.gl/core/loader-utils';
 import {
   Tileset2D,
   Tile2DHeader,
+  _TileFrameBudget as TileFrameBudget,
   type TileLoadProps,
   type _TileZRange as ZRange,
   type RefinementStrategy,
@@ -114,7 +115,8 @@ const defaultProps: DefaultProps<Tile2DLayerProps> = {
   debounceTime: 0,
   zoomOffset: 0,
   visibleMinZoom: null,
-  visibleMaxZoom: null
+  visibleMaxZoom: null,
+  _maxNewTilesPerFrame: {type: 'number', value: Number.MAX_SAFE_INTEGER, min: 1}
 };
 
 /** Internal defaults used to detect whether layer props were explicitly overridden. */
@@ -198,6 +200,8 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   visibleMinZoom?: number | null;
   /** Upper bound for rendering a viewport. */
   visibleMaxZoom?: number | null;
+  /** (Experimental) Maximum new tile sub-layers per frame; tiles hidden in every view wait. */
+  _maxNewTilesPerFrame?: number;
 };
 
 /** Picking info returned from {@link Tile2DLayer}. */
@@ -233,6 +237,8 @@ type Tile2DLayerState<DataT> = {
   normalizedTileColors?: boolean;
   /** Subscription disposer for tileset events. */
   unsubscribeTilesetEvents: (() => void) | null;
+  /** Per-frame budget shared by successive render passes. */
+  tileFrameBudget?: TileFrameBudget;
 };
 
 /** Composite layer that can reuse a shared {@link Tileset2D} across layers and views. */
@@ -270,6 +276,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Finalizes owned resources and detaches from any shared tileset. */
   finalizeState(): void {
+    this.state.tileFrameBudget?.finalize();
     this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
@@ -652,15 +659,41 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     info.sourceTileSubLayer.updateAutoHighlight(info);
   }
 
+  /** Returns tiles hidden in every view whose sub-layers wait to stay within `_maxNewTilesPerFrame`. */
+  private _getDeferredTiles(tileset: Tileset2D<DataT, any>): Set<Tile2DHeader<DataT>> | null {
+    const {_maxNewTilesPerFrame} = this.props;
+    if (_maxNewTilesPerFrame === Number.MAX_SAFE_INTEGER) {
+      return null;
+    }
+    const {tileLayers, tilesetViews} = this.state;
+    const newTiles = tileset.tiles.filter(
+      tile => (tile.isLoaded || tile.content) && !tileLayers.has(tile.id)
+    );
+    // Tiles visible in any view are always created, so that pacing never opens a hole. At least
+    // one hidden tile is created too, so that hidden tiles advance while visible ones fill the
+    // limit.
+    const views = Array.from(tilesetViews.values());
+    const hiddenTiles = newTiles.filter(tile => !views.some(view => view.isTileVisible(tile)));
+    const budget = (this.state.tileFrameBudget ??= new TileFrameBudget());
+    return budget.getDeferredTiles(
+      _maxNewTilesPerFrame,
+      newTiles.length - hiddenTiles.length,
+      hiddenTiles,
+      tile => tileset._getRequestPriority(tile),
+      () => this.getCurrentLayer()?.setNeedsUpdate()
+    );
+  }
+
   /** Renders cached or newly generated sub-layers for each loaded tile. */
   renderLayers(): Layer | null | LayersList {
     const {tileset, tileLayers} = this.state;
     if (!tileset) {
       return null;
     }
+    const deferredTiles = this._getDeferredTiles(tileset);
     return tileset.tiles.map(tile => {
       let layers = tileLayers.get(tile.id);
-      if (!tile.isLoaded && !tile.content) {
+      if ((!tile.isLoaded && !tile.content) || deferredTiles?.has(tile)) {
         return layers;
       }
       if (!layers) {

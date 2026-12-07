@@ -481,14 +481,22 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     // Update tile states
     const changed = this.updateTileStates();
     // After the visibility update, so that the preload cap counts this frame's placeholders.
-    if (preloadViewport || this._preloadTiles.size) {
-      const indices = preloadViewport ? this._getPreloadIndices(preloadViewport, zRange) : [];
+    const hadPreloads = this._preloadTiles.size > 0;
+    if (preloadViewport || hadPreloads) {
+      const indices = preloadViewport
+        ? this.getPreloadIndices(
+            preloadViewport,
+            zRange,
+            this._modelMatrix,
+            this._modelMatrixInverse
+          )
+        : [];
       this._preloadTiles.clear();
       this._preloadTiles = this._createPreloadTiles(indices);
     }
     this._pruneRequests();
 
-    if (this._dirty) {
+    if (this._dirty || hadPreloads) {
       // cache size is either the user defined maxSize or 5 * number of current tiles in the viewport.
       this._resizeCache();
     }
@@ -710,16 +718,19 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Memoized conversion of screen culling rectangles to world bounds. */
   private _getCullBounds = memoize(getCullBounds);
 
-  /** Prioritizes requested tiles while retaining the default-view center-distance ordering. */
-  private _getRequestPriority(tile: Tile2DHeader): number {
-    if (this._cache.get(tile.id) !== tile) return -1;
+  /**
+   * Request priority of a tile across views: lower values load first, and negative values mark
+   * tiles that no view needs.
+   * @experimental
+   */
+  _getRequestPriority(tile: Tile2DHeader): number {
     let preloadRank = this._preloadTiles.get(tile) ?? Infinity;
     let hasPreloads = this._preloadTiles.size > 0;
     for (const consumer of this._consumers.values()) {
       hasPreloads ||= consumer.preloadTiles.size > 0;
       preloadRank = Math.min(preloadRank, consumer.preloadTiles.get(tile) ?? Infinity);
     }
-    if (Number.isFinite(preloadRank)) return preloadRank;
+    if (Number.isFinite(preloadRank) && this._cache.get(tile.id) === tile) return preloadRank;
     const offset = hasPreloads ? PRELOAD_PRIORITY_OFFSET : 0;
 
     if (this._consumers.size) {
@@ -748,18 +759,25 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   }
 
   /** Selects the tile indices that cover a preload viewport, restoring the traversal viewport. */
-  private _getPreloadIndices(viewport: Viewport, zRange: ZRange | null): TileIndex[] {
+  getPreloadIndices(
+    viewport: Viewport,
+    zRange: ZRange | null,
+    modelMatrix: Matrix4,
+    modelMatrixInverse: Matrix4
+  ): TileIndex[] {
     const tileViewport = this._tileViewport;
-    const indices = this.getTileIndices({
-      viewport,
-      maxZoom: this._maxZoom,
-      minZoom: this._minZoom,
-      zRange,
-      modelMatrix: this._modelMatrix,
-      modelMatrixInverse: this._modelMatrixInverse
-    });
-    this._tileViewport = tileViewport;
-    return indices;
+    try {
+      return this.getTileIndices({
+        viewport,
+        maxZoom: this._maxZoom,
+        minZoom: this._minZoom,
+        zRange,
+        modelMatrix,
+        modelMatrixInverse
+      });
+    } finally {
+      this._tileViewport = tileViewport;
+    }
   }
 
   /**

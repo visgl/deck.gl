@@ -137,15 +137,12 @@ export class Tile2DView<DataT = any> {
 
     const changed = this._updateTileStates();
     const preloadIndices = preloadViewport
-      ? this._tileset.getTileIndices({
-          viewport: preloadViewport,
-          viewState: preloadViewport,
-          maxZoom: this._tileset.maxZoom,
-          minZoom: this._tileset.minZoom,
+      ? this._tileset.getPreloadIndices(
+          preloadViewport,
           zRange,
-          modelMatrix: this._modelMatrix,
-          modelMatrixInverse: this._modelMatrixInverse
-        })
+          this._modelMatrix,
+          this._modelMatrixInverse
+        )
       : [];
     this._tileset.updateConsumer(
       this.id,
