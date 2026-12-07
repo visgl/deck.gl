@@ -81,6 +81,7 @@ void picking_setPickingColorFromInstanceID() {
 }
 `;
 
+/** GLSL fragment helpers that write the picking color, or the rasterized depth in a depth pick. */
 const pickingFragmentHelpersGLSL = /* glsl */ `\
 // Applies picking_filterPickingColor and, in depth-pick mode, writes the rasterized depth.
 // NDC z is linear in screen space, so an interpolated per-vertex z / w is wrong inside
