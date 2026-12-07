@@ -5,16 +5,17 @@
 import React from 'react';
 import {useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {OrthographicView, FilterContext} from '@deck.gl/core';
-import {TextLayer, PathLayer} from '@deck.gl/layers';
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import {TextLayer, PathLayer} from '@deck.gl/react/layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
+import {ScrollbarWidget} from '@deck.gl/react/widgets';
+import type {FilterContext} from '@deck.gl/core';
 import type {Device} from '@luma.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {scaleLinear} from 'd3-scale';
 import {minIndex, maxIndex} from 'd3-array';
 import {sortData} from './sort-data';
-import {ScrollbarWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 import type {MeshAttributes} from '@loaders.gl/core/schema';
@@ -148,104 +149,91 @@ export default function App({
     [plots.length]
   );
 
-  const layers = [
-    plots.map(
-      (slice: StationGroup, i: number) =>
-        new PathLayer<Station, {plotIndex: number}>({
-          id: slice.name,
-          plotIndex: i,
-          data: slice.stations,
-          modelMatrix: new Matrix4().translate(getPlotOffset(i)),
-          getPath: d => d.meanTemp.map(p => [xScale(p[0]), yScale(p[1])] as Position),
-          getColor: d => d.meanTemp.map(p => colorScale(p[1])),
-          getWidth: 1,
-          widthMinPixels: 1,
-          widthMaxPixels: 2,
-          opacity: 0.6,
-          pickable: true,
-          autoHighlight: true,
-          highlightColor: [255, 200, 0, 255]
-        })
-    ),
-    new SimpleMeshLayer<StationGroup>({
-      id: 'border',
-      data: plots,
-      mesh: borderMesh,
-      getPosition: (d, {index}) => getPlotOffset(index),
-      getScale: [CHART_WIDTH, CHART_HEIGHT, 1],
-      getColor: [255, 255, 255],
-      wireframe: true
-    }),
-    new TextLayer<{plotIndex: number; y: number}>({
-      id: 'y-labels',
-      data: yLabels,
-      getPosition: d => {
-        const offset = getPlotOffset(d.plotIndex);
-        return [-4 + offset[0], yScale(d.y) + offset[1]];
-      },
-      getText: d => String(d.y),
-      getColor: [160, 160, 160],
-      getSize: 14,
-      sizeUnits: 'meters',
-      sizeMaxPixels: 28,
-      getTextAnchor: 'end'
-    }),
-    new TextLayer<{plotIndex: number; x: number}>({
-      id: 'x-labels',
-      data: xLabels,
-      getPosition: d => {
-        const offset = getPlotOffset(d.plotIndex);
-        return [xScale(d.x) + offset[0], CHART_HEIGHT + offset[1] + 4];
-      },
-      getText: d => String(d.x),
-      getColor: [160, 160, 160],
-      getSize: 14,
-      sizeUnits: 'meters',
-      sizeMaxPixels: 28,
-      getAlignmentBaseline: 'top'
-    }),
-    new TextLayer<StationGroup>({
-      id: 'title',
-      data: plots,
-      getPosition: (d, {index}) => getPlotOffset(index),
-      getText: d => d.name,
-      getSize: 16,
-      sizeUnits: 'meters',
-      sizeMaxPixels: 32,
-      wordBreak: 'break-word',
-      maxWidth: CHART_WIDTH * 4,
-      getTextAnchor: 'start',
-      getAlignmentBaseline: 'bottom',
-      getColor: [255, 255, 255]
-    })
-  ];
-
   return (
     <DeckGL
       device={device}
-      views={new OrthographicView()}
       initialViewState={initialViewState}
       controller={{
         maxBounds: contentBounds,
         maxBoundsPadding: {left: '10%', top: '10%', right: '10%', bottom: '10%'},
         rubberBand: true
       }}
-      layers={layers}
       layerFilter={layerFilter}
       getTooltip={getTooltip}
-      widgets={[
-        new ScrollbarWidget({
-          id: 'horizontal',
-          placement: 'bottom-right',
-          orientation: 'horizontal'
-        }),
-        new ScrollbarWidget({
-          id: 'vertical',
-          placement: 'bottom-right',
-          orientation: 'vertical'
-        })
-      ]}
-    />
+    >
+      <OrthographicView />
+      {plots.map((slice: StationGroup, i: number) => (
+        <PathLayer<Station, {plotIndex: number}>
+          key={slice.name}
+          id={slice.name}
+          plotIndex={i}
+          data={slice.stations}
+          modelMatrix={new Matrix4().translate(getPlotOffset(i))}
+          getPath={d => d.meanTemp.map(p => [xScale(p[0]), yScale(p[1])] as Position)}
+          getColor={d => d.meanTemp.map(p => colorScale(p[1]))}
+          getWidth={1}
+          widthMinPixels={1}
+          widthMaxPixels={2}
+          opacity={0.6}
+          pickable={true}
+          autoHighlight={true}
+          highlightColor={[255, 200, 0, 255]}
+        />
+      ))}
+      <SimpleMeshLayer<StationGroup>
+        id="border"
+        data={plots}
+        mesh={borderMesh}
+        getPosition={(d, {index}) => getPlotOffset(index)}
+        getScale={[CHART_WIDTH, CHART_HEIGHT, 1]}
+        getColor={[255, 255, 255]}
+        wireframe={true}
+      />
+      <TextLayer<{plotIndex: number; y: number}>
+        id="y-labels"
+        data={yLabels}
+        getPosition={d => {
+          const offset = getPlotOffset(d.plotIndex);
+          return [-4 + offset[0], yScale(d.y) + offset[1]];
+        }}
+        getText={d => String(d.y)}
+        getColor={[160, 160, 160]}
+        getSize={14}
+        sizeUnits="meters"
+        sizeMaxPixels={28}
+        getTextAnchor="end"
+      />
+      <TextLayer<{plotIndex: number; x: number}>
+        id="x-labels"
+        data={xLabels}
+        getPosition={d => {
+          const offset = getPlotOffset(d.plotIndex);
+          return [xScale(d.x) + offset[0], CHART_HEIGHT + offset[1] + 4];
+        }}
+        getText={d => String(d.x)}
+        getColor={[160, 160, 160]}
+        getSize={14}
+        sizeUnits="meters"
+        sizeMaxPixels={28}
+        getAlignmentBaseline="top"
+      />
+      <TextLayer<StationGroup>
+        id="title"
+        data={plots}
+        getPosition={(d, {index}) => getPlotOffset(index)}
+        getText={d => d.name}
+        getSize={16}
+        sizeUnits="meters"
+        sizeMaxPixels={32}
+        wordBreak="break-word"
+        maxWidth={CHART_WIDTH * 4}
+        getTextAnchor="start"
+        getAlignmentBaseline="bottom"
+        getColor={[255, 255, 255]}
+      />
+      <ScrollbarWidget id="horizontal" placement="bottom-right" orientation="horizontal" />
+      <ScrollbarWidget id="vertical" placement="bottom-right" orientation="vertical" />
+    </DeckGL>
   );
 }
 

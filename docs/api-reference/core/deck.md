@@ -420,7 +420,7 @@ Remarks:
 
 #### `getTooltip` (Function) {#gettooltip}
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
@@ -433,6 +433,7 @@ Returns one of the following:
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  + `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 

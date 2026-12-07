@@ -619,17 +619,19 @@ export function replaceContainerChildren(container: Container, newChildren: Chil
   const state = container.store.getState();
   const {deckgl} = state;
 
+  // NOTE: takes our infinitely nestable tree of layers/views and flattens them
+  const list = flattenTree(newChildren);
+
+  // NOTE: splits views and layers into separate arrays
+  const types = organizeList(list);
+
+  // NOTE: keep the committed descriptors so a prop-only reconfigure can reapply them. The first
+  // commit runs before deck.gl exists, and `configure` creates deck.gl with these descriptors.
+  container.jsxDescriptors = types;
+
   // NOTE: we may have already cleaned up deckgl at the point this is called
   if (deckgl) {
-    // NOTE: takes our infinitely nestable tree of layers/views and flattens them
-    const list = flattenTree(newChildren);
-
-    // NOTE: splits views and layers into separate arrays
-    const types = organizeList(list);
-
-    // NOTE: keep the committed descriptors so a prop-only reconfigure can reapply them,
-    // then combine them with the `layers` prop on `<DeckGL />` (JSX layers first)
-    container.jsxDescriptors = types;
+    // NOTE: combine the descriptors with the `layers` prop on `<DeckGL />` (JSX layers first)
     const propsUpdate = prepareRootUpdate(container, types);
 
     log.log(3, 'DeckGL commit', propsUpdate)();
