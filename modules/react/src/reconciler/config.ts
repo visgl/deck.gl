@@ -616,6 +616,10 @@ export function finalizeContainerChildren(): void {
  * @see {@link https://deck.gl/docs/developer-guide/using-layers Layer Lifecycle in Deck.gl}
  */
 export function replaceContainerChildren(container: Container, newChildren: ChildSet): void {
+  // The final empty tree runs effect cleanups while Deck still has its last valid view state.
+  if (container.unmounting) {
+    return;
+  }
   const state = container.store.getState();
   const {deckgl} = state;
 
