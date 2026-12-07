@@ -5,8 +5,8 @@
 import {expect, test, vi} from 'vitest';
 import {Layer, LayerExtension, LayerManager, Viewport} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
-import type {RenderPipelineParameters} from '@luma.gl/core';
-import type {GPUVectorModel} from '@luma.gl/engine';
+import type {RenderPass, RenderPipelineParameters} from '@luma.gl/core';
+import type {GPUVectorModel, ModelDrawOptions} from '@luma.gl/engine';
 
 class TestLayer extends Layer {
   static layerName = 'TestLayer';
@@ -68,6 +68,7 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   const onError = vi.fn();
   manager.setProps({onError});
   const renderPass = device.beginRenderPass({});
+  const drawnParameters: RenderPipelineParameters[] = [];
   // Stands in for a WebGPU model of a single-sided, blended material.
   const model = {
     device: {type: 'webgpu'},
@@ -77,21 +78,28 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     setParameters(parameters: RenderPipelineParameters) {
       this.parameters = parameters;
     },
+    draw(_pass: RenderPass, options?: ModelDrawOptions) {
+      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
+      return true;
+    },
     destroy() {}
   };
+  const originalDraw = model.draw;
   const layer = new TestLayer({getPolygonOffset: null});
   vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
-  const drawnParameters: RenderPipelineParameters[] = [];
   vi.spyOn(layer, 'draw').mockImplementation(() => {
-    drawnParameters.push(model.parameters);
+    model.draw(renderPass);
   });
   const draw = (parameters: RenderPipelineParameters) =>
     layer._drawLayer({renderPass, shaderModuleProps: null, uniforms: {}, parameters});
   try {
     manager.setLayers([layer]);
     // A shadow caster pass draws first. The screen pass after it sets neither blend nor cullMode.
+    const originalParameters = model.parameters;
     draw({blend: false, cullMode: 'none'});
     draw({depthWriteEnabled: true});
+    expect(model.parameters).toBe(originalParameters);
+    expect(model.draw).toBe(originalDraw);
     expect(drawnParameters[0]).toMatchObject({blend: false, cullMode: 'none'});
     expect(drawnParameters[1]).toMatchObject({
       blend: true,
