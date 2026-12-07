@@ -151,16 +151,16 @@ a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
 the view's area under the deck.gl canvas. An [`<Html>` function child](../../api-reference/react/html.md#children)
-receives the view's view state, which react-map-gl's `Map` takes as props. The map renders
-in the same frame as deck.gl, so it stays in step with the layers. The
+receives the view's view state. Pass it to react-map-gl's `viewState` prop, which reads only the
+camera and the view's size. Don't spread the view state into `Map`. It can carry the controller's
+options, such as `maxBounds`, and react-map-gl applies them to the map. The map renders in the
+same frame as deck.gl, so it stays in step with the layers. The
 [MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
 [Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 
 Users pan and zoom the map through deck.gl's controller, which moves the camera that the map
 follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
-such as its attribution, stay above the canvas. MapLibre GL resizes the map with its element.
-Mapbox GL resizes it only when the window does, so call `map.resize()` after the view's size
-changes.
+such as its attribution, stay above the canvas. The map resizes with its view.
 
 ## Base map renderer and data provider
 

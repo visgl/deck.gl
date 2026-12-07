@@ -208,7 +208,7 @@ function App() {
       <Html behind>
         {viewState => (
           <Map
-            {...viewState}
+            viewState={viewState}
             mapStyle="https://tiles.openfreemap.org/styles/positron"
             interactive={false}
           />

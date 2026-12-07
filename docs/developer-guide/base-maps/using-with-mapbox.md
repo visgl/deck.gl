@@ -204,7 +204,7 @@ function App() {
       <Html behind>
         {viewState => (
           <Map
-            {...viewState}
+            viewState={viewState}
             mapStyle="mapbox://styles/mapbox/light-v9"
             mapboxAccessToken="<mapbox_access_token>"
             interactive={false}

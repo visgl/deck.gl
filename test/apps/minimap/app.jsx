@@ -102,13 +102,13 @@ export function App({
 
       <Html behind viewId="main">
         {mainViewState => (
-          <Map {...mainViewState} mapStyle={DARK} interactive={false} style={MAP_SIZE} />
+          <Map viewState={mainViewState} mapStyle={DARK} interactive={false} style={MAP_SIZE} />
         )}
       </Html>
       <Html behind viewId="minimap">
         {minimapViewState => (
           <Map
-            {...minimapViewState}
+            viewState={minimapViewState}
             mapStyle={LIGHT}
             interactive={false}
             attributionControl={false}
