@@ -15,6 +15,7 @@ import {createPrefilteredEnvironment} from '@luma.gl/engine/lighting';
 import {parse} from '@loaders.gl/core';
 import {GLTFLoader} from '@loaders.gl/scene/gltf';
 
+/** Width and height of the square render target, in pixels. */
 const SIZE = 64;
 
 /** A glTF document with one UV sphere of radius 1 and a smooth, fully metallic material. */
@@ -127,6 +128,7 @@ function createEnvironment(device: Device) {
   return environment;
 }
 
+/** Luma, tint and coverage measurements for the rendered sphere. */
 type Measure = {luma: number; pixels: number; tint: number; tints: Float32Array};
 
 /**
@@ -160,7 +162,6 @@ function getTintChange(a: Measure, b: Measure): number {
   return sum / count;
 }
 
-/** Renders the sphere with an environment prop into a framebuffer and returns its pixels. */
 /** Reads the color texture as tightly packed RGBA rows. */
 async function readPixels(device: Device, texture: Texture): Promise<Uint8Array> {
   const {bytesPerRow, byteLength} = texture.computeMemoryLayout();
