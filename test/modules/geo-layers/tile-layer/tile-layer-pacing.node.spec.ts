@@ -44,6 +44,7 @@ async function setup(
   viewports: WebMercatorViewport[]
 ): Promise<{
   getCreatedIds: () => string[];
+  setViewport: (nextViewport: WebMercatorViewport) => Promise<void>;
   runFrame: () => void;
   requestAnimationFrame: Mock;
   cancelAnimationFrame: Mock;
@@ -84,7 +85,14 @@ async function setup(
     expect(frames, 'one frame request is pending').toHaveLength(1);
     frames.pop()!(0);
   };
-  return {getCreatedIds, runFrame, requestAnimationFrame, cancelAnimationFrame};
+  const setViewport = async (nextViewport: WebMercatorViewport) => {
+    viewport = nextViewport;
+    layer.context.viewport = viewport;
+    layer.updateState({changeFlags: {viewportChanged: true}} as any);
+    await vi.waitFor(() => expect(tileset!.tiles.every(tile => tile.isLoaded)).toBe(true));
+    layer.updateState({changeFlags: {}} as any);
+  };
+  return {getCreatedIds, setViewport, runFrame, requestAnimationFrame, cancelAnimationFrame};
 }
 
 for (const Layer of [TileLayer, Tile2DLayer]) {
@@ -101,24 +109,52 @@ for (const Layer of [TileLayer, Tile2DLayer]) {
     ]);
     expect(requestAnimationFrame, 'requests the next batch').toHaveBeenCalledOnce();
 
+    expect(getCreatedIds(), 'a second render shares the same budget').toEqual([
+      '585-783-11',
+      '1171-1566-12'
+    ]);
     vi.mocked(layer.setNeedsUpdate).mockClear();
     runFrame();
     expect(layer.setNeedsUpdate, 'the frame request updates the layer').toHaveBeenCalledOnce();
-    expect(layer.state.nextTilesFrame, 'the frame request clears its id').toBeUndefined();
     expect(getCreatedIds(), 'creates the rest, the tile no view needs last').toEqual([
       '0-0-0',
       '1-1-1',
       '585-783-11',
       '1171-1566-12'
     ]);
-    expect(requestAnimationFrame, 'nothing left to defer').toHaveBeenCalledOnce();
+    runFrame();
+    expect(
+      layer.setNeedsUpdate,
+      'an exhausted backlog needs no extra update'
+    ).toHaveBeenCalledOnce();
     layer.finalizeState();
     expect(cancelAnimationFrame, 'no frame request to cancel').not.toHaveBeenCalled();
   });
 
+  test(`${Layer.layerName}#_maxNewTilesPerFrame shares a completed batch's budget`, async () => {
+    const layer = new Layer({...tileProps, _maxNewTilesPerFrame: 2});
+    const {getCreatedIds, setViewport, runFrame} = await setup(layer, [otherTileViewport]);
+    expect(getCreatedIds().sort()).toEqual(['0-0-0', '1-1-1']);
+
+    await setViewport(singleTileViewport);
+    expect(getCreatedIds().sort(), 'only the newly visible tile bypasses the budget').toEqual([
+      '0-0-0',
+      '1-1-1',
+      '1171-1566-12'
+    ]);
+    runFrame();
+    expect(getCreatedIds(), 'the new hidden ancestor waits for the next frame').toContain(
+      '585-783-11'
+    );
+    layer.finalizeState();
+  });
+
   test(`${Layer.layerName}#_maxNewTilesPerFrame never defers visible tiles`, async () => {
     const layer = new Layer({...tileProps, _maxNewTilesPerFrame: 1});
-    const {getCreatedIds, runFrame, cancelAnimationFrame} = await setup(layer, [fourTilesViewport]);
+    const {getCreatedIds, runFrame, requestAnimationFrame, cancelAnimationFrame} = await setup(
+      layer,
+      [fourTilesViewport]
+    );
     const createdIds = getCreatedIds();
 
     expect(
@@ -131,8 +167,7 @@ for (const Layer of [TileLayer, Tile2DLayer]) {
     ).toBe(5);
     runFrame();
     expect(getCreatedIds().length, 'one more tile next frame').toBe(6);
-    const {nextTilesFrame} = layer.state;
-    expect(nextTilesFrame, 'requests the next batch').toBeDefined();
+    const nextTilesFrame = requestAnimationFrame.mock.results.at(-1)!.value;
     layer.finalizeState();
     expect(cancelAnimationFrame, 'finalizing cancels the frame request').toHaveBeenCalledWith(
       nextTilesFrame

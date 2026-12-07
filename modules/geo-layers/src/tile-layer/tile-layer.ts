@@ -17,6 +17,7 @@ import {
 import {GeoJsonLayer} from '@deck.gl/layers';
 import {LayersList} from '@deck.gl/core';
 
+import {TileFrameBudget} from './tile-frame-budget';
 import type {TileLoadProps, ZRange} from '../tileset-2d/index';
 import {
   Tileset2D,
@@ -236,8 +237,8 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     frameNumber?: number;
     /** Color convention applied to the cached default renderers. */
     normalizedTileColors?: boolean;
-    /** Frame request that creates the sublayers deferred by `_maxNewTilesPerFrame` */
-    nextTilesFrame?: number;
+    /** Per-frame budget shared by successive render passes. */
+    tileFrameBudget?: TileFrameBudget;
   };
 
   initializeState() {
@@ -248,9 +249,7 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   finalizeState() {
-    if (this.state?.nextTilesFrame !== undefined) {
-      cancelAnimationFrame(this.state.nextTilesFrame);
-    }
+    this.state?.tileFrameBudget?.finalize();
     this.state?.tileset?.finalize();
   }
 
@@ -465,31 +464,14 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     // Visible tiles are always created, so that pacing never opens a hole. At least one hidden
     // tile is created too, so that hidden tiles advance while visible ones fill the limit.
     const hiddenTiles = newTiles.filter(tile => !tile.isVisible);
-    const maxHiddenTiles = Math.max(
-      _maxNewTilesPerFrame - (newTiles.length - hiddenTiles.length),
-      1
+    const budget = (this.state.tileFrameBudget ??= new TileFrameBudget());
+    return budget.getDeferredTiles(
+      _maxNewTilesPerFrame,
+      newTiles.length - hiddenTiles.length,
+      hiddenTiles,
+      tile => tileset._getRequestPriority(tile),
+      () => this.getCurrentLayer()?.setNeedsUpdate()
     );
-    if (hiddenTiles.length <= maxHiddenTiles) {
-      return null;
-    }
-
-    // Create the coverage most likely to be shown next first, and tiles no view needs last
-    const priorities = new Map<Tile2DHeader, number>();
-    for (const tile of hiddenTiles) {
-      const priority = tileset._getRequestPriority(tile);
-      priorities.set(tile, priority < 0 ? Number.MAX_SAFE_INTEGER : priority);
-    }
-    hiddenTiles.sort((a, b) => priorities.get(a)! - priorities.get(b)!);
-
-    // `setNeedsUpdate` has no effect during an update, so request it from the next frame
-    this.state.nextTilesFrame ??= requestAnimationFrame(() => {
-      const layer = this.getCurrentLayer() as this | null;
-      if (layer) {
-        layer.state.nextTilesFrame = undefined;
-        layer.setNeedsUpdate();
-      }
-    });
-    return new Set(hiddenTiles.slice(maxHiddenTiles));
   }
 
   renderLayers(): Layer | null | LayersList {
