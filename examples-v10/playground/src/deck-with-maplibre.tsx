@@ -4,7 +4,7 @@
 
 import React, {useCallback, useMemo, useState} from 'react';
 import {DeckGL, Html, type DeckGLProps} from '@deck.gl/react';
-import type {View} from '@deck.gl/core';
+import type {MapViewState, View} from '@deck.gl/core';
 import {Map} from 'react-map-gl/maplibre';
 import {BaseMapCredits, getCreditHandlers} from './base-map-credits';
 
@@ -20,6 +20,15 @@ export type DeckWithMapLibreProps = Omit<DeckGLProps, 'initialViewState' | 'view
 const BASE_MAP_STYLE: Partial<CSSStyleDeclaration> = {zIndex: '0'};
 
 /**
+ * The camera fields of a view state, for a base map. A view state can also carry limits such as
+ * `minZoom`, which the map would apply to its own camera: in the minimap template the shared
+ * `minZoom: 5` would hold the minimap's map at zoom 5 while its view draws at zoom 4.
+ */
+function getMapCamera({longitude, latitude, zoom, pitch, bearing, padding}: MapViewState) {
+  return {longitude, latitude, zoom, pitch, bearing, padding};
+}
+
+/**
  * Renders the JSON views with deck.gl owning the camera. Each view with a `mapStyle` gets a
  * MapLibre map in an `<Html behind viewId>` function child, under the deck.gl canvas in that
  * view's area. The function child receives the view's view state, so the map follows the camera.
@@ -30,7 +39,9 @@ const BASE_MAP_STYLE: Partial<CSSStyleDeclaration> = {zIndex: '0'};
  */
 export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
   const {views} = props;
+  /** The JSON views as a list; `views` can be one view. */
   const viewList = views ? ([] as View[]).concat(views) : [];
+  /** The views that ask for a base map with `map` or `mapStyle`. */
   const mapViews = viewList.filter(view => view.props.map || view.props.mapStyle);
 
   /** Credits of each base map, by view id. */
@@ -57,9 +68,9 @@ export default function DeckWithMapLibre(props: DeckWithMapLibreProps) {
           // The function child gets the view's view state after each frame that changes it. The
           // controlled map redraws when React commits, in the same frame as deck.gl.
           <Html key={id} behind viewId={id} style={BASE_MAP_STYLE}>
-            {viewState => (
+            {(viewState: MapViewState) => (
               <Map
-                {...viewState}
+                {...getMapCamera(viewState)}
                 {...getCreditHandlers(mapCredits => updateCredits(id, mapCredits))}
                 mapStyle={mapStyle}
                 interactive={false}
