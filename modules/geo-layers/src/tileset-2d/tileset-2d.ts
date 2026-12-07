@@ -65,6 +65,8 @@ const SELECTED_TILE_PRIORITY = 0;
 const VISIBLE_TILE_PRIORITY = 1e8;
 const PREFETCH_TILE_PRIORITY = 2e8;
 const MAX_TILE_DISTANCE_PRIORITY = VISIBLE_TILE_PRIORITY - SELECTED_TILE_PRIORITY - 1;
+/** Added to the other priorities while preload tiles exist, so that preload tiles load first. */
+const PRELOAD_PRIORITY_OFFSET = VISIBLE_TILE_PRIORITY;
 
 /** Loading, traversal, and cache options shared by the default view and registered consumers. */
 export type Tileset2DProps<DataT = any, ViewStateT = Viewport> = {
@@ -160,6 +162,8 @@ type ConsumerState<DataT = any> = {
   selectedTiles: Set<Tile2DHeader<DataT>>;
   /** Tiles currently marked render-visible for this consumer. */
   visibleTiles: Set<Tile2DHeader<DataT>>;
+  /** Tiles preloaded for this consumer, with their request rank. */
+  preloadTiles: Map<Tile2DHeader<DataT>, number>;
   /** Coverage ancestors prefetched for this consumer, by request rank. */
   prefetchTiles: Map<Tile2DHeader<DataT>, number>;
 };
@@ -697,34 +701,125 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
    * @experimental
    */
   _getRequestPriority(tile: Tile2DHeader): number {
+    let preloadRank = Infinity;
+    let hasPreloads = false;
+    for (const consumer of this._consumers.values()) {
+      hasPreloads ||= consumer.preloadTiles.size > 0;
+      preloadRank = Math.min(preloadRank, consumer.preloadTiles.get(tile) ?? Infinity);
+    }
+    if (Number.isFinite(preloadRank) && this._cache.get(tile.id) === tile) return preloadRank;
+    const offset = hasPreloads ? PRELOAD_PRIORITY_OFFSET : 0;
+
     if (this._consumers.size) {
       let visible = tile.isVisible;
-      if (tile.isSelected) return 0;
+      if (tile.isSelected) return offset;
       let prefetchRank = this._prefetchTiles.get(tile) ?? Infinity;
       for (const consumer of this._consumers.values()) {
-        if (consumer.selectedTiles.has(tile)) return 0;
+        if (consumer.selectedTiles.has(tile)) return offset;
         visible ||= consumer.visibleTiles.has(tile);
         prefetchRank = Math.min(prefetchRank, consumer.prefetchTiles.get(tile) ?? Infinity);
       }
-      return visible ? VISIBLE_TILE_PRIORITY : this._getPrefetchPriority(tile, prefetchRank);
+      return visible
+        ? offset + VISIBLE_TILE_PRIORITY
+        : this._getPrefetchPriority(tile, prefetchRank, offset);
     }
     if (!tile.isSelected && !tile.isVisible) {
-      return this._getPrefetchPriority(tile, this._prefetchTiles.get(tile) ?? Infinity);
+      return this._getPrefetchPriority(tile, this._prefetchTiles.get(tile) ?? Infinity, offset);
     }
 
     // RequestScheduler loads lower priority values first.
     const distance = this._getTileDistancePriority(tile);
     if (tile.isSelected) {
-      return SELECTED_TILE_PRIORITY + distance;
+      return offset + SELECTED_TILE_PRIORITY + distance;
     }
-    return VISIBLE_TILE_PRIORITY + distance;
+    return offset + VISIBLE_TILE_PRIORITY + distance;
+  }
+
+  /** Selects the tile indices that cover a preload viewport, restoring the traversal viewport. */
+  getPreloadIndices(
+    viewport: Viewport,
+    zRange: ZRange | null,
+    modelMatrix: Matrix4,
+    modelMatrixInverse: Matrix4
+  ): TileIndex[] {
+    const tileViewport = this._tileViewport;
+    try {
+      return this.getTileIndices({
+        viewport,
+        maxZoom: this._maxZoom,
+        minZoom: this._minZoom,
+        zRange,
+        modelMatrix,
+        modelMatrixInverse
+      });
+    } finally {
+      this._tileViewport = tileViewport;
+    }
+  }
+
+  /**
+   * Creates and requests preload tiles in index order. The set is capped so that it fits the
+   * tile-count limit of the cache beside the selected, visible and other preload tiles.
+   */
+  private _createPreloadTiles(indices: TileIndex[]): Map<Tile2DHeader<DataT>, number> {
+    const keptTiles = new Set([
+      ...this._getSelectedTilesUnion(),
+      ...this._getVisibleTilesUnion(),
+      ...this._getCachedCoverageTiles(),
+      ...this._getPreloadTilesUnion().keys()
+    ]);
+    // Prospective tile sizes are unknown until their data loads.
+    let room = Number.isFinite(this.opts.maxCacheByteSize)
+      ? 0
+      : this._getMaxCacheSize() - keptTiles.size;
+    const preloadTiles = new Map<Tile2DHeader<DataT>, number>();
+    for (const index of indices) {
+      const cached = this._cache.get(this.getTileId(index));
+      if (cached && preloadTiles.has(cached)) continue;
+      if (!cached || !keptTiles.has(cached)) {
+        if (room <= 0) continue;
+        room--;
+      }
+      preloadTiles.set(this._getTile(index, true), preloadTiles.size);
+    }
+    return preloadTiles;
+  }
+
+  /**
+   * Shrinks the preload sets, best rank first, so that they fit the tile-count limit of the
+   * cache beside the selected and visible tiles. Returns the preload tiles that remain.
+   */
+  private _capPreloadTiles(
+    maxCacheSize: number,
+    selectedTiles: Set<Tile2DHeader<DataT>>,
+    visibleTiles: Set<Tile2DHeader<DataT>>
+  ): Set<Tile2DHeader<DataT>> {
+    const preloadTiles = new Set<Tile2DHeader<DataT>>();
+    const ranked = [...this._getPreloadTilesUnion()].sort((a, b) => a[1] - b[1]);
+    if (!ranked.length) return preloadTiles;
+    const keptTiles = new Set([
+      ...selectedTiles,
+      ...visibleTiles,
+      ...this._getCachedCoverageTiles()
+    ]);
+    let room = Number.isFinite(this.opts.maxCacheByteSize) ? 0 : maxCacheSize - keptTiles.size;
+    for (const [tile] of ranked) {
+      if (keptTiles.has(tile) || room-- > 0) preloadTiles.add(tile);
+    }
+    const cap = (tiles: Map<Tile2DHeader<DataT>, number>) => {
+      for (const tile of tiles.keys()) {
+        if (!preloadTiles.has(tile)) tiles.delete(tile);
+      }
+    };
+    for (const consumer of this._consumers.values()) cap(consumer.preloadTiles);
+    return preloadTiles;
   }
 
   /** Requests coverage after selected and visible tiles, finer ancestors first. */
-  private _getPrefetchPriority(tile: Tile2DHeader, rank: number): number {
+  private _getPrefetchPriority(tile: Tile2DHeader, rank: number, offset: number): number {
     // An evicted tile is no longer coverage, so its queued request is dropped
     return rank < Infinity && this._cache.get(tile.id) === tile
-      ? PREFETCH_TILE_PRIORITY + rank
+      ? offset + PREFETCH_TILE_PRIORITY + rank
       : -1;
   }
 
@@ -824,10 +919,17 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const abortCandidates: Tile2DHeader<DataT>[] = [];
     let ongoingRequestCount = 0;
 
+    const preloadTiles = this._getPreloadTilesUnion();
+
     for (const tile of this._cache.values()) {
       if (tile.isLoading) {
         ongoingRequestCount++;
-        if (!selectedTiles.has(tile) && !visibleTiles.has(tile) && !prefetchTiles.has(tile)) {
+        if (
+          !selectedTiles.has(tile) &&
+          !visibleTiles.has(tile) &&
+          !preloadTiles.has(tile) &&
+          !prefetchTiles.has(tile)
+        ) {
           abortCandidates.push(tile);
         }
       }
@@ -867,22 +969,17 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
   /** Evicts unused cached tiles when configured cache limits are exceeded. */
   private _resizeCache(): void {
-    const maxCacheSize =
-      this.opts.maxCacheSize ??
-      (this._viewport
-        ? this.opts.maxCacheByteSize !== null
-          ? Infinity
-          : DEFAULT_CACHE_SCALE * (this.selectedTiles?.length || 1)
-        : 100);
+    const maxCacheSize = this._getMaxCacheSize();
     const maxCacheByteSize = this.opts.maxCacheByteSize ?? Infinity;
     const visibleTiles = this._getVisibleTilesUnion();
     const selectedTiles = this._getSelectedTilesUnion();
+    const preloadTiles = this._capPreloadTiles(maxCacheSize, selectedTiles, visibleTiles);
     const overflown = this._cache.size > maxCacheSize || this._cacheByteSize > maxCacheByteSize;
 
     if (overflown) {
       const prefetchTiles = this._getPrefetchTilesUnion();
       const candidates = Array.from(this._cache.values()).filter(
-        tile => !visibleTiles.has(tile) && !selectedTiles.has(tile)
+        tile => !visibleTiles.has(tile) && !selectedTiles.has(tile) && !preloadTiles.has(tile)
       );
       // Evict stale tiles before coverage prefetched for the current views, each in LRU order
       candidates.sort((a, b) => Number(prefetchTiles.has(a)) - Number(prefetchTiles.has(b)));
@@ -904,6 +1001,18 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     }
   }
   /* eslint-enable complexity */
+
+  /** Tile-count limit of the cache. */
+  private _getMaxCacheSize(): number {
+    return (
+      this.opts.maxCacheSize ??
+      (this._viewport
+        ? this.opts.maxCacheByteSize !== null
+          ? Infinity
+          : DEFAULT_CACHE_SCALE * (this.selectedTiles?.length || 1)
+        : 100)
+    );
+  }
 
   /** Compatibility lookup used by default-view traversal and subclass helpers. */
   private _getTile(index: TileIndex, create: true): Tile2DHeader;
@@ -1015,6 +1124,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     this._consumers.set(id, {
       selectedTiles: new Set(),
       visibleTiles: new Set(),
+      preloadTiles: new Map(),
       prefetchTiles: new Map()
     });
     this._updateStats();
@@ -1028,18 +1138,27 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     this._updateStats();
   }
 
-  /** Updates the selected, visible and prefetched tiles for one consumer. */
+  /**
+   * Updates the selected, visible and coverage tile sets for one consumer.
+   * @param preloadIndices - Experimental. Tiles to load first without selecting them, for
+   * example the tiles of a view transition's end viewport.
+   */
   updateConsumer(
     id: symbol,
     selectedTiles: Tile2DHeader<DataT>[],
     visibleTiles: Tile2DHeader<DataT>[],
-    prefetchTiles: Map<Tile2DHeader<DataT>, number> = new Map()
+    prefetchTiles: Map<Tile2DHeader<DataT>, number> = new Map(),
+    preloadIndices: TileIndex[] = []
   ): void {
     this._consumers.set(id, {
       selectedTiles: new Set(selectedTiles),
       visibleTiles: new Set(visibleTiles),
+      preloadTiles: new Map(),
       prefetchTiles
     });
+    if (preloadIndices.length) {
+      this._consumers.get(id)!.preloadTiles = this._createPreloadTiles(preloadIndices);
+    }
     this._pruneRequests();
     this._resizeCache();
     this._updateStats();
@@ -1219,6 +1338,26 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
         union.add(tile);
       }
     }
+    return union;
+  }
+
+  /** Coverage requests still occupying a cache slot, across all views. */
+  private _getCachedCoverageTiles(): Tile2DHeader<DataT>[] {
+    return [...this._getPrefetchTilesUnion()].filter(tile => this._cache.get(tile.id) === tile);
+  }
+
+  /** Returns cached preload tiles across all consumers with their best request rank. */
+  private _getPreloadTilesUnion(): Map<Tile2DHeader<DataT>, number> {
+    const union = new Map<Tile2DHeader<DataT>, number>();
+    const add = (tiles: Map<Tile2DHeader<DataT>, number>) => {
+      for (const [tile, rank] of tiles) {
+        const best = union.get(tile);
+        if (this._cache.get(tile.id) === tile && (best === undefined || rank < best)) {
+          union.set(tile, rank);
+        }
+      }
+    };
+    for (const consumer of this._consumers.values()) add(consumer.preloadTiles);
     return union;
   }
 
