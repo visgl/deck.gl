@@ -4,7 +4,7 @@
 <!-- Link the issue this resolves. Use "For #" if it only partially resolves it, "Follow up of #" for related work. Remove the line if there is no issue. -->
 Closes #
 
-<!-- Optional: 1-3 sentences on what is wrong or missing today and how this PR addresses it. Remove the section if the linked issue already explains it. -->
+<!-- Optional: 1-3 sentences on the use case: what an app or user can't do today, or what goes wrong for them, and how this PR changes that. Remove the section if the linked issue already explains it. -->
 #### Background
 
 <!-- New or changed public API? Add a "#### Usage" section here with a short code snippet. -->

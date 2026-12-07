@@ -13,7 +13,7 @@ The PR template has three parts. Keep the headings as they are (`####` level) an
 
 * **Issue reference** - The first line links the issue or PR this change relates to. Use `Closes #123` if the PR fully resolves the issue and `For #123` if it only partially resolves it. Other common forms are `Follow up of #123` and `Requires https://github.com/visgl/luma.gl/pull/456`.
   If there is no issue, remove the line. Do not leave `Closes #` without a number.
-* **Background** (optional) - One to three sentences on what is wrong or missing today and how this PR addresses it. If the linked issue already explains this, remove the section.
+* **Background** (optional) - One to three sentences on the use case: what an app or user can't do today, or what goes wrong for them, and how this PR changes that. If the linked issue already explains this, remove the section.
 * **Change List** - A list of the changes in this PR, one bullet per module, class, API or artifact.
 
 Optional additions:
@@ -40,6 +40,10 @@ Most good descriptions are between 300 and 900 characters. The length should dep
 
 ### Background
 
+* Start from the use case: who needs the change and what they are trying to do. Reviewers judge
+  a fix or an API by the need it serves, not only by whether it is correct. From #10105: "It is a
+  common requirement in apps to constrain the viewport to a bounding box, and prevent user from
+  zooming/panning outside of the area where data is available."
 * Describe the current behavior first, then the problem it causes. From #4645: "Currently the
   `TileLayer` sends requests for every tile it sees, regardless of if it's currently outside the
   viewport. This is inefficient and causes an inordinate number of requests."
