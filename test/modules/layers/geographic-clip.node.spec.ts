@@ -9,7 +9,7 @@ import {device} from '@deck.gl/test-utils/vitest';
 import {getPolygonSignedArea} from '@math.gl/geometry/polygon';
 import PolygonTesselator from '@deck.gl/layers/solid-polygon-layer/polygon-tesselator';
 import PathTesselator from '@deck.gl/layers/path-layer/path-tesselator';
-import {clipPolygon, type GeographicClip} from '@deck.gl/layers/utils/geographic-clip';
+import {clipPath, clipPolygon, type GeographicClip} from '@deck.gl/layers/utils/geographic-clip';
 import type {PolygonGeometry} from '@deck.gl/layers/solid-polygon-layer/polygon';
 import type {PathGeometry} from '@deck.gl/layers/path-layer/path';
 import antarcticaRing from 'deck.gl-test/data/geographic-clip/ne-110m-antarctica.json';
@@ -510,6 +510,24 @@ test('keeps a short antimeridian hole inside a polar rectangle on the short inte
     }, sum);
   }, 0);
   expect(area).toBeCloseTo(360 * 30 - 20 * 5, 8);
+});
+
+test('outlines a polar rectangle with a full-turn pole edge along its supplied longitudes', () => {
+  // The fill keeps the full-turn pole edge and the full-turn top edge. The stroke must follow
+  // the same edges, so both horizontal edges span the full 360° chart.
+  const source = [-180, -75, -180, -90, 180, -90, 180, -75];
+  const parts = clipPath(source, 2, {}, true);
+  const horizontalSpan = (latitude: number) =>
+    parts.reduce((sum, part) => {
+      for (let i = 2; i < part.length; i += 2) {
+        if (part[i + 1] === latitude && part[i - 1] === latitude) {
+          sum += Math.abs(part[i] - part[i - 2]);
+        }
+      }
+      return sum;
+    }, 0);
+  expect(horizontalSpan(-75)).toBe(360);
+  expect(horizontalSpan(-90)).toBe(360);
 });
 
 /** Renders one layer in an Equal Earth view and returns the first error, if any. */

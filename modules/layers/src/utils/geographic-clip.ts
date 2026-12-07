@@ -215,8 +215,11 @@ export function clipPath(
 ): number[][] {
   const closed = isClosedRing(path, size);
   const positions = loop && !closed ? [...path, ...path.slice(0, size)] : path;
-  const parts = clipGeographicPolyline(positions, getClipOptions(clip, size)).map(part =>
-    Array.from(part.positions)
+  // Follow the fill: a pole-closed loop keeps its supplied longitudes.
+  const linearLongitude =
+    (closed || loop) && hasPoleClosure(positions, size) ? 'supplied' : 'shortest';
+  const parts = clipGeographicPolyline(positions, getClipOptions(clip, size, linearLongitude)).map(
+    part => Array.from(part.positions)
   );
 
   // If the loop was cut, rejoin the pieces incident to its original start vertex.
