@@ -7,6 +7,7 @@ import {useState, useMemo, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map, type MapRef} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
+import {Html} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
 import {ScatterplotLayer, PathLayer} from '@deck.gl/react/layers';
 import {MVTLayer, H3HexagonLayer} from '@deck.gl/react/geo-layers';
@@ -36,16 +37,14 @@ const MINIMAP_BOUNDS = {x: 20, y: 20, width: '20%', height: '20%'} as const;
 /** The minimap follows the map's center at a fixed zoom, pitch and bearing. */
 const MINIMAP_VIEW_STATE = {id: MAP_VIEW_ID, zoom: 1, pitch: 0, bearing: 0};
 
-/** White card behind the minimap view. The deck.gl overlay canvas above it has z-index 1. */
-const minimapBackgroundStyle: React.CSSProperties = {
-  position: 'absolute',
-  left: MINIMAP_BOUNDS.x,
-  top: MINIMAP_BOUNDS.y,
-  width: MINIMAP_BOUNDS.width,
-  height: MINIMAP_BOUNDS.height,
-  background: '#fefeff',
-  boxShadow: '0 0 8px 2px rgba(0,0,0,0.15)'
-};
+/** Style of the minimap's base map, dark against the main map. */
+const MINIMAP_MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+
+/** Shadow around the minimap's `<Html>` element. */
+const MINIMAP_HTML_STYLE = {boxShadow: '0 0 8px 2px rgba(0,0,0,0.15)'};
+
+/** Fills the `<Html>` element, which has the minimap view's size. */
+const MINIMAP_MAP_SIZE = {width: '100%', height: '100%'};
 
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
@@ -187,7 +186,6 @@ export default function App({
       onLoad={updateViewportBounds}
       onMove={updateViewportBounds}
     >
-      {showMinimap && <div style={minimapBackgroundStyle} />}
       <DeckGL
         map={map}
         device={device}
@@ -197,6 +195,20 @@ export default function App({
       >
         {showMinimap && (
           <MapView id="minimap" {...MINIMAP_BOUNDS} viewState={MINIMAP_VIEW_STATE} clear={true} />
+        )}
+        {/* A base map under the minimap view, which follows the main map's center */}
+        {showMinimap && (
+          <Html behind viewId="minimap" style={MINIMAP_HTML_STYLE}>
+            {(minimapViewState: MapViewState) => (
+              <Map
+                {...minimapViewState}
+                mapStyle={MINIMAP_MAP_STYLE}
+                interactive={false}
+                attributionControl={false}
+                style={MINIMAP_MAP_SIZE}
+              />
+            )}
+          </Html>
         )}
         {stations.length > 0 && (
           <MVTLayer<ServiceContour>
