@@ -315,7 +315,7 @@ The geometry to render for each data object. One of:
 
 * A luma.gl [Geometry](https://github.com/visgl/luma.gl/blob/8.5-release/modules/engine/docs/api-reference/geometry.md) instance
 
-* A luma.gl `GPUVectorGeometry` with shader inputs named `positions`, `normals`, `colors`, and `texCoords`. Works with Arrow columns and ordinary accessors.
+* A luma.gl `GPUVectorGeometry` with shader inputs named `positions`, `normals`, `colors`, and `texCoords`. Works with Arrow columns and ordinary accessors. The caller retains ownership and destroys the GPU geometry when no layer uses it.
 
 * An object containing the following fields:
 

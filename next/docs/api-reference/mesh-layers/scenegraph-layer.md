@@ -289,7 +289,7 @@ Inherits from all [Base Layer](https://deck.gl/next/docs/api-reference/core/laye
 
 #### `scenegraph` (string | object | Promise)[​](#scenegraph "Direct link to scenegraph")
 
-The geometry to render for each data object. Can be a URL of an object. You need to provide the `fetch` function to load the object. Can also be a luma.gl [ScenegraphNode](https://github.com/visgl/luma.gl/blob/8.5-release/modules/experimental/docs/api-reference/scenegraph/scenegraph-node.md), or a `Promise` that resolves to one. The layer calls *delete()* on *scenegraph* when a new one is provided or the layer is finalized.
+The geometry to render for each data object. Can be a URL of an object. You need to provide the `fetch` function to load the object. Can also be a luma.gl [ScenegraphNode](https://github.com/visgl/luma.gl/blob/8.5-release/modules/experimental/docs/api-reference/scenegraph/scenegraph-node.md), or a `Promise` that resolves to one. The layer calls `destroy()` on the scene root when it is replaced or the layer is finalized. For loaded glTF, the layer also releases the glTF asset and its shared resources.
 
 #### `loadOptions` (object, optional)[​](#loadoptions "Direct link to loadoptions")
 
