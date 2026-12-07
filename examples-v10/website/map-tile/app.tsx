@@ -5,15 +5,18 @@
 import React, {useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL, Html, useViewState} from '@deck.gl/react';
+import {createLayerComponent, DeckGL, Html, useViewState} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
-import {TileLayer} from '@deck.gl/react/geo-layers';
+import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
 import {BitmapLayer, PathLayer} from '@deck.gl/layers';
 import {ZoomRange} from './zoom-range';
 
 import type {Position, MapViewState} from '@deck.gl/core';
-import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {Device} from '@luma.gl/core';
+
+/** Renders the OpenStreetMap tile layer as a React component. */
+const Tile2DLayer = createLayerComponent(DeckTile2DLayer);
 
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 47.65,
@@ -55,7 +58,7 @@ function ZoomReporter({onZoomChange}: {onZoomChange?: (zoom: number) => void}) {
   return null;
 }
 
-function getTooltip({tile}: TileLayerPickingInfo) {
+function getTooltip({tile}: Tile2DLayerPickingInfo) {
   if (tile) {
     const {x, y, z} = tile.index;
     return `tile: x: ${x}, y: ${y}, z: ${z}`;
@@ -94,7 +97,7 @@ export default function App({
       getTooltip={getTooltip}
     >
       <MapView repeat />
-      <TileLayer<ImageBitmap>
+      <Tile2DLayer<ImageBitmap>
         id="tiles"
         // https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames#Tile_servers
         data={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']}

@@ -107,6 +107,7 @@ describe('Tile2DLayer', () => {
   it('runs the deck layer lifecycle with TileLayer-style rendering and refetches', async () => {
     let tileDataLoadCount = 0;
     let tileLoadCount = 0;
+    const unloadedTiles: string[] = [];
     let viewportLoadCount = 0;
     let autoHighlightCount = 0;
 
@@ -139,6 +140,7 @@ describe('Tile2DLayer', () => {
             onTileLoad: () => {
               tileLoadCount++;
             },
+            onTileUnload: tile => unloadedTiles.push(tile.id),
             onViewportLoad: () => {
               viewportLoadCount++;
             },
@@ -210,6 +212,8 @@ describe('Tile2DLayer', () => {
         throw error;
       }
     });
+    expect(unloadedTiles).toHaveLength(2);
+    expect(new Set(unloadedTiles).size).toBe(2);
   });
 
   it('adopts TileSource metadata with explicit overrides winning', async () => {
