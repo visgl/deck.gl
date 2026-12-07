@@ -487,6 +487,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
         _cacheShaders: true,
         _cachePipelines: true,
+        _reuseDevices: true,
         ...props.deviceProps,
         debug: getDeviceDebug(props)
       });
@@ -1433,11 +1434,21 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
     const {canvas} = this;
-    const [newWidth, newHeight] = canvasContext
+    let [newWidth, newHeight] = canvasContext
       ? // The canvas context owns the authoritative CSS size after resize/DPR observation.
         canvasContext.getCSSSize()
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
+
+    // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
+    if (this.props.gl && canvas && !canvas.isConnected) {
+      if (newWidth === 0 && typeof this.props.width === 'number') {
+        newWidth = this.props.width;
+      }
+      if (newHeight === 0 && typeof this.props.height === 'number') {
+        newHeight = this.props.height;
+      }
+    }
 
     if (newWidth !== this.width || newHeight !== this.height) {
       // @ts-expect-error private assign to read-only property
