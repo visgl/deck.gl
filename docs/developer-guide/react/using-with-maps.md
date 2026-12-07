@@ -150,17 +150,17 @@ In a reverse-controlled map, deck.gl owns the camera and the base map follows it
 a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
-the view's area under the deck.gl canvas. A [render function](../../api-reference/react/html.md#children)
-child receives the view's camera as base map props, such as react-map-gl's `Map` takes. The map
-renders in the same frame as deck.gl, so it stays in step with the layers. The
+the view's area under the deck.gl canvas. An [`<Html>` function child](../../api-reference/react/html.md#children)
+receives the view's view state, which react-map-gl's `Map` takes as props. The map renders
+in the same frame as deck.gl, so it stays in step with the layers. The
 [MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
 [Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 
 Users pan and zoom the map through deck.gl's controller, which moves the camera that the map
 follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
-such as its attribution, stay above the canvas. Call `map.resize()` when the view's size changes.
-The [html-minimap example](https://github.com/visgl/deck.gl/tree/master/examples-v10/experimental/html-minimap)
-has a main view and a minimap, each over its own map.
+such as its attribution, stay above the canvas. MapLibre GL resizes the map with its element.
+Mapbox GL resizes it only when the window does, so call `map.resize()` after the view's size
+changes.
 
 ## Base map renderer and data provider
 

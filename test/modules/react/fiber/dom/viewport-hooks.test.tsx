@@ -47,13 +47,28 @@ class FakeOverlay {
     return this.viewports;
   }
 
-  /** Ends a render with new viewports, calling `onAfterRender` as the overlay's `Deck` would. */
-  draw(viewports: Viewport[]) {
+  /**
+   * Ends a render with new viewports, calling `onAfterRender` as the overlay's `Deck` would.
+   * @param viewports The viewports drawn.
+   * @param next Viewports to move to right after drawing, before React renders, as `Deck` does
+   * when it steps a camera transition.
+   */
+  draw(viewports: Viewport[], next?: Viewport[]) {
+    this.show(viewports);
+    act(() => {
+      this.props.onAfterRender?.({});
+      if (next) {
+        this.show(next);
+      }
+    });
+  }
+
+  /** Sets the viewports and their view states. */
+  private show(viewports: Viewport[]) {
     this.viewports = viewports;
     this.viewStates = Object.fromEntries(
       viewports.map(({id, longitude}) => [id, {longitude, latitude: 0, zoom: 1}])
     );
-    act(() => this.props.onAfterRender?.({}));
   }
 }
 
@@ -182,6 +197,61 @@ describe('view hooks on a map root', () => {
     expect(pixels, 'once per changed viewport').toEqual([undefined, [50, 50]]);
     const position = last!.unproject([50, 50]);
     expect(position.map(value => Math.round(value * 1e6) / 1e6)).toEqual([1, 0]);
+    app.unmount();
+  });
+
+  it("useViewState includes the viewport's padding, as a base map needs", () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The padding on each render. */
+    const paddings: unknown[] = [];
+    /** Reads the main view's padding. */
+    function Probe() {
+      paddings.push(useViewState('main')?.padding);
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe />
+      </MapDeckGL>
+    );
+    const padding = {top: 10, bottom: 0, left: 20, right: 0};
+    overlays[0].draw([
+      new WebMercatorViewport({
+        id: 'main',
+        longitude: 0,
+        latitude: 0,
+        zoom: 1,
+        width: 100,
+        height: 100,
+        padding
+      })
+    ]);
+    expect(paddings.at(-1)).toEqual(padding);
+    app.unmount();
+  });
+
+  it('the hooks read the drawn camera, not the next step of a transition', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The longitude and the pixel of a fixed position on each render. */
+    const seen: {longitude?: number; x?: number}[] = [];
+    /** Reads the main view. */
+    function Probe() {
+      const viewState = useViewState('main');
+      const projection = useProjection('main');
+      seen.push({longitude: viewState?.longitude, x: projection?.project([1, 0])[0]});
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe />
+      </MapDeckGL>
+    );
+    const overlay = overlays[0];
+    overlay.draw([viewport('main', 1)], [viewport('main', 5)]);
+    // The position is the drawn view's center, so it projects to the middle of the 100px view
+    expect(seen.at(-1)).toEqual({longitude: 1, x: 50});
     app.unmount();
   });
 

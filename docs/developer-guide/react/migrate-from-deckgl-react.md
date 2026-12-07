@@ -99,14 +99,14 @@ deckRef.current?.pickObject({x, y});
 
 To re-render when the instance is created or torn down, store it in state with `onDeckChange`.
 In place of `DeckGLContext`, components inside `DeckGL` can read the instance with
-[`useDeck`](../../api-reference/react/hooks.md#usedeck), and a view's camera with
+[`useDeck`](../../api-reference/react/hooks.md#usedeck), and a view's view state with
 [`useViewState`](../../api-reference/react/hooks.md#useviewstate).
 
 ### Replace HTML and function children
 
 HTML children and function children become [`<Html>`](../../api-reference/react/html.md). A
-function child of `<Html>` receives the view state of its view, as the `viewState` argument of a
-function child did:
+function child of `<Html>` receives the view state of its view, like the `viewState` argument of a
+`DeckGL` function child:
 
 ```tsx
 // Before
@@ -151,8 +151,8 @@ To pin content to a position, which needed `viewport.project` in a function chil
   elements, and components that render them. Wrap HTML in
   [`<Html>`](../../api-reference/react/html.md). See [Replace HTML and function children](#replace-html-and-function-children).
 - **react-map-gl `<Map>` as a child.** To let the map own the camera, use a map root. To keep
-  deck.gl owning the camera, render the map in `<Html behind>` with a render function, which
-  passes it the view state as `/legacy` did: `<Html behind>{viewState => <Map {...viewState} />}</Html>`. See
+  deck.gl owning the camera, render the map in an `<Html behind>` function child, which passes it
+  the view state as `/legacy` did. See
   [Reverse-controlled maps](using-with-maps.md#reverse-controlled-maps).
 - **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.
 - **A custom `Deck` class.** For a custom overlay, use
