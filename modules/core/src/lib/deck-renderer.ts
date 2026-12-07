@@ -139,7 +139,7 @@ export default class DeckRenderer {
   finalize() {
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
-      buffer.delete();
+      buffer.destroy();
     }
     renderBuffers.length = 0;
   }

@@ -9,7 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/tables": "^5.0.3",
+    "@loaders.gl/tables": "^5.0.5",
     "apache-arrow": "^21.2.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
@@ -19,7 +19,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-map-gl": "^8.0.0",
-    "@math.gl/core": "^5.0.5"
+    "@math.gl/core": "^5.0.6"
   },
   "devDependencies": {
     "typescript": "^4.6.0",
