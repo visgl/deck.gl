@@ -116,6 +116,8 @@ Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tile
 
 The experimental `_maxNewTilesPerFrame` prop works as in [`TileLayer`](../geo-layers/tile-layer.md#_maxnewtilesperframe). Tiles visible in any of the layer's views are always created right away.
 
+Set the experimental `_preloadTransitionTarget` prop to preload the destination tiles of each enabled view during a camera transition. Coverage and visible tiles retain their cache slots. When a byte limit is configured, destination tiles already in use can receive higher priority, but the layer does not reserve space for speculative loads of unknown size.
+
 `refinementStrategy` supports `'best-available'`, `'no-overlap'`, `'never'`, and custom callbacks. Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
 
 ### Callbacks
