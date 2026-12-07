@@ -11,7 +11,7 @@ import {
   GPUGraphNodeLayer
 } from '@deck.gl/proposals/layers';
 import {GraphExplorerEffect} from '../graph-explorer-effect';
-import * as experimentalModule from '@luma.gl/graph';
+import * as graphApi from '@luma.gl/graph/api';
 import * as gpuGraphModule from '@luma.gl/graph/gpu-graph-algorithms';
 import {describe, expect, test} from 'vitest';
 
@@ -49,7 +49,7 @@ describe('optional GPU Graph deck.gl integration package isolation', () => {
         false
       );
     }
-    expect('GraphExplorerEffect' in experimentalModule).toBe(false);
+    expect('GraphExplorerEffect' in graphApi).toBe(false);
     expect('GraphExplorerEffect' in gpuGraphModule).toBe(false);
     expect('GPUGraphNodeLayer' in gpuGraphModule).toBe(false);
     expect('GPUGraphEdgeLayer' in gpuGraphModule).toBe(false);

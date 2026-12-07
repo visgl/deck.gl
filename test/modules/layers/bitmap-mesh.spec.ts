@@ -8,7 +8,7 @@ import {DataFilterExtension, ClipExtension} from '@deck.gl/extensions';
 import {device, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Buffer, Texture} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {GPUVectorModel} from '@luma.gl/engine';
 import {Field, FixedSizeList, Float64, Uint16, vectorFromArray} from 'apache-arrow';
 

@@ -14,9 +14,9 @@ import {
   type RenderPass,
   type VertexFormat
 } from '@luma.gl/core';
-import {DynamicBuffer} from '@luma.gl/core/dynamic';
+import {DynamicBuffer} from '@luma.gl/graph/api';
 import type {GPUVectorModel, GPUVectorModelInputs} from '@luma.gl/engine';
-import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {PreparedArrowColumn} from '../arrow/append-arrow-column';
 import {resolveColumns} from './resolve-columns';

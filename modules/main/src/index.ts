@@ -204,6 +204,7 @@ export type {
   GetPickingInfoParams,
   BinaryAttribute,
   Effect,
+  PostProcessEffectOptions,
   ShadowMapEffectProps
 } from '@deck.gl/core';
 

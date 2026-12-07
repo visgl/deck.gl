@@ -6,10 +6,10 @@
 import React, {useState, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react/legacy';
+import {DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import {TileLayer} from '@deck.gl/react/geo-layers';
 import type {Device} from '@luma.gl/core';
-import {OrthographicView} from '@deck.gl/core';
-import {TileLayer} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import {load} from '@loaders.gl/core';
 import {clamp} from '@math.gl/core/matrix';
@@ -78,49 +78,47 @@ export default function App({
     getMetaData();
   }, []);
 
-  const tileLayer =
-    dimensions &&
-    new TileLayer<ImageBitmap>({
-      pickable: autoHighlight,
-      tileSize: dimensions.tileSize,
-      autoHighlight,
-      highlightColor: [60, 60, 60, 100],
-      minZoom: -7,
-      maxZoom: 0,
-      extent: [0, 0, dimensions.width, dimensions.height],
-      getTileData: ({index}) => {
-        const {x, y, z} = index;
-        return load(
-          `${ROOT_URL}/moon.image_files/${15 + z}/${x}_${y}.jpeg`
-        ) as Promise<ImageBitmap>;
-      },
-      onViewportLoad: onTilesLoad,
-
-      renderSubLayers: props => {
-        const [[left, bottom], [right, top]] = props.tile.boundingBox;
-        const {width, height} = dimensions;
-        const {data, ...otherProps} = props;
-        return new BitmapLayer(otherProps, {
-          image: data,
-          bounds: [
-            clamp(left, 0, width),
-            clamp(top, 0, height),
-            clamp(right, 0, width),
-            clamp(bottom, 0, height)
-          ]
-        });
-      }
-    });
-
   return (
     <DeckGL
       device={device}
-      views={[new OrthographicView({id: 'ortho'})]}
-      layers={[tileLayer]}
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       getTooltip={getTooltip}
-    />
+    >
+      <OrthographicView id="ortho" />
+      {dimensions && (
+        <TileLayer<ImageBitmap>
+          pickable={autoHighlight}
+          tileSize={dimensions.tileSize}
+          autoHighlight={autoHighlight}
+          highlightColor={[60, 60, 60, 100]}
+          minZoom={-7}
+          maxZoom={0}
+          extent={[0, 0, dimensions.width, dimensions.height]}
+          getTileData={({index}) => {
+            const {x, y, z} = index;
+            return load(
+              `${ROOT_URL}/moon.image_files/${15 + z}/${x}_${y}.jpeg`
+            ) as Promise<ImageBitmap>;
+          }}
+          onViewportLoad={onTilesLoad}
+          renderSubLayers={props => {
+            const [[left, bottom], [right, top]] = props.tile.boundingBox;
+            const {width, height} = dimensions;
+            const {data, ...otherProps} = props;
+            return new BitmapLayer(otherProps, {
+              image: data,
+              bounds: [
+                clamp(left, 0, width),
+                clamp(top, 0, height),
+                clamp(right, 0, width),
+                clamp(bottom, 0, height)
+              ]
+            });
+          }}
+        />
+      )}
+    </DeckGL>
   );
 }
 

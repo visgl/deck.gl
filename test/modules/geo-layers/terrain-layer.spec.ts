@@ -81,7 +81,7 @@ test('TerrainLayer#initializes its mesh sublayer with a WebGPU device', async ({
   expect(await webgpuDevice.handle.popErrorScope()).toBeNull();
 
   layerManager.finalize();
-  texture.delete();
+  texture.destroy();
 });
 
 test('TerrainLayer', async () => {
