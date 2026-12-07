@@ -255,7 +255,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
                   (green, index) =>
                     index % 4 === 1 && green > 100 && rgba[index - 1] < 64 && rgba[index + 1] < 64
                 );
-              })
+              }, gpuPollOptions)
               .toBe(true);
           } finally {
             pixels.destroy();
@@ -298,7 +298,10 @@ for (const backend of ['webgl', 'webgpu'] as const) {
             .poll(() => nativeQuery.getSubLayers()[0]?.constructor.name)
             .toBe('ArrowPolygonLayer');
           await expect
-            .poll(async () => (await deck.pickObjectAsync({x: 32, y: 32}))?.object.label)
+            .poll(
+              async () => (await deck.pickObjectAsync({x: 32, y: 32}))?.object.label,
+              gpuPollOptions
+            )
             .toBe(polygon);
           const failedLayer = nativeQuery.clone({getGeometry: {sql: 'missing_geometry'}});
           deck.setProps({layers: [failedLayer]});
