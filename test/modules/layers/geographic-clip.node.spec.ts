@@ -494,6 +494,24 @@ test.each([{}, {seamLongitude: 150}, {enclosedPole: 'south'}] satisfies Geograph
   }
 );
 
+test('keeps a short antimeridian hole inside a polar rectangle on the short interval', () => {
+  // Only the outer ring has a full-turn pole edge. The hole crosses the antimeridian on a short
+  // 20° arc, so it must not take the supplied longitudes of the outer ring.
+  const outer = [-180, -60, -180, -90, 180, -90, 180, -60, -180, -60];
+  const hole = [170, -75, 170, -70, -170, -70, -170, -75, 170, -75];
+  const polygons = clipPolygon([...outer, ...hole], [outer.length], 2, {clip: {}});
+  const area = polygons.reduce((sum, {positions, holeIndices}) => {
+    const rings = [...holeIndices, positions.length].map((end, i, ends) =>
+      positions.slice(i ? ends[i - 1] : 0, end)
+    );
+    return rings.reduce((ringSum, ring, i) => {
+      const ringArea = Math.abs(getPolygonSignedArea(ring));
+      return ringSum + (i ? -ringArea : ringArea);
+    }, sum);
+  }, 0);
+  expect(area).toBeCloseTo(360 * 30 - 20 * 5, 8);
+});
+
 /** Renders one layer in an Equal Earth view and returns the first error, if any. */
 async function getGeographicClipError(layer: SolidPolygonLayer | PathLayer): Promise<unknown> {
   const view = new CustomProjectionView({crs: '+proj=eqearth +datum=WGS84 +units=m'});

@@ -96,6 +96,30 @@ function windsOnce(positions: NumericArray, size: number): boolean {
   return Math.abs(Math.round(longitudeSum / 360)) === 1;
 }
 
+/**
+ * Check whether a ring is flat in its supplied longitudes. This is true for a ring with an edge
+ * along a pole that winds once in shortest steps (as in Natural Earth), or whose pole edge is a
+ * full turn (a rectangle with ±180° corners, whose shortest step is 0). A short pole edge of a
+ * ring that does not wind, such as a sector that reaches the pole, keeps the shortest interval.
+ */
+function hasPoleClosure(positions: NumericArray, size: number): boolean {
+  const poleEdgeSpan = getPoleEdgeSpan(positions, size);
+  return poleEdgeSpan > 0 && (poleEdgeSpan >= 360 || windsOnce(positions, size));
+}
+
+/** Replace each longitude step with its shortest step, so supplied and shortest edges agree. */
+function unrollShortestLongitudes(positions: NumericArray, size: number): NumericArray {
+  if (windsOnce(positions, size)) return positions; // An unrolled ring would not close.
+  const unrolled = Array.from(positions);
+  for (let i = size; i < unrolled.length; i += size) {
+    const delta = (positions[i] - positions[i - size]) % 360;
+    const step = delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta;
+    unrolled[i] = unrolled[i - size] + step;
+  }
+  if (isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
+  return unrolled;
+}
+
 /** Supply explicit pole metadata only for a ring with one full longitude turn. */
 function getClipRing(
   positions: NumericArray,
@@ -132,18 +156,15 @@ export function clipPolygon(
     ringPositions.push(positions.slice(start, end));
     start = end;
   }
-  // A ring with an edge along a pole is flat in its supplied longitudes when it winds once in
-  // shortest steps (as in Natural Earth), or when that pole edge is a full turn (a rectangle with
-  // ±180° corners, whose shortest step is 0). A short pole edge of a ring that does not wind, such
-  // as a sector that reaches the pole, keeps the shortest longitude interval.
-  const hasPoleClosure = ringPositions.some(ring => {
-    const poleEdgeSpan = getPoleEdgeSpan(ring, size);
-    return poleEdgeSpan > 0 && (poleEdgeSpan >= 360 || windsOnce(ring, size));
+  // The clipper takes one longitude mode for all rings. With a pole-closed ring, use the supplied
+  // longitudes, and unroll the shortest steps of each other ring so that they stay short.
+  const poleClosed = ringPositions.map(ring => hasPoleClosure(ring, size));
+  const hasClosure = poleClosed.some(Boolean);
+  const rings = ringPositions.map((ring, i) => {
+    if (!hasClosure) return getClipRing(ring, size, clip);
+    return {positions: poleClosed[i] ? ring : unrollShortestLongitudes(ring, size)};
   });
-  const rings = ringPositions.map(ring =>
-    hasPoleClosure ? {positions: ring} : getClipRing(ring, size, clip)
-  );
-  const options = getClipOptions(clip, size, hasPoleClosure ? 'supplied' : 'shortest');
+  const options = getClipOptions(clip, size, hasClosure ? 'supplied' : 'shortest');
 
   return clipGeographicPolygon(rings, options).map(component => {
     const packedPositions: number[] = [];
