@@ -152,6 +152,25 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ',') }}
         run: test "$RESULTS" = success,success
 
+      - name: Download WebGL coverage reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: coverage-webgl-*
+          path: coverage
+
+      - name: Require both LCOV reports
+        run: |
+          test -s coverage/coverage-webgl-unit/lcov.info
+          test -s coverage/coverage-webgl-render/lcov.info
+
+  report-coverage:
+    needs: test-coverage
+    # The master push publishes coverage for the merged commit.
+    if: github.event_name != 'merge_group'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 3
+    continue-on-error: true
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download WebGL coverage reports
