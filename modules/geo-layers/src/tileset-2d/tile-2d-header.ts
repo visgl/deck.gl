@@ -188,9 +188,7 @@ export class Tile2DHeader<DataT = any> {
         userData,
         zoom,
         signal,
-        tileMatrix,
-        crs,
-        tileSize
+        ...(tileMatrix !== undefined && {tileMatrix, crs, tileSize})
       });
     } catch (err) {
       error = err || true;

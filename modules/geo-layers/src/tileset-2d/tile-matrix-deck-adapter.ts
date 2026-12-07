@@ -24,13 +24,15 @@ export function createTileMatrixDeckAdapter(
   {getViewFrame, ...options}: TileMatrixDeckAdapterOptions
 ): Tileset2DAdapter<Viewport> {
   const adapter = createTileMatrixTileset2DAdapter(grid, options);
+  /** Native matrix definitions supplied by the grid. */
   const matrixSet = grid.tileMatrixSet!;
+  /** Zoom ranks run from coarsest to finest resolution. */
   const ranked = [...matrixSet.matrices].sort((a, b) => b.resolution - a.resolution);
-  // Native bounds, metadata and outlines depend on the index alone. Only convert a
-  // viewport if a loaders.gl hook actually reads its frame.
+  /** Supplies the native tile context to loaders.gl metadata and bounds hooks. */
   function tileContext(context: Tileset2DTileContext<Viewport>) {
     return {
       tileSize: context.tileSize,
+      /** Converts the viewport only when the hook requests its native frame. */
       get viewState() {
         return getViewFrame(context.viewState);
       }
