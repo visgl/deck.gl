@@ -184,7 +184,7 @@ Legacy `update(viewport, {zRange, modelMatrix})` drives one default consumer and
 
 Standard applications do not need a custom adapter. `Tileset2DAdapter<ViewStateT>` is useful when a source has a different tile pyramid or an application uses a non-deck view representation. Its `getTileIndices(context)` selects indices, and `getTileBoundingBox(context, index)` supplies geographic or planar bounds. The public `tile2DDeckAdapter` delegates to the same traversal utility as the compatibility layers.
 
-Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles, prefetchTiles?)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `getPrefetchTiles(viewport, selectedTiles)` starts or reuses the coverage requests of a view; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
+Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles, prefetchTiles?, preloadIndices?)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `getPrefetchTiles(viewport, selectedTiles)` starts or reuses the coverage requests of a view; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
 
 The experimental `_getRequestPriority(tile)` returns the request priority of a tile across consumers: lower values load first, and negative values mean that no consumer needs the tile.
 
