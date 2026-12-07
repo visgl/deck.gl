@@ -112,7 +112,7 @@ Receives the loaded tile payload as `props.data` and the shared tile header as `
 
 ### Tile options
 
-Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tileSize`, `maxZoom`, `minZoom`, `maxCacheSize`, `maxCacheByteSize`, `zRange`, `maxRequests`, `debounceTime`, `zoomOffset`, `visibleMinZoom`, and `visibleMaxZoom`.
+Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tileSize`, `maxZoom`, `minZoom`, `maxCacheSize`, `maxCacheByteSize`, `lodStrategy`, `zRange`, `maxRequests`, `debounceTime`, `zoomOffset`, `visibleMinZoom`, and `visibleMaxZoom`.
 
 The experimental `_preloadTransitionTarget` prop works as in `TileLayer`, once for each enabled view: each view preloads the end viewport of its own transition into the shared cache.
 

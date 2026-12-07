@@ -86,6 +86,34 @@ test.each(['default', 'independent'] as const)(
   }
 );
 
+test.each(['default', 'independent'] as const)(
+  'Tileset2D preload: %s consumer requests destination, selected, then coverage tiles',
+  async consumer => {
+    const {tileset, requests} = makeTileset({lodStrategy: 'coverage', maxRequests: 1});
+    const view = consumer === 'independent' ? new Tile2DView(tileset) : null;
+    const targetIds = getIds(tileset, TARGET);
+    const currentIds = getIds(tileset, CURRENT);
+    (view || tileset).update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+    const coverageIds = tileset.tiles
+      .map(tile => tile.id)
+      .filter(id => !targetIds.includes(id) && !currentIds.includes(id));
+    expect(coverageIds.length).toBeGreaterThan(0);
+    const total = targetIds.length + currentIds.length + coverageIds.length;
+    for (let i = 0; i < total; i++) {
+      await vi.waitFor(() => expect(requests.length).toBeGreaterThan(i));
+      requests[i].resolve();
+    }
+    const loaded = requests.map(request => request.id);
+    expect(loaded.slice(0, targetIds.length)).toEqual(targetIds);
+    expect(loaded.slice(targetIds.length, targetIds.length + currentIds.length).sort()).toEqual(
+      currentIds.sort()
+    );
+    expect(loaded.slice(-coverageIds.length).sort()).toEqual(coverageIds.sort());
+    view?.finalize();
+    tileset.finalize();
+  }
+);
+
 test('Tileset2D preload: without a preload viewport the selected tiles load first', async () => {
   const {tileset, requests} = makeTileset({maxRequests: 1});
   tileset.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: null});
