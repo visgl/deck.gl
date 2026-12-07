@@ -112,6 +112,7 @@ jobs:
         run: yarn build
 
       - name: Run WebGL render tests with coverage
+        id: webgl-render
         env:
           RENDER_TEST_DEVICE: webgl
         run: yarn test-render --coverage
@@ -125,8 +126,20 @@ jobs:
           overwrite: true
           retention-days: 7
 
+      - name: Preserve WebGL failure images
+        id: preserve-webgl-images
+        if: ${{ !cancelled() && steps.webgl-render.outcome == 'failure' }}
+        shell: bash
+        run: |
+          cd test/render/golden-images
+          while IFS= read -r -d '' image; do
+            destination="$RUNNER_TEMP/webgl-render-failures/${image#./}"
+            mkdir -p "$(dirname "$destination")"
+            mv "$image" "$destination"
+          done < <(find . -type f \( -name '*-fail.png' -o -name '*-diff.png' \) -print0)
+
       - name: Run WebGPU render tests
-        if: ${{ !cancelled() && steps.build-packages.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build-packages.outcome == 'success' && steps.preserve-webgl-images.outcome != 'failure' }}
         env:
           RENDER_TEST_DEVICE: webgpu
         run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-render
@@ -137,6 +150,7 @@ jobs:
         with:
           name: render-test-failures
           path: |
+            ${{ runner.temp }}/webgl-render-failures/
             test/render/golden-images/*-fail.png
             test/render/golden-images/*-diff.png
             test/render/golden-images/**/*-fail.png
