@@ -79,6 +79,8 @@ const TEST_CASES = [
   {expr: 'false || true', expected: true},
   {expr: 'true && false', expected: false},
 
+  {expr: 'missing.value', expected: undefined},
+
   // member expression
   {expr: 'foo.bar', expected: 'baz'},
   {expr: 'foo["bar"]', expected: 'baz'},
@@ -127,4 +129,25 @@ test('parseExpressionString', () => {
   expect(func('identity'), 'parseExpressionString of - returns a cached identity function').toEqual(
     'identity'
   );
+});
+
+test('JSON accessors short-circuit logical expressions', () => {
+  const row = {
+    get unused() {
+      throw new Error('Unexpected property access');
+    }
+  };
+  expect(parseExpressionString('false && unused')(row)).toBe(false);
+  expect(parseExpressionString('true || unused')(row)).toBe(true);
+});
+
+test('JSON accessors reject restricted members', () => {
+  for (const key of ['__proto__', 'prototype', 'constructor']) {
+    const row = {data: {}, key};
+    for (const expression of [`data.${key}`, `data["${key}"]`, 'data[key]']) {
+      expect(() => parseExpressionString(expression)(row)).toThrow(
+        `Access to member "${key}" disallowed`
+      );
+    }
+  }
 });

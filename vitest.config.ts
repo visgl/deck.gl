@@ -76,8 +76,6 @@ const excludedTests = [
   // Mask tests were commented out on master (luma.gl v9 uniforms API change)
   'test/modules/extensions/mask/mask.spec.ts',
   'test/modules/extensions/mask/mask-pass.spec.ts',
-  // Commented out on master - Transform not exported from @luma.gl/engine
-  'test/modules/layers/path-layer/path-layer-vertex.spec.ts',
   // Commented out on master - collision-filter extension test
   'test/modules/extensions/collision-filter/collision-filter.spec.ts'
 ];
@@ -109,6 +107,16 @@ const aliases = {
   '@deck.gl/maplibre': resolve(rootDir, 'modules/maplibre/src'),
   '@deck.gl/mesh-layers': resolve(rootDir, 'modules/mesh-layers/src'),
   '@deck.gl/react/legacy': resolve(rootDir, 'modules/react/src/legacy'),
+  // Subpath exports of @deck.gl/react, which do not mirror the src layout
+  '@deck.gl/react/mapbox': resolve(rootDir, 'modules/react/src/dom/mapbox.tsx'),
+  '@deck.gl/react/maplibre': resolve(rootDir, 'modules/react/src/dom/maplibre.tsx'),
+  '@deck.gl/react/google-maps': resolve(rootDir, 'modules/react/src/dom/google-maps.tsx'),
+  '@deck.gl/react/core': resolve(rootDir, 'modules/react/src/wrappers/core.ts'),
+  '@deck.gl/react/layers': resolve(rootDir, 'modules/react/src/wrappers/layers.ts'),
+  '@deck.gl/react/geo-layers': resolve(rootDir, 'modules/react/src/wrappers/geo-layers.ts'),
+  '@deck.gl/react/aggregation-layers': resolve(rootDir, 'modules/react/src/wrappers/aggregation-layers.ts'),
+  '@deck.gl/react/mesh-layers': resolve(rootDir, 'modules/react/src/wrappers/mesh-layers.ts'),
+  '@deck.gl/react/widgets': resolve(rootDir, 'modules/react/src/wrappers/widgets.ts'),
   '@deck.gl/react': resolve(rootDir, 'modules/react/src'),
   '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src'),
   '@deck.gl/widgets': resolve(rootDir, 'modules/widgets/src'),
@@ -150,7 +158,7 @@ const optimizeDepsConfig = {
     '@luma.gl/shaders',
     '@luma.gl/engine/effects',
     '@luma.gl/engine/lighting',
-    '@luma.gl/graph/gpu-graph',
+    '@luma.gl/graph/api',
     'maplibre-gl-v4',
     'maplibre-gl-v5',
     // loaders.gl dependencies

@@ -202,7 +202,7 @@ Inherits from all [Base Layer](../core/layer.md) properties.
 The geometry to render for each data object.
 Can be a URL of an object. You need to provide the `fetch` function to load the object.
 Can also be a luma.gl [ScenegraphNode](https://github.com/visgl/luma.gl/blob/8.5-release/modules/experimental/docs/api-reference/scenegraph/scenegraph-node.md), or a `Promise` that resolves to one.
-The layer calls _delete()_ on _scenegraph_ when a new one is provided or the layer is finalized.
+The layer calls `destroy()` on the scene root when it is replaced or the layer is finalized. For loaded glTF, the layer also releases the glTF asset and its shared resources.
 
 
 #### `loadOptions` (object, optional) {#loadoptions}

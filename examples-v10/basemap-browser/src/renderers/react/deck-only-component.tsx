@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useMemo, useCallback} from 'react';
-import DeckGL from '@deck.gl/react/legacy';
-import {MapView, _GlobeView as GlobeView} from '@deck.gl/core';
+import React, {useCallback} from 'react';
+import {DeckGL} from '@deck.gl/react';
+import {GlobeView, MapView} from '@deck.gl/react/core';
 import type {Config} from '../../types';
 import {getBaseMapViewState} from '../../config';
 
@@ -43,24 +43,8 @@ export default function DeckOnlyComponent({config}: DeckOnlyComponentProps) {
   // For multi-view, use the mapbox view state as the main view
   const viewState = getBaseMapViewState(initialViewState);
 
-  // Compute effective views based on globe and multiView settings
-  const effectiveViews = useMemo(() => {
-    if (globe) {
-      const globeView = new GlobeView({id: 'globe'});
-      if (multiView && views) {
-        // Combine GlobeView with other views
-        return [globeView, ...views];
-      }
-      return globeView;
-    }
-    if (multiView && views) {
-      // For deck-only multi-view, add a main MapView since there's no basemap
-      // Use 'mapbox' as ID to match the view state key in MultiViewState
-      const mainView = new MapView({id: 'mapbox', controller: true});
-      return [mainView, ...views];
-    }
-    return undefined;
-  }, [globe, multiView, views]);
+  // The config's extra views follow the main view, which the JSX below adds.
+  const extraViews = multiView && views ? views : undefined;
 
   return (
     <div style={{width: '100%', height: '100%', position: 'relative', background: '#1a1a2e'}}>
@@ -69,12 +53,18 @@ export default function DeckOnlyComponent({config}: DeckOnlyComponentProps) {
         height="100%"
         initialViewState={multiView ? initialViewState : viewState}
         controller={true}
+        // The renderers share one config, so its layers and views arrive as instances.
         layers={layers}
-        views={effectiveViews}
+        views={extraViews}
         useDevicePixels={useDevicePixels}
         layerFilter={multiView ? layerFilter : undefined}
         onViewStateChange={handleViewStateChange}
-      />
+      >
+        {globe && <GlobeView id="globe" />}
+        {/* For deck-only multi-view, add a main MapView since there's no basemap. Use 'mapbox'
+            as ID to match the view state key in MultiViewState. */}
+        {!globe && extraViews && <MapView id="mapbox" controller={true} />}
+      </DeckGL>
     </div>
   );
 }
