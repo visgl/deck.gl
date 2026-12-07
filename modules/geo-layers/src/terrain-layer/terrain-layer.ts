@@ -198,6 +198,7 @@ type MeshWithBoundingBox = MeshAttributes & {
     boundingBox?: MeshBoundingBox;
   };
 };
+/** Mesh that the terrain loader returns: a header with a bounding box, and the attributes. */
 type TerrainMesh = {
   header?: {
     boundingBox?: MeshBoundingBox;
@@ -539,7 +540,9 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     const {viewport} = this.context;
     return new SubLayerClass(
       this.getSubLayerProps({
-        id: 'mesh'
+        // A new sublayer for each CRS: an async mesh prop keeps its last value while the
+        // next one loads, and the mesh of the old CRS must not draw at the new origin.
+        id: this.state.crs ? `mesh-${this.state.crs}` : 'mesh'
       }),
       {
         data: DUMMY_DATA,

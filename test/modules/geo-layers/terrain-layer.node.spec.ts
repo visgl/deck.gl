@@ -91,3 +91,15 @@ test.each(['NORMAL', 'normals'])(
     expect(attributes.TEXCOORD_0).toBe(TEXCOORD_0);
   }
 );
+
+test('TerrainLayer#CustomProjectionView draws the mesh of each CRS in its own sublayer', () => {
+  // While the mesh of a new CRS loads, the old sublayer must not draw its mesh at the new origin.
+  const layer = new TerrainLayer({elevationData: 'terrain.png', bounds: [-10, -10, 10, 10]});
+  layer.context = {viewport} as typeof layer.context;
+  const getMeshLayerId = (crs: string | null) => {
+    layer.state = {isTiled: false, terrain: new Promise(() => {}), crs} as typeof layer.state;
+    return (layer.renderLayers() as {id: string}).id;
+  };
+  expect(getMeshLayerId('crs-a')).not.toBe(getMeshLayerId('crs-b'));
+  expect(getMeshLayerId(null)).toBe(getMeshLayerId(null));
+});
