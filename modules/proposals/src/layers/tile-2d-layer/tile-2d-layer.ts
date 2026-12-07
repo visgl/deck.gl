@@ -72,13 +72,28 @@ const tile2DDataType = {
       : value1 === value2
 };
 
+/** Applies the parent tile layer's color convention in the default renderer. */
+class TileGeoJsonLayer extends GeoJsonLayer<any, {_normalizedTileColors?: boolean}> {
+  /** Identifies the default GeoJSON tile sublayer in deck.gl diagnostics. */
+  static layerName = 'TileGeoJsonLayer';
+
+  /** Reads the color convention forwarded by the parent tile layer. */
+  protected usesNormalizedColors(): boolean {
+    return Boolean(this.props._normalizedTileColors);
+  }
+}
+
+/** Creates the default GeoJSON sublayer for a loaded tile. */
+const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileColors?: boolean}) =>
+  new TileGeoJsonLayer(props as ConstructorParameters<typeof TileGeoJsonLayer>[0]);
+
 /** Default prop values for {@link Tile2DLayer}. */
 const defaultProps: DefaultProps<Tile2DLayerProps> = {
   TilesetClass: Tileset2D,
   data: tile2DDataType,
   dataComparator: tile2DDataType.equal,
   viewIds: {type: 'array', optional: true, value: null, compare: true},
-  renderSubLayers: {type: 'function', value: (props: any) => new GeoJsonLayer(props)},
+  renderSubLayers: {type: 'function', value: renderGeoJsonTile},
   getTileData: {type: 'function', optional: true, value: null},
   onViewportLoad: {type: 'function', optional: true, value: null},
   onTileLoad: {type: 'function', value: () => {}},
@@ -203,6 +218,8 @@ type Tile2DLayerState<DataT> = {
   loadedViewIds: Set<string>;
   /** Cached sub-layers per tile id. */
   tileLayers: Map<string, Layer[]>;
+  /** Color convention used by the cached default renderers. */
+  normalizedTileColors?: boolean;
   /** Subscription disposer for tileset events. */
   unsubscribeTilesetEvents: (() => void) | null;
 };
@@ -242,13 +259,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Finalizes owned resources and detaches from any shared tileset. */
   finalizeState(): void {
-    this.state.unsubscribeTilesetEvents?.();
-    for (const tilesetView of this.state.tilesetViews.values()) {
-      tilesetView.finalize();
-    }
-    if (this.state.ownsTileset) {
-      this.state.tileset?.finalize();
-    }
+    this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
   /** Returns whether all visible sub-layers for all tracked views are loaded. */
@@ -279,6 +290,12 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
   updateState({changeFlags}: UpdateParameters<this>): void {
     if (this.context.viewport) {
       this._knownViewports.set(this._getViewportKey(), this.context.viewport);
+    }
+    const normalizedTileColors =
+      this.props.renderSubLayers === renderGeoJsonTile && this.usesNormalizedColors();
+    if (normalizedTileColors !== this.state.normalizedTileColors) {
+      this.state.normalizedTileColors = normalizedTileColors;
+      this.state.tileLayers.clear();
     }
     const propsChanged = Boolean(
       changeFlags.propsOrDataChanged || changeFlags.updateTriggersChanged
@@ -347,12 +364,18 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Tears down subscriptions and per-view state for the outgoing tileset. */
   private _releaseTileset(tileset: Tileset2D<DataT, any> | null, ownsTileset: boolean): void {
-    this.state.unsubscribeTilesetEvents?.();
+    if (!ownsTileset) {
+      this.state.unsubscribeTilesetEvents?.();
+    }
     for (const tilesetView of this.state.tilesetViews.values()) {
       tilesetView.finalize();
     }
     if (ownsTileset) {
-      tileset?.finalize();
+      try {
+        tileset?.finalize();
+      } finally {
+        this.state.unsubscribeTilesetEvents?.();
+      }
     }
   }
 
@@ -574,7 +597,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       tile: Tile2DHeader<DataT>;
     }
   ): Layer | null | LayersList {
-    return this.props.renderSubLayers(props);
+    const {renderSubLayers} = this.props;
+    if (renderSubLayers === renderGeoJsonTile) {
+      return renderGeoJsonTile({...props, _normalizedTileColors: this.usesNormalizedColors()});
+    }
+    return renderSubLayers(props);
   }
 
   /** Hook for subclasses to provide extra sub-layer props per tile. */
