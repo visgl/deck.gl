@@ -108,6 +108,7 @@ jobs:
         run: yarn bootstrap
 
       - name: Build packages
+        id: build-packages
         run: yarn build
 
       - name: Run WebGL render tests with coverage
@@ -125,6 +126,7 @@ jobs:
           retention-days: 7
 
       - name: Run WebGPU render tests
+        if: ${{ !cancelled() && steps.build-packages.outcome == 'success' }}
         env:
           RENDER_TEST_DEVICE: webgpu
         run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-render
@@ -140,6 +142,7 @@ jobs:
             test/render/golden-images/**/*-fail.png
             test/render/golden-images/**/*-diff.png
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 7
 
   test-coverage:
