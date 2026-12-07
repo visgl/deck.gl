@@ -239,7 +239,7 @@ const projects = [
           typecheck: {
             enabled: true,
             include: ['test/modules/react/fiber/**/*.test-d.{ts,tsx}'],
-            tsconfig: './test/modules/react/fiber/tsconfig.json'
+            tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },
           sequence: {groupOrder: 1}
         }

@@ -112,7 +112,9 @@ Receives the loaded tile payload as `props.data` and the shared tile header as `
 
 ### Tile options
 
-Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tileSize`, `maxZoom`, `minZoom`, `maxCacheSize`, `maxCacheByteSize`, `zRange`, `maxRequests`, `debounceTime`, `zoomOffset`, `visibleMinZoom`, and `visibleMaxZoom`.
+Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tileSize`, `maxZoom`, `minZoom`, `maxCacheSize`, `maxCacheByteSize`, `lodStrategy`, `zRange`, `maxRequests`, `debounceTime`, `zoomOffset`, `visibleMinZoom`, and `visibleMaxZoom`.
+
+The experimental `_maxNewTilesPerFrame` prop works as in [`TileLayer`](../geo-layers/tile-layer.md#_maxnewtilesperframe). Tiles visible in any of the layer's views are always created right away.
 
 `refinementStrategy` supports `'best-available'`, `'no-overlap'`, `'never'`, and custom callbacks. Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
 
@@ -149,7 +151,7 @@ Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `s
 ### Native tile matrix grids
 
 Use `createTileMatrixDeckAdapter` from `@deck.gl/geo-layers` with complete
-loaders.gl TileMatrix geometry. Pass the resulting adapter as `tilesetAdapter`
+loaders.gl TileMatrix geometry. Pass the resulting adapter as `adapter`
 on a layer with a URL template or a `TileSource`. For an external `Tileset2D`,
 install the adapter when constructing the tileset.
 
@@ -165,7 +167,7 @@ const adapter = createTileMatrixDeckAdapter(grid, {
 
 const layer = new Tile2DLayer({
   data: 'https://tiles.example/{tileMatrix}/{y}/{x}.png',
-  tilesetAdapter: adapter,
+  adapter,
   renderSubLayers
 });
 ```
@@ -176,7 +178,13 @@ rendered content in the corresponding layer coordinate system. The adapter
 selects tiles and preserves source coverage, native matrix identifiers and
 bounds. It does not reproject raster or vector content. Use `tileMatrix` for the
 service's level identifier and `index.z` for deck.gl's coarse-to-fine rank.
-URL templates accept `{tileMatrix}` alongside the usual coordinate tokens.
+Keep the adapter instance stable across renders (for example, with React's `useMemo`). Replacing the adapter replaces the layer-owned tileset.
+
+The native selector chooses the coarsest matrix whose resolution on both axes meets the target units per pixel. This can select a finer level than XYZ zoom rounding. `minZoom` and `maxZoom` refer to coarse-to-fine matrix ranks. Without an explicit extent, a view below the minimum rank requests no tiles. The loaders.gl WMTS and OGC API Tiles sources expose matrix geometry through `tileGrid`. When integrating a different source, map its zoom limits to native ranks before passing them to the layer.
+
+Use `{y}` for the native row. `{-y}` assumes an XYZ pyramid and is rejected for native matrices. The `{tileMatrix}` token encodes the matrix ID as a URL component, including colons and slashes. Use a custom `getTileData` when a static tile archive requires a different URL convention.
+
+A view frame describes one ordered native extent. Selection across a wrapped antimeridian and full polar or globe coverage require a frame conversion that handles those regions. Automatic wrapped selection is currently unsupported. For a geospatial view, supply `toLngLat` to prioritize requests by their projected outlines. Picking keeps visible native tiles eligible for the GPU picking pass.
 
 Sublayer renderers receive `sourceBounds`, the resolved extent in the tileset's
 traversal coordinates. Use it to clip edge raster tiles to the advertised coverage,

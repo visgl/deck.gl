@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {Matrix4} from '@math.gl/core/matrix';
-import type {Bounds, TileBoundingBox, TileIndex, TileMatrixMetadata, ZRange} from './types';
+import type {Bounds, TileBoundingBox, TileIndex, ZRange} from './types';
 
 /** Traversal inputs required by a {@link Tileset2DAdapter}. */
 export type Tileset2DTraversalContext<ViewStateT> = {
@@ -55,7 +55,12 @@ export type Tileset2DAdapter<ViewStateT> = {
   getTileMetadata?: (
     context: Tileset2DTileContext<ViewStateT>,
     index: TileIndex
-  ) => TileMatrixMetadata;
+  ) => Record<string, unknown>;
+  /** Approximate longitude/latitude ring used to prioritize requests in geographic views. */
+  getTileOutline?: (
+    context: Tileset2DTileContext<ViewStateT>,
+    index: TileIndex
+  ) => number[][] | null;
   /** Returns tile indices that should be selected for one traversal context. */
   getTileIndices: (context: Tileset2DTraversalContext<ViewStateT>) => TileIndex[];
   /** Returns the structured bounding box for one tile index. */

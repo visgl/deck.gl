@@ -15,11 +15,18 @@ import {Matrix4, equals, NumericArray} from '@math.gl/core/matrix';
 
 import {Tile2DHeader} from './tile-2d-header';
 
-import {getTileIndices, tileToBoundingBox, getCullBounds, transformBox} from './utils';
+import {
+  getTileIndices,
+  tileToBoundingBox,
+  getCullBounds,
+  transformBox,
+  unwrapTileOutline
+} from './utils';
 import {Bounds, TileBoundingBox, TileIndex, ZRange} from './types';
 import {TileLoadProps} from './types';
 import {memoize} from './memoize';
 import {refineTileStates} from './refinement';
+import {getCoverageFloors, getCoverageTileIndices} from './coverage';
 
 /*
    show cached parent tile if children are loading
@@ -56,9 +63,13 @@ export type RefinementStrategy =
   | 'best-available'
   | RefinementStrategyFunction;
 
+/** Whether lower resolution ancestors of selected tiles are prefetched as coverage. */
+export type LODStrategy = 'none' | 'coverage';
+
 const DEFAULT_CACHE_SCALE = 5;
 const SELECTED_TILE_PRIORITY = 0;
 const VISIBLE_TILE_PRIORITY = 1e8;
+const PREFETCH_TILE_PRIORITY = 2e8;
 const MAX_TILE_DISTANCE_PRIORITY = VISIBLE_TILE_PRIORITY - SELECTED_TILE_PRIORITY - 1;
 
 /** Loading, traversal, and cache options shared by the default view and registered consumers. */
@@ -84,6 +95,8 @@ export type Tileset2DProps<DataT = any, ViewStateT = Viewport> = {
   maxCacheByteSize?: number | null;
   /** How the tile layer refines the visibility of tiles. @default 'best-available' */
   refinementStrategy?: RefinementStrategy;
+  /** Whether ancestors of selected tiles are prefetched as coverage. @default 'none' */
+  lodStrategy?: LODStrategy;
   /** Range of minimum and maximum heights in the tile. */
   zRange?: ZRange | null;
   /** The maximum number of concurrent getTileData calls. @default 6 */
@@ -118,6 +131,7 @@ export const DEFAULT_TILESET2D_PROPS: Omit<
   maxCacheSize: null,
   maxCacheByteSize: null,
   refinementStrategy: 'best-available',
+  lodStrategy: 'none',
   zRange: null,
   maxRequests: 6,
   debounceTime: 0,
@@ -152,6 +166,8 @@ type ConsumerState<DataT = any> = {
   selectedTiles: Set<Tile2DHeader<DataT>>;
   /** Tiles currently marked render-visible for this consumer. */
   visibleTiles: Set<Tile2DHeader<DataT>>;
+  /** Coverage ancestors prefetched for this consumer, by request rank. */
+  prefetchTiles: Map<Tile2DHeader<DataT>, number>;
 };
 /** Tile-content cache with a compatibility default view and independent registered consumers. */
 export class Tileset2D<DataT = any, ViewStateT = Viewport> {
@@ -206,6 +222,8 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   private _zRange: ZRange | null;
   /** Tiles selected by the compatibility default consumer, or null before its first update. */
   private _selectedTiles: Tile2DHeader[] | null;
+  /** Coverage ancestors prefetched for the default consumer, by request rank. */
+  private _prefetchTiles = new Map<Tile2DHeader, number>();
   /** Default-consumer visibility revision returned by update. */
   private _frameNumber: number;
   /** Model transform used by the default consumer. */
@@ -362,6 +380,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     this._cache.clear();
     this._tiles = [];
     this._selectedTiles = null;
+    this._prefetchTiles.clear();
     this._consumers.clear();
     this._cacheByteSize = 0;
     this._updateStats();
@@ -440,6 +459,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
         modelMatrixInverse: this._modelMatrixInverse
       });
       this._selectedTiles = tileIndices.map(index => this._getTile(index, true));
+      this._prefetchTiles = this.getPrefetchTiles(viewport, this._selectedTiles);
 
       if (this._dirty) {
         // Some new tiles are added
@@ -448,6 +468,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       // Check for needed reloads explicitly even if the view/matrix has not changed.
     } else if (this.needsReload) {
       this._selectedTiles = this._selectedTiles!.map(tile => this._getTile(tile.index, true));
+      this._prefetchTiles = this.getPrefetchTiles(viewport, this._selectedTiles);
     }
 
     // Update tile states
@@ -488,6 +509,8 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     }
 
     if (cullRect && this._viewport) {
+      if (this._viewport.isGeospatial && tile.tileMatrix !== undefined && !('west' in tile.bbox))
+        return true;
       const boundsArr = this._getCullBounds({
         viewport: this._viewport,
         z: this._zRange,
@@ -603,10 +626,13 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const viewport = this._tileViewport || this._viewport!;
     const context = {viewState: viewport as ViewStateT, tileSize};
     return {
-      ...this.opts.adapter?.getTileMetadata?.(context, index),
       bbox: this.opts.adapter
         ? this.opts.adapter.getTileBoundingBox(context, index)
-        : tileToBoundingBox(viewport, index.x, index.y, index.z, tileSize)
+        : tileToBoundingBox(viewport, index.x, index.y, index.z, tileSize),
+      ...this.opts.adapter?.getTileMetadata?.(context, index),
+      ...(this.opts.adapter?.getTileOutline && {
+        outline: this.opts.adapter.getTileOutline(context, index)
+      })
     };
   }
 
@@ -616,6 +642,29 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const y = Math.floor(index.y / 2);
     const z = index.z - 1;
     return {x, y, z};
+  }
+
+  /** Creates the coverage ancestors of a view's selected tiles; empty unless `lodStrategy` is 'coverage'. */
+  getPrefetchTiles(
+    viewport: Viewport,
+    selectedTiles: Tile2DHeader<DataT>[]
+  ): Map<Tile2DHeader<DataT>, number> {
+    const prefetchTiles = new Map<Tile2DHeader<DataT>, number>();
+    if (this.opts.lodStrategy === 'coverage') {
+      const indices = getCoverageTileIndices(
+        selectedTiles.map(tile => tile.index),
+        getCoverageFloors(viewport, this._minZoom),
+        {
+          getTileId: index => this.getTileId(index),
+          getTileZoom: index => this.getTileZoom(index),
+          getParentIndex: index => this._getParentIndex(index)
+        }
+      );
+      for (const {index, rank} of indices.values()) {
+        prefetchTiles.set(this._getTile(index, true), rank);
+      }
+    }
+    return prefetchTiles;
   }
 
   // Returns true if any tile's visibility changed
@@ -641,7 +690,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     // Strategy-specific state logic
     const tiles = Array.from(this._cache.values());
     if (typeof refinementStrategy === 'function') refinementStrategy(tiles);
-    else refineTileStates(tiles, refinementStrategy, tile => tile);
+    else refineTileStates(tiles, refinementStrategy, tile => tile, this.opts.lodStrategy);
 
     i = 0;
     // Check if any visibility has changed
@@ -659,19 +708,25 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Memoized conversion of screen culling rectangles to world bounds. */
   private _getCullBounds = memoize(getCullBounds);
 
-  /** Prioritizes requested tiles while retaining the default-view center-distance ordering. */
-  private _getRequestPriority(tile: Tile2DHeader): number {
+  /**
+   * Request priority of a tile across views: lower values load first, and negative values mark
+   * tiles that no view needs.
+   * @experimental
+   */
+  _getRequestPriority(tile: Tile2DHeader): number {
     if (this._consumers.size) {
       let visible = tile.isVisible;
       if (tile.isSelected) return 0;
+      let prefetchRank = this._prefetchTiles.get(tile) ?? Infinity;
       for (const consumer of this._consumers.values()) {
         if (consumer.selectedTiles.has(tile)) return 0;
         visible ||= consumer.visibleTiles.has(tile);
+        prefetchRank = Math.min(prefetchRank, consumer.prefetchTiles.get(tile) ?? Infinity);
       }
-      return visible ? VISIBLE_TILE_PRIORITY : -1;
+      return visible ? VISIBLE_TILE_PRIORITY : this._getPrefetchPriority(tile, prefetchRank);
     }
     if (!tile.isSelected && !tile.isVisible) {
-      return -1;
+      return this._getPrefetchPriority(tile, this._prefetchTiles.get(tile) ?? Infinity);
     }
 
     // RequestScheduler loads lower priority values first.
@@ -682,6 +737,14 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return VISIBLE_TILE_PRIORITY + distance;
   }
 
+  /** Requests coverage after selected and visible tiles, finer ancestors first. */
+  private _getPrefetchPriority(tile: Tile2DHeader, rank: number): number {
+    // An evicted tile is no longer coverage, so its queued request is dropped
+    return rank < Infinity && this._cache.get(tile.id) === tile
+      ? PREFETCH_TILE_PRIORITY + rank
+      : -1;
+  }
+
   /** Computes distance from the viewport center to the projected tile footprint. */
   private _getTileDistancePriority(tile: Tile2DHeader): number {
     const {width, height} = this._viewport || {};
@@ -690,9 +753,27 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     }
 
     try {
-      const points = this._getTileScreenCorners(tile.bbox);
+      const outline = this._viewport.isGeospatial && unwrapTileOutline(tile.outline);
       const center: [number, number] = [width / 2, height / 2];
-      if (points.length === 4) {
+      let points: [number, number][];
+      if (outline) {
+        const [centerLongitude] = this._viewport.unproject(center);
+        const {coordinates, bounds} = outline;
+        const outlineLongitude = (bounds.west + bounds.east) / 2;
+        const offset = Number.isFinite(centerLongitude)
+          ? 360 * Math.round((centerLongitude - outlineLongitude) / 360)
+          : 0;
+        points = this._projectTileCoordinates(
+          offset
+            ? coordinates.map(([longitude, latitude]) => [longitude + offset, latitude])
+            : coordinates
+        );
+      } else {
+        if (this._viewport.isGeospatial && tile.tileMatrix !== undefined && !('west' in tile.bbox))
+          return MAX_TILE_DISTANCE_PRIORITY;
+        points = this._getTileScreenCorners(tile.bbox);
+      }
+      if (points.length >= (outline ? 3 : 4)) {
         if (this._isPointInPolygon(center, points)) {
           return 0;
         }
@@ -728,6 +809,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
             [bbox.left, bbox.bottom]
           ];
 
+    return this._projectTileCoordinates(coordinates);
+  }
+
+  /** Projects tile coordinates into the default view and keeps finite screen positions. */
+  private _projectTileCoordinates(coordinates: number[][]): [number, number][] {
     return coordinates
       .map(coordinate => this._viewport!.project(coordinate))
       .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)) as [number, number][];
@@ -774,13 +860,14 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const {maxRequests = 0} = this.opts;
     const selectedTiles = this._getSelectedTilesUnion();
     const visibleTiles = this._getVisibleTilesUnion();
+    const prefetchTiles = this._getPrefetchTilesUnion();
     const abortCandidates: Tile2DHeader<DataT>[] = [];
     let ongoingRequestCount = 0;
 
     for (const tile of this._cache.values()) {
       if (tile.isLoading) {
         ongoingRequestCount++;
-        if (!selectedTiles.has(tile) && !visibleTiles.has(tile)) {
+        if (!selectedTiles.has(tile) && !visibleTiles.has(tile) && !prefetchTiles.has(tile)) {
           abortCandidates.push(tile);
         }
       }
@@ -833,12 +920,16 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const overflown = this._cache.size > maxCacheSize || this._cacheByteSize > maxCacheByteSize;
 
     if (overflown) {
-      for (const [id, tile] of this._cache) {
-        if (!visibleTiles.has(tile) && !selectedTiles.has(tile)) {
-          this._removeCachedTile(id, tile);
-          tile.abort();
-          this._handleTileUnload(tile);
-        }
+      const prefetchTiles = this._getPrefetchTilesUnion();
+      const candidates = Array.from(this._cache.values()).filter(
+        tile => !visibleTiles.has(tile) && !selectedTiles.has(tile)
+      );
+      // Evict stale tiles before coverage prefetched for the current views, each in LRU order
+      candidates.sort((a, b) => Number(prefetchTiles.has(a)) - Number(prefetchTiles.has(b)));
+      for (const tile of candidates) {
+        this._removeCachedTile(tile.id, tile);
+        tile.abort();
+        this._handleTileUnload(tile);
         if (this._cache.size <= maxCacheSize && this._cacheByteSize <= maxCacheByteSize) {
           break;
         }
@@ -890,15 +981,20 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return tile;
   }
 
+  /** Resolves a native parent when the adapter owns the tile hierarchy. */
+  private _getParentIndex(index: TileIndex): TileIndex | null {
+    return this.opts.adapter?.getParentIndex
+      ? this.opts.adapter.getParentIndex(index)
+      : this.getParentIndex(index);
+  }
+
   /** Finds the closest retained ancestor of a tile. */
   _getNearestAncestor(tile: Tile2DHeader): Tile2DHeader | null {
     const {_minZoom = 0} = this;
 
     let index = tile.index;
     while (this.getTileZoom(index) > _minZoom) {
-      const parentIndex = this.opts.adapter?.getParentIndex
-        ? this.opts.adapter.getParentIndex(index)
-        : this.getParentIndex(index);
+      const parentIndex = this._getParentIndex(index);
       if (!parentIndex) return null;
       index = parentIndex;
       const parent = this._getTile(index);
@@ -948,12 +1044,17 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return this.opts.refinementStrategy || STRATEGY_DEFAULT;
   }
 
-  /** Adapter currently used for traversal and tile metadata. */
+  /** Whether ancestors of selected tiles are prefetched as coverage. */
+  get lodStrategy(): LODStrategy {
+    return this.opts.lodStrategy || 'none';
+  }
+
   /** Effective source bounds in the coordinates used for traversal. */
   get extent(): Bounds | null {
     return (this.opts.extent as Bounds | null) ?? null;
   }
 
+  /** Adapter currently used for traversal and tile metadata. */
   get adapter(): Tileset2DAdapter<ViewStateT> | null {
     return this.opts.adapter;
   }
@@ -966,7 +1067,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
   /** Registers a consumer so cache pruning can account for its selected tiles. */
   attachConsumer(id: symbol): void {
-    this._consumers.set(id, {selectedTiles: new Set(), visibleTiles: new Set()});
+    this._consumers.set(id, {
+      selectedTiles: new Set(),
+      visibleTiles: new Set(),
+      prefetchTiles: new Map()
+    });
     this._updateStats();
   }
 
@@ -978,15 +1083,17 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     this._updateStats();
   }
 
-  /** Updates the selected and visible tile sets for one consumer. */
+  /** Updates the selected, visible and prefetched tiles for one consumer. */
   updateConsumer(
     id: symbol,
     selectedTiles: Tile2DHeader<DataT>[],
-    visibleTiles: Tile2DHeader<DataT>[]
+    visibleTiles: Tile2DHeader<DataT>[],
+    prefetchTiles: Map<Tile2DHeader<DataT>, number> = new Map()
   ): void {
     this._consumers.set(id, {
       selectedTiles: new Set(selectedTiles),
-      visibleTiles: new Set(visibleTiles)
+      visibleTiles: new Set(visibleTiles),
+      prefetchTiles
     });
     this._pruneRequests();
     this._resizeCache();
@@ -1180,6 +1287,17 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const union = new Set<Tile2DHeader<DataT>>(this._tiles.filter(tile => tile.isVisible));
     for (const consumer of this._consumers.values()) {
       for (const tile of consumer.visibleTiles) {
+        union.add(tile);
+      }
+    }
+    return union;
+  }
+
+  /** Returns the union of prefetched coverage tiles across all consumers. */
+  private _getPrefetchTilesUnion(): Set<Tile2DHeader<DataT>> {
+    const union = new Set<Tile2DHeader<DataT>>(this._prefetchTiles.keys());
+    for (const consumer of this._consumers.values()) {
+      for (const tile of consumer.prefetchTiles.keys()) {
         union.add(tile);
       }
     }

@@ -48,6 +48,8 @@ export class Tile2DHeader<DataT = any> {
   userData?: Record<string, any>; // _may be_ assigned with result of `getTileMetadata`
   /** Native matrix identifier when using a TileMatrix adapter. */
   tileMatrix?: string;
+  /** Approximate longitude/latitude ring for request priority. */
+  outline?: number[][] | null;
   /** Native coordinate reference system of the tile bounds. */
   crs?: string;
   /** Logical width and height of a native tile in pixels. */

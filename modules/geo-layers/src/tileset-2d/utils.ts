@@ -94,6 +94,8 @@ export function getURLFromTemplate(
   }
 
   if (matrix !== undefined) {
+    if (url.includes('{-y}'))
+      throw new Error('Native tile matrix URL templates require {y}, not {-y}.');
     url = url.replaceAll('{tileMatrix}', () => encodeURIComponent(matrix));
   }
 
@@ -345,4 +347,51 @@ export function isGeoBoundingBox(v: any): v is GeoBoundingBox {
     Number.isFinite(v.east) &&
     Number.isFinite(v.south)
   );
+}
+
+/** Shifts a longitude to the world copy within 180 degrees of the reference. */
+function unwrapLongitude(longitude: number, reference: number): number {
+  const delta = longitude - reference;
+  if (Math.abs(delta) <= 180) {
+    return longitude;
+  }
+  const wrappedDelta = delta % 360;
+  return Math.abs(wrappedDelta) > 180
+    ? reference + wrappedDelta - 360 * Math.sign(wrappedDelta)
+    : reference + wrappedDelta;
+}
+
+/** Unwraps a geographic ring and returns its bounds if it fits within one world. */
+export function unwrapTileOutline(
+  outline?: number[][] | null
+): {coordinates: number[][]; bounds: GeoBoundingBox} | null {
+  if (!outline || outline.length < 3) {
+    return null;
+  }
+  let west = Infinity;
+  let east = -Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  // Start in the base world so the bounds can be compared with adjacent copies.
+  let previousLongitude = 0;
+  const coordinates: number[][] = [];
+  for (const [longitude, latitude] of outline) {
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      return null;
+    }
+    const unwrappedLongitude = unwrapLongitude(longitude, previousLongitude);
+    coordinates.push([unwrappedLongitude, latitude]);
+    previousLongitude = unwrappedLongitude;
+    west = Math.min(west, unwrappedLongitude);
+    east = Math.max(east, unwrappedLongitude);
+    south = Math.min(south, latitude);
+    north = Math.max(north, latitude);
+  }
+  const firstLongitude = coordinates[0][0];
+  const closingLongitude = unwrapLongitude(firstLongitude, previousLongitude);
+  // A ring that winds around a pole closes in a different world copy.
+  if (Math.abs(closingLongitude - firstLongitude) > 180 || east - west >= 360) {
+    return null;
+  }
+  return {coordinates, bounds: {west, east, south, north}};
 }

@@ -3,8 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
-import {OrthographicViewport} from '@deck.gl/core';
-import {createTileMatrixDeckAdapter, Tileset2D, type TileLoadProps} from '@deck.gl/geo-layers';
+import {OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
+import {
+  createTileMatrixDeckAdapter,
+  Tileset2D,
+  _Tile2DView as Tile2DView,
+  _getURLFromTemplate as getURLFromTemplate,
+  type TileLoadProps
+} from '@deck.gl/geo-layers';
 import {Tile2DLayer} from '@deck.gl/proposals/layers';
 import type {TileMatrixSelectionGrid} from '@loaders.gl/tiles/tileset-2d';
 
@@ -43,7 +49,7 @@ test('TileMatrix headers, source requests, URL templates and refinement retain n
   const getTileData = vi.fn(async (_request: TileLoadProps) => []);
   const layer = new Tile2DLayer({
     data: '/{tileMatrix}/{y}/{x}',
-    tilesetAdapter: adapter,
+    adapter,
     getTileData
   });
   const tileset = new Tileset2D({
@@ -77,6 +83,75 @@ test('TileMatrix headers, source requests, URL templates and refinement retain n
     tileset.prepareTiles();
     expect(tile.parent).toBe(parent);
   } finally {
+    tileset.finalize();
+  }
+});
+
+test('native minZoom skips a coarse unbounded view before enumerating finer tiles', () => {
+  const nativeGrid: TileMatrixSelectionGrid = {
+    tileMatrixSet: {
+      crs: 'EPSG:3857',
+      matrices: [64, 1].map((resolution, rank) => ({
+        id: String(rank),
+        resolution,
+        origin: [0, 32768],
+        cornerOfOrigin: 'topLeft',
+        tileSize: [256, 256],
+        matrixSize: rank ? [128, 128] : [2, 2]
+      }))
+    }
+  };
+  const frame = {crs: 'EPSG:3857', extent: [0, 0, 32768, 32768] as const, resolution: 64};
+  const native = createTileMatrixDeckAdapter(nativeGrid, {
+    cacheNamespace: 'ranks',
+    getViewFrame: () => frame
+  });
+  const context = {
+    viewState: new OrthographicViewport({width: 800, height: 800, zoom: -6}),
+    tileSize: 256
+  };
+  expect(native.getTileIndices(context)).toHaveLength(4);
+  expect(native.getTileIndices({...context, minZoom: 1})).toEqual([]);
+  expect(native.getTileIndices({...context, minZoom: 1, extent: [0, 0, 256, 256]})).toHaveLength(1);
+});
+
+test('native bounds keep visible tiles pickable and use geographic outlines for request priority', () => {
+  const viewState = new WebMercatorViewport({
+    width: 800,
+    height: 600,
+    longitude: 2,
+    latitude: 48,
+    zoom: 10
+  });
+  const getViewFrame = vi.fn(() => ({
+    crs: 'EPSG:32631',
+    extent: [100, 198, 108, 200] as const,
+    resolution: 2
+  }));
+  const native = createTileMatrixDeckAdapter(grid, {
+    cacheNamespace: 'projected',
+    getViewFrame,
+    toLngLat: ([x, y]) => [2 + (x - 104) / 100, 48 + (y - 199) / 100]
+  });
+  const tileset = new Tileset2D({
+    adapter: native,
+    refinementStrategy: 'never',
+    getTileData: () => null
+  });
+  const view = new Tile2DView(tileset);
+  try {
+    tileset.update(viewState);
+    const [tile] = tileset.selectedTiles!;
+    const pick = {x: 0, y: 0, width: 800, height: 600};
+    expect(tileset.isTileVisible(tile, pick)).toBe(true);
+    expect(tileset._getRequestPriority(tile)).toBe(0);
+    expect(getViewFrame).toHaveBeenCalledTimes(1);
+    view.update(viewState);
+    expect(view.isTileVisible(tile, pick)).toBe(true);
+    expect(getViewFrame).toHaveBeenCalledTimes(2);
+    expect(() => getURLFromTemplate('/{tileMatrix}/{-y}/{x}', tile)).toThrow('require {y}');
+  } finally {
+    view.finalize();
     tileset.finalize();
   }
 });
