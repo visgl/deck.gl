@@ -18,6 +18,7 @@ import {pbrMaterial} from '@luma.gl/shaders';
 import {ScenegraphNode, GroupNode, ModelNode, Model} from '@luma.gl/engine';
 import {
   GLTFAnimator,
+  type GLTFScenegraphs,
   PBREnvironment,
   createScenegraphsFromGLTF,
   postProcessGLTF
@@ -30,7 +31,7 @@ import {
   prepareMeshColumnTransforms,
   TRANSFORM_ACCESSORS
 } from '../utils/mesh-columns';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
 import {scenegraphUniforms, ScenegraphProps} from './scenegraph-layer-uniforms';
@@ -217,7 +218,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     columns?: LayerColumns;
     scenegraph: GroupNode | null;
     animator: GLTFAnimator | null;
-    materials?: {destroy(): void}[] | null;
+    /** Owns resources shared by the scenes loaded from glTF. */
+    gltfAsset?: GLTFScenegraphs | null;
     models: Model[];
     firstDrawSignaled: boolean;
   } & Layer['state'];
@@ -370,7 +372,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   private _updateScenegraph(): void {
     const props = this.props;
     const {device} = this.context;
-    let scenegraphData: any = null;
+    let gltfAsset: GLTFScenegraphs | null = null;
+    let scenegraphData: GLTFScenegraphs | {scenes: ScenegraphNode[]} | null = null;
     if (props.scenegraph instanceof ScenegraphNode) {
       // Signature 1: props.scenegraph is a proper luma.gl Scenegraph
       scenegraphData = {scenes: [props.scenegraph]};
@@ -381,52 +384,64 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       // Tiles3DLoader already processes GLTF
       const processedGLTF = gltf.json ? postProcessGLTF(gltf) : gltf;
 
-      const gltfObjects = createScenegraphsFromGLTF(device, processedGLTF, this._getModelOptions());
-      scenegraphData = gltfObjects;
+      gltfAsset = createScenegraphsFromGLTF(device, processedGLTF, this._getModelOptions());
+      scenegraphData = gltfAsset;
 
-      waitForGLTFAssets(gltfObjects)
+      waitForGLTFAssets(gltfAsset)
         .then(() => this.setNeedsRedraw())
         .catch(ex => {
           this.raiseError(ex, 'loading glTF');
         });
     }
 
-    const options = {layer: this, device: this.context.device};
-    const scenegraph = props.getScene(scenegraphData, options);
-    const animator = props.getAnimator(scenegraphData, options);
+    try {
+      const options = {layer: this, device: this.context.device};
+      const scenegraph = props.getScene(scenegraphData, options);
+      const animator = props.getAnimator(scenegraphData, options);
 
-    if (scenegraph instanceof GroupNode) {
-      this._destroyScenegraphAssets();
+      if (scenegraph instanceof GroupNode) {
+        this._destroyScenegraphAssets(scenegraph);
 
-      this._applyAnimationsProp(animator, props._animations);
+        this._applyAnimationsProp(animator, props._animations);
 
-      const models: Model[] = [];
-      scenegraph.traverse(node => {
-        if (node instanceof ModelNode) {
-          models.push(node.model);
-        }
-      });
+        const models: Model[] = [];
+        scenegraph.traverse(node => {
+          if (node instanceof ModelNode) {
+            models.push(node.model);
+          }
+        });
 
-      this.setState({
-        scenegraph,
-        animator,
-        materials: scenegraphData?.materials || null,
-        models,
-        firstDrawSignaled: false
-      });
-      this.getAttributeManager()?.invalidateAll();
-    } else if (scenegraph !== null) {
-      log.warn('invalid scenegraph:', scenegraph)();
+        this.setState({
+          scenegraph,
+          animator,
+          gltfAsset,
+          models,
+          firstDrawSignaled: false
+        });
+        gltfAsset = null;
+        this.getAttributeManager()?.invalidateAll();
+      } else if (scenegraph !== null) {
+        log.warn('invalid scenegraph:', scenegraph)();
+      }
+    } finally {
+      gltfAsset?.destroy();
     }
   }
 
-  private _destroyScenegraphAssets(): void {
-    this.state.scenegraph?.destroy();
-    this.state.materials?.forEach(material => material.destroy());
+  /** Releases the previous glTF asset and any custom root that the next update does not reuse. */
+  private _destroyScenegraphAssets(nextScenegraph?: GroupNode): void {
+    const {scenegraph, gltfAsset} = this.state;
     this.state.scenegraph = null;
     this.state.animator = null;
-    this.state.materials = null;
+    this.state.gltfAsset = null;
     this.state.models = [];
+    try {
+      if (scenegraph && scenegraph !== nextScenegraph && !gltfAsset?.scenes.includes(scenegraph)) {
+        scenegraph.destroy();
+      }
+    } finally {
+      gltfAsset?.destroy();
+    }
   }
 
   private _applyAnimationsProp(animator: GLTFAnimator | null, animationsProp: any): void {

@@ -57,9 +57,9 @@
     "@deck.gl/mesh-layers": "10.0.0-alpha.3",
     "@deck.gl/react": "10.0.0-alpha.3",
     "@deck.gl/widgets": "10.0.0-alpha.3",
-    "@loaders.gl/core": "^5.0.3",
-    "@luma.gl/core": "^10.0.0",
-    "@luma.gl/engine": "^10.0.0"
+    "@loaders.gl/core": "^5.0.5",
+    "@luma.gl/core": "^10.0.1",
+    "@luma.gl/engine": "^10.0.1"
   },
   "peerDependencies": {
     "@arcgis/core": "^4.0.0",

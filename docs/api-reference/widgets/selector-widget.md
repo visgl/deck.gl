@@ -158,6 +158,12 @@ Initial selected value. If it does not match any option, the first option is dis
 
 Callback invoked when a new option is selected.
 
+#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
+
+* Default: the selected option's `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
+
 ### `SelectorWidgetOption` {#selectorwidgetoption}
 
 #### `value` (any, required) {#value}
@@ -171,12 +177,6 @@ Data URL used as the option icon mask.
 #### `label` (string, optional) {#label}
 
 Text shown in the menu and used as the button's `aria-label` and styled [tooltip](./tooltips.md) when selected.
-
-#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
-
-* Default: value of `label`
-
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
 
 ## Styles
 

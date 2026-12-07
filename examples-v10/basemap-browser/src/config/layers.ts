@@ -192,6 +192,7 @@ export function buildLayers(options: LayerBuildOptions): Layer[] {
     // OSM tile layer for minimap
     new Tile2DLayer({
       id: 'osm-tiles',
+      viewIds: ['minimap'],
       data: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       minZoom: 0,
       maxZoom: 19,

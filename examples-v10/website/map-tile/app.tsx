@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState, useCallback} from 'react';
+import React, {useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react/legacy';
-import {MapView} from '@deck.gl/core';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {createLayerComponent, DeckGL, Html, useViewState} from '@deck.gl/react';
+import {MapView} from '@deck.gl/react/core';
+import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
 import {BitmapLayer, PathLayer} from '@deck.gl/layers';
-import ZoomRangeWidget from './zoom-range-widget';
+import {ZoomRange} from './zoom-range';
 
 import type {Position, MapViewState} from '@deck.gl/core';
 import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {Device} from '@luma.gl/core';
+
+const Tile2DLayer = createLayerComponent(DeckTile2DLayer);
 
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 47.65,
@@ -33,7 +35,9 @@ const COPYRIGHT_LICENSE_STYLE: React.CSSProperties = {
   bottom: 0,
   backgroundColor: 'hsla(0,0%,100%,.5)',
   padding: '0 5px',
-  font: '12px/20px Helvetica Neue,Arial,Helvetica,sans-serif'
+  font: '12px/20px Helvetica Neue,Arial,Helvetica,sans-serif',
+  // <Html> lets input through to the canvas; the link takes clicks
+  pointerEvents: 'auto'
 };
 
 const LINK_STYLE: React.CSSProperties = {
@@ -41,6 +45,17 @@ const LINK_STYLE: React.CSSProperties = {
   color: 'rgba(0,0,0,.75)',
   cursor: 'grab'
 };
+
+/** Reports the camera's zoom to the website's controls when it changes. */
+function ZoomReporter({onZoomChange}: {onZoomChange?: (zoom: number) => void}) {
+  const zoom = useViewState()?.zoom;
+  useEffect(() => {
+    if (zoom !== undefined) {
+      onZoomChange?.(zoom);
+    }
+  }, [zoom, onZoomChange]);
+  return null;
+}
 
 function getTooltip({tile}: Tile2DLayerPickingInfo) {
   if (tile) {
@@ -73,87 +88,78 @@ export default function App({
   useExtent?: boolean;
   device?: Device;
 }) {
-  const [zoom, setZoom] = useState(INITIAL_VIEW_STATE.zoom);
-  const onViewStateChange = useCallback(
-    ({viewState}) => {
-      setZoom(viewState.zoom);
-      onZoomChange?.(viewState.zoom);
-    },
-    [onZoomChange]
-  );
-
-  const tileLayer = new Tile2DLayer<ImageBitmap>({
-    // https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames#Tile_servers
-    data: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-
-    // Since these OSM tiles support HTTP/2, we can make many concurrent requests
-    // and we aren't limited by the browser to a certain number per domain.
-    maxRequests: 20,
-
-    pickable: true,
-    onViewportLoad: onTilesLoad,
-    autoHighlight: showBorder,
-    highlightColor: [60, 60, 60, 40],
-    // https://wiki.openstreetmap.org/wiki/Zoom_levels
-    minZoom,
-    maxZoom,
-    tileSize: 512,
-    visibleMinZoom,
-    visibleMaxZoom,
-    zoomOffset,
-    extent: useExtent ? FRANCE_EXTENT : undefined,
-    renderSubLayers: props => {
-      const [[west, south], [east, north]] = props.tile.boundingBox;
-      const {data, ...otherProps} = props;
-
-      return [
-        new BitmapLayer(otherProps, {
-          image: data,
-          bounds: [west, south, east, north]
-        }),
-        showBorder &&
-          new PathLayer<Position[]>({
-            id: `${props.id}-border`,
-            data: [
-              [
-                [west, north],
-                [west, south],
-                [east, south],
-                [east, north],
-                [west, north]
-              ]
-            ],
-            getPath: d => d,
-            getColor: [255, 0, 0],
-            widthMinPixels: 4
-          })
-      ];
-    }
-  });
-
   return (
     <DeckGL
       device={device}
-      layers={[tileLayer]}
-      views={new MapView({repeat: true})}
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       getTooltip={getTooltip}
-      onViewStateChange={onViewStateChange}
     >
-      <ZoomRangeWidget
-        zoom={zoom}
+      <MapView repeat />
+      <Tile2DLayer<ImageBitmap>
+        id="tiles"
+        // https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames#Tile_servers
+        data={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']}
+        // Since these OSM tiles support HTTP/2, we can make many concurrent requests
+        // and we aren't limited by the browser to a certain number per domain.
+        maxRequests={20}
+        pickable={true}
+        onViewportLoad={onTilesLoad}
+        autoHighlight={showBorder}
+        highlightColor={[60, 60, 60, 40]}
+        // https://wiki.openstreetmap.org/wiki/Zoom_levels
         minZoom={minZoom}
         maxZoom={maxZoom}
+        tileSize={512}
         visibleMinZoom={visibleMinZoom}
         visibleMaxZoom={visibleMaxZoom}
+        zoomOffset={zoomOffset}
+        extent={useExtent ? FRANCE_EXTENT : undefined}
+        renderSubLayers={props => {
+          const [[west, south], [east, north]] = props.tile.boundingBox;
+          const {data, ...otherProps} = props;
+
+          return [
+            new BitmapLayer(otherProps, {
+              image: data,
+              bounds: [west, south, east, north]
+            }),
+            showBorder &&
+              new PathLayer<Position[]>({
+                id: `${props.id}-border`,
+                data: [
+                  [
+                    [west, north],
+                    [west, south],
+                    [east, south],
+                    [east, north],
+                    [west, north]
+                  ]
+                ],
+                getPath: d => d,
+                getColor: [255, 0, 0],
+                widthMinPixels: 4
+              })
+          ];
+        }}
       />
-      <div style={COPYRIGHT_LICENSE_STYLE}>
-        {'© '}
-        <a style={LINK_STYLE} href="http://www.openstreetmap.org/copyright" target="blank">
-          OpenStreetMap contributors
-        </a>
-      </div>
+      <ZoomReporter onZoomChange={onZoomChange} />
+      <Html>
+        <ZoomRange
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          visibleMinZoom={visibleMinZoom}
+          visibleMaxZoom={visibleMaxZoom}
+        />
+      </Html>
+      <Html>
+        <div style={COPYRIGHT_LICENSE_STYLE}>
+          {'© '}
+          <a style={LINK_STYLE} href="http://www.openstreetmap.org/copyright" target="blank">
+            OpenStreetMap contributors
+          </a>
+        </div>
+      </Html>
     </DeckGL>
   );
 }
