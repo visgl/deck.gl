@@ -359,6 +359,8 @@
           "api-reference/react/deckgl",
           "api-reference/react/components",
           "api-reference/react/native-elements",
+          "api-reference/react/hooks",
+          "api-reference/react/html",
           {
             "type": "category",
             "label": "@deck.gl/react/legacy",

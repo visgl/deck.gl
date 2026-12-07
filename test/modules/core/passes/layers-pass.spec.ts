@@ -380,16 +380,17 @@ test('LayersPass#WebGL models keep their own parameters under Deck, view and lay
       depthBias: -8
     },
     shaderInputs: {setProps() {}},
-    setParameters(parameters) {
-      this.parameters = parameters;
+    draw(_pass, {pipelineParameters}) {
+      drawnParameters.push({...this.parameters, ...pipelineParameters});
+      return true;
     },
     destroy() {}
   };
   const layer = new TestLayer({id: 'model', pickable: true, parameters: {cullMode: 'none'}});
   vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
   const drawnParameters: Record<string, unknown>[] = [];
-  vi.spyOn(layer, 'draw').mockImplementation(() => {
-    drawnParameters.push(model.parameters);
+  vi.spyOn(layer, 'draw').mockImplementation(({renderPass}) => {
+    model.draw(renderPass, {});
   });
 
   const viewport = new MapView({id: 'A'}).makeViewport({

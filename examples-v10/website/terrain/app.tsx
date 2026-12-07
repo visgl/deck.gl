@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {DeckGL} from '@deck.gl/react/legacy';
+import {DeckGL, Html} from '@deck.gl/react';
 import type {Device} from '@luma.gl/core';
 import React, {useCallback, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 
 import type {MapViewState} from '@deck.gl/core';
-import {_GlobeView as GlobeView, MapView} from '@deck.gl/core';
-import {TerrainLayer, TerrainLayerProps} from '@deck.gl/geo-layers';
+import {GlobeView, MapView} from '@deck.gl/react/core';
+import {TerrainLayer} from '@deck.gl/react/geo-layers';
+import type {TerrainLayerProps} from '@deck.gl/geo-layers';
 
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 46.24,
@@ -65,33 +66,13 @@ export default function App({
     [onZoomChange]
   );
 
-  const layer = new TerrainLayer({
-    id: 'terrain',
-    minZoom,
-    // Use the global coverage level; higher-resolution coverage varies by region.
-    maxZoom: Math.min(maxZoom, 12),
-    visibleMinZoom,
-    visibleMaxZoom,
-    tileSize: 512,
-    refinementStrategy: 'best-available',
-    elevationDecoder: ELEVATION_DECODER,
-    elevationData: TERRAIN_IMAGE,
-    texture,
-    wireframe,
-    zoomOffset,
-    color: [255, 255, 255],
-    pickable: '3d'
-  });
-
   return (
     <DeckGL
       device={device}
-      views={globeView ? new GlobeView() : new MapView()}
       viewState={viewState}
       onViewStateChange={onViewStateChange}
       controller={true}
       parameters={{cullMode: 'back'}}
-      layers={[layer]}
       getTooltip={info => {
         if (info.picked && info.coordinate && info.coordinate.length === 3) {
           const elevation = info.coordinate[2];
@@ -100,17 +81,45 @@ export default function App({
         return null;
       }}
     >
-      <div
-        style={{position: 'absolute', bottom: 0, right: 0, background: 'white', padding: '2px 6px'}}
-      >
-        <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
-          © Mapterhorn
-        </a>
-        {' | '}
-        <a href="https://versatiles.org/sources/" target="_blank" rel="noreferrer">
-          VersaTiles sources
-        </a>
-      </div>
+      {globeView ? <GlobeView /> : <MapView />}
+      <TerrainLayer
+        id="terrain"
+        minZoom={minZoom}
+        // Use the global coverage level; higher-resolution coverage varies by region.
+        maxZoom={Math.min(maxZoom, 12)}
+        visibleMinZoom={visibleMinZoom}
+        visibleMaxZoom={visibleMaxZoom}
+        tileSize={512}
+        refinementStrategy="best-available"
+        elevationDecoder={ELEVATION_DECODER}
+        elevationData={TERRAIN_IMAGE}
+        texture={texture}
+        wireframe={wireframe}
+        zoomOffset={zoomOffset}
+        color={[255, 255, 255]}
+        pickable="3d"
+      />
+      <Html>
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            right: 0,
+            background: 'white',
+            padding: '2px 6px',
+            // <Html> lets input through to the canvas; the links take clicks
+            pointerEvents: 'auto'
+          }}
+        >
+          <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
+            © Mapterhorn
+          </a>
+          {' | '}
+          <a href="https://versatiles.org/sources/" target="_blank" rel="noreferrer">
+            VersaTiles sources
+          </a>
+        </div>
+      </Html>
     </DeckGL>
   );
 }
