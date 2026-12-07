@@ -6,6 +6,7 @@ import {test, expect} from 'vitest';
 import {Timeline} from '@luma.gl/engine';
 import TransitionManager, {TRANSITION_EVENTS} from '@deck.gl/core/controllers/transition-manager';
 import {MapState} from '@deck.gl/core/controllers/map-controller';
+import {GlobeInertiaInterpolator} from '@deck.gl/core/viewports/globe-util';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import {
   FlyToInterpolator,
@@ -62,6 +63,28 @@ test.each([
   timeline.setTime(timeline.getTime() + 600);
   manager.updateTransition();
   expect(manager.getTransitionTarget(), 'null after the end').toBe(null);
+});
+
+test('TransitionManager#getTransitionTarget includes zoom derived by globe inertia', () => {
+  const timeline = new Timeline();
+  const manager = makeTransitionManager(timeline);
+  const interpolator = new GlobeInertiaInterpolator({targetLongitude: 30});
+  const start = {...START, longitude: 0, latitude: 0};
+  manager.processViewStateChange(start);
+  manager.processViewStateChange({
+    ...start,
+    longitude: 30,
+    latitude: 60,
+    transitionDuration: 1000,
+    transitionInterpolator: interpolator
+  });
+  const destination = manager.getTransitionTarget()!.viewState;
+  const emitted: number[] = [];
+  manager.onViewStateChange = ({viewState}) => emitted.push(viewState.zoom);
+  timeline.setTime(timeline.getTime() + 1000);
+  manager.updateTransition();
+  expect(destination.zoom).not.toBeCloseTo(start.zoom);
+  expect(destination.zoom).toBeCloseTo(emitted[0]);
 });
 
 test('TransitionManager#getTransitionTarget on interruption', () => {
