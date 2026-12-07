@@ -599,6 +599,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Update CSS size of canvas
     this._setCanvasSize(this.props);
+    if (
+      this._canvasContext &&
+      this.props.gl &&
+      this.canvas &&
+      !this.canvas.isConnected &&
+      ('width' in props || 'height' in props)
+    ) {
+      this._updateCanvasSize();
+    }
 
     // We need to overwrite CSS style width and height with actual, numeric values
     const resolvedProps: Required<DeckProps> & {
@@ -1442,10 +1451,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
     if (this.props.gl && canvas && !canvas.isConnected) {
-      if (newWidth === 0 && typeof this.props.width === 'number') {
+      if (typeof this.props.width === 'number') {
         newWidth = this.props.width;
       }
-      if (newHeight === 0 && typeof this.props.height === 'number') {
+      if (typeof this.props.height === 'number') {
         newHeight = this.props.height;
       }
     }
