@@ -224,8 +224,10 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   private getPathProjectionScale(viewport: Viewport): PathProjectionScale {
     const coordinateSystem = this.props.coordinateSystem;
-    const hasDashMetrics = Boolean(this.getAttributeManager()?.getAttributes().instanceDashOffsets);
-    if (!hasDashMetrics) {
+    // Only rendered-length dash metrics (size 2) depend on the projection scale. Source-distance
+    // metrics (size 3) come from an accessor, so a pan or zoom must not recompute them.
+    const dashMetrics = this.getAttributeManager()?.getAttributes().instanceDashOffsets;
+    if (dashMetrics?.size !== 2) {
       return null;
     }
 
