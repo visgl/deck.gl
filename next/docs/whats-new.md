@@ -83,6 +83,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 * [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 
+* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
+
 ### Aggregation Layers[​](#aggregation-layers "Direct link to Aggregation Layers")
 
 * [GridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/grid-layer.md), [HexagonLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/hexagon-layer.md), [ScreenGridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/screen-grid-layer.md), and [ContourLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/contour-layer.md) now accept [custom aggregators](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md) with GPUVector results.
