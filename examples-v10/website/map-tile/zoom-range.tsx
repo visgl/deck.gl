@@ -3,22 +3,27 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
+import {useViewState} from '@deck.gl/react';
 
+/** The highest zoom the bar shows. */
 const RANGE_MAX = 20;
 
-export default function ZoomRangeWidget({
-  zoom,
+/**
+ * A bar with the tile layer's fetch and visible zoom ranges, and the current zoom, which it reads
+ * from the enclosing `DeckGL` with `useViewState`. Render it in `<Html>`.
+ */
+export function ZoomRange({
   minZoom,
   maxZoom,
   visibleMinZoom,
   visibleMaxZoom
 }: {
-  zoom: number;
   minZoom: number;
   maxZoom: number;
   visibleMinZoom?: number;
   visibleMaxZoom?: number;
 }) {
+  const zoom = useViewState()?.zoom ?? 0;
   const toPercent = (z: number) => (z / RANGE_MAX) * 100;
   const barHeight = 12;
 

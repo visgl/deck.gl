@@ -30,7 +30,7 @@ import {
   type TypedArray
 } from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
-import {GPUConstant, GPUVector, type GPUVectorFormat} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, type GPUVectorFormat} from '@luma.gl/graph/api';
 import {PathAttributeModel, PathStorageModel} from '@luma.gl/engine/models';
 import {
   DataType,

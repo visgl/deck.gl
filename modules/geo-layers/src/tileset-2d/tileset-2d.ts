@@ -247,8 +247,8 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
     this._requestScheduler = new RequestScheduler({
       throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
-      maxRequests: this.opts.maxRequests,
-      debounceTime: this.opts.debounceTime
+      maxConcurrency: this.opts.maxRequests,
+      debounceTimeMs: this.opts.debounceTime
     });
 
     // Maps tile id in string {z}-{x}-{y} to a Tile object
@@ -350,8 +350,8 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     ) {
       this._requestScheduler = new RequestScheduler({
         throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
-        maxRequests: this.opts.maxRequests,
-        debounceTime: this.opts.debounceTime
+        maxConcurrency: this.opts.maxRequests,
+        debounceTimeMs: this.opts.debounceTime
       });
     }
     if (nextSource && sourceChanged) {

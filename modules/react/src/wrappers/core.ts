@@ -79,18 +79,12 @@ export function LightingEffect(props: LightingEffectProps): ReactElement {
   return renderEffect(new DeckLightingEffect(props));
 }
 
-/** The shader pass a `PostProcessEffect` runs. */
-type ShaderPassModule = ConstructorParameters<typeof DeckPostProcessEffect>[0];
+/** A luma.gl effect definition and its per-frame inputs. */
+export type PostProcessEffectProps = {
+  definition: ConstructorParameters<typeof DeckPostProcessEffect>[0];
+} & NonNullable<ConstructorParameters<typeof DeckPostProcessEffect>[1]>;
 
-/** The shader pass, plus that pass's props: `<PostProcessEffect module={vignette} radius={0.5} />`. */
-export type PostProcessEffectProps<ModuleT extends ShaderPassModule> = {
-  module: ModuleT;
-} & NonNullable<ModuleT['props']>;
-
-/** `PostProcessEffect` takes its shader pass as a prop, next to that pass's props. */
-export function PostProcessEffect<ModuleT extends ShaderPassModule>({
-  module,
-  ...props
-}: PostProcessEffectProps<ModuleT>): ReactElement {
-  return renderEffect(new DeckPostProcessEffect(module, props as ModuleT['props']));
+/** Applies a luma.gl effect definition to Deck’s rendered layers. */
+export function PostProcessEffect({definition, ...props}: PostProcessEffectProps): ReactElement {
+  return renderEffect(new DeckPostProcessEffect(definition, props));
 }
