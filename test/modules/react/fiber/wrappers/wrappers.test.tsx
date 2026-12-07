@@ -9,7 +9,7 @@ import * as deckGeoLayers from '@deck.gl/geo-layers';
 import * as deckLayers from '@deck.gl/layers';
 import * as deckMeshLayers from '@deck.gl/mesh-layers';
 import * as deckWidgets from '@deck.gl/widgets';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {act, type ComponentType} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 
@@ -27,10 +27,7 @@ import * as layers from '@deck.gl/react/wrappers/layers';
 import * as meshLayers from '@deck.gl/react/wrappers/mesh-layers';
 import * as widgets from '@deck.gl/react/wrappers/widgets';
 
-/** A shader pass with one prop, enough for deck.gl to build a `PostProcessEffect`. */
-const tint = {name: 'tint', fs: '', passes: []} as unknown as ShaderPass<{
-  amount: number;
-}>;
+const tint = {name: 'tint', passes: []} satisfies EffectDefinition;
 
 // Tells React that these tests wrap updates in `act`.
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -142,12 +139,12 @@ describe('built-in wrappers', () => {
     expect(deck.getLayerIds()).toEqual(['points']);
   });
 
-  it('wraps LightingEffect with its lights as props, and PostProcessEffect with its module', async () => {
+  it('wraps LightingEffect with its lights as props, and PostProcessEffect with its definition', async () => {
     const ambientLight = new AmbientLight({intensity: 0.5});
     const deck = await render(
       <>
         <core.LightingEffect ambientLight={ambientLight} />
-        <core.PostProcessEffect module={tint} amount={0.2} />
+        <core.PostProcessEffect definition={tint} uniforms={{tint: {amount: 0.2}}} />
       </>
     );
 
@@ -157,7 +154,9 @@ describe('built-in wrappers', () => {
     expect(postProcess).toBeInstanceOf(deckCore.PostProcessEffect);
     // The effect's own id, `tint-pass`, plus its place among its siblings.
     expect(postProcess?.id).toBe('tint-pass/#1');
-    expect((postProcess as deckCore.PostProcessEffect<typeof tint>).props).toEqual({amount: 0.2});
+    expect((postProcess as deckCore.PostProcessEffect).props).toEqual({
+      uniforms: {tint: {amount: 0.2}}
+    });
   });
 });
 
