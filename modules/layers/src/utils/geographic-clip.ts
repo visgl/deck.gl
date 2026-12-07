@@ -20,6 +20,28 @@ export type GeographicClip = {
   enclosedPole?: 'north' | 'south';
 };
 
+/**
+ * Throws for inputs that geographic clipping cannot handle yet.
+ * - Clipping adds vertices, so binary attributes other than the positions would not match them.
+ * - Clipping runs on source positions, before `modelMatrix` and `coordinateOrigin` place them.
+ */
+export function assertGeographicClipInput(options: {
+  buffers: Record<string, unknown>;
+  positionsKey: string;
+  modelMatrix?: unknown;
+  coordinateOrigin?: readonly number[];
+}): void {
+  const {buffers, positionsKey, modelMatrix, coordinateOrigin} = options;
+  if (Object.keys(buffers).some(key => key !== positionsKey)) {
+    throw new Error(
+      `_geographicClip supports binary ${positionsKey} only, without other attributes`
+    );
+  }
+  if (modelMatrix || coordinateOrigin?.some(value => value !== 0)) {
+    throw new Error('_geographicClip does not support modelMatrix or a coordinateOrigin offset');
+  }
+}
+
 /** A packed polygon with a visibility flag for each outgoing edge. */
 export type CutPolygon = FlatComplexPolygonGeometry & {edgeTypes: number[]};
 

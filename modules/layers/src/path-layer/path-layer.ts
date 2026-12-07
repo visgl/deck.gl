@@ -42,6 +42,7 @@ import type {
 } from '@deck.gl/core';
 import type {PathGeometry} from './path';
 import type {GeographicClip} from '../utils/geographic-clip';
+import {assertGeographicClipInput} from '../utils/geographic-clip';
 
 type _PathLayerProps<DataT> = {
   data: LayerDataSource<DataT>;
@@ -447,6 +448,14 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
         );
       }
 
+      if (geographicClip) {
+        assertGeographicClipInput({
+          buffers,
+          positionsKey: 'getPath',
+          modelMatrix: props.modelMatrix,
+          coordinateOrigin: props.coordinateOrigin
+        });
+      }
       pathTesselator.updateGeometry({
         data: props.data,
         geometryBuffer: buffers.getPath,

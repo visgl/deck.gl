@@ -38,6 +38,7 @@ import type {
 } from '@deck.gl/core';
 import type {PolygonGeometry} from './polygon';
 import type {GeographicClip} from '../utils/geographic-clip';
+import {assertGeographicClipInput} from '../utils/geographic-clip';
 
 type _SolidPolygonLayerProps<DataT> = {
   data: LayerDataSource<DataT>;
@@ -418,6 +419,14 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
         throw new Error(
           'Projection refinement requires linear target units, normalized polygons and per-object attributes'
         );
+      }
+      if (geographicClip) {
+        assertGeographicClipInput({
+          buffers,
+          positionsKey: 'getPolygon',
+          modelMatrix: props.modelMatrix,
+          coordinateOrigin: props.coordinateOrigin
+        });
       }
       polygonTesselator.updateGeometry({
         data: props.data,

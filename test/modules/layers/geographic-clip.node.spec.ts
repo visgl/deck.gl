@@ -493,3 +493,74 @@ test.each([{}, {seamLongitude: 150}, {enclosedPole: 'south'}] satisfies Geograph
     expect(area).toBeCloseTo(360 * 15, 8);
   }
 );
+
+/** Renders one layer in an Equal Earth view and returns the first error, if any. */
+async function getGeographicClipError(layer: SolidPolygonLayer | PathLayer): Promise<unknown> {
+  const view = new CustomProjectionView({crs: '+proj=eqearth +datum=WGS84 +units=m'});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: 800,
+    height: 450,
+    viewState: {center: [0, 0, 0], zoom: 0}
+  })!;
+  const manager = new LayerManager(device, {viewport});
+  let error: unknown = null;
+  manager.setProps({onError: (e: unknown) => (error ??= e)});
+  try {
+    manager.setLayers([layer]);
+  } catch (e) {
+    error ??= e;
+  } finally {
+    manager.finalize();
+  }
+  return error;
+}
+
+test.each([{}, null])('binary polygon indices with _geographicClip: %o', async geographicClip => {
+  // Clipping adds vertices at the seam, so external indices would no longer match them.
+  const layer = new SolidPolygonLayer({
+    id: `binary-${geographicClip ? 'clip' : 'none'}`,
+    data: {
+      length: 1,
+      startIndices: [0],
+      attributes: {
+        getPolygon: {
+          value: new Float64Array([170, 10, -170, 10, -170, 20, 170, 20, 170, 10]),
+          size: 2
+        },
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3])
+      }
+    },
+    positionFormat: 'XY',
+    _normalize: false,
+    _geographicClip: geographicClip
+  });
+  const error = await getGeographicClipError(layer);
+  if (geographicClip) {
+    expect(String(error)).toMatch(/_geographicClip supports binary getPolygon only/);
+  } else {
+    expect(error).toBeNull();
+  }
+});
+
+test('PathLayer rejects _geographicClip with a coordinateOrigin offset', async () => {
+  // Clipping runs on source positions, before the origin moves the path across the seam.
+  const layer = new PathLayer({
+    data: [
+      {
+        path: [
+          [0, 10],
+          [20, 10]
+        ]
+      }
+    ],
+    coordinateSystem: 'lnglat-offsets',
+    coordinateOrigin: [170, 0, 0],
+    getPath: d => d.path,
+    positionFormat: 'XY',
+    _geographicClip: {}
+  });
+  expect(String(await getGeographicClipError(layer))).toMatch(
+    /does not support modelMatrix or a coordinateOrigin offset/
+  );
+});
