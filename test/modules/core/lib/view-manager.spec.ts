@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
-import {MapView} from '@deck.gl/core';
+import {test, expect, vi} from 'vitest';
+import {MapView, log} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
-import {equals} from '@math.gl/core';
+import {equals} from '@math.gl/core/matrix';
 import {EventManager} from 'mjolnir.js';
 import type {CanvasContext} from '@luma.gl/core';
 
@@ -169,6 +169,123 @@ test('ViewManager#controllers', () => {
     viewManager.controllers.main || viewManager.controllers.minimap,
     'controllers are deleted'
   ).toBeFalsy();
+});
+
+test('ViewManager#duplicate view ids', () => {
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  const proto = ViewManager.prototype as unknown as {_createController: (...args) => any};
+  const createController = proto._createController;
+  const controllers: {controller: any; finalized: boolean}[] = [];
+  proto._createController = function (...args) {
+    const controller = createController.apply(this, args);
+    const record = {controller, finalized: false};
+    const finalize = controller.finalize.bind(controller);
+    controller.finalize = () => {
+      record.finalized = true;
+      finalize();
+    };
+    controllers.push(record);
+    return controller;
+  };
+
+  try {
+    const makeViews = () => [
+      new MapView({id: 'main', controller: true, width: '50%'}),
+      new MapView({id: 'main', controller: true, x: '50%', width: '50%'})
+    ];
+    const viewManager = new ViewManager({
+      views: makeViews(),
+      viewState: {longitude: -122, latitude: 38, zoom: 12},
+      width: 200,
+      height: 100
+    });
+
+    expect(warn).toHaveBeenCalledWith('Multiple views with same id main');
+    expect(viewManager.getViewports(), 'both views are drawn').toHaveLength(2);
+    expect(controllers, 'only the first view gets a controller').toHaveLength(1);
+    expect(viewManager.controllers.main.props.x, 'the controller belongs to the first view').toBe(
+      0
+    );
+
+    warn.mockClear();
+    viewManager.setProps({viewState: {longitude: -121, latitude: 38, zoom: 12}});
+    expect(warn, 'view state changes do not warn again').not.toHaveBeenCalled();
+
+    viewManager.setProps({views: makeViews(), width: 300, height: 100});
+    expect(controllers, 'the controller is reused').toHaveLength(1);
+    expect(warn, 'unchanged views do not warn again').not.toHaveBeenCalled();
+
+    // The same view instance passed twice is drawn twice but controlled once
+    const view = new MapView({id: 'shared', controller: true});
+    viewManager.setProps({
+      views: [view, view],
+      viewState: {longitude: -122, latitude: 38, zoom: 12}
+    });
+    expect(viewManager.getViewports()).toHaveLength(2);
+    expect(
+      controllers.filter(record => !record.finalized),
+      'one live controller'
+    ).toHaveLength(1);
+
+    viewManager.finalize();
+    expect(
+      controllers.every(record => record.finalized),
+      'every controller is finalized'
+    ).toBeTruthy();
+  } finally {
+    proto._createController = createController;
+    warn.mockRestore();
+  }
+});
+
+test('ViewManager#controller without a matching view state', () => {
+  // A deck created with `controller: true`, a per-view `initialViewState` and no `views` (a
+  // widget will provide them) starts out with a default view whose state cannot be resolved
+  const viewState = {
+    a: {longitude: -122, latitude: 38, zoom: 12},
+    b: {longitude: -73, latitude: 40, zoom: 6}
+  };
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'default-view', controller: true})],
+    viewState,
+    width: 100,
+    height: 100
+  });
+  expect(viewManager.controllers['default-view'], 'no controller without a view state').toBeFalsy();
+  expect(viewManager.getViewports(), 'viewport is still built').toHaveLength(1);
+
+  // The controller is created once a view state for the view arrives
+  viewManager.setProps({
+    viewState: {...viewState, 'default-view': {longitude: 0, latitude: 0, zoom: 1}}
+  });
+  expect(
+    viewManager.controllers['default-view'],
+    'controller created with late view state'
+  ).toBeTruthy();
+  viewManager.setProps({viewState});
+
+  viewManager.setProps({
+    views: [new MapView({id: 'a', controller: true}), new MapView({id: 'b', controller: true})]
+  });
+  expect(viewManager.controllers.a, 'controller a is constructed').toBeTruthy();
+  expect(viewManager.controllers.b, 'controller b is constructed').toBeTruthy();
+
+  // A view that fully defines its own view state does not need an entry in the keyed map
+  viewManager.setProps({
+    views: [
+      new MapView({
+        id: 'own-state',
+        controller: true,
+        viewState: {longitude: 0, latitude: 0, zoom: 3}
+      })
+    ]
+  });
+  expect(
+    viewManager.controllers['own-state'],
+    'view-owned state keeps its controller'
+  ).toBeTruthy();
+
+  viewManager.finalize();
 });
 
 test('ViewManager#update view props', () => {
@@ -410,3 +527,85 @@ function mockControllerEvent(type, x, y, details) {
     }
   };
 }
+
+test.each(['synchronous', 'asynchronous'] as const)(
+  'ViewManager reports %s initialization errors and continues initializing other views',
+  async failureType => {
+    const error = new Error('View initialization failed');
+    const onError = vi.fn();
+    const initializeOtherView = vi.fn();
+    class FailingView extends MapView {
+      initialize() {
+        if (failureType === 'synchronous') throw error;
+        return Promise.reject(error);
+      }
+      makeViewport() {
+        return null;
+      }
+    }
+    class OtherView extends MapView {
+      initialize() {
+        initializeOtherView();
+      }
+    }
+    const manager = new ViewManager({
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 1},
+      onError
+    });
+    try {
+      expect(() =>
+        manager.setProps({views: [new FailingView({id: 'failing'}), new OtherView({id: 'other'})]})
+      ).not.toThrow();
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+      expect(initializeOtherView).toHaveBeenCalledTimes(1);
+      expect(manager.getViewports().map(viewport => viewport.id)).toEqual(['other']);
+    } finally {
+      manager.finalize();
+    }
+  }
+);
+
+test.each(['synchronous', 'asynchronous'] as const)(
+  'ViewManager replaces a view after %s failure even when the retry is synchronous',
+  async failureType => {
+    const error = new Error('View initialization failed');
+    const onError = vi.fn();
+    let attempts = 0;
+    class RetryingView extends MapView {
+      #ready = false;
+      initialize() {
+        if (++attempts === 1) {
+          if (failureType === 'synchronous') throw error;
+          return Promise.reject(error);
+        }
+        this.#ready = true;
+      }
+      makeViewport(options: Parameters<MapView['makeViewport']>[0]) {
+        return this.#ready ? super.makeViewport(options) : null;
+      }
+    }
+    const view = new RetryingView({id: 'retry'});
+    const manager = new ViewManager({
+      views: [view],
+      onError,
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 1}
+    });
+    try {
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+      expect(manager.getViewports()).toHaveLength(0);
+      manager.setProps({views: [view]});
+      expect(attempts).toBe(1);
+      const replacement = view.clone({});
+      manager.setProps({views: [replacement]});
+      expect(attempts).toBe(2);
+      expect(manager.views[0]).toBe(replacement);
+      expect(manager.getViewports()).toHaveLength(1);
+    } finally {
+      manager.finalize();
+    }
+  }
+);

@@ -1,6 +1,4 @@
-# GlobeView (Experimental)
-
-> This class is experimental, which means it does not provide the compatibility and stability that one would typically expect from other `View` classes. Use with caution and report any issues that you find on GitHub.
+# GlobeView
 
 The `GlobeView` class is a subclass of [View](./view.md). This view projects the earth into a 3D globe.
 
@@ -15,18 +13,29 @@ It's recommended that you read the [Views and Projections guide](../../developer
 </div>
 
 
+## Target CRS
+
+`GlobeViewport.crs` describes standard geocentric XYZ coordinates in meters on the
+existing deck.gl sphere, with radius 6370972 meters. The descriptor is defined locally
+using math.gl's geocentric projection plugin. The viewport retains its common-space
+orientation, radius, and altitude behavior during the CRS transition.
+
+Descriptor bounds enclose the reference sphere and describe a rendering target, not
+coordinate validity or limits on altitude.
+
 ## Limitations
 
 The goal of `GlobeView` is to provide a generic solution to rendering and navigating data in the 3D space.
 
-- No high-precision rendering at high zoom levels (> 12). Features at the city-block scale may not be rendered accurately.
-- Only supports `'lnglat'` (the default value of the `coordinateSystem` prop).
-- Known rendering issues when using multiple views mixing `GlobeView` and `MapView`, or switching between the two.
-- Support for `TileLayer` and `MVTLayer` is experimental.
+- Above zoom 12, `GlobeView` renders with a [WebMercatorViewport](./web-mercator-viewport.md), at the same precision as `MapView`. Below zoom 12, positions are projected with 32-bit floats; software renderers such as SwiftShader can place them hundreds of meters off.
+- Supports layers in `'lnglat'` (the default value of the `coordinateSystem` prop) and `'meter-offsets'` coordinates.
+- Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
+- A layer shared across views prepares one set of geometry using the first viewport in which it is eligible to draw during a non-picking pass. To prepare geometry separately for a map and a globe, use separate layer instances with distinct IDs and filter each to its own viewport using [`layerFilter`](./deck.md#layerfilter).
 - These layers currently do not work in this view:
-  + Aggregation layers: `HeatmapLayer`, `ContourLayer`
-  + `TerrainLayer`
-- [MaskExtension](../extensions/mask-extension.md) is not supported in this view.
+  + Aggregation layers: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer`, `ScreenGridLayer`
+  + `MVTLayer` polygon fills
+- Support for `TerrainLayer` and [TerrainExtension](../extensions/terrain-extension.md) is experimental.
+- In interleaved MapLibre globe mode, the depth test can hide deck.gl layers at some zoom levels. Use the overlaid mode (`interleaved: false`), or `parameters: {depthCompare: 'always'}` on the layer.
 
 When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [GreatCircleLayer](../geo-layers/great-circle-layer.md).
 
@@ -34,15 +43,12 @@ When GeoJson paths and polygons are rendered with this view, the straight lines 
 ## Constructor
 
 ```js
-import {_GlobeView as GlobeView} from '@deck.gl/core';
+import {GlobeView} from '@deck.gl/core';
 const view = new GlobeView({id, ...});
 ```
 
 `GlobeView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:
 
-#### `resolution` (number, optional) {#resolution}
-
-The resolution at which to turn flat features into 3D meshes, in degrees. Smaller numbers will generate more detailed mesh. Default `10`.
 
 #### `nearZMultiplier` (number, optional) {#nearzmultiplier}
 
@@ -51,6 +57,10 @@ Scaler for the near plane, 1 unit equals to the height of the viewport. Default 
 #### `farZMultiplier` (number, optional) {#farzmultiplier}
 
 Scaler for the far plane, 1 unit equals to the distance from the camera to the edge of the screen. Default to `2`. Overwrites the `far` parameter.
+
+#### `minimumElevation` (number, optional) {#minimumelevation}
+
+Lowest visible elevation in meters when `GlobeView` switches to Web Mercator above zoom 12. See [`MapView.minimumElevation`](./map-view.md#minimumelevation) for defaults and clipping behavior.
 
 #### `parameters` (object, optional) {#parameters}
 
@@ -76,10 +86,9 @@ To render, `GlobeView` needs to be used together with a `viewState` with the fol
 - `minZoom` (number, optional) - min zoom level. Default `0`.
 - `maxPitch` (number, optional) - max pitch angle. Default `60`.
 - `minPitch` (number, optional) - min pitch angle. Default `0`.
+- `position` (number[3], optional) - Viewport center offsets from lng, lat in meters. Default: `[0,0,0]`.
 
-The globe behaves like a physical ball. Dragging and pointer-anchored zoom rotate the full camera frame, so an initial `bearing` of `0` does not lock north up: `bearing` evolves naturally as the camera crosses a pole. This avoids orientation discontinuities and keeps interaction consistent across latitudes. Use `zoomAround: 'center'` to zoom without steering the camera frame.
-
-To limit how far the camera can travel, set the shared controller [`maxBounds`](./controller.md#options) option. For example, `maxBounds: [[-180, -85], [180, 85]]` keeps the viewport center between `±85°` latitude.
+When `bearing` is `0` (the default), north is always kept pointing up and the globe behaves like a traditional desk globe — horizontal drag changes longitude, vertical drag changes latitude, and the polar axis stays fixed. When the user changes the bearing (via shift+drag or right-click drag), the globe enters free rotation mode where bearing evolves naturally to avoid orientation discontinuities near the poles.
 
 
 ## Controller
@@ -114,13 +123,7 @@ new SolidPolygonLayer({
 })
 ```
 
-- Discard all surfaces that face away from the camera by passing the following prop to `Deck`:
-
-```js
-parameters: {
-  cull: true
-}
-```
+- Discard surfaces that face away from the camera. This is the default: `GlobeView` sets `parameters: {cullMode: 'back'}`, see [parameters](#parameters).
 
 
 

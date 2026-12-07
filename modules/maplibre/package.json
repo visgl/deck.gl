@@ -3,7 +3,7 @@
   "description": "Use deck.gl layers with MapLibre GL JS",
   "license": "MIT",
   "type": "module",
-  "version": "9.4.0-beta.4",
+  "version": "10.0.0-alpha.3",
   "publishConfig": {
     "access": "public"
   },
@@ -22,11 +22,13 @@
   },
   "homepage": "https://deck.gl",
   "types": "dist/index.d.ts",
+  "main": "dist/index.cjs",
   "module": "dist/index.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
     }
   },
   "files": [
@@ -34,9 +36,12 @@
     "src"
   ],
   "sideEffects": false,
+  "dependencies": {
+    "@math.gl/core": "^5.0.5"
+  },
   "peerDependencies": {
-    "@deck.gl/core": "~9.4.0",
-    "@luma.gl/core": "~9.4.0",
+    "@deck.gl/core": "~10.0.0-alpha",
+    "@luma.gl/core": "^10.0.0",
     "maplibre-gl": "^4.5.1 || ^5.0.0 || ^6.0.0"
   },
   "devDependencies": {

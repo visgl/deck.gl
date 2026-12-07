@@ -133,7 +133,7 @@ type AnyExpression =
   | jsep.ConditionalExpression
   | jsep.Identifier
   | jsep.Literal
-  | jsep.LogicalExpression
+  | {type: 'LogicalExpression'; operator: string; left: jsep.Expression; right: jsep.Expression}
   | jsep.ThisExpression
   | jsep.UnaryExpression;
 
@@ -184,9 +184,6 @@ function evaluate(_node: jsep.Expression, context: object) {
     case 'ArrayExpression':
       return evaluateArray(node.elements, context);
 
-    case 'BinaryExpression':
-      return binops[node.operator](evaluate(node.left, context), evaluate(node.right, context));
-
     case 'CallExpression':
       let caller: object;
       let fn: Function;
@@ -214,6 +211,7 @@ function evaluate(_node: jsep.Expression, context: object) {
     case 'Literal':
       return node.value;
 
+    case 'BinaryExpression':
     case 'LogicalExpression':
       if (node.operator === '||') {
         return evaluate(node.left, context) || evaluate(node.right, context);
@@ -246,14 +244,6 @@ async function evalAsync(_node: jsep.Expression, context: object) {
     case 'ArrayExpression':
       return await evaluateArrayAsync(node.elements, context);
 
-    case 'BinaryExpression': {
-      const [left, right] = await Promise.all([
-        evalAsync(node.left, context),
-        evalAsync(node.right, context)
-      ]);
-      return binops[node.operator](left, right);
-    }
-
     case 'CallExpression': {
       let caller: object;
       let fn: Function;
@@ -282,6 +272,7 @@ async function evalAsync(_node: jsep.Expression, context: object) {
     case 'Literal':
       return node.value;
 
+    case 'BinaryExpression':
     case 'LogicalExpression': {
       if (node.operator === '||') {
         return (await evalAsync(node.left, context)) || (await evalAsync(node.right, context));
@@ -312,11 +303,11 @@ async function evalAsync(_node: jsep.Expression, context: object) {
 }
 
 function compile(expression: string | jsep.Expression): (context: object) => any {
-  return evaluate.bind(null, jsep(expression));
+  return evaluate.bind(null, typeof expression === 'string' ? jsep(expression) : expression);
 }
 
 function compileAsync(expression: string | jsep.Expression): (context: object) => Promise<any> {
-  return evalAsync.bind(null, jsep(expression));
+  return evalAsync.bind(null, typeof expression === 'string' ? jsep(expression) : expression);
 }
 
 // Added functions to inject Custom Unary Operators (and override existing ones)

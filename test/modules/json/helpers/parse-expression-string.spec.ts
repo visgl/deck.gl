@@ -75,9 +75,9 @@ const TEST_CASES = [
   {expr: '2 <= 2', expected: true},
   {expr: '1 >= 2', expected: false},
 
-  // logical expression lazy evaluation
-  {expr: 'false || true', expected: true},
-  {expr: 'true && false', expected: false},
+  // Accessing a missing object's property would throw if the right operand ran.
+  {expr: 'true || missing.value', expected: true},
+  {expr: 'false && missing.value', expected: false},
 
   // member expression
   {expr: 'foo.bar', expected: 'baz'},
