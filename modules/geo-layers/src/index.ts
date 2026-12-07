@@ -67,6 +67,7 @@ export {Tile2DHeader} from './tileset-2d/index';
 export {tile2DDeckAdapter} from './tileset-2d/deck-tileset-adapter';
 
 export {Tile2DView as _Tile2DView} from './tileset-2d/tile-2d-view';
+export {TileFrameBudget as _TileFrameBudget} from './tile-layer/tile-frame-budget';
 export {urlType as _tileURLType} from './tileset-2d/index';
 export type {URLTemplate as _TileURLTemplate} from './tileset-2d/utils';
 export {STRATEGY_DEFAULT as _TILE_REFINEMENT_DEFAULT} from './tileset-2d/index';
