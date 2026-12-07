@@ -287,6 +287,7 @@ test('ScenegraphLayer#draws blended models after opaque models', () => {
   layerManager.finalize();
 });
 
+/** Creates a small prefiltered environment for the tests. */
 function createEnvironment() {
   const source = device.createTexture({
     width: 8,
@@ -307,6 +308,7 @@ function createEnvironment() {
   return environment;
 }
 
+/** Reads the environment shader define, textures and uniforms from the first model. */
 function getEnvironmentState(layer: ScenegraphLayer) {
   const model = layer.state.models[0];
   const {pbr_diffuseEnvSampler, pbr_specularEnvSampler, pbr_brdfLUT} =
@@ -454,6 +456,7 @@ test('ScenegraphLayer#PBREnvironment', async () => {
   Object.values(environment).forEach(texture => texture.destroy());
 });
 
+/** Selects the environment uniforms asserted by the tests. */
 function pick({environmentIntensity, environmentRotation, environmentMipCount}) {
   return {environmentIntensity, environmentRotation, environmentMipCount};
 }
@@ -472,7 +475,7 @@ test('ScenegraphLayer#passes an orthographic direction and the flat environment 
     {
       viewport: new OrthographicViewport({width: 100, height: 100}),
       viewDirection: [0, 0, 1],
-      zUp: 1
+      zUp: 0
     },
     {
       viewport: new WebMercatorViewport({width: 100, height: 100}),

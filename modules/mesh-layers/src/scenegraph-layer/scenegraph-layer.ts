@@ -7,6 +7,7 @@ import type {FixedSizeList, Float, Int} from 'apache-arrow';
 import {
   Layer,
   OrbitViewport,
+  OrthographicViewport,
   project32,
   color,
   picking,
@@ -552,7 +553,11 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
     const {viewport, renderPass} = this.context;
     const {sizeScale, sizeMinPixels, sizeMaxPixels, coordinateSystem} = this.props;
-    const zUp = viewport instanceof OrbitViewport && viewport.orbitAxis === 'Y' ? 0 : 1;
+    const zUp =
+      viewport instanceof OrthographicViewport ||
+      (viewport instanceof OrbitViewport && viewport.orbitAxis === 'Y')
+        ? 0
+        : 1;
     // The third inverse-view column points from the surface toward the orthographic eye.
     const viewDirection: [number, number, number] =
       viewport.projectionMatrix[11] === 0
