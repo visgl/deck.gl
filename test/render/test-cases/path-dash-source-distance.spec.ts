@@ -2,12 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-// One source path crosses the antimeridian and is cut into two rows. The upper strip continues
-// its source-distance dash phase across the cut. The lower strip uses rendered length, so the
-// dash pattern restarts on the second piece. Near 60 degrees the projection stretches longitude
-// about twice, so source-distance dashes are also longer on screen than rendered-length dashes.
-// The view centre is at 45 degrees, where the 'meters' scale is measured, and the segments are
-// 5 degrees long, so a dash that ignores the source segment length drifts visibly in each one.
+// A path cut at the antimeridian into two rows. The upper strip dashes by source distance, the
+// lower strip by rendered length.
 
 import {describe} from 'vitest';
 import {_CustomProjectionView as CustomProjectionView} from '@deck.gl/core';

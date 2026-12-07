@@ -430,6 +430,12 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
     }
   }
 
+  /**
+   * Fills `instanceDashOffsets` from `_getDashSourceDistances` in source-distance mode. For each
+   * segment, it writes the source distance at the segment start, the source distance at the row
+   * end, and the source length of the segment, all in metres. Each row must supply one distance
+   * per tessellated vertex, otherwise this method throws.
+   */
   private calculateSourceDashMetrics(
     this: Layer<PathStyleExtensionProps>,
     attribute: Attribute,
