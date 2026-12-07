@@ -6,6 +6,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
 import {Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
 import {MVT2DLayer, Tile2DLayer} from '@deck.gl/proposals/layers';
+import {ClipExtension} from '@deck.gl/extensions';
 import type {GeoJsonLayer} from '@deck.gl/layers';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 import {getMVTDataInWGS84} from '../../../modules/proposals/src/layers/mvt-2d-layer/mvt-2d-layer';
@@ -268,4 +269,19 @@ it('invalidates planar clipping when a geographic extrusion switches to a globe'
   } finally {
     baseUpdate.mockRestore();
   }
+});
+
+it('keeps one ClipExtension when a caller supplies it', () => {
+  const clipExtension = new ClipExtension();
+  const layer = new MVT2DLayer({data: null, extensions: [clipExtension]});
+  layer.context = {viewport} as any;
+  const rendered = layer.renderSubLayers({
+    ...layer.props,
+    id: 'tile',
+    data: DATA,
+    _offset: 0,
+    tile: {index: {x: 0, y: 0, z: 0}}
+  } as any) as GeoJsonLayer;
+
+  expect(rendered.props.extensions).toEqual([clipExtension]);
 });

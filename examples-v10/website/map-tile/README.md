@@ -1,17 +1,15 @@
-This is a standalone version of the [OpenStreetMap](https://www.openstreetmap.org/) example using TileLayer and BitmapLayer
+This is a standalone version of the [OpenStreetMap](https://www.openstreetmap.org/) example using Tile2DLayer and BitmapLayer
 on [deck.gl](http://deck.gl) website.
 
 ### Usage
 
-Copy the content of this folder to your project. 
+This example uses a private proposal layer from the deck.gl checkout. Run from the repository root.
 
 ```bash
-# install dependencies
-npm install
-# or
 yarn
-# bundle and serve the app with vite
-npm start
+cd examples-v10/website/map-tile
+yarn
+yarn start
 ```
 
 ### Data Source
@@ -19,4 +17,4 @@ npm start
 The sample tiles are loaded from [OpenStreetMap](https://www.openstreetmap.org).
 
 To use your own data, check out
-the [documentation of TileLayer](../../../docs/api-reference/geo-layers/tile-layer.md).
+the [documentation of Tile2DLayer](../../../docs/api-reference/proposals/tile-2d-layer.md).
