@@ -155,3 +155,21 @@ test('native bounds keep visible tiles pickable and use geographic outlines for 
     tileset.finalize();
   }
 });
+
+test('coverage and refinement stop when an adapter returns a parent at the same level', () => {
+  const tileset = new Tileset2D({
+    adapter: {...adapter, getParentIndex: index => index},
+    lodStrategy: 'coverage',
+    getTileData: () => null
+  });
+  const view = new Tile2DView(tileset);
+  try {
+    view.update(viewport);
+    expect(view.selectedTiles).toHaveLength(1);
+    expect(view.selectedTiles![0].parent).toBeNull();
+    expect(tileset.tiles).toHaveLength(1);
+  } finally {
+    view.finalize();
+    tileset.finalize();
+  }
+});

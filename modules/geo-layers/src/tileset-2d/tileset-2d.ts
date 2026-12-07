@@ -983,9 +983,9 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
   /** Resolves a native parent when the adapter owns the tile hierarchy. */
   private _getParentIndex(index: TileIndex): TileIndex | null {
-    return this.opts.adapter?.getParentIndex
-      ? this.opts.adapter.getParentIndex(index)
-      : this.getParentIndex(index);
+    if (!this.opts.adapter?.getParentIndex) return this.getParentIndex(index);
+    const parent = this.opts.adapter.getParentIndex(index);
+    return parent && this.getTileZoom(parent) < this.getTileZoom(index) ? parent : null;
   }
 
   /** Finds the closest retained ancestor of a tile. */
