@@ -103,3 +103,24 @@ test('TerrainLayer#CustomProjectionView draws the mesh of each CRS in its own su
   expect(getMeshLayerId('crs-a')).not.toBe(getMeshLayerId('crs-b'));
   expect(getMeshLayerId(null)).toBe(getMeshLayerId(null));
 });
+
+test('TerrainLayer#CustomProjectionView keeps _subLayerProps.mesh overrides for each CRS', () => {
+  const layer = new TerrainLayer({
+    elevationData: 'terrain.png',
+    bounds: [-10, -10, 10, 10],
+    _subLayerProps: {mesh: {pickable: false, visible: false}}
+  });
+  layer.context = {viewport} as typeof layer.context;
+  layer.state = {
+    isTiled: false,
+    terrain: new Promise(() => {}),
+    crs: 'crs-a'
+  } as typeof layer.state;
+  const meshLayer = layer.renderLayers() as {
+    id: string;
+    props: {pickable: boolean; visible: boolean};
+  };
+  expect(meshLayer.id).toContain('crs-a');
+  expect(meshLayer.props.visible).toBe(false);
+  expect(meshLayer.props.pickable).toBe(false);
+});

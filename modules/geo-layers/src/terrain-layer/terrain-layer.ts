@@ -538,29 +538,27 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
 
     const SubLayerClass = this.getSubLayerClass('mesh', SimpleMeshLayer);
     const {viewport} = this.context;
-    return new SubLayerClass(
-      this.getSubLayerProps({
-        // A new sublayer for each CRS: an async mesh prop keeps its last value while the
-        // next one loads, and the mesh of the old CRS must not draw at the new origin.
-        id: this.state.crs ? `mesh-${this.state.crs}` : 'mesh'
-      }),
-      {
-        data: DUMMY_DATA,
-        mesh: this.state.terrain,
-        texture,
-        _instanced: false,
-        // The mesh of a custom projection is in its CRS
-        ...(viewport instanceof CustomProjectionViewport &&
-          this.state.crs && {
-            coordinateSystem: 'cartesian',
-            coordinateOrigin: getMeshOrigin(viewport, this.props.bounds)
-          }),
-        getPosition: d => [0, 0, 0],
-        getColor: this.getTerrainColor(),
-        material,
-        wireframe
-      }
-    );
+    // `_subLayerProps.mesh` overrides are looked up by the id 'mesh'.
+    const meshProps = this.getSubLayerProps({id: 'mesh'});
+    return new SubLayerClass(meshProps, {
+      // A new sublayer for each CRS: an async mesh prop keeps its last value while the
+      // next one loads, and the mesh of the old CRS must not draw at the new origin.
+      id: this.state.crs ? `${meshProps.id}-${this.state.crs}` : meshProps.id,
+      data: DUMMY_DATA,
+      mesh: this.state.terrain,
+      texture,
+      _instanced: false,
+      // The mesh of a custom projection is in its CRS
+      ...(viewport instanceof CustomProjectionViewport &&
+        this.state.crs && {
+          coordinateSystem: 'cartesian',
+          coordinateOrigin: getMeshOrigin(viewport, this.props.bounds)
+        }),
+      getPosition: d => [0, 0, 0],
+      getColor: this.getTerrainColor(),
+      material,
+      wireframe
+    });
   }
 }
 
