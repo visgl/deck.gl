@@ -765,7 +765,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const keptTiles = new Set([
       ...this._getSelectedTilesUnion(),
       ...this._getVisibleTilesUnion(),
-      ...this._getPrefetchTilesUnion(),
+      ...this._getCachedCoverageTiles(),
       ...this._getPreloadTilesUnion().keys()
     ]);
     // Prospective tile sizes are unknown until their data loads.
@@ -800,7 +800,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const keptTiles = new Set([
       ...selectedTiles,
       ...visibleTiles,
-      ...this._getPrefetchTilesUnion()
+      ...this._getCachedCoverageTiles()
     ]);
     let room = Number.isFinite(this.opts.maxCacheByteSize) ? 0 : maxCacheSize - keptTiles.size;
     for (const [tile] of ranked) {
@@ -1339,6 +1339,11 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       }
     }
     return union;
+  }
+
+  /** Coverage requests still occupying a cache slot, across all views. */
+  private _getCachedCoverageTiles(): Tile2DHeader<DataT>[] {
+    return [...this._getPrefetchTilesUnion()].filter(tile => this._cache.get(tile.id) === tile);
   }
 
   /** Returns cached preload tiles across all consumers with their best request rank. */

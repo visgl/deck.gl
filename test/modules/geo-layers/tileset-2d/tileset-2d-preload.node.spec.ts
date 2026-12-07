@@ -412,3 +412,21 @@ test('preloads respect byte budgets and leave room for coverage requests', () =>
   view.finalize();
   probe.finalize();
 });
+
+test('evicted coverage from a stationary consumer leaves space for another view to preload', () => {
+  const {tileset} = makeTileset({maxCacheSize: 1});
+  const stationary = Symbol('stationary');
+  const moving = Symbol('moving');
+  tileset.attachConsumer(stationary);
+  tileset.attachConsumer(moving);
+  tileset.getTileIndices({viewport: CURRENT, zRange: null, minZoom: undefined, maxZoom: undefined});
+  const coverage = tileset.getTile({x: 0, y: 0, z: 1}, true);
+  const selected = tileset.getTile({x: 1, y: 0, z: 1}, true);
+  tileset.updateConsumer(stationary, [selected], [], new Map([[coverage, 0]]));
+  expect(tileset.tiles).toEqual([selected]);
+  tileset.setOptions({maxCacheSize: 2});
+  const target = {x: 1, y: 1, z: 1};
+  tileset.updateConsumer(moving, [], [], new Map(), [target]);
+  expect(tileset.tiles.map(tile => tile.id)).toContain(tileset.getTileId(target));
+  tileset.finalize();
+});
