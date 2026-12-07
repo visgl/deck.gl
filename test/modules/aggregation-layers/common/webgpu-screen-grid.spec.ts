@@ -5,7 +5,7 @@
 import {test, expect, vi} from 'vitest';
 import {Buffer} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import {OrthographicView} from '@deck.gl/core';
 import {WebGPUScreenGridAggregator} from '../../../../modules/aggregation-layers/src/screen-grid-layer/webgpu-screen-grid-aggregator';
 
