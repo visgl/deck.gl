@@ -45,7 +45,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {LoadingWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {LoadingWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -77,7 +78,13 @@ The `InfoWidget` accepts the generic [`WidgetProps`](../core/widget.md#widgetpro
 
 * Default: `'Loading data'`
 
-Tooltip message displayed while hovering a mouse over the widget.
+Text used as the button's `aria-label` and displayed as a styled [tooltip](./tooltips.md) on hover/focus.
+
+#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
+
+* Default: value of `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `onLoadingChange` (Function, optional) {#onloadingchange}
 

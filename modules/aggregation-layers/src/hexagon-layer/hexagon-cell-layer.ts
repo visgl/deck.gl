@@ -6,6 +6,7 @@ import {Texture} from '@luma.gl/core';
 import {UpdateParameters, Color} from '@deck.gl/core';
 import {ColumnLayer} from '@deck.gl/layers';
 import {createColorRangeTexture, updateColorRangeTexture} from '../common/utils/color-utils';
+import source from './hexagon-cell-layer.wgsl';
 import vs from './hexagon-cell-layer-vertex.glsl';
 import {HexagonProps, hexagonUniforms} from './hexagon-layer-uniforms';
 import type {ScaleType} from '../common/types';
@@ -24,7 +25,11 @@ export type _HexagonCellLayerProps = {
 
 export default class HexagonCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
   null,
-  ExtraPropsT & Required<_HexagonCellLayerProps>
+  ExtraPropsT &
+    Required<_HexagonCellLayerProps> & {
+      /** Whether plain-array palette entries are normalized. */
+      normalizedColorRange?: boolean;
+    }
 > {
   static layerName = 'HexagonCellLayer';
 
@@ -35,7 +40,7 @@ export default class HexagonCellLayer<ExtraPropsT extends {} = {}> extends Colum
   getShaders() {
     const shaders = super.getShaders();
     shaders.modules.push(hexagonUniforms);
-    return {...shaders, vs};
+    return {...shaders, source, vs};
   }
 
   initializeState() {
@@ -73,12 +78,16 @@ export default class HexagonCellLayer<ExtraPropsT extends {} = {}> extends Colum
     const {props, oldProps} = params;
     const model = this.state.fillModel!;
 
-    if (oldProps.colorRange !== props.colorRange) {
+    if (
+      oldProps.colorRange !== props.colorRange ||
+      oldProps.normalizedColorRange !== props.normalizedColorRange
+    ) {
       this.state.colorTexture?.destroy();
       this.state.colorTexture = createColorRangeTexture(
         this.context.device,
         props.colorRange,
-        props.colorScaleType
+        props.colorScaleType,
+        props.normalizedColorRange
       );
       const hexagonProps: Partial<HexagonProps> = {colorRange: this.state.colorTexture};
       model.shaderInputs.setProps({hexagon: hexagonProps});
@@ -107,8 +116,6 @@ export default class HexagonCellLayer<ExtraPropsT extends {} = {}> extends Colum
     const colorCutoff = this.props.colorCutoff || [-Infinity, Infinity];
     const elevationCutoff = this.props.elevationCutoff || [-Infinity, Infinity];
     const fillModel = this.state.fillModel!;
-
-    fillModel.setVertexCount(this.state.fillVertexCount);
 
     const hexagonProps: Omit<HexagonProps, 'colorRange'> = {
       colorDomain: [

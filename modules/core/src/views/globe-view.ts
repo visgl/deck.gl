@@ -23,6 +23,8 @@ export type GlobeViewState = {
   minZoom?: number;
   /** Max zoom, default `20` */
   maxZoom?: number;
+  /** Viewport center offsets from lng, lat in meters */
+  position?: number[];
   /** The near plane position */
   nearZ?: number;
   /** The far plane position */
@@ -30,12 +32,12 @@ export type GlobeViewState = {
 } & CommonViewState;
 
 export type GlobeViewProps = {
-  /** The resolution at which to turn flat features into 3D meshes, in degrees. Smaller numbers will generate more detailed mesh. Default `10`. */
-  resolution?: number;
   /** Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.1`. Overwrites the `near` parameter. */
   nearZMultiplier?: number;
   /** Scaler for the far plane, 1 unit equals to the distance from the camera to the top edge of the screen. Default to `1.01`. Overwrites the `far` parameter. */
   farZMultiplier?: number;
+  /** Lowest visible elevation in meters when GlobeView uses WebMercatorViewport above zoom 12. */
+  minimumElevation?: number;
   /** Distance of the camera relative to viewport height. Default `1.5`. */
   altitude?: number;
 } & CommonViewProps<GlobeViewState>;

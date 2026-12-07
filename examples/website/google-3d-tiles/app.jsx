@@ -48,7 +48,22 @@ function getTooltip({object}) {
   );
 }
 
-export default function App({data = TILESET_URL, distance = 0, opacity = 0.2, globeView = false}) {
+/**
+ * @param {{
+ *   device?: import('@luma.gl/core').Device,
+ *   data?: string,
+ *   distance?: number,
+ *   opacity?: number,
+ *   globeView?: boolean
+ * }} props
+ */
+export default function App({
+  device,
+  data = TILESET_URL,
+  distance = 0,
+  opacity = 0.2,
+  globeView = false
+}) {
   const [credits, setCredits] = useState('');
   const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
   const onViewStateChange = useCallback(({viewState: vs}) => setViewState(vs), []);
@@ -56,7 +71,7 @@ export default function App({data = TILESET_URL, distance = 0, opacity = 0.2, gl
   const onTraversalComplete = selectedTiles => {
     const uniqueCredits = new Set();
     selectedTiles.forEach(tile => {
-      const {copyright} = tile.content.gltf.asset;
+      const {copyright} = tile.content.gltf.json.asset;
       copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
     });
     setCredits([...uniqueCredits].join('; '));
@@ -96,9 +111,11 @@ export default function App({data = TILESET_URL, distance = 0, opacity = 0.2, gl
   const view = useMemo(
     () =>
       globeView
-        ? new GlobeView({id: 'view', controller: true})
+        ? new GlobeView({id: 'view', controller: true, minimumElevation: -500})
         : new MapView({
             id: 'view',
+            // Photogrammetry heights can be negative relative to the WGS84 ellipsoid.
+            minimumElevation: -500,
             controller: {type: TerrainController, touchRotate: true, inertia: 500}
           }),
     [globeView]
@@ -107,6 +124,7 @@ export default function App({data = TILESET_URL, distance = 0, opacity = 0.2, gl
   return (
     <div>
       <DeckGL
+        device={device}
         key={globeView ? 'globe' : 'map'}
         style={{backgroundColor: '#061714'}}
         views={view}

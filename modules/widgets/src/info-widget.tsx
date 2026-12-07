@@ -66,15 +66,25 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
   placement = 'fill' as const;
   viewport?: Viewport;
   tooltip: Required<TooltipContent> | null = null;
+  /** The most recent pick, so the tooltip can be updated when `getTooltip` changes. */
+  private lastInfo: PickingInfo | null = null;
 
   constructor(props: InfoWidgetProps) {
     super(props);
     this.setProps(this.props);
   }
 
+  /** Updates the props. If `getTooltip` changed, calls it with the last pick and updates the tooltip. */
   setProps(props: Partial<InfoWidgetProps>) {
     this.viewId = props.viewId ?? this.viewId;
+    /** Whether these props replace `getTooltip`. */
+    const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     super.setProps(props);
+    // This also updates the position and style
+    if (getTooltipChanged && this.lastInfo) {
+      this.tooltip = this._getTooltip(this.lastInfo);
+      this.updateHTML();
+    }
   }
 
   onAdd({deck}: {deck: Deck<any>; viewId: string | null}) {
@@ -93,15 +103,21 @@ export class InfoWidget extends Widget<InfoWidgetProps> {
     this.updateHTML();
   }
 
+  /** In `hover` mode, shows the tooltip for the hovered object and saves the pick. */
   onHover(info: PickingInfo): void {
     if (this.props.mode === 'hover') {
+      this.lastInfo = info;
       this.tooltip = this._getTooltip(info);
+      this.updateHTML();
     }
   }
 
+  /** In `click` mode, shows the tooltip for the clicked object and saves the pick. */
   onClick(info: PickingInfo): void {
     if (this.props.mode === 'click') {
+      this.lastInfo = info;
       this.tooltip = this._getTooltip(info);
+      this.updateHTML();
     }
   }
 

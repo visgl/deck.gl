@@ -2,14 +2,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 
 import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
-import {getDeckInstance} from '@deck.gl/mapbox/deck-utils';
+import {
+  getDeckInstance,
+  getProjection,
+  getViewState,
+  moveMapToViewState
+} from '@deck.gl/mapbox/deck-utils';
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
-import {_GlobeView as GlobeView, MapView} from '@deck.gl/core';
+import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 
 import MockMapboxMap from './mapbox-gl-mock/map';
@@ -41,6 +46,96 @@ class TestScatterplotLayer extends ScatterplotLayer {
   }
 }
 TestScatterplotLayer.layerName = 'TestScatterplotLayer';
+
+test('MapboxOverlay#overlaid passes pixelSizeSource css-dpr', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({
+    device,
+    layers: [new ScatterplotLayer()]
+  });
+
+  map.addControl(overlay);
+
+  const deck = overlay._deck;
+  expect(deck, 'Deck instance is created').toBeTruthy();
+  expect(
+    deck.props.deviceProps?.createCanvasContext?.pixelSizeSource,
+    'pixelSizeSource is css-dpr in overlaid mode'
+  ).toBe('css-dpr');
+
+  map.removeControl(overlay);
+});
+
+test('MapboxOverlay#overlaid removes its container', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({device});
+
+  map.addControl(overlay);
+  expect(map.getContainer().childElementCount, 'container is added to the map').toBe(1);
+
+  map.removeControl(overlay);
+  expect(map.getContainer().childElementCount, 'container is removed from the map').toBe(0);
+});
+
+test('MapboxOverlay#getViewports forwards to the overlaid Deck while the overlay is on a map', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({device, layers: []});
+  expect(overlay.getViewports(), 'before addControl').toEqual([]);
+
+  map.addControl(overlay);
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  map.removeControl(overlay);
+  expect(overlay.getViewports(), 'after removeControl').toEqual([]);
+  overlay.finalize();
+});
+
+test('MapboxOverlay moves the map when deck.gl changes the map view state', () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const camera = {jumpTo: vi.fn(), easeTo: vi.fn(), flyTo: vi.fn()};
+  Object.assign(map, camera);
+  const onViewStateChange = vi.fn(() => undefined);
+  const overlay = new MapboxOverlay({device, onViewStateChange});
+  map.addControl(overlay);
+  const changeViewState = (viewId: string, viewState: Record<string, unknown>) =>
+    overlay._deck!.props.onViewStateChange({viewId, viewState, interactionState: {}} as any);
+  const viewState = {longitude: -122, latitude: 37, zoom: 15, bearing: 10, pitch: 20};
+  const target = {center: [-122, 37], zoom: 15, bearing: 10, pitch: 20};
+
+  changeViewState('mapbox', viewState);
+  expect(onViewStateChange).toHaveBeenCalledTimes(1);
+  expect(camera.jumpTo).toHaveBeenCalledWith(target);
+
+  changeViewState('mapbox', {
+    ...viewState,
+    transitionDuration: 200,
+    transitionInterpolator: new FlyToInterpolator()
+  });
+  expect(camera.flyTo).toHaveBeenCalledWith({...target, duration: 200});
+
+  changeViewState('mapbox', {...viewState, transitionDuration: 300});
+  expect(camera.easeTo).toHaveBeenCalledWith({...target, duration: 300});
+
+  // Views beside the map's own view don't move the map
+  changeViewState('minimap', viewState);
+  expect(camera.jumpTo).toHaveBeenCalledTimes(1);
+
+  map.removeControl(overlay);
+});
 
 test('MapboxOverlay#overlaid', async () => {
   const map = new MockMapboxMap({
@@ -343,7 +438,8 @@ webglTest('MapboxOverlay#interleaved', async () => {
 
     expect(overlay._props.useDevicePixels, 'useDevicePixels is not forwarded').toBe(undefined);
 
-    await sleep(100);
+    // Assert the first completed draw before a later animation frame can redraw the same layer.
+    await vi.waitUntil(() => drawLog.length > 0);
     expect(map.getLayer('deck-layer-group-last'), 'Layer group is added').toBeTruthy();
     expect(drawLog, 'layers correctly filtered').toEqual(['poi']);
     drawLog = [];
@@ -353,7 +449,7 @@ webglTest('MapboxOverlay#interleaved', async () => {
       layerFilter: undefined
     });
 
-    await sleep(100);
+    await vi.waitUntil(() => drawLog.length > 0);
     expect(map.getLayer('deck-layer-group-last'), 'Layer group exists').toBeTruthy();
     expect(drawLog, 'layers correctly filtered').toEqual(['cities']);
 
@@ -364,6 +460,25 @@ webglTest('MapboxOverlay#interleaved', async () => {
 
   expect(overlay._deck, 'Deck instance is created').toBeTruthy();
   await renderPromise;
+});
+
+test('MapboxOverlay#interleaved drops useDevicePixels', () => {
+  // The base map owns the drawing buffer size in interleaved mode, so useDevicePixels cannot apply
+  const interleaved = new MapboxOverlay({interleaved: true, useDevicePixels: 1.5});
+  expect(
+    'useDevicePixels' in interleaved._props,
+    'useDevicePixels is dropped in interleaved mode'
+  ).toBeFalsy();
+
+  // setProps must drop it too, even though `interleaved` is not in the partial props
+  interleaved.setProps({useDevicePixels: 1.5});
+  expect(
+    'useDevicePixels' in interleaved._props,
+    'useDevicePixels is dropped by setProps in interleaved mode'
+  ).toBeFalsy();
+
+  const overlaid = new MapboxOverlay({useDevicePixels: 1.5});
+  expect(overlaid._props.useDevicePixels, 'useDevicePixels is kept in overlaid mode').toBe(1.5);
 });
 
 webglTest('MapboxOverlay#interleaved#remove and add', () => {
@@ -392,6 +507,23 @@ webglTest('MapboxOverlay#interleaved#remove and add', () => {
   expect(deck && deck.animationLoop, 'Deck instance is created').toBeTruthy();
   map.removeControl(overlay);
   expect(deck.animationLoop, 'Deck instance is finalized').toBeFalsy();
+});
+
+webglTest('MapboxOverlay#getViewports forwards to the interleaved Deck', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({interleaved: true, layers: []});
+  expect(overlay.getViewports(), 'before addControl').toEqual([]);
+
+  map.addControl(overlay);
+  const deck = overlay._deck!;
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  map.removeControl(overlay);
+  expect(overlay.getViewports(), 'after removeControl').toEqual([]);
 });
 
 webglTest('MapboxOverlay#interleavedNoInitialLayers', async () => {
@@ -630,6 +762,62 @@ for (const {projection, ExpectedView} of PROJECTION_TEST_CASES) {
     await renderPromise;
   });
 }
+
+test('MapboxOverlay#getViewState targets the MapLibre terrain like the MapLibre camera', () => {
+  const TEST_CASES = [
+    {projection: 'mercator', zoom: 10, position: [0, 0, 125]},
+    // MapLibre's globe camera targets sea level, it transitions to Web Mercator from zoom 11 to 12
+    {projection: 'globe', zoom: 10, position: [0, 0, 0]},
+    {projection: 'globe', zoom: 11.5, position: [0, 0, 62.5]},
+    {projection: 'globe', zoom: 12, position: [0, 0, 125]},
+    {projection: 'globe', zoom: 13, position: [0, 0, 125]}
+  ];
+
+  for (const {projection, zoom, position} of TEST_CASES) {
+    // maplibre-gl with terrain
+    const map = {
+      transform: {elevation: 125},
+      getCenter: () => ({lng: 13.47, lat: 48.57}),
+      getZoom: () => zoom,
+      getBearing: () => 0,
+      getPitch: () => 60,
+      getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
+      getRenderWorldCopies: () => true,
+      getTerrain: () => ({source: 'terrain'}),
+      getProjection: () => ({type: projection})
+    } as unknown as Parameters<typeof getViewState>[0];
+
+    expect(getViewState(map).position, `${projection} at zoom ${zoom}`).toEqual(position);
+  }
+});
+
+test('moveMapToViewState converts a zoom from deck.gl back to the mapbox-gl terrain zoom', () => {
+  // mapbox-gl v2 with terrain: the camera is above a raised surface, so deck.gl's zoom differs
+  const map = {
+    transform: {height: 600},
+    getCenter: () => ({lng: 0, lat: 0}),
+    getZoom: () => 10,
+    getBearing: () => 0,
+    getPitch: () => 45,
+    getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
+    getRenderWorldCopies: () => true,
+    getTerrain: () => ({source: 'terrain'}),
+    getFreeCameraOptions: () => ({position: {x: 0.5, y: 0.5005, z: 0.0008}}),
+    jumpTo: vi.fn()
+  } as unknown as Parameters<typeof moveMapToViewState>[0] & {jumpTo: ReturnType<typeof vi.fn>};
+
+  const deckZoom = getViewState(map).zoom;
+  expect(deckZoom, 'deck.gl zoom differs from the map zoom').not.toBeCloseTo(10, 2);
+
+  // A zoom-in widget adds 1 to deck.gl's zoom; the map should end one level in
+  moveMapToViewState(map, {zoom: deckZoom + 1});
+  expect(map.jumpTo.mock.calls[0][0].zoom).toBeCloseTo(11, 6);
+
+  // Without terrain, the zoom passes through
+  const flatMap = {...map, getTerrain: () => null, jumpTo: vi.fn()};
+  moveMapToViewState(flatMap, {zoom: 12});
+  expect(flatMap.jumpTo).toHaveBeenCalledWith({zoom: 12});
+});
 
 webglTest('MapboxOverlay#renderLayersInGroups - constructor', async () => {
   const map = new MockMapboxMap({
@@ -995,4 +1183,18 @@ test('MapboxLayerGroup#afterRender fires onBeforeRender/onAfterRender without no
       getDeckInstance({map, deck});
     });
   });
+});
+
+test('MapboxOverlay#getProjection falls back to mercator before the style is set', () => {
+  const map = new MockMapboxMap({center: {lng: 0, lat: 0}, zoom: 1});
+
+  map.getProjection = () => {
+    throw new TypeError("Cannot read properties of undefined (reading 'projection')");
+  };
+  expect(getProjection(map as any), 'falls back to mercator when getProjection throws').toBe(
+    'mercator'
+  );
+
+  map.getProjection = () => ({type: 'globe'});
+  expect(getProjection(map as any), 'detects globe once the style is set').toBe('globe');
 });

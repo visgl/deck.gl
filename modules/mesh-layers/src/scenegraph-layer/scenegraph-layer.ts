@@ -2,19 +2,42 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Layer, project32, picking, log} from '@deck.gl/core';
-import type {Device} from '@luma.gl/core';
-import {pbrMaterial} from '@luma.gl/shadertools';
+import type {FixedSizeList, Float, Int} from 'apache-arrow';
+
+import {
+  Layer,
+  project32,
+  color,
+  picking,
+  log,
+  _LayerColumns as LayerColumns,
+  _deepEqual as deepEqual
+} from '@deck.gl/core';
+import {type Device, type RenderPipelineParameters} from '@luma.gl/core';
+import {pbrMaterial} from '@luma.gl/shaders';
 import {ScenegraphNode, GroupNode, ModelNode, Model} from '@luma.gl/engine';
-import {GLTFAnimator, PBREnvironment, createScenegraphsFromGLTF} from '@luma.gl/gltf';
-import {GLTFLoader, postProcessGLTF} from '@loaders.gl/gltf';
+import {
+  GLTFAnimator,
+  PBREnvironment,
+  createScenegraphsFromGLTF,
+  postProcessGLTF
+} from '@luma.gl/engine/gltf';
+import {GLTFLoader} from '@loaders.gl/scene/gltf';
 import {waitForGLTFAssets} from './gltf-utils';
 
+import {
+  MESH_COLUMN_DEFINITIONS as COLUMN_DEFINITIONS,
+  prepareMeshColumnTransforms,
+  TRANSFORM_ACCESSORS
+} from '../utils/mesh-columns';
+import type {GPUVector} from '@luma.gl/graph/gpu-data';
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
 import {scenegraphUniforms, ScenegraphProps} from './scenegraph-layer-uniforms';
 import vs from './scenegraph-layer-vertex.glsl';
 import fs from './scenegraph-layer-fragment.glsl';
+import source from './scenegraph-layer.wgsl';
+import {scenegraphPbrMaterial} from './scenegraph-pbr-material';
 
 import {
   UpdateParameters,
@@ -24,6 +47,7 @@ import {
   Position,
   Color,
   Accessor,
+  ArrowAccessor,
   DefaultProps
 } from '@deck.gl/core';
 
@@ -77,34 +101,44 @@ type _ScenegraphLayerProps<DataT> = {
    */
   _imageBasedLightingEnvironment?:
     | PBREnvironment
-    | ((context: {gl: WebGL2RenderingContext; layer: ScenegraphLayer<DataT>}) => PBREnvironment);
+    | ((context: {
+        device?: Device;
+        /** @deprecated Use `device.handle`. */
+        gl?: WebGL2RenderingContext;
+        layer: ScenegraphLayer<DataT>;
+      }) => PBREnvironment);
 
-  /** Anchor position accessor. */
-  getPosition?: Accessor<DataT, Position>;
+  /** @experimental GPU-resident column. */
+  positions?: GPUVector | null;
+  /** @experimental GPU-resident column. */
+  colors?: GPUVector | null;
+  /** Anchor position constant, callback, or Arrow XY/XYZ column. */
+  getPosition?: ArrowAccessor<DataT, Position, FixedSizeList<Int | Float>>;
   /** Color value or accessor.
+   * Accepts a constant, row callback, or numeric Arrow column.
    * @default [255, 255, 255, 255]
    */
-  getColor?: Accessor<DataT, Color>;
+  getColor?: ArrowAccessor<DataT, Color, FixedSizeList<Int | Float>>;
   /**
    * Orientation in [pitch, yaw, roll] in degrees.
    * @see https://en.wikipedia.org/wiki/Euler_angles
    * @default [0, 0, 0]
    */
-  getOrientation?: Accessor<DataT, Readonly<[number, number, number]>>;
+  getOrientation?: ArrowAccessor<DataT, Readonly<[number, number, number]>>;
   /**
    * Scaling factor of the model along each axis.
    * @default [1, 1, 1]
    */
-  getScale?: Accessor<DataT, Readonly<[number, number, number]>>;
+  getScale?: ArrowAccessor<DataT, Readonly<[number, number, number]>>;
   /**
    * Translation from the anchor point, [x, y, z] in meters.
    * @default [0, 0, 0]
    */
-  getTranslation?: Accessor<DataT, Readonly<[number, number, number]>>;
+  getTranslation?: ArrowAccessor<DataT, Readonly<[number, number, number]>>;
   /**
    * TransformMatrix. If specified, `getOrientation`, `getScale` and `getTranslation` are ignored.
    */
-  getTransformMatrix?: Accessor<DataT, number[]>;
+  getTransformMatrix?: ArrowAccessor<DataT, number[]>;
   /**
    * Called after the layer has rendered for the first time.
    * Used by Tile3DLayer to signal that a tile's sublayer is visible,
@@ -145,8 +179,15 @@ const defaultProps: DefaultProps<ScenegraphLayerProps> = {
   sizeMinPixels: {type: 'number', min: 0, value: 0},
   sizeMaxPixels: {type: 'number', min: 0, value: Number.MAX_SAFE_INTEGER},
 
-  getPosition: {type: 'accessor', value: (x: any) => x.position},
-  getColor: {type: 'accessor', value: DEFAULT_COLOR},
+  positions: {type: 'object', value: null, optional: true},
+  colors: {type: 'object', value: null, optional: true},
+  getPosition: {
+    type: 'accessor',
+    arrow: true,
+    constantTypes: ['array'],
+    value: (x: any) => x.position
+  },
+  getColor: {type: 'accessor', arrow: true, value: DEFAULT_COLOR},
 
   // flat or pbr
   _lighting: 'flat',
@@ -156,11 +197,11 @@ const defaultProps: DefaultProps<ScenegraphLayerProps> = {
   // yaw, pitch and roll are in degrees
   // https://en.wikipedia.org/wiki/Euler_angles
   // [pitch, yaw, roll]
-  getOrientation: {type: 'accessor', value: [0, 0, 0]},
-  getScale: {type: 'accessor', value: [1, 1, 1]},
-  getTranslation: {type: 'accessor', value: [0, 0, 0]},
+  getOrientation: {type: 'accessor', arrow: 'row', value: [0, 0, 0]},
+  getScale: {type: 'accessor', arrow: 'row', value: [1, 1, 1]},
+  getTranslation: {type: 'accessor', arrow: 'row', value: [0, 0, 0]},
   // 4x4 matrix
-  getTransformMatrix: {type: 'accessor', value: []},
+  getTransformMatrix: {type: 'accessor', arrow: 'row', value: []},
 
   loaders: [GLTFLoader]
 };
@@ -173,47 +214,62 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   static layerName = 'ScenegraphLayer';
 
   state!: {
+    columns?: LayerColumns;
     scenegraph: GroupNode | null;
     animator: GLTFAnimator | null;
     materials?: {destroy(): void}[] | null;
     models: Model[];
     firstDrawSignaled: boolean;
-  };
+  } & Layer['state'];
 
   getShaders() {
     const defines: {LIGHTING_PBR?: 1} = {};
     let pbr;
+    const isWebGPU = this.context.device?.type === 'webgpu';
 
     if (this.props._lighting === 'pbr') {
-      pbr = pbrMaterial;
+      // The stock pbrMaterial module supplies the existing GLSL PBR path.
+      // WebGPU uses a Scenegraph-specific wrapper because its WGSL source must
+      // adapt the PBR position/normal inputs and camera binding to deck.gl's
+      // project module.
+      pbr = isWebGPU ? scenegraphPbrMaterial : pbrMaterial;
       defines.LIGHTING_PBR = 1;
+    } else if (isWebGPU) {
+      // The flat WGSL path can still sample a glTF base-color texture, so it
+      // needs the Scenegraph PBR module's sampler bindings even though
+      // LIGHTING_PBR is not enabled.
+      pbr = scenegraphPbrMaterial;
     } else {
-      // Dummy shader module needed to handle
-      // pbrMaterial.pbr_baseColorSampler binding
+      // The flat GLSL shader declares pbr_baseColorSampler itself. Register a
+      // name-only module so the glTF material binding is still routed to that
+      // sampler without injecting the full PBR lighting module.
       pbr = {name: 'pbrMaterial'};
     }
 
-    const modules = [project32, picking, scenegraphUniforms, pbr];
-    return super.getShaders({defines, vs, fs, modules});
+    const modules = [project32, color, picking, scenegraphUniforms, pbr];
+    return super.getShaders({defines, vs, fs, source, modules});
   }
 
   initializeState() {
     const attributeManager = this.getAttributeManager();
+    const supportsTransitions = this.context.device.type !== 'webgpu';
     // attributeManager is always defined for primitive layers
     attributeManager!.addInstanced({
       instancePositions: {
         size: 3,
         type: 'float64',
         fp64: this.use64bitPositions(),
+        ...this.usePositionTransforms(),
         accessor: 'getPosition',
-        transition: true
+        transition: supportsTransitions
       },
       instanceColors: {
         type: 'unorm8',
         size: this.props.colorFormat.length,
         accessor: 'getColor',
+        semanticType: 'color',
         defaultValue: DEFAULT_COLOR,
-        transition: true
+        transition: supportsTransitions
       },
       instanceModelMatrix: MATRIX_ATTRIBUTES
     });
@@ -223,6 +279,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     super.updateState(params);
     const {props, oldProps} = params;
 
+    this.updateColumns(params);
+
     if (props.scenegraph !== oldProps.scenegraph) {
       this._updateScenegraph();
     } else if (props._animations !== oldProps._animations) {
@@ -231,12 +289,82 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   }
 
   finalizeState(context: LayerContext) {
+    this.state.columns?.destroy();
     super.finalizeState(context);
     this._destroyScenegraphAssets();
   }
 
   get isLoaded(): boolean {
-    return Boolean(this.state?.scenegraph && super.isLoaded);
+    return Boolean(this.state?.scenegraph && !this.state.columns?.loading && super.isLoaded);
+  }
+
+  /** Uses the prepared column length when callers omit an explicit instance count. */
+  override getNumInstances(): number {
+    return this.state?.columns && !Number.isFinite(this.props.numInstances)
+      ? this.state.columns.length
+      : super.getNumInstances();
+  }
+
+  /** Uses converted positions for bounds while columns are active. */
+  override getBounds() {
+    return this.state?.columns ? this.state.columns.getBounds() : super.getBounds();
+  }
+
+  /** Converts instance columns independently of glTF assets and animation. */
+  private updateColumns(params: UpdateParameters<this>): void {
+    if (!Object.keys(this.resolveColumns(COLUMN_DEFINITIONS)).length) {
+      if (!this.state.columns) return;
+      this.state.columns.destroy();
+      this.state.columns = undefined;
+      this.internalState!.attributeManager = this._getAttributeManager();
+      this.initializeState();
+      return;
+    }
+    if (this.props.extensions.length || Object.keys(this.props.transitions || {}).length) {
+      throw new Error('Scenegraph columns do not support extensions or transitions');
+    }
+    if (!this.state.columns) {
+      this.internalState!.attributeManager?.finalize();
+      this.internalState!.attributeManager = null;
+      this.state.columns = new LayerColumns(
+        this.context.device,
+        {
+          ...COLUMN_DEFINITIONS,
+          colors: {...COLUMN_DEFINITIONS.colors, defaultColor: DEFAULT_COLOR}
+        },
+        'Scenegraph'
+      );
+    }
+    const transformsChanged = TRANSFORM_ACCESSORS.some(
+      name =>
+        !deepEqual(params.props[name], params.oldProps[name], 1) &&
+        (typeof params.props[name] !== 'function' || typeof params.oldProps[name] !== 'function')
+    );
+    void this.state.columns.updateIfNeeded(
+      {
+        ...params,
+        changeFlags: {
+          ...params.changeFlags,
+          dataChanged:
+            params.changeFlags.dataChanged || (transformsChanged ? 'transforms changed' : false)
+        }
+      },
+      {
+        normalizedColors: this.usesNormalizedColors(),
+        dataLoading: this.internalState!.isAsyncPropLoading('data'),
+        changed: () => {
+          this.setState({});
+          this.setNeedsUpdate();
+        },
+        failed: error => this.raiseError(error, 'converting scenegraph columns'),
+        prepareFallbacks: (rows, length, own) =>
+          prepareMeshColumnTransforms(this.context.device, this.props, rows, length, own),
+        positionOptions: {
+          transform: this.usePositionTransforms().transform?.bind(this),
+          fp64: this.use64bitPositions()
+        }
+      }
+    );
   }
 
   private _updateScenegraph(): void {
@@ -247,7 +375,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       // Signature 1: props.scenegraph is a proper luma.gl Scenegraph
       scenegraphData = {scenes: [props.scenegraph]};
     } else if (props.scenegraph && typeof props.scenegraph === 'object') {
-      // Converts loaders.gl gltf to luma.gl scenegraph using the undocumented @luma.gl/experimental function
+      // Converts loaders.gl glTF data to a luma.gl scenegraph.
       const gltf = props.scenegraph;
 
       // Tiles3DLoader already processes GLTF
@@ -286,7 +414,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         models,
         firstDrawSignaled: false
       });
-      this.getAttributeManager()!.invalidateAll();
+      this.getAttributeManager()?.invalidateAll();
     } else if (scenegraph !== null) {
       log.warn('invalid scenegraph:', scenegraph)();
     }
@@ -346,18 +474,32 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     let env: PBREnvironment | undefined;
     if (_imageBasedLightingEnvironment) {
       if (typeof _imageBasedLightingEnvironment === 'function') {
-        env = _imageBasedLightingEnvironment({gl: this.context.gl, layer: this});
+        env = _imageBasedLightingEnvironment({
+          device: this.context.device,
+          gl: this.context.gl,
+          layer: this
+        });
       } else {
         env = _imageBasedLightingEnvironment;
       }
     }
+
+    const parameters =
+      this.context.device.type === 'webgpu'
+        ? ({
+            depthWriteEnabled: true,
+            depthCompare: 'less-equal'
+          } satisfies RenderPipelineParameters)
+        : undefined;
 
     return {
       imageBasedLightingEnvironment: env,
       modelOptions: {
         id: this.props.id,
         isInstanced: true,
-        bufferLayout: this.getAttributeManager()!.getBufferLayouts(),
+        bufferLayout:
+          this.state.columns?.getBufferLayouts() ?? this.getAttributeManager()!.getBufferLayouts(),
+        parameters,
         ...this.getShaders()
       },
       // tangents are not supported
@@ -366,7 +508,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   }
 
   draw({context}) {
-    if (!this.state.scenegraph) return;
+    if (!this.state.scenegraph || (this.state.columns?.loading && !this.state.columns.length))
+      return;
 
     if (this.props._animations && this.state.animator) {
       this.state.animator.setTime(context.timeline.getTime());
@@ -386,10 +529,17 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         model.setInstanceCount(numInstances);
 
         const scenegraphProps: ScenegraphProps = {
+          rowIndexOffset: 0,
           sizeScale,
           sizeMinPixels,
           sizeMaxPixels,
-          composeModelMatrix: shouldComposeModelMatrix(viewport, coordinateSystem),
+          composeModelMatrix: shouldComposeModelMatrix(
+            viewport,
+            this.state.sourceCrs?.signature || coordinateSystem,
+            Boolean(this.state.preproject)
+          )
+            ? 1
+            : 0,
           sceneModelMatrix: worldMatrix
         };
 
@@ -397,7 +547,14 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           pbrProjection: pbrProjectionProps,
           scenegraph: scenegraphProps
         });
-        model.draw(renderPass);
+        if (this.state.columns) {
+          this.state.columns.draw(model, renderPass, (offset, rowCount) => {
+            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
+            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
+          });
+        } else {
+          model.draw(renderPass);
+        }
       }
     });
 

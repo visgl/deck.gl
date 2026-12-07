@@ -50,7 +50,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {ScreenshotWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ScreenshotWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -83,6 +84,12 @@ The `ScreenshotWidget` accepts the generic [`WidgetProps`](../core/widget.md#wid
 * Default: `'Screenshot'`
 
 Tooltip message displayed while hovering a mouse over the widget.
+
+#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
+
+* Default: value of `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `filename` (string, optional) {#filename}
 

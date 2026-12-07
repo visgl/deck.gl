@@ -61,7 +61,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {GimbalWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {GimbalWidget} from '@deck.gl/react/widgets';
 import {OrbitView} from '@deck.gl/core';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -88,7 +89,8 @@ function App() {
 
 ```tsx
 import React, {useState, useCallback} from 'react';
-import DeckGL, {GimbalWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {GimbalWidget} from '@deck.gl/react/widgets';
 import {OrbitView, type OrbitViewState} from '@deck.gl/core';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -138,6 +140,12 @@ The `GimbalWidgetProps` accepts the generic [`WidgetProps`](../core/widget.md#wi
 * Default: `'Gimbal'`
 
 Tooltip message displayed while hovering a mouse over the widget.
+
+#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
+
+* Default: value of `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `strokeWidth` (number, optional) {#strokewidth}
 

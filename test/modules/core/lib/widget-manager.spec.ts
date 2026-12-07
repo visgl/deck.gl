@@ -3,10 +3,16 @@
 // Copyright (c) vis.gl contributors
 
 /* global document */
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 
 import {WidgetManager} from '@deck.gl/core/lib/widget-manager';
-import {Widget, WebMercatorViewport, type WidgetProps, type WidgetPlacement} from '@deck.gl/core';
+import {
+  Widget,
+  WebMercatorViewport,
+  log,
+  type WidgetProps,
+  type WidgetPlacement
+} from '@deck.gl/core';
 
 type TestWidgetProps = WidgetProps & {
   placement?: WidgetPlacement;
@@ -117,6 +123,42 @@ test('WidgetManager#setProps', () => {
   expect(widgetB2.isVisible, 'widget.onRemove is called').toBeFalsy();
 });
 
+test('WidgetManager#setProps#duplicate ids', () => {
+  const container = document.createElement('div');
+  const widgetManager = new WidgetManager({deck: mockDeckInstance, parentElement: container});
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+
+  try {
+    // Re-render several times with two new instances that share an id each time
+    for (let version = 1; version <= 3; version++) {
+      widgetManager.setProps({
+        widgets: [
+          new TestWidget({id: 'A', version}),
+          new TestWidget({id: 'A', version: version + 10})
+        ]
+      });
+
+      expect(widgetManager.getWidgets(), 'only one widget is mounted').toHaveLength(1);
+      expect(
+        container.querySelectorAll('.deck-test-widget'),
+        'only one widget element is in the DOM'
+      ).toHaveLength(1);
+      expect(widgetManager.getWidgets()[0].props.version, 'the first widget wins').toBe(version);
+    }
+    expect(warn).toHaveBeenCalledWith('Multiple widgets with same id A');
+
+    widgetManager.setProps({widgets: []});
+    expect(widgetManager.getWidgets(), 'all widgets are removed').toHaveLength(0);
+    expect(
+      container.querySelectorAll('.deck-test-widget'),
+      'no widget element is left'
+    ).toHaveLength(0);
+  } finally {
+    warn.mockRestore();
+    widgetManager.finalize();
+  }
+});
+
 test('WidgetManager#finalize', () => {
   const container = document.createElement('div');
   const widgetManager = new WidgetManager({deck: mockDeckInstance, parentElement: container});
@@ -216,6 +258,66 @@ test('WidgetManager#onRedraw#without viewId', () => {
   });
   expect(onViewportChangeCalledCount, 'widget.onViewportChange called').toBe(4);
   expect(onRedrawCalledCount, 'widget.onRedraw called').toBe(3);
+
+  widgetManager.finalize();
+});
+
+test('WidgetManager#onRedraw#without viewId uses parent size', () => {
+  const parentElement = document.createElement('div');
+  Object.defineProperty(parentElement, 'clientWidth', {value: 1200});
+  Object.defineProperty(parentElement, 'clientHeight', {value: 800});
+  const widgetManager = new WidgetManager({
+    deck: mockDeckInstance,
+    parentElement
+  });
+
+  const widget = new TestWidget({id: 'A'});
+  widgetManager.addDefault(widget);
+  widgetManager.onRedraw({viewports: [], layers: []});
+
+  const container = widgetManager.containers['root'];
+  expect(container.style.width, 'root container width uses parent size').toBe('1200px');
+  expect(container.style.height, 'root container height uses parent size').toBe('800px');
+
+  widgetManager.finalize();
+});
+
+test('WidgetManager#onRedraw#viewId uses canvas offset', () => {
+  const parentElement = document.createElement('div');
+  const canvasContext = {
+    getCSSSize: () => [400, 300],
+    getPosition: () => [300, 200],
+    updatePosition() {}
+  };
+  parentElement.getBoundingClientRect = () => ({left: 0, top: 0}) as DOMRect;
+  const widgetManager = new WidgetManager({
+    deck: {...mockDeckInstance, getCanvasContext: () => canvasContext},
+    parentElement
+  });
+
+  const widget = new TestWidget({id: 'A', viewId: 'minimap'});
+  widgetManager.addDefault(widget);
+  widgetManager.onRedraw({
+    viewports: [
+      new WebMercatorViewport({
+        id: 'minimap',
+        x: 7,
+        y: 8,
+        width: 100,
+        height: 80,
+        longitude: 0,
+        latitude: 0,
+        zoom: 0
+      })
+    ],
+    layers: []
+  });
+
+  const container = widgetManager.containers['minimap'];
+  expect(container.style.left, 'view container includes canvas x offset').toBe('307px');
+  expect(container.style.top, 'view container includes canvas y offset').toBe('208px');
+  expect(container.style.width, 'view container width uses viewport width').toBe('100px');
+  expect(container.style.height, 'view container height uses viewport height').toBe('80px');
 
   widgetManager.finalize();
 });
@@ -450,6 +552,50 @@ test('WidgetManager#onHover, onEvent#viewId', () => {
 
   expect(onHoverCalledCount, 'widget.onHover is not called').toBe(1);
   expect(onClickCalledCount, 'widget.onClick is not called').toBe(2);
+
+  widgetManager.finalize();
+});
+
+test('WidgetManager#setProps#replaces a widget of another class with the same id', () => {
+  class OtherTestWidget extends TestWidget {
+    static defaultProps = {...TestWidget.defaultProps, id: 'other-test-widget'};
+  }
+
+  const container = document.createElement('div');
+  const widgetManager = new WidgetManager({deck: mockDeckInstance, parentElement: container});
+
+  const widget = new TestWidget({id: 'shared', version: 1});
+  widgetManager.setProps({widgets: [widget]});
+
+  const otherWidget = new OtherTestWidget({id: 'shared', version: 2});
+  widgetManager.setProps({widgets: [otherWidget]});
+  expect(widgetManager.getWidgets(), 'the new class is used').toEqual([otherWidget]);
+  expect(widget.isVisible, 'old widget is removed').toBe(false);
+  expect(widget.props.version, 'old widget keeps its own props').toBe(1);
+  expect(otherWidget.isVisible, 'new widget is added').toBe(true);
+
+  widgetManager.finalize();
+});
+
+test('WidgetManager#setProps#reuses a widget when only the class identity changes', () => {
+  // A hot module reload, or a second copy of a package, creates a new class with the same
+  // default id. The widget is the same type, so the old instance is kept.
+  class ReloadedTestWidget extends TestWidget {
+    static defaultProps = {...TestWidget.defaultProps};
+  }
+
+  const container = document.createElement('div');
+  const widgetManager = new WidgetManager({deck: mockDeckInstance, parentElement: container});
+
+  const widget = new TestWidget({id: 'shared', version: 1});
+  widgetManager.setProps({widgets: [widget]});
+
+  const reloadedWidget = new ReloadedTestWidget({id: 'shared', version: 2});
+  widgetManager.setProps({widgets: [reloadedWidget]});
+  expect(widgetManager.getWidgets(), 'the old instance is kept').toEqual([widget]);
+  expect(widget.isVisible, 'old widget stays mounted').toBe(true);
+  expect(widget.props.version, 'old widget takes the new props').toBe(2);
+  expect(reloadedWidget.isVisible, 'new instance is not added').toBe(false);
 
   widgetManager.finalize();
 });
