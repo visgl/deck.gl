@@ -1,0 +1,1 @@
+function e(e){if(!e.picked||!e.layer)return null;let t=Math.max(e.index,0),n=e.arrow,r=n?`\nbatch ${(n.batchIndex+1).toLocaleString()} / batch row ${n.batchRowIndex.toLocaleString()}`:``;return`${e.layer.id}\nrow ${t.toLocaleString()}${r}`}export{e as t};

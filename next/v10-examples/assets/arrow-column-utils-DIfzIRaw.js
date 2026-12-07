@@ -1,0 +1,1 @@
+function e(e){let t=e;return!!(t&&Number.isInteger(t.numRows)&&Array.isArray(t.batches)&&Array.isArray(t.schema?.fields)&&typeof t.get==`function`&&typeof t.getChild==`function`)}function t(e){let t=e;return!!(t&&Number.isInteger(t.numRows)&&Array.isArray(t.schema?.fields)&&Array.isArray(t.data?.children)&&typeof t.get==`function`&&typeof t.getChild==`function`)}export{e as n,t};
