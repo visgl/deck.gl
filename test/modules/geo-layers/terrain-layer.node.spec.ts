@@ -124,3 +124,39 @@ test('TerrainLayer#CustomProjectionView keeps _subLayerProps.mesh overrides for 
   expect(meshLayer.props.visible).toBe(false);
   expect(meshLayer.props.pickable).toBe(false);
 });
+
+test('TerrainLayer#CustomProjectionView keeps the mesh when only the view resolution changes', async () => {
+  // The resolution does not change the converted mesh or its origin.
+  const view = new CustomProjectionView({
+    crs: '+proj=eqearth +datum=WGS84 +units=m',
+    resolution: 64
+  });
+  await view.initialize();
+  const fineViewport = view.makeViewport({
+    width: 400,
+    height: 300,
+    viewState: {center: [0, 0, 0], zoom: TILE_ZOOM}
+  })!;
+  expect(fineViewport.projectionSignature).not.toBe(viewport.projectionSignature);
+
+  const layer = new TerrainLayer({
+    elevationData: 'terrain.png',
+    bounds: [-10, -10, 10, 10],
+    fetch: () => new Promise(() => {})
+  });
+  const update = (context: Viewport) => {
+    layer.context = {viewport: context} as typeof layer.context;
+    layer.updateState({props: layer.props, oldProps: layer.props} as Parameters<
+      typeof layer.updateState
+    >[0]);
+    return {
+      terrain: layer.state.terrain,
+      id: (layer.renderLayers() as {id: string}).id
+    };
+  };
+  layer.state = {isTiled: false};
+  const before = update(viewport);
+  const after = update(fineViewport);
+  expect(after.terrain).toBe(before.terrain);
+  expect(after.id).toBe(before.id);
+});
