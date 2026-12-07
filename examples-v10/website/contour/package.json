@@ -16,7 +16,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-map-gl": "^8.0.0",
-    "@loaders.gl/tables": "^5.0.3"
+    "@loaders.gl/tables": "^5.0.5"
   },
   "devDependencies": {
     "typescript": "^4.6.0",

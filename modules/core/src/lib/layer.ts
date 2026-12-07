@@ -52,7 +52,7 @@ import type {Loader} from '@loaders.gl/core/loader-utils';
 import type {CoordinateSystem} from './constants';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import type Attribute from './attribute/attribute';
-import type {Model, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
+import type {Model, ModelDrawOptions, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
 import type {PickingInfo, GetPickingInfoParams} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
 import type {NumericArray} from '../types/types';
@@ -1637,10 +1637,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       const webGPUDrawParameters =
         context.device instanceof WebGLDevice ? null : splitWebGPUDrawParameters(parameters);
 
-      applyModelParameters(this.getModels(), parameters, webGPUDrawParameters, offsets);
-
       // Call subclass lifecycle method
       if (context.device instanceof WebGLDevice) {
+        for (const model of this.getModels()) {
+          model.setParameters(parameters);
+        }
         const {colorMask, ...webGLParameters} = parameters;
         if (typeof colorMask === 'number') {
           Object.assign(webGLParameters, {
@@ -1668,13 +1669,38 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         const previousParameters = renderPass.getParameters();
         try {
           renderPass.setParameters(webGPUDrawParameters?.renderPassParameters || {});
-          const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
-
-          for (const extension of this.props.extensions) {
-            extension.draw.call(this, opts, extension);
-          }
-
-          this.draw(opts);
+          withModelDrawOptions(
+            this.getModels(),
+            renderPass,
+            model => ({
+              pipelineParameters: {
+                // Supply defaults only where the model has no authored depth state.
+                ...(model.parameters.depthWriteEnabled === undefined && {depthWriteEnabled: true}),
+                ...(model.parameters.depthCompare === undefined && {depthCompare: 'less-equal'}),
+                // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
+                ...(model.topology.startsWith('triangle') &&
+                  model.parameters.depthBias === undefined &&
+                  model.parameters.depthBiasSlopeScale === undefined && {
+                    depthBias: Math.round(offsets[1]),
+                    depthBiasSlopeScale: offsets[0]
+                  }),
+                ...webGPUDrawParameters?.pipelineParameters
+              }
+            }),
+            () => {
+              const opts: DrawOptions = {
+                renderPass,
+                shaderModuleProps,
+                uniforms,
+                parameters,
+                context
+              };
+              for (const extension of this.props.extensions) {
+                extension.draw.call(this, opts, extension);
+              }
+              this.draw(opts);
+            }
+          );
         } finally {
           renderPass.setParameters(previousParameters);
         }
@@ -1979,54 +2005,44 @@ function splitWebGPUDrawParameters(parameters: LumaParameters): {
 }
 
 /**
- * Records the parameters that the last draw set on each WebGPU model and the parameters it composed
- * them from. The next draw composes from the latter. A pass that overrides parameters for its own
- * draws then leaves the model as it was for the passes after it.
+ * Supplies deck.gl overrides to draws of registered models, including custom layers that call
+ * model.draw(renderPass) directly. The model retains its authored pipeline state.
  */
-const lastModelParameters = new WeakMap<
-  LumaGPUVectorModel,
-  {base: LumaGPUVectorModel['parameters']; composed: LumaGPUVectorModel['parameters']}
->();
-
-/**
- * A WebGPU pipeline needs a depth state that matches the render pass's depth attachment. A model's
- * own depth state wins over this default.
- */
-const WEBGPU_DEFAULT_DEPTH_PARAMETERS: LumaParameters = {
-  depthWriteEnabled: true,
-  depthCompare: 'less-equal'
-};
-
-function applyModelParameters(
+function withModelDrawOptions(
   models: LumaGPUVectorModel[],
-  parameters: LumaParameters,
-  webGPUDrawParameters: ReturnType<typeof splitWebGPUDrawParameters> | null,
-  polygonOffset: number[]
+  renderPass: RenderPass,
+  getOptions: (model: LumaGPUVectorModel) => ModelDrawOptions,
+  drawLayer: () => void
 ): void {
-  for (const model of models) {
-    if (model.device.type === 'webgpu') {
-      // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
-      // Compose from the parameters the model had before the last draw. If the owner has set new
-      // parameters since, those are the base.
-      const lastDraw = lastModelParameters.get(model);
-      const base =
-        lastDraw && lastDraw.composed === model.parameters ? lastDraw.base : model.parameters;
-      model.setParameters({
-        ...WEBGPU_DEFAULT_DEPTH_PARAMETERS,
-        ...base,
-        // WebGPU depth bias, like WebGL polygon offset, applies only to triangles. A model's own
-        // depth bias replaces the layer's polygon offset, as luma.gl does on WebGL.
-        ...(model.topology.startsWith('triangle') &&
-          base.depthBias === undefined &&
-          base.depthBiasSlopeScale === undefined && {
-            depthBias: Math.round(polygonOffset[1]),
-            depthBiasSlopeScale: polygonOffset[0]
-          }),
-        ...webGPUDrawParameters?.pipelineParameters
+  const restore: (() => void)[] = [];
+  try {
+    for (const model of new Set(models)) {
+      const draw = model.draw;
+      const ownDraw = Object.hasOwn(model, 'draw');
+      model.draw = function (pass, options) {
+        if (pass !== renderPass) {
+          return draw.call(this, pass, options);
+        }
+        const {pipelineParameters} = getOptions(this);
+        return draw.call(this, pass, {
+          ...options,
+          pipelineParameters: options?.pipelineParameters
+            ? {...pipelineParameters, ...options.pipelineParameters}
+            : pipelineParameters
+        });
+      };
+      restore.push(() => {
+        if (ownDraw) {
+          model.draw = draw;
+        } else {
+          Reflect.deleteProperty(model, 'draw');
+        }
       });
-      lastModelParameters.set(model, {base, composed: model.parameters});
-    } else {
-      model.setParameters(parameters);
+    }
+    drawLayer();
+  } finally {
+    for (const restoreDraw of restore) {
+      restoreDraw();
     }
   }
 }

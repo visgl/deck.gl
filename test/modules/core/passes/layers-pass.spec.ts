@@ -593,8 +593,9 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
       topology: 'triangle-list',
       parameters: {depthWriteEnabled: false},
       shaderInputs: {setProps() {}},
-      setParameters(parameters) {
-        this.parameters = parameters;
+      draw(_pass, {pipelineParameters}) {
+        drawnParameters[id] = {...this.parameters, ...pipelineParameters};
+        return true;
       },
       destroy() {}
     };
@@ -603,8 +604,8 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
       parameters: id === 'forced' ? {depthWriteEnabled: true} : {}
     });
     vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
-    vi.spyOn(layer, 'draw').mockImplementation(() => {
-      drawnParameters[id] = model.parameters;
+    vi.spyOn(layer, 'draw').mockImplementation(({renderPass}) => {
+      model.draw(renderPass, {});
     });
     return layer;
   });

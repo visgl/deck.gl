@@ -26,6 +26,9 @@ import {createDeckGL, DeckGL} from '@deck.gl/react/dom/components';
 import {DeckGL as MapboxDeckGL} from '@deck.gl/react/dom/mapbox';
 import {DeckGL as MapLibreDeckGL} from '@deck.gl/react/dom/maplibre';
 
+/** The `onAfterRender` that `DeckGL` adds for the view hooks and `<Html>`. */
+const AFTER_RENDER = expect.any(Function);
+
 // Mock the reconciler module
 vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
   const {_RootErrorBoundary, _useReactTooltip} = await importOriginal();
@@ -155,7 +158,10 @@ describe('DeckGL Component Tests', () => {
         const secondOverlay = createOverlay.mock.results[1]?.value;
 
         expect(createOverlay).toHaveBeenCalledTimes(2);
-        expect(createOverlay).toHaveBeenLastCalledWith({interleaved: true});
+        expect(createOverlay).toHaveBeenLastCalledWith({
+          interleaved: true,
+          onAfterRender: AFTER_RENDER
+        });
         expect(mockUnmountAtNode).toHaveBeenCalledExactlyOnceWith(firstRoot);
         expect(onDeckChange.mock.calls).toEqual([[firstOverlay], [null], [secondOverlay]]);
       }
@@ -175,7 +181,10 @@ describe('DeckGL Component Tests', () => {
       const rootElement = mockCreateRoot.mock.calls[0][0] as HTMLDivElement;
       const overlay = createOverlay.mock.results[0]?.value;
 
-      expect(createOverlay).toHaveBeenCalledExactlyOnceWith({interleaved: true});
+      expect(createOverlay).toHaveBeenCalledExactlyOnceWith({
+        interleaved: true,
+        onAfterRender: AFTER_RENDER
+      });
       expect(container.childElementCount).toBe(0);
       expect(rootElement).toBeInstanceOf(HTMLDivElement);
       expect(rootElement.isConnected).toBe(false);
@@ -268,7 +277,11 @@ describe('DeckGL Component Tests', () => {
       expect(secondRoot).toBeInstanceOf(HTMLDivElement);
       expect(secondRoot).not.toBe(firstRoot);
       expect(mockUnmountAtNode).toHaveBeenCalledExactlyOnceWith(firstRoot);
-      expect(createExternalOverlay).toHaveBeenLastCalledWith({enabled: true, pickingRadius: 5});
+      expect(createExternalOverlay).toHaveBeenLastCalledWith({
+        enabled: true,
+        pickingRadius: 5,
+        onAfterRender: AFTER_RENDER
+      });
       expect(onDeckChange.mock.calls).toEqual([
         [firstOverlay],
         [firstOverlay],
@@ -297,7 +310,7 @@ describe('DeckGL Component Tests', () => {
 
       expect(createExternalOverlay).toHaveBeenCalledOnce();
       expect(mockUnmountAtNode).not.toHaveBeenCalled();
-      expect(mockConfigure).toHaveBeenLastCalledWith({enabled: true});
+      expect(mockConfigure).toHaveBeenLastCalledWith({enabled: true, onAfterRender: AFTER_RENDER});
     });
 
     it('keeps one detached registry key across StrictMode effect replay', () => {
