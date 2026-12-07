@@ -18,6 +18,7 @@ import type {OrthographicViewState} from '@deck.gl/core';
 import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
 
+/** Renders the Deep Zoom image tile layer as a React component. */
 const Tile2DLayer = createLayerComponent(DeckTile2DLayer);
 
 const INITIAL_VIEW_STATE: OrthographicViewState = {

@@ -44,6 +44,7 @@ const MINIMAP_HTML_STYLE = {boxShadow: '0 0 8px 2px rgba(0,0,0,0.15)'};
 /** Fills the `<Html>` element, which has the minimap view's size. */
 const MINIMAP_MAP_SIZE = {width: '100%', height: '100%'};
 
+/** Renders the radio service contours as a React vector tile layer. */
 const MVT2DLayer = createLayerComponent(DeckMVT2DLayer);
 
 const INITIAL_VIEW_STATE: MapViewState = {
