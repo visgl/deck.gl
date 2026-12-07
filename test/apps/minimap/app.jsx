@@ -41,10 +41,14 @@ const MAP_SIZE = {width: '100%', height: '100%'};
  * @param animationSpeed Timestamp units per second.
  */
 function useAnimationTime(loopLength, animationSpeed) {
+  /** The animation time, in the data's timestamp unit. */
   const [time, setTime] = useState(0);
   useEffect(() => {
+    /** The pending animation frame, to cancel on cleanup. */
     let frame;
+    /** Sets the time from the clock and schedules the next frame. */
     const animate = () => {
+      /** Length of one loop, in seconds. */
       const loopTime = loopLength / animationSpeed;
       setTime((((Date.now() / 1000) % loopTime) / loopTime) * loopLength);
       frame = window.requestAnimationFrame(animate);
@@ -66,11 +70,14 @@ export function App({
   loopLength = 1800,
   animationSpeed = 30
 }) {
+  /** The camera of each view. */
   const [viewState, setViewState] = useState(INITIAL_VIEW_STATE);
+  /** The trips animation time. */
   const time = useAnimationTime(loopLength, animationSpeed);
 
   /** Moves the view that changed, and the other view's center with it. */
   const onViewStateChange = useCallback(({viewState: next, viewId}) => {
+    /** The center the other view moves to. */
     const {longitude, latitude} = next;
     setViewState(current =>
       viewId === 'minimap'
@@ -137,6 +144,7 @@ export function App({
 }
 
 /* global document */
+/** The element the app renders into. */
 const container = document.body.appendChild(document.createElement('div'));
 container.style.cssText = 'position: relative; width: 100vw; height: 100vh;';
 createRoot(container).render(<App />);
