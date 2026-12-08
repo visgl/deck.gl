@@ -50,9 +50,10 @@
     "jsdom": false
   },
   "resolutions": {
-    "undici@npm:7.29.0": "7.30.1",
+    "handlebars": "4.7.10",
     "apache-arrow": "^21.2.0",
-    "lodash-es": "4.18.1"
+    "lodash-es": "4.18.1",
+    "undici@npm:7.29.0": "7.30.1"
   },
   "devDependencies": {
     "@deck.gl-community/panels": "^9.4.2",
