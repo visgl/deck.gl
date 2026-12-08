@@ -406,6 +406,13 @@ test.for(storageCases)(
           {timeout: 15_000}
         )
         .toEqual([1, 'inside']);
+      const drawable = layer.context.layerManager
+        .getLayers()
+        .find(sublayer => sublayer.id.startsWith(layer.id + '-') && !sublayer.isComposite)!;
+      drawable.disablePickingIndex(1);
+      expect(await deck.pickObjectAsync({x: 32, y: 32})).toBeNull();
+      drawable.restorePickingColors();
+      expect((await deck.pickObjectAsync({x: 32, y: 32}))?.index).toBe(1);
       if (type === 'geoarrow.polygon') {
         const [x, y] = deck.getViewports()[0].project(mapView ? [-121.75, 38.1] : [5, 5]);
         expect(await deck.pickObjectAsync({x: Math.round(x), y: Math.round(y)})).toBeNull();

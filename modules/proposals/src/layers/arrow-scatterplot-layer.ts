@@ -4,12 +4,8 @@
 
 import {CompositeLayer, type Color, type LayerContext, type UpdateParameters} from '@deck.gl/core';
 import {GPUScatterplotLayer, type GPUScatterplotLayerProps} from './gpu-scatterplot-layer';
-<<<<<<< HEAD
-import type {GPUVector} from '@luma.gl/graph/api';
-import {DataType, Table, Vector, type FixedSizeList, type Float32, type Uint8} from 'apache-arrow';
-=======
 import {makeArrowFixedSizeListVector} from '@luma.gl/graph/arrow';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 import {
   DataType,
   Float32,
@@ -20,7 +16,6 @@ import {
   type FixedSizeList,
   type Uint8
 } from 'apache-arrow';
->>>>>>> 2d828a348f (fix(proposals): draw GPU scatterplot batches and support GeoArrow points)
 import {
   createLayerGPUVectors,
   destroyLayerGPUVectors,
