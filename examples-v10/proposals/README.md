@@ -20,7 +20,7 @@ yarn build-private-examples
 # Or build selected examples:
 yarn build-private-examples arrow-path-layer gpu-graph-explorer
 # Start an example:
-yarn --cwd examples-v10/proposals/arrow-path-layer start
+npm --prefix examples-v10/proposals/arrow-path-layer run start
 # Run the private module tests (including example integration tests):
 yarn test-private
 ```

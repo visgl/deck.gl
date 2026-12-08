@@ -82,6 +82,7 @@ new ScatterplotLayer({
 - `setProps(props)` updates the underlying Deck properties. It cannot change `interleaved`.
 - `pickObject`, `pickObjects`, and `pickMultipleObjects` forward to Deck's picking methods.
 - `getCanvas()` returns MapLibre's canvas in interleaved mode and Deck's canvas otherwise.
+- `getViewports()` is the equivalent of `deck.getViewports()`, and returns an empty list before the control has drawn and after it is removed.
 - `finalize()` removes the control and releases its resources.
 
 ## Compatibility

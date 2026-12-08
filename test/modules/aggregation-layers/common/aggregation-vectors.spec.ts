@@ -7,7 +7,7 @@ import {test, expect, vi} from 'vitest';
 import {Buffer} from '@luma.gl/core';
 import {LayerExtension, OrthographicView, Attribute} from '@deck.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {
   ScreenGridLayer,
   GridLayer,
