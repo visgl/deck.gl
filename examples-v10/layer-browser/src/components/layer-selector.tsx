@@ -13,8 +13,19 @@ const propTypes = {
   onUpdateLayer: PropTypes.func.isRequired
 };
 
-export default class LayerSelector extends PureComponent {
-  _renderExampleButton(exampleName, example) {
+type Controls = React.ComponentProps<typeof LayerControls>;
+type Example = Pick<Controls, 'layer' | 'propTypes'>;
+type Categories = Record<string, Record<string, Example>>;
+type SelectorProps = {
+  examples: Categories;
+  activeExamples: Record<string, Controls['settings'] | boolean>;
+  onToggleLayer: (name: string, example: Example) => void;
+  onUpdateLayer: (name: string, settings: Controls['settings']) => void;
+};
+
+export default class LayerSelector extends PureComponent<SelectorProps> {
+  static propTypes = propTypes;
+  _renderExampleButton(exampleName: string, example: Example) {
     const {activeExamples} = this.props;
 
     const settings = activeExamples[exampleName];
@@ -35,7 +46,7 @@ export default class LayerSelector extends PureComponent {
 
         {settings && (
           <LayerControls
-            settings={settings}
+            settings={typeof settings === 'object' ? settings : {}}
             layer={example.layer}
             propTypes={example.propTypes}
             onChange={this.props.onUpdateLayer.bind(this, exampleName)}
@@ -45,7 +56,7 @@ export default class LayerSelector extends PureComponent {
     );
   }
 
-  _renderExampleCategories(examples) {
+  _renderExampleCategories(examples: Categories) {
     return Object.keys(examples).map(categoryName => {
       const category = examples[categoryName];
       return (
@@ -65,5 +76,3 @@ export default class LayerSelector extends PureComponent {
     );
   }
 }
-
-LayerSelector.propTypes = propTypes;

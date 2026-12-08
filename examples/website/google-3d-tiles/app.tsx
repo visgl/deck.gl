@@ -15,7 +15,7 @@ import {DataFilterExtension, _TerrainExtension as TerrainExtension} from '@deck.
 const GOOGLE_MAPS_API_KEY = process.env.GoogleMapsAPIKey; // eslint-disable-line
 const TILESET_URL = 'https://tile.googleapis.com/v1/3dtiles/root.json';
 
-export const COLORS = [
+export const COLORS: [number, number, number][] = [
   [254, 235, 226],
   [251, 180, 185],
   [247, 104, 161],
@@ -23,7 +23,10 @@ export const COLORS = [
   [122, 1, 119]
 ];
 
-const colorScale = scaleLinear().clamp(true).domain([0, 50, 100, 200, 300]).range(COLORS);
+const colorScale = scaleLinear<[number, number, number]>()
+  .clamp(true)
+  .domain([0, 50, 100, 200, 300])
+  .range(COLORS);
 
 const INITIAL_VIEW_STATE = {
   latitude: 50.089,

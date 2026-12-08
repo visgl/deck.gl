@@ -51,12 +51,10 @@ const deckOverlay = new DeckOverlay({
     }),
     new ArcLayer<Airport>({
       id: 'arcs',
-      data: airports,
+      data: majorAirports,
       parameters: {
         cullMode: 'none'
       },
-      dataTransform: (d: {features: Airport[]}) =>
-        d.features.filter(f => f.properties.scalerank < 4),
       // Styles
       getSourcePosition: f => [-0.4531566, 51.4709959], // London
       getTargetPosition: f => [f.geometry.coordinates[0], f.geometry.coordinates[1]],

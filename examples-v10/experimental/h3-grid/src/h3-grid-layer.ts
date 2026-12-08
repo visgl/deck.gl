@@ -30,12 +30,12 @@ export default class H3GridLayer extends CompositeLayer<
       getTileData: tile => getHexagonsInBoundingBox(tile.bbox, resolution),
       renderSubLayers: props => {
         const {tile} = props;
-        getTileInfo(tile, resolution);
+        const info = getTileInfo(tile, resolution);
 
         return new H3HexagonLayer(props, {
           getHexagon: d => d,
-          highPrecision: tile.hasMultipleFaces,
-          centerHexagon: tile.centerHexagon
+          highPrecision: info.hasMultipleFaces,
+          centerHexagon: info.centerHexagon
           // uncomment to debug
           // getFillColor: getTileColor(tile)
         });

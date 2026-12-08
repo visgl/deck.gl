@@ -25,20 +25,30 @@ const majorAirports = airports.then(({features}) =>
 );
 
 // A React wrapper around https://deck.gl/docs/api-reference/arcgis/deck-layer
-function DeckGLLayer(props) {
-  const [layer, setLayer] = useState(null);
+type ArcGISDeckLayer = InstanceType<Awaited<ReturnType<typeof loadArcGISModules>>['DeckLayer']>;
+type OverlayProps = Pick<import('@deck.gl/core').DeckProps, 'layers' | 'getTooltip'> & {
+  map?: {add(layer: ArcGISDeckLayer): void; remove(layer: ArcGISDeckLayer): void};
+};
+
+function DeckGLLayer(props: OverlayProps) {
+  const [layer, setLayer] = useState<ArcGISDeckLayer | null>(null);
 
   useEffect(() => {
-    let deckLayer;
-    loadArcGISModules().then(({DeckLayer}) => {
+    let deckLayer: ArcGISDeckLayer;
+    let active = true;
+    loadArcGISModules([], {}).then(({DeckLayer}) => {
+      if (!active) return;
       deckLayer = new DeckLayer({});
       setLayer(deckLayer);
-      props.map.add(deckLayer);
+      props.map?.add(deckLayer);
     });
 
     // clean up
-    return () => deckLayer && props.map.remove(deckLayer);
-  }, []);
+    return () => {
+      active = false;
+      if (deckLayer) props.map?.remove(deckLayer);
+    };
+  }, [props.map]);
 
   if (layer) {
     layer.deck.set(props);

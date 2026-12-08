@@ -14,7 +14,7 @@ import SAMPLE_GRAPH from './sample-graph.json';
 const BezierGraphLayer = createLayerComponent(DeckBezierGraphLayer);
 
 const INITIAL_VIEW_STATE = {
-  target: [0, 0, 0],
+  target: [0, 0, 0] as [number, number, number],
   zoom: 1
 };
 

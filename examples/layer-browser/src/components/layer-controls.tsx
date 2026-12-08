@@ -35,12 +35,40 @@ const PROP_BLACK_LIST = new Set([
   'scenegraph'
 ]);
 
-function isAccessor(settingName) {
+type Settings = Record<string, unknown> & {
+  transitions?: Record<string, number>;
+  updateTriggers?: Record<string, unknown>;
+  data?: ArrayLike<unknown>;
+};
+type ControlProp = {
+  type?: string;
+  min?: number;
+  max?: number;
+  elements?: string[];
+  value?: string[];
+  onUpdate?: (
+    value: unknown,
+    settings: Settings,
+    update: (name: string, value: unknown) => void
+  ) => void;
+};
+type ControlProps = {
+  title?: string;
+  settings: Settings;
+  propTypes?: Record<string, ControlProp>;
+  layer?: {_propTypes?: Record<string, ControlProp>};
+  onChange: (settings: Settings) => void;
+};
+
+function isAccessor(settingName: string) {
   return settingName.indexOf('get') === 0;
 }
 
-export default class LayerControls extends PureComponent {
-  static getSettings(props, defaults) {
+export default class LayerControls extends PureComponent<ControlProps> {
+  static propTypes = PROP_TYPES;
+  static defaultProps = defaultProps;
+  private renderers: Record<string, typeof this._renderSlider>;
+  static getSettings(props: Settings, defaults: Settings) {
     const keys = [];
     for (const key in props) {
       if (!PROP_BLACK_LIST.has(key)) {
@@ -49,14 +77,14 @@ export default class LayerControls extends PureComponent {
     }
     keys.sort();
 
-    const settings = {};
+    const settings: Settings = {};
     for (const key of keys) {
       settings[key] = key in defaults ? defaults[key] : props[key];
     }
     return settings;
   }
 
-  constructor(props) {
+  constructor(props: ControlProps) {
     super(props);
     autobind(this);
 
@@ -70,10 +98,10 @@ export default class LayerControls extends PureComponent {
 
   _getPropTypes() {
     const {layer, propTypes} = this.props;
-    return Object.assign({}, layer && layer._propTypes, propTypes);
+    return {...layer?._propTypes, ...propTypes};
   }
 
-  _onToggleTransition(settingName, transitioned) {
+  _onToggleTransition(settingName: string, transitioned: boolean) {
     const {settings} = this.props;
     const newSettings = {
       ...settings,
@@ -85,14 +113,14 @@ export default class LayerControls extends PureComponent {
     this.props.onChange(newSettings);
   }
 
-  _onToggleConstant(settingName, value, useConstant) {
+  _onToggleConstant(settingName: string, value: unknown, useConstant: boolean) {
     const {settings} = this.props;
     const newSettings = {...settings};
-    newSettings[settingName] = useConstant ? value : d => value;
+    newSettings[settingName] = useConstant ? value : () => value;
     this.props.onChange(newSettings);
   }
 
-  _onValueChange(settingName, newValue) {
+  _onValueChange(settingName: string, newValue: unknown) {
     const {settings} = this.props;
     const propTypes = this._getPropTypes();
 
@@ -102,13 +130,13 @@ export default class LayerControls extends PureComponent {
       const newSettings = {...settings};
 
       if (propTypes[settingName] && propTypes[settingName].onUpdate) {
-        propTypes[settingName].onUpdate(newValue, newSettings, (name, value) =>
+        propTypes[settingName].onUpdate?.(newValue, newSettings, (name, value) =>
           this._onValueChange(name, value)
         );
         return;
       } else if (isAccessor(settingName)) {
         const useConstant = typeof newSettings[settingName] !== 'function';
-        newSettings[settingName] = useConstant ? newValue : d => newValue;
+        newSettings[settingName] = useConstant ? newValue : () => newValue;
         newSettings.updateTriggers = {
           ...newSettings.updateTriggers,
           [settingName]: Date.now()
@@ -232,7 +260,7 @@ export default class LayerControls extends PureComponent {
       }
     }
 
-    const type = propType && propType.type;
+    const type = propType?.type;
 
     switch (propType && propType.type) {
       case 'compound':
@@ -250,7 +278,7 @@ export default class LayerControls extends PureComponent {
     }
 
     const renderer =
-      this.renderers[type] ||
+      (type && this.renderers[type]) ||
       (/color/i.test(settingName) && Array.isArray(value) && this.renderers.color) ||
       this.renderers[typeof value];
 
@@ -292,6 +320,3 @@ export default class LayerControls extends PureComponent {
     );
   }
 }
-
-LayerControls.propTypes = PROP_TYPES;
-LayerControls.defaultProps = defaultProps;
