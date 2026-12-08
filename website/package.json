@@ -66,6 +66,9 @@
     ">0.2% and supports async-functions",
     "not dead"
   ],
+  "resolutions": {
+    "tinypool": "2.1.2"
+  },
   "packageManager": "yarn@4.19.0",
   "engines": {
     "node": ">=22"
