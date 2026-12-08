@@ -295,11 +295,12 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     if (model?.device.type === 'webgpu') {
       setDeckArrowViewport(model, context.viewport);
     }
-    const pipelineParameters = model && this.getModelDrawOptions(model, opts)?.pipelineParameters;
     const props = {aspect: getViewportAspect(context.viewport)};
     if (model) {
-      _withBatchPipelineParameters(model, pipelineParameters, () =>
-        renderer.draw(renderPass, props)
+      _withBatchPipelineParameters(
+        model,
+        this.getModelDrawOptions(model, opts)?.pipelineParameters,
+        () => renderer.draw(renderPass, props)
       );
     } else {
       renderer.draw(renderPass, props);

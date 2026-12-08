@@ -490,13 +490,14 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
         }
       } as never);
     }
-    this.drawTextRenderer(renderer, renderPass);
+    this.drawTextRenderer(renderer, renderPass, opts);
   }
 
   /** Draw hook for WebGPU-only example layers that replace the normal instance draw. */
   protected drawTextRenderer(
     renderer: ArrowTextRenderer,
-    renderPass: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]['renderPass']
+    renderPass: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]['renderPass'],
+    opts?: Parameters<Layer['draw']>[0]
   ): void {
     renderer.model.draw(renderPass, this.getModelDrawOptions(renderer.model, opts));
   }
