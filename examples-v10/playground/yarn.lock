@@ -1359,7 +1359,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/google.maps@npm:^3.48.6":
+"@types/google.maps@npm:^3.48.6, @types/google.maps@npm:^3.54.10":
   version: 3.67.1
   resolution: "@types/google.maps@npm:3.67.1"
   checksum: 10c0/3624cf0f67fe377297d050576228d89ad100e4f999c11cb57b706edd205d020495168658c167eff1a391c0b61d87ab4e999ac8b4e36f4574bba487756610fb3a
@@ -1402,6 +1402,19 @@ __metadata:
   version: 4.2.7
   resolution: "@types/stylis@npm:4.2.7"
   checksum: 10c0/01a9679addb3f63951a9c09729564e2205581f2db40875a28b25cc461efc52ba17a711cc50cdb5e7d3a67c5f2cd60580e078c8a69b8df7b67699d89060d2a977
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-google-maps@npm:^0.7.1":
+  version: 0.7.1
+  resolution: "@vis.gl/react-google-maps@npm:0.7.1"
+  dependencies:
+    "@types/google.maps": "npm:^3.54.10"
+    fast-deep-equal: "npm:^3.1.3"
+  peerDependencies:
+    react: ">=16.8.0"
+    react-dom: ">=16.8.0"
+  checksum: 10c0/94ef9bb54df0e682f3e0d25ffc0a5fd48d604145fd654050936ab2b67659641558515a3fa7f2ce90d198e1cb3714cd03671095db126209002553499c994d2d6b
   languageName: node
   linkType: hard
 
@@ -1756,6 +1769,7 @@ __metadata:
     "@loaders.gl/tables": "npm:^5.0.5"
     "@loaders.gl/tiles-3d": "npm:^5.0.5"
     "@monaco-editor/react": "npm:^4.4.6"
+    "@vis.gl/react-google-maps": "npm:^0.7.1"
     deck.gl: "npm:^10.0.0-alpha.2"
     maplibre-gl: "npm:^5.0.0"
     monaco-editor: "npm:^0.39.0"
@@ -1917,6 +1931,13 @@ __metadata:
     assign-symbols: "npm:^1.0.0"
     is-extendable: "npm:^1.0.1"
   checksum: 10c0/f39581b8f98e3ad94995e33214fff725b0297cf09f2725b6f624551cfb71e0764accfd0af80becc0182af5014d2a57b31b85ec999f9eb8a6c45af81752feac9a
+  languageName: node
+  linkType: hard
+
+"fast-deep-equal@npm:^3.1.3":
+  version: 3.1.3
+  resolution: "fast-deep-equal@npm:3.1.3"
+  checksum: 10c0/40dedc862eb8992c54579c66d914635afbec43350afbbe991235fdcb4e3a8d5af1b23ae7e79bef7d4882d0ecee06c3197488026998fb19f72dc95acff1d1b1d0
   languageName: node
   linkType: hard
 
