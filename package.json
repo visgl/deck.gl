@@ -50,6 +50,7 @@
     "jsdom": false
   },
   "resolutions": {
+    "undici@npm:7.30.1": "7.30.5",
     "handlebars": "4.7.10",
     "apache-arrow": "^21.2.0",
     "lodash-es": "4.18.1",
