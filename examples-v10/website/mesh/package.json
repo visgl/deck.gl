@@ -9,11 +9,11 @@
     "build": "vite build"
   },
   "dependencies": {
-    "apache-arrow": "^21.2.0",
+    "@deck.gl/react": "^10.0.0-alpha.2",
     "@loaders.gl/scene": "^5.0.5",
     "@math.gl/core": "^5.0.6",
+    "apache-arrow": "^21.2.0",
     "deck.gl": "^10.0.0-alpha.2",
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

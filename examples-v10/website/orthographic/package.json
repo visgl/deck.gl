@@ -9,6 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@deck.gl/react": "^10.0.0-alpha.2",
     "@types/d3-array": "^3.2.0",
     "@types/d3-scale": "^4.0.0",
     "@types/react": "^19.0.0",
@@ -16,7 +17,6 @@
     "d3-array": "^3.2.0",
     "d3-scale": "^4.0.0",
     "deck.gl": "^10.0.0-alpha.2",
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
