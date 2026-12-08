@@ -6,7 +6,7 @@ import {Deck, OrthographicView, type Layer} from '@deck.gl/core';
 import {FilteredScatterplotLayer} from '@deck.gl/proposals/layers';
 import {Buffer, type Device} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
-import {DrawCommandBuffer} from '@luma.gl/graph/gpu-core';
+import {DrawCommandBuffer} from '@luma.gl/graph/api';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {expect, it} from 'vitest';
 import {vi, type MockInstance} from 'vitest';

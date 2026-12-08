@@ -8,7 +8,7 @@ import {StoragePathLayer} from '@deck.gl/proposals/layers/path-layer';
 import {StoragePolygonLayer} from '@deck.gl/proposals/layers/polygon-layer';
 import {Buffer, Texture} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {GPUVector, type VertexList} from '@luma.gl/graph/gpu-data';
+import {GPUVector, type VertexList} from '@luma.gl/graph/api';
 import {makeGPUVectorFromArrow} from '@luma.gl/graph/arrow';
 import {Field, FixedSizeList, Float32, List, Uint32, vectorFromArray} from 'apache-arrow';
 import {expect, test} from 'vitest';

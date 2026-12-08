@@ -9,9 +9,10 @@
     "build": "vite build"
   },
   "dependencies": {
-    "deck.gl": "^9.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "@deck.gl/react": "^10.0.0-alpha.2",
+    "deck.gl": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "typescript": "^4.6.0",

@@ -7,7 +7,7 @@ import {test, expect} from 'vitest';
 import {TextLayer} from '@deck.gl/layers';
 import {device, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {buildBitmapFontAtlas, setFontAtlasCacheLimit} from '@luma.gl/engine/text-fonts';
+import {buildBitmapFontAtlas, setFontAtlasCacheLimit} from '@luma.gl/engine/text/fonts';
 
 test('TextLayer - fontAtlasCacheLimit', () => {
   TextLayer.fontAtlasCacheLimit = 10;
@@ -226,7 +226,7 @@ test('TextLayer retains an independent atlas when luma expands a shared font', a
   const {default: FontAtlasManager} = await import(
     '../../../../modules/layers/src/text-layer/font-atlas-manager'
   );
-  const {buildSdfFontAtlas} = await import('@luma.gl/engine/text-fonts');
+  const {buildSdfFontAtlas} = await import('@luma.gl/engine/text/fonts');
   const manager = new FontAtlasManager();
   manager.setProps({fontFamily: 'monospace', fontSize: 43, sdf: true, characterSet: 'a'});
   const atlas = manager.atlas!;
