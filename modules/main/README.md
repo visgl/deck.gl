@@ -44,9 +44,9 @@ const scatterplotLayer = new ScatterplotLayer({
 ## Using deck.gl with React
 
 ```js
-import DeckGL from 'deck.gl';
+import {DeckGL} from 'deck.gl';
 
-<DeckGL width="100%" height="100%" longitude={-122.4} latitude={37.78} zoom={8} controller={true} layers={[scatterplotLayer]} />
+<DeckGL initialViewState={{longitude: -122.4, latitude: 37.78, zoom: 8}} controller layers={[scatterplotLayer]} />
 ```
 
 ## Using deck.gl with Pure JS
