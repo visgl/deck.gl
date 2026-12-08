@@ -1031,6 +1031,8 @@ __metadata:
       optional: true
     "@deck.gl/mesh-layers":
       optional: true
+    "@deck.gl/widgets":
+      optional: true
   languageName: unknown
   linkType: soft
 

@@ -166,6 +166,9 @@
     },
     "@deck.gl/mesh-layers": {
       "optional": true
+    },
+    "@deck.gl/widgets": {
+      "optional": true
     }
   },
   "devDependencies": {

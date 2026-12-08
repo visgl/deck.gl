@@ -45,7 +45,7 @@ each kind of component, [Components](components.md) lists them, and
 
 [Using deck.gl with React](../../get-started/using-with-react.md) covers installation, rendering on the client and sizing the root.
 
-The package requires `@deck.gl/core` and `@deck.gl/widgets`. Every other deck.gl package is an optional peer. Install `@deck.gl/mapbox`, `@deck.gl/maplibre` or `@deck.gl/google-maps` for its root, and the layer or widget package behind each component subpath you import. The plain root imports none of them.
+The package requires `@deck.gl/core`. Every other deck.gl package is an optional peer. Install `@deck.gl/mapbox`, `@deck.gl/maplibre` or `@deck.gl/google-maps` for its root, and the layer or widget package behind each component subpath you import. The plain root imports none of them.
 
 ## Guides and API reference
 
