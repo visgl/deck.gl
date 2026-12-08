@@ -347,7 +347,16 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     ) as TypedArray;
     const hasChanged = super.setData(data);
     // On WebGPU, unaligned 8/16-bit rows are padded to a valid vertex format
-    this.state.constantValue = this._getUploadValue(constantValue, this.getAccessor());
+    const upload = this._getUploadValue(constantValue, this.getAccessor());
+    // Luma repacks into a new ArrayBuffer. Preserve the component type for GPUVector and grouping.
+    this.state.constantValue =
+      upload === constantValue
+        ? constantValue
+        : new ArrayType(
+            upload.buffer as ArrayBuffer,
+            upload.byteOffset,
+            upload.byteLength / ArrayType.BYTES_PER_ELEMENT
+          );
     if (this.device.type === 'webgpu') {
       let bufferValue = this.state.constantValue;
       if (

@@ -65,6 +65,7 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute layouts'
     webgpuDevice = await getRequiredWebGPUDevice();
   });
 
+  /** Gets the physical buffer layout for a logical type and size. */
   function getLayoutForAttribute(device: Device, type: string, size: number) {
     const attribute = new Attribute(device, {
       id: `${type}x${size}`,

@@ -33,6 +33,7 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU ScatterplotLayer c
     container = null;
   });
 
+  /** Renders the supplied ScatterplotLayer props into the test framebuffer. */
   async function renderScatterplot(layerProps: Record<string, unknown>): Promise<void> {
     container = document.createElement('div');
     Object.assign(container.style, {
@@ -78,6 +79,7 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU ScatterplotLayer c
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
 
+  /** Checks the rendered point color against the reference image. */
   async function expectRenderedColor(label: string) {
     const sceneResult = await commands.captureAndDiffScreen({
       goldenImage: SCENE_GOLDEN_IMAGE,

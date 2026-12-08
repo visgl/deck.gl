@@ -35,6 +35,7 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
     return result;
   }
 
+  /** Reads uploaded components in their declared storage type. */
   async function readAttribute(
     attribute: Attribute,
     ArrayType: typeof Uint8Array | typeof Uint16Array,
@@ -44,6 +45,7 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
     return Array.from(new ArrayType(bytes.buffer, bytes.byteOffset, length));
   }
 
+  /** Creates a normalized byte-color attribute with the requested logical size. */
   function createColorAttribute(size: number): Attribute {
     return new Attribute(device, {
       id: 'colors',
@@ -118,6 +120,25 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
     expect(layout.attributes![0].byteOffset, 'repacked offset').toBe(0);
     expect(await readAttribute(attribute, Uint8Array, 8)).toEqual([1, 2, 3, 255, 4, 5, 6, 255]);
     attribute.delete();
+  });
+
+  test('WebGPU GPUConstant preserves padded 16-bit components', () => {
+    const attribute = new Attribute(device, {
+      id: 'colors',
+      size: 3,
+      type: 'unorm16',
+      accessor: 'getColor'
+    });
+    try {
+      attribute.setConstantValue(null, [258, 513, 32768]);
+      const {colors} = attribute.getGPUVector();
+      expect(colors).toMatchObject({
+        format: 'unorm16x4',
+        value: new Uint16Array([258, 513, 32768, 65535])
+      });
+    } finally {
+      attribute.delete();
+    }
   });
 
   test('WebGPU packs unorm16 RGB components from a strided byte view', async () => {
