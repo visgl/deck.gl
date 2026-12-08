@@ -11,7 +11,7 @@ deck.gl's [Using with MapLibre](https://deck.gl/next/docs/developer-guide/base-m
 ## Integration modes[​](#integration-modes "Direct link to Integration modes")
 
 * **Interleaved:** pass `interleaved` to render deck.gl layers into the MapLibre WebGL2 context. See deck.gl's [interleaved mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md#interleaved) description.
-* **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside the MapLibre controls container. See deck.gl's [overlaid mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md#overlaid) description.
+* **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas directly above the map, below MapLibre's markers, popups and controls. See deck.gl's [overlaid mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md#overlaid) description.
 * **Reverse controlled:** map roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 MapLibre interleaved rendering requires WebGL2 and supports one interleaved overlay per map. Use `beforeId` to position deck layers. In shared-context mode, configure MSAA and pixel ratio on the host map with `canvasContextAttributes.antialias` and `pixelRatio`; deck's `useDevicePixels` and `device` do not control that context.
