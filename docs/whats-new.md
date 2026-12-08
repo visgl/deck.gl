@@ -46,6 +46,10 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 - [**Color scales**](./api-reference/core/layer.md#sql-accessor-inputs) — Map Arrow values to colors with SQL.
 - [`_LegendWidget`](./api-reference/widgets/color-scale-widget.md) 🧪 displays legends for SQL color scales on visible layers.
 
+### ArcGIS
+
+The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.x starting with 5.2.12, alongside 4.x.
+
 ### React
 
 The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, widgets and effects are React elements.

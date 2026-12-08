@@ -221,9 +221,8 @@ export function render(
       width: pixelWidth,
       height: pixelHeight,
       colorAttachments: [null],
-      resolveMultisampleColors() {
-        // ArcGIS owns the target and resolves its multisample buffers.
-      }
+      /** ArcGIS owns the render target and resolves its multisample buffers. */
+      resolveMultisampleColors() {}
     };
 
     // The render pass selects draw buffers for the currently bound framebuffer.
