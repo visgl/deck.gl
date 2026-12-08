@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {WebGLDevice} from '@luma.gl/core/webgl';
-import {GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import {getAggregatorValueReader} from '../../../../modules/aggregation-layers/src/contour-layer/value-reader';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {test, expect} from 'vitest';
