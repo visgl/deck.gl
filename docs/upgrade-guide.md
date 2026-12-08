@@ -26,6 +26,13 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 </DeckGL>
 ```
 
+### `deck.gl` package
+
+`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer. The package also exports [`Html`](./api-reference/react/html.md), the [view hooks](./api-reference/react/hooks.md) and the component factories. It has no default export, and it no longer exports the previous API or its `DeckGLRef` and `DeckGLContextValue` types.
+
+- Change `import DeckGL from 'deck.gl'` to `import {DeckGL} from 'deck.gl'`, then follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
+- The package's optional `react` and `react-dom` peers are now `^19.2.0`. With an older React installed, importing `deck.gl` without a bundler, such as in Node, Jest or Vitest, throws when the renderer loads, even in code that only uses layers. Upgrade React, or import from the `@deck.gl/*` modules you use. Bundled apps that don't use `DeckGL` are unaffected.
+
 ### PostProcessEffect
 
 Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.

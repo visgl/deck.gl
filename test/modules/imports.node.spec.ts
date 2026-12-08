@@ -5,7 +5,7 @@
 import {test, expect, describe} from 'vitest';
 import '@luma.gl/core';
 
-import DeckGL from 'deck.gl';
+import {DeckGL} from 'deck.gl';
 import * as deck from 'deck.gl';
 
 import * as layers from '@deck.gl/layers';
