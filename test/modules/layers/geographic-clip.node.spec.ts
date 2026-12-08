@@ -512,6 +512,33 @@ test('keeps a short antimeridian hole inside a polar rectangle on the short inte
   expect(area).toBeCloseTo(360 * 30 - 20 * 5, 8);
 });
 
+test('keeps the full-turn edges of a latitude band hole inside a polar rectangle', () => {
+  // Like the ±180° corners of the outer ring, the ±180° corners of the hole make full-turn edges.
+  const outer = [-180, -50, -180, -90, 180, -90, 180, -50, -180, -50];
+  const hole = [-180, -70, 180, -70, 180, -65, -180, -65, -180, -70];
+  const polygons = clipPolygon([...outer, ...hole], [outer.length], 2, {clip: {}});
+  expect(getClippedArea(polygons)).toBeCloseTo(360 * 40 - 360 * 5, 8);
+});
+
+test.each([180, 150])(
+  'moves an unrolled antimeridian hole into the chart with seamLongitude %d',
+  seamLongitude => {
+    // The unrolled hole goes from 175° to 195°. The clipper must cut it at the seam.
+    const outer = [-180, -60, -180, -90, 180, -90, 180, -60, -180, -60];
+    const hole = [175, -75, 175, -70, -165, -70, -165, -75, 175, -75];
+    const polygons = clipPolygon([...outer, ...hole], [outer.length], 2, {
+      clip: {seamLongitude}
+    });
+    expect(getClippedArea(polygons)).toBeCloseTo(360 * 30 - 20 * 5, 8);
+    for (const {positions} of polygons) {
+      for (let i = 0; i < positions.length; i += 2) {
+        expect(positions[i]).toBeGreaterThanOrEqual(seamLongitude - 360);
+        expect(positions[i]).toBeLessThanOrEqual(seamLongitude);
+      }
+    }
+  }
+);
+
 test('outlines a polar rectangle with a full-turn pole edge along its supplied longitudes', () => {
   // The fill keeps the full-turn pole edge and the full-turn top edge. The stroke must follow
   // the same edges, so both horizontal edges span the full 360° chart.
@@ -529,6 +556,19 @@ test('outlines a polar rectangle with a full-turn pole edge along its supplied l
   expect(horizontalSpan(-75)).toBe(360);
   expect(horizontalSpan(-90)).toBe(360);
 });
+
+/** The fill area in square degrees: outer rings minus holes. */
+function getClippedArea(polygons: ReturnType<typeof clipPolygon>): number {
+  return polygons.reduce((sum, {positions, holeIndices}) => {
+    const rings = [...holeIndices, positions.length].map((end, i, ends) =>
+      positions.slice(i ? ends[i - 1] : 0, end)
+    );
+    return rings.reduce((ringSum, ring, i) => {
+      const ringArea = Math.abs(getPolygonSignedArea(ring));
+      return ringSum + (i ? -ringArea : ringArea);
+    }, sum);
+  }, 0);
+}
 
 /** Renders one layer in an Equal Earth view and returns the first error, if any. */
 async function getGeographicClipError(layer: SolidPolygonLayer | PathLayer): Promise<unknown> {

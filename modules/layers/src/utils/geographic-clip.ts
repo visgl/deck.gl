@@ -107,13 +107,24 @@ function hasPoleClosure(positions: NumericArray, size: number): boolean {
   return poleEdgeSpan > 0 && (poleEdgeSpan >= 360 || windsOnce(positions, size));
 }
 
-/** Replace each longitude step with its shortest step, so supplied and shortest edges agree. */
+/**
+ * Replace each longitude step with its shortest step, so supplied and shortest edges agree.
+ * A step of exactly ±360° stays a full turn, as for the ±180° corners of a pole-closed ring.
+ */
 function unrollShortestLongitudes(positions: NumericArray, size: number): NumericArray {
   if (windsOnce(positions, size)) return positions; // An unrolled ring would not close.
   const unrolled = Array.from(positions);
   for (let i = size; i < unrolled.length; i += size) {
-    const delta = (positions[i] - positions[i - size]) % 360;
-    const step = delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta;
+    const supplied = positions[i] - positions[i - size];
+    const delta = supplied % 360;
+    const step =
+      Math.abs(supplied) === 360
+        ? supplied
+        : delta > 180
+          ? delta - 360
+          : delta < -180
+            ? delta + 360
+            : delta;
     unrolled[i] = unrolled[i - size] + step;
   }
   if (isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
