@@ -1,14 +1,15 @@
 {
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../vite.config.local.mjs"
+    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
   },
   "dependencies": {
-    "@deck.gl/core": "^8.4.0",
-    "@deck.gl/react": "^8.4.0",
-    "@deck.gl/json": "^8.4.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "@deck.gl/core": "^10.0.0-alpha.2",
+    "@deck.gl/json": "^10.0.0-alpha.2",
+    "@deck.gl/react": "^10.0.0-alpha.2",
+    "deck.gl": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "vite": "^7.3.1"
