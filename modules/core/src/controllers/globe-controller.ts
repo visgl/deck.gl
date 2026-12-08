@@ -150,12 +150,7 @@ class GlobeState extends MapState {
       const viewport = this.makeViewport(props);
       const {position, screenPosition} = constraintAround;
       if (!(viewport instanceof GlobeViewport) || props.navigation === 'map') {
-        Object.assign(
-          props,
-          viewport instanceof GlobeViewport
-            ? viewport.panByPosition(position, screenPosition, undefined, true)
-            : viewport.panByPosition(position, screenPosition)
-        );
+        Object.assign(props, viewport.panByPosition(position, screenPosition));
       } else {
         const anchorStrength = viewport.getZoomAnchorStrength(screenPosition);
         if (anchorStrength > 0) {
