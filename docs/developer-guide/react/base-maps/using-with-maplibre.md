@@ -32,6 +32,26 @@ MapLibre interleaved rendering requires WebGL2 and supports one interleaved over
 host map with `canvasContextAttributes.antialias` and `pixelRatio`; deck's `useDevicePixels` and
 `device` do not control that context.
 
+In TypeScript, pass `MapLibreLayerProps` as the second type argument to the layer component.
+Set `beforeId` to a layer ID from the map's style.
+
+```tsx
+import type {MapLibreLayerProps} from '@deck.gl/maplibre';
+import {PathLayer} from '@deck.gl/react/layers';
+
+type Trail = {path: [number, number][]};
+
+export function Trails({data}: {data: Trail[]}) {
+  return (
+    <PathLayer<Trail, MapLibreLayerProps>
+      data={data}
+      getPath={(trail: Trail) => trail.path}
+      beforeId="labels"
+    />
+  );
+}
+```
+
 The MapLibre overlay excludes `width`, `height`, and `gl` in addition to the map-owned props listed
 in [Props a map root takes](../using-with-maps.md#provider-prop-boundary).
 

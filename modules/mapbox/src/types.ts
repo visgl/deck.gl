@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+/** Layer placement options for an interleaved Mapbox overlay. */
 export type LayerOverlayProps = {
+  /** Slot in a Mapbox Standard style. */
   slot?: 'bottom' | 'middle' | 'top';
+  /** ID of the Mapbox style layer before which this layer is rendered. */
   beforeId?: string;
 };
 

@@ -4,7 +4,9 @@
 
 import type {Layer} from '@deck.gl/core';
 
+/** Layer placement options for an interleaved MapLibre overlay. */
 export type MapLibreLayerProps = {
+  /** ID of the MapLibre style layer before which this layer is rendered. */
   beforeId?: string;
 };
 

@@ -31,6 +31,26 @@ For interleaved rendering, use `beforeId` to position deck layers relative to a 
 layer. With Mapbox Standard, use the provider's `slot` support when it fits the style. Configure
 antialiasing and other map-owned WebGL settings on the Mapbox map.
 
+In TypeScript, pass `MapboxLayerProps` as the second type argument to the layer component
+to use `beforeId` or `slot`.
+
+```tsx
+import type {MapboxLayerProps} from '@deck.gl/mapbox';
+import {PathLayer} from '@deck.gl/react/layers';
+
+type Trail = {path: [number, number][]};
+
+export function Trails({data}: {data: Trail[]}) {
+  return (
+    <PathLayer<Trail, MapboxLayerProps>
+      data={data}
+      getPath={(trail: Trail) => trail.path}
+      slot="middle"
+    />
+  );
+}
+```
+
 ## Install
 
 Install deck.gl's Mapbox package and Mapbox GL JS:
