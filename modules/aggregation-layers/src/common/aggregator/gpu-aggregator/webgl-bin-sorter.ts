@@ -160,17 +160,18 @@ export class WebGLBinSorter {
           clearDepth: false,
           clearStencil: false
         });
-        model.setParameters({
-          colorMask,
-          blend: true,
-          blendColorSrcFactor: 'one',
-          blendColorDstFactor: 'one',
-          blendAlphaSrcFactor: 'one',
-          blendAlphaDstFactor: 'one',
-          blendColorOperation: operation === 'MAX' ? 'max' : operation === 'MIN' ? 'min' : 'add',
-          blendAlphaOperation: 'add'
+        model.draw(renderPass, {
+          pipelineParameters: {
+            colorMask,
+            blend: true,
+            blendColorSrcFactor: 'one',
+            blendColorDstFactor: 'one',
+            blendAlphaSrcFactor: 'one',
+            blendAlphaDstFactor: 'one',
+            blendColorOperation: operation === 'MAX' ? 'max' : operation === 'MIN' ? 'min' : 'add',
+            blendAlphaOperation: 'add'
+          }
         });
-        model.draw(renderPass);
         renderPass.end();
       }
     );

@@ -29,8 +29,8 @@ import {
   watchDeckArrowModelPipeline
 } from './arrow-layer-types';
 import type {ArrowLayerPickingInfo} from './arrow-layer-types';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
-import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/gpu-tables';
+import {GPUVector} from '@luma.gl/graph/api';
+import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/api';
 import {POLYGON_STORAGE_SHADER_LAYOUT} from '@luma.gl/engine/models';
 import {Vector} from 'apache-arrow';
 import {

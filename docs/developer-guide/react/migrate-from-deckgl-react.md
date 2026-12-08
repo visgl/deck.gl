@@ -98,18 +98,65 @@ deckRef.current?.pickObject({x, y});
 ```
 
 To re-render when the instance is created or torn down, store it in state with `onDeckChange`.
-`DeckGLContext` has no equivalent; pass the instance through your own context or props.
+In place of `DeckGLContext`, components inside `DeckGL` can read the instance with
+[`useDeck`](../../api-reference/react/hooks.md#usedeck), and a view's view state with
+[`useViewState`](../../api-reference/react/hooks.md#useviewstate).
+
+### Replace HTML and function children
+
+HTML children and function children become [`<Html>`](../../api-reference/react/html.md). A
+function child of `<Html>` receives the view state of its view, like the `viewState` argument of a
+`DeckGL` function child:
+
+```tsx
+// Before
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <MapView id="minimap" x="75%" width="25%" height="25%">
+    {({viewport}) => <span className="label">Zoom {viewport.zoom.toFixed(1)}</span>}
+  </MapView>
+</DeckGL>
+
+// After
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <MapView id="minimap" x="75%" width="25%" height="25%" />
+  <Html viewId="minimap">
+    {viewState => <span className="label">Zoom {viewState.zoom.toFixed(1)}</span>}
+  </Html>
+</DeckGL>
+```
+
+To pin content to a position, which needed `viewport.project` in a function child, use the
+`position` prop. It moves with the camera without a React render:
+
+```tsx
+// Before
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  {({viewport}) => {
+    const [x, y] = viewport.project([-122.45, 37.78]);
+    return <div className="marker" style={{position: 'absolute', left: x, top: y}} />;
+  }}
+</DeckGL>
+
+// After
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <Html position={[-122.45, 37.78]}>
+    <div className="marker" />
+  </Html>
+</DeckGL>
+```
 
 ### Remove unsupported children
 
 - **HTML and function children.** `DeckGL` children may only be deck.gl components, native
-  elements, and components that render them. Render HTML overlays as siblings of `DeckGL` in a
-  positioned container. For per-view content, read viewports with `deck.getViewports()`.
-- **react-map-gl `<Map>` as a child.** Create the map yourself and use a map root. See
+  elements, and components that render them. Wrap HTML in
+  [`<Html>`](../../api-reference/react/html.md). See [Replace HTML and function children](#replace-html-and-function-children).
+- **react-map-gl `<Map>` as a child.** To let the map own the camera, use a map root. To keep
+  deck.gl owning the camera, render the map in an `<Html behind>` function child, which passes it
+  the view state as `/legacy` did. See
   [Reverse-controlled maps](using-with-maps.md#reverse-controlled-maps).
 - **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.
 - **A custom `Deck` class.** For a custom overlay, use
   [`createDeckGL`](../../api-reference/react/deckgl.md#custom-compatible-overlays).
 
-Nesting a layer inside a view does not assign it to that view, as in `@deck.gl/react/legacy`. Use
-deck.gl's `layerFilter` for per-view layers.
+Nesting a layer inside a view no longer draws it in that view only, as `@deck.gl/react/legacy` did. See
+[Tree shape and deck.gl output](../../api-reference/react/native-elements.md#tree-shape-and-deckgl-output).

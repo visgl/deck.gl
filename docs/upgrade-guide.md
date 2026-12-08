@@ -12,6 +12,19 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 - To keep the previous API, change the imports from `@deck.gl/react` to [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). It also requires React 19.2.
 - To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
+- HTML and function children of `DeckGL` move into [`<Html>`](./api-reference/react/html.md). A function child of `<Html>` receives the view state of its view:
+
+```tsx
+// Before
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  {({viewport}) => <span className="label">Zoom {viewport.zoom.toFixed(1)}</span>}
+</DeckGL>
+
+// After
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <Html>{viewState => <span className="label">Zoom {viewState.zoom.toFixed(1)}</span>}</Html>
+</DeckGL>
+```
 
 ### PostProcessEffect
 
@@ -37,12 +50,12 @@ opaque. To keep an opaque clear, pass alpha `255` or omit it.
 `WebGLAggregator.getBins()` and `getResult(channel)` now return borrowed `GPUVector`
 views instead of binary attribute descriptors. They can still be passed directly
 as layer binary attributes. For direct buffer access, use `getGPUVectorData(vector)`
-from `@luma.gl/graph/gpu-data` and read its `buffer`, `byteOffset`, and `byteStride`
+from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.0`.
+Update direct luma.gl dependencies to `^10.0.2`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -54,12 +67,21 @@ dependency is no longer needed.
 
 `@luma.gl/shadertools` becomes `@luma.gl/shaders`. The glTF, effects, text, splats, and
 Arrow rendering integrations move to the corresponding `@luma.gl/engine` subpaths.
-`@luma.gl/gpgpu` is consolidated into `@luma.gl/graph`: use `/gpu-data` for
-typed GPU columns and `/gpu-simple-graph` for the legacy evaluator operations.
+Use `@luma.gl/engine/text/2d` for the 2D renderer and `@luma.gl/engine/text/fonts`
+for font atlases.
+
+Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which
+replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points.
+Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
+Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations.
 WebGPU evaluator operations use `/gpu-simple-graph/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
 `@luma.gl/core/test-utils`. The Arrow integration is now published,
 so website builds no longer require a pinned luma.gl source checkout.
+
+Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. For glTF
+loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release
+its shared geometry and materials.
 
 `ShaderAssembler.getDefaultShaderAssembler()` is removed. Import `getShaderAssembler`
 from `@deck.gl/core` and call `getShaderAssembler('glsl')` or `getShaderAssembler('wgsl')`
@@ -109,7 +131,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `^5.0.3` and math.gl dependencies to `^5.0.5`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `^5.0.5` and math.gl dependencies to `^5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |
@@ -227,6 +249,10 @@ const commonPosition2 = layer.projectPosition(lnglat, {
 ### PathStyleExtension
 
 With [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) dashes on, `geometry.uv.y` in `PathLayer` shaders is now the geometric distance along the segment, the same as without dashes. Custom shader injections that need the dash coordinate, which also counts Z movement and the parts of the segment removed by camera clipping, should read `vDashSegment.x` (position) and `vDashSegment.y` (segment length) under `#ifdef DASH_ENABLED`.
+
+### Controller options in `onViewStateChange`
+
+The view state that [`onViewStateChange`](./api-reference/core/deck.md#onviewstatechange) receives no longer includes the controller options `maxBounds`, `maxBoundsPadding` and `rubberBand`, unless your view state sets them. Since v9.3 it included them, with a default `maxBounds` of `[[-Infinity, -90], [Infinity, 90]]` on `MapView`. If you read these from the view state, read them from your [`controller`](./api-reference/core/controller.md#options) options.
 
 ### Deck props set to `undefined`
 
