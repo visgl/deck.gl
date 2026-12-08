@@ -10,7 +10,9 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import type {Framebuffer} from '@luma.gl/core';
 import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
 
+/** Width of the test canvas, in pixels. */
 export const WIDTH = 400;
+/** Height of the test canvas, in pixels. */
 export const HEIGHT = 300;
 export const VIEW_STATE = {
   longitude: -122.4194155,

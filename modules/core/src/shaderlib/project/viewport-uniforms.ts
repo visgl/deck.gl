@@ -18,6 +18,7 @@ import type Viewport from '../../viewports/viewport';
 import type {Buffer, Texture} from '@luma.gl/core';
 import type {CoordinateSystem} from '../../lib/constants';
 
+/** Two-component vector. */
 type Vec2 = [number, number];
 type Vec3 = [number, number, number];
 type Vec4 = [number, number, number, number];
