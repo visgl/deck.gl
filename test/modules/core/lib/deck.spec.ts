@@ -75,6 +75,26 @@ function finalizeOwnedDeck(deck: Deck): void {
   ownedDevice?.destroy();
 }
 
+function dispatchPointerEvent(
+  target: EventTarget,
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  {pointerId, x, y}: {pointerId: number; x: number; y: number}
+): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      clientX: x,
+      clientY: y,
+      bubbles: true,
+      cancelable: true,
+      pointerId,
+      pointerType: 'touch',
+      isPrimary: pointerId === 1,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1
+    })
+  );
+}
+
 const webglTest = device.type === 'webgl' ? test : test.skip;
 
 webglTest('Deck#creates an explicitly requested WebGL device', async () => {
@@ -1239,6 +1259,97 @@ test('Deck#async pointerdown delays click callback until picking resolves', asyn
   expect(clicked, 'click callback uses resolved pointerdown picking info').toEqual([7]);
 
   deck.finalize();
+});
+
+async function createTouchDeck(): Promise<Deck> {
+  const testDeck = new Deck({
+    id: 'mobile-gesture-arbitration-test',
+    device,
+    width: 800,
+    height: 400,
+    viewState: {longitude: -122, latitude: 38, zoom: 10},
+    controller: {
+      doubleClickZoom: false,
+      doubleClickDragZoom: true,
+      multiTouchDrag: 'rotate',
+      touchZoom: true
+    },
+    layers: []
+  });
+  await waitForRender(testDeck);
+  return testDeck;
+}
+
+function recordGestures(testDeck: Deck, types: string[]): string[] {
+  const events: string[] = [];
+  for (const type of types) {
+    testDeck.getEventManager()!.on(type, () => events.push(type));
+  }
+  return events;
+}
+
+test('Deck lets double-tap drag claim the second press', async () => {
+  const testDeck = await createTouchDeck();
+  const root = testDeck.getEventManager()!.getElement()!;
+  const events = recordGestures(testDeck, [
+    'dblclickdragstart',
+    'dblclickdragmove',
+    'dblclickdragend',
+    'panstart'
+  ]);
+  dispatchPointerEvent(root, 'pointerdown', {pointerId: 1, x: 400, y: 200});
+  await sleep(600);
+  dispatchPointerEvent(window, 'pointerup', {pointerId: 1, x: 400, y: 200});
+  await sleep(400);
+  dispatchPointerEvent(root, 'pointerdown', {pointerId: 2, x: 400, y: 200});
+  dispatchPointerEvent(window, 'pointermove', {pointerId: 2, x: 400, y: 180});
+  dispatchPointerEvent(window, 'pointermove', {pointerId: 2, x: 400, y: 160});
+  dispatchPointerEvent(window, 'pointerup', {pointerId: 2, x: 400, y: 160});
+
+  expect(events).toEqual(['dblclickdragstart', 'dblclickdragmove', 'dblclickdragend']);
+  testDeck.finalize();
+});
+
+/** Offsets of the two touches from where they went down, then a pause in ms. */
+type TouchFrame = {a?: number[]; b?: number[]; wait?: number};
+const moveBoth = (dx: number, dy: number, wait?: number) => ({a: [dx, dy], b: [dx, dy], wait});
+const spread = (dx: number, dy: number, wait?: number) => ({a: [-dx, dy], b: [dx, dy], wait});
+
+test.each<[string, string, TouchFrame[]]>([
+  ['vertical translation', 'multipanstart', [10, 20, 30, 40].map(d => moveBoth(0, -d, 30))],
+  ['horizontal translation', 'multipanstart', [10, 20, 30, 40].map(d => moveBoth(d, 0, 30))],
+  ['large staggered translation', 'multipanstart', [moveBoth(0, -30, 30), moveBoth(0, -40)]],
+  ['separation', 'pinchstart', [10, 20, 30].map(d => spread(d, 0, 30))],
+  ['small moving pinch', 'pinchstart', [1, 2, 3, 4].map(d => spread(d, -4 * d, 30))],
+  ['twist', 'pinchstart', [{a: [1, -7], b: [-1, 7]}]],
+  ['anchored pinch', 'pinchstart', [8, 16, 24].map(d => ({a: [-d, 0], wait: 25}))]
+])('Deck classifies a two-finger %s as %s', async (_, claims, frames) => {
+  const testDeck = await createTouchDeck();
+  const root = testDeck.getEventManager()!.getElement()!;
+  const events = recordGestures(testDeck, ['multipanstart', 'pinchstart']);
+  const startX = [350, 450];
+  const pointers = startX.map((x, index) => ({pointerId: index + 1, x, y: 250}));
+  for (const pointer of pointers) {
+    dispatchPointerEvent(root, 'pointerdown', pointer);
+  }
+  for (const {a, b, wait} of frames) {
+    [a, b].forEach((offset, index) => {
+      if (offset) {
+        pointers[index] = {pointerId: index + 1, x: startX[index] + offset[0], y: 250 + offset[1]};
+        dispatchPointerEvent(window, 'pointermove', pointers[index]);
+      }
+    });
+    if (wait) {
+      // Hammer updates input direction on a 25ms sampling interval.
+      await sleep(wait);
+    }
+  }
+  for (const pointer of pointers) {
+    dispatchPointerEvent(window, 'pointerup', pointer);
+  }
+
+  expect([...new Set(events)], 'only one gesture claims the touches').toEqual([claims]);
+  testDeck.finalize();
 });
 
 test('Deck#controller pickPosition returns null in async mode', async () => {
