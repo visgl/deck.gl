@@ -11,7 +11,7 @@ deck.gl's [Using with Mapbox](https://deck.gl/next/docs/developer-guide/base-map
 ## Integration modes[​](#integration-modes "Direct link to Integration modes")
 
 * **Interleaved:** pass `interleaved` to render deck.gl layers into the Mapbox WebGL2 context. See deck.gl's [interleaved mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-mapbox.md#interleaved) description, including its compatibility and limitations.
-* **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside the Mapbox controls container. See deck.gl's [overlaid mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-mapbox.md#overlaid) description.
+* **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas directly above the map, below Mapbox's markers, popups and controls. See deck.gl's [overlaid mode](https://deck.gl/next/docs/developer-guide/base-maps/using-with-mapbox.md#overlaid) description.
 * **Reverse controlled:** map roots do not support this mode. See [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 For interleaved rendering, use `beforeId` to position deck layers relative to a Mapbox style layer. With Mapbox Standard, use the provider's `slot` support when it fits the style. Configure antialiasing and other map-owned WebGL settings on the Mapbox map.

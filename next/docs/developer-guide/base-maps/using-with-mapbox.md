@@ -20,7 +20,7 @@ Interleaving is supported by using [MapboxOverlay](https://deck.gl/next/docs/api
 
 ### Overlaid[​](#overlaid "Direct link to Overlaid")
 
-The [overlaid](https://deck.gl/next/docs/get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas inside the Mapbox's controls container. If your use case does not require interleaving, but you still want to use certain features of mapbox-gl, such as mapbox-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-directions/), [mapbox-gl-draw](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-draw/)), then you should use this option.
+The [overlaid](https://deck.gl/next/docs/get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas directly above the map, below Mapbox's markers, popups and controls. If your use case does not require interleaving, but you still want to use certain features of mapbox-gl, such as mapbox-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-directions/), [mapbox-gl-draw](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-draw/)), then you should use this option.
 
 This is supported by using [MapboxOverlay](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md) with `interleaved: false`.
 
