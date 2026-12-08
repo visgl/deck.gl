@@ -38,6 +38,7 @@ import {
 import type {GPUVector} from '@luma.gl/graph/api';
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
+import {meshNormal} from '../utils/mesh-normal';
 import {scenegraphUniforms, ScenegraphProps} from './scenegraph-layer-uniforms';
 import vs from './scenegraph-layer-vertex.glsl';
 import fs from './scenegraph-layer-fragment.glsl';
@@ -247,7 +248,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       pbr = {name: 'pbrMaterial'};
     }
 
-    const modules = [project32, color, picking, scenegraphUniforms, pbr];
+    const modules = [project32, color, picking, scenegraphUniforms, pbr, meshNormal];
     return super.getShaders({defines, vs, fs, source, modules});
   }
 

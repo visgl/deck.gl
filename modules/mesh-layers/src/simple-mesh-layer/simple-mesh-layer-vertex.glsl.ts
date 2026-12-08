@@ -37,6 +37,7 @@ void main(void) {
   vColor = vec4(colors * instanceColors.rgb, instanceColors.a);
 
   mat3 instanceModelMatrix = mat3(instanceModelMatrixCol0, instanceModelMatrixCol1, instanceModelMatrixCol2);
+  vec3 worldNormal = meshNormal_transform(instanceModelMatrix, normals);
   vec3 pos = (instanceModelMatrix * positions) * simpleMesh.sizeScale + instanceTranslation;
 
   if (simpleMesh.composeModelMatrix) {
@@ -44,7 +45,7 @@ void main(void) {
     // using instancePositions as world coordinates
     // when using globe mode, this branch does not re-orient the model to align with the surface of the earth
     // call project_normal before setting position to avoid rotation
-    normals_commonspace = project_normal(instanceModelMatrix * normals);
+    normals_commonspace = project_normal(worldNormal);
     geometry.worldPosition += pos;
     gl_Position = project_position_to_clipspace(pos + instancePositions, instancePositions64Low, vec3(0.0), position_commonspace);
     geometry.position = position_commonspace;
@@ -54,7 +55,7 @@ void main(void) {
     DECKGL_FILTER_SIZE(pos, geometry);
     gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, pos, position_commonspace);
     geometry.position = position_commonspace;
-    normals_commonspace = project_normal(instanceModelMatrix * normals);
+    normals_commonspace = project_normal(worldNormal);
   }
 
   geometry.normal = normals_commonspace;
