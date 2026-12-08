@@ -43,7 +43,7 @@ test('TerrainLayer applies the loaded elevation range with a stationary viewport
     viewState: {longitude: -122, latitude: 37, zoom: 13, pitch: 50}
   })!;
   let layer = new TerrainLayer({
-    elevationData: 'terrain/{z}/{x}/{y}.png',
+    elevationData: ['terrain/{z}/{x}/{y}.png'],
     fetch: fetchTerrainFixture
   });
   const layerManager = new LayerManager(device, {viewport});
@@ -84,6 +84,11 @@ test('TerrainLayer applies the loaded elevation range with a stationary viewport
       tileLayer.props.onViewportLoad?.([tile]);
       await expect.poll(readTileRange).toEqual(expected);
     }
+
+    // The same URLs in a new array keep the range when another prop changes
+    layer = layer.clone({elevationData: ['terrain/{z}/{x}/{y}.png'], opacity: 0.5});
+    layerManager.setLayers([layer]);
+    expect(readTileRange()).toEqual([-3, 4]);
 
     // New elevation data starts a new range
     layer = layer.clone({elevationData: 'other-terrain/{z}/{x}/{y}.png'});

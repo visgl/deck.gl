@@ -175,7 +175,9 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
   };
 
   updateState({props, oldProps}: UpdateParameters<this>): void {
-    const elevationDataChanged = props.elevationData !== oldProps.elevationData;
+    const elevationDataChanged =
+      urlTemplateToUpdateTrigger(props.elevationData) !==
+      urlTemplateToUpdateTrigger(oldProps.elevationData);
     if (elevationDataChanged) {
       const {elevationData} = props;
       const isTiled =
