@@ -611,6 +611,36 @@ webglTest('MapLibreOverlay#getViewports returns the map view of the interleaved 
   }
 });
 
+webglTest('MapLibreOverlay subdivides layers on the MapLibre globe', async () => {
+  const {MapClass} = MAPLIBRE_VERSIONS[MAPLIBRE_VERSIONS.length - 1];
+  const container = document.createElement('div');
+  Object.assign(container.style, {width: '200px', height: '150px'});
+  document.body.append(container);
+  const map = new MapClass({
+    container,
+    style: {version: 8, projection: {type: 'globe'}, sources: {}, layers: []},
+    center: [-122.45, 37.78],
+    zoom: 3,
+    attributionControl: false
+  }) as unknown as MapLibreMap;
+  // Interleaved: an overlaid Deck keeps its own WebGL context after removal
+  const overlay = new MapLibreOverlay({interleaved: true, layers: []});
+
+  try {
+    await waitForMapEvent(map, 'load');
+    map.addControl(overlay);
+    await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+    const [viewport] = overlay.getViewports();
+    expect(viewport.id).toBe('maplibre');
+    // Without subdivision, paths and polygons cut straight chords under MapLibre's globe surface
+    expect(viewport.resolution, 'subdivides every 10 degrees, as in 9.4').toBe(36);
+    map.removeControl(overlay);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+});
+
 // MapLibre has a globe from 5.0. Its globe blends into Web Mercator from zoom 11 to 12, where
 // map.project() does not follow the rendered camera, so this compares below and above the blend
 for (const {version, MapClass} of MAPLIBRE_VERSIONS.slice(1)) {

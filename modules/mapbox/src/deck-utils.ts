@@ -72,6 +72,9 @@ const TILE_SIZE = 512;
 const DEGREES_TO_RADIANS = Math.PI / 180;
 // Zoom range in which maplibre-gl's `globe` projection transitions to Web Mercator
 const MAPLIBRE_GLOBE_TRANSITION_ZOOMS = [11, 12] as const;
+// Subdivide layers into 10° steps on the globe, as `GlobeView` did by default in 9.4. Without it,
+// paths, polygons and bitmaps are straight chords that sag below the base map's globe surface.
+const GLOBE_RESOLUTION = 36;
 
 // Create an interleaved deck instance.
 export function getDeckInstance({
@@ -235,7 +238,7 @@ export function getProjection(map: Map): 'mercator' | 'globe' {
 
 export function getDefaultView(map: Map): GlobeView | MapView {
   if (getProjection(map) === 'globe') {
-    return new GlobeView({id: MAPBOX_VIEW_ID});
+    return new GlobeView({id: MAPBOX_VIEW_ID, resolution: GLOBE_RESOLUTION});
   }
   return new MapView({id: MAPBOX_VIEW_ID});
 }

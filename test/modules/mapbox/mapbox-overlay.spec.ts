@@ -15,6 +15,7 @@ import {
 } from '@deck.gl/mapbox/deck-utils';
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
 import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
+import type {Viewport} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 
 import MockMapboxMap from './mapbox-gl-mock/map';
@@ -760,6 +761,39 @@ for (const {projection, ExpectedView} of PROJECTION_TEST_CASES) {
 
     expect(overlay._deck, 'Deck instance is created').toBeTruthy();
     await renderPromise;
+  });
+}
+
+for (const interleaved of [false, true]) {
+  const mode = interleaved ? 'interleaved' : 'overlaid';
+  // Interleaved mode draws into the map's WebGL context
+  const modeTest = interleaved ? webglTest : test;
+  modeTest(`MapboxOverlay#${mode} subdivides layers on a globe`, async () => {
+    const map = new MockMapboxMap({
+      center: {lng: -122.45, lat: 37.78},
+      zoom: 3,
+      projection: 'globe'
+    });
+    let drawViewport: Viewport | undefined;
+    const overlay = new MapboxOverlay({
+      ...(interleaved ? {interleaved} : {device}),
+      layers: [
+        new TestScatterplotLayer({
+          id: 'points',
+          onAfterRedraw: ({viewport}) => {
+            drawViewport = viewport;
+          }
+        })
+      ]
+    });
+
+    map.addControl(overlay);
+    await vi.waitUntil(() => drawViewport);
+    expect(drawViewport!.id, 'layer draws in the map view').toBe('mapbox');
+    // Without subdivision, paths and polygons cut straight chords under the map's globe surface
+    expect(drawViewport!.resolution, 'subdivides every 10 degrees, as in 9.4').toBe(36);
+
+    map.removeControl(overlay);
   });
 }
 
