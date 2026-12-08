@@ -5,7 +5,8 @@
 import {
   buildBitmapFontAtlas,
   buildSdfFontAtlas,
-  buildBrowserFontAtlas
+  buildBrowserFontAtlas,
+  MAX_CANVAS_WIDTH
 } from '@luma.gl/engine/text/fonts';
 
 import {log} from '@deck.gl/core';
@@ -104,9 +105,6 @@ export const DEFAULT_FONT_SETTINGS: Required<FontSettings> = {
   radius: 12,
   smoothing: 0.1
 };
-
-/** Width of the atlas canvas that luma.gl packs glyphs into */
-const MAX_CANVAS_WIDTH = 1024;
 
 // only preserve latest three fontAtlas
 const CACHE_LIMIT = 3;
@@ -226,23 +224,23 @@ export default class FontAtlasManager {
 
   /** Delegates rasterization and packing while preserving deck's atlas and cache API. */
   private _generateFontAtlas(characterSet: Set<string>, cachedFontAtlas?: FontAtlas): FontAtlas {
-    // Renderers and the atlas layout use at least the padding that the distance field needs.
     // Preserve expanded character sets if another luma consumer evicts this font.
     const settings = {
       ...this.props,
-      buffer: getGlyphPadding(this.props),
       characterSet: new Set([...Object.keys(cachedFontAtlas?.mapping ?? {}), ...characterSet])
     };
+    // Luma's built-in SDF renderer computes its own padding. Custom renderers need it here.
+    const customBuffer = this._getFontRenderer ? getGlyphPadding(settings) : settings.buffer;
     const atlas = this._getFontRenderer
       ? buildBrowserFontAtlas({
-          settings,
+          settings: {...settings, buffer: customBuffer},
           cacheKey: `deck.gl ${this._key}`,
           renderSettings: {
             mode: settings.sdf ? 'sdf' : 'bitmap',
             threshold: settings.cutoff,
             smoothing: settings.smoothing
           },
-          createRenderer: () => this._getFontRenderer!({...this.props, buffer: settings.buffer})
+          createRenderer: () => this._getFontRenderer!({...this.props, buffer: customBuffer})
         })
       : settings.sdf
         ? buildSdfFontAtlas(settings)

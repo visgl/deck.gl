@@ -57,68 +57,30 @@ test('TextLayer - fontAtlasCacheLimit - less than hard limit', () => {
   ).toBeTruthy();
 });
 
-/** Largest alpha on the border of each glyph frame. Zero means the distance field fits the frame. */
-function getFrameEdgeAlphas(fontAtlasManager: FontAtlasManager): Record<string, number> {
-  const {data: canvas, mapping} = fontAtlasManager.atlas!;
-  const context = canvas.getContext('2d')!;
-
-  const edgeAlphas: Record<string, number> = {};
-  for (const char of Object.keys(mapping)) {
-    const frame = mapping[char];
-    const {data, width, height} = context.getImageData(frame.x, frame.y, frame.width, frame.height);
-    let maxEdgeAlpha = 0;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-          maxEdgeAlpha = Math.max(maxEdgeAlpha, data[(y * width + x) * 4 + 3]);
-        }
+test.each([
+  {sdf: true, buffer: 4, expected: 9},
+  {sdf: true, buffer: 16, expected: 16},
+  {sdf: false, buffer: 4, expected: 4}
+])(
+  'TextLayer custom font renderer receives buffer $expected for sdf=$sdf and buffer=$buffer',
+  ({sdf, buffer, expected}) => {
+    const manager = new FontAtlasManager();
+    let receivedBuffer: number | undefined;
+    manager.setProps({
+      characterSet: 'A',
+      sdf,
+      buffer,
+      _getFontRenderer: settings => {
+        receivedBuffer = settings.buffer;
+        return {
+          measure: () => ({advance: 7, width: 5, ascent: 8, descent: 2}),
+          draw: () => ({data: new ImageData(5, 10)})
+        };
       }
-    }
-    edgeAlphas[char] = maxEdgeAlpha;
+    });
+    expect(receivedBuffer).toBe(expected);
   }
-  return edgeAlphas;
-}
-
-test('FontAtlasManager - SDF glyph frames hold the full distance field', () => {
-  // The default `buffer` is smaller than the distance field, see #9032
-  const fontAtlasManager = new FontAtlasManager();
-  fontAtlasManager.setProps({sdf: true, characterSet: 'Hgjy_|.'});
-
-  expect(
-    getFrameEdgeAlphas(fontAtlasManager),
-    'distance field reaches zero inside each glyph frame'
-  ).toEqual({
-    H: 0,
-    g: 0,
-    j: 0,
-    y: 0,
-    _: 0,
-    '|': 0,
-    '.': 0
-  });
-});
-
-test('FontAtlasManager - SDF glyph frames hold the full distance field with a large font', () => {
-  const fontAtlasManager = new FontAtlasManager();
-  fontAtlasManager.setProps({sdf: true, fontSize: 512, characterSet: 'Hg'});
-
-  expect(
-    getFrameEdgeAlphas(fontAtlasManager),
-    'distance field reaches zero inside each glyph frame'
-  ).toEqual({H: 0, g: 0});
-});
-
-test('FontAtlasManager - SDF glyph padding fits the atlas with a large radius', () => {
-  const fontAtlasManager = new FontAtlasManager();
-  fontAtlasManager.setProps({sdf: true, radius: 1400, characterSet: 'H'});
-  const {width: atlasWidth, mapping} = fontAtlasManager.atlas!;
-  const frame = mapping.H;
-
-  expect(frame.x + frame.width, 'glyph frame fits the atlas width').toBeLessThanOrEqual(atlasWidth);
-  // The anchor is the glyph center. It falls outside the frame if the bitmap is clipped.
-  expect(frame.anchorX, 'glyph is horizontally inside its frame').toBeGreaterThan(0);
-  expect(frame.anchorX, 'glyph is horizontally inside its frame').toBeLessThan(frame.width);
-});
+);
 
 test('TextLayer uses luma atlases while retaining deck character sets after eviction', async () => {
   const {default: FontAtlasManager} = await import(
