@@ -36,7 +36,9 @@ function makeModelNode(drawResults: boolean[], laterResult = true) {
     setInstanceCount: vi.fn(),
     shaderInputs: {setProps: vi.fn()},
     draw: vi.fn(() => drawResults.shift() ?? laterResult),
-    destroy: vi.fn()
+    destroy: vi.fn(),
+    // The test owns the model, so the node does not adopt it
+    owner: null
   };
   return new ModelNode({model} as never);
 }
