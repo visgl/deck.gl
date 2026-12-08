@@ -15,18 +15,11 @@ export {zoomAdjust} from './globe-util';
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 const RADIANS_TO_DEGREES = 180 / Math.PI;
-const NORTH_UP_BEARING_THRESHOLD = 1;
 export const GLOBE_RADIUS = 256;
 // Pointer correction depends on distance from the screen-space limb, not latitude.
 // Smoothly release edge and off-globe anchors so they converge to center without a snap.
 const GLOBE_ZOOM_ANCHOR_DAMPING_START_RATIO = 0.75;
 const GLOBE_ZOOM_ANCHOR_MAX_DISTANCE_RATIO = 1.15;
-
-/** Returns whether a globe bearing uses the default north-up constraints. @internal */
-export function isGlobeNorthUp(bearing: number): boolean {
-  const normalizedBearing = mod(bearing + 180, 360) - 180;
-  return Math.abs(normalizedBearing) < NORTH_UP_BEARING_THRESHOLD;
-}
 
 /**
  * Rotation from meter offsets to the east, north and up at a location to common space,
@@ -391,14 +384,12 @@ export default class GlobeViewport extends Viewport {
    * @param coordinates - Geographic anchor, or the starting longitude, latitude and zoom.
    * @param screenPosition - Current screen position.
    * @param dragStartPosition - Screen position where a drag started.
-   * @param lockBearing - Apply fixed-bearing zoom anchor limits. Defaults to whether the viewport is north-up.
    * @returns Updated viewport options.
    */
   panByPosition(
     coordinates: number[],
     screenPosition: number[],
-    dragStartPosition?: number[],
-    lockBearing: boolean = isGlobeNorthUp(this.bearing)
+    dragStartPosition?: number[]
   ): GlobeViewportOptions {
     if (!dragStartPosition) {
       let anchorStrength = this.getZoomAnchorStrength(screenPosition);
@@ -411,16 +402,18 @@ export default class GlobeViewport extends Viewport {
       const latitudeDelta = coordinates[1] - currentCoordinates[1];
       const crossesPole =
         Math.abs(currentCoordinates[1]) > MAX_LATITUDE || Math.abs(longitudeDelta) > 90;
-      if (lockBearing && crossesPole) {
+      if (crossesPole) {
         // A zoom gesture keeps its original geographic anchor. Once the
         // pointer crosses a pole it can reappear in the opposite hemisphere,
         // reversing longitude. Continue zooming around center in either case.
         return {longitude: this.longitude, latitude: this.latitude};
       }
-      if (lockBearing && latitudeDelta !== 0) {
-        // Longitude and latitude are one coupled correction. If a locked bearing runs
-        // out of latitude headroom, scale both axes together instead of
-        // clipping latitude while applying the full sideways rotation.
+      if (latitudeDelta !== 0) {
+        // Longitude and latitude are one coupled correction. Map navigation can't pass
+        // MAX_LATITUDE, so when the anchor runs out of latitude headroom, scale both axes
+        // together instead of clipping latitude while applying the full sideways rotation.
+        // Transitions call this without knowing the navigation mode, so ball navigation
+        // zooms around a point with the same limits.
         const latitudeLimit = latitudeDelta > 0 ? MAX_LATITUDE : -MAX_LATITUDE;
         const latitudeConstraintStrength = (latitudeLimit - this.latitude) / latitudeDelta;
         anchorStrength = Math.min(anchorStrength, Math.max(0, latitudeConstraintStrength));
