@@ -5,7 +5,9 @@
 /**
  * jscodeshift transform that moves an app from deck.gl 9's `@deck.gl/react` to deck.gl 10's.
  *
- *   npx jscodeshift --parser tsx -t scripts/codemods/react-v10/transform.cjs src
+ *   npx jscodeshift --parser tsx -t scripts/codemods/v10/react/transform.cjs src
+ *
+ * `../index.cjs` runs it with the other deck.gl 10 codemods.
  *
  * It makes the edits that need no judgment:
  * - `import DeckGL from '@deck.gl/react'` becomes the named import
