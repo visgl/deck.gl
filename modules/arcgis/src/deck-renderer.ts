@@ -182,17 +182,32 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
           // at high tilt blend toward the ArcGIS fixed-FOV altitude. That
           // preserves the better mid-tilt camera match while reducing the
           // remaining extreme-angle drift.
-          const cameraPos = self.view.camera.position;
+          const {
+            latitude: cameraLatitude,
+            longitude: cameraLongitude,
+            z: cameraZ
+          } = self.view.camera.position;
           const focalPoint = self.view.toMap({x: width / 2, y: height / 2} as any);
-          const latitude = focalPoint ? focalPoint.latitude : self.view.center.latitude;
-          const longitude = focalPoint ? focalPoint.longitude : self.view.center.longitude;
+          const center =
+            focalPoint?.latitude != null && focalPoint.longitude != null
+              ? focalPoint
+              : self.view.center;
+          const {latitude, longitude} = center;
+          if (
+            latitude == null ||
+            longitude == null ||
+            cameraLatitude == null ||
+            cameraLongitude == null ||
+            cameraZ == null
+          ) {
+            return output;
+          }
 
-          const midLatRad = (((latitude + cameraPos.latitude) / 2) * Math.PI) / 180;
-          const dLatM = (cameraPos.latitude - latitude) * METERS_PER_DEG_LAT;
-          const dLngM =
-            (cameraPos.longitude - longitude) * METERS_PER_DEG_LAT * Math.cos(midLatRad);
+          const midLatRad = (((latitude + cameraLatitude) / 2) * Math.PI) / 180;
+          const dLatM = (cameraLatitude - latitude) * METERS_PER_DEG_LAT;
+          const dLngM = (cameraLongitude - longitude) * METERS_PER_DEG_LAT * Math.cos(midLatRad);
           const horizM = Math.sqrt(dLatM * dLatM + dLngM * dLngM);
-          const slantM = Math.sqrt(horizM * horizM + cameraPos.z * cameraPos.z);
+          const slantM = Math.sqrt(horizM * horizM + cameraZ * cameraZ);
 
           const zoom = getZoom(self.view, longitude, latitude, width, height);
 

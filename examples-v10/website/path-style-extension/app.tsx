@@ -5,8 +5,9 @@
 /* global fetch */
 import React, {useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL, PopupWidget} from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {PopupWidget} from '@deck.gl/react/widgets';
 import {PathLayer, PolygonLayer} from '@deck.gl/layers';
 import {PathStyleExtension} from '@deck.gl/extensions';
 import '@deck.gl/widgets/stylesheet.css';
@@ -128,6 +129,8 @@ export default function App({
   extensionLayersOnly?: boolean;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [assets, setAssets] = useState<RoadDiagramAssets>();
   const [selected, setSelected] = useState<{
     asset: Asset;
@@ -286,36 +289,44 @@ export default function App({
   const isSelectedVisible = selected && visibleLayers.some(layer => layer.id === selected.layerId);
 
   return (
-    <DeckGL
-      device={device}
-      layers={visibleLayers}
-      parameters={{depthCompare: 'always'}}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      pickingRadius={5}
-      onClick={({object, coordinate, layer}: PickingInfo<Asset>) =>
-        setSelected(
-          object && coordinate && layer
-            ? {asset: object, position: coordinate, layerId: layer.id}
-            : null
-        )
-      }
+      minZoom={INITIAL_VIEW_STATE.minZoom}
+      maxZoom={INITIAL_VIEW_STATE.maxZoom}
+      maxPitch={INITIAL_VIEW_STATE.maxPitch}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-      {isSelectedVisible && (
-        <PopupWidget
-          id="road-asset-details"
-          position={selected.position}
-          content={{html: getPopupHtml(selected.asset, measurementMode, dashScale)}}
-          placement="top"
-          offset={14}
-          closeButton
-          onOpenChange={isOpen => !isOpen && setSelected(null)}
-          // Let the source links in the popup receive clicks
-          style={{pointerEvents: 'auto'}}
-        />
-      )}
-    </DeckGL>
+      <DeckGL
+        map={map}
+        device={device}
+        layers={visibleLayers}
+        parameters={{depthCompare: 'always'}}
+        pickingRadius={5}
+        onClick={({object, coordinate, layer}: PickingInfo<Asset>) =>
+          setSelected(
+            object && coordinate && layer
+              ? {asset: object, position: coordinate, layerId: layer.id}
+              : null
+          )
+        }
+      >
+        {isSelectedVisible && (
+          <PopupWidget
+            id="road-asset-details"
+            position={selected.position}
+            content={{html: getPopupHtml(selected.asset, measurementMode, dashScale)}}
+            placement="top"
+            offset={14}
+            closeButton
+            onOpenChange={isOpen => !isOpen && setSelected(null)}
+            // Let the source links in the popup receive clicks
+            style={{pointerEvents: 'auto'}}
+          />
+        )}
+      </DeckGL>
+    </Map>
   );
 }
 

@@ -2,20 +2,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
-import {useState, useMemo} from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
 
-import {DeckGL} from '@deck.gl/react/legacy';
+import {createLayerComponent} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 import {MaskExtension} from '@deck.gl/extensions';
 
 import {load} from '@loaders.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 
-import AnimatedArcLayer from './animated-arc-group-layer';
+import DeckAnimatedArcLayer from './animated-arc-group-layer';
 import RangeInput from './range-input';
 import type {MapViewState} from '@deck.gl/core';
 import type {AnimatedArcLayerProps} from './animated-arc-layer';
@@ -25,11 +25,18 @@ const DATA_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/globe/2020-01-14.csv';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
+/** JSX component for the example's custom layer. */
+const AnimatedArcLayer = createLayerComponent(DeckAnimatedArcLayer);
+
+/** Created once so the masked city layer keeps the same extension instance. */
+const MASK_EXTENSIONS = [new MaskExtension()];
+
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -40,
   latitude: 40,
   zoom: 2,
-  maxZoom: 6
+  pitch: 0,
+  bearing: 0
 };
 
 type Flight = {
@@ -62,40 +69,8 @@ export default function App({
   timeWindow?: number;
   animationSpeed?: number;
 }) {
+  const [map, setMap] = useState<MapRef | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
-
-  const citiesLayers = useMemo(
-    () => [
-      new GeoJsonLayer({
-        id: 'cities',
-        data: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_populated_places_simple.geojson',
-
-        pointType: 'circle',
-        pointRadiusUnits: 'pixels',
-        getFillColor: [255, 232, 180]
-      }),
-
-      new GeoJsonLayer({
-        id: 'cities-highlight',
-        data: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_populated_places_simple.geojson',
-
-        pointType: 'circle',
-        pointRadiusUnits: 'common',
-        pointRadiusScale: 0.3,
-        pointRadiusMinPixels: 2,
-        pointRadiusMaxPixels: 30,
-        getLineColor: [255, 232, 180, 90],
-        getLineWidth: 3,
-        lineWidthUnits: 'pixels',
-        filled: false,
-        stroked: true,
-
-        extensions: [new MaskExtension()],
-        maskId: 'flight-mask'
-      })
-    ],
-    []
-  );
 
   const flightLayerProps: Partial<AnimatedArcLayerProps<Flight>> = {
     data,
@@ -107,40 +82,63 @@ export default function App({
     getHeight: 0
   };
 
-  const flightPathsLayer =
-    showFlights &&
-    new AnimatedArcLayer<Flight>({
-      ...flightLayerProps,
-      id: 'flight-paths',
-      timeRange: [currentTime - 600, currentTime], // 10 minutes
-      getWidth: 0.2,
-      widthMinPixels: 1,
-      widthMaxPixels: 4,
-      widthUnits: 'common',
-      getSourceColor: [180, 232, 255],
-      getTargetColor: [180, 232, 255],
-      parameters: {depthCompare: 'always'}
-    });
-
-  const flightMaskLayer = new AnimatedArcLayer<Flight>({
-    ...flightLayerProps,
-    id: 'flight-mask',
-    timeRange: [currentTime - timeWindow * 60, currentTime],
-    operation: 'mask',
-    getWidth: 5000,
-    widthUnits: 'meters'
-  });
-
   return (
     <>
-      <DeckGL
-        device={device}
+      <Map
+        ref={setMap}
+        reuseMaps
+        mapStyle={mapStyle}
         initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        layers={[flightPathsLayer, flightMaskLayer, citiesLayers]}
+        maxZoom={6}
       >
-        <Map reuseMaps mapStyle={mapStyle} />
-      </DeckGL>
+        <DeckGL map={map} device={device}>
+          {showFlights && (
+            <AnimatedArcLayer<Flight>
+              {...flightLayerProps}
+              id="flight-paths"
+              timeRange={[currentTime - 600, currentTime]} // 10 minutes
+              getWidth={0.2}
+              widthMinPixels={1}
+              widthMaxPixels={4}
+              widthUnits="common"
+              getSourceColor={[180, 232, 255]}
+              getTargetColor={[180, 232, 255]}
+              parameters={{depthCompare: 'always'}}
+            />
+          )}
+          <AnimatedArcLayer<Flight>
+            {...flightLayerProps}
+            id="flight-mask"
+            timeRange={[currentTime - timeWindow * 60, currentTime]}
+            operation="mask"
+            getWidth={5000}
+            widthUnits="meters"
+          />
+          <GeoJsonLayer
+            id="cities"
+            data="https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_populated_places_simple.geojson"
+            pointType="circle"
+            pointRadiusUnits="pixels"
+            getFillColor={[255, 232, 180]}
+          />
+          <GeoJsonLayer
+            id="cities-highlight"
+            data="https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_populated_places_simple.geojson"
+            pointType="circle"
+            pointRadiusUnits="common"
+            pointRadiusScale={0.3}
+            pointRadiusMinPixels={2}
+            pointRadiusMaxPixels={30}
+            getLineColor={[255, 232, 180, 90]}
+            getLineWidth={3}
+            lineWidthUnits="pixels"
+            filled={false}
+            stroked={true}
+            extensions={MASK_EXTENSIONS}
+            maskId="flight-mask"
+          />
+        </DeckGL>
+      </Map>
       {data && (
         <RangeInput
           min={0}
