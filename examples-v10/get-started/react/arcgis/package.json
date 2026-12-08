@@ -18,5 +18,9 @@
   },
   "devDependencies": {
     "vite": "^7.3.3"
+  },
+  "resolutions": {
+    "tar": "8.0.2",
+    "fflate@npm:0.7.4": "0.7.5"
   }
 }
