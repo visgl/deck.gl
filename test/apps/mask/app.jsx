@@ -168,8 +168,10 @@ export function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
     return [selectedCounty2.geometry.coordinates];
   }, [selectedCounty2]);
 
+  /** Selects the clicked state as the first mask, or as the second mask with Shift held. */
   const onClickState = useCallback((info, evt) => {
-    if (evt.srcEvent.shiftKey) {
+    // On a map root, `srcEvent` is the map's event; the browser's event is its `originalEvent`
+    if (evt.srcEvent.originalEvent.shiftKey) {
       selectCounty2(info.object);
     } else {
       selectCounty(info.object);
@@ -193,6 +195,8 @@ export function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
         mapStyle={mapStyle}
         initialViewState={INITIAL_VIEW_STATE}
         maxZoom={20}
+        // Shift-click selects the second mask. The map's box zoom would take the Shift-press.
+        boxZoom={false}
         style={MAP_SIZE}
       >
         <DeckGL map={map} getTooltip={getTooltip}>
