@@ -3,30 +3,15 @@
 // Copyright (c) vis.gl contributors
 
 import React, {Component} from 'react';
-import {Parser} from 'expr-eval-fork';
 import {GITHUB_TREE} from '../constants/defaults';
 import App from 'v10-website-examples/plot/app';
 import {_memoize as memoize} from '@deck.gl/core';
 
 import {makeExample} from '../components';
+import {compilePlotEquation} from '../components/compile-plot-equation';
 
-/** Parses plot equations with member access disabled. */
-const formulaParser = new Parser({allowMemberAccess: false});
-
-/** Provides evaluate equation for the example. */
-const evaluateEquation = memoize(({value}) => {
-  try {
-    /** Provides p for the example. */
-    const p = formulaParser.parse(value);
-    return {
-      valid: true,
-      func: (x, y) => p.evaluate({x, y}),
-      text: p.toString()
-    };
-  } catch (err) {
-    return {valid: false};
-  }
-});
+/** Reuses the compiled formula until the equation changes. */
+const evaluateEquation = memoize(({value}) => compilePlotEquation(value));
 
 /** Connects the Arrow plot example to the website controls. */
 class PlotDemo extends Component {
@@ -38,7 +23,7 @@ class PlotDemo extends Component {
 
   /** Interactive controls and their initial values. */
   static parameters = {
-    equation: {displayName: 'Z = f(x, y)', type: 'text', value: 'sin(x ^ 2 + y ^ 2) * x / 3.14'},
+    equation: {displayName: 'Z = f(x, y)', type: 'text', value: 'sin(pow(x, 2) + pow(y, 2)) * x / 3.14'},
     resolution: {
       displayName: 'Resolution',
       type: 'range',
@@ -54,7 +39,7 @@ class PlotDemo extends Component {
   static renderInfo(meta) {
     return (
       <div>
-        <p>Surface plot from a mathematical equation</p>
+        <p>Use <code>pow(x, 2)</code> for powers.</p>
         <p>Hover on the plot to see the values</p>
       </div>
     );
@@ -80,7 +65,7 @@ class PlotDemo extends Component {
 
     return (
       <App
-        equation={evaluatedEquation.valid ? evaluatedEquation.func : null}
+        equation={evaluatedEquation}
         resolution={resolution.value}
         showAxis={showAxis.value}
       />
