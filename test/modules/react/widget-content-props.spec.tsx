@@ -38,7 +38,6 @@ import {
   ZoomWidget
 } from '@deck.gl/react/widgets';
 import {InfoWidget as CoreInfoWidget} from '@deck.gl/widgets';
-import {watchDeckStartup} from './deck-startup-diagnostics';
 import {
   useReactElementHost,
   useReactTooltip,
@@ -63,10 +62,10 @@ function renderInto(element: ReactNode): {container: HTMLDivElement; root: Root}
 }
 
 /** Renders `tooltip` on a `CompassWidget` inside `DeckGL`. */
-function CompassApp({tooltip, deckProps}: {tooltip: ReactNode; deckProps?: object}) {
+function CompassApp({tooltip}: {tooltip: ReactNode}) {
   return (
     <AppContext.Provider value="ctx">
-      <DeckGL initialViewState={VIEW_STATE} width={200} height={200} {...deckProps}>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
         <CompassWidget tooltip={tooltip} />
       </DeckGL>
     </AppContext.Provider>
@@ -91,17 +90,9 @@ test('CompassWidget#tooltip renders React content with app context', async () =>
   function Tip() {
     return <b id="tip">north:{useContext(AppContext)}</b>;
   }
-  const watch = watchDeckStartup();
-  const app = renderInto(<CompassApp tooltip={<Tip />} deckProps={watch.deckProps} />);
+  const app = renderInto(<CompassApp tooltip={<Tip />} />);
   try {
-    const start = performance.now();
-    const trigger = await showTooltip().catch(async error => {
-      throw await watch.explain(error);
-    });
-    // TEMPORARY: a slow start here comes before the hang in the next test, so report it
-    if (performance.now() - start > 1000) {
-      console.warn((await watch.explain(new Error('Slow DeckGL start'))).message);
-    }
+    const trigger = await showTooltip();
     await vi.waitUntil(() => tooltipText() === 'north:ctx', {timeout: 3000});
 
     act(() => {
@@ -115,24 +106,17 @@ test('CompassWidget#tooltip renders React content with app context', async () =>
 });
 
 test('CompassWidget#tooltip updates React content in place', async () => {
-  const watch = watchDeckStartup();
   let mounts = 0;
   function Tip({label}: {label: string}) {
     useEffect(() => void mounts++, []);
     return <b>{label}</b>;
   }
-  const app = renderInto(
-    <CompassApp tooltip={<Tip label="first" />} deckProps={watch.deckProps} />
-  );
+  const app = renderInto(<CompassApp tooltip={<Tip label="first" />} />);
   try {
-    await showTooltip().catch(async error => {
-      throw await watch.explain(error);
-    });
+    await showTooltip();
     await vi.waitUntil(() => tooltipText() === 'first', {timeout: 3000});
 
-    act(() =>
-      app.root.render(<CompassApp tooltip={<Tip label="second" />} deckProps={watch.deckProps} />)
-    );
+    act(() => app.root.render(<CompassApp tooltip={<Tip label="second" />} />));
     await vi.waitUntil(() => tooltipText() === 'second', {timeout: 3000});
     expect(mounts, 'not remounted').toBe(1);
   } finally {
