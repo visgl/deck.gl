@@ -26,6 +26,14 @@ export default defineConfig(async () => {
     },
     resolve: {
       alias: {
+        '@deck.gl/core/arrow': resolve(
+          repositoryRoot,
+          'modules/core/src/arrow/upstream-luma/arrow-converter.ts'
+        ),
+        '@deck.gl/core/sql': resolve(
+          repositoryRoot,
+          'modules/core/src/arrow/upstream-math/sql-parser.ts'
+        ),
         ...aliases,
         // Match Vitest's browser projects and avoid the legacy probe.gl entry point.
         '@deck.gl/test-utils': resolve(repositoryRoot, 'modules/test-utils/src/vitest.ts')

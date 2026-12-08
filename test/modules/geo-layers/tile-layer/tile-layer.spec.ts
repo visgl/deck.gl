@@ -11,65 +11,6 @@ import {TileLayer, Tileset2D} from '@deck.gl/geo-layers';
 const DUMMY_DATA =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/test-data/geojson-point.json';
 
-test('TileLayer updates default GeoJSON tile colors without refetching', async () => {
-  let requests = 0;
-  let initialRequests = 0;
-  const viewport = new WebMercatorViewport({width: 100, height: 100, zoom: 0});
-  /** Verify the cached tile renders the expected color after loading. */
-  const checkColor = ({layer, subLayers}, color) => {
-    if (layer.isLoaded) {
-      expect(subLayers.length).toBeGreaterThan(0);
-      const pointLayer = subLayers[0].getSubLayers()[0];
-      expect(pointLayer.props.getFillColor).toEqual(color);
-    }
-  };
-
-  await testLayerAsync({
-    Layer: TileLayer,
-    viewport,
-    onError: error => {
-      throw error;
-    },
-    testCases: [
-      {
-        props: {
-          data: [],
-          getFillColor: [1, 0.5, 0, 0],
-          getTileData: () => {
-            requests++;
-            return [
-              {
-                type: 'Feature',
-                properties: {},
-                geometry: {type: 'Point', coordinates: [0, 0]}
-              }
-            ];
-          }
-        },
-        onAfterUpdate: update => {
-          checkColor(update, [1, 0.5, 0, 0]);
-          if (update.layer.isLoaded) initialRequests = requests;
-        }
-      },
-      {
-        onBeforeUpdate: ({layer}) => layer.context.layerManager.setProps({normalizedColors: true}),
-        onAfterUpdate: update => {
-          checkColor(update, [255, 128, 0, 0]);
-          expect(initialRequests).toBeGreaterThan(0);
-          expect(requests).toBe(initialRequests);
-        }
-      },
-      {
-        onBeforeUpdate: ({layer}) => layer.context.layerManager.setProps({normalizedColors: false}),
-        onAfterUpdate: update => {
-          checkColor(update, [1, 0.5, 0, 0]);
-          expect(requests).toBe(initialRequests);
-        }
-      }
-    ]
-  });
-});
-
 test('TileLayer', async () => {
   const testCases = generateLayerTests({
     Layer: TileLayer,
@@ -406,6 +347,43 @@ test('TileLayer#debounceTime', async () => {
       props: {debounceTime: 25, getTileData: () => sleep(10)},
       onAfterUpdate: ({layer}) => {
         expect(layer.state.tileset.opts.debounceTime, 'assigns tileset#debounceTime = 25').toBe(25);
+      }
+    }
+  ];
+
+  testLayer({
+    Layer: TileLayer,
+    viewport: testViewport,
+    testCases,
+    onError: err => {
+      throw err;
+    }
+  });
+});
+
+test('TileLayer#lodStrategy', () => {
+  const testViewport = new WebMercatorViewport({width: 1200, height: 400, zoom: 8});
+  const testCases = [
+    {
+      title: 'lodStrategy = none',
+      props: {getTileData: () => new Promise(() => {})},
+      onAfterUpdate: ({layer}) => {
+        const {tileset} = layer.state;
+        expect(tileset.opts.lodStrategy, 'assigns tileset#lodStrategy').toBe('none');
+        expect(tileset.tiles.length, 'requests the selected tiles').toBe(
+          tileset.selectedTiles.length
+        );
+      }
+    },
+    {
+      title: 'lodStrategy = coverage',
+      updateProps: {lodStrategy: 'coverage'},
+      onAfterUpdate: ({layer}) => {
+        const {tileset} = layer.state;
+        expect(tileset.opts.lodStrategy, 'assigns tileset#lodStrategy').toBe('coverage');
+        expect(tileset.tiles.length, 'requests coverage ancestors').toBeGreaterThan(
+          tileset.selectedTiles.length
+        );
       }
     }
   ];

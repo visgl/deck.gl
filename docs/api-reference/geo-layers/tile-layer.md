@@ -328,6 +328,17 @@ Apps may define a custom `refinementStrategy` by supplying its own callback func
 
 When called, the function receives an array of [Tile](#tile) instances representing every tile that is currently in the cache. It is an opportunity to manipulate `tile.isVisible` before sub layers are rendered. `isVisible` is initially set to the value of `isSelected` (equivalent to `refinementStrategy: 'never'`).
 
+#### `lodStrategy` (string, optional) {#lodstrategy}
+
+Whether the layer prefetches lower resolution tiles that cover the viewport while sharper tiles load, for example during camera transitions.
+
+* `'none'`: Only request the tiles in the current viewport.
+* `'coverage'`: Also request the parent of each tile in the viewport and its ancestor at `minZoom`. In a `GlobeView`, that ancestor is at zoom 6, with a fallback at zoom 4. These tiles are requested after the tiles in view, their requests are not aborted while they are needed, and they are evicted from the cache after other unused tiles. With `refinementStrategy: 'best-available'`, a pending tile shows its nearest loaded ancestor, with loaded descendants drawn on top.
+
+Use `'coverage'` when the camera moves often and visual continuity matters more than the number of requests. It is designed for geospatial views, where tiles follow a power-of-2 hierarchy.
+
+- Default: `'none'`
+
 #### `maxRequests` (number, optional) {#maxrequests}
 
 The maximum number of concurrent `getTileData` calls.
@@ -384,6 +395,12 @@ This prop currently only has effect when used with a geospatial view.
 Affects both rendering and tile fetching to produce a transformed tile layer.  Note that this can result in tiles being fetched outside the `extent` prop, for example if the `modelMatrix` defines a rotation.
 
 - Default: `null`
+
+#### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
+
+- Default: no limit
+
+Maximum number of loaded tiles that get sublayers per frame. Creating sublayers generates their attributes and uploads them to the GPU, so many tiles loading at once can stall a frame. Visible tiles are always created right away and count toward the limit. Hidden tiles, such as those prefetched by [`lodStrategy`](#lodstrategy), are created on later frames in request order. At least one hidden tile is created per frame, even when visible tiles use up the limit.
 
 ### Callbacks
 

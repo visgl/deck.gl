@@ -65,6 +65,7 @@ Provide either `getTileData` or `tileSource`. Standard deck.gl viewports work wi
 | `zoomOffset` | `0` | Adjustment applied before source-zoom rounding |
 | `visibleMinZoom`, `visibleMaxZoom` | `null` | View zoom range where selection and rendering are enabled |
 | `refinementStrategy` | `'best-available'` | Placeholder policy described below |
+| `lodStrategy` | `'none'` | `'coverage'` also requests lower resolution ancestors of each view's selection; see [TileLayer](../geo-layers/tile-layer.md#lodstrategy) |
 | `zRange` | `null` | Optional elevation bounds for traversal |
 | `onTileLoad`, `onTileUnload`, `onTileError` | No-op | Owner callbacks for cache events; layers also subscribe independently |
 
@@ -149,6 +150,8 @@ Adapters can optionally provide `getTileId(index)` for the cache key, `getTileZo
 
 `getTileCullBoundingBox(context, index)` can return a geographic bounding box `{west, south, east, north}` or `null`. The box must contain all of the tile, because geospatial views cull tiles that are outside of it. A box with `west > east` or `east > 180` crosses the antimeridian. A box that is 360 degrees or more wide, for example for a tile that contains a pole, matches all longitudes. If the adapter does not supply a valid box, deck.gl culls with `getTileBoundingBox` only when that box is geographic. Otherwise it keeps the tile, so that valid picks are not lost. Only `MapView` (Web Mercator) culls with this box. Other views, for example `GlobeView` and custom projections, do not cull with it yet, because the geographic bounds of their pick rectangles are not conservative, for example near a pole. These views also do not cull a tile that has a valid box with `getTileBoundingBox`.
 
-Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
+Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles, prefetchTiles?, preloadIndices?)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `getPrefetchTiles(viewport, selectedTiles)` starts or reuses the coverage requests of a view; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
+
+The experimental `_getRequestPriority(tile)` returns the request priority of a tile across consumers: lower values load first, and negative values mean that no consumer needs the tile.
 
 See the [shared-tileset example](/examples-v10/shared-tile-2d-layer) for ownership, subscriptions, and multiple consumers in one application.
