@@ -19,7 +19,7 @@
     "@types/react-dom": "^18.0.0",
     "d3-scale": "^4.0.0",
     "deck.gl": "^9.0.0",
-    "maplibre-gl": "^5.0.0",
+    "maplibre-gl": "^5.24.1",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-map-gl": "^8.0.0"
