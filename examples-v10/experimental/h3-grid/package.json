@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "deck.gl": "^10.0.0-alpha.2",
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

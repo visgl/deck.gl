@@ -163,7 +163,9 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
   // omitBackground: true preserves transparency (matches probe.gl behavior)
   const screenshotOptions: any = {
     type: 'png',
-    omitBackground: true
+    omitBackground: true,
+    // Vitest 5 paints its runner iframe white, even when the page background is omitted.
+    style: 'iframe[data-vitest] { background-color: transparent !important; }'
   };
   if (options.region) {
     screenshotOptions.clip = {
