@@ -4,13 +4,14 @@
 
 import React, {useState, useMemo, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {LoadingWidget} from '@deck.gl/widgets';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {createLayerComponent, Html} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {LoadingWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 import type {Device} from '@luma.gl/core';
 import {isArrowTable} from '@math.gl/core/arrow';
-import {GeoArrowLayer} from '@deck.gl/proposals/layers';
+import {GeoArrowLayer as DeckGeoArrowLayer} from '@deck.gl/proposals/layers';
 import {Field, FixedSizeList, Float32, Uint8, vectorFromArray, type Table} from 'apache-arrow';
 import {scaleLinear, scaleThreshold} from 'd3-scale';
 import {GeoParquetLoader} from '@loaders.gl/tables/parquet';
@@ -26,6 +27,9 @@ const DATA_URL = {
   ROADS:
     'https://media.githubusercontent.com/media/visgl/deck.gl-data/886cf5ab469bba3816aa5a32d4454835e0ce5951/examples/highway/roads.parquet'
 };
+
+/** `GeoArrowLayer` as a React component. */
+const GeoArrowLayer = createLayerComponent(DeckGeoArrowLayer);
 
 export const COLOR_SCALE = scaleThreshold<number, Color>()
   .domain([0, 4, 8, 12, 20, 32, 52, 84, 136, 220])
@@ -48,6 +52,8 @@ const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 38,
   longitude: -100,
   zoom: 4,
+  pitch: 0,
+  bearing: 0,
   minZoom: 2,
   maxZoom: 8
 };
@@ -151,7 +157,8 @@ export default function App({
   /** Reports the loaded road feature count to the website controls. */
   onDataLoad?: (stats: {count: number}) => void;
 }) {
-  const widgets = useMemo(() => [new LoadingWidget()], []);
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<PickingInfo<Road>>();
   /** Road table supplied by the geometry layer after loading. */
   const [loadedRoads, setLoadedRoads] = useState<Table>();
@@ -210,40 +217,38 @@ export default function App({
     };
   }, [roadTable, year, fatalities, incidents]);
 
-  const layers = [
-    new GeoArrowLayer({
-      id: 'roads',
-      data: roads,
-      loaders: [GeoParquetLoader],
-      onDataLoad: table => {
-        if (isArrowTable(table)) {
-          setLoadedRoads(table);
-          onDataLoad?.({count: table.numRows});
-        }
-      },
-      colors: styles?.colors ?? [200, 200, 200, 255],
-      widths: styles?.widths ?? 10,
-      widthUnits: 'meters',
-      widthMinPixels: 0.5,
-      transitions: {getLineColor: 1000, getLineWidth: 1000},
-      pickable: true,
-      onHover: setHoverInfo
-    })
-  ];
-
   return (
-    <DeckGL
-      widgets={widgets}
-      device={device}
-      layers={layers}
-      pickingRadius={5}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
+      minZoom={INITIAL_VIEW_STATE.minZoom}
+      maxZoom={INITIAL_VIEW_STATE.maxZoom}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-
-      {renderTooltip({incidents, fatalities, year, hoverInfo})}
-    </DeckGL>
+      <DeckGL map={map} device={device} pickingRadius={5}>
+        <LoadingWidget />
+        <GeoArrowLayer
+          id="roads"
+          data={roads}
+          loaders={[GeoParquetLoader]}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              setLoadedRoads(table);
+              onDataLoad?.({count: table.numRows});
+            }
+          }}
+          colors={styles?.colors ?? [200, 200, 200, 255]}
+          widths={styles?.widths ?? 10}
+          widthUnits="meters"
+          widthMinPixels={0.5}
+          transitions={{getLineColor: 1000, getLineWidth: 1000}}
+          pickable={true}
+          onHover={setHoverInfo}
+        />
+        <Html>{renderTooltip({incidents, fatalities, year, hoverInfo})}</Html>
+      </DeckGL>
+    </Map>
   );
 }
 

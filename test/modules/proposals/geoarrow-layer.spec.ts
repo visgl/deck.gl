@@ -39,6 +39,9 @@ function makeSource() {
   return table.slice(0, 1).concat(table.slice(1));
 }
 
+// Vitest 5 applies the polling deadline to in-flight GPU readbacks as well as retries.
+const gpuPollOptions = {timeout: 5000};
+
 const encodings = [
   'wkt',
   'wkb',
@@ -209,7 +212,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
               blue <= (styled ? 64 : 0) &&
               alpha === 255
             );
-          })
+          }, gpuPollOptions)
           .toBe(true);
         if (typeof data === 'string') {
           expect(loaded).toHaveLength(1);
@@ -252,7 +255,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
                   (green, index) =>
                     index % 4 === 1 && green > 100 && rgba[index - 1] < 64 && rgba[index + 1] < 64
                 );
-              })
+              }, gpuPollOptions)
               .toBe(true);
           } finally {
             pixels.destroy();
@@ -270,7 +273,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
               deck.redraw('Apply GeoArrow clipping bounds');
               target.readBuffer(sample, readback);
               return new Uint8Array(await readback.readAsync(0, 4))[3];
-            })
+            }, gpuPollOptions)
             .toBe(0);
           const visibleLayer = hiddenLayer.clone({
             ...filterProps,
@@ -278,7 +281,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
           });
           deck.setProps({layers: [visibleLayer]});
           await expect
-            .poll(async () => (await deck.pickObjectAsync(wall))?.object.label)
+            .poll(async () => (await deck.pickObjectAsync(wall))?.object.label, gpuPollOptions)
             .toBe(polygon);
         }
         if (lineLabel) {
@@ -295,7 +298,10 @@ for (const backend of ['webgl', 'webgpu'] as const) {
             .poll(() => nativeQuery.getSubLayers()[0]?.constructor.name)
             .toBe('ArrowPolygonLayer');
           await expect
-            .poll(async () => (await deck.pickObjectAsync({x: 32, y: 32}))?.object.label)
+            .poll(
+              async () => (await deck.pickObjectAsync({x: 32, y: 32}))?.object.label,
+              gpuPollOptions
+            )
             .toBe(polygon);
           const failedLayer = nativeQuery.clone({getGeometry: {sql: 'missing_geometry'}});
           deck.setProps({layers: [failedLayer]});
