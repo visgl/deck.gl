@@ -57,6 +57,8 @@ import {
 type GLTFInstantiatorOptions = Parameters<typeof createScenegraphsFromGLTF>[2];
 
 const DEFAULT_COLOR = [255, 255, 255, 255] as const;
+/** How long to wait for every model to draw before signaling the first draw anyway */
+const FIRST_DRAW_TIMEOUT_MS = 1000;
 
 export type ScenegraphLayerProps<DataT = unknown> = _ScenegraphLayerProps<DataT> & LayerProps;
 
@@ -144,7 +146,9 @@ type _ScenegraphLayerProps<DataT> = {
    */
   getTransformMatrix?: ArrowAccessor<DataT, number[]>;
   /**
-   * Called after the layer has rendered for the first time.
+   * Called once every model in the scenegraph has drawn, which can take several frames
+   * while resources such as textures load. If a model still has not drawn after 60 attempts,
+   * for example because its shaders failed to compile, it is called anyway.
    * Used by Tile3DLayer to signal that a tile's sublayer is visible,
    * allowing parent tiles to be safely deselected during transitions.
    */
@@ -229,6 +233,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     /** Scene-level controls for the active linear-light environment. */
     environmentUniforms?: ReturnType<typeof getPBREnvironmentUniforms>;
     firstDrawSignaled: boolean;
+    /** When the layer first tried to draw its current scenegraph */
+    firstDrawStart: number | null;
   } & Layer['state'];
 
   getShaders() {
@@ -445,7 +451,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           models,
           blendedModels: new Set(models.filter(model => model.parameters.blend)),
           environmentUniforms,
-          firstDrawSignaled: false
+          firstDrawSignaled: false,
+          firstDrawStart: null
         });
         gltfAsset = null;
         this.getAttributeManager()?.invalidateAll();
@@ -568,6 +575,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           ]
         : [0, 0, 0];
     const numInstances = this.getNumInstances();
+    let allModelsDrawn = true;
     const draws: {model: Model; worldMatrix: ScenegraphProps['sceneModelMatrix']}[] = [];
     this.state.scenegraph.traverse((node, {worldMatrix}) => {
       if (node instanceof ModelNode) draws.push({model: node.model, worldMatrix});
@@ -599,19 +607,27 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         scenegraph: scenegraphProps,
         ...(environmentUniforms && {pbrScene: environmentUniforms})
       });
-      if (columns) {
-        columns.draw(model, renderPass, (offset, rowCount) => {
-          model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-          model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-        });
-      } else {
-        model.draw(renderPass);
-      }
+      const drawn = columns
+        ? columns.draw(model, renderPass, (offset, rowCount) => {
+            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
+            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
+          })
+        : model.draw(renderPass);
+      // A model whose shaders failed never draws
+      allModelsDrawn = (drawn || model.pipeline.isErrored) && allModelsDrawn;
     }
 
     if (!this.state.firstDrawSignaled) {
-      this.state.firstDrawSignaled = true;
-      this.props.onFirstDraw?.();
+      // A model skips its draw until its resources are ready, but some never draw, for example
+      // when a texture fails to load, so stop waiting after a while. Time does not depend on
+      // how many passes or views draw the layer each frame.
+      this.state.firstDrawStart ??= Date.now();
+      if (allModelsDrawn || Date.now() - this.state.firstDrawStart > FIRST_DRAW_TIMEOUT_MS) {
+        this.state.firstDrawSignaled = true;
+        this.props.onFirstDraw?.();
+      } else {
+        this.setNeedsRedraw();
+      }
     }
   }
 }
