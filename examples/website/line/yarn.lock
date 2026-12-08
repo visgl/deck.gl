@@ -2715,9 +2715,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"texture-compressor@patch:texture-compressor@npm%3A1.0.2#../../../patches/texture-compressor-image-size.patch::locator=deckgl-examples-line%40workspace%3A.":
+"texture-compressor@patch:texture-compressor@npm%3A1.0.2#./patches/texture-compressor-image-size.patch::locator=deckgl-examples-line%40workspace%3A.":
   version: 1.0.2
-  resolution: "texture-compressor@patch:texture-compressor@npm%3A1.0.2#../../../patches/texture-compressor-image-size.patch::version=1.0.2&hash=ddbaeb&locator=deckgl-examples-line%40workspace%3A."
+  resolution: "texture-compressor@patch:texture-compressor@npm%3A1.0.2#./patches/texture-compressor-image-size.patch::version=1.0.2&hash=ddbaeb&locator=deckgl-examples-line%40workspace%3A."
   dependencies:
     argparse: "npm:^1.0.10"
     image-size: "npm:^0.7.4"

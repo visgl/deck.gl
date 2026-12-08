@@ -1,0 +1,39 @@
+diff --git a/dist/cli/lib/utilities.js b/dist/cli/lib/utilities.js
+--- a/dist/cli/lib/utilities.js
++++ b/dist/cli/lib/utilities.js
+@@ -1,14 +1,11 @@
+ "use strict";
+-var __importDefault = (this && this.__importDefault) || function (mod) {
+-    return (mod && mod.__esModule) ? mod : { "default": mod };
+-};
+ Object.defineProperty(exports, "__esModule", { value: true });
+ // Native
++const fs = require("node:fs");
+ const os_1 = require("os");
+ const path_1 = require("path");
+ // Vendor
+-// @ts-ignore
+-const image_size_1 = __importDefault(require("image-size"));
++const {imageSize} = require("image-size");
+ /**
+  * Get the /bin/ directory from the root of the project
+  */
+@@ -30,7 +27,17 @@
+  *
+  * @param filepath Path to image
+  */
+-exports.getImageSize = (filepath) => image_size_1.default(filepath);
++exports.getImageSize = (filepath) => {
++    const fd = fs.openSync(filepath, "r");
++    try {
++        // Keep the legacy synchronous API and 512 KiB limit.
++        const header = Buffer.alloc(Math.min(fs.fstatSync(fd).size, 512 * 1024));
++        const bytesRead = fs.readSync(fd, header, 0, header.length, 0);
++        return imageSize(header.subarray(0, bytesRead));
++    } finally {
++        fs.closeSync(fd);
++    }
++};
+ /**
+  * Get mip map levels based on initial value
+  *
