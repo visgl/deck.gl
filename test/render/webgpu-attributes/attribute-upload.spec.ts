@@ -120,6 +120,27 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
     attribute.delete();
   });
 
+  test('WebGPU packs unorm16 RGB components from a strided byte view', async () => {
+    const attribute = createColorAttribute(3);
+    const source = new Uint16Array([99, 1, 258, 65534, 99, 513, 1024, 32768]);
+    const value = new Uint8Array(source.buffer);
+    try {
+      const error = await getValidationError(device, () =>
+        attribute.setExternalBuffer({value, type: 'unorm16', size: 3, stride: 8, offset: 2})
+      );
+      expect(error).toBeNull();
+      expect(attribute.getBufferLayout()).toMatchObject({
+        byteStride: 8,
+        attributes: [{format: 'unorm16x4', byteOffset: 0}]
+      });
+      expect(await readAttribute(attribute, Uint16Array, 8)).toEqual([
+        1, 258, 65534, 65535, 513, 1024, 32768, 65535
+      ]);
+    } finally {
+      attribute.delete();
+    }
+  });
+
   test('WebGPU RGB accessor colors are padded, including partial updates', async () => {
     const attributeManager = new AttributeManager(device);
     attributeManager.add({

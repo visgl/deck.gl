@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, vi} from 'vitest';
-import {getWebGPUTestDevice} from '@luma.gl/test-utils';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import type {Device} from '@luma.gl/core';
 
 /**

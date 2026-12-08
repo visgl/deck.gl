@@ -4,7 +4,7 @@
 
 import {describe, test, expect, beforeAll} from 'vitest';
 import type {Device} from '@luma.gl/core';
-import {getWebGLTestDevice} from '@luma.gl/test-utils';
+import {getWebGLTestDevice} from '@luma.gl/core/test-utils';
 import Attribute from '@deck.gl/core/lib/attribute/attribute';
 import {getRequiredWebGPUDevice} from './webgpu-test-device';
 import {isRenderTestDeviceEnabled} from '../render-test-suite';

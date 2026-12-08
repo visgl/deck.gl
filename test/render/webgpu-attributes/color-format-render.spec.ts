@@ -6,7 +6,7 @@ import {describe, test, expect, beforeAll, afterEach} from 'vitest';
 import {commands} from 'vitest/browser';
 import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {getRequiredWebGPUDevice} from './webgpu-test-device';
 import {isRenderTestDeviceEnabled} from '../render-test-suite';
 

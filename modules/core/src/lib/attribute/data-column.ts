@@ -4,15 +4,19 @@
 
 /* eslint-disable complexity */
 import type {Device, NormalizedDataType} from '@luma.gl/core';
-import {Buffer, BufferLayout, BufferAttributeLayout} from '@luma.gl/core';
+import {Buffer, BufferLayout, BufferAttributeLayout, vertexFormatDecoder} from '@luma.gl/core';
+import {
+  getWebGPUVertexUploadLayout,
+  prepareWebGPUVertexUpload,
+  type WebGPUVertexUploadLayout
+} from '@luma.gl/core/webgpu/vertex-upload';
 
 import {
   typedArrayFromDataType,
   getBufferAttributeLayout,
   getStride,
   getDataTypeByteLength,
-  getWebGPUPaddedAccessor,
-  padVertexValues,
+  getVertexUploadSource,
   dataTypeFromTypedArray
 } from './gl-utils';
 import typedArrayManager from '../../utils/typed-array-manager';
@@ -408,7 +412,11 @@ export default class DataColumn<Options, State> {
         }
       }
       accessor.bytesPerElement = opts.value.BYTES_PER_ELEMENT;
-      accessor.stride = getStride(accessor);
+      accessor.stride =
+        opts.stride ??
+        (opts.type && getDataTypeByteLength(opts.type) < 4
+          ? accessor.size * getDataTypeByteLength(opts.type)
+          : getStride(accessor));
     }
 
     state.bounds = null; // clear cached bounds
@@ -496,15 +504,13 @@ export default class DataColumn<Options, State> {
       const {size} = this;
       const startVertex = Math.floor(startOffset / size);
       const endVertex = Math.ceil((endOffset ?? value.length) / size);
-      const uploadAccessor = this.getUploadAccessor(accessor);
-      this.buffer.write(
-        padVertexValues(
-          value.subarray(startVertex * size, endVertex * size),
-          accessor,
-          uploadAccessor
-        ),
-        startVertex * getStride(uploadAccessor) + this.byteOffset
+      const source = getVertexUploadSource(accessor);
+      const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      const {data, layout} = prepareWebGPUVertexUpload(
+        bytes.subarray(startVertex * source.byteStride, endVertex * source.byteStride),
+        source
       );
+      this.buffer.write(data, startVertex * layout.byteStride + this.byteOffset);
       return;
     }
     const splitDoublePrecisionValue = this._shouldSplitDoublePrecisionValue(value);
@@ -575,41 +581,43 @@ export default class DataColumn<Options, State> {
    * 4 bytes and attribute offsets to be a multiple of min(4, format byte size).
    */
   needsWebGPUPadding(accessor: DataColumnSettings<Options> = this.getAccessor()): boolean {
-    if (this.device.type !== 'webgpu' || this.settings.isIndexed) {
-      return false;
-    }
-    const {size} = accessor;
-    // `bytesPerElement` describes the CPU array, an external Buffer may declare another `type`
-    const bytesPerElement = getDataTypeByteLength(accessor.type);
-    if (bytesPerElement >= 4 || size > 4) {
-      return false;
-    }
-    // Scalars are read as x2, see getBufferAttributeLayout
-    const formatByteLength = Math.max(size, 2) * bytesPerElement;
-    return (
-      size === 3 ||
-      getStride(accessor) % 4 !== 0 ||
-      (accessor.offset || 0) % Math.min(formatByteLength, 4) !== 0
-    );
+    return Boolean(this._getWebGPUUploadLayout(accessor)?.requiresRepack);
   }
 
-  /**
-   * @internal
-   * Returns the accessor of the data as uploaded to the GPU: on WebGPU, a dense, padded layout
-   * when `needsWebGPUPadding(accessor)` (e.g. `unorm8x3` becomes `unorm8x4`), otherwise `accessor`.
-   */
+  /** Physical accessor of the uploaded buffer. Scalar shader inputs keep their logical size. */
   getUploadAccessor(
     accessor: DataColumnSettings<Options> = this.getAccessor()
   ): DataColumnSettings<Options> {
-    return this.needsWebGPUPadding(accessor) ? getWebGPUPaddedAccessor(accessor) : accessor;
+    const upload = this._getWebGPUUploadLayout(accessor);
+    if (!upload?.requiresRepack) return accessor;
+    const {format, byteStride, byteOffset} = upload.layout;
+    return {
+      ...accessor,
+      size: accessor.size === 1 ? 1 : vertexFormatDecoder.getVertexFormatInfo(format).components,
+      stride: byteStride,
+      offset: byteOffset
+    };
   }
 
-  // PRIVATE HELPER METHODS
+  /** Only narrow vertex attributes need the WebGPU fallback layout in this path. */
+  private _getWebGPUUploadLayout(
+    accessor: DataColumnSettings<Options>
+  ): WebGPUVertexUploadLayout | null {
+    if (
+      this.device.type !== 'webgpu' ||
+      this.settings.isIndexed ||
+      accessor.size > 4 ||
+      getDataTypeByteLength(accessor.type) >= 4
+    ) {
+      return null;
+    }
+    return getWebGPUVertexUploadLayout(getVertexUploadSource(accessor));
+  }
 
-  /** Returns `value`, described by `accessor`, as uploaded to the GPU */
+  /** Returns the source view or its repacked WebGPU upload bytes. */
   protected _getUploadValue(value: TypedArray, accessor: DataColumnSettings<Options>): TypedArray {
     return this.needsWebGPUPadding(accessor)
-      ? padVertexValues(value, accessor, this.getUploadAccessor(accessor))
+      ? prepareWebGPUVertexUpload(value, getVertexUploadSource(accessor)).data
       : value;
   }
 
@@ -618,9 +626,15 @@ export default class DataColumn<Options, State> {
     value: TypedArray,
     accessor: DataColumnSettings<Options> = this.getAccessor()
   ): number {
-    return this.needsWebGPUPadding(accessor)
-      ? Math.ceil(value.length / accessor.size) * getStride(this.getUploadAccessor(accessor))
-      : value.byteLength;
+    const upload = this._getWebGPUUploadLayout(accessor);
+    if (!upload?.requiresRepack) return value.byteLength;
+    const source = getVertexUploadSource(accessor);
+    const rowSize = vertexFormatDecoder.getVertexFormatInfo(source.format).byteLength;
+    const rows = Math.max(
+      0,
+      1 + Math.floor((value.byteLength - source.byteOffset - rowSize) / source.byteStride)
+    );
+    return rows * upload.layout.byteStride;
   }
 
   private _shouldSplitDoublePrecisionValue(
