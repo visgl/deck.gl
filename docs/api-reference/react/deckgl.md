@@ -25,6 +25,14 @@ The standalone `DeckGL` takes every [`Deck` property](../core/deck.md#properties
 
 deck.gl elements, and components that render them: [components](components.md) for layers, views, widgets and effects, and [native elements](native-elements.md). They are merged with the `layers`, `views`, `widgets` and `effects` props, as [Mixing elements and props](native-elements.md#mixing-elements-and-props) describes.
 
+#### `getTooltip` (Function, optional) {#gettooltip}
+
+Same as [`Deck`'s `getTooltip`](../core/deck.md#gettooltip), but it can also return React content, either as the result or in its `element` field. Experimental. The content renders with the app's context and updates in place across hovers. To reset its state for each object, give it a `key`.
+
+```tsx
+<DeckGL getTooltip={({object}) => object && <FeatureCard key={object.id} feature={object} />} />
+```
+
 #### `onDeckChange` (Function, optional) {#ondeckchange}
 
 Called with the root's instance after deck.gl creates it, and with `null` when the root is cleaned up. The instance is `Deck` on the standalone root and the overlay on a map root. When a map root creates a new overlay, `onDeckChange` receives `null` and then the new instance. Passing a new function on each render does not recreate the root.

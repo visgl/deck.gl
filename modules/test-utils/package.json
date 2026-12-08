@@ -41,14 +41,14 @@
     "src"
   ],
   "dependencies": {
-    "@luma.gl/core": "^10.0.0"
+    "@luma.gl/core": "^10.0.2"
   },
   "peerDependencies": {
     "@deck.gl/core": "~10.0.0-alpha",
-    "@luma.gl/core": "^10.0.0",
-    "@luma.gl/engine": "^10.0.0",
+    "@luma.gl/core": "^10.0.2",
+    "@luma.gl/engine": "^10.0.2",
     "@probe.gl/test-utils": "^4.1.1",
-    "vitest": "^4.0.18"
+    "vitest": "^4.0.18 || ^5.0.0"
   },
   "peerDependenciesMeta": {
     "vitest": {
