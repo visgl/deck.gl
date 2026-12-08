@@ -23,7 +23,7 @@ import {
   type OrthographicViewState
 } from '@deck.gl/core';
 import {DeckGL, Html, useViewState} from '@deck.gl/react';
-import {placeElement} from '../../../modules/react/src/dom/html';
+import {createPlaced, placeElement} from '../../../modules/react/src/dom/html';
 import {createDeckConnection, readCanvasBox} from '../../../modules/react/src/dom/deck-connection';
 import {watchDeckStartup} from './deck-startup-diagnostics';
 
@@ -539,7 +539,7 @@ test('placeElement#uses the canvas of the view and its offset in the parent', ()
   }
 });
 
-test('DeckConnection#reads a canvas box once per frame, before the listeners run', () => {
+test('DeckConnection#reads a canvas box once per frame, and keeps nothing between frames', () => {
   const parent = document.createElement('div');
   const canvas = document.createElement('canvas');
   parent.append(canvas);
@@ -555,10 +555,7 @@ test('DeckConnection#reads a canvas box once per frame, before the listeners run
   const connection = createDeckConnection();
   /** The boxes two `<Html>` elements would get in one frame. */
   const boxes: unknown[] = [];
-  /** The reads made before the first listener ran, by frame. */
-  const readsBeforeListeners: number[] = [];
-  connection.subscribe(() => {
-    readsBeforeListeners.push(reads);
+  const unsubscribe = connection.subscribe(() => {
     boxes.push(connection.getCanvasBox(canvas), connection.getCanvasBox(canvas));
   });
   try {
@@ -567,14 +564,14 @@ test('DeckConnection#reads a canvas box once per frame, before the listeners run
     expect(reads).toBe(1);
     connection.notify();
     expect(reads, 'one read for the frame').toBe(2);
-    expect(readsBeforeListeners, 'made before the listeners').toEqual([2]);
     expect(boxes[0], 'shared by every element').toBe(boxes[1]);
     connection.notify();
     expect(reads, 'read again for the next frame').toBe(3);
-    // A canvas that left the page is dropped
-    parent.remove();
+    expect(boxes[2], 'not kept from the last frame').not.toBe(boxes[0]);
+    // With no element left to place, a frame reads nothing
+    unsubscribe();
     connection.notify();
-    expect(readsBeforeListeners[2], 'no read for a removed canvas').toBe(3);
+    expect(reads, 'no read without a reader').toBe(3);
   } finally {
     parent.remove();
   }
@@ -595,19 +592,23 @@ test('placeElement#checks the DOM order once, and then only moves the element', 
     getViewports: () => [viewport]
   } as unknown as Parameters<typeof placeElement>[1];
   const element = document.createElement('div');
+  /** The element's placement state, which its `<Html>` keeps between frames. */
+  const placed = createPlaced();
   const compare = vi.spyOn(canvas, 'compareDocumentPosition');
   try {
-    expect(placeElement(element, connection, {position: [10, 20]})).toBe(true);
+    expect(placeElement(element, connection, {position: [10, 20]}, placed)).toBe(true);
     expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
     expect(element.style.transform).toBe('translate3d(10px, 20px, 0px)');
     /** The order checks the first placement made. */
     const checks = compare.mock.calls.length;
     shift = 5;
-    expect(placeElement(element, connection, {position: [10, 20]})).toBe(true);
+    expect(placeElement(element, connection, {position: [10, 20]}, placed)).toBe(true);
     expect(element.style.transform, 'moved with the camera').toBe('translate3d(15px, 20px, 0px)');
     expect(compare.mock.calls.length, 'no order check on a later frame').toBe(checks);
     // Turning `behind` on orders the element again
-    expect(placeElement(element, connection, {position: [10, 20], behind: true})).toBe(true);
+    expect(placeElement(element, connection, {position: [10, 20], behind: true}, placed)).toBe(
+      true
+    );
     expect(element.nextElementSibling, 'before the canvas').toBe(canvas);
   } finally {
     parent.remove();

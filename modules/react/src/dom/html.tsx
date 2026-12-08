@@ -70,8 +70,12 @@ function isHtmlHost(element: Element): boolean {
   return element.hasAttribute(HTML_HOST_ATTRIBUTE);
 }
 
-/** What placement last did to an element, so a frame only touches the DOM for what changed. */
-type Placed = {
+/**
+ * What placement last did to an `<Html>`'s element, so a frame only touches the DOM for what
+ * changed. Each `<Html>` owns one.
+ * @internal Exported for tests.
+ */
+export type Placed = {
   /** The canvas the element was last ordered beside. */
   canvas: HTMLCanvasElement | null;
   /** Whether it was ordered before the canvas. */
@@ -84,20 +88,33 @@ type Placed = {
   transform: string;
 };
 
-/** The last placement of each element `<Html>` created. */
-const placedElements = new WeakMap<HTMLElement, Placed>();
+/** A style value no placement writes, so the next placement writes that style. */
+const UNSET = '\0';
+
+/**
+ * Creates the state of an element that has not been placed.
+ * @returns The state.
+ * @internal Exported for tests.
+ */
+export function createPlaced(): Placed {
+  return {
+    canvas: null,
+    behind: false,
+    left: UNSET,
+    top: UNSET,
+    width: UNSET,
+    height: UNSET,
+    transform: UNSET
+  };
+}
 
 /**
  * Makes the next placement write every style again. `<Html>` calls it after it applies the
  * `style` prop, which may have set one of the styles placement owns.
- * @param element The element `<Html>` renders into.
+ * @param placed The element's last placement.
  */
-function forgetPlacedStyles(element: HTMLElement): void {
-  /** The element's last placement, if any. */
-  const placed = placedElements.get(element);
-  if (placed) {
-    placed.left = placed.top = placed.width = placed.height = placed.transform = '\0';
-  }
+function forgetPlacedStyles(placed: Placed): void {
+  placed.left = placed.top = placed.width = placed.height = placed.transform = UNSET;
 }
 
 /**
@@ -124,32 +141,21 @@ function writePlacedStyles(
  * @param element The element `<Html>` renders into.
  * @param connection The connection of the enclosing `DeckGL`.
  * @param placement Where to put the element.
+ * @param placed What the last call did to the element, updated in place. Default: nothing, so
+ * the element is ordered and every style is written.
  * @returns Whether the element could be placed. It can't before deck.gl first draws the view.
  * @internal Exported for tests.
  */
 export function placeElement(
   element: HTMLElement,
   connection: DeckConnection,
-  placement: Placement
+  placement: Placement,
+  placed: Placed = createPlaced()
 ): boolean {
   const canvas = connection.getCanvas(placement.viewId);
   const container = canvas?.parentElement;
   if (!canvas || !container) {
     return false;
-  }
-  /** The element's last placement. */
-  let placed = placedElements.get(element);
-  if (!placed) {
-    placed = {
-      canvas: null,
-      behind: false,
-      left: '\0',
-      top: '\0',
-      width: '\0',
-      height: '\0',
-      transform: '\0'
-    };
-    placedElements.set(element, placed);
   }
   /** Whether the element should be before the canvas. */
   const behind = Boolean(placement.behind);
@@ -266,6 +272,8 @@ export function Html<ViewStateT = MapViewState>({
   });
   /** The latest placement props, for placing after a frame. */
   const placement = useRef<Placement>({viewId, position, center, behind});
+  /** What placement last did to the element. */
+  const placedState = useRef<Placed>(createPlaced());
   /** The mounted children. */
   const mounted = useRef<MountedReactContent | null>(null);
   /** The styles last applied from `style`, so removed keys can be cleared. */
@@ -296,7 +304,8 @@ export function Html<ViewStateT = MapViewState>({
     if (!element) {
       return;
     }
-    const placed = revealed.current && placeElement(element, connection, placement.current);
+    const placed =
+      revealed.current && placeElement(element, connection, placement.current, placedState.current);
     if (element.hidden === placed) {
       element.hidden = !placed;
     }
@@ -319,7 +328,7 @@ export function Html<ViewStateT = MapViewState>({
     }
     appliedStyle.current = {...style};
     Object.assign(element.style, style, {position: 'absolute', pointerEvents});
-    forgetPlacedStyles(element);
+    forgetPlacedStyles(placedState.current);
     // Place now too: a prop that moves the element applies without waiting for a frame
     place();
   });

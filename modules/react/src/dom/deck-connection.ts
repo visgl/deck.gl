@@ -47,8 +47,8 @@ export type DeckConnection = {
    */
   getCanvas: (viewId?: string) => HTMLCanvasElement | null;
   /**
-   * Where a canvas sits in its parent, and its size. During the calls after a frame it is read
-   * once and shared, so placing many `<Html>` elements does not lay the page out once for each.
+   * Where a canvas sits in its parent, and its size. The listeners called after one frame share
+   * one read, so placing many `<Html>` elements does not lay the page out once for each.
    */
   getCanvasBox: (canvas: HTMLCanvasElement) => CanvasBox;
   /**
@@ -170,21 +170,16 @@ export function createDeckConnection(): DeckConnection {
     };
   };
 
-  /** The boxes of the canvases that `<Html>` elements were placed beside in the last frame. */
-  const canvasBoxes = new Map<HTMLCanvasElement, CanvasBox>();
-  /** Whether the listeners are being called, which is when the boxes are shared. */
+  /**
+   * The canvas boxes read while this frame's listeners run, so they share one read. Empty between
+   * frames: nothing is kept from one frame to the next.
+   */
+  const frameBoxes = new Map<HTMLCanvasElement, CanvasBox>();
+  /** Whether the listeners are being called. */
   let notifying = false;
 
   /** Calls every listener. */
   const notify = () => {
-    // Read the boxes before a listener writes to the DOM: a read after a write lays the page out
-    for (const canvas of [...canvasBoxes.keys()]) {
-      if (canvas.isConnected) {
-        canvasBoxes.set(canvas, readCanvasBox(canvas));
-      } else {
-        canvasBoxes.delete(canvas);
-      }
-    }
     notifying = true;
     try {
       for (const listener of [...listeners]) {
@@ -192,6 +187,7 @@ export function createDeckConnection(): DeckConnection {
       }
     } finally {
       notifying = false;
+      frameBoxes.clear();
     }
   };
 
@@ -208,12 +204,15 @@ export function createDeckConnection(): DeckConnection {
       return instance?.getCanvas?.() ?? null;
     },
     getCanvasBox: canvas => {
-      /** The box read for this frame, if any. */
-      let box = notifying ? canvasBoxes.get(canvas) : undefined;
+      if (!notifying) {
+        // Outside a frame, such as when an element mounts: read the canvas as it is now
+        return readCanvasBox(canvas);
+      }
+      /** The box another listener read in this frame, if any. */
+      let box = frameBoxes.get(canvas);
       if (!box) {
-        // Outside a frame, such as when an element mounts, the canvas may have moved: read it
         box = readCanvasBox(canvas);
-        canvasBoxes.set(canvas, box);
+        frameBoxes.set(canvas, box);
       }
       return box;
     },
