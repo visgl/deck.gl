@@ -24,6 +24,7 @@ import {
 } from '@deck.gl/core';
 import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {placeElement} from '../../../modules/react/src/dom/html';
+import {createDeckConnection, readCanvasBox} from '../../../modules/react/src/dom/deck-connection';
 import {watchDeckStartup} from './deck-startup-diagnostics';
 
 // Required by React 19
@@ -496,6 +497,7 @@ test('placeElement#sizes the element to a canvas smaller than its parent', () =>
   document.body.append(parent);
   const connection = {
     getCanvas: () => canvas,
+    getCanvasBox: readCanvasBox,
     getViewports: () => []
   } as unknown as Parameters<typeof placeElement>[1];
   const element = document.createElement('div');
@@ -523,6 +525,7 @@ test('placeElement#uses the canvas of the view and its offset in the parent', ()
   // The part of `DeckGL`'s connection that placement reads
   const connection = {
     getCanvas: (viewId?: string) => (viewId === 'side' ? second : first),
+    getCanvasBox: readCanvasBox,
     getViewports: () => [viewport]
   } as unknown as Parameters<typeof placeElement>[1];
   const element = document.createElement('div');
@@ -533,5 +536,46 @@ test('placeElement#uses the canvas of the view and its offset in the parent', ()
   } finally {
     parent.remove();
     otherParent.remove();
+  }
+});
+
+test('DeckConnection#reads a canvas box once per frame, before the listeners run', () => {
+  const parent = document.createElement('div');
+  const canvas = document.createElement('canvas');
+  parent.append(canvas);
+  document.body.append(parent);
+  /** How many times the canvas's size was read, each of which can lay the page out. */
+  let reads = 0;
+  Object.defineProperty(canvas, 'offsetWidth', {
+    get: () => {
+      reads++;
+      return 400;
+    }
+  });
+  const connection = createDeckConnection();
+  /** The boxes two `<Html>` elements would get in one frame. */
+  const boxes: unknown[] = [];
+  /** The reads made before the first listener ran, by frame. */
+  const readsBeforeListeners: number[] = [];
+  connection.subscribe(() => {
+    readsBeforeListeners.push(reads);
+    boxes.push(connection.getCanvasBox(canvas), connection.getCanvasBox(canvas));
+  });
+  try {
+    // An element that mounts reads the canvas itself
+    expect(connection.getCanvasBox(canvas).width).toBe(400);
+    expect(reads).toBe(1);
+    connection.notify();
+    expect(reads, 'one read for the frame').toBe(2);
+    expect(readsBeforeListeners, 'made before the listeners').toEqual([2]);
+    expect(boxes[0], 'shared by every element').toBe(boxes[1]);
+    connection.notify();
+    expect(reads, 'read again for the next frame').toBe(3);
+    // A canvas that left the page is dropped
+    parent.remove();
+    connection.notify();
+    expect(readsBeforeListeners[2], 'no read for a removed canvas').toBe(3);
+  } finally {
+    parent.remove();
   }
 });

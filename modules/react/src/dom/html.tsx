@@ -113,9 +113,8 @@ export function placeElement(
     anchor.after(element);
   }
 
-  // An external canvas can be offset in its parent
-  const offsetX = canvas.offsetParent === container ? canvas.offsetLeft : 0;
-  const offsetY = canvas.offsetParent === container ? canvas.offsetTop : 0;
+  /** The canvas's offset and size, read once per frame for every `<Html>` beside it. */
+  const {offsetX, offsetY, width, height} = connection.getCanvasBox(canvas);
   const {viewId, position, center} = placement;
   const style = element.style;
   if (position) {
@@ -145,8 +144,8 @@ export function placeElement(
     // Over the canvas, which may not fill its parent
     style.left = `${offsetX}px`;
     style.top = `${offsetY}px`;
-    style.width = `${canvas.offsetWidth}px`;
-    style.height = `${canvas.offsetHeight}px`;
+    style.width = `${width}px`;
+    style.height = `${height}px`;
   }
   style.transform = '';
   return true;
