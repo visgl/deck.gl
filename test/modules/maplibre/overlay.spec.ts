@@ -832,6 +832,18 @@ test('MapLibreOverlay keeps markers and popups above overlaid rendering', async 
     expect(
       map.getCanvas().compareDocumentPosition(canvasContainer) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+
+    // A second overlay draws above the first, and still below the markers
+    const second = new MapLibreOverlay({device, interleaved: false, layers: []});
+    map.addControl(second);
+    await waitForRender(() => Boolean(second._deck?.isInitialized));
+    const secondContainer = second._deck!.props.parent as HTMLElement;
+    expect(canvasContainer.nextElementSibling).toBe(secondContainer);
+    expect(
+      secondContainer.compareDocumentPosition(markerBefore.getElement()) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    map.removeControl(second);
     map.removeControl(overlay);
   } finally {
     map.remove();

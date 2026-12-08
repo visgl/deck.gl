@@ -249,8 +249,14 @@ export default class MapLibreOverlay implements IControl {
     this._updateContainerSize();
     // Directly after the map's canvas, so deck.gl draws above the map and below everything
     // MapLibre adds later: markers, popups and controls. A canvas inside a control corner would
-    // cover them, so the requested control slot gets an empty element.
-    map.getCanvas().after(container);
+    // cover them, so the requested control slot gets an empty element. A later overlay goes
+    // after the earlier ones, so it still draws on top of them.
+    container.dataset.deckOverlaid = '';
+    let previous: Element = map.getCanvas();
+    while ((previous.nextElementSibling as HTMLElement | null)?.dataset.deckOverlaid === '') {
+      previous = previous.nextElementSibling!;
+    }
+    previous.after(container);
     this._controlContainer = document.createElement('div');
     return this._controlContainer;
   }
