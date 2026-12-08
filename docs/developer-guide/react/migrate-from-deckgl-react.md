@@ -158,10 +158,10 @@ as a child of `DeckGL`:
 
 ```tsx
 // Before
-<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)}>
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />
 
 // After
-<DeckGL onClick={(info, event) => select(info, event.srcEvent.originalEvent.shiftKey)}>
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.originalEvent.shiftKey)} />
 ```
 
 ### Remove unsupported children
