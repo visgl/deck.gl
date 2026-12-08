@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {type Viewport} from '@deck.gl/core';
-import {Matrix4, equals, type NumericArray} from '@math.gl/core';
+import {Matrix4, equals, type NumericArray} from '@math.gl/core/matrix';
 
 import {memoize} from '../tileset-2d/memoize';
 import {STRATEGY_DEFAULT, Tile2DHeader, type Tileset2D} from '../tileset-2d/index';
@@ -30,6 +30,8 @@ export class Tile2DView<DataT = any> {
   private _tileset: Tileset2D<DataT, Viewport>;
   /** Tiles selected during the latest traversal. */
   private _selectedTiles: Tile2DHeader<DataT>[] | null = null;
+  /** Coverage ancestors prefetched for the latest traversal, by request rank. */
+  private _prefetchTiles = new Map<Tile2DHeader<DataT>, number>();
   /** Incremented whenever this view's visible tile set changes. */
   private _frameNumber = 0;
   /** Last viewport used to compute tile selection. */
@@ -58,6 +60,7 @@ export class Tile2DView<DataT = any> {
   finalize(): void {
     this._tileset.detachConsumer(this.id);
     this._selectedTiles = null;
+    this._prefetchTiles = new Map();
     this._state.clear();
   }
 
@@ -81,12 +84,18 @@ export class Tile2DView<DataT = any> {
     viewport: Viewport,
     {
       zRange,
-      modelMatrix
+      modelMatrix,
+      preloadViewport
     }: {
       /** Minimum and maximum elevations considered during this view's traversal. */
       zRange: [number, number] | null;
       /** Layer-to-world transform applied only to this consumer. */
       modelMatrix: NumericArray | null;
+      /**
+       * Experimental. A second viewport, for example the end of a view transition, whose tiles
+       * load first without being selected. Null or omitted clears the preload set.
+       */
+      preloadViewport?: Viewport | null;
     } = {zRange: null, modelMatrix: null}
   ): number {
     const modelMatrixAsMatrix4 = modelMatrix ? new Matrix4(modelMatrix) : new Matrix4();
@@ -116,16 +125,32 @@ export class Tile2DView<DataT = any> {
         modelMatrixInverse: this._modelMatrixInverse
       });
       this._selectedTiles = tileIndices.map(index => this._tileset.getTile(index, true));
+      this._prefetchTiles = this._tileset.getPrefetchTiles(viewport, this._selectedTiles);
       this._tileset.prepareTiles();
     } else if (this.needsReload) {
       this._selectedTiles = (this._selectedTiles || []).map(tile =>
         this._tileset.getTile(tile.index, true)
       );
+      this._prefetchTiles = this._tileset.getPrefetchTiles(viewport, this._selectedTiles);
       this._tileset.prepareTiles();
     }
 
     const changed = this._updateTileStates();
-    this._tileset.updateConsumer(this.id, this._selectedTiles || [], this._getVisibleTiles());
+    const preloadIndices = preloadViewport
+      ? this._tileset.getPreloadIndices(
+          preloadViewport,
+          zRange,
+          this._modelMatrix,
+          this._modelMatrixInverse
+        )
+      : [];
+    this._tileset.updateConsumer(
+      this.id,
+      this._selectedTiles || [],
+      this._getVisibleTiles(),
+      this._prefetchTiles,
+      preloadIndices
+    );
 
     if (changed) {
       this._frameNumber++;
@@ -219,7 +244,12 @@ export class Tile2DView<DataT = any> {
         getTileState(this._state, tile).isVisible = facade.isVisible;
       }
     } else {
-      refineTileStates(allTiles, refinementStrategy, tile => getTileState(this._state, tile));
+      refineTileStates(
+        allTiles,
+        refinementStrategy,
+        tile => getTileState(this._state, tile),
+        this._tileset.lodStrategy
+      );
     }
 
     let changed = false;

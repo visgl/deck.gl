@@ -17,15 +17,17 @@ import {
   _flatten as flatten
 } from '@deck.gl/core';
 import {GeoJsonLayer} from '@deck.gl/layers';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import type {TileSource} from '@loaders.gl/core/loader-utils';
 
 import {
   Tileset2D,
   Tile2DHeader,
+  _TileFrameBudget as TileFrameBudget,
   type TileLoadProps,
   type _TileZRange as ZRange,
   type RefinementStrategy,
+  type LODStrategy,
   _TILE_REFINEMENT_DEFAULT as STRATEGY_DEFAULT
 } from '@deck.gl/geo-layers';
 import {_Tile2DView as Tile2DView} from '@deck.gl/geo-layers';
@@ -72,13 +74,28 @@ const tile2DDataType = {
       : value1 === value2
 };
 
+/** Applies the parent tile layer's color convention in the default renderer. */
+class TileGeoJsonLayer extends GeoJsonLayer<any, {_normalizedTileColors?: boolean}> {
+  /** Identifies the default GeoJSON tile sublayer in deck.gl diagnostics. */
+  static layerName = 'TileGeoJsonLayer';
+
+  /** Reads the color convention forwarded by the parent tile layer. */
+  protected usesNormalizedColors(): boolean {
+    return Boolean(this.props._normalizedTileColors);
+  }
+}
+
+/** Creates the default GeoJSON sublayer for a loaded tile. */
+const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileColors?: boolean}) =>
+  new TileGeoJsonLayer(props as ConstructorParameters<typeof TileGeoJsonLayer>[0]);
+
 /** Default prop values for {@link Tile2DLayer}. */
 const defaultProps: DefaultProps<Tile2DLayerProps> = {
   TilesetClass: Tileset2D,
   data: tile2DDataType,
   dataComparator: tile2DDataType.equal,
   viewIds: {type: 'array', optional: true, value: null, compare: true},
-  renderSubLayers: {type: 'function', value: (props: any) => new GeoJsonLayer(props)},
+  renderSubLayers: {type: 'function', value: renderGeoJsonTile},
   getTileData: {type: 'function', optional: true, value: null},
   onViewportLoad: {type: 'function', optional: true, value: null},
   onTileLoad: {type: 'function', value: () => {}},
@@ -91,12 +108,15 @@ const defaultProps: DefaultProps<Tile2DLayerProps> = {
   maxCacheSize: null,
   maxCacheByteSize: null,
   refinementStrategy: STRATEGY_DEFAULT,
+  lodStrategy: 'none',
   zRange: null,
   maxRequests: 6,
+  _preloadTransitionTarget: false,
   debounceTime: 0,
   zoomOffset: 0,
   visibleMinZoom: null,
-  visibleMaxZoom: null
+  visibleMaxZoom: null,
+  _maxNewTilesPerFrame: {type: 'number', value: Number.MAX_SAFE_INTEGER, min: 1}
 };
 
 /** Internal defaults used to detect whether layer props were explicitly overridden. */
@@ -107,6 +127,7 @@ const TILE2D_LAYER_DEFAULT_OPTION_VALUES = {
   minZoom: 0,
   tileSize: 512,
   refinementStrategy: STRATEGY_DEFAULT,
+  lodStrategy: 'none',
   extent: null,
   maxRequests: 6,
   debounceTime: 0,
@@ -160,10 +181,17 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   maxCacheByteSize?: number | null;
   /** Placeholder refinement strategy. */
   refinementStrategy?: RefinementStrategy;
+  /** Whether lower resolution ancestors of selected tiles are prefetched as coverage. */
+  lodStrategy?: LODStrategy;
   /** Elevation bounds used during geospatial tile selection. */
   zRange?: ZRange | null;
   /** Maximum concurrent requests. */
   maxRequests?: number;
+  /**
+   * Experimental. While a view state transition of a view runs, load the tiles of its end
+   * viewport first, without selecting them. Needs a view with a controller.
+   */
+  _preloadTransitionTarget?: boolean;
   /** Debounce interval before issuing queued requests. */
   debounceTime?: number;
   /** Integer zoom offset applied during tile selection. */
@@ -172,6 +200,8 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   visibleMinZoom?: number | null;
   /** Upper bound for rendering a viewport. */
   visibleMaxZoom?: number | null;
+  /** (Experimental) Maximum new tile sub-layers per frame; tiles hidden in every view wait. */
+  _maxNewTilesPerFrame?: number;
 };
 
 /** Picking info returned from {@link Tile2DLayer}. */
@@ -203,8 +233,12 @@ type Tile2DLayerState<DataT> = {
   loadedViewIds: Set<string>;
   /** Cached sub-layers per tile id. */
   tileLayers: Map<string, Layer[]>;
+  /** Color convention used by the cached default renderers. */
+  normalizedTileColors?: boolean;
   /** Subscription disposer for tileset events. */
   unsubscribeTilesetEvents: (() => void) | null;
+  /** Per-frame budget shared by successive render passes. */
+  tileFrameBudget?: TileFrameBudget;
 };
 
 /** Composite layer that can reuse a shared {@link Tileset2D} across layers and views. */
@@ -242,13 +276,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Finalizes owned resources and detaches from any shared tileset. */
   finalizeState(): void {
-    this.state.unsubscribeTilesetEvents?.();
-    for (const tilesetView of this.state.tilesetViews.values()) {
-      tilesetView.finalize();
-    }
-    if (this.state.ownsTileset) {
-      this.state.tileset?.finalize();
-    }
+    this.state.tileFrameBudget?.finalize();
+    this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
   /** Returns whether all visible sub-layers for all tracked views are loaded. */
@@ -279,6 +308,12 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
   updateState({changeFlags}: UpdateParameters<this>): void {
     if (this.context.viewport) {
       this._knownViewports.set(this._getViewportKey(), this.context.viewport);
+    }
+    const normalizedTileColors =
+      this.props.renderSubLayers === renderGeoJsonTile && this.usesNormalizedColors();
+    if (normalizedTileColors !== this.state.normalizedTileColors) {
+      this.state.normalizedTileColors = normalizedTileColors;
+      this.state.tileLayers.clear();
     }
     const propsChanged = Boolean(
       changeFlags.propsOrDataChanged || changeFlags.updateTriggersChanged
@@ -347,12 +382,18 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Tears down subscriptions and per-view state for the outgoing tileset. */
   private _releaseTileset(tileset: Tileset2D<DataT, any> | null, ownsTileset: boolean): void {
-    this.state.unsubscribeTilesetEvents?.();
+    if (!ownsTileset) {
+      this.state.unsubscribeTilesetEvents?.();
+    }
     for (const tilesetView of this.state.tilesetViews.values()) {
       tilesetView.finalize();
     }
     if (ownsTileset) {
-      tileset?.finalize();
+      try {
+        tileset?.finalize();
+      } finally {
+        this.state.unsubscribeTilesetEvents?.();
+      }
     }
   }
 
@@ -383,6 +424,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       maxCacheSize,
       maxCacheByteSize,
       refinementStrategy,
+      lodStrategy,
       extent,
       maxZoom,
       minZoom,
@@ -441,6 +483,12 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     );
     this._assignTilesetOptionIfExplicit(
       options,
+      'lodStrategy',
+      lodStrategy,
+      TILE2D_LAYER_DEFAULT_OPTION_VALUES.lodStrategy
+    );
+    this._assignTilesetOptionIfExplicit(
+      options,
       'extent',
       extent,
       TILE2D_LAYER_DEFAULT_OPTION_VALUES.extent
@@ -471,7 +519,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Updates traversal and releases consumers outside the layer's active view IDs. */
   private _updateTileset(): void {
-    const {zRange, modelMatrix} = this.props;
+    const {zRange, modelMatrix, _preloadTransitionTarget} = this.props;
+    const {deck} = this.context;
     let anyTilesetChanged = false;
     const activeViewports = (
       this.context.layerManager?.getViewports() || Array.from(this._knownViewports.values())
@@ -490,7 +539,10 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     for (const [viewportKey, viewport] of this._knownViewports) {
       this._prunePlaceholderViewportView(viewportKey);
       const tilesetView = this._getOrCreateTilesetView(viewportKey);
-      const frameNumber = tilesetView.update(viewport, {zRange, modelMatrix});
+      const preloadViewport = _preloadTransitionTarget
+        ? deck?._getTransitionTarget(viewport.id)?.viewport
+        : null;
+      const frameNumber = tilesetView.update(viewport, {zRange, modelMatrix, preloadViewport});
       const previousFrameNumber = this.state.frameNumbers.get(viewportKey);
       const tilesetChanged = previousFrameNumber !== frameNumber;
       anyTilesetChanged ||= tilesetChanged;
@@ -574,7 +626,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       tile: Tile2DHeader<DataT>;
     }
   ): Layer | null | LayersList {
-    return this.props.renderSubLayers(props);
+    const {renderSubLayers} = this.props;
+    if (renderSubLayers === renderGeoJsonTile) {
+      return renderGeoJsonTile({...props, _normalizedTileColors: this.usesNormalizedColors()});
+    }
+    return renderSubLayers(props);
   }
 
   /** Hook for subclasses to provide extra sub-layer props per tile. */
@@ -603,15 +659,41 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     info.sourceTileSubLayer.updateAutoHighlight(info);
   }
 
+  /** Returns tiles hidden in every view whose sub-layers wait to stay within `_maxNewTilesPerFrame`. */
+  private _getDeferredTiles(tileset: Tileset2D<DataT, any>): Set<Tile2DHeader<DataT>> | null {
+    const {_maxNewTilesPerFrame} = this.props;
+    if (_maxNewTilesPerFrame === Number.MAX_SAFE_INTEGER) {
+      return null;
+    }
+    const {tileLayers, tilesetViews} = this.state;
+    const newTiles = tileset.tiles.filter(
+      tile => (tile.isLoaded || tile.content) && !tileLayers.has(tile.id)
+    );
+    // Tiles visible in any view are always created, so that pacing never opens a hole. At least
+    // one hidden tile is created too, so that hidden tiles advance while visible ones fill the
+    // limit.
+    const views = Array.from(tilesetViews.values());
+    const hiddenTiles = newTiles.filter(tile => !views.some(view => view.isTileVisible(tile)));
+    const budget = (this.state.tileFrameBudget ??= new TileFrameBudget());
+    return budget.getDeferredTiles(
+      _maxNewTilesPerFrame,
+      newTiles.length - hiddenTiles.length,
+      hiddenTiles,
+      tile => tileset._getRequestPriority(tile),
+      () => this.getCurrentLayer()?.setNeedsUpdate()
+    );
+  }
+
   /** Renders cached or newly generated sub-layers for each loaded tile. */
   renderLayers(): Layer | null | LayersList {
     const {tileset, tileLayers} = this.state;
     if (!tileset) {
       return null;
     }
+    const deferredTiles = this._getDeferredTiles(tileset);
     return tileset.tiles.map(tile => {
       let layers = tileLayers.get(tile.id);
-      if (!tile.isLoaded && !tile.content) {
+      if ((!tile.isLoaded && !tile.content) || deferredTiles?.has(tile)) {
         return layers;
       }
       if (!layers) {
