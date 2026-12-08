@@ -33,6 +33,7 @@ import {I3SSource} from '@loaders.gl/tiles-3d/i3s-source';
 import {Tiles3DLoader} from '@loaders.gl/tiles-3d/3d-tiles';
 
 import {toByteColor} from '../utils/normalized-color';
+import {TileFrameBudget} from '../tile-layer/tile-frame-budget';
 
 const SINGLE_DATA = [0];
 
@@ -77,7 +78,8 @@ const defaultProps: DefaultProps<Tile3DLayerProps> = {
   onTileLoad: {type: 'function', value: tileHeader => {}},
   onTileUnload: {type: 'function', value: tileHeader => {}},
   onTileError: {type: 'function', value: (tile, message, url) => {}},
-  _getMeshColor: {type: 'function', value: getDefaultMeshColor}
+  _getMeshColor: {type: 'function', value: getDefaultMeshColor},
+  _maxNewTilesPerFrame: {type: 'number', value: Number.MAX_SAFE_INTEGER, min: 1}
 };
 
 /** All properties supported by Tile3DLayer */
@@ -111,6 +113,15 @@ type _Tile3DLayerProps<DataT> = {
 
   /** (Experimental) Mesh color accessor. Plain arrays use 0–1 with Deck normalizedColors. */
   _getMeshColor?: (tile: Tile3D) => Color;
+
+  /**
+   * (Experimental) Maximum number of loaded glTF tiles that get a sublayer per frame.
+   * Creating a sublayer uploads its tile to the GPU, so bursts of arriving tiles can stall
+   * frames. Tiles over the limit wait for later frames while their parent stays visible.
+   * Siblings are created one after another, so that their parent is released early.
+   * @default no limit
+   */
+  _maxNewTilesPerFrame?: number;
 };
 
 /** Render 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [`ESRI I3S`](https://github.com/Esri/i3s-spec) */
@@ -128,6 +139,10 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     /** Color convention applied to cached tile sublayers. */
     normalizedColors?: boolean;
     tileset3d: Tileset3D | null;
+    /** Per-frame budget for `_maxNewTilesPerFrame`, shared by successive updates */
+    tileFrameBudget?: TileFrameBudget;
+    /** Whether the latest render left tiles waiting for a later frame */
+    hasDeferredTiles?: boolean;
   };
 
   initializeState() {
@@ -144,7 +159,9 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   }
 
   get isLoaded(): boolean {
-    return Boolean(this.state?.tileset3d?.isLoaded() && super.isLoaded);
+    return Boolean(
+      this.state?.tileset3d?.isLoaded() && !this.state.hasDeferredTiles && super.isLoaded
+    );
   }
 
   shouldUpdateState({changeFlags}: UpdateParameters<this>): boolean {
@@ -181,6 +198,7 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   }
 
   finalizeState(context: LayerContext): void {
+    this.state.tileFrameBudget?.finalize();
     this.state.tileset3d?.destroy();
     this.state.tileset3d = null;
     this.state.layerMap = {};
@@ -467,12 +485,43 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     );
   }
 
+  /** Returns the new glTF tiles whose sublayers wait for a later frame to stay within `_maxNewTilesPerFrame` */
+  private _getDeferredTiles(): Set<Tile3D> | null {
+    const {_maxNewTilesPerFrame} = this.props;
+    if (_maxNewTilesPerFrame === Number.MAX_SAFE_INTEGER) {
+      return null;
+    }
+    const {tileset3d, layerMap} = this.state;
+    // A tile selected by several views is still one sublayer. Only glTF tiles report their
+    // first draw, which keeps their parent visible while they wait.
+    const newTiles = [...new Set(tileset3d!.selectedTiles as Tile3D[])].filter(
+      tile => tile.content && tile.type === TILE_TYPE.SCENEGRAPH && !layerMap[tile.id]?.layer
+    );
+    // Create siblings together, so that loaders.gl can release their parent as early as possible
+    const siblingsOrder = new Map<Tile3D | null, number>();
+    newTiles.forEach((tile, index) => {
+      if (!siblingsOrder.has(tile.parent)) {
+        siblingsOrder.set(tile.parent, index);
+      }
+    });
+    const budget = (this.state.tileFrameBudget ??= new TileFrameBudget());
+    return budget.getDeferredTiles(
+      _maxNewTilesPerFrame,
+      0,
+      newTiles,
+      tile => siblingsOrder.get(tile.parent)!,
+      () => this.getCurrentLayer()?.setNeedsUpdate()
+    );
+  }
+
   renderLayers(): Layer | null | LayersList {
     const {tileset3d, layerMap} = this.state;
     if (!tileset3d) {
       return null;
     }
 
+    const deferredTiles = this._getDeferredTiles();
+    this.state.hasDeferredTiles = Boolean(deferredTiles);
     // loaders.gl doesn't provide a type for tileset3d.tiles
     return (tileset3d.tiles as Tile3D[])
       .map(tile => {
@@ -481,8 +530,10 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
         if (tile.selected) {
           // render selected tiles
           if (!layer) {
-            // create layer
-            layer = this._getSubLayer(tile);
+            // create layer, unless it waits for a later frame
+            if (!deferredTiles?.has(tile)) {
+              layer = this._getSubLayer(tile);
+            }
           } else if (layerCache.needsUpdate) {
             // props have changed, rerender layer
             layer = this._getSubLayer(tile, layer);
