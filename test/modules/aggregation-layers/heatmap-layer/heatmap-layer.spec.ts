@@ -126,6 +126,26 @@ test('HeatmapLayer', () => {
   testLayer({Layer: HeatmapLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
 
+test('HeatmapLayer binds the accumulated weights texture only when reading it', () => {
+  testLayer({
+    Layer: HeatmapLayer,
+    onError: err => expect(err).toBeFalsy(),
+    viewport: viewport0,
+    testCases: [
+      {
+        props: {data: FIXTURES.points.slice(0, 3), getPosition, weightsTextureSize: 128},
+        onAfterUpdate({layer, subLayer}) {
+          const {weightsTexture, weightsTransform} = layer.state;
+          expect(weightsTransform!.model.shaderInputs.getBindingValues()).not.toHaveProperty(
+            'weightsTexture'
+          );
+          expect((subLayer as TriangleLayer).props.weightsTexture).toBe(weightsTexture);
+        }
+      }
+    ]
+  });
+});
+
 test.skip('HeatmapLayer#updates', () => {
   testLayer({
     Layer: HeatmapLayer,

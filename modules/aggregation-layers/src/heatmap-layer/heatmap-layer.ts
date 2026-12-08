@@ -626,7 +626,7 @@ export default class HeatmapLayer<
 
   _updateWeightmap() {
     const {radiusPixels, colorDomain, aggregation} = this.props;
-    const {worldBounds, textureSize, weightsScale, weightsTexture} = this.state;
+    const {worldBounds, textureSize, weightsScale} = this.state;
     const weightsTransform = this.state.weightsTransform!;
     this.state.isWeightMapDirty = false;
 
@@ -665,8 +665,7 @@ export default class HeatmapLayer<
       radiusPixels,
       commonBounds,
       textureWidth: textureSize,
-      weightsScale,
-      weightsTexture: weightsTexture!
+      weightsScale
     };
     const {viewport, devicePixelRatio, coordinateSystem, coordinateOrigin} = moduleSettings;
     const {modelMatrix} = this.props;
