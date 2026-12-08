@@ -4,6 +4,7 @@
 
 import {DeckLayer} from '@deck.gl/arcgis';
 import {GeoJsonLayer, ArcLayer} from '@deck.gl/layers';
+import '@arcgis/core/assets/esri/themes/light/main.css';
 import ArcGISMap from '@arcgis/core/Map';
 import MapView from '@arcgis/core/views/MapView';
 

@@ -162,7 +162,6 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
             return passthrough;
           }
 
-          const output = renderNode.bindRenderTarget();
           const gl = renderNode.gl as WebGL2RenderingContext;
 
           const dpr = window.devicePixelRatio || 1;
@@ -184,8 +183,17 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
           // remaining extreme-angle drift.
           const cameraPos = self.view.camera.position;
           const focalPoint = self.view.toMap({x: width / 2, y: height / 2} as any);
-          const latitude = focalPoint ? focalPoint.latitude : self.view.center.latitude;
-          const longitude = focalPoint ? focalPoint.longitude : self.view.center.longitude;
+          const latitude = focalPoint?.latitude ?? self.view.center.latitude;
+          const longitude = focalPoint?.longitude ?? self.view.center.longitude;
+          if (
+            latitude == null ||
+            longitude == null ||
+            cameraPos.latitude == null ||
+            cameraPos.longitude == null ||
+            cameraPos.z == null
+          ) {
+            return passthrough;
+          }
 
           const midLatRad = (((latitude + cameraPos.latitude) / 2) * Math.PI) / 180;
           const dLatM = (cameraPos.latitude - latitude) * METERS_PER_DEG_LAT;
@@ -208,6 +216,7 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
             altitude
           );
 
+          const output = renderNode.bindRenderTarget();
           try {
             if (arcgisMatrixView) {
               render(self.resources, {
