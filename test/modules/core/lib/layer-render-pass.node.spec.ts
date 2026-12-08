@@ -135,9 +135,12 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     });
 
     // Explicit GPU batches bypass Model.draw() in luma.gl 10.0.2.
-    vi.spyOn(layer, 'draw').mockImplementation(({pipelineParameters}) => {
-      _withBatchPipelineParameters(model as unknown as GPUVectorModel, pipelineParameters, () =>
-        model.drawBatches(renderPass)
+    vi.spyOn(layer, 'draw').mockImplementation(({modelDrawOptions}) => {
+      expect(modelDrawOptions).toEqual({pipelineParameters: {blend: false}});
+      _withBatchPipelineParameters(
+        model as unknown as GPUVectorModel,
+        modelDrawOptions?.pipelineParameters,
+        () => model.drawBatches(renderPass)
       );
     });
     expect(() => draw({blend: false})).toThrow('batch draw failed');

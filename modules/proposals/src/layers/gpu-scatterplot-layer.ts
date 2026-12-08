@@ -11,7 +11,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type DrawOptions,
+  type LayerDrawOptions,
   type UpdateParameters,
   _withBatchPipelineParameters
 } from '@deck.gl/core';
@@ -199,7 +199,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
   }
 
   override draw(
-    opts: Pick<DrawOptions, 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'>
   ): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUScatterplotLayerState;

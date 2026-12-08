@@ -59,12 +59,11 @@ If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline paramete
 to each model. The inherited `Layer.draw()` already forwards them.
 
 ```typescript
-import type {DrawOptions} from '@deck.gl/core';
+import type {LayerDrawOptions} from '@deck.gl/core';
 
-draw(opts: DrawOptions) {
+draw(options: LayerDrawOptions) {
   const {model} = this.state;
-  const drawOptions = {pipelineParameters: opts.pipelineParameters};
-  model.draw(opts.renderPass, drawOptions);
+  model.draw(options.renderPass, options.modelDrawOptions);
 }
 ```
 
@@ -73,10 +72,9 @@ When drawing triangles that use the layer's polygon offset, use
 You can also use its result as the starting point for model-specific overrides.
 
 ```typescript
-draw(opts: DrawOptions) {
+draw(options: LayerDrawOptions) {
   const {model} = this.state;
-  const drawOptions = this.getModelDrawOptions(model, opts);
-  model.draw(opts.renderPass, drawOptions);
+  model.draw(options.renderPass, this.getModelDrawOptions(model, options));
 }
 ```
 

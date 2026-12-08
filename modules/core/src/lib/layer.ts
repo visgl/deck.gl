@@ -225,7 +225,7 @@ export type UpdateParameters<LayerT extends Layer> = {
 };
 
 /** Values passed to a layer’s draw callback for the active render pass. */
-export type DrawOptions = {
+export type LayerDrawOptions = {
   /** Active render pass for the layer and its models. */
   renderPass: RenderPass;
   /** Shader module props supplied by the current pass. */
@@ -236,8 +236,8 @@ export type DrawOptions = {
   parameters: any;
   /** Rendering context for the active viewport. */
   context: LayerContext;
-  /** Fixed WebGPU pipeline overrides for models drawn by this layer. */
-  pipelineParameters?: RenderPipelineParameters;
+  /** Options to pass directly to luma.gl Model.draw(). */
+  modelDrawOptions?: ModelDrawOptions;
   /** Dynamic WebGPU state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
   /** Layer polygon offset, applied as depth bias on WebGPU triangles. */
@@ -892,7 +892,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   // If state has a model, draw it with supplied uniforms
-  draw(opts: DrawOptions) {
+  draw(opts: LayerDrawOptions) {
     for (const model of this.getModels()) {
       model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
     }
@@ -1606,23 +1606,29 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
-  /** Returns the pipeline overrides for a model drawn by this layer. */
+  /** Adds the layer's polygon offset to the draw options for WebGPU triangle models. */
   protected getModelDrawOptions(
     model: LumaGPUVectorModel,
     {
-      pipelineParameters,
+      modelDrawOptions,
       polygonOffset
-    }: Pick<DrawOptions, 'pipelineParameters' | 'polygonOffset'> = {}
+    }: Pick<LayerDrawOptions, 'modelDrawOptions' | 'polygonOffset'> = {}
   ): ModelDrawOptions | undefined {
-    if (!pipelineParameters || model.device.type !== 'webgpu') return undefined;
+    // WebGPU requires zero depth bias for point and line pipelines.
+    if (
+      !modelDrawOptions ||
+      !polygonOffset ||
+      model.device.type !== 'webgpu' ||
+      !model.topology.startsWith('triangle')
+    ) {
+      return modelDrawOptions;
+    }
     return {
+      ...modelDrawOptions,
       pipelineParameters: {
-        ...(polygonOffset &&
-          model.topology.startsWith('triangle') && {
-            depthBias: Math.round(polygonOffset[1]),
-            depthBiasSlopeScale: polygonOffset[0]
-          }),
-        ...pipelineParameters
+        depthBias: Math.round(polygonOffset[1]),
+        depthBiasSlopeScale: polygonOffset[0],
+        ...modelDrawOptions.pipelineParameters
       }
     };
   }
@@ -1671,13 +1677,13 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         context.device.setParametersWebGL({polygonOffset: offsets});
       }
 
-      const opts: DrawOptions = {
+      const opts: LayerDrawOptions = {
         renderPass,
         shaderModuleProps,
         uniforms,
         parameters,
         context,
-        pipelineParameters,
+        modelDrawOptions: pipelineParameters && {pipelineParameters},
         renderPassParameters,
         polygonOffset: offsets
       };

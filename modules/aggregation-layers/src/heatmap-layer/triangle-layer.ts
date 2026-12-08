@@ -7,7 +7,7 @@ import {GPUVector} from '@luma.gl/graph/api';
 import {
   Layer,
   LayerContext,
-  type DrawOptions,
+  type LayerDrawOptions,
   type UpdateParameters,
   color,
   project32,
@@ -93,7 +93,7 @@ export default class TriangleLayer extends Layer<_TriangleLayerProps> {
     return model;
   }
 
-  draw(opts?: DrawOptions): void {
+  draw(opts?: LayerDrawOptions): void {
     const {model} = this.state;
     const {
       aggregationMode,

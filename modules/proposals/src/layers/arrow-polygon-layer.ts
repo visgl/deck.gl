@@ -10,7 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type DrawOptions,
+  type LayerDrawOptions,
   type UpdateParameters,
   _withBatchPipelineParameters
 } from '@deck.gl/core';
@@ -289,7 +289,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw(opts: DrawOptions): void {
+  override draw(opts: LayerDrawOptions): void {
     const {renderPass, context} = opts;
     const renderer = this.getRenderer();
     const model = renderer.model;
