@@ -796,9 +796,9 @@ test('pickingTest#unproject3D', async () => {
   deck.finalize();
 });
 
-test.each(['terrain', 'extension'])(
-  'pickingTest#unproject3D uses layer depth after removing %s',
-  async removed => {
+test.each(['removing terrain', 'removing extension', 'hiding terrain'])(
+  'pickingTest#unproject3D uses layer depth after %s',
+  async change => {
     const deck = new Deck(DECK_PROPS);
     const terrain = new PolygonLayer({
       id: 'terrain-depth',
@@ -825,7 +825,11 @@ test.each(['terrain', 'extension'])(
     try {
       await updateDeckProps(deck, {layers: [terrain, overlay]});
       await updateDeckProps(deck, {
-        layers: removed === 'terrain' ? [overlay] : [terrain, overlay.clone({extensions: []})]
+        layers: {
+          'removing terrain': [overlay],
+          'removing extension': [terrain, overlay.clone({extensions: []})],
+          'hiding terrain': [terrain.clone({visible: false}), overlay]
+        }[change]
       });
       const pick = deck.pickObject({x: 250, y: 275, unproject3D: true});
       expect(pick?.layer?.id).toBe(overlay.id);

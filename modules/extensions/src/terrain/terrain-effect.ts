@@ -10,9 +10,15 @@ import {TerrainCover} from './terrain-cover';
 import {TerrainPass} from './terrain-pass';
 import {TerrainPickingPass, TerrainPickingPassRenderOptions} from './terrain-picking-pass';
 import {HeightMapBuilder} from './height-map-builder';
-import TerrainExtension from './terrain-extension';
 
-import type {Effect, EffectContext, PreRenderOptions, Layer, Viewport} from '@deck.gl/core';
+import type {
+  Effect,
+  EffectContext,
+  PreRenderOptions,
+  Layer,
+  LayerExtension,
+  Viewport
+} from '@deck.gl/core';
 
 /** Class to manage terrain effect */
 export class TerrainEffect implements Effect {
@@ -273,7 +279,12 @@ export class TerrainEffect implements Effect {
 
 // A live layer can keep its previous state after its extensions change.
 function getTerrainDrawMode(layer: Layer): 'drape' | 'offset' | undefined {
-  if (layer.props.extensions.some(extension => extension instanceof TerrainExtension)) {
+  if (
+    layer.props.extensions.some(
+      extension =>
+        (extension.constructor as typeof LayerExtension).extensionName === 'TerrainExtension'
+    )
+  ) {
     return layer.state.terrainDrawMode as 'drape' | 'offset' | undefined;
   }
 }

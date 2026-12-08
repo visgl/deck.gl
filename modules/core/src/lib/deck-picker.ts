@@ -18,7 +18,6 @@ import type {Stats} from 'probe.gl/stats';
 import type {Framebuffer} from '@luma.gl/core';
 import type {FilterContext, Rect} from '../passes/layers-pass';
 import type Layer from './layer';
-import type LayerExtension from './layer-extension';
 import type {Effect} from './effect';
 import type View from '../views/view';
 import type Viewport from '../viewports/viewport';
@@ -1078,18 +1077,13 @@ export default class DeckPicker {
       return [];
     }
     const {pickedLayer} = pickInfo;
-    const isDraped =
-      pickedLayer?.state?.terrainDrawMode === 'drape' &&
-      pickedLayer.props.extensions.some(
-        extension =>
-          (extension.constructor as typeof LayerExtension).extensionName === 'TerrainExtension'
-      );
+    const isDraped = pickedLayer?.state?.terrainDrawMode === 'drape';
     if (pickedLayer && !isDraped) {
       return [pickedLayer];
     }
     const terrainLayers = pickableLayers.filter(l => l.props.operation.includes('terrain'));
-    // Draped geometry draws at its own height when no terrain is available.
-    return pickedLayer && terrainLayers.length === 0 ? [pickedLayer] : terrainLayers;
+    // A draped layer skips its own draw while terrain is drawn, and draws flat when it is not
+    return pickedLayer ? [...terrainLayers, pickedLayer] : terrainLayers;
   }
 
   /**
