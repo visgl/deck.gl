@@ -92,7 +92,7 @@ export default class TriangleLayer extends Layer<_TriangleLayerProps> {
     return model;
   }
 
-  draw(): void {
+  draw(opts?: Parameters<Layer['draw']>[0]): void {
     const {model} = this.state;
     const {
       aggregationMode,
@@ -114,6 +114,6 @@ export default class TriangleLayer extends Layer<_TriangleLayerProps> {
       weightsTexture
     };
     model.shaderInputs.setProps({triangle: triangleProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 }

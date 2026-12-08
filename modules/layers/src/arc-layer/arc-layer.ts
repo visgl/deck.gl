@@ -381,7 +381,7 @@ export default class ArcLayer<DataT = any, ExtraPropsT extends {} = {}> extends 
     });
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       widthUnits,
       widthScale,
@@ -408,13 +408,18 @@ export default class ArcLayer<DataT = any, ExtraPropsT extends {} = {}> extends 
     model.shaderInputs.setProps({arc: arcProps});
     model.setVertexCount(numSegments * 2);
     if (this.state.columns)
-      this.state.columns.draw(model, this.context.renderPass, offset => {
-        model.setInstanceCount(
-          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-        );
-        model.shaderInputs.setProps({arc: {rowIndexOffset: offset}});
-      });
-    else model.draw(this.context.renderPass);
+      this.state.columns.draw(
+        model,
+        this.context.renderPass,
+        offset => {
+          model.setInstanceCount(
+            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
+          );
+          model.shaderInputs.setProps({arc: {rowIndexOffset: offset}});
+        },
+        this.getModelDrawOptions(model, opts)
+      );
+    else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): GPUVectorModel {

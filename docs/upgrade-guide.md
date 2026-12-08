@@ -53,6 +53,24 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
+### Custom WebGPU layer draws
+
+If a custom WebGPU layer overrides `draw()` and submits its own luma.gl models,
+forward deck.gl's per-draw options. This preserves overrides from views, layers,
+picking and effects. The inherited `Layer.draw()` already forwards the options.
+
+```typescript
+draw(opts: Parameters<Layer['draw']>[0]) {
+  const {model} = this.state;
+  model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
+}
+```
+
+`getModelDrawOptions()` combines the supplied `pipelineParameters` with the layer's
+triangle polygon offset. Dynamic `renderPassParameters` are already active during
+the layer and extension callbacks. Pass additional dynamic overrides to
+`Model.draw()` when they apply to an individual model.
+
 ### luma.gl v10
 
 Update direct luma.gl dependencies to `^10.0.2`.

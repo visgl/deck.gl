@@ -458,7 +458,8 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({renderPass, context}: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]): void {
+  override draw(opts: Parameters<Layer['draw']>[0]): void {
+    const {renderPass, context} = opts;
     const renderer = this.getRendererOrNull();
     if (!renderer) {
       return;
@@ -497,7 +498,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
     renderer: ArrowTextRenderer,
     renderPass: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]['renderPass']
   ): void {
-    renderer.draw(renderPass);
+    renderer.model.draw(renderPass, this.getModelDrawOptions(renderer.model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {

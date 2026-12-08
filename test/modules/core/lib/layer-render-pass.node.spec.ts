@@ -3,7 +3,13 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
-import {Layer, LayerExtension, LayerManager, Viewport} from '@deck.gl/core';
+import {
+  Layer,
+  LayerExtension,
+  LayerManager,
+  Viewport,
+  _withBatchPipelineParameters
+} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import type {RenderPass, RenderPipelineParameters} from '@luma.gl/core';
 import type {GPUVectorModel, ModelDrawOptions} from '@luma.gl/engine';
@@ -23,13 +29,15 @@ for (const failure of [null, 'extension', 'layer']) {
     const original = renderPass.getParameters();
     const blendConstant: [number, number, number, number] = [1, 0, 0, 1];
     const extension = new LayerExtension();
-    const extensionDraw = vi.spyOn(extension, 'draw').mockImplementation(() => {
+    const extensionDraw = vi.spyOn(extension, 'draw').mockImplementation(opts => {
+      expect(opts.renderPassParameters).toEqual({blendConstant});
       expect(renderPass.getParameters().blendConstant).toEqual(blendConstant);
       renderPass.setParameters({scissorRect: [1, 1, 2, 2]});
       if (failure === 'extension') throw new Error('draw failed');
     });
     const layer = new TestLayer({extensions: [extension]});
-    const layerDraw = vi.spyOn(layer, 'draw').mockImplementation(() => {
+    const layerDraw = vi.spyOn(layer, 'draw').mockImplementation(opts => {
+      expect(opts.renderPassParameters).toEqual({blendConstant});
       expect(renderPass.getParameters().blendConstant).toEqual(blendConstant);
       renderPass.setParameters({viewport: [1, 1, 2, 2]});
       if (failure === 'layer') throw new Error('draw failed');
@@ -42,7 +50,8 @@ for (const failure of [null, 'extension', 'layer']) {
           renderPass,
           shaderModuleProps: null,
           uniforms: {},
-          parameters: {blendConstant}
+          parameters: {blendConstant},
+          renderPassParameters: {blendConstant}
         });
       if (failure) {
         expect(draw).toThrow('draw failed');
@@ -92,11 +101,14 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   const originalDraw = model.draw;
   const layer = new TestLayer({getPolygonOffset: null});
   vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
-  vi.spyOn(layer, 'draw').mockImplementation(() => {
-    model.draw(renderPass);
-  });
   const draw = (parameters: RenderPipelineParameters) =>
-    layer._drawLayer({renderPass, shaderModuleProps: null, uniforms: {}, parameters});
+    layer._drawLayer({
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters,
+      pipelineParameters: parameters
+    });
   try {
     manager.setLayers([layer]);
     // A shadow caster pass draws first. The screen pass after it sets neither blend nor cullMode.
@@ -123,8 +135,10 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     });
 
     // Explicit GPU batches bypass Model.draw() in luma.gl 10.0.2.
-    vi.mocked(layer.draw).mockImplementation(() => {
-      model.drawBatches(renderPass);
+    vi.spyOn(layer, 'draw').mockImplementation(({pipelineParameters}) => {
+      _withBatchPipelineParameters(model as unknown as GPUVectorModel, pipelineParameters, () =>
+        model.drawBatches(renderPass)
+      );
     });
     expect(() => draw({blend: false})).toThrow('batch draw failed');
     expect(drawnParameters[3]).toMatchObject({cullMode: 'front', blend: false});

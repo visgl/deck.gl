@@ -15,11 +15,27 @@ import {
   type VertexFormat
 } from '@luma.gl/core';
 import {DynamicBuffer} from '@luma.gl/graph/api';
-import type {GPUVectorModel, GPUVectorModelInputs} from '@luma.gl/engine';
+import type {GPUVectorModel, GPUVectorModelInputs, ModelDrawOptions} from '@luma.gl/engine';
 import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {PreparedArrowColumn} from '../arrow/append-arrow-column';
 import {resolveColumns} from './resolve-columns';
+
+/** Applies pipeline overrides around explicit batches until luma.gl exposes draw options there. */
+export function withBatchPipelineParameters<T>(
+  model: GPUVectorModel,
+  pipelineParameters: ModelDrawOptions['pipelineParameters'],
+  draw: () => T
+): T {
+  if (!pipelineParameters) return draw();
+  const previousParameters = model.parameters;
+  model.setParameters({...previousParameters, ...pipelineParameters});
+  try {
+    return draw();
+  } finally {
+    model.setParameters(previousParameters);
+  }
+}
 
 export type ColumnDefinition = {
   attribute: string;
@@ -443,7 +459,8 @@ export class LayerColumns {
   draw(
     model: GPUVectorModel,
     renderPass: RenderPass,
-    onBatch?: (offset: number, rowCount: number) => void
+    onBatch?: (offset: number, rowCount: number) => void,
+    options?: ModelDrawOptions
   ): void {
     const prepared = this.prepared;
     if (!prepared?.length) return;
@@ -495,10 +512,12 @@ export class LayerColumns {
       });
     }
     model.setAttributeVectors({...vectors, ...constants}, layouts);
-    model.drawBatches(renderPass, {
-      vectors,
-      onBatch: batch => onBatch?.(batch.rowIndexOffset, batch.rowCount)
-    });
+    withBatchPipelineParameters(model, options?.pipelineParameters, () =>
+      model.drawBatches(renderPass, {
+        vectors,
+        onBatch: batch => onBatch?.(batch.rowIndexOffset, batch.rowCount)
+      })
+    );
   }
 
   /** Releases owned conversion results and prevents completion of pending replacements. */

@@ -13,7 +13,7 @@ import {
   type UpdateParameters,
   type Viewport
 } from '@deck.gl/core';
-import {Buffer, type RenderPass} from '@luma.gl/core';
+import {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import type {DrawCommandBuffer} from '@luma.gl/graph/api';
 
@@ -271,13 +271,13 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
     return model ? [model] : [];
   }
 
-  override draw({
-    renderPass,
-    shaderModuleProps
-  }: {
-    renderPass: RenderPass;
-    shaderModuleProps?: {picking?: {isActive?: number | boolean}};
-  }): void {
+  override draw(
+    opts: Pick<
+      Parameters<Layer['draw']>[0],
+      'renderPass' | 'pipelineParameters' | 'polygonOffset'
+    > & {shaderModuleProps?: {picking?: {isActive?: number | boolean}}}
+  ): void {
+    const {renderPass, shaderModuleProps} = opts;
     const {model, styleUniforms, staged} = this.state as FilteredScatterplotLayerState;
     if (staged) {
       return;
@@ -304,7 +304,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
       ])
     );
     model.setInstanceCount(0);
-    if (model.draw(renderPass)) {
+    if (model.draw(renderPass, this.getModelDrawOptions(model, opts))) {
       this.props.drawCommands.draw(renderPass, this.props.commandIndex ?? 0);
     }
   }

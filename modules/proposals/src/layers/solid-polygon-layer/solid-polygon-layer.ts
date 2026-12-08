@@ -12,7 +12,6 @@ import {
   type PickingInfo,
   type UpdateParameters
 } from '@deck.gl/core';
-import type {RenderPass} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
 import {GPUConstant, type GPUVector, type VertexList} from '@luma.gl/graph/api';
 import {PolygonAttributeModel} from '@luma.gl/engine/models';
@@ -99,8 +98,12 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
     return model ? [model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    (this.state as StorageSolidPolygonLayerState).model?.draw(renderPass);
+  override draw(
+    opts: Pick<Parameters<Layer['draw']>[0], 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
+  ): void {
+    const {renderPass} = opts;
+    const {model} = this.state as StorageSolidPolygonLayerState;
+    if (model) model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

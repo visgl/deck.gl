@@ -524,12 +524,12 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     this.state.iconManager.finalize();
   }
 
-  draw({uniforms}): void {
-    this._drawModel(this.state.arrowModel ?? this.state.model!);
+  draw(opts): void {
+    this._drawModel(this.state.arrowModel ?? this.state.model!, opts);
   }
 
   /** Draw one icon model with the current atlas and layer props. */
-  protected _drawModel(model: ArrowModel): void {
+  protected _drawModel(model: ArrowModel, opts?: Parameters<Layer['draw']>[0]): void {
     const {sizeScale, sizeBasis, sizeMinPixels, sizeMaxPixels, sizeUnits, billboard, alphaCutoff} =
       this.props;
     const {iconManager} = this.state;
@@ -550,14 +550,19 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
       model.shaderInputs.setProps({icon: iconProps});
       if (this.state.columns) {
-        this.state.columns.draw(model, this.context.renderPass, offset => {
-          model.setInstanceCount(
-            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-          );
-          model.shaderInputs.setProps({icon: {rowIndexOffset: offset}});
-        });
+        this.state.columns.draw(
+          model,
+          this.context.renderPass,
+          offset => {
+            model.setInstanceCount(
+              Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
+            );
+            model.shaderInputs.setProps({icon: {rowIndexOffset: offset}});
+          },
+          this.getModelDrawOptions(model, opts)
+        );
       } else {
-        model.draw(this.context.renderPass);
+        model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
       }
     }
   }

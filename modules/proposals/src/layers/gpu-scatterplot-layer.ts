@@ -11,9 +11,10 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type UpdateParameters
+  type UpdateParameters,
+  _withBatchPipelineParameters
 } from '@deck.gl/core';
-import {type Buffer, type RenderPass} from '@luma.gl/core';
+import {type Buffer} from '@luma.gl/core';
 import {GPUVectorModel} from '@luma.gl/engine';
 import type {GPUVector} from '@luma.gl/graph/api';
 import {
@@ -196,7 +197,10 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
     }
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(
+    opts: Pick<Parameters<Layer['draw']>[0], 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
+  ): void {
+    const {renderPass} = opts;
     const {model} = this.state as GPUScatterplotLayerState;
     const {styleBuffer: previousStyleBuffer} = this.state as GPUScatterplotLayerState;
     if (!model || !previousStyleBuffer) return;
@@ -228,15 +232,20 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
       this.props.radiusMaxPixels ?? 1e9
     ]);
     uints.set([radii ? 1 : 0, fillColors ? 1 : 0, 0, 0], 8);
-    model.drawBatches(renderPass, {
-      vectors: {positions: this.props.getPosition, radii, fillColors},
-      onBatch: batch => {
-        uints[10] = batch.rowIndexOffset;
-        const binding = getGPUVectorStyleBufferBinding(styleBuffer, 48, batch.batchIndex);
-        styleBuffer.write(new Uint8Array(bytes), binding.offset);
-        model.setBindings({scatterStyle: binding});
-      }
-    });
+    _withBatchPipelineParameters(
+      model,
+      this.getModelDrawOptions(model, opts)?.pipelineParameters,
+      () =>
+        model.drawBatches(renderPass, {
+          vectors: {positions: this.props.getPosition, radii, fillColors},
+          onBatch: batch => {
+            uints[10] = batch.rowIndexOffset;
+            const binding = getGPUVectorStyleBufferBinding(styleBuffer, 48, batch.batchIndex);
+            styleBuffer.write(new Uint8Array(bytes), binding.offset);
+            model.setBindings({scatterStyle: binding});
+          }
+        })
+    );
   }
 
   override getPickingInfo(params: GetPickingInfoParams): PickingInfo {

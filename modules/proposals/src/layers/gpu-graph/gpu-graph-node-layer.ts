@@ -11,7 +11,7 @@ import {
   type PickingInfo,
   type UpdateParameters
 } from '@deck.gl/core';
-import {Buffer, type RenderPass} from '@luma.gl/core';
+import {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 
 const GPU_GRAPH_DECK_POINT_VERTEX_COUNT = 65_536;
@@ -279,13 +279,13 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({
-    renderPass,
-    shaderModuleProps
-  }: {
-    renderPass: RenderPass;
-    shaderModuleProps?: {picking?: {isActive?: number | boolean}};
-  }): void {
+  override draw(
+    opts: Pick<
+      Parameters<Layer['draw']>[0],
+      'renderPass' | 'pipelineParameters' | 'polygonOffset'
+    > & {shaderModuleProps?: {picking?: {isActive?: number | boolean}}}
+  ): void {
+    const {renderPass, shaderModuleProps} = opts;
     const {model, styleUniforms} = this.state as GPUGraphNodeLayerState;
     if (!model || !styleUniforms) return;
     const style = new ArrayBuffer(32);
@@ -303,7 +303,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
     ]);
     styleUniforms.write(new Uint8Array(style));
     model.setInstanceCount(this.props.vertexCount);
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

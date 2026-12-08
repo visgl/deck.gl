@@ -183,6 +183,7 @@ export type {CustomProjectionViewportOptions} from './viewports/custom-projectio
 
 export {
   LayerColumns as _LayerColumns,
+  withBatchPipelineParameters as _withBatchPipelineParameters,
   type ColumnDefinition as _ColumnDefinition
 } from './lib/layer-columns';
 export {resolveColumns as _resolveColumns} from './lib/resolve-columns';

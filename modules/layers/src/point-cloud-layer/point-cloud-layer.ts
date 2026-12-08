@@ -289,7 +289,7 @@ export default class PointCloudLayer<DataT = any, ExtraPropsT extends {} = {}> e
     });
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {pointSize, sizeUnits} = this.props;
     const model = this.state.model!;
     const pointCloudProps: PointCloudProps = {
@@ -299,13 +299,18 @@ export default class PointCloudLayer<DataT = any, ExtraPropsT extends {} = {}> e
     };
     model.shaderInputs.setProps({pointCloud: pointCloudProps});
     if (this.state.columns) {
-      this.state.columns.draw(model, this.context.renderPass, offset => {
-        model.setInstanceCount(
-          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-        );
-        model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}});
-      });
-    } else model.draw(this.context.renderPass);
+      this.state.columns.draw(
+        model,
+        this.context.renderPass,
+        offset => {
+          model.setInstanceCount(
+            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
+          );
+          model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}});
+        },
+        this.getModelDrawOptions(model, opts)
+      );
+    } else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): GPUVectorModel {

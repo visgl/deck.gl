@@ -52,13 +52,7 @@ import type {Loader} from '@loaders.gl/core/loader-utils';
 import type {CoordinateSystem} from './constants';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import type Attribute from './attribute/attribute';
-import type {
-  Model,
-  ModelDrawOptions,
-  GPUVectorModel as LumaGPUVectorModel,
-  GPUVectorModelDrawBatchesOptions,
-  GPUVectorModelInputs
-} from '@luma.gl/engine';
+import type {Model, ModelDrawOptions, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
 import type {PickingInfo, GetPickingInfoParams} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
 import type {NumericArray} from '../types/types';
@@ -66,7 +60,7 @@ import type {DefaultProps} from '../lifecycle/prop-types';
 import type {LayerData, LayerProps} from '../types/layer-props';
 import type {LayerContext} from './layer-manager';
 import type {AttributeOptions, BinaryAttribute} from './attribute/attribute';
-import {RenderPass} from '@luma.gl/core';
+import type {RenderPass, RenderPassParameters, RenderPipelineParameters} from '@luma.gl/core';
 import type {PickingProps} from '../shaderlib/picking/picking';
 
 const TRACE_CHANGE_FLAG = 'layer.changeFlag';
@@ -236,6 +230,12 @@ type DrawOptions = {
   uniforms: any;
   parameters: any;
   context: LayerContext;
+  /** Fixed WebGPU pipeline overrides for models drawn by this layer. */
+  pipelineParameters?: RenderPipelineParameters;
+  /** Dynamic WebGPU state scoped to the extension and layer callbacks. */
+  renderPassParameters?: RenderPassParameters;
+  /** Layer polygon offset, applied as depth bias on WebGPU triangles. */
+  polygonOffset?: number[];
 };
 
 type SharedLayerState = {
@@ -888,7 +888,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   // If state has a model, draw it with supplied uniforms
   draw(opts: DrawOptions) {
     for (const model of this.getModels()) {
-      model.draw(opts.renderPass);
+      model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 
@@ -1600,17 +1600,42 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
+  /** Returns the pipeline overrides for a model drawn by this layer. */
+  protected getModelDrawOptions(
+    model: LumaGPUVectorModel,
+    {
+      pipelineParameters,
+      polygonOffset
+    }: Pick<DrawOptions, 'pipelineParameters' | 'polygonOffset'> = {}
+  ): ModelDrawOptions | undefined {
+    if (!pipelineParameters || model.device.type !== 'webgpu') return undefined;
+    return {
+      pipelineParameters: {
+        ...(polygonOffset &&
+          model.topology.startsWith('triangle') && {
+            depthBias: Math.round(polygonOffset[1]),
+            depthBiasSlopeScale: polygonOffset[0]
+          }),
+        ...pipelineParameters
+      }
+    };
+  }
+
   // Calculates uniforms
   _drawLayer({
     renderPass,
     shaderModuleProps = null,
     uniforms = {},
-    parameters = {}
+    parameters = {},
+    pipelineParameters,
+    renderPassParameters
   }: {
     renderPass: RenderPass;
     shaderModuleProps: any;
     uniforms: any;
     parameters: LumaParameters;
+    pipelineParameters?: RenderPipelineParameters;
+    renderPassParameters?: RenderPassParameters;
   }): void {
     // SQL accessors can defer the first update that creates the layer models.
     if (this.props[ACCESSOR_QUERIES_SYMBOL] && !this.internalState?.propsInTransition) {
@@ -1640,8 +1665,22 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         context.device.setParametersWebGL({polygonOffset: offsets});
       }
 
-      const webGPUDrawParameters =
-        context.device instanceof WebGLDevice ? null : splitWebGPUDrawParameters(parameters);
+      const opts: DrawOptions = {
+        renderPass,
+        shaderModuleProps,
+        uniforms,
+        parameters,
+        context,
+        pipelineParameters,
+        renderPassParameters,
+        polygonOffset: offsets
+      };
+      const draw = () => {
+        for (const extension of this.props.extensions) {
+          extension.draw.call(this, opts, extension);
+        }
+        this.draw(opts);
+      };
 
       // Call subclass lifecycle method
       if (context.device instanceof WebGLDevice) {
@@ -1661,47 +1700,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         } else if (colorMask) {
           Object.assign(webGLParameters, {colorMask});
         }
-        context.device.withParametersWebGL(webGLParameters, () => {
-          const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
-
-          // extensions
-          for (const extension of this.props.extensions) {
-            extension.draw.call(this, opts, extension);
-          }
-
-          this.draw(opts);
-        });
+        context.device.withParametersWebGL(webGLParameters, draw);
       } else {
         const previousParameters = renderPass.getParameters();
         try {
-          renderPass.setParameters(webGPUDrawParameters?.renderPassParameters || {});
-          withModelDrawOptions(
-            this.getModels(),
-            renderPass,
-            model => ({
-              pipelineParameters: {
-                // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
-                ...(model.topology.startsWith('triangle') && {
-                  depthBias: Math.round(offsets[1]),
-                  depthBiasSlopeScale: offsets[0]
-                }),
-                ...webGPUDrawParameters?.pipelineParameters
-              }
-            }),
-            () => {
-              const opts: DrawOptions = {
-                renderPass,
-                shaderModuleProps,
-                uniforms,
-                parameters,
-                context
-              };
-              for (const extension of this.props.extensions) {
-                extension.draw.call(this, opts, extension);
-              }
-              this.draw(opts);
-            }
-          );
+          if (renderPassParameters) renderPass.setParameters(renderPassParameters);
+          draw();
         } finally {
           renderPass.setParameters(previousParameters);
         }
@@ -1986,105 +1990,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // @ts-ignore TS2531 this method can only be called internally with internalState assigned
     this._diffProps(this.props, this.internalState.getOldProps());
     this.setNeedsUpdate();
-  }
-}
-
-function splitWebGPUDrawParameters(parameters: LumaParameters): {
-  pipelineParameters: LumaParameters;
-  renderPassParameters?: {blendConstant: [number, number, number, number]};
-} {
-  const {blendConstant, ...pipelineParameters} = parameters as LumaParameters & {
-    blendConstant?: [number, number, number, number];
-  };
-
-  return blendConstant
-    ? {
-        pipelineParameters,
-        renderPassParameters: {blendConstant}
-      }
-    : {pipelineParameters};
-}
-
-/**
- * Supplies deck.gl overrides to draws of registered models, including custom layers that call
- * model.draw(renderPass) directly. The model retains its authored pipeline state.
- */
-function withModelDrawOptions(
-  models: LumaGPUVectorModel[],
-  renderPass: RenderPass,
-  getOptions: (model: LumaGPUVectorModel) => ModelDrawOptions,
-  drawLayer: () => void
-): void {
-  const restore: (() => void)[] = [];
-  try {
-    for (const model of new Set(models)) {
-      const draw = model.draw;
-      const drawBatches = model.drawBatches;
-      const drawIndirect = model.drawIndirect;
-      const drawMethods = ['draw', 'drawBatches', 'drawIndirect'] as const;
-      const descriptors = drawMethods.map(method => Object.getOwnPropertyDescriptor(model, method));
-      restore.push(() => {
-        drawMethods.forEach((method, index) => {
-          const descriptor = descriptors[index];
-          if (descriptor) {
-            Object.defineProperty(model, method, descriptor);
-          } else {
-            Reflect.deleteProperty(model, method);
-          }
-        });
-      });
-      model.draw = function (pass, options) {
-        if (pass !== renderPass) {
-          return draw.call(this, pass, options);
-        }
-        const {pipelineParameters} = getOptions(this);
-        return draw.call(this, pass, {
-          ...options,
-          pipelineParameters: options?.pipelineParameters
-            ? {...pipelineParameters, ...options.pipelineParameters}
-            : pipelineParameters
-        });
-      };
-      // luma.gl 10.0.2's batch and indirect entry points do not accept ModelDrawOptions.
-      if (drawBatches) {
-        model.drawBatches = function <Inputs extends GPUVectorModelInputs>(
-          pass: RenderPass,
-          options: GPUVectorModelDrawBatchesOptions<Inputs>
-        ) {
-          const drawBatch = () => (drawBatches<Inputs>).call(this, pass, options);
-          return pass === renderPass
-            ? withLegacyModelDrawParameters(this, getOptions(this), drawBatch)
-            : drawBatch();
-        };
-      }
-      if (drawIndirect) {
-        model.drawIndirect = function (pass, buffer, byteOffset) {
-          const drawRecord = () => drawIndirect.call(this, pass, buffer, byteOffset);
-          return pass === renderPass
-            ? withLegacyModelDrawParameters(this, getOptions(this), drawRecord)
-            : drawRecord();
-        };
-      }
-    }
-    drawLayer();
-  } finally {
-    for (const restoreDraw of restore) {
-      restoreDraw();
-    }
-  }
-}
-/** Scopes fixed state on legacy luma.gl draws that have no options argument. */
-function withLegacyModelDrawParameters(
-  model: LumaGPUVectorModel,
-  options: ModelDrawOptions,
-  draw: () => boolean
-): boolean {
-  const previousParameters = model.parameters;
-  model.setParameters({...previousParameters, ...options.pipelineParameters});
-  try {
-    return draw();
-  } finally {
-    model.setParameters(previousParameters);
   }
 }
 

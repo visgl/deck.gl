@@ -317,7 +317,7 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
     });
   }
 
-  draw({uniforms}): void {
+  draw(opts): void {
     const {widthUnits, widthScale, widthMinPixels, widthMaxPixels} = this.props;
     const wrapLongitude =
       this.props.wrapLongitude &&
@@ -334,26 +334,31 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
     };
     model.shaderInputs.setProps({line: lineProps});
     if (this.state.columns) {
-      this.drawColumns(model);
-    } else model.draw(this.context.renderPass);
+      this.drawColumns(model, opts);
+    } else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
 
     if (wrapLongitude) {
       // Render a second copy for the clipped lines at the 180th meridian
       const wrapped = this.state.columns ? this.state.wrappedModel! : model;
       wrapped.shaderInputs.setProps({line: {...lineProps, useShortestPath: -1}});
-      if (this.state.columns) this.drawColumns(wrapped);
-      else wrapped.draw(this.context.renderPass);
+      if (this.state.columns) this.drawColumns(wrapped, opts);
+      else wrapped.draw(this.context.renderPass, this.getModelDrawOptions(wrapped, opts));
     }
   }
 
   /** Draws matching chunks with global picking offsets and explicit instance limits. */
-  private drawColumns(model: GPUVectorModel): void {
-    this.state.columns!.draw(model, this.context.renderPass, offset => {
-      model.setInstanceCount(
-        Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-      );
-      model.shaderInputs.setProps({line: {rowIndexOffset: offset}});
-    });
+  private drawColumns(model: GPUVectorModel, opts: Parameters<Layer['draw']>[0]): void {
+    this.state.columns!.draw(
+      model,
+      this.context.renderPass,
+      offset => {
+        model.setInstanceCount(
+          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
+        );
+        model.shaderInputs.setProps({line: {rowIndexOffset: offset}});
+      },
+      this.getModelDrawOptions(model, opts)
+    );
   }
 
   protected _getModel(wrapped = false): GPUVectorModel {

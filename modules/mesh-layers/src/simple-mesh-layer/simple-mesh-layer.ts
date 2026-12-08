@@ -575,7 +575,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     this.state.emptyTexture.destroy();
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {columns} = this.state;
     const model = this.state.arrowModel ?? this.state.model;
     if (!model) {
@@ -599,14 +599,19 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     };
     model.shaderInputs.setProps({simpleMesh: simpleMeshProps});
     if (columns) {
-      columns.draw(model, renderPass, rowIndexOffset => {
-        model.setInstanceCount(
-          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - rowIndexOffset))
-        );
-        model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}});
-      });
+      columns.draw(
+        model,
+        renderPass,
+        rowIndexOffset => {
+          model.setInstanceCount(
+            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - rowIndexOffset))
+          );
+          model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}});
+        },
+        this.getModelDrawOptions(model, opts)
+      );
     } else {
-      model.draw(renderPass);
+      model.draw(renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 
