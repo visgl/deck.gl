@@ -260,7 +260,7 @@ With [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) 
 
 ### Controller options in `onViewStateChange`
 
-The view state that [`onViewStateChange`](./api-reference/core/deck.md#onviewstatechange) receives no longer includes the controller options `maxBounds`, `maxBoundsPadding` and `rubberBand`, unless your view state sets them. Since v9.3 it included them, with a default `maxBounds` of `[[-Infinity, -90], [Infinity, 90]]` on `MapView`. If you read these from the view state, read them from your [`controller`](./api-reference/core/controller.md#options) options.
+The view state that [`onViewStateChange`](./api-reference/core/deck.md#onviewstatechange) receives no longer includes the controller options `maxBounds`, `maxBoundsPadding`, `navigation` and `rubberBand`, unless your view state sets them. Since v9.3 it included them, with a default `maxBounds` of `[[-Infinity, -90], [Infinity, 90]]` on `MapView`. If you read these from the view state, read them from your [`controller`](./api-reference/core/controller.md#options) options.
 
 ### Touch pinch recognition
 
