@@ -9,12 +9,13 @@ import {
   getMapLibreDefaultView,
   getMapLibreViewState,
   MAPLIBRE_VIEW_ID,
+  moveMapToViewState,
   removeMapLibreDeckInstance
 } from './deck-utils';
 import {getMapLibreProjection} from './compatibility';
 import {resolveMapLibreLayerGroups} from './resolve-layer-groups';
 
-import type {DeckProps, LayersList} from '@deck.gl/core';
+import type {DeckProps, LayersList, Viewport} from '@deck.gl/core';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {ControlPosition, IControl, Map as MapLibreMap} from 'maplibre-gl';
 
@@ -47,6 +48,12 @@ export type MapLibreOverlayProps = Omit<
 /** Renders deck.gl layers over a MapLibre map and synchronizes with its camera. */
 export default class MapLibreOverlay implements IControl {
   private _props: MapLibreOverlayProps;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck?: Deck<any>;
   private _map?: MapLibreMap;
   private _container?: HTMLDivElement;
@@ -89,6 +96,7 @@ export default class MapLibreOverlay implements IControl {
     if (this._deck && this._map) {
       this._deck.setProps({
         ...this._props,
+        onViewStateChange: this._onViewStateChange,
         views: this._getViews(this._map),
         parameters: {
           ...getMapLibreDefaultParameters(this._map, this._interleaved),
@@ -135,6 +143,19 @@ export default class MapLibreOverlay implements IControl {
     this._container = undefined;
   }
 
+  /**
+   * Moves the map when deck.gl is asked to change the map view's camera, as navigation widgets
+   * do. The map owns the camera, so deck.gl's own view state would be overwritten on the next
+   * map render. The app's `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this._props.onViewStateChange?.(params) || params.viewState;
+    if (this._map && params.viewId === MAPLIBRE_VIEW_ID) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
+
   /** Default control position. */
   getDefaultPosition(): ControlPosition {
     return 'top-left';
@@ -165,6 +186,15 @@ export default class MapLibreOverlay implements IControl {
     this._map?.removeControl(this);
   }
 
+  /**
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
+   */
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
+  }
+
   /** Returns the basemap canvas in interleaved mode and Deck's canvas otherwise. */
   getCanvas(): HTMLCanvasElement | null {
     if (!this._map) {
@@ -188,6 +218,7 @@ export default class MapLibreOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
+      onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
         ...this._props.deviceProps,
@@ -228,6 +259,7 @@ export default class MapLibreOverlay implements IControl {
   private _onAddInterleaved(map: MapLibreMap): HTMLDivElement {
     this._deck = createMapLibreInterleavedDeck(map, {
       ...this._props,
+      onViewStateChange: this._onViewStateChange,
       views: this._getViews(map),
       parameters: {
         ...getMapLibreDefaultParameters(map, true),

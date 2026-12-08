@@ -214,6 +214,8 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
       expect(onWebGLInitialized).toHaveBeenCalledExactlyOnceWith(gl);
+      deck.setProps({width: 64, height: 32});
+      expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
     } finally {
       deck.finalize();
     }
