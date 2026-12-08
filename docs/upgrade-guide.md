@@ -10,8 +10,7 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 `@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19.2 or later.
 
-- To keep the previous API, change the imports from `@deck.gl/react` to [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). It also requires React 19.2.
-- To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
+- The previous API is removed. To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
 - HTML and function children of `DeckGL` move into [`<Html>`](./api-reference/react/html.md). A function child of `<Html>` receives the view state of its view:
 
 ```tsx
@@ -999,7 +998,7 @@ const layer = new Tile3DLayer({
 
 ##### React
 
-- `DeckGL` no longer injects its children with view props (`width`, `height`, `viewState` etc.). If your custom component needs these props, consider using the [ContextProvider](./api-reference/react/legacy/deckgl.md#react-context) or a render callback:
+- `DeckGL` no longer injects its children with view props (`width`, `height`, `viewState` etc.). If your custom component needs these props, consider using the `ContextProvider` prop or a render callback:
 
   ```jsx
   <DeckGL>

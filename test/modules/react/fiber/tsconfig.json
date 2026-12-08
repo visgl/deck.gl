@@ -74,9 +74,6 @@
       "@deck.gl/mesh-layers": [
         "../../../../modules/mesh-layers/src"
       ],
-      "@deck.gl/react/legacy": [
-        "../../../../modules/react/src/legacy"
-      ],
       "@deck.gl/react": [
         "../../../../modules/react/src"
       ],

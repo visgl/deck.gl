@@ -39,7 +39,6 @@ describe('native entrypoint export matrix', () => {
   it('publishes only the public entry points and requires only deck.gl core, widgets and React', () => {
     expect(Object.keys(packageJson.exports)).toEqual([
       '.',
-      './legacy',
       './mapbox',
       './maplibre',
       './google-maps',

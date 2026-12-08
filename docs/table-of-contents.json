@@ -360,16 +360,7 @@
           "api-reference/react/components",
           "api-reference/react/native-elements",
           "api-reference/react/hooks",
-          "api-reference/react/html",
-          {
-            "type": "category",
-            "label": "@deck.gl/react/legacy",
-            "items": [
-              "api-reference/react/legacy/overview",
-              "api-reference/react/legacy/deckgl",
-              "api-reference/react/legacy/use-widget"
-            ]
-          }
+          "api-reference/react/html"
         ]
       },
       {

@@ -100,7 +100,7 @@ deck.gl applies changes to `device` and `_canvases` after creation, so they are 
 
 ## Root DOM and sizing
 
-Without a [`canvas`](../core/deck.md#canvas) prop, the standalone root renders the same wrapper and canvas as `@deck.gl/react/legacy`:
+Without a [`canvas`](../core/deck.md#canvas) prop, the standalone root renders a wrapper and a canvas:
 
 ```html
 <div id="deckgl-wrapper" style="position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%">

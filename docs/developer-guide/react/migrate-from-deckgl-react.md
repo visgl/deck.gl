@@ -1,8 +1,8 @@
 # Migrating from the previous API
 
 This page lists the changes to make when you move an app from the deck.gl 9 React API to the React
-renderer. deck.gl 10 publishes the previous API as `@deck.gl/react/legacy`, and the renderer as
-`@deck.gl/react`. See [From `@deck.gl/react` 9](#from-deckglreact-9). Start with
+renderer. In deck.gl 10, `@deck.gl/react` is the renderer, and the previous API is removed. See
+[From `@deck.gl/react` 9](#from-deckglreact-9). Start with
 [Write JSX](#write-jsx), which shows the syntax you end up with.
 
 ## Requirements
@@ -152,11 +152,11 @@ To pin content to a position, which needed `viewport.project` in a function chil
   [`<Html>`](../../api-reference/react/html.md). See [Replace HTML and function children](#replace-html-and-function-children).
 - **react-map-gl `<Map>` as a child.** To let the map own the camera, use a map root. To keep
   deck.gl owning the camera, render the map in an `<Html behind>` function child, which passes it
-  the view state as `/legacy` did. See
+  the view state as the previous API did. See
   [Reverse-controlled maps](using-with-maps.md#reverse-controlled-maps).
 - **`useWidget`.** Make a component for a custom widget with `createWidgetComponent`.
 - **A custom `Deck` class.** For a custom overlay, use
   [`createDeckGL`](../../api-reference/react/deckgl.md#custom-compatible-overlays).
 
-Nesting a layer inside a view no longer draws it in that view only, as `@deck.gl/react/legacy` did. See
+Nesting a layer inside a view no longer draws it in that view only, as the previous API did. See
 [Tree shape and deck.gl output](../../api-reference/react/native-elements.md#tree-shape-and-deckgl-output).
