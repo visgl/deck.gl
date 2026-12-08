@@ -9,7 +9,6 @@
     "build": "vite build --config ../../vite.config.local.mjs"
   },
   "dependencies": {
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "deck.gl": "^10.0.0-alpha.2",

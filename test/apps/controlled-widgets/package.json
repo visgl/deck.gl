@@ -5,17 +5,18 @@
   "license": "MIT",
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../vite.config.local.mjs",
+    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs",
     "build": "vite build"
   },
   "dependencies": {
-    "deck.gl": "^9.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "@deck.gl/react": "^10.0.0-alpha.2",
+    "deck.gl": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "typescript": "^5.0.0",
     "vite": "^7.3.1"
   }

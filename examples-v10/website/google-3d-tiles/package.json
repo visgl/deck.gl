@@ -9,7 +9,6 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "d3-scale": "^4.0.0",
     "deck.gl": "^10.0.0-alpha.2",
     "react": "^19.2.0",
