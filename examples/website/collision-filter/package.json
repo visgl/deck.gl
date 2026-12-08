@@ -27,8 +27,7 @@
     "vite": "^8.4.2"
   },
   "resolutions": {
-    "image-size@npm:^0.7.4": "2.3.0",
-    "texture-compressor@npm:^1.0.2": "patch:texture-compressor@npm%3A1.0.2#./patches/texture-compressor-image-size.patch",
+    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
     "tar": "8.0.2",
     "fflate@npm:0.7.4": "0.7.5"
   }
