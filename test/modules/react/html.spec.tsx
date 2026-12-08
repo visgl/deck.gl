@@ -579,3 +579,37 @@ test('DeckConnection#reads a canvas box once per frame, before the listeners run
     parent.remove();
   }
 });
+
+test('placeElement#checks the DOM order once, and then only moves the element', () => {
+  const parent = document.createElement('div');
+  parent.style.position = 'relative';
+  const canvas = document.createElement('canvas');
+  parent.append(canvas);
+  document.body.append(parent);
+  /** A viewport that projects a position to itself, shifted by `shift`. */
+  let shift = 0;
+  const viewport = {id: 'main', x: 0, y: 0, project: ([x, y]: number[]) => [x + shift, y]};
+  const connection = {
+    getCanvas: () => canvas,
+    getCanvasBox: readCanvasBox,
+    getViewports: () => [viewport]
+  } as unknown as Parameters<typeof placeElement>[1];
+  const element = document.createElement('div');
+  const compare = vi.spyOn(canvas, 'compareDocumentPosition');
+  try {
+    expect(placeElement(element, connection, {position: [10, 20]})).toBe(true);
+    expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
+    expect(element.style.transform).toBe('translate3d(10px, 20px, 0px)');
+    /** The order checks the first placement made. */
+    const checks = compare.mock.calls.length;
+    shift = 5;
+    expect(placeElement(element, connection, {position: [10, 20]})).toBe(true);
+    expect(element.style.transform, 'moved with the camera').toBe('translate3d(15px, 20px, 0px)');
+    expect(compare.mock.calls.length, 'no order check on a later frame').toBe(checks);
+    // Turning `behind` on orders the element again
+    expect(placeElement(element, connection, {position: [10, 20], behind: true})).toBe(true);
+    expect(element.nextElementSibling, 'before the canvas').toBe(canvas);
+  } finally {
+    parent.remove();
+  }
+});
