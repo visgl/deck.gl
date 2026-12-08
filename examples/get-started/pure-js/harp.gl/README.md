@@ -11,7 +11,7 @@ To run this example, you need a [HERE maps API key](https://developer.here.com/)
 export HereApiKey=<your_api_key>
 ```
 
-Or set `API_KEY` directly in `app.js`.
+Or set `API_KEY` directly in `app.ts`.
 
 To install dependencies:
 

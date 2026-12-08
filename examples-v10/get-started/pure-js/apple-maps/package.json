@@ -13,6 +13,7 @@
     "@deck.gl/layers": "^9.0.0"
   },
   "devDependencies": {
+    "@types/apple-mapkit-js": "^5.50.0",
     "vite": "^7.3.3"
   },
   "resolutions": {

@@ -11,17 +11,13 @@ const {addHarpWebpackConfig} = require('@here/harp-webpack-utils/scripts/HarpWeb
 let config = {
   mode: 'development',
 
-  entry: {
-    app: './app.js'
-  },
-
   // Optional: Enables reading mapbox token from environment variable
   plugins: [new webpack.EnvironmentPlugin(['HereApiKey'])]
 };
 
 config = addHarpWebpackConfig(config, {
-  mainEntry: './app.js',
-  decoderEntry: './decoder.js',
+  mainEntry: './app.ts',
+  decoderEntry: './decoder.ts',
   htmlTemplate: './index.html'
 });
 
