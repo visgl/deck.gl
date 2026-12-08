@@ -22,10 +22,9 @@ The [interleaved](../../get-started/using-with-map.md#interleaved) mode renders 
 
 Interleaving is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: true`. It only works when WebGL2 is available. See [compatibility](../../api-reference/maplibre/overview.md#compatibility).
 
-Interleaving has two costs:
+Every deck.gl redraw repaints the map in this mode, so a layer that changes every frame repaints the map every frame. The repaint costs more on a slow device or with a heavy map style.
 
-- Every deck.gl redraw repaints the map, so a layer that changes every frame repaints the map every frame. The repaint costs more on a slow device or with a heavy map style.
-- Paths, lines and arcs render with aliased edges by default, because MapLibre creates its WebGL context without antialiasing. See [antialiasing](../../api-reference/maplibre/overview.md#antialiasing).
+MapLibre creates its WebGL context without antialiasing by default, so paths, lines and arcs have aliased edges until you enable MSAA on the map or set `antialiasing: true` on the layers. See [antialiasing](../../api-reference/maplibre/overview.md#antialiasing).
 
 
 ### Overlaid
