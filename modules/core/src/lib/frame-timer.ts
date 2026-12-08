@@ -33,7 +33,7 @@ export class FrameTimer {
   readonly device: Device;
 
   /** Receives completed samples. Called synchronously for CPU-only draws. */
-  private onFrameTimings: (timings: FrameTimings) => void;
+  private onFrameTimings: (timings: FrameTimings, isScreenDraw: boolean) => void;
   private freeQuerySets: QuerySet[] = [];
   private querySetCount = 0;
   private frameQuerySet: QuerySet | null = null;
@@ -41,7 +41,10 @@ export class FrameTimer {
   private frameStartTime = 0;
   private isDestroyed = false;
 
-  constructor(device: Device, onFrameTimings: (timings: FrameTimings) => void) {
+  constructor(
+    device: Device,
+    onFrameTimings: (timings: FrameTimings, isScreenDraw: boolean) => void
+  ) {
     this.device = device;
     this.onFrameTimings = onFrameTimings;
   }
@@ -81,7 +84,7 @@ export class FrameTimer {
    * The sample is delivered synchronously when no GPU time is read back,
    * otherwise after readback settles, without `gpuTime` if it failed.
    */
-  endFrame(): void {
+  endFrame(isScreenDraw = false): void {
     if (this.isDestroyed) return;
     const cpuTime = performance.now() - this.frameStartTime;
     const querySet = this.frameQuerySet;
@@ -89,7 +92,7 @@ export class FrameTimer {
 
     if (!querySet || renderPassCount === 0 || renderPassCount > MAX_TIMED_RENDER_PASSES) {
       this.abortFrame();
-      this.onFrameTimings({cpuTime});
+      this.onFrameTimings({cpuTime}, isScreenDraw);
       return;
     }
     this.frameQuerySet = null;
@@ -102,8 +105,11 @@ export class FrameTimer {
       passDurations => {
         this._releaseQuerySet(querySet);
         if (!this.isDestroyed) {
-          const gpuTime = passDurations.reduce((sum, duration) => sum + duration, 0);
-          this.onFrameTimings({cpuTime, gpuTime});
+          const gpuTime = passDurations.reduce((sum, duration) => sum + Math.max(0, duration), 0);
+          this.onFrameTimings(
+            Number.isFinite(gpuTime) ? {cpuTime, gpuTime} : {cpuTime},
+            isScreenDraw
+          );
         }
       },
       () => {
@@ -111,7 +117,7 @@ export class FrameTimer {
         // in the query set, so it is not reused.
         this._destroyQuerySet(querySet);
         if (!this.isDestroyed) {
-          this.onFrameTimings({cpuTime});
+          this.onFrameTimings({cpuTime}, isScreenDraw);
         }
       }
     );
@@ -139,9 +145,8 @@ export class FrameTimer {
     if (
       this.isDestroyed ||
       !this.device.features.has('timestamp-query') ||
-      // luma's debug GPU timer owns pass timestamps: on WebGL its elapsed-time queries cannot
-      // nest with ours, and on WebGPU it skips passes that already write timestamps.
-      this.device._isDebugGPUTimeEnabled()
+      // An encoder profiler owns its pass timestamps. WebGL elapsed-time queries cannot nest.
+      this.device.commandEncoder.getTimeProfilingQuerySet()
     ) {
       return null;
     }
@@ -152,12 +157,18 @@ export class FrameTimer {
     if (this.querySetCount >= MAX_PENDING_QUERY_SETS) {
       return null;
     }
-    this.querySetCount++;
-    return this.device.createQuerySet({
-      id: 'deck-frame-timer',
-      type: 'timestamp',
-      count: MAX_TIMED_RENDER_PASSES * 2
-    });
+    try {
+      const newQuerySet = this.device.createQuerySet({
+        id: 'deck-frame-timer',
+        type: 'timestamp',
+        count: MAX_TIMED_RENDER_PASSES * 2
+      });
+      this.querySetCount++;
+      return newQuerySet;
+    } catch {
+      // Timing is best-effort on devices that cannot allocate a query set.
+      return null;
+    }
   }
 
   private _releaseQuerySet(querySet: QuerySet): void {

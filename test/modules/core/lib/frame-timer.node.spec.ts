@@ -42,7 +42,7 @@ function createTimer({type = 'webgpu', debugGPUTime = false} = {}) {
   const device = {
     type,
     features: new Set(['timestamp-query']),
-    _isDebugGPUTimeEnabled: () => debugGPUTime,
+    commandEncoder: {getTimeProfilingQuerySet: () => (debugGPUTime ? {} : null)},
     createQuerySet
   } as unknown as Device;
   const callback = vi.fn<(timings: FrameTimings) => void>();
@@ -63,7 +63,7 @@ test.each(['webgl', 'webgpu'])(
     expect(timer.getRenderPassTimestamps()).toBeNull();
     timer.endFrame();
     expect(createQuerySet).not.toHaveBeenCalled();
-    expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)});
+    expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
     timer.destroy();
   }
 );
@@ -92,7 +92,10 @@ test('FrameTimer#assigns two timestamp slots per render pass and sums their dura
   expect(callback).not.toHaveBeenCalled();
   queries[0].settle([1, 2, 4]);
   await flushReadbacks();
-  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number), gpuTime: 7});
+  expect(callback).toHaveBeenCalledExactlyOnceWith(
+    {cpuTime: expect.any(Number), gpuTime: 7},
+    false
+  );
   timer.destroy();
 });
 
@@ -106,7 +109,7 @@ test('FrameTimer#skips GPU time when a draw exceeds the render pass limit', () =
   timer.endFrame();
   expect(queries[0].readTimestampDuration).not.toHaveBeenCalled();
   expect(queries[0].destroy).toHaveBeenCalledOnce();
-  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)});
+  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
   timer.destroy();
 });
 
@@ -146,11 +149,11 @@ test('FrameTimer#limits pending readbacks and reuses completed queries', async (
   timer.beginFrame();
   expect(timer.getRenderPassTimestamps()).toBeNull();
   timer.endFrame();
-  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)});
+  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
 
   queries[0].settle([2]);
   await flushReadbacks();
-  expect(callback).toHaveBeenLastCalledWith({cpuTime: expect.any(Number), gpuTime: 2});
+  expect(callback).toHaveBeenLastCalledWith({cpuTime: expect.any(Number), gpuTime: 2}, false);
   timer.beginFrame();
   expect(timer.getRenderPassTimestamps()?.timestampQuerySet).toBe(queries[0]);
   expect(createQuerySet).toHaveBeenCalledTimes(4);
@@ -172,7 +175,7 @@ test('FrameTimer#reports failed readbacks asynchronously and does not reuse the 
   queries[0].settle([1, null]);
   expect(callback).not.toHaveBeenCalled();
   await flushReadbacks();
-  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)});
+  expect(callback).toHaveBeenCalledExactlyOnceWith({cpuTime: expect.any(Number)}, false);
   expect(queries[0].destroy).toHaveBeenCalledOnce();
 
   timer.beginFrame();

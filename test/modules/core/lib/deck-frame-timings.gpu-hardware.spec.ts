@@ -31,12 +31,10 @@ beforeAll(async () => {
   const adapter = await navigator.gpu?.requestAdapter();
   expect(adapter, 'navigator.gpu.requestAdapter() returned null').toBeTruthy();
 
-  // `debug: false` keeps luma's own debug GPU timer (which creates a QuerySet) out of the spies
   timestampDevice = (await luma.createDevice({
     type: 'webgpu',
     adapters: [webgpuAdapter],
     debug: false,
-    debugGPUTime: false,
     optionalFeatures: ['timestamp-query'],
     createCanvasContext: {width: SIZE, height: SIZE}
   })) as WebGPUDevice;
@@ -49,7 +47,6 @@ beforeAll(async () => {
     type: 'webgpu',
     adapters: [webgpuAdapter],
     debug: false,
-    debugGPUTime: false,
     createCanvasContext: {width: SIZE, height: SIZE}
   })) as WebGPUDevice;
   expect(noTimestampDevice.features.has('timestamp-query')).toBe(false);
@@ -350,37 +347,28 @@ test('Deck#_onFrameTimings omits gpuTime without timestamp-query', async () => {
   spy.mockRestore();
 });
 
-test('Deck#_onFrameTimings leaves WebGPU render passes to the luma debug GPU timer', async () => {
+test('Deck#_onFrameTimings leaves WebGPU render passes to the active encoder profiler', async () => {
   const device = (await luma.createDevice({
     type: 'webgpu',
     adapters: [webgpuAdapter],
-    debug: false,
-    debugGPUTime: true,
     optionalFeatures: ['timestamp-query'],
     createCanvasContext: {width: SIZE, height: SIZE}
   })) as WebGPUDevice;
   const framebuffer = createFramebuffer(device);
+  const profiler = device.createQuerySet({type: 'timestamp', count: 256});
+  device.commandEncoder.destroy();
+  device.commandEncoder = device.createCommandEncoder({timeProfilingQuerySet: profiler});
   const timings: FrameTimings[] = [];
-  const gpuTimesPerFrame: number[] = [];
   const deck = createDeck(device, framebuffer, {
-    _animate: true,
-    _onFrameTimings: (frameTimings: FrameTimings) => timings.push(frameTimings),
-    _onMetrics: metrics => gpuTimesPerFrame.push(metrics.gpuTimePerFrame)
+    _onFrameTimings: timingsForDraw => timings.push(timingsForDraw)
   });
   try {
-    // _onMetrics reports every 60 frames
-    for (let frame = 0; frame < 4 * MAX_FRAMES && !gpuTimesPerFrame.some(Boolean); frame++) {
-      await nextAnimationFrame();
-    }
-    expect(device._isDebugGPUTimeEnabled()).toBe(true);
-    expect(gpuTimesPerFrame.some(Boolean), 'luma timed no deck render passes').toBe(true);
-    expect(timings.length).toBeGreaterThan(0);
-    for (const frameTimings of timings) {
-      expect(frameTimings.gpuTime).toBeUndefined();
-    }
+    await waitForFrames(() => timings.length > 0, 'missing CPU timing');
+    expect(timings[0].gpuTime).toBeUndefined();
   } finally {
     deck.finalize();
     framebuffer.destroy();
+    profiler.destroy();
     device.destroy();
   }
 });
@@ -437,75 +425,64 @@ test('Deck without _onFrameTimings creates no QuerySet', async () => {
 });
 
 // Use this hardware project's full Chromium for the WebGL timer extension too.
-test.each([false, true])(
-  'Deck#WebGL frame timings recover between views (debugGPUTime: %s)',
-  async debugGPUTime => {
-    const device = await luma.createDevice({
-      type: 'webgl',
-      adapters: [webgl2Adapter],
-      debug: false,
-      debugGPUTime,
-      createCanvasContext: {width: SIZE, height: SIZE}
-    });
-    const framebuffer = createFramebuffer(device);
-    const timings: FrameTimings[] = [];
-    const errors: Error[] = [];
-    const deck = createDeck(device, framebuffer, {
-      views: ['left', 'center', 'right'].map(
-        (id, index) => new MapView({id, x: index * 80, width: 80})
-      ),
-      layers: [
-        new ScatterplotLayer({
-          data: [[-122.4, 37.75]],
-          getPosition: d => d,
-          radiusMinPixels: 5
-        })
-      ],
-      _onFrameTimings: timing => timings.push(timing),
-      onError: error => errors.push(error)
+test('Deck#WebGL frame timings recover between views', async () => {
+  const device = await luma.createDevice({
+    type: 'webgl',
+    adapters: [webgl2Adapter],
+    debug: false,
+    createCanvasContext: {width: SIZE, height: SIZE}
+  });
+  const framebuffer = createFramebuffer(device);
+  const timings: FrameTimings[] = [];
+  const errors: Error[] = [];
+  const deck = createDeck(device, framebuffer, {
+    views: ['left', 'center', 'right'].map(
+      (id, index) => new MapView({id, x: index * 80, width: 80})
+    ),
+    layers: [
+      new ScatterplotLayer({
+        data: [[-122.4, 37.75]],
+        getPosition: d => d,
+        radiusMinPixels: 5
+      })
+    ],
+    _onFrameTimings: timing => timings.push(timing),
+    onError: error => errors.push(error)
+  });
+  try {
+    expect(device.features.has('timestamp-query')).toBe(true);
+    await waitForIdle(deck);
+    await waitForFrames(() => timings.length > 0, 'missing WebGL timing');
+    const gl = (device as WebGLDevice).gl;
+    const extension = gl.getExtension('EXT_disjoint_timer_query_webgl2')!;
+    expect(gl.getError()).toBe(gl.NO_ERROR);
+
+    const layerManager = deck['layerManager']!;
+    const activateViewport = layerManager.activateViewport.bind(layerManager);
+    const interrupted = vi.spyOn(layerManager, 'activateViewport').mockImplementation(viewport => {
+      if (viewport.id === 'center') throw new Error('interrupted viewport');
+      activateViewport(viewport);
     });
     try {
-      expect(device.features.has('timestamp-query')).toBe(true);
-      await waitForIdle(deck);
-      await waitForFrames(() => timings.length > 0, 'missing WebGL timing');
-      const gl = (device as WebGLDevice).gl;
-      const extension = gl.getExtension('EXT_disjoint_timer_query_webgl2')!;
+      expect(() => deck._drawLayers('interrupted')).toThrow('interrupted viewport');
+      expect(gl.getQuery(extension.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)).toBeNull();
       expect(gl.getError()).toBe(gl.NO_ERROR);
-
-      const layerManager = deck['layerManager']!;
-      const activateViewport = layerManager.activateViewport.bind(layerManager);
-      const interrupted = vi
-        .spyOn(layerManager, 'activateViewport')
-        .mockImplementation(viewport => {
-          if (viewport.id === 'center') throw new Error('interrupted viewport');
-          activateViewport(viewport);
-        });
-      try {
-        expect(() => deck._drawLayers('interrupted')).toThrow('interrupted viewport');
-        expect(gl.getQuery(extension.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)).toBeNull();
-        expect(gl.getError()).toBe(gl.NO_ERROR);
-      } finally {
-        interrupted.mockRestore();
-      }
-
-      const previousCount = timings.length;
-      expect(() => deck._drawLayers('recovered')).not.toThrow();
-      await waitForFrames(() => timings.length > previousCount, 'missing recovered WebGL timing');
-      expect(gl.getError()).toBe(gl.NO_ERROR);
-      expect(errors).toEqual([]);
-      for (const timing of timings) {
-        expect(timing.cpuTime).toBeGreaterThanOrEqual(0);
-        if (debugGPUTime) {
-          expect(timing.gpuTime).toBeUndefined();
-        } else {
-          expect(timing.gpuTime).toBeGreaterThanOrEqual(0);
-        }
-      }
-      expect(device._isDebugGPUTimeEnabled()).toBe(debugGPUTime);
     } finally {
-      deck.finalize();
-      framebuffer.destroy();
-      device.destroy();
+      interrupted.mockRestore();
     }
+
+    const previousCount = timings.length;
+    expect(() => deck._drawLayers('recovered')).not.toThrow();
+    await waitForFrames(() => timings.length > previousCount, 'missing recovered WebGL timing');
+    expect(gl.getError()).toBe(gl.NO_ERROR);
+    expect(errors).toEqual([]);
+    for (const timing of timings) {
+      expect(timing.cpuTime).toBeGreaterThanOrEqual(0);
+      expect(timing.gpuTime).toBeGreaterThanOrEqual(0);
+    }
+  } finally {
+    deck.finalize();
+    framebuffer.destroy();
+    device.destroy();
   }
-);
+});

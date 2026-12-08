@@ -1684,6 +1684,27 @@ test('Deck#_onFrameTimings sums one timestamp pair per view', async () => {
   }
 });
 
+test('Deck#_onMetrics measures screen draws without a per-draw subscriber', async () => {
+  const queries = fakeTimestampQueries();
+  const deck = createTimedDeck({_onMetrics: vi.fn()});
+  try {
+    await waitFor(() => queries.readbacks.length > 0, 'GPU timed screen draw');
+    queries.readbacks[0].resolve();
+    await waitFor(() => deck.stats.get('GPU Time').time > 0, 'GPU time recorded');
+
+    const pendingReadbackCount = queries.readbacks.length;
+    deck._drawLayers('offscreen test', {pass: 'offscreen'});
+    expect(queries.readbacks.length).toBe(pendingReadbackCount);
+
+    deck['_getMetrics']();
+    expect(deck.metrics.gpuTime).toBe(1);
+    expect(deck.metrics.gpuTimePerFrame).toBe(1);
+  } finally {
+    deck.finalize();
+    queries.restore();
+  }
+});
+
 test('Deck#_onFrameTimings delivers samples to the current callback', async () => {
   const queries = fakeTimestampQueries();
   const firstCallback = vi.fn();

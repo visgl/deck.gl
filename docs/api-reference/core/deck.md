@@ -660,7 +660,7 @@ Receives arguments:
 
 On WebGPU, the feature must be requested when the device is created, e.g. with `deviceProps: {optionalFeatures: ['timestamp-query']}`.
 
-luma's debug GPU timer (enabled by `deviceProps.debug` or `deviceProps.debugGPUTime`, and used by [`_onMetrics`](#_onmetrics) `gpuTime`) retains control of render pass timestamps, and this callback then reports CPU-only timings.
+If luma is already profiling the command encoder, it retains control of render pass timestamps and this callback reports CPU-only timings.
 
 When a GPU readback is attempted, the callback is asynchronous, typically a few frames later. A failed readback also delivers its CPU-only sample asynchronously. When no GPU query is used, the callback is synchronous at the end of the draw operation. Samples may therefore arrive out of draw order. Samples are delivered to the `_onFrameTimings` callback that is current at delivery time, and are dropped if it has been removed. Interrupted draws produce no sample, and pending callbacks are suppressed after finalization or a device change.
 
@@ -967,13 +967,7 @@ A map of various performance statistics for the last 60 frames of rendering. Met
 - `renderbufferMemory` - total GPU memory allocated for renderbuffers
 - `gpuMemory` - total allocated GPU memory
 
-Note that `gpuTime` and `gpuTimePerFrame` metrics are disabled by default for performance reasons. To enable the readings, set `deviceProps.debugGPUTime: true` in Deck's constructor:
-
-```ts
-new Deck({
-  deviceProps: {debugGPUTime: true}
-})
-```
+`_onMetrics` enables GPU timing for screen draws on devices with `timestamp-query`. It uses the same per-pass measurements as `_onFrameTimings`. Completed samples enter the reporting interval in which readback finishes, and `gpuTimePerFrame` averages the draws that produced a GPU sample.
 
 ## Source
 

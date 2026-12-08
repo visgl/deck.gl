@@ -1921,7 +1921,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     };
 
     // Nothing is drawn without viewports
-    const frameTimer = opts.viewports.length ? this._getFrameTimer() : null;
+    const isScreenDraw = opts.pass === 'screen';
+    const frameTimer = opts.viewports.length ? this._getFrameTimer(isScreenDraw) : null;
     frameTimer?.beginFrame();
     const getRenderPassTimestamps = frameTimer && (() => frameTimer.getRenderPassTimestamps());
 
@@ -1940,7 +1941,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       frameTimer?.abortFrame();
       throw error;
     }
-    frameTimer?.endFrame();
+    frameTimer?.endFrame(isScreenDraw);
 
     if (opts.pass === 'screen') {
       // This method could be called when drawing to picking buffer, texture etc.
@@ -1975,17 +1976,28 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
-  /** Returns the frame timer if `_onFrameTimings` is set. No GPU resources are created otherwise. */
-  private _getFrameTimer(): FrameTimer | null {
-    if (!this.props._onFrameTimings) {
+  /** Enables timing for per-draw subscribers and for screen draws when reporting metrics. */
+  private _getFrameTimer(isScreenDraw: boolean): FrameTimer | null {
+    if (!this.props._onFrameTimings && !this.props._onMetrics) {
       this.frameTimer?.destroy();
       this.frameTimer = null;
+    }
+    if (
+      !this.props._onFrameTimings &&
+      !(
+        isScreenDraw &&
+        this.props._onMetrics &&
+        !this.device!.commandEncoder.getTimeProfilingQuerySet()
+      )
+    ) {
       return null;
     }
-    // Samples go to the callback that is current when they are delivered
-    this.frameTimer ||= new FrameTimer(this.device!, timings =>
-      this.props._onFrameTimings?.(timings)
-    );
+    this.frameTimer ||= new FrameTimer(this.device!, (timings, isScreenSample) => {
+      if (isScreenSample && timings.gpuTime !== undefined) {
+        this.stats.get('GPU Time').addTime(timings.gpuTime);
+      }
+      this.props._onFrameTimings?.(timings);
+    });
     return this.frameTimer;
   }
 
@@ -2158,7 +2170,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Get individual stats from luma.gl so reset works
     const animationLoopStats = this.animationLoop!.stats;
-    stats.get('GPU Time').addTime(animationLoopStats.get('GPU Time').lastTiming);
+    if (this.animationLoop!.props.profileGPU) {
+      stats.get('GPU Time').addTime(animationLoopStats.get('GPU Time').lastTiming);
+    }
     stats.get('CPU Time').addTime(animationLoopStats.get('CPU Time').lastTiming);
   }
 
