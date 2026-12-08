@@ -124,8 +124,12 @@ const TEXELS = {
   white: [255, 255, 255, 255]
 };
 
-/** A PBR material whose base colour is the four `TEXELS`, sampled without filtering. */
+/**
+ * A PBR material whose base colour is the four `TEXELS`, sampled without filtering.
+ * Double-sided because the flipped-Y orthographic view shows the square's back face.
+ */
 const FOUR_TEXEL_MATERIAL = {
+  doubleSided: true,
   pbrMetallicRoughness: {
     baseColorFactor: [1, 1, 1, 1],
     baseColorTexture: {
