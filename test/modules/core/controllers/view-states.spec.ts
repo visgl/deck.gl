@@ -174,6 +174,49 @@ test('GlobeViewState', () => {
   expect(viewportProps.zoom > 12, 'small bounds#zoom is adjusted').toBeTruthy();
 });
 
+test.each([
+  ['ball navigation can reach the pole', {navigation: 'ball'}, [90, 90], 0],
+  [
+    'ball navigation normalizes a north-up bearing',
+    {navigation: 'ball', bearing: 360},
+    [90, 90],
+    0
+  ],
+  [
+    'maxBounds limits latitude',
+    {
+      maxBounds: [
+        [-180, -85],
+        [180, 85]
+      ]
+    },
+    [-85, 85],
+    0
+  ],
+  [
+    'ball navigation keeps polar maxBounds',
+    {
+      navigation: 'ball',
+      maxBounds: [
+        [-10, 86],
+        [10, 89]
+      ]
+    },
+    [86, 89],
+    0
+  ]
+] as const)('GlobeViewState: %s', (_, props, [minLatitude, maxLatitude], bearing) => {
+  const GlobeViewState = new GlobeController({} as any).ControllerState;
+  const {latitude, bearing: actualBearing} = new GlobeViewState({
+    ...{width: 800, height: 600, longitude: 0, latitude: 90, zoom: 5},
+    ...props,
+    makeViewport: dummyMakeViewport
+  }).getViewportProps();
+  expect(latitude).toBeGreaterThanOrEqual(minLatitude);
+  expect(latitude).toBeLessThanOrEqual(maxLatitude);
+  expect(actualBearing).toBe(bearing);
+});
+
 test('OrbitViewState', () => {
   const OrbitViewState = new OrbitController({} as any).ControllerState;
   const makeViewport = (props: any) => new OrbitViewport(props);
