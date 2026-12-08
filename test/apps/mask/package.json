@@ -4,7 +4,6 @@
     "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
   },
   "dependencies": {
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "d3-scale": "^2.0.0",
     "deck.gl": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.24.1",
