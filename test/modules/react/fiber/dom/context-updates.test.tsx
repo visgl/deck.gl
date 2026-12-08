@@ -7,7 +7,8 @@
 import {act, render} from '@testing-library/react';
 import {createContext, useContext, useState, type ReactNode} from 'react';
 import {describe, expect, it} from 'vitest';
-import {createDeckGL} from '@deck.gl/react/dom/components';
+import {FiberProvider} from 'its-fine';
+import {createDeckGL, useRootContextBridge} from '@deck.gl/react/dom/components';
 
 /** An overlay that holds no resources. */
 class FakeOverlay {
@@ -59,12 +60,36 @@ describe('context above DeckGL', () => {
 
     act(() => setTheme('dark'));
     expect(seen.at(-1)).toBe('dark');
+    app.unmount();
+  });
 
+  it('keeps the bridged values while no context value changes', () => {
+    /** The bridged values on each render of the probe. */
+    const seen: (readonly unknown[])[] = [];
+    /** Reads the bridged values, as `DeckGL` does. */
+    function Probe() {
+      seen.push(useRootContextBridge().contextValues);
+      return null;
+    }
+    /** A new tree on each call, so the probe renders again even when the theme is the same. */
+    const tree = (theme: string) => (
+      <ThemeContext.Provider value={theme}>
+        <FiberProvider>
+          <Probe />
+        </FiberProvider>
+      </ThemeContext.Provider>
+    );
+
+    const app = render(tree('light'));
     /** Renders of the probe so far. */
     const renders = seen.length;
-    // The same value again does not render the tree
-    act(() => setTheme('dark'));
-    expect(seen.length).toBe(renders);
+    app.rerender(tree('light'));
+    expect(seen.length, 'the probe rendered again').toBeGreaterThan(renders);
+    expect(seen.at(-1), 'the same array, so the root does not render its tree').toBe(seen[0]);
+
+    app.rerender(tree('dark'));
+    expect(seen.at(-1)).toEqual(['dark']);
+    expect(seen.at(-1), 'a new array, so the root renders its tree').not.toBe(seen[0]);
     app.unmount();
   });
 });

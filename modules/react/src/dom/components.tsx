@@ -374,8 +374,12 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
  * renders again then, and the root must render its tree again for the tree's consumers to see
  * the value.
  * @returns The bridge, and the bridged values in an array that is kept while no value changes.
+ * @internal
  */
-function useRootContextBridge(): {Bridge: ContextBridge; contextValues: readonly unknown[]} {
+export function useRootContextBridge(): {
+  Bridge: ContextBridge;
+  contextValues: readonly unknown[];
+} {
   /** The contexts above `DeckGL` and their values. `its-fine` refills this map on every render. */
   const contexts = useContextMap();
   /** Provides the latest values of `contexts` when it renders. */
