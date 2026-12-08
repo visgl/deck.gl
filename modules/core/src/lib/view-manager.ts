@@ -8,6 +8,7 @@ import {flatten} from '../utils/flatten';
 import {matchById, warnDuplicates} from './match-by-id';
 
 import type Controller from '../controllers/controller';
+import {CONTROLLER_STATE_OPTIONS} from '../controllers/controller';
 import type {ViewStateChangeParameters, InteractionState} from '../controllers/controller';
 import type {TransitionTarget} from '../controllers/transition-manager';
 import type Viewport from '../viewports/viewport';
@@ -42,13 +43,6 @@ export type ViewStateObject<ViewsT extends ViewOrViews> =
 
 /** Canvas id used by views that do not declare a presentation canvas. */
 export const DEFAULT_CANVAS_ID = 'default-canvas';
-
-/**
- * Controller options that a controller state keeps beside the camera. `MapController` defaults
- * `maxBounds` to `[[-Infinity, -90], [Infinity, 90]]`, which does not survive JSON and is not a
- * valid `maxBounds` for a base map.
- */
-const CONTROLLER_OPTION_KEYS = ['maxBounds', 'maxBoundsPadding', 'rubberBand'];
 
 /** Event manager assigned to a view's current presentation canvas. */
 type ViewEventManager = {
@@ -556,7 +550,9 @@ export default class ViewManager<ViewsT extends View[]> {
   /**
    * Calls the app's `onViewStateChange` with a controller's view state, without the controller
    * options that the app did not put in its view state. A controller state holds its options
-   * beside the camera, so it would write them into the app's view state.
+   * beside the camera, so it would write them into the app's view state. `MapController`'s default
+   * `maxBounds` of `[[-Infinity, -90], [Infinity, 90]]` does not survive JSON, and is not a valid
+   * `maxBounds` for a base map.
    * @param viewId - Id of the controller's view.
    * @param params - The change the controller reports.
    */
@@ -569,7 +565,7 @@ export default class ViewManager<ViewsT extends View[]> {
         return viewState;
       }
       const result: Record<string, unknown> = {...viewState};
-      for (const key of CONTROLLER_OPTION_KEYS) {
+      for (const key of CONTROLLER_STATE_OPTIONS) {
         if (!(key in appViewState)) {
           delete result[key];
         }
