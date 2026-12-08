@@ -145,6 +145,25 @@ To pin content to a position, which needed `viewport.project` in a function chil
 </DeckGL>
 ```
 
+### Read events on a map root
+
+On a map root the map receives input first, which changes two things for an app that had `<Map>`
+as a child of `DeckGL`:
+
+- A callback's `event.srcEvent` is the map's event. The browser event is
+  `event.srcEvent.originalEvent` on Mapbox and MapLibre, and `event.srcEvent.domEvent` on Google
+  Maps.
+- The map's own gestures run. Shift-drag starts a box zoom on Mapbox and MapLibre, for example;
+  turn a gesture off with the map's prop, such as `boxZoom={false}`.
+
+```tsx
+// Before
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />
+
+// After
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.originalEvent.shiftKey)} />
+```
+
 ### Remove unsupported children
 
 - **HTML and function children.** `DeckGL` children may only be deck.gl components, native
