@@ -1165,12 +1165,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"image-size@npm:^0.7.4":
-  version: 0.7.4
-  resolution: "image-size@npm:0.7.4"
+"image-size@npm:2.3.0":
+  version: 2.3.0
+  resolution: "image-size@npm:2.3.0"
   bin:
     image-size: bin/image-size.js
-  checksum: 10c0/da40e18eaf1e9dac756d07f12c8b97c67d4ad7c02a9f1b372f5955254d0d33116c2d29e7b95bb06577f07cfdfd81162c97fd934470900639f55c30c03bbe5722
+  checksum: 10c0/5b83f730b6e70b16ecc19dd07706ca0c75db834e9db5d86fea28d3a8406fc3966d6ed8d9edff3f81b5c77bed899098eb7e2c3a875ef2c77227f1c7637848cdaa
   languageName: node
   linkType: hard
 
@@ -1549,7 +1549,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"texture-compressor@npm:^1.0.2":
+"texture-compressor@npm:1.0.2":
   version: 1.0.2
   resolution: "texture-compressor@npm:1.0.2"
   dependencies:
@@ -1558,6 +1558,18 @@ __metadata:
   bin:
     texture-compressor: ./bin/texture-compressor.js
   checksum: 10c0/ea0bce1cbda3a64f826867e97ee2a1f17a7219d21d97d7625a6370792afddc697e6832a9b3b39bf2eef0978af7bc0d1dcefaf7fd91d719213658b0a010a83c44
+  languageName: node
+  linkType: hard
+
+"texture-compressor@patch:texture-compressor@npm%3A1.0.2#../../../patches/texture-compressor-image-size.patch::locator=deckgl-examples-projection-domains%40workspace%3A.":
+  version: 1.0.2
+  resolution: "texture-compressor@patch:texture-compressor@npm%3A1.0.2#../../../patches/texture-compressor-image-size.patch::version=1.0.2&hash=ddbaeb&locator=deckgl-examples-projection-domains%40workspace%3A."
+  dependencies:
+    argparse: "npm:^1.0.10"
+    image-size: "npm:^0.7.4"
+  bin:
+    texture-compressor: ./bin/texture-compressor.js
+  checksum: 10c0/eb301cec97cdceaa6a7b2c7342bae30973749dd7b1bbd1f8164aeb34281b3a80c57b9097c07a78efe3b7ea3848edea95727dba5cd333ce0e7791e0c91ded76cc
   languageName: node
   linkType: hard
 

@@ -3,16 +3,19 @@
 // Copyright (c) vis.gl contributors
 
 import React, {Component} from 'react';
-import {Parser} from 'expr-eval';
+import {Parser} from 'expr-eval-fork';
 import {GITHUB_TREE} from '../constants/defaults';
 import App from 'website-examples/plot/app';
 import {_memoize as memoize} from '@deck.gl/core';
 
 import {makeExample} from '../components';
 
+/** Parses plot equations with member access disabled. */
+const formulaParser = new Parser({allowMemberAccess: false});
+
 const evaluateEquation = memoize(({value}) => {
   try {
-    const p = Parser.parse(value);
+    const p = formulaParser.parse(value);
     return {
       valid: true,
       func: (x, y) => p.evaluate({x, y}),
