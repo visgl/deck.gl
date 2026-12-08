@@ -159,7 +159,7 @@ export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'>
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
   ): void {
     const {renderPass} = opts;
     const {model, styleUniforms} = this.state as GPUGraphEdgeLayerState;

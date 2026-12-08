@@ -201,7 +201,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
     }
   }
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'>
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
   ): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUIconLayerState;

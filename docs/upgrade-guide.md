@@ -68,7 +68,7 @@ draw(options: LayerDrawOptions) {
 ```
 
 When drawing triangles that use the layer's polygon offset, use
-`getModelDrawOptions()` to combine that offset with the supplied pipeline parameters.
+`getModelDrawOptions()` to select the options prepared for that topology.
 You can also use its result as the starting point for model-specific overrides.
 
 ```typescript

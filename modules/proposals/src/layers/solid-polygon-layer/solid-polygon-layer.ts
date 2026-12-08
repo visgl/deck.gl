@@ -100,7 +100,7 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'>
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
   ): void {
     const {renderPass} = opts;
     const {model} = this.state as StorageSolidPolygonLayerState;

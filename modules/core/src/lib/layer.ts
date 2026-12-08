@@ -240,8 +240,8 @@ export type LayerDrawOptions = {
   modelDrawOptions?: ModelDrawOptions;
   /** Dynamic WebGPU state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
-  /** Layer polygon offset, applied as depth bias on WebGPU triangles. */
-  polygonOffset?: number[];
+  /** WebGPU triangle draw options, including the layer polygon offset. */
+  triangleModelDrawOptions?: ModelDrawOptions;
 };
 
 type SharedLayerState = {
@@ -1606,31 +1606,23 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
-  /** Adds the layer's polygon offset to the draw options for WebGPU triangle models. */
+  /** Selects the prepared draw options for the model's topology. */
   protected getModelDrawOptions(
     model: LumaGPUVectorModel,
     {
       modelDrawOptions,
-      polygonOffset
-    }: Pick<LayerDrawOptions, 'modelDrawOptions' | 'polygonOffset'> = {}
+      triangleModelDrawOptions
+    }: Pick<LayerDrawOptions, 'modelDrawOptions' | 'triangleModelDrawOptions'> = {}
   ): ModelDrawOptions | undefined {
     // WebGPU requires zero depth bias for point and line pipelines.
     if (
-      !modelDrawOptions ||
-      !polygonOffset ||
-      model.device.type !== 'webgpu' ||
-      !model.topology.startsWith('triangle')
+      triangleModelDrawOptions &&
+      model.device.type === 'webgpu' &&
+      model.topology.startsWith('triangle')
     ) {
-      return modelDrawOptions;
+      return triangleModelDrawOptions;
     }
-    return {
-      ...modelDrawOptions,
-      pipelineParameters: {
-        depthBias: Math.round(polygonOffset[1]),
-        depthBiasSlopeScale: polygonOffset[0],
-        ...modelDrawOptions.pipelineParameters
-      }
-    };
+    return modelDrawOptions;
   }
 
   // Calculates uniforms
@@ -1684,8 +1676,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         parameters,
         context,
         modelDrawOptions: pipelineParameters && {pipelineParameters},
-        renderPassParameters,
-        polygonOffset: offsets
+        triangleModelDrawOptions: pipelineParameters && {
+          pipelineParameters: {
+            depthBias: Math.round(offsets[1]),
+            depthBiasSlopeScale: offsets[0],
+            ...pipelineParameters
+          }
+        },
+        renderPassParameters
       };
       const draw = () => {
         for (const extension of this.props.extensions) {

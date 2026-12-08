@@ -78,6 +78,7 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   manager.setProps({onError});
   const renderPass = device.beginRenderPass({});
   const drawnParameters: RenderPipelineParameters[] = [];
+  const submittedOptions: (ModelDrawOptions | undefined)[] = [];
   // Stands in for a WebGPU model of a single-sided, blended material.
   const model = {
     device: {type: 'webgpu'},
@@ -88,6 +89,7 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       this.parameters = parameters;
     },
     draw(_pass: RenderPass, options?: ModelDrawOptions) {
+      submittedOptions.push(options);
       drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       return true;
     },
@@ -99,8 +101,12 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   };
   const originalBatchDraw = model.drawBatches;
   const originalDraw = model.draw;
-  const layer = new TestLayer({getPolygonOffset: null});
-  vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
+  let polygonOffset: [number, number] = [0, 0];
+  const layer = new TestLayer({getPolygonOffset: () => polygonOffset});
+  const layerDraw = vi.spyOn(layer, 'draw');
+  const getModels = vi
+    .spyOn(layer, 'getModels')
+    .mockReturnValue([model as unknown as GPUVectorModel]);
   const draw = (parameters: RenderPipelineParameters) =>
     layer._drawLayer({
       renderPass,
@@ -134,8 +140,29 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       depthWriteEnabled: true
     });
 
+    getModels.mockReturnValue([
+      model,
+      {...model, topology: 'triangle-strip'},
+      {...model, topology: 'line-list'},
+      {...model, topology: 'point-list'}
+    ] as unknown as GPUVectorModel[]);
+    polygonOffset = [1, 3.6];
+    draw({blend: true});
+    const [triangle, strip, line, point] = submittedOptions.slice(-4);
+    const callbackOptions = layerDraw.mock.lastCall?.[0];
+    expect(triangle).toBe(callbackOptions?.triangleModelDrawOptions);
+    expect(strip).toBe(triangle);
+    expect(line).toBe(callbackOptions?.modelDrawOptions);
+    expect(point).toBe(line);
+    expect(triangle?.pipelineParameters).toEqual({
+      blend: true,
+      depthBias: 4,
+      depthBiasSlopeScale: 1
+    });
+    expect(line?.pipelineParameters).toEqual({blend: true});
+
     // Explicit GPU batches bypass Model.draw() in luma.gl 10.0.2.
-    vi.spyOn(layer, 'draw').mockImplementation(({modelDrawOptions}) => {
+    layerDraw.mockImplementation(({modelDrawOptions}) => {
       expect(modelDrawOptions).toEqual({pipelineParameters: {blend: false}});
       _withBatchPipelineParameters(
         model as unknown as GPUVectorModel,
@@ -144,7 +171,7 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       );
     });
     expect(() => draw({blend: false})).toThrow('batch draw failed');
-    expect(drawnParameters[3]).toMatchObject({cullMode: 'front', blend: false});
+    expect(drawnParameters.at(-1)).toMatchObject({cullMode: 'front', blend: false});
     expect(model.parameters).toEqual({cullMode: 'front'});
     expect(model.drawBatches).toBe(originalBatchDraw);
   } finally {

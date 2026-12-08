@@ -273,7 +273,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'> & {
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'> & {
       shaderModuleProps?: {picking?: {isActive?: number | boolean}};
     }
   ): void {

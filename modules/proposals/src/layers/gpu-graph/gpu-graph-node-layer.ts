@@ -281,7 +281,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'> & {
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'> & {
       shaderModuleProps?: {picking?: {isActive?: number | boolean}};
     }
   ): void {

@@ -63,7 +63,7 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'>
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
   ): void {
     const {renderPass} = opts;
     const {renderer} = this.state as StorageTextLayerState;

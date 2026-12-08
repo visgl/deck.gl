@@ -278,7 +278,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'polygonOffset'>
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
   ): void {
     const {renderPass} = opts;
     const {model, temporalBuffer} = this.state as StoragePathLayerState;
