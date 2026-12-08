@@ -7,11 +7,15 @@ import {watch} from 'node:fs';
 
 /** Rebuilds the notebook bundle and the JupyterLab plugin using the package build script. */
 function build() {
-  const result = spawnSync(process.execPath, [process.env.npm_execpath, 'run', 'build'], {
+  const result = spawnSync('npm run build', {
+    shell: true,
     stdio: 'inherit'
   });
   if (result.error) {
     throw result.error;
+  }
+  if (result.status !== 0) {
+    console.error('Widget build failed. Watching for the next source change.');
   }
 }
 
