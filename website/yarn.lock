@@ -7001,6 +7001,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/google.maps@npm:^3.54.10":
+  version: 3.67.1
+  resolution: "@types/google.maps@npm:3.67.1"
+  checksum: 10c0/3624cf0f67fe377297d050576228d89ad100e4f999c11cb57b706edd205d020495168658c167eff1a391c0b61d87ab4e999ac8b4e36f4574bba487756610fb3a
+  languageName: node
+  linkType: hard
+
 "@types/hast@npm:^3.0.0":
   version: 3.0.5
   resolution: "@types/hast@npm:3.0.5"
@@ -7343,6 +7350,19 @@ __metadata:
   version: 1.4.0
   resolution: "@ungap/structured-clone@npm:1.4.0"
   checksum: 10c0/be74a389850d02901c836c07f10c1070d7604dab4070ba3c4b77c91665b90b4175d9f186189a02a399cf054fc051d3251418238564a4491d0164969e05c802a2
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-google-maps@npm:^0.7.1":
+  version: 0.7.1
+  resolution: "@vis.gl/react-google-maps@npm:0.7.1"
+  dependencies:
+    "@types/google.maps": "npm:^3.54.10"
+    fast-deep-equal: "npm:^3.1.3"
+  peerDependencies:
+    react: ">=16.8.0"
+    react-dom: ">=16.8.0"
+  checksum: 10c0/94ef9bb54df0e682f3e0d25ffc0a5fd48d604145fd654050936ab2b67659641558515a3fa7f2ce90d198e1cb3714cd03671095db126209002553499c994d2d6b
   languageName: node
   linkType: hard
 
@@ -14706,6 +14726,7 @@ __metadata:
     "@signalwire/docusaurus-plugin-llms-txt": "npm:^1.2.2"
     "@swc/plugin-styled-components": "npm:12.4.0"
     "@turf/turf": "npm:^7.3.0"
+    "@vis.gl/react-google-maps": "npm:^0.7.1"
     algoliasearch: "npm:^4.18.0"
     algoliasearch-helper: "npm:^3.13.3"
     d3-color: "npm:^3.1.0"

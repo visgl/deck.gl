@@ -94,7 +94,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Examples
 
-- [Examples v10](/examples-v10) have been updated to use Arrow loading and SQL accessors.
+- [Examples](/examples) have been updated to use Arrow loading and SQL accessors.
 
 ---
 

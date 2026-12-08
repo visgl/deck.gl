@@ -14,12 +14,12 @@ export MapboxAccessToken="dummy-mapbox-access-token"
 
 # Exercise the same playground schema generation as the deployment build.
 (
-  cd "../examples/playground"
+  cd "../examples-v10/playground"
   yarn
   yarn generate-schema
   node --test generate-schema.test.cjs
 )
-cp "../examples/playground/schema.generated.json" ./static/schema.generated.json
+cp "../examples-v10/playground/schema.generated.json" ./static/schema.generated.json
 
 # Build the embedded v10 examples and their unpublished luma.gl peers.
 yarn build-v10-examples
@@ -32,7 +32,7 @@ node ./scripts/check-llm-output.mjs
 
 # build gallery (scripting) examples
 (
-  cd "../examples/gallery"
+  cd "../examples-v10/gallery"
   yarn
   yarn build
 )

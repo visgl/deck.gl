@@ -18,12 +18,6 @@ const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
 const websiteBasePath =
   websiteBasePathSegments.length === 0 ? '' : `/${websiteBasePathSegments.join('/')}`;
 
-/**
- * The 9.x `examples/` directory with forward slashes. The trailing slash keeps `examples-v10/` out
- * of the rule that resolves `@deck.gl/react` to `/legacy` for these apps.
- */
-const LEGACY_EXAMPLES_DIR = `${resolve('../examples').replaceAll('\\', '/')}/`;
-
 /** Prefix a site-relative route with the configured website base path (staging builds). */
 function prefixWebsiteRoute(route) {
   return `${websiteBasePath}${route}`;
@@ -179,8 +173,7 @@ const config = {
             '@deck.gl/mesh-layers': resolve('../modules/mesh-layers/dist'),
             '@deck.gl/widgets': resolve('../modules/widgets/dist'),
             'proposal-examples': resolve('../examples-v10/proposals'),
-            'examples-root': resolve('../examples'),
-            'website-examples': resolve('../examples/website'),
+            'examples-root': resolve('../examples-v10'),
             'v10-website-examples': resolve('../examples-v10/website'),
             // Use the same Arrow runtime for website loaders and workspace layer queries.
             'apache-arrow$': resolve('../node_modules/apache-arrow/Arrow.dom.mjs'),
@@ -203,17 +196,6 @@ const config = {
           rules: [
             // Match Vite asset imports used by standalone examples.
             {resourceQuery: /\?url$/, type: 'asset/resource'},
-            // The 9.x apps in `examples/` import the `@deck.gl/react` root, which is the React 19
-            // renderer in v10. Resolve it to `/legacy` for those apps only. Everything else
-            // resolves `@deck.gl/react` and its subpaths through the package exports.
-            // TODO: Remove this rule once the website no longer builds the `examples/` apps.
-            {
-              // Compare with forward slashes on both sides, so the prefix also matches on Windows.
-              include: resource => resource.replaceAll('\\', '/').startsWith(LEGACY_EXAMPLES_DIR),
-              resolve: {
-                alias: {'@deck.gl/react$': resolve('../modules/react/dist/legacy')}
-              }
-            },
             // https://github.com/Esri/calcite-components/issues/2865
             {
               test: /\.m?js/,
@@ -225,13 +207,13 @@ const config = {
         }
       }
     ],
-    ...exampleCatalogs.map(({id}) => [
+    ...exampleCatalogs.map(({id, dir}) => [
       '@docusaurus/plugin-content-docs',
       {
         id,
-        path: `./src/${id}`,
+        path: `./src/${dir}`,
         routeBasePath: id,
-        sidebarPath: resolve(`./src/${id}-sidebar.js`),
+        sidebarPath: resolve(`./src/${dir}-sidebar.js`),
         breadcrumbs: false,
         docItemComponent: resolve('./src/components/example/doc-item-component.jsx')
       }
@@ -293,7 +275,7 @@ const config = {
               },
               {
                 label: 'Starter templates',
-                href: 'https://github.com/visgl/deck.gl/tree/master/examples/get-started'
+                href: 'https://github.com/visgl/deck.gl/tree/master/examples-v10/get-started'
               },
               {
                 label: 'Playground',

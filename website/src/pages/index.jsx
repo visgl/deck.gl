@@ -8,7 +8,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import styled from 'styled-components';
 import Layout from '@theme/Layout';
 
-import HeroExample from '../examples/home-demo';
+import HeroExample from '../examples-v10/home-demo';
 
 const FeatureImage = styled.div`
   position: absolute;

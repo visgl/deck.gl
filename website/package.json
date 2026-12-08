@@ -29,6 +29,7 @@
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@turf/turf": "^7.3.0",
+    "@vis.gl/react-google-maps": "^0.7.1",
     "d3-color": "^3.1.0",
     "d3-hierarchy": "^2.0.0",
     "d3-request": "^1.0.6",

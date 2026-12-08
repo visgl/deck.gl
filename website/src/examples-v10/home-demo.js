@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {MAPBOX_STYLES, DATA_URI} from '../constants/defaults';
-import App from 'website-examples/trips/app'; // eslint-disable-line
+import App from 'v10-website-examples/trips/app';
 
 import {AmbientLight, DirectionalLight, LightingEffect} from '@deck.gl/core';
 

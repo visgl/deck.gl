@@ -30,7 +30,7 @@ export default function NavbarItemWrapper({mobile, onClick, to, ...props}) {
       mobile={mobile}
       to={to}
       onClick={
-        mobile && to === '/examples-v10'
+        mobile && to === '/examples'
           ? event => {
               if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                 openExamplesSidebar = true;
