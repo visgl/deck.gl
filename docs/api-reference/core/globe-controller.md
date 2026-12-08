@@ -46,6 +46,7 @@ Supports all [Controller options](./controller.md#options) with the following de
 - `inertia`: when set to a number (milliseconds), the globe continues spinning after a fling gesture with exponential decay
 - `maxBounds` - constrains the viewport to the specified bounding box `[[minLng, minLat], [maxLng, maxLat]]`
 - `maxBoundsPadding` - padding inside the viewport when fitting `maxBounds`, using the same `{left, right, top, bottom}` format as view padding. Numeric values are pixels; strings may be percentages or layout expressions such as `calc(10% - 4px)`. Each side is measured from the projected globe center. Default `0`.
+- `rubberBand` - default `false`. Lets a drag or pinch pull past `maxBounds` and the zoom limits with increasing resistance, then eases back on release. Longitude bounds may cross the antimeridian, for example `[[170, -10], [190, 10]]`.
 
 ### `navigation` (string) {#navigation}
 

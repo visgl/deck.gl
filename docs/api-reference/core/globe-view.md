@@ -94,7 +94,7 @@ pointer-anchored zoom rotate the full camera frame, allowing bearing to evolve n
 the poles. Use `zoomAround: 'center'` to zoom without steering in either mode. See
 [GlobeController navigation](./globe-controller.md#navigation) for the interaction and latitude limits.
 
-To limit how far the camera can travel, set the shared controller [`maxBounds`](./controller.md#options) option. For example, `maxBounds: [[-180, -85], [180, 85]]` keeps the viewport center between `±85°` latitude.
+To limit how far the camera can travel, set the shared controller [`maxBounds`](./controller.md#options) option. For example, `maxBounds: [[-180, -85], [180, 85]]` keeps the viewport center between `±85°` latitude. Add `rubberBand: true` to let gestures pull past these limits and ease back on release.
 
 
 ## Controller
