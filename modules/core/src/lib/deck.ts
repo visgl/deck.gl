@@ -61,6 +61,7 @@ import type Viewport from '../viewports/viewport';
 import type {EventManagerOptions, MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {TypedArrayManagerOptions} from '../utils/typed-array-manager';
 import type {ViewStateChangeParameters, InteractionState} from '../controllers/controller';
+import type {TransitionTarget} from '../controllers/transition-manager';
 import type {PickingInfo} from './picking/pick-info';
 import type {PickByPointOptions, PickByRectOptions} from './deck-picker';
 import type {LayersList} from './layer-manager';
@@ -498,6 +499,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
         _cacheShaders: true,
         _cachePipelines: true,
+        _reuseDevices: true,
         ...props.deviceProps,
         debug: getDeviceDebug(props)
       });
@@ -558,6 +560,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this.widgetManager?.finalize();
     this.widgetManager = null;
+    this.tooltip = null;
 
     this._canvasManager.finalize();
     if (this._isMultiCanvasMode()) {
@@ -599,6 +602,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Merge with existing props
     assert(!('_canvases' in props) || Array.isArray(props._canvases) === this._isMultiCanvasMode());
+    /** Whether these props replace `getTooltip`. */
+    const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     Object.assign(this.props, props);
     this._validateCanvasConfiguration(this.props);
     this._validateInternalPickingMode();
@@ -609,6 +614,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Update CSS size of canvas
     this._setCanvasSize(this.props);
+    if (
+      this._canvasContext &&
+      this.props.gl &&
+      this.canvas &&
+      !this.canvas.isConnected &&
+      ('width' in props || 'height' in props)
+    ) {
+      this._updateCanvasSize();
+    }
 
     // We need to overwrite CSS style width and height with actual, numeric values
     const resolvedProps: Required<DeckProps> & {
@@ -669,6 +683,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this.deckRenderer!.setProps(resolvedProps);
       this.deckPicker!.setProps(resolvedProps);
       this.widgetManager!.setProps(resolvedProps);
+    }
+
+    if (getTooltipChanged) {
+      // Update the tooltip that is showing now. Otherwise it keeps the old content until the
+      // next hover. This runs last, so the tooltip sees any new views from these props.
+      this.tooltip?.refresh();
     }
 
     this.stats.get('setProps Time').timeEnd();
@@ -929,6 +949,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       unproject3D: true,
       canvasId: viewId ? this.viewManager?.getCanvasId(viewId) : undefined
     });
+  }
+
+  /** Experimental
+   * Returns the destination of the active view state transition of a view, or null.
+   * Layers can use it to load data for the end viewport while the transition runs.
+   */
+  _getTransitionTarget(viewId: string): (TransitionTarget & {viewport: Viewport}) | null {
+    return this.viewManager?.getTransitionTarget(viewId) ?? null;
   }
 
   /** Experimental
@@ -1438,11 +1466,21 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
     const {canvas} = this;
-    const [newWidth, newHeight] = canvasContext
+    let [newWidth, newHeight] = canvasContext
       ? // The canvas context owns the authoritative CSS size after resize/DPR observation.
         canvasContext.getCSSSize()
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
+
+    // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
+    if (this.props.gl && canvas && !canvas.isConnected) {
+      if (typeof this.props.width === 'number') {
+        newWidth = this.props.width;
+      }
+      if (typeof this.props.height === 'number') {
+        newHeight = this.props.height;
+      }
+    }
 
     if (newWidth !== this.width || newHeight !== this.height) {
       // @ts-expect-error private assign to read-only property
@@ -1831,7 +1869,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       deck: this,
       parentElement: widgetParent
     });
-    this.widgetManager.addDefault(new TooltipWidget());
+    this.tooltip = new TooltipWidget();
+    this.widgetManager.addDefault(this.tooltip);
 
     this.setProps({});
 

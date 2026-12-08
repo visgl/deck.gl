@@ -684,7 +684,7 @@ describe('renderer', () => {
 
   describe('effects', () => {
     function createPostProcessEffect(name: string) {
-      return new PostProcessEffect({name, fs: '', passes: []} as never, {} as never);
+      return new PostProcessEffect({name, passes: []});
     }
 
     it('sends JSX effects to deck.gl in tree order, from any depth', async () => {

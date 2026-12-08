@@ -138,7 +138,18 @@ export type {MapLibreOverlayProps} from '@deck.gl/maplibre';
 // REACT BINDINGS PACKAGE
 //
 
-export {default, DeckGL} from '@deck.gl/react/legacy';
+export {
+  DeckGL,
+  createDeckGL,
+  Html,
+  useDeck,
+  useProjection,
+  useViewState,
+  createEffectComponent,
+  createLayerComponent,
+  createViewComponent,
+  createWidgetComponent
+} from '@deck.gl/react';
 
 //
 // WIDGETS PACKAGE
@@ -204,6 +215,7 @@ export type {
   GetPickingInfoParams,
   BinaryAttribute,
   Effect,
+  PostProcessEffectOptions,
   ShadowMapEffectProps
 } from '@deck.gl/core';
 
@@ -246,7 +258,14 @@ export type {
   TileLayerProps
 } from '@deck.gl/geo-layers';
 
-export type {DeckGLProps, DeckGLRef, DeckGLContextValue} from '@deck.gl/react/legacy';
+export type {
+  DeckGLProps,
+  DeckGLRootProps,
+  OnDeckChange,
+  HtmlProps,
+  Projection,
+  WidgetComponentOptions
+} from '@deck.gl/react';
 
 export type {
   FullscreenWidgetProps,

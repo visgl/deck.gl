@@ -18,7 +18,6 @@ import {
   type ArrowPolygonRendererProps
 } from '@luma.gl/engine/arrow';
 import {type ArrowColorType} from '@luma.gl/graph/arrow';
-import type {ShaderLayout} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
 import {
   deckArrowViewport,
@@ -29,8 +28,8 @@ import {
   watchDeckArrowModelPipeline
 } from './arrow-layer-types';
 import type {ArrowLayerPickingInfo} from './arrow-layer-types';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
-import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/gpu-tables';
+import {GPUVector} from '@luma.gl/graph/api';
+import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/api';
 import {POLYGON_STORAGE_SHADER_LAYOUT} from '@luma.gl/engine/models';
 import {Vector} from 'apache-arrow';
 import {
@@ -68,14 +67,6 @@ struct PolygonViewportUniforms {
 
 @group(0) @binding(auto) var<uniform> polygonViewport: PolygonViewportUniforms;
 `;
-
-const DECK_POLYGON_STORAGE_SHADER_LAYOUT = {
-  attributes: POLYGON_STORAGE_SHADER_LAYOUT.attributes,
-  bindings: [
-    ...POLYGON_STORAGE_SHADER_LAYOUT.bindings,
-    {name: 'polygonViewport', type: 'uniform', group: 0, location: 3}
-  ]
-} satisfies ShaderLayout;
 
 const DECK_POLYGON_VS = `#version 300 es
 precision highp float;
@@ -161,7 +152,6 @@ ${DECK_ARROW_WGSL_COLOR_UTILS}
 @group(0) @binding(auto) var<storage, read> polygonPositions: array<vec4<f32>>;
 @group(0) @binding(auto) var<storage, read> polygonColors: array<u32>;
 @group(0) @binding(auto) var<storage, read> polygonRowIndices: array<u32>;
-${DECK_POLYGON_RENDERER_VIEWPORT_WGSL}
 
 struct PolygonStorageVertexOutputs {
   @builtin(position) position: vec4<f32>,
@@ -181,7 +171,9 @@ fn unpackStoragePolygonColor(colorWord: u32) -> vec4<f32> {
 @vertex
 fn vertexMain(@builtin(vertex_index) vertexIndex: u32) -> PolygonStorageVertexOutputs {
   var outputs: PolygonStorageVertexOutputs;
-  outputs.position = deck_projectPosition(polygonPositions[vertexIndex].xyz);
+  outputs.position = project_position_to_clipspace(
+    polygonPositions[vertexIndex].xyz, vec3<f32>(0.0), vec3<f32>(0.0)
+  );
   outputs.color = unpackStoragePolygonColor(polygonColors[gpuTable_getRowIndex(
     vertexIndex,
     gpuTableColumns.polygonColorsRowMultiplier
@@ -226,7 +218,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
 
   override setShaderModuleProps(props: Parameters<Model['shaderInputs']['setProps']>[0]): void {
     super.setShaderModuleProps(
-      this.context.device.type === 'webgpu'
+      this.context.device.type === 'webgpu' && this.props.model !== 'storage'
         ? {layer: props['layer'], picking: props['picking']}
         : {layer: props['layer'], project: props['project'], picking: props['picking']}
     );
@@ -290,7 +282,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   override draw({renderPass, context}: Parameters<Layer<ArrowPolygonLayerProps>['draw']>[0]): void {
     const renderer = this.getRenderer();
     const model = renderer.model;
-    if (model?.device.type === 'webgpu') {
+    if (model?.device.type === 'webgpu' && this.props.model !== 'storage') {
       setDeckArrowViewport(model, context.viewport);
     }
     renderer.draw(renderPass, {aspect: getViewportAspect(context.viewport)});
@@ -468,9 +460,9 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
         this.context.device.type === 'webgpu'
           ? useStorageModel
             ? {
-                modules: [deckArrowViewport, picking],
+                modules: [project32, picking],
                 source: DECK_POLYGON_STORAGE_WGSL,
-                shaderLayout: DECK_POLYGON_STORAGE_SHADER_LAYOUT
+                shaderLayout: POLYGON_STORAGE_SHADER_LAYOUT
               }
             : {
                 modules: [deckArrowViewport, picking],

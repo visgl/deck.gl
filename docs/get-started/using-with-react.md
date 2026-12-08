@@ -4,18 +4,13 @@
 
 ## Install
 
-```bash
-npm install react react-dom @deck.gl/react @deck.gl/core @deck.gl/layers
-```
-
-:::note
-Until deck.gl 10.0 is released, this installs deck.gl 9.4. To try the 10.0 prerelease, pin each deck.gl package to it, including the base map package if you use one:
+This walkthrough uses the deck.gl 10 prerelease. Pin all deck.gl packages, including any base map packages you add, to the same version:
 
 ```bash
-npm install react react-dom @deck.gl/react@10.0.0-alpha.2 @deck.gl/core@10.0.0-alpha.2 @deck.gl/layers@10.0.0-alpha.2
+npm install react@^19.2.0 react-dom@^19.2.0 @deck.gl/react@10.0.0-alpha.3 @deck.gl/core@10.0.0-alpha.3 @deck.gl/layers@10.0.0-alpha.3 @deck.gl/widgets@10.0.0-alpha.3
 ```
 
-:::
+For deck.gl 9.4, follow the [deck.gl 9.4 React walkthrough](https://github.com/visgl/deck.gl/blob/v9.4.2/docs/get-started/using-with-react.md). The v10 React component subpaths used below are not available in v9.
 
 The renderer needs React 19.2 or later, and TypeScript 5.3 or later for its types. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](../developer-guide/react/using-with-maps.md) lists what to install.
 
@@ -103,7 +98,7 @@ const ambientLight = new AmbientLight({intensity: 1});
 </DeckGL>;
 ```
 
-The React tree is flattened before deck.gl receives it. A view can contain React children for composition, but it does not scope its child layers to that view. To draw a layer in one view only, use [`layerFilter`](../api-reference/core/deck.md#layerfilter).
+A view can contain React children, but nesting a layer in a view does not draw it in that view only. See [Tree shape and deck.gl output](../api-reference/react/native-elements.md#tree-shape-and-deckgl-output).
 
 ## Add a base map
 

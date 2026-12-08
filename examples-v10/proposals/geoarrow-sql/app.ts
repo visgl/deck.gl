@@ -6,7 +6,7 @@ import {OrthographicView} from '@deck.gl/core';
 import {GeoArrowLayer} from '@deck.gl/proposals/layers';
 import {load} from '@loaders.gl/core';
 import {GeoJSONLoader} from '@loaders.gl/tables/geojson';
-import {POSTGIS_SPATIAL_FUNCTIONS} from '@math.gl/geospatial/st-functions';
+import {ST_CENTROID, ST_ENVELOPE, ST_POINTONSURFACE} from '@math.gl/geospatial/st-functions';
 import {ArrowDeck} from '../arrow-deck';
 import {getDeckExampleProps, resolveDeckExampleDeviceType} from '../deck-example-device';
 
@@ -43,7 +43,7 @@ function updateGeometry() {
       new GeoArrowLayer({
         id: 'derived-geometry',
         data,
-        sqlFunctions: POSTGIS_SPATIAL_FUNCTIONS,
+        sqlFunctions: [ST_CENTROID, ST_POINTONSURFACE, ST_ENVELOPE],
         getGeometry: {sql},
         getFillColor: [236, 95, 55, 170],
         getRadius: 7,

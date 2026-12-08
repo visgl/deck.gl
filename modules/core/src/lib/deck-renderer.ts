@@ -151,7 +151,7 @@ export default class DeckRenderer {
   finalize() {
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
-      buffer.delete();
+      buffer.destroy();
     }
     renderBuffers.length = 0;
   }
@@ -214,7 +214,8 @@ export default class DeckRenderer {
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
-      swapBuffer: renderBuffers[1]
+      swapBuffer: renderBuffers[1],
+      depthTexture: renderBuffers[0]?.depthStencilAttachment?.texture
     };
     for (const effect of effects) {
       if (effect.postRender) {
