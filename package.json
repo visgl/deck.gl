@@ -50,8 +50,9 @@
     "jsdom": false
   },
   "resolutions": {
-    "js-yaml": "4.3.2",
+    "handlebars": "4.7.10",
     "apache-arrow": "^21.2.0",
+    "js-yaml": "4.3.2",
     "lodash-es": "4.18.1"
   },
   "devDependencies": {
