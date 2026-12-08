@@ -386,7 +386,7 @@ test('TerrainLayer#CustomProjectionView keeps the height range in meters', async
   expect(zRange![1]).toBeCloseTo(ELEVATION, 3);
 });
 
-test('TerrainLayer#CustomProjectionView keys its meshes on the projection signature', async () => {
+test('TerrainLayer#CustomProjectionView keys tiled meshes on the projection signature and the single mesh on the CRS', async () => {
   const view = new CustomProjectionView({crs: 'EPSG:32615'});
   await view.initialize();
   const viewport = view.makeViewport({
@@ -394,7 +394,8 @@ test('TerrainLayer#CustomProjectionView keys its meshes on the projection signat
     height: 300,
     viewState: {center: [-93.2, 45, 0], zoom: 10}
   })!;
-  // Two converters can share a CRS signature. The viewport's projection signature tells them apart.
+  // The tiled meshes key on the projection signature. The single mesh keys on the CRS signature,
+  // like the core preprojection: the view resolution does not change the converted mesh.
   Object.defineProperty(viewport, 'projectionSignature', {value: 'another converter'});
   expect(viewport.projectionSignature).not.toBe(viewport.crs.signature);
   let tiledKey: unknown;
@@ -424,5 +425,5 @@ test('TerrainLayer#CustomProjectionView keys its meshes on the projection signat
     onError: err => expect(err).toBeFalsy()
   });
   expect(tiledKey, 'tiled meshes').toBe('another converter');
-  expect(meshKey, 'single mesh').toBe('another converter');
+  expect(meshKey, 'single mesh').toBe(viewport.crs.signature);
 });
