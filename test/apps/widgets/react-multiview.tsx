@@ -6,7 +6,9 @@ import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {View, MapView} from '@deck.gl/core';
 import {GeoJsonLayer, ArcLayer} from '@deck.gl/layers';
-import {DeckGL, _SplitterWidget as SplitterWidget, SplitterWidgetProps} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {_SplitterWidget as SplitterWidget} from '@deck.gl/react/widgets';
+import type {SplitterWidgetProps} from '@deck.gl/widgets';
 
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -16,12 +18,14 @@ const COUNTRIES =
 const AIR_PORTS =
   'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_airports.geojson';
 
+/** The starting camera of every view. */
 const INITIAL_VIEW_STATE = {
   latitude: 51.47,
   longitude: 0.45,
   zoom: 4
 };
 
+/** The layers, drawn in every view. */
 const LAYERS = [
   new GeoJsonLayer({
     id: 'base-map',
@@ -60,6 +64,7 @@ const LAYERS = [
   })
 ];
 
+/** The views the splitter lays out: one on the left, two stacked on the right. */
 const VIEW_LAYOUT: SplitterWidgetProps['viewLayout'] = {
   orientation: 'horizontal',
   views: [
@@ -74,16 +79,20 @@ const VIEW_LAYOUT: SplitterWidgetProps['viewLayout'] = {
   ]
 };
 
+/** Map views that a `SplitterWidget` lays out and resizes. */
 function App() {
+  /** The views the splitter last laid out. */
   const [views, setViews] = useState<View[]>([new MapView({id: 'left'})]);
 
   return (
-    <DeckGL
-      views={views}
-      // @ts-expect-error intentionally use the same initial state for all views
-      initialViewState={INITIAL_VIEW_STATE}
-      layers={LAYERS}
-    >
+    // The same initial state for all views
+    <DeckGL initialViewState={INITIAL_VIEW_STATE}>
+      {views.map(view => (
+        <deckView key={view.id} view={view} />
+      ))}
+      {LAYERS.map(layer => (
+        <deckLayer key={layer.id} layer={layer} />
+      ))}
       <SplitterWidget viewLayout={VIEW_LAYOUT} onChange={setViews} />
     </DeckGL>
   );

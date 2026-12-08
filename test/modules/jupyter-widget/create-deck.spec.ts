@@ -16,13 +16,12 @@ import {
   PointLight,
   PostProcessEffect,
   _CameraLight as CameraLight,
-  _GlobeView as GlobeView,
+  GlobeView,
   _SunLight as SunLight
 } from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {DataFilterExtension, MaskExtension} from '@deck.gl/extensions';
 import {_SplitterWidget as SplitterWidget} from '@deck.gl/widgets';
-import {NullDevice} from '@luma.gl/test-utils';
 import {device} from '@deck.gl/test-utils/vitest';
 import {
   addCustomLibraries,
@@ -845,8 +844,8 @@ describe('jupyter-widget: effects-registration', () => {
     });
 
     expect(props.effects[0]).toBeInstanceOf(PostProcessEffect);
-    expect(props.effects[0].module.name).toBe(module);
-    expect(props.effects[0].props).toEqual({amount: 0.5});
+    expect(props.effects[0].definition.name).toBe(module);
+    expect(props.effects[0].props).toEqual({uniforms: {[module]: {amount: 0.5}}});
   });
 
   test('rejects unknown post-processing modules', () => {
@@ -862,16 +861,13 @@ describe('jupyter-widget: effects-registration', () => {
       effects: [{'@@type': 'PostProcessEffect', module: 'tiltShift'}]
     });
     const effect = props.effects[0];
-    const device = new NullDevice({});
+    expect(effect.definition.passes).toHaveLength(2);
 
     try {
       effect.setup({device});
-      expect(effect.passes).toHaveLength(2);
     } finally {
       effect.cleanup();
-      device.destroy();
     }
-    expect(effect.passes).toBeUndefined();
   });
 });
 

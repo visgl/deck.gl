@@ -8,7 +8,7 @@ import {Map} from 'react-map-gl/maplibre';
 import {GridLayer} from '@deck.gl/aggregation-layers';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {DeckGL} from '@deck.gl/react';
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 import {load} from '@loaders.gl/core';
 
 import type {Color, Layer, MapViewState, PickingInfo} from '@deck.gl/core';
@@ -28,7 +28,7 @@ const INITIAL_VIEW_STATE: MapViewState = {
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 /**
  * Grid cell sizes in meters, coarse to fine. Each size is half of the previous one, so every cell
@@ -47,7 +47,7 @@ export const colorRange: Color[] = [
   [255, 255, 204]
 ];
 
-const TREE_COLOR: Color = [173, 221, 142];
+const TREE_COLOR: Color = [49, 163, 84];
 
 /** Circumference of the earth in meters */
 const EARTH_CIRCUMFERENCE = 40075016.686;
