@@ -79,10 +79,10 @@ test('DeckGL#stacks react-map-gl Map children around the canvas', async () => {
   });
   await waitUntilReady(ref);
   // Children are positioned on the render that follows deck initialization
-  await vi.waitUntil(() => document.getElementById('test-overlay'));
+  await vi.waitUntil(() => container.querySelector('#test-overlay'));
 
   const elementAt = (id: string) => {
-    const {left, top} = document.getElementById(id)!.getBoundingClientRect();
+    const {left, top} = container.querySelector(`#${id}`)!.getBoundingClientRect();
     return document.elementFromPoint(left + 10, top + 10);
   };
   expect(elementAt('test-basemap')?.id, 'map is under the canvas').not.toBe('test-basemap');
@@ -128,17 +128,19 @@ test('DeckGL#shared device canvas stays above a react-map-gl Map', async () => {
     );
   });
   await waitUntilReady(ref);
-  await vi.waitUntil(() => document.getElementById('test-map'));
+  await vi.waitUntil(() => container.querySelector<HTMLElement>('#test-map'));
 
-  const map = document.getElementById('test-map')!;
+  const map = container.querySelector<HTMLElement>('#test-map')!;
   const canvas = device.getDefaultCanvasContext().canvas as HTMLCanvasElement;
   expect(
     map.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING,
     'canvas follows the map in the DOM'
   ).toBeTruthy();
-  const wrapperLeft = document.getElementById('deckgl-wrapper')!.getBoundingClientRect().left;
+  const wrapperLeft = container
+    .querySelector<HTMLElement>('#deckgl-wrapper')!
+    .getBoundingClientRect().left;
   expect(canvas.getBoundingClientRect().left, 'canvas is not offset').toBe(wrapperLeft);
-  const placeholder = document.getElementById('deckgl-overlay')!;
+  const placeholder = container.querySelector<HTMLElement>('#deckgl-overlay')!;
   expect(placeholder.nextElementSibling, 'canvas takes the place of the placeholder').toBe(canvas);
   expect(placeholder.style.display, 'placeholder is hidden').toBe('none');
 
