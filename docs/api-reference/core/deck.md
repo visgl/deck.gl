@@ -48,6 +48,8 @@ The following properties are used to initialize a `Deck` instance. Any custom va
 
 The canvas to render into. It can be either a HTMLCanvasElement or the element id, and will be auto-created if not supplied.
 
+When Deck creates a WebGL device for a supplied canvas, finalizing the last Deck using it disposes of the device wrapper and its resize observers. By default the WebGL context stays available for reuse. Pass `deviceProps.ownsHandle: true` if Deck should also release the context when the canvas is removed during finalization.
+
 #### `_canvases` ((HTMLCanvasElement | String)[], optional) {#_canvases}
 
 Experimental: presentation canvases for multi-canvas mode. Deck renders into an offscreen default context and presents the result into one `PresentationContext` per canvas entry. String entries are resolved as DOM element ids. Views without an explicit [`canvasId`](./view.md#canvasid) render into the first configured canvas.
@@ -97,10 +99,10 @@ The container to append the auto-created canvas to.
 
 * Default: `false`
 
-Flag to enable GPU debug mode. Import the luma.gl WebGL debug subpath to register the optional debugging tools. The tools are loaded on demand when debug mode is enabled:
+Flag to enable GPU debug mode when initializing a device. Import the luma.gl WebGL debug subpath to register the optional debugging tools. The tools are loaded on demand when debug mode is enabled:
 
 ```js
-import '@luma.gl/webgl/debug';
+import '@luma.gl/core/webgl-debug';
 import {Deck} from '@deck.gl/core';
 
 new Deck({
@@ -112,6 +114,8 @@ new Deck({
 Notes:
 
 - Debug mode is slower as it will use synchronous operations to keep track of GPU state.
+- This option applies when Deck creates a device or attaches to a supplied `gl` context. It does not change an externally supplied `device` or an already initialized device.
+- `deviceProps.debug`, if supplied, overrides this option.
 
 #### `_typedArrayManagerProps` (object) {#_typedarraymanagerprops}
 
@@ -201,6 +205,23 @@ Notes:
 - GPU `parameters` supplied to a view override the global `parameters` for layers rendered in that view.
 - GPU `parameters` supplied to individual layers override both view and global `parameters` when that layer is rendered.
 
+#### `sqlParser` (object, optional) {#sqlparser}
+
+Overrides the parser for [layer queries](./layer.md#query) and Arrow accessor
+expressions. Deck loads the math.gl parser on first use. Supply `parseQuery` to
+override table query parsing and `parseExpression` to override accessor expression
+parsing.
+
+#### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
+
+Additional math.gl Arrow functions available to SQL accessors in every layer. A
+layer can override a function by name through its own
+[`sqlFunctions`](./layer.md#sqlfunctions) prop. Function names are case-insensitive.
+
+SQL accessors can use `LIST_EXTRACT(column, index)` and
+`STRUCT_EXTRACT(column, 'field')` by default. List indices start at 1, negative
+indices count from the end, and a non-integer or out-of-range index returns null.
+
 #### `layers` (LayersList) {#layers}
 
 * Default: `[]`
@@ -219,6 +240,18 @@ new Deck({
 });
 // layers is in the shape of [[<layer>, <layer>], null, [<layer>, <layer>], ...]
 ```
+
+#### `normalizedColors` (boolean, optional) {#normalizedcolors}
+
+Default: `false`.
+
+When enabled, supported color props interpret plain JavaScript arrays as 0–1 channels,
+including arrays returned by accessor functions. Missing alpha is opaque. Color attributes and
+palette textures pack channels into bytes. Built-in defaults, byte typed arrays, Arrow columns,
+and binary or GPU inputs retain their existing encodings.
+
+See [Normalized colors](../../developer-guide/using-layers.md#normalized-colors) for the list of
+supported props and migration examples.
 
 #### `layerFilter` (Function) {#layerfilter}
 
@@ -387,7 +420,7 @@ Remarks:
 
 #### `getTooltip` (Function) {#gettooltip}
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
@@ -400,6 +433,7 @@ Returns one of the following:
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  + `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 
@@ -578,18 +612,20 @@ Receives arguments:
 
 Called just before the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onAfterRender` (Function) {#onafterrender}
 
 Called right after the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onError` (Function) {#onerror}
@@ -701,6 +737,27 @@ Parameters:
 Returns:
 
 * An array of [Viewport](./viewport.md) instances.
+
+#### `_getTransitionTarget` {#_gettransitiontarget}
+
+Experimental. Get the destination of the active view state transition of a view.
+
+```js
+deck._getTransitionTarget(viewId)
+```
+
+Parameters:
+
+* `viewId` (string) - id of a view with a controller.
+
+Returns:
+
+* `null` if the view has no controller or no transition runs. Otherwise an object with these fields:
+  + `viewState` (object) - the view state at the end of the transition, normalized like the view states that the transition emits.
+  + `viewport` ([Viewport](./viewport.md)) - the viewport of the view at the end of the transition.
+  + `remainingTime` (number) - milliseconds of timeline time until the transition ends.
+
+A transition stops when the user interacts with the view, or when a new view state starts a new transition. The returned target then changes or becomes `null`. Transitions that a base map runs (for example in the interleaved mode of a map integration) are not visible here.
 
 #### `setProps` {#setprops}
 
