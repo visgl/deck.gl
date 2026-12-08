@@ -111,13 +111,16 @@ test('MapboxOverlay keeps markers and popups above overlaid rendering', async ()
     await new Promise<void>(resolve => map.once('load', () => resolve()));
     // One marker before the overlay and one after: the order they are added in must not matter
     const markerBefore = new mapboxgl.Marker().setLngLat([0, 0]).addTo(map);
-    const overlay = new MapboxOverlay({device, interleaved: false, layers: []});
+    // No shared `device`, so each overlay creates its own canvas inside its container
+    const overlay = new MapboxOverlay({interleaved: false, layers: []});
     map.addControl(overlay);
+    await vi.waitFor(() => expect(overlay._deck!.isInitialized).toBe(true));
     const markerAfter = new mapboxgl.Marker().setLngLat([1, 1]).addTo(map);
     const popup = new mapboxgl.Popup().setLngLat([0, 0]).setText('Popup').addTo(map);
 
     const canvasContainer = overlay._deck!.props.parent as HTMLElement;
     expect(map.getCanvas().nextElementSibling).toBe(canvasContainer);
+    expect(canvasContainer.contains(overlay.getCanvas())).toBe(true);
     // With no z-index on either, the element later in the document paints on top
     expect(getComputedStyle(canvasContainer).zIndex).toBe('auto');
     for (const element of [
@@ -132,9 +135,11 @@ test('MapboxOverlay keeps markers and popups above overlaid rendering', async ()
     }
 
     // A second overlay draws above the first, and still below the markers
-    const second = new MapboxOverlay({device, interleaved: false, layers: []});
+    const second = new MapboxOverlay({interleaved: false, layers: []});
     map.addControl(second);
+    await vi.waitFor(() => expect(second._deck!.isInitialized).toBe(true));
     const secondContainer = second._deck!.props.parent as HTMLElement;
+    expect(secondContainer.contains(second.getCanvas())).toBe(true);
     expect(canvasContainer.nextElementSibling).toBe(secondContainer);
     expect(
       secondContainer.compareDocumentPosition(markerBefore.getElement()) &
