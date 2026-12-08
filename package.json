@@ -52,7 +52,8 @@
   "resolutions": {
     "handlebars": "4.7.10",
     "apache-arrow": "^21.2.0",
-    "lodash-es": "4.18.1"
+    "lodash-es": "4.18.1",
+    "tar": "7.5.24"
   },
   "devDependencies": {
     "@deck.gl-community/panels": "^9.4.2",
