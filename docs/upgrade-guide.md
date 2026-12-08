@@ -28,10 +28,7 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ### `deck.gl` package
 
-`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer. The package also exports [`Html`](./api-reference/react/html.md), the [view hooks](./api-reference/react/hooks.md) and the component factories. It has no default export, and it no longer exports the previous API or its `DeckGLRef` and `DeckGLContextValue` types.
-
-- Change `import DeckGL from 'deck.gl'` to `import {DeckGL} from 'deck.gl'`, then follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
-- The package's optional `react` and `react-dom` peers are now `^19.2.0`. With an older React installed, importing `deck.gl` without a bundler, such as in Node, Jest or Vitest, throws when the renderer loads, even in code that only uses layers. Upgrade React, or import from the `@deck.gl/*` modules you use. Bundled apps that don't use `DeckGL` are unaffected.
+`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
 
 ### PostProcessEffect
 
