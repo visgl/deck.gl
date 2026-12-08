@@ -646,6 +646,26 @@ Receives arguments:
 
 - `metrics` - an object with fields specified [here](#metrics).
 
+#### `_onFrameTimings` (Function) {#_onframetimings}
+
+* Default: `null`
+
+(Experimental) Reports the time spent in each deck.gl draw operation. A standalone frame normally produces one sample. Interleaved Mapbox/MapLibre rendering may draw multiple layer groups in a displayed frame, producing a separate sample for each group. No timing query sets are created unless this prop is set.
+
+Receives arguments:
+
+- `timings` (object)
+  + `cpuTime` (number) - CPU time, in milliseconds, spent in the draw operation's `renderLayers` calls, including effect passes. Layer updates, picking, timestamp readback, widgets and the timing callback are excluded.
+  + `gpuTime` (number, optional) - Sum of the GPU durations, in milliseconds, of the layers render passes in this draw operation, measured with timestamp queries. Each viewport is at least one render pass; on WebGPU, each repeated world copy is a separate pass. Idle time between passes is not counted. Effect pre/post-render passes are excluded. Omitted when the device does not support the `'timestamp-query'` feature, when luma's debug GPU timer is active, when a draw uses more than 32 render passes, or when the measurement failed or was skipped because too many draws were awaiting readback.
+
+On WebGPU, the feature must be requested when the device is created, e.g. with `deviceProps: {optionalFeatures: ['timestamp-query']}`.
+
+If luma is already profiling the command encoder, it retains control of render pass timestamps and this callback reports CPU-only timings.
+
+When a GPU readback is attempted, the callback is asynchronous, typically a few frames later. A failed readback also delivers its CPU-only sample asynchronously. When no GPU query is used, the callback is synchronous at the end of the draw operation. Samples may therefore arrive out of draw order. Samples are delivered to the `_onFrameTimings` callback that is current at delivery time, and are dropped if it has been removed. Interrupted draws produce no sample, and pending callbacks are suppressed after finalization or a device change.
+
+Timing is opt-in but has overhead. In particular, WebGPU timestamp readback adds a query resolve/copy submission and asynchronous buffer mapping. This readback cost is not included in `cpuTime`; use external measurements when comparing instrumentation overhead.
+
 
 ## Methods
 
@@ -947,13 +967,7 @@ A map of various performance statistics for the last 60 frames of rendering. Met
 - `renderbufferMemory` - total GPU memory allocated for renderbuffers
 - `gpuMemory` - total allocated GPU memory
 
-Note that `gpuTime` and `gpuTimePerFrame` metrics are disabled by default for performance reasons. To enable the readings, set `deviceProps.debugGPUTime: true` in Deck's constructor:
-
-```ts
-new Deck({
-  deviceProps: {debugGPUTime: true}
-})
-```
+`_onMetrics` enables GPU timing for screen draws on devices with `timestamp-query`. It uses the same per-pass measurements as `_onFrameTimings`. Completed samples enter the reporting interval in which readback finishes, and `gpuTimePerFrame` averages the draws that produced a GPU sample.
 
 ## Source
 

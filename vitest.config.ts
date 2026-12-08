@@ -53,6 +53,16 @@ const renderPlaywright = playwright({
     viewport: {width: 1024, height: 768}
   }
 });
+
+// Playwright provider for GPU hardware tests. The 'chromium' channel runs full Chromium in new
+// headless mode (not chrome-headless-shell), which exposes a real WebGPU adapter and the WebGL
+// timer query extension. Developer features disable timestamp-query quantization.
+const gpuHardwarePlaywright = playwright({
+  launchOptions: {
+    channel: 'chromium',
+    args: ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features']
+  }
+});
 import {resolve} from 'path';
 import {browserCommands} from './test/setup/browser-commands';
 
@@ -295,7 +305,8 @@ const projects = [
             ...excludedTests,
             'test/modules/**/*.node.spec.ts',
             'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts',
-            'modules/proposals/test/layers/**/*.node.spec.ts'
+            'modules/proposals/test/layers/**/*.node.spec.ts',
+            'test/modules/**/*.gpu-hardware.spec.ts'
           ],
           globals: false,
           testTimeout: 30000,
@@ -330,7 +341,13 @@ const projects = [
         test: {
           name: 'browser',
           include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
-          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
+          exclude: [
+            ...excludedTests,
+            'test/modules/**/*.node.spec.ts',
+            'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts',
+            'modules/proposals/test/layers/**/*.node.spec.ts',
+            'test/modules/**/*.gpu-hardware.spec.ts'
+          ],
           globals: false,
           testTimeout: 30000,
           isolate: false,
@@ -385,6 +402,36 @@ const projects = [
           },
           // Unique sequence order for running multiple projects together
           sequence: {groupOrder: 4}
+        }
+      },
+
+      // GPU hardware project - tests that require a hardware WebGPU adapter or WebGL timer queries
+      // (*.gpu-hardware.spec.ts only). Not part of `test`/`test-ci` since CI machines have no GPU.
+      // Used by test-gpu-hardware
+      {
+        extends: true,
+        resolve: {alias: browserAliases},
+        optimizeDeps: optimizeDepsConfig,
+        assetsInclude: assetsIncludeConfig,
+        server: serverConfig,
+        test: {
+          name: 'gpu-hardware',
+          include: ['test/modules/**/*.gpu-hardware.spec.ts'],
+          globals: false,
+          testTimeout: 60000,
+          isolate: false,
+          fileParallelism: false,
+          setupFiles: ['./test/setup/vitest-browser-setup.ts'],
+          browser: {
+            enabled: true,
+            provider: gpuHardwarePlaywright,
+            instances: [{browser: 'chromium'}],
+            headless: true,
+            screenshotFailures: false,
+            commands: browserCommands
+          },
+          // Unique sequence order for running multiple projects together
+          sequence: {groupOrder: 5}
         }
       }
 ];
