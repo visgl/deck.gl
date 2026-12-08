@@ -66,5 +66,9 @@
       }
     }
   },
-  "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"
+  "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4",
+  "devDependencies": {
+    "@vis.gl/dev-tools": "2.0.0-beta.3",
+    "esbuild": "^0.28.1"
+  }
 }
