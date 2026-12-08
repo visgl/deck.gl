@@ -6,7 +6,7 @@ import {
   buildBitmapFontAtlas,
   buildSdfFontAtlas,
   buildBrowserFontAtlas
-} from '@luma.gl/engine/text-fonts';
+} from '@luma.gl/engine/text/fonts';
 
 import {log} from '@deck.gl/core';
 

@@ -210,7 +210,7 @@ export function withWidgetId(widget: Widget, path: readonly string[]): Widget {
 
 /**
  * Gives an effect a component built an id from its path. deck.gl effects take no id: each class
- * assigns its own, such as `lighting-effect`, or `${module.name}-pass` for a `PostProcessEffect`,
+ * assigns its own, such as `lighting-effect`, or `${definition.name}-pass` for a `PostProcessEffect`,
  * and an app can only change it after construction. So an effect cannot say whether its id was
  * chosen; only the component that built it knows, and it marks the effect. An effect passed to
  * `<deckEffect>` keeps its id. A marked effect's class id is the base. The id is changed in place,

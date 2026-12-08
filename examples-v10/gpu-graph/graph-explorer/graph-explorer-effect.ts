@@ -4,7 +4,7 @@
 
 import type {Effect, EffectContext} from '@deck.gl/core';
 import {Buffer, type Device} from '@luma.gl/core';
-import {GPUCommandGraph, type CompiledGPUCommandGraph} from '@luma.gl/graph/gpu-core';
+import {GPUCommandGraph, type CompiledGPUCommandGraph} from '@luma.gl/graph/api';
 import {
   GPUGraphAlgorithmsData,
   GPUGraphAlgorithmsBreadthFirstSearch,
@@ -17,7 +17,7 @@ import {
   GPUGraphAlgorithmsTopology,
   type GPUGraphAlgorithmsAdjacency
 } from '@luma.gl/graph/gpu-graph-algorithms';
-import {GPUData, GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUData, GPUVector} from '@luma.gl/graph/api';
 /** Caller-owned graph input preserving original edge partitions and vertex allocations. */
 export type GraphExplorerDataset = {
   /** Number of stable zero-based graph vertices. */
@@ -531,7 +531,7 @@ export class GraphExplorerEffect implements Effect {
         buffer,
         format: 'uint32',
         length: values.length,
-        ownsBuffer: false
+        bufferOwnership: 'borrow'
       });
     });
     const vector = new GPUVector<'uint32'>({
