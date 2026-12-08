@@ -26,10 +26,11 @@ import {log, WebMercatorViewport} from '@deck.gl/core';
 import {JSONConverter} from '@deck.gl/json';
 import DeckGL from '@deck.gl/core/scripting/deckgl';
 
-const classesFilter = x => x.charAt(0) === x.charAt(0).toUpperCase();
-const functionsFilter = x => x.charAt(0) === x.charAt(0).toLowerCase() && x.charAt(0) !== '_';
+const classesFilter = (x: string) => x.charAt(0) === x.charAt(0).toUpperCase();
+const functionsFilter = (x: string) =>
+  x.charAt(0) === x.charAt(0).toLowerCase() && x.charAt(0) !== '_';
 
-function extractElements(library = {}, filter) {
+function extractElements(library: Record<string, unknown>, filter: (name: string) => boolean) {
   // Extracts exported elements as a dictionary from a library
   const dict = {};
   const elements = Object.keys(library).filter(filter);
@@ -74,7 +75,7 @@ const jsonConverter = new JSONConverter({
   configuration: JSON_CONVERTER_CONFIGURATION
 });
 
-function addModuleToConverter(module, converter) {
+function addModuleToConverter(module: Record<string, unknown>, converter: JSONConverter) {
   const newConfiguration = {
     classes: extractElements(module, classesFilter),
     functions: extractElements(module, functionsFilter)
@@ -82,7 +83,24 @@ function addModuleToConverter(module, converter) {
   converter.mergeConfiguration(newConfiguration);
 }
 
-export function addCustomLibraries(customLibraries, onComplete) {
+/** A classic script or ES module registered by a notebook. */
+type CustomLibrary = {libraryName: string; resourceUri: string; module?: boolean};
+
+/** Options passed by a Jupyter view or standalone pydeck HTML document. */
+type CreateDeckOptions = {
+  container: HTMLElement;
+  jsonInput: Record<string, unknown>;
+  mapboxApiKey?: string;
+  googleMapsKey?: string;
+  tooltip?: Parameters<typeof makeTooltip>[0];
+  handleEvent?: (name: string, payload: unknown) => void;
+  customLibraries?: CustomLibrary[];
+  configuration?: Parameters<JSONConverter['mergeConfiguration']>[0];
+  showError?: boolean;
+};
+
+/** Loads notebook libraries and registers their exports with the JSON converter. */
+export function addCustomLibraries(customLibraries?: CustomLibrary[], onComplete?: () => void) {
   if (!customLibraries) {
     return;
   }
@@ -98,12 +116,12 @@ export function addCustomLibraries(customLibraries, onComplete) {
     }
   }
 
-  function onModuleLoaded(libraryName, module) {
+  function onModuleLoaded(libraryName: string, module: Record<string, unknown>) {
     addModuleToConverter(module, jsonConverter);
     onEachFinish();
   }
 
-  function onModuleFailed(libraryName, error) {
+  function onModuleFailed(libraryName: string, error: unknown) {
     // eslint-disable-next-line
     console.error(`Could not load custom library ${libraryName}`, error);
     // Settle the registration so initialization completes; the library's classes stay unregistered
@@ -117,7 +135,7 @@ export function addCustomLibraries(customLibraries, onComplete) {
       // Each registration receives the namespace of the module it asked for (loads are cached per
       // name and URL), so two registrations sharing a name but not a URL both get registered.
       loadModule(resourceUri, libraryName).then(
-        namespace => onModuleLoaded(libraryName, namespace),
+        namespace => onModuleLoaded(libraryName, namespace as Record<string, unknown>),
         error => onModuleFailed(libraryName, error)
       );
       return;
@@ -150,17 +168,25 @@ export function addCustomLibraries(customLibraries, onComplete) {
   });
 }
 
-// Decks whose custom libraries are still loading. Each holds the latest update that left out
-// layers or widgets, retried once the libraries have loaded, or null if nothing was left out.
-const pendingUpdates = new WeakMap();
+/** Deck props produced from the open-ended JSONConverter configuration. */
+type ConvertedProps = Record<string, any>;
 
-const identity = props => props;
+/** Receives converted props, including the optional binary data transform used by Jupyter. */
+type TransformProps = (props: ConvertedProps) => ConvertedProps;
 
-function hasUnconverted(props) {
+/** Latest update to retry for each deck while its custom libraries are loading. */
+const pendingUpdates = new WeakMap<
+  object,
+  {inputJson: Record<string, unknown>; transformProps: TransformProps} | null
+>();
+
+const identity = <T>(props: T): T => props;
+
+function hasUnconverted(props: ConvertedProps) {
   return (props.layers || []).includes(null) || (props.widgets || []).includes(null);
 }
 
-function dropUnconverted(props) {
+function dropUnconverted(props: ConvertedProps) {
   const result = {...props};
   if (props.layers) {
     result.layers = props.layers.filter(l => l);
@@ -177,7 +203,11 @@ function dropUnconverted(props) {
  * converted yet are left out and added once the libraries have loaded.
  * `transformProps` adjusts the converted props before they are applied, e.g. to attach binary data.
  */
-function updateDeck(inputJson, deckgl, transformProps = identity) {
+function updateDeck(
+  inputJson: string | Record<string, unknown>,
+  deckgl: {setProps(props: ConvertedProps): void},
+  transformProps: TransformProps = identity
+) {
   // The widget's binary messages carry the JSON as a string
   const json = typeof inputJson === 'string' ? JSON.parse(inputJson) : inputJson;
   const librariesLoading = pendingUpdates.has(deckgl);
@@ -197,18 +227,24 @@ function updateDeck(inputJson, deckgl, transformProps = identity) {
  * case, render the layers and widgets that can be converted, and add the others once the custom
  * libraries have loaded.
  */
-export function convertInitialJson(jsonInput, customLibraries) {
+export function convertInitialJson(
+  jsonInput: Record<string, unknown>,
+  customLibraries?: CustomLibrary[]
+) {
   return convertJson(jsonInput, Boolean(customLibraries && customLibraries.length));
 }
 
-function convertJson(jsonInput, canDefer) {
+function convertJson(jsonInput: Record<string, unknown>, canDefer: boolean) {
   try {
-    return jsonConverter.convert(jsonInput);
+    return jsonConverter.convert(jsonInput) as ConvertedProps;
   } catch (err) {
     if (!canDefer) {
       throw err;
     }
-    const props = jsonConverter.convert({...jsonInput, layers: [], widgets: []});
+    const props = jsonConverter.convert({...jsonInput, layers: [], widgets: []}) as Record<
+      string,
+      unknown
+    >;
     return {
       ...props,
       ...convertLayersAndWidgets(jsonInput, error =>
@@ -222,13 +258,16 @@ function convertJson(jsonInput, canDefer) {
  * Converts each layer and widget on its own, so that one that cannot be converted (e.g. because
  * its custom library failed to load) is left out without hiding the others.
  */
-export function convertLayersAndWidgets({layers = [], widgets = []}, onError) {
+export function convertLayersAndWidgets(
+  {layers = [], widgets = []}: {layers?: unknown[]; widgets?: unknown[]},
+  onError: (error: Error) => void
+) {
   const convertEach = (items, key) =>
     items.map(item => {
       try {
-        return jsonConverter.convert({[key]: [item]})[key][0];
+        return (jsonConverter.convert({[key]: [item]}) as Record<string, unknown[]>)[key][0];
       } catch (error) {
-        onError(error);
+        onError(error as Error);
         return null;
       }
     });
@@ -261,10 +300,10 @@ function createStandaloneFromProvider({
         onDragEnd: info => handleEvent('deck-drag-end-event', info)
       }
     : {};
-  handlers.onError = onError;
 
   const sharedProps = {
     ...handlers,
+    onError,
     getTooltip,
     container
   };
@@ -320,8 +359,8 @@ function createDeck({
   customLibraries,
   configuration,
   showError
-}) {
-  let deckgl;
+}: CreateDeckOptions) {
+  let deckgl: ReturnType<typeof createStandaloneFromProvider> | undefined;
   const onError = e => {
     if (showError) {
       const uiErrorText = window.document.createElement('pre');
@@ -359,7 +398,7 @@ function createDeck({
 
     // Recorded before the libraries are requested: onComplete runs synchronously when a library
     // global already exists
-    if (customLibraries && customLibraries.length) {
+    if (deckgl && customLibraries && customLibraries.length) {
       pendingUpdates.set(
         deckgl,
         hasUnconverted(props) ? {inputJson: jsonInput, transformProps: identity} : null
@@ -367,6 +406,7 @@ function createDeck({
     }
 
     const onComplete = () => {
+      if (!deckgl) return;
       const pending = pendingUpdates.get(deckgl);
       pendingUpdates.delete(deckgl);
       if (pending) {

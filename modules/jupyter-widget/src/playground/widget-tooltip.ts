@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {PickingInfo} from '@deck.gl/core';
+
 /* global document */
-let lastPickedObject;
-let lastTooltip;
+let lastPickedObject: unknown;
+let lastTooltip: {html: string; style: typeof DEFAULT_STYLE} | undefined;
 
 const DEFAULT_STYLE = {
   fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
@@ -19,7 +21,7 @@ function getDiv() {
   return document.createElement('div');
 }
 
-export function getTooltipDefault(pickedInfo) {
+export function getTooltipDefault(pickedInfo: Pick<PickingInfo, 'object' | 'picked'>) {
   if (!pickedInfo.picked) {
     return null;
   }
@@ -37,7 +39,7 @@ export function getTooltipDefault(pickedInfo) {
 
 const EXCLUDES = new Set(['position', 'index']);
 
-export function tabularize(json) {
+export function tabularize(json: Record<string, unknown>) {
   // Turns a JSON object of picked info into HTML for a tooltip
   const dataTable = getDiv();
 
@@ -67,7 +69,7 @@ export function tabularize(json) {
   return dataTable.innerHTML;
 }
 
-function setStyles(row, header, value) {
+function setStyles(row: HTMLElement, header: HTMLElement, value: HTMLElement) {
   // Set default tooltip style
   Object.assign(header.style, {
     fontWeight: 700,
@@ -91,7 +93,7 @@ function setStyles(row, header, value) {
   });
 }
 
-export function toText(jsonValue) {
+export function toText(jsonValue: unknown) {
   // Set contents of table value, trimming for certain types of data
   let text;
   if (Array.isArray(jsonValue) && jsonValue.length > 4) {
@@ -114,7 +116,7 @@ export function toText(jsonValue) {
   return text;
 }
 
-export function substituteIn(template, json) {
+export function substituteIn(template: string, json: Record<string, any>) {
   /*
    * Flexible substitution of templates using a json:
    * - if the json contains the key, use [key]
@@ -126,8 +128,8 @@ export function substituteIn(template, json) {
   let output = template;
   const propsKey = 'properties';
   const keyPattern = /{[^}]*}/g;
-  const cleanKey = k => k.replace(/[{}]/g, '');
-  const keys = [...new Set(template.match(keyPattern).map(cleanKey))];
+  const cleanKey = (k: string) => k.replace(/[{}]/g, '');
+  const keys = [...new Set((template.match(keyPattern) || []).map(cleanKey))];
 
   for (const key of keys) {
     if (key.includes('.')) {
@@ -154,7 +156,9 @@ export function substituteIn(template, json) {
   return output;
 }
 
-export default function makeTooltip(tooltip) {
+export default function makeTooltip(
+  tooltip?: boolean | {html?: string; text?: string; style?: Partial<CSSStyleDeclaration>}
+) {
   /*
    * If explictly no tooltip passed by user, return null
    * If a JSON object passed, return a tooltip based on that object
@@ -165,20 +169,24 @@ export default function makeTooltip(tooltip) {
     return null;
   }
 
-  if (tooltip.html || tooltip.text) {
-    return pickedInfo => {
+  if (typeof tooltip === 'object' && (tooltip.html || tooltip.text)) {
+    return (pickedInfo: Pick<PickingInfo, 'object' | 'picked'>) => {
       if (!pickedInfo.picked) {
         return null;
       }
 
-      const formattedTooltip = {
+      const formattedTooltip: {
+        style: typeof tooltip.style | typeof DEFAULT_STYLE;
+        html?: string;
+        text?: string;
+      } = {
         style: tooltip.style || DEFAULT_STYLE
       };
 
       if (tooltip.html) {
         formattedTooltip.html = substituteIn(tooltip.html, pickedInfo.object);
       } else {
-        formattedTooltip.text = substituteIn(tooltip.text, pickedInfo.object);
+        formattedTooltip.text = substituteIn(tooltip.text!, pickedInfo.object);
       }
 
       return formattedTooltip;

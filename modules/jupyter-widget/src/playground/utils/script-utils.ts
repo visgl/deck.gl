@@ -5,14 +5,14 @@
 /* global document */
 
 // Ensure we only load a script once
-const scriptLoadPromises = {};
+const scriptLoadPromises: Record<string, Promise<unknown>> = {};
 
-export function loadScript(url) {
+export function loadScript(url: string) {
   if (!scriptLoadPromises[url]) {
     const script = document.createElement('script');
     script.type = 'text/javascript';
     script.src = url;
-    const head = document.querySelector('head');
+    const head = document.head;
     head.appendChild(script);
 
     scriptLoadPromises[url] = new Promise((resolve, reject) => {
@@ -36,7 +36,7 @@ export const MODULE_LOADED_EVENT = 'deckgl-custom-library-loaded';
 // Loads an ES module, resolving with its namespace. The namespace is also exposed as
 // window[globalName] for scripts that expect a global, unless that name is already taken (for
 // example by a classic library whose load is being observed through a window accessor).
-export function loadModule(url, globalName) {
+export function loadModule(url: string, globalName: string) {
   const key = `module:${globalName}:${url}`;
   if (!scriptLoadPromises[key]) {
     // JSON.stringify yields a valid JS string literal for any input; escaping "<" keeps a literal
@@ -71,7 +71,7 @@ export function loadModule(url, globalName) {
       };
       document.addEventListener(MODULE_LOADED_EVENT, onLoaded);
       script.onerror = () => fail('script error');
-      document.querySelector('head').appendChild(script);
+      document.head.appendChild(script);
     });
   }
   return scriptLoadPromises[key];

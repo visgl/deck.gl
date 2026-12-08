@@ -9,13 +9,16 @@ import {GoogleMapsOverlay} from '@deck.gl/google-maps';
 
 export function createGoogleMapsDeckOverlay({
   container,
-  onClick,
-  onComplete,
-  getTooltip,
   googleMapsKey,
   layers,
   mapStyle = 'satellite',
   initialViewState = {latitude: 0, longitude: 0, zoom: 1}
+}: {
+  container: HTMLElement;
+  googleMapsKey?: string;
+  layers?: import('@deck.gl/core').LayersList;
+  mapStyle?: string;
+  initialViewState?: import('@deck.gl/core').MapViewState;
 }) {
   if (!googleMapsKey) {
     log.warn('No Google Maps API key set')();
@@ -28,7 +31,7 @@ export function createGoogleMapsDeckOverlay({
     zoom: initialViewState.zoom
   };
 
-  const map = new window.google.maps.Map(container, view);
+  const map = new google.maps.Map(container, view);
   deckOverlay.setMap(map);
   return deckOverlay;
 }

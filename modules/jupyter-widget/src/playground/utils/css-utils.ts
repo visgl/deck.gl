@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 /* global document */
-export function loadCSS(url) {
+export function loadCSS(url: string) {
   if (document.querySelector(`link[rel="stylesheet"][href="${url}"]`)) {
     return;
   }
@@ -14,9 +14,9 @@ export function loadCSS(url) {
   document.getElementsByTagName('head')[0].appendChild(link);
 }
 
-export function createContainer(width, height) {
+export function createContainer(width: string | number, height: number) {
   const container = document.createElement('div');
-  container.style.width = Number.isFinite(width) ? `${width}px` : width;
+  container.style.width = Number.isFinite(width) ? `${width}px` : String(width);
   container.style.height = `${height}px`;
   container.style.position = 'relative';
   return container;

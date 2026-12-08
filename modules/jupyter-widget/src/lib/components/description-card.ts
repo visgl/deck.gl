@@ -7,7 +7,12 @@
 import {BOX_STYLE} from './component-css';
 
 class DescriptionCard {
-  constructor({container, props}) {
+  /** Container removed when the card is dismissed. */
+  readonly el: HTMLDivElement;
+  /** Cleared when the card is removed. */
+  declare description?: string | null;
+
+  constructor({container, props}: {container: HTMLElement; props: {description?: string}}) {
     const {description} = props;
 
     const div = document.createElement('div');
@@ -16,7 +21,7 @@ class DescriptionCard {
     this.el = div;
 
     const textContainer = document.createElement('div');
-    textContainer.innerHTML = description;
+    textContainer.innerHTML = description!;
 
     div.appendChild(textContainer);
     container.append(div);
