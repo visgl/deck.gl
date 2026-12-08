@@ -6,6 +6,7 @@ import React, {PureComponent} from 'react';
 
 import type {PickingInfo} from '@deck.gl/core';
 
+/** Picking results displayed by the layer browser. */
 type LayerInfoProps = {
   hovered: PickingInfo | null;
   clicked: PickingInfo | null;

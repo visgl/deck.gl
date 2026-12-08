@@ -22,6 +22,7 @@ const INITIAL_VIEW_STATE = {
   maxZoom: 20
 };
 
+/** Inputs supplied when embedding the example. */
 type AppProps = {device?: Device; data?: string; mapStyle?: string};
 
 export default function App({

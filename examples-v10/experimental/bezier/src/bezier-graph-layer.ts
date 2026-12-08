@@ -6,12 +6,17 @@ import {CompositeLayer} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import BezierCurveLayer from './bezier-curve-layer/bezier-curve-layer';
 
+/** A graph vertex with its ID and coordinates. */
 type GraphNode = {id: string; position: number[]};
+/** A directed edge referencing its endpoint nodes by ID. */
 type GraphEdge = {id: string; sourceId: string; targetId: string};
+/** Input nodes and directed edges for the Bézier graph layer. */
 type Graph = {nodes: GraphNode[]; edges: GraphEdge[]};
+/** An edge with endpoint coordinates and a Bézier control point. */
 type CurvedEdge = GraphEdge & {source: number[]; target: number[]; controlPoint: number[]};
 
 export default class BezierGraphLayer extends CompositeLayer<{data: Graph}> {
+  /** Nodes and positioned edges produced by the graph layout. */
   declare state: {nodes: GraphNode[]; edges: CurvedEdge[]};
   updateState({props, changeFlags}: Parameters<CompositeLayer<{data: Graph}>['updateState']>[0]) {
     if (changeFlags.dataChanged) {

@@ -54,6 +54,7 @@ export default class ColorPicker extends PureComponent<{
   value: unknown;
   onChange: (color: ReturnType<typeof getColorArray>) => void;
 }> {
+  /** Native color input opened when the swatch is clicked. */
   private input = React.createRef<HTMLInputElement>();
   render() {
     const color = getColorHex(this.props.value);

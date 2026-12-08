@@ -56,6 +56,7 @@ function getTooltip({object}) {
 /** Controller of the map view, kept stable so deck.gl does not rebuild it on each render. */
 const MAP_CONTROLLER = {type: TerrainController, touchRotate: true, inertia: 500};
 
+/** Inputs supplied when embedding the example. */
 type AppProps = {
   device?: Device;
   data?: string;

@@ -5,14 +5,21 @@
 import getDistance from '@turf/rhumb-distance';
 import getBearing from '@turf/rhumb-bearing';
 
+/** Longitude and latitude in degrees along a trip. */
 type Point = [number, number];
+/** Trip position and optional heading at a given time in seconds. */
 type Keyframe = {point: Point; time: number; heading?: number};
 
 export default class TripBuilder {
+  /** Ordered movement and turn keyframes for the trip. */
   readonly keyframes: Keyframe[];
+  /** Travel speed in meters per second. */
   readonly speed: number;
+  /** Turning speed in degrees per second. */
   readonly turnSpeed: number;
+  /** Whether playback wraps to the first waypoint. */
   readonly loop: boolean;
+  /** Total trip duration in seconds, including turns. */
   totalTime: number;
 
   constructor({

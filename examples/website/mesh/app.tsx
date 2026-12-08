@@ -69,6 +69,7 @@ const background = [
   ]
 ];
 
+/** Inputs supplied when embedding the example. */
 type AppProps = {device?: Device};
 
 export default function App({device}: AppProps) {

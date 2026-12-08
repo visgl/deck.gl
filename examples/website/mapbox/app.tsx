@@ -14,6 +14,7 @@ import {CSVLoader} from '@loaders.gl/tables/csv';
 import {Map, NavigationControl, useControl, Layer} from 'react-map-gl/mapbox';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
+/** Visit count and home coordinates associated with an H3 cell. */
 type Visit = {hex: string; count: number; home_lng: number; home_lat: number};
 
 const DATA_URL =

@@ -19,6 +19,7 @@ const DATA_URL =
 const MODEL_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/google-3d/truck.gltf'; // eslint-disable-line
 
+/** Controls camera tracking and path visibility during trip playback. */
 type AnimationOptions = {tracking: boolean; showPaths: boolean};
 
 export async function renderToDOM(

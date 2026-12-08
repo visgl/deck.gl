@@ -8,6 +8,7 @@ const kB = 1024;
 const MB = 1024 * 1024;
 const GB = 1024 * 1024 * 1024;
 
+/** Frame timing and GPU memory usage reported by deck.gl. */
 type Metrics = {fps: number; gpuTimePerFrame: number; cpuTimePerFrame: number; gpuMemory: number};
 
 export function RenderMetrics(props: {metrics: Metrics | null}) {

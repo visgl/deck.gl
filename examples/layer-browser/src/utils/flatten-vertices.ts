@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+/** A nested array-like sequence of vertex coordinates. */
 type Vertices = ArrayLike<number | Vertices>;
 
 // Flattens nested array of vertices, padding third coordinate as needed

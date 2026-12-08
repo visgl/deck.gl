@@ -52,6 +52,7 @@ function getTooltip({object}) {
   );
 }
 
+/** Inputs supplied when embedding the example. */
 type AppProps = {
   device?: Device;
   data?: string;

@@ -14,15 +14,19 @@ const API_KEY = process.env.HereApiKey; // eslint-disable-line
 
 import type {Feature, FeatureCollection, Point} from 'geojson';
 
+/** Airport labels and the scale rank used to size points and select routes. */
 type AirportProperties = {name: string; abbrev: string; scalerank: number};
+/** A point feature from the Natural Earth airport dataset. */
 type Airport = Feature<Point, AirportProperties>;
 
 // source: Natural Earth http://www.naturalearthdata.com/ via geojson.xyz
 const AIR_PORTS =
   'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_airports.geojson';
+/** Loads the airport features shared by the point and route layers. */
 const airports = fetch(AIR_PORTS).then(
   (response): Promise<FeatureCollection<Point, AirportProperties>> => response.json()
 );
+/** Selects airports with a scale rank below four for the route layer. */
 const majorAirports = airports.then(({features}) =>
   features.filter(f => f.properties.scalerank < 4)
 );

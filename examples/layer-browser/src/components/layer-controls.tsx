@@ -35,11 +35,13 @@ const PROP_BLACK_LIST = new Set([
   'scenegraph'
 ]);
 
+/** Editable layer properties, including accessor transitions and update triggers. */
 type Settings = Record<string, unknown> & {
   transitions?: Record<string, number>;
   updateTriggers?: Record<string, unknown>;
   data?: ArrayLike<unknown>;
 };
+/** Describes how the layer browser edits a single layer property. */
 type ControlProp = {
   type?: string;
   min?: number;
@@ -52,6 +54,7 @@ type ControlProp = {
     update: (name: string, value: unknown) => void
   ) => void;
 };
+/** Current settings and change handler for the layer property editor. */
 type ControlProps = {
   title?: string;
   settings: Settings;
@@ -65,8 +68,11 @@ function isAccessor(settingName: string) {
 }
 
 export default class LayerControls extends PureComponent<ControlProps> {
+  /** Runtime validators for the component props. */
   static propTypes = PROP_TYPES;
+  /** Defaults used when optional editor props are omitted. */
   static defaultProps = defaultProps;
+  /** Maps property editor types to their render methods. */
   private renderers: Record<string, typeof this._renderSlider>;
   static getSettings(props: Settings, defaults: Settings) {
     const keys = [];

@@ -13,9 +13,13 @@ const propTypes = {
   onUpdateLayer: PropTypes.func.isRequired
 };
 
+/** Props accepted by the layer property editor. */
 type Controls = React.ComponentProps<typeof LayerControls>;
+/** Layer and property metadata needed to display an example’s controls. */
 type Example = Pick<Controls, 'layer' | 'propTypes'>;
+/** Layer examples grouped by category and display name. */
 type Categories = Record<string, Record<string, Example>>;
+/** Example categories, active settings and callbacks for the layer selector. */
 type SelectorProps = {
   examples: Categories;
   activeExamples: Record<string, Controls['settings'] | boolean>;
@@ -24,6 +28,7 @@ type SelectorProps = {
 };
 
 export default class LayerSelector extends PureComponent<SelectorProps> {
+  /** Runtime validators for the component props. */
   static propTypes = propTypes;
   _renderExampleButton(exampleName: string, example: Example) {
     const {activeExamples} = this.props;

@@ -8,10 +8,14 @@ import {Deck, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
 declare global {
+  /** Additional state exposed by the dynamically loaded MapKit script. */
   namespace mapkit {
+    /** Names of the MapKit libraries that have finished loading. */
     const loadedLibraries: readonly string[];
   }
+  /** Browser callback used by the MapKit script to signal readiness. */
   interface Window {
+    /** Resolves when the MapKit script invokes its data-callback. */
     initMapKit?: () => void;
   }
 }

@@ -14,6 +14,7 @@ const ZOOM_FACTOR = 1 / 4;
 // h3.numHexagons(n + 1) / h3.numHexagons(n)
 const RES_FACTOR = 7;
 
+/** Tile extent in longitude and latitude degrees. */
 type Bounds = {west: number; north: number; east: number; south: number};
 
 export function getHexagonsInBoundingBox(
