@@ -9,12 +9,12 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@loaders.gl/scene": "^5.0.5",
+    "@math.gl/core": "^5.0.6",
     "apache-arrow": "^21.2.0",
-    "@loaders.gl/scene": "^5.0.2",
-    "@math.gl/core": "^5.0.4",
-    "deck.gl": "^9.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "deck.gl": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "typescript": "^4.6.0",

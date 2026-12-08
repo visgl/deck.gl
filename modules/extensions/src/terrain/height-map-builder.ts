@@ -184,8 +184,8 @@ export class HeightMapBuilder {
 
   delete() {
     if (this.fbo) {
-      this.fbo.colorAttachments[0].delete();
-      this.fbo.delete();
+      this.fbo.colorAttachments[0].texture.destroy();
+      this.fbo.destroy();
     }
   }
 }

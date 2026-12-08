@@ -1,13 +1,15 @@
 {
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../vite.config.local.mjs"
+    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
   },
   "dependencies": {
-    "maplibre-gl": "^3.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "react-map-gl": "^7.1.0"
+    "@deck.gl/react": "^10.0.0-alpha.2",
+    "deck.gl": "^10.0.0-alpha.2",
+    "maplibre-gl": "^5.24.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-map-gl": "^8.0.0"
   },
   "devDependencies": {
     "vite": "^7.3.1"

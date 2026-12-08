@@ -3,42 +3,39 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-
-// import {COORDINATE_SYSTEM, Viewport, WebMercatorViewport} from 'deck.gl';
 import {device} from '@deck.gl/test-utils/vitest';
-import {picking, project32} from '@deck.gl/core';
-import {Transform} from '@luma.gl/engine';
-import VS from '../../../../modules/layers/src/path-layer/path-layer-vertex.glsl';
+import {BufferTransform} from '@luma.gl/engine';
+import pathVertexShader from '../../../../modules/layers/src/path-layer/path-layer-vertex.glsl';
 
-test('path-layer-vertex#flipIfTrue', () => {
-  if (!Transform.isSupported(device)) {
-    console.log('Transform not supported skipping the test');
-    return;
-  }
+const webglTest = BufferTransform.isSupported(device) ? test : test.skip;
 
-  const inject = {
-    'vs:#decl': `
+webglTest('path-layer-vertex#flipIfTrue', () => {
+  const helper = pathVertexShader.match(/float flipIfTrue\(bool flag\) \{[\s\S]*?\n\}/)?.[0];
+  expect(helper).toBeDefined();
+
+  const inFlag = device.createBuffer({data: new Float32Array([0, 1])});
+  const output = device.createBuffer({byteLength: 2 * Float32Array.BYTES_PER_ELEMENT});
+  const transform = new BufferTransform(device, {
+    vs: `#version 300 es
+${helper}
 in float inFlag;
 out float result;
+void main() {
+  result = flipIfTrue(bool(inFlag));
+  gl_Position = vec4(0.0);
+}
 `,
-    'vs:#main-start': '  if (true) { result = flipIfTrue(bool(inFlag)); } else {\n',
-    'vs:#main-end': '  }\n'
-  };
-  const inFlag = device.createBuffer({data: Float32Array([0, 1])});
-  const expectedResult = [1, -1];
-  const transform = new Transform(device, {
-    sourceBuffers: {
-      inFlag
-    },
-    vs: VS,
-    modules: [picking, project32],
-    inject,
-    feedbackMap: {
-      inFlag: 'result'
-    },
-    elementCount: 2
+    outputs: ['result'],
+    bufferLayout: [{name: 'inFlag', format: 'float32'}]
   });
-  transform.run();
-  const result = transform.getData({varyingName: 'result'});
-  expect(result, 'flipIfTrue: should return correct value').toEqual(expectedResult);
+
+  try {
+    transform.model.setVertexCount(2);
+    transform.run({inputBuffers: {inFlag}, outputBuffers: {result: output}});
+    expect(Array.from(new Float32Array(output.readSyncWebGL().buffer))).toEqual([1, -1]);
+  } finally {
+    transform.destroy();
+    inFlag.destroy();
+    output.destroy();
+  }
 });
