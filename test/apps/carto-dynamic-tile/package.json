@@ -6,10 +6,10 @@
   "dependencies": {
     "@carto/api-client": "^0.5.14",
     "deck.gl": "^9.2.0-alpha",
-    "maplibre-gl": "^4.3.2",
+    "maplibre-gl": "^5.24.1",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
-    "react-map-gl": "^7.1.0"
+    "react-map-gl": "^8.0.0"
   },
   "devDependencies": {
     "vite": "^7.3.1"
