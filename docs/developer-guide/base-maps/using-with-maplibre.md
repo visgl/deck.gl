@@ -22,12 +22,21 @@ The [interleaved](../../get-started/using-with-map.md#interleaved) mode renders 
 
 Interleaving is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: true`. It only works when WebGL2 is available. See [compatibility](../../api-reference/maplibre/overview.md#compatibility).
 
+Interleaving has two costs:
+
+- Every deck.gl redraw repaints the map, so a layer that changes every frame repaints the map every frame. The repaint costs more on a slow device or with a heavy map style.
+- Paths, lines and arcs render with aliased edges by default, because MapLibre creates its WebGL context without antialiasing. See [antialiasing](../../api-reference/maplibre/overview.md#antialiasing).
+
 
 ### Overlaid
 
-The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas inside the MapLibre's controls container. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
+The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas on the map container, above the map and below MapLibre's controls. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
 
 This is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: false`.
+
+When a layer changes, only deck.gl's canvas repaints and the map does not. Prefer this mode for animated layers that don't need to sit between map layers.
+
+The canvas also covers MapLibre's `Marker` and `Popup` elements, so deck.gl layers draw over them. To keep HTML above deck.gl layers, use interleaved mode, or in React render the HTML with [`<Html>`](../../api-reference/react/html.md).
 
 
 ### Reverse Controlled
