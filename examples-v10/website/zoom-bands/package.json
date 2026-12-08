@@ -24,5 +24,8 @@
   "devDependencies": {
     "typescript": "^4.6.0",
     "vite": "^7.3.3"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

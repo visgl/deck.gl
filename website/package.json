@@ -67,6 +67,7 @@
     "not dead"
   ],
   "resolutions": {
+    "tar": "8.0.2",
     "qs": "6.16.1"
   },
   "packageManager": "yarn@4.19.0",
