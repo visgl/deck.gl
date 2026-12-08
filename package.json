@@ -50,7 +50,8 @@
     "jsdom": false
   },
   "resolutions": {
-    "apache-arrow": "^21.2.0"
+    "apache-arrow": "^21.2.0",
+    "lodash-es": "4.18.0"
   },
   "devDependencies": {
     "@deck.gl-community/panels": "^9.4.2",
