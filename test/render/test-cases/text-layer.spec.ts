@@ -306,7 +306,7 @@ const testCases = [
         outlineColor: [0, 128, 255, 255]
       })
     ],
-    // Matches the explicit-buffer case above once the padding covers the distance field
+    // Golden: The outlined glyphs match the explicit-buffer case without clipped edges.
     goldenImage: './test/render/golden-images/text-layer-sdf-outline.png',
     imageDiffOptions: {threshold: 0.999}
   },

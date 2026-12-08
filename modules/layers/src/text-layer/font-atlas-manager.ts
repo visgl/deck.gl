@@ -72,7 +72,7 @@ export type FontSettings = {
    * @default 64
    */
   fontSize?: number;
-  /** Whitespace buffer around each side of the character. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters. With `sdf: true`, padding is at least `ceil(radius * (1 - cutoff))` pixels (9 with the defaults), so the distance field is not clipped.
+  /** Whitespace buffer around each side of the character. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters. With `sdf: true`, the atlas raises smaller buffers toward `ceil(radius * (1 - cutoff))` pixels (9 with the defaults). Automatic padding is capped by the atlas width and glyph size, so extreme settings can still clip the distance field.
    * @default 4
    */
   buffer?: number;
