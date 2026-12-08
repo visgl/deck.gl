@@ -252,7 +252,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/react@npm:10.0.0-alpha.3, @deck.gl/react@npm:^10.0.0-alpha.2":
+"@deck.gl/react@npm:10.0.0-alpha.3":
   version: 10.0.0-alpha.3
   resolution: "@deck.gl/react@npm:10.0.0-alpha.3"
   dependencies:
@@ -1500,7 +1500,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-plot@workspace:."
   dependencies:
-    "@deck.gl/react": "npm:^10.0.0-alpha.2"
     "@types/d3-scale": "npm:^4.0.0"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
