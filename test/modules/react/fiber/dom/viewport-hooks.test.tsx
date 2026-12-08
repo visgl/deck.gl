@@ -11,8 +11,10 @@ import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 import {
   useDeck,
+  useFrame,
   useProjection,
   useViewState,
+  type Frame,
   type Projection
 } from '@deck.gl/react/dom/viewport-hooks';
 
@@ -145,6 +147,93 @@ describe('view hooks on a map root', () => {
     overlay.draw([viewport('main', 3), overlay.viewports[1]]);
     expect(seen.at(-1)).toEqual({deck: overlay, main: 3, inset: 2});
     app.unmount();
+  });
+
+  it('useViewState with a selector re-renders only when the selected value changes', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The selected value on each render. */
+    const seen: (number | null)[] = [];
+    /** How many times the selector ran. */
+    let selected = 0;
+    /** Reads the whole degree of longitude of the inset view. */
+    function Probe() {
+      seen.push(
+        useViewState(viewState => {
+          selected++;
+          return Math.floor(viewState.longitude);
+        }, 'inset')
+      );
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe />
+      </MapDeckGL>
+    );
+    const overlay = overlays[0];
+    expect(seen, 'null before the first frame').toEqual([null]);
+
+    overlay.draw([viewport('main', 0), viewport('inset', 2.1)]);
+    overlay.draw([viewport('main', 5), viewport('inset', 2.4)]);
+    overlay.draw([viewport('main', 9), viewport('inset', 2.9)]);
+    expect(seen, 'the camera moved inside one degree').toEqual([null, 2]);
+
+    overlay.draw([viewport('main', 9), viewport('inset', 3.2)]);
+    expect(seen).toEqual([null, 2, 3]);
+
+    // A frame with the same viewports does not run the selector again
+    const runs = selected;
+    overlay.draw(overlay.viewports);
+    expect(selected, 'once per camera change').toBe(runs);
+    app.unmount();
+  });
+
+  it('useFrame calls back after each frame without rendering the component', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** The longitude each callback received. */
+    const frames: number[] = [];
+    /** How many times the component rendered. */
+    let renders = 0;
+    /** Records the frames of the main view, and of another view once `viewId` is set. */
+    function Probe({viewId, scale}: {viewId?: string; scale: number}) {
+      renders++;
+      useFrame(({viewport: drawn, viewState}: Frame) => {
+        expect(drawn.id, 'the viewport of the same view').toBe(viewId ?? 'main');
+        frames.push(viewState.longitude * scale);
+      }, viewId);
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe scale={1} />
+      </MapDeckGL>
+    );
+    const overlay = overlays[0];
+    expect(frames, 'not called before the first frame').toEqual([]);
+
+    overlay.draw([viewport('main', 1), viewport('inset', 2)]);
+    overlay.draw([viewport('main', 3), viewport('inset', 2)]);
+    // deck.gl drew again with the same camera, such as for a layer animation
+    overlay.draw(overlay.viewports);
+    expect(frames, 'once per frame').toEqual([1, 3, 3]);
+    expect(renders, 'no render for a frame').toBe(1);
+
+    // A new callback is used without a frame in between, and a new view is read at once
+    app.rerender(
+      <MapDeckGL>
+        <Probe scale={10} viewId="inset" />
+      </MapDeckGL>
+    );
+    expect(frames.at(-1), 'called for the new view when it changes').toBe(20);
+    overlay.draw([viewport('main', 4), viewport('inset', 5)]);
+    expect(frames.at(-1), 'the latest callback').toBe(50);
+
+    const count = frames.length;
+    app.unmount();
+    overlay.draw([viewport('main', 6), viewport('inset', 7)]);
+    expect(frames.length, 'not called after unmount').toBe(count);
   });
 
   it('useDeck returns the overlay before its first frame, so a component can add it to a map', () => {

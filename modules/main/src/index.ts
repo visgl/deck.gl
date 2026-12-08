@@ -143,6 +143,7 @@ export {
   createDeckGL,
   Html,
   useDeck,
+  useFrame,
   useProjection,
   useViewState,
   createEffectComponent,

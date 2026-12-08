@@ -99,7 +99,14 @@ describe('Top-level imports', () => {
 
   test('deck.gl React exports', () => {
     expect(DeckGL, 'DeckGL is the @deck.gl/react renderer').toBe(react.DeckGL);
-    for (const name of ['createDeckGL', 'Html', 'useDeck', 'useProjection', 'useViewState']) {
+    for (const name of [
+      'createDeckGL',
+      'Html',
+      'useDeck',
+      'useFrame',
+      'useProjection',
+      'useViewState'
+    ]) {
       expect(deck[name], `${name} is re-exported from @deck.gl/react`).toBe(react[name]);
     }
     expect('default' in deck, 'deck.gl has no default export').toBe(false);
