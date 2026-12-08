@@ -10005,13 +10005,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"expr-eval@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "expr-eval@npm:2.0.2"
-  checksum: 10c0/642f112ff28ea34574c595c3ad73ccd8e638498879a4dd28620c4dabebab2e11987a851266ba81883dae85a5800e0c93b3d06f81718b71a215f831534646e4f2
-  languageName: node
-  linkType: hard
-
 "express@npm:^4.22.1":
   version: 4.22.3
   resolution: "express@npm:4.22.3"
@@ -14705,6 +14698,7 @@ __metadata:
     "@loaders.gl/scene": "npm:^5.0.5"
     "@loaders.gl/services": "npm:^5.0.5"
     "@loaders.gl/tiles-3d": "npm:^5.0.5"
+    "@math.gl/sql": "npm:^5.0.6"
     "@mdx-js/react": "npm:^3.1.0"
     "@monaco-editor/react": "npm:^4.7.0"
     "@mui/icons-material": "npm:^9.6.0"
@@ -14718,7 +14712,6 @@ __metadata:
     d3-hierarchy: "npm:^2.0.0"
     d3-request: "npm:^1.0.6"
     d3-scale: "npm:^4.0.0"
-    expr-eval: "npm:^2.0.2"
     mapbox-gl: "npm:^3.0.0"
     maplibre-gl: "npm:^5.24.1"
     monaco-editor: "npm:^0.39.0"

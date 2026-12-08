@@ -22,6 +22,7 @@
     "vite": "^8.4.2"
   },
   "resolutions": {
+    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
     "tar": "8.0.2",
     "fflate@npm:0.7.4": "0.7.5"
   }
