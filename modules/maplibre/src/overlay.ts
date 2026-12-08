@@ -12,10 +12,9 @@ import {
   moveMapToViewState,
   removeMapLibreDeckInstance
 } from './deck-utils';
-import {getMapLibreProjection} from './compatibility';
 import {resolveMapLibreLayerGroups} from './resolve-layer-groups';
 
-import type {DeckProps, LayersList, Viewport} from '@deck.gl/core';
+import type {DeckProps, LayersList, View, Viewport} from '@deck.gl/core';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {ControlPosition, IControl, Map as MapLibreMap} from 'maplibre-gl';
 
@@ -268,6 +267,8 @@ export default class MapLibreOverlay implements IControl {
     });
 
     map.on('styledata', this._handleStyleChange);
+    // `setProjection` changes the projection without a `styledata` event
+    map.on('projectiontransition', this._updateViews);
     this._resolveLayerGroups([], this._props.layers);
 
     return document.createElement('div');
@@ -294,6 +295,7 @@ export default class MapLibreOverlay implements IControl {
 
   private _onRemoveInterleaved(map: MapLibreMap): void {
     map.off('styledata', this._handleStyleChange);
+    map.off('projectiontransition', this._updateViews);
     map.off('sourcedata', this._handleSourceData);
     const appliedLayers = this._appliedLayers ?? this._props.layers;
     this._appliedLayers = undefined;
@@ -331,11 +333,12 @@ export default class MapLibreOverlay implements IControl {
 
   private _handleStyleChange = () => {
     this._resolveLayerGroups(this._props.layers, this._props.layers);
-    if (!this._map) {
-      return;
-    }
+    this._updateViews();
+  };
 
-    if (getMapLibreProjection(this._map)) {
+  /** Matches the map view to the map's projection */
+  private _updateViews = () => {
+    if (this._map) {
       this._deck?.setProps({views: this._getViews(this._map)});
     }
   };
@@ -356,11 +359,14 @@ export default class MapLibreOverlay implements IControl {
     }
 
     const views = Array.isArray(this._props.views) ? this._props.views : [this._props.views];
-    const hasMapLibreView = views.some((view: any) => view.id === MAPLIBRE_VIEW_ID);
-    if (hasMapLibreView) {
-      return this._props.views;
+    const mapViewIndex = views.findIndex((view: any) => view.id === MAPLIBRE_VIEW_ID);
+    if (mapViewIndex < 0) {
+      return [getMapLibreDefaultView(map), ...views];
     }
-    return [getMapLibreDefaultView(map), ...views];
+    // The app's 'maplibre' view follows the map between Mercator and globe
+    const result: View[] = views.slice();
+    result[mapViewIndex] = getMapLibreDefaultView(map, views[mapViewIndex]);
+    return result;
   }
 
   private _updateViewState = () => {

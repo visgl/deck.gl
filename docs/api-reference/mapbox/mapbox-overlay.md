@@ -180,10 +180,10 @@ When using `MapboxOverlay` with multiple views passed to the `views` prop, only 
 With that said, it is still possible to take advantage of deck's multi-view system and render a mapbox base map onto any one `MapView` of your choice by setting the `views` array and a `layerFilter` callback.
 
 **View ID Conventions:**
-- `MapboxOverlay` internally uses a `MapView` with the id `"mapbox"` to synchronize with the base map's camera.
+- `MapboxOverlay` internally uses a `MapView`, or a `GlobeView` on a globe basemap, with the id `"mapbox"` to synchronize with the base map's camera.
 - You can reference this view id in your `layerFilter` to control which layers render on the main map.
 - When providing custom views, you do **not** need to explicitly include a view with id `"mapbox"` - it will be automatically injected if not present.
-- If you want to customize the mapbox-synchronized view (e.g., to control draw order with other custom views), you can explicitly define a `MapView({id: 'mapbox'})` in your views array.
+- If you want to customize the mapbox-synchronized view (e.g., to control draw order with other custom views), you can explicitly define a `MapView({id: 'mapbox'})` in your views array. It keeps its props, such as `resolution`, when the map switches between Mercator and globe. On a globe, it subdivides layers in 10° steps unless it sets `resolution`.
 
 ```ts
 import {MapboxOverlay} from '@deck.gl/mapbox';

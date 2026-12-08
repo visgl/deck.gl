@@ -3,7 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '@deck.gl/core';
-import type {Viewport, MapViewState, Layer} from '@deck.gl/core';
+import type {
+  Viewport,
+  MapViewState,
+  Layer,
+  View,
+  GlobeViewProps,
+  MapViewProps
+} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type MapboxLayerGroup from './mapbox-layer-group';
 import type {CameraOptions, LayerOverlayProps, Map} from './types';
@@ -236,11 +243,32 @@ export function getProjection(map: Map): 'mercator' | 'globe' {
   return 'mercator';
 }
 
-export function getDefaultView(map: Map): GlobeView | MapView {
+/**
+ * Returns the view that draws in the map's projection.
+ * @param map The map
+ * @param view The app's view with the map view's id, if any. Its props, such as `resolution`,
+ * are kept when the map switches between Mercator and globe.
+ */
+export function getDefaultView(map: Map, view?: View): GlobeView | MapView {
+  const props: GlobeViewProps & MapViewProps = {
+    ...(view?.props as GlobeViewProps & MapViewProps),
+    id: MAPBOX_VIEW_ID
+  };
   if (getProjection(map) === 'globe') {
-    return new GlobeView({id: MAPBOX_VIEW_ID, resolution: GLOBE_RESOLUTION});
+    if (view instanceof GlobeView && props.resolution !== undefined) {
+      return view;
+    }
+    return new GlobeView({...props, resolution: props.resolution ?? GLOBE_RESOLUTION});
   }
-  return new MapView({id: MAPBOX_VIEW_ID});
+  if (view instanceof MapView) {
+    return view;
+  }
+  if (props.parameters?.cullMode === 'back') {
+    // Drop the back-face culling that GlobeView adds to its parameters
+    const {cullMode, ...parameters} = props.parameters;
+    props.parameters = parameters;
+  }
+  return new MapView(props);
 }
 
 export function getViewState(map: Map): MapViewState & {
