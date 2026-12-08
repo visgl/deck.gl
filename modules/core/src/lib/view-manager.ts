@@ -43,7 +43,6 @@ export type ViewStateObject<ViewsT extends ViewOrViews> =
 /** Canvas id used by views that do not declare a presentation canvas. */
 export const DEFAULT_CANVAS_ID = 'default-canvas';
 
-/** Event manager assigned to a view's current presentation canvas. */
 /**
  * Controller options that a controller state keeps beside the camera. `MapController` defaults
  * `maxBounds` to `[[-Infinity, -90], [Infinity, 90]]`, which does not survive JSON and is not a
@@ -51,6 +50,7 @@ export const DEFAULT_CANVAS_ID = 'default-canvas';
  */
 const CONTROLLER_OPTION_KEYS = ['maxBounds', 'maxBoundsPadding', 'rubberBand'];
 
+/** Event manager assigned to a view's current presentation canvas. */
 type ViewEventManager = {
   /** Presentation canvas receiving the view's controller events. */
   canvasId: string;
