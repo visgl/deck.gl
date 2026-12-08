@@ -5,6 +5,8 @@
 import {createContext, useCallback, useContext, useMemo, useRef, useSyncExternalStore} from 'react';
 import type {Deck, MapViewState, Viewport} from '@deck.gl/core';
 import type {DeckGLRenderer} from '../shared/store';
+import {useEffectEvent} from '../shared/use-effect-event';
+import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {DeckConnectionContext, type DeckConnection} from './deck-connection';
 
 /** The `viewId` of the enclosing `<Html>`, which the viewport hooks use by default. */
@@ -81,27 +83,97 @@ export function useViewport(viewId: string | undefined, hookName: string): Viewp
  * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
  * @returns The view state, or `null` before deck.gl first draws the view.
  */
-export function useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null {
+export function useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null;
+/**
+ * Returns a value derived from a view's view state, and re-renders the component only when that
+ * value changes, compared with `Object.is`. Experimental.
+ * @typeParam ViewStateT The view's view state type. Default: `MapViewState`.
+ * @typeParam SelectedT The type `select` returns.
+ * @param select Derives the value, such as `viewState => Math.floor(viewState.zoom)`.
+ * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
+ * @returns The value, or `null` before deck.gl first draws the view.
+ */
+export function useViewState<ViewStateT = MapViewState, SelectedT = unknown>(
+  select: (viewState: ViewStateT) => SelectedT,
+  viewId?: string
+): SelectedT | null;
+export function useViewState(
+  selectOrViewId?: string | ((viewState: any) => unknown),
+  maybeViewId?: string
+): unknown {
   /** The enclosing `DeckGL`'s connection. */
   const connection = useDeckConnection('useViewState');
   /** The enclosing `<Html>`'s `viewId`, the default view. */
   const htmlViewId = useContext(HtmlViewContext);
-  viewId ??= htmlViewId;
-  /** The view state read for the last viewport, so a new object is only made on camera changes. */
-  const cache = useRef<{viewport: Viewport; viewState: unknown} | null>(null);
-  /** Reads the view state once for each new viewport, for `useSyncExternalStore` to compare. */
-  const getViewState = useCallback(() => {
+  /** The function that derives the value, if the first argument is one. */
+  const select = typeof selectOrViewId === 'function' ? selectOrViewId : undefined;
+  /** The latest `select`, so an inline function does not resubscribe the component. */
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  /** The view to read. */
+  const viewId = (select ? maybeViewId : (selectOrViewId as string | undefined)) ?? htmlViewId;
+  /** The value read for the last viewport, so it is only read again on camera changes. */
+  const cache = useRef<{viewport: Viewport; value: unknown} | null>(null);
+  /** Reads the value once for each new viewport, for `useSyncExternalStore` to compare. */
+  const getValue = useCallback(() => {
     /** The view's viewport in the last frame. */
     const viewport = findViewport(connection, viewId);
     if (!viewport) {
       return null;
     }
     if (cache.current?.viewport !== viewport) {
-      cache.current = {viewport, viewState: connection.getViewState(viewport.id)};
+      /** The view's view state in the last frame. */
+      const viewState = connection.getViewState(viewport.id);
+      cache.current = {
+        viewport,
+        value: selectRef.current && viewState ? selectRef.current(viewState) : viewState
+      };
     }
-    return cache.current.viewState;
+    return cache.current.value;
   }, [connection, viewId]);
-  return useSyncExternalStore(connection.subscribe, getViewState, () => null) as ViewStateT | null;
+  return useSyncExternalStore(connection.subscribe, getValue, () => null);
+}
+
+/** What a `useFrame` callback receives. */
+export type Frame<ViewStateT = MapViewState> = {
+  /** The view's viewport in the frame deck.gl just drew. */
+  viewport: Viewport;
+  /** The view's view state in that frame. */
+  viewState: ViewStateT;
+};
+
+/**
+ * Calls `callback` after each frame deck.gl draws, before the browser shows it, without rendering
+ * the component. Use it to write to the DOM or a ref at frame rate. Experimental.
+ * @typeParam ViewStateT The view's view state type. Default: `MapViewState`.
+ * @param callback Receives the frame's viewport and view state for the view. It is not called
+ * before deck.gl first draws the view.
+ * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
+ */
+export function useFrame<ViewStateT = MapViewState>(
+  callback: (frame: Frame<ViewStateT>) => void,
+  viewId?: string
+): void {
+  /** The enclosing `DeckGL`'s connection. */
+  const connection = useDeckConnection('useFrame');
+  /** The enclosing `<Html>`'s `viewId`, the default view. */
+  const htmlViewId = useContext(HtmlViewContext);
+  viewId ??= htmlViewId;
+  /** The latest `callback`, so an inline function does not resubscribe the component. */
+  const onFrame = useEffectEvent(callback);
+  useIsomorphicLayoutEffect(() => {
+    /** Reads the frame and calls the callback. */
+    const run = () => {
+      /** The view's viewport in the last frame. */
+      const viewport = findViewport(connection, viewId);
+      if (viewport) {
+        onFrame({viewport, viewState: connection.getViewState(viewport.id) as ViewStateT});
+      }
+    };
+    // Run now too: the component may mount after deck.gl has drawn, with no frame to follow
+    run();
+    return connection.subscribe(run);
+  }, [connection, viewId, onFrame]);
 }
 
 /** Converts between positions in a view's coordinates and pixels in its area. */
