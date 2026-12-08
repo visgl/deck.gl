@@ -17,9 +17,11 @@ function makeTile(id: string, parent: object, type: string = TILE_TYPE.SCENEGRAP
 function makeLayer(props: Record<string, unknown>, tiles: object[]) {
   const layer = new Tile3DLayer(props);
   layer.state = {
-    tileset3d: {tiles, selectedTiles: tiles, destroy: vi.fn()},
+    tileset3d: {tiles, selectedTiles: tiles, destroy: vi.fn(), isLoaded: () => true},
     layerMap: {}
   } as never;
+  layer.internalState = {layer, subLayers: [], isAsyncPropLoading: () => false} as never;
+  vi.spyOn(layer, 'setNeedsUpdate').mockImplementation(() => {});
   // @ts-expect-error private method
   const getSubLayer = vi.spyOn(layer, '_getSubLayer').mockImplementation(tile => ({id: tile.id}));
   const renderedIds = () => (layer.renderLayers() as {id: string}[]).map(sublayer => sublayer.id);
@@ -46,57 +48,19 @@ test('Tile3DLayer#_maxNewTilesPerFrame creates new glTF tiles over several frame
     makeTile('a3', parentA)
   ];
   const {layer, renderedIds} = makeLayer({_maxNewTilesPerFrame: 2}, tiles);
-  layer.internalState = {layer} as never;
-  const setNeedsUpdate = vi.spyOn(layer, 'setNeedsUpdate').mockImplementation(() => {});
 
-  expect(renderedIds(), 'siblings together; meshes are not held back').toEqual([
-    'a1',
-    'a2',
-    'mesh',
-    'a3'
-  ]);
-  expect(frames, 'requests the next batch').toHaveLength(1);
-
-  frames[0](0);
-  expect(setNeedsUpdate, 'updates the layer next frame').toHaveBeenCalledOnce();
-  expect(layer.state.nextTilesFrame, 'clears the request').toBeUndefined();
+  expect(renderedIds(), 'siblings first; meshes are not held back').toEqual(['a1', 'a2', 'mesh']);
+  expect(layer.isLoaded, 'waits for the deferred tiles').toBe(false);
+  frames.shift()!(0);
+  expect(layer.setNeedsUpdate, 'updates the layer next frame').toHaveBeenCalledOnce();
+  expect(renderedIds()).toEqual(['a1', 'b1', 'a2', 'mesh', 'b2']);
+  frames.shift()!(0);
   expect(renderedIds(), 'creates the rest').toEqual(['a1', 'b1', 'a2', 'mesh', 'b2', 'a3']);
-  expect(frames, 'nothing left to defer').toHaveLength(1);
+  expect(layer.isLoaded).toBe(true);
 });
 
-test('Tile3DLayer#_maxNewTilesPerFrame does not split siblings', () => {
+test('Tile3DLayer#_maxNewTilesPerFrame counts every update in a frame', () => {
   const frames = stubFrames();
-  const parent = {id: 'p'};
-  const tiles = ['t1', 't2', 't3', 't4'].map(id => makeTile(id, parent));
-  const {renderedIds} = makeLayer({_maxNewTilesPerFrame: 2}, tiles);
-
-  expect(renderedIds()).toEqual(['t1', 't2', 't3', 't4']);
-  expect(frames, 'nothing left to defer').toHaveLength(0);
-});
-
-test('Tile3DLayer#_maxNewTilesPerFrame splits a sibling group that is too large', () => {
-  const frames = stubFrames();
-  const parent = {id: 'p'};
-  const tiles = Array.from({length: 10}, (_, index) => makeTile(`t${index}`, parent));
-  const {layer, renderedIds} = makeLayer({_maxNewTilesPerFrame: 2}, tiles);
-  layer.internalState = {layer} as never;
-  vi.spyOn(layer, 'setNeedsUpdate').mockImplementation(() => {});
-
-  const createdPerFrame: number[] = [];
-  let created = 0;
-  let frame: FrameRequestCallback | undefined;
-  do {
-    frame?.(0);
-    const rendered = renderedIds().length;
-    createdPerFrame.push(rendered - created);
-    created = rendered;
-    frame = frames.shift();
-  } while (frame);
-  expect(createdPerFrame, 'never more than twice the limit').toEqual([2, 2, 2, 4]);
-});
-
-test('Tile3DLayer#_maxNewTilesPerFrame applies after a prop change', () => {
-  stubFrames();
   const tiles = ['a', 'b', 'c'].map(id => makeTile(`${id}1`, {id}));
   const {layer, getSubLayer, renderedIds} = makeLayer({_maxNewTilesPerFrame: 1}, tiles);
   layer.context = {} as never;
@@ -105,8 +69,18 @@ test('Tile3DLayer#_maxNewTilesPerFrame applies after a prop change', () => {
   const changeFlags = {propsChanged: true};
   layer.updateState({props: layer.props, oldProps: layer.props, changeFlags} as never);
   getSubLayer.mockClear();
-  expect(renderedIds(), 'creates one more tile').toEqual(['a1', 'b1']);
-  expect(getSubLayer, 'updates a1 and creates b1').toHaveBeenCalledTimes(2);
+  expect(renderedIds(), 'a prop change in the same frame creates no tile').toEqual(['a1']);
+  expect(getSubLayer, 'updates a1').toHaveBeenCalledOnce();
+  frames.shift()!(0);
+  expect(renderedIds(), 'creates one more tile next frame').toEqual(['a1', 'b1']);
+});
+
+test('Tile3DLayer#_maxNewTilesPerFrame counts a tile selected by two views once', () => {
+  stubFrames();
+  const tiles = ['a', 'b'].map(id => makeTile(`${id}1`, {id}));
+  const {layer, renderedIds} = makeLayer({_maxNewTilesPerFrame: 1}, tiles);
+  layer.state.tileset3d!.selectedTiles = [tiles[0], tiles[0], tiles[1]] as never;
+  expect(renderedIds()).toEqual(['a1']);
 });
 
 test('Tile3DLayer#finalizeState cancels the next batch', () => {
@@ -117,6 +91,7 @@ test('Tile3DLayer#finalizeState cancels the next batch', () => {
   const {layer, renderedIds} = makeLayer({_maxNewTilesPerFrame: 1}, tiles);
   renderedIds();
 
+  layer.internalState = null;
   layer.finalizeState({} as never);
   expect(cancelAnimationFrame).toHaveBeenCalledWith(1);
 });
