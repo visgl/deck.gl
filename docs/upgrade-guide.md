@@ -254,6 +254,10 @@ With [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) 
 
 The view state that [`onViewStateChange`](./api-reference/core/deck.md#onviewstatechange) receives no longer includes the controller options `maxBounds`, `maxBoundsPadding` and `rubberBand`, unless your view state sets them. Since v9.3 it included them, with a default `maxBounds` of `[[-Infinity, -90], [Infinity, 90]]` on `MapView`. If you read these from the view state, read them from your [`controller`](./api-reference/core/controller.md#options) options.
 
+### Touch pinch recognition
+
+Touch pinch and two-finger pan now wait for both fingers to move before they start, using mjolnir.js's `coherent` conditions. A pinch `threshold` set in [`eventRecognizerOptions`](./api-reference/core/deck.md#eventrecognizeroptions) no longer applies, because the `coherent` conditions decide when a pinch starts. To use your `threshold` as before, also pass `coherent: []`.
+
 ### Deck props set to `undefined`
 
 A [`Deck`](./api-reference/core/deck.md) prop set to `undefined`, in the constructor or in
