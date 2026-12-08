@@ -21,6 +21,7 @@ describe('native entrypoint export matrix', () => {
       'createViewComponent',
       'createWidgetComponent',
       'useDeck',
+      'useFrame',
       'useProjection',
       'useViewState'
     ]);
