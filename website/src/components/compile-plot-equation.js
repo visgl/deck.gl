@@ -15,9 +15,12 @@ export function compilePlotEquation(source) {
     if (/\^|\*\*/.test(source)) {
       return null;
     }
+    /** Parsed formula validated before evaluation. */
     const expression = parse(source);
     validateExpressionAST(expression);
+    /** Evaluator reused for every point in the plot grid. */
     const evaluate = compile(expression);
+    /** Holds the math functions and coordinates without inherited properties. */
     const context = Object.assign(Object.create(null), BASIC_MATH_FUNCTION_LIBRARY, {
       PI: Math.PI,
       E: Math.E
@@ -26,6 +29,7 @@ export function compilePlotEquation(source) {
       context.x = x;
       context.y = y;
       try {
+        /** Only numeric results can be used as plot heights. */
         const result = evaluate(context);
         return typeof result === 'number' ? result : NaN;
       } catch {
