@@ -8,7 +8,6 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "deck.gl": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.0.0",
     "react": "^19.2.0",
@@ -17,6 +16,9 @@
   },
   "devDependencies": {
     "typescript": "^4.6.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }
