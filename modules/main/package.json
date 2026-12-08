@@ -64,8 +64,8 @@
   "peerDependencies": {
     "@arcgis/core": "^4.0.0",
     "maplibre-gl": "^4.5.1 || ^5.0.0 || ^6.0.0",
-    "react": ">=16.3.0",
-    "react-dom": ">=16.3.0"
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "peerDependenciesMeta": {
     "@arcgis/core": {
