@@ -810,13 +810,15 @@ test('MapLibreOverlay keeps markers and popups above overlaid rendering', async 
     await new Promise<void>(resolve => map.once('load', () => resolve()));
     // One marker before the overlay and one after: the order they are added in must not matter
     const markerBefore = new MapLibreV5Marker().setLngLat([0, 0]).addTo(map);
-    const overlay = new MapLibreOverlay({device, interleaved: false, layers: []});
+    // No shared `device`, so each overlay creates its own canvas inside its container
+    const overlay = new MapLibreOverlay({interleaved: false, layers: []});
     map.addControl(overlay);
     await waitForRender(() => Boolean(overlay._deck?.isInitialized));
     const markerAfter = new MapLibreV5Marker().setLngLat([1, 1]).addTo(map);
     const popup = new MapLibreV5Popup().setLngLat([0, 0]).setText('Popup').addTo(map);
 
     const canvasContainer = overlay._deck!.props.parent as HTMLElement;
+    expect(canvasContainer.contains(overlay.getCanvas())).toBe(true);
     // With no z-index on either, the element later in the document paints on top
     expect(getComputedStyle(canvasContainer).zIndex).toBe('auto');
     for (const element of [
@@ -834,10 +836,11 @@ test('MapLibreOverlay keeps markers and popups above overlaid rendering', async 
     ).toBeTruthy();
 
     // A second overlay draws above the first, and still below the markers
-    const second = new MapLibreOverlay({device, interleaved: false, layers: []});
+    const second = new MapLibreOverlay({interleaved: false, layers: []});
     map.addControl(second);
     await waitForRender(() => Boolean(second._deck?.isInitialized));
     const secondContainer = second._deck!.props.parent as HTMLElement;
+    expect(secondContainer.contains(second.getCanvas())).toBe(true);
     expect(canvasContainer.nextElementSibling).toBe(secondContainer);
     expect(
       secondContainer.compareDocumentPosition(markerBefore.getElement()) &
