@@ -245,9 +245,9 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard. */
   onInteractionStateChange?: (state: InteractionState) => void;
   /** Called just before the canvas rerenders. */
-  onBeforeRender?: (context: {device: Device; gl: WebGL2RenderingContext}) => void;
+  onBeforeRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
   /** Called right after the canvas rerenders. */
-  onAfterRender?: (context: {device: Device; gl: WebGL2RenderingContext}) => void;
+  onAfterRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
   /** Called once after gl context and all Deck components are created. */
   onLoad?: () => void;
   /** Called if deck.gl encounters an error.
@@ -508,9 +508,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       typedArrayManager.setOptions(props._typedArrayManagerProps);
     }
 
+    /** Captures the original loop so deferred startup can detect finalization or replacement. */
     const animationLoop = this.animationLoop;
     if (deviceOrPromise instanceof Promise) {
-      // Deck may be finalized while the adapter is still creating the device.
       deviceOrPromise.then(
         () => {
           if (this.animationLoop === animationLoop) {
