@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {GLSLShaderAssembler, resolveShaderPlugins, type ShaderPlugin} from '@luma.gl/shaders';
 import log from './log';
 
 type LegacyInjection = string | {injection: string; order?: number};
@@ -24,6 +25,9 @@ const injectPlugins = new WeakSet<object>();
 function isInjectPlugin(plugin: object): boolean {
   return injectPlugins.has(plugin);
 }
+
+// All the plugins that hold converted `inject` fields, of shader descriptors and shader modules
+const legacyPlugins = new WeakSet<object>();
 
 // Merge two luma.gl shader descriptors
 export function mergeShaders(target, source) {
@@ -57,13 +61,19 @@ export function mergeShaders(target, source) {
     // luma.gl assembles the `inject` option after all the plugins. Keep that order: collect
     // the converted injections in one plugin, and keep this plugin after the other plugins.
     const plugins: any[] = result.plugins || [];
-    const injections = [
-      ...plugins.filter(isInjectPlugin).flatMap(plugin => plugin.injections),
-      ...parts.flatMap(part => part.injections)
-    ];
+    // Keep the order of deck.gl 9: all injections of the target, then all injections of the source
+    const sourcePlugins = 'plugins' in source ? source.plugins || [] : [];
+    const injectionGroups = [target.plugins || [], sourcePlugins].flatMap(
+      (descriptorPlugins, i) => [
+        ...descriptorPlugins.filter(isInjectPlugin),
+        {injections: parts[i].injections}
+      ]
+    );
+    const injections = [...new Set(injectionGroups)].flatMap(group => group.injections);
     if (injections.length) {
       const injectPlugin = {name: 'layer-inject', injections};
       injectPlugins.add(injectPlugin);
+      legacyPlugins.add(injectPlugin);
       result.plugins = [...plugins.filter(plugin => !isInjectPlugin(plugin)), injectPlugin];
     }
     // luma.gl assembles the other keys (regular expressions) from the `inject` option
@@ -100,7 +110,10 @@ export function convertLegacyInjections(shaders) {
       if (module.inject) {
         const owner = `shader module "${module.name}"`;
         const {plugin, rest} = splitLegacyInjections(module.inject, owner, module.name);
-        if (plugin) plugins.push(plugin);
+        if (plugin) {
+          legacyPlugins.add(plugin);
+          plugins.push(plugin);
+        }
         for (const key in rest) {
           warnOnce(`${owner}: injection "${key}" is not a named target and is ignored`);
         }
@@ -114,6 +127,35 @@ export function convertLegacyInjections(shaders) {
   // mergeShaders converts the `inject` field of the descriptor
   const {inject, ...result} = shaders;
   return mergeShaders(result, {plugins, ...(inject && {inject})});
+}
+
+/**
+ * A GLSL shader assembler that assembles the converted `inject` plugins after the other plugins.
+ * A layer subclass can append a plugin after `Layer.getShaders` converts the legacy injections.
+ * deck.gl 9 assembled the module injections of an extension after the `inject` field of such a
+ * subclass (TripsLayer).
+ */
+export class LegacyInjectGLSLShaderAssembler extends GLSLShaderAssembler {
+  assembleGLSLShaderPair(props: AssembleShaderProps) {
+    return super.assembleGLSLShaderPair(moveLegacyPluginsLast(props));
+  }
+}
+
+type AssembleShaderProps = Parameters<GLSLShaderAssembler['assembleGLSLShaderPair']>[0];
+
+/** Resolve the plugin injections again, with the converted `inject` plugins after the others. */
+function moveLegacyPluginsLast(props: AssembleShaderProps): AssembleShaderProps {
+  // luma.gl Model passes its `plugins` prop with the assembly props
+  const plugins: ShaderPlugin[] = (props as {plugins?: ShaderPlugin[]}).plugins || [];
+  const firstLegacyIndex = plugins.findIndex(plugin => legacyPlugins.has(plugin));
+  if (firstLegacyIndex < 0 || plugins.slice(firstLegacyIndex).every(p => legacyPlugins.has(p))) {
+    return props;
+  }
+  const orderedPlugins = [
+    ...plugins.filter(plugin => !legacyPlugins.has(plugin)),
+    ...plugins.filter(plugin => legacyPlugins.has(plugin))
+  ];
+  return {...props, pluginInjections: resolveShaderPlugins(orderedPlugins, 'glsl').injections};
 }
 
 /**

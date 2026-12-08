@@ -5,12 +5,12 @@
 import {
   type ShaderAssembler,
   type ShaderInjectionTarget,
-  GLSLShaderAssembler,
   WGSLShaderAssembler,
   gouraudMaterial,
   phongMaterial
 } from '@luma.gl/shaders';
 import {GPUVectorModel, Model} from '@luma.gl/engine';
+import {LegacyInjectGLSLShaderAssembler} from '../utils/shader';
 import {layerUniforms} from './misc/layer-uniforms';
 import color from './color/color';
 import geometry from './misc/geometry';
@@ -56,7 +56,7 @@ const SHADER_INJECTION_TARGETS: ShaderInjectionTarget[] = [
 
 function createShaderAssembler(language: 'glsl' | 'wgsl'): ShaderAssembler {
   const shaderAssembler =
-    language === 'wgsl' ? new WGSLShaderAssembler() : new GLSLShaderAssembler();
+    language === 'wgsl' ? new WGSLShaderAssembler() : new LegacyInjectGLSLShaderAssembler();
 
   for (const shaderModule of DEFAULT_MODULES) {
     shaderAssembler.addDefaultModule(shaderModule);
