@@ -5,17 +5,20 @@
   "compilerOptions": {
     "composite": true,
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "types": ["google.maps"]
   },
   "references": [
     {"path": "../aggregation-layers"},
-    {"path": "../carto"},
+    {"path": "../core"},
+    {"path": "../extensions"},
     {"path": "../geo-layers"},
     {"path": "../google-maps"},
     {"path": "../json"},
     {"path": "../layers"},
     {"path": "../mapbox"},
     {"path": "../maplibre"},
-    {"path": "../mesh-layers"}
+    {"path": "../mesh-layers"},
+    {"path": "../widgets"}
   ]
 }

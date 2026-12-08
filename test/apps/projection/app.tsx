@@ -1,24 +1,29 @@
 import * as React from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL, Html} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {
   View,
   PickingInfo,
   MapView,
   MapViewState,
-  _GlobeView as GlobeView,
+  GlobeView,
   GlobeViewState,
   OrthographicView,
   OrthographicViewState
 } from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
 import {makePointGrid, makeLineGrid, Point} from './data';
 import {Map, Source, Layer} from 'react-map-gl/maplibre';
 // Use dev build for source map and debugging
 import maplibregl from 'maplibre-gl/dist/maplibre-gl-dev';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import {CPULineLayer} from './cpu-line-layer';
 
+/** Fills the `<Html>` element, which has the canvas's size. */
+const MAP_SIZE = {width: '100%', height: '100%'};
+
+/** The view, camera, data grid and base map of each mode. */
 const VIEWS: Record<
   string,
   {
@@ -90,11 +95,17 @@ const VIEWS: Record<
   }
 } as const;
 
+/** Shows the picked point's coordinates. */
 function getTooltip({object}: PickingInfo): string | null {
   return object ? JSON.stringify(object) : null;
 }
 
+/**
+ * A grid of points in deck.gl over the same grid as lines in the base map, to compare how the
+ * two project. The select switches between views.
+ */
 function App() {
+  /** The mode to show, a key of `VIEWS`. */
   const [viewMode, setViewMode] = React.useState<keyof typeof VIEWS>('map');
 
   const opts = VIEWS[viewMode];
@@ -114,60 +125,69 @@ function App() {
     };
   }, [lineData]);
 
-  const layers = [
-    // Reference grid when base map is not available (non-geo)
-    !opts.baseMap &&
-      new CPULineLayer<Point[]>({
-        id: 'lines',
-        data: lineData,
-        getStartPosition: d => d[0],
-        getEndPosition: d => d[1]
-      }),
-    new ScatterplotLayer<Point>({
-      id: 'points',
-      data: pointData,
-      getPosition: d => d,
-      getRadius: 5,
-      getFillColor: d => [
-        ((d[0] - opts.xRange[0]) / (opts.xRange[1] - opts.xRange[0])) * 255,
-        ((d[1] - opts.yRange[0]) / (opts.yRange[1] - opts.yRange[0])) * 255,
-        0
-      ],
-      opacity: 0.8,
-      radiusUnits: 'pixels',
-      radiusMaxPixels: 5,
-      pickable: true
-    })
-  ];
-
   return (
     <>
       <DeckGL
         controller
         parameters={{cullMode: 'back'}}
-        views={opts.view}
         initialViewState={opts.viewState}
-        layers={layers}
         getTooltip={getTooltip}
       >
+        <deckView view={opts.view} />
+        {/* The base map follows deck.gl's camera, so its grid lines show where it projects */}
         {opts.baseMap && (
-          <Map
-            reuseMaps
-            mapLib={maplibregl}
-            projection={opts.baseMap}
-            mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
-          >
-            <Source type="geojson" data={lineDataGeoJson}>
-              <Layer
-                type="line"
-                paint={{
-                  'line-color': 'black',
-                  'line-width': 1
-                }}
-              />
-            </Source>
-          </Map>
+          <Html behind>
+            {viewState => (
+              <Map
+                {...viewState}
+                reuseMaps
+                mapLib={maplibregl}
+                projection={opts.baseMap || undefined}
+                mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+                interactive={false}
+                style={MAP_SIZE}
+              >
+                <Source type="geojson" data={lineDataGeoJson}>
+                  <Layer
+                    type="line"
+                    paint={{
+                      'line-color': 'black',
+                      'line-width': 1
+                    }}
+                  />
+                </Source>
+              </Map>
+            )}
+          </Html>
         )}
+        {/* Reference grid when base map is not available (non-geo) */}
+        {!opts.baseMap && (
+          <deckLayer
+            layer={
+              new CPULineLayer<Point[]>({
+                id: 'lines',
+                data: lineData,
+                getStartPosition: d => d[0],
+                getEndPosition: d => d[1]
+              })
+            }
+          />
+        )}
+        <ScatterplotLayer<Point>
+          id="points"
+          data={pointData}
+          getPosition={d => d}
+          getRadius={5}
+          getFillColor={d => [
+            ((d[0] - opts.xRange[0]) / (opts.xRange[1] - opts.xRange[0])) * 255,
+            ((d[1] - opts.yRange[0]) / (opts.yRange[1] - opts.yRange[0])) * 255,
+            0
+          ]}
+          opacity={0.8}
+          radiusUnits="pixels"
+          radiusMaxPixels={5}
+          pickable={true}
+        />
       </DeckGL>
       <select
         value={viewMode}

@@ -5,7 +5,7 @@
 import {test, expect, describe} from 'vitest';
 import '@luma.gl/core';
 
-import DeckGL from 'deck.gl';
+import {DeckGL} from 'deck.gl';
 import * as deck from 'deck.gl';
 
 import * as layers from '@deck.gl/layers';
@@ -88,8 +88,21 @@ describe('Top-level imports', () => {
     }
   });
 
-  test('deck.gl default import', () => {
-    expect(DeckGL, 'DeckGL symbol imported from /react').toBeTruthy();
+  test('GlobeView exports', () => {
+    for (const exports of [core, deck]) {
+      for (const name of ['GlobeView', 'GlobeViewport', 'GlobeController']) {
+        expect(exports[name], `${name} is exported`).toBeTruthy();
+        expect(exports[`_${name}`], `_${name} is a deprecated alias`).toBe(exports[name]);
+      }
+    }
+  });
+
+  test('deck.gl React exports', () => {
+    expect(DeckGL, 'DeckGL is the @deck.gl/react renderer').toBe(react.DeckGL);
+    for (const name of ['createDeckGL', 'Html', 'useDeck', 'useProjection', 'useViewState']) {
+      expect(deck[name], `${name} is re-exported from @deck.gl/react`).toBe(react[name]);
+    }
+    expect('default' in deck, 'deck.gl has no default export').toBe(false);
   });
 });
 

@@ -2,81 +2,74 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {createRef, Component} from 'react';
+import React, {useCallback, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import DeckGL from '@deck.gl/react';
-import {OrthographicView} from '@deck.gl/core';
-import {BitmapLayer} from '@deck.gl/layers';
+import {DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import {BitmapLayer} from '@deck.gl/react/layers';
 
+/** The video to play. */
 const DATA_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/ascii/Felix_BoldKingCole.mp4';
 
+/** The starting camera. */
 const INITIAL_VIEW_STATE = {
   target: [0, 0, 0],
   zoom: 0
 };
 
-export class App extends Component {
-  constructor(props) {
-    super(props);
-    this._videoRef = createRef();
-  }
+/** Style of the hidden `<video>` element that the layer reads frames from. */
+const VIDEO_STYLE = {
+  visibility: 'hidden',
+  width: '400px',
+  height: '300px'
+};
 
-  componentDidMount() {
-    this.forceUpdate();
-  }
+/** Plays a video in a `BitmapLayer`. Click the canvas to play or pause. */
+export function App() {
+  /** The `<video>` element, once it has mounted. */
+  const [video, setVideo] = useState(null);
 
-  _togglePlay() {
-    const video = this._videoRef.current;
+  /** Plays the video when it is paused or ended, and pauses it otherwise. */
+  const togglePlay = useCallback(() => {
+    if (!video) {
+      return;
+    }
     if (video.paused || video.ended) {
       video.play();
     } else {
       video.pause();
     }
-  }
+  }, [video]);
 
-  _renderLayers() {
-    return new BitmapLayer({
-      coordinateSystem: 'cartesian',
-      image: this._videoRef.current,
-      bounds: [-300, -400, 400, 300]
-    });
-  }
-
-  _renderVideo() {
-    return (
+  return (
+    <div>
+      <DeckGL
+        initialViewState={INITIAL_VIEW_STATE}
+        controller={true}
+        onClick={togglePlay}
+        _animate={true}
+      >
+        <OrthographicView />
+        <BitmapLayer
+          id="video"
+          coordinateSystem="cartesian"
+          image={video}
+          bounds={[-300, -400, 400, 300]}
+        />
+      </DeckGL>
       <video
-        ref={this._videoRef}
-        style={{
-          visibility: 'hidden',
-          width: '400px',
-          height: '300px'
-        }}
+        ref={setVideo}
+        style={VIDEO_STYLE}
         id="video"
         loop={true}
         controls
-        crossOrigin="anonymouse"
+        crossOrigin="anonymous"
       >
         <source src={DATA_URL} />
       </video>
-    );
-  }
-
-  render() {
-    return (
-      <div>
-        <DeckGL
-          layers={this._renderLayers()}
-          initialViewState={INITIAL_VIEW_STATE}
-          views={new OrthographicView({})}
-          controller={true}
-          onClick={this._togglePlay.bind(this)}
-          _animate={true}
-        />
-        {this._renderVideo()}
-      </div>
-    );
-  }
+    </div>
+  );
 }
 
 /* global document */

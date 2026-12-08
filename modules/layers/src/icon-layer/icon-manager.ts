@@ -347,7 +347,9 @@ export default class IconManager {
   }
 
   finalize(): void {
-    this._texture?.delete();
+    this._texture?.destroy();
+    // Icons still loading resolve after this point; without a texture they skip the write
+    this._texture = null;
   }
 
   getTexture(): Texture | null {
@@ -385,7 +387,7 @@ export default class IconManager {
     }
 
     if (iconAtlas) {
-      this._texture?.delete();
+      this._texture?.destroy();
       this._texture = null;
       this._externalTexture = iconAtlas;
     }

@@ -51,6 +51,19 @@ def test_register_library():
         assert r.deck_widget.custom_libraries == pydeck.settings.custom_libraries
 
 
+def test_register_library_again_replaces_entry():
+    pydeck.settings.custom_libraries = []
+    pydeck.settings.register_library("FirstLibrary", "https://deck.gl/first.js")
+    pydeck.settings.register_library("SecondLibrary", "https://deck.gl/second.js")
+    # Re-running a notebook cell registers the same name again
+    pydeck.settings.register_library("FirstLibrary", "https://deck.gl/first.mjs", module=True)
+    pydeck.settings.register_library("SecondLibrary", "https://deck.gl/second.js")
+    assert pydeck.settings.custom_libraries == [
+        {"libraryName": "FirstLibrary", "resourceUri": "https://deck.gl/first.mjs", "module": True},
+        {"libraryName": "SecondLibrary", "resourceUri": "https://deck.gl/second.js"},
+    ]
+
+
 def test_module_library_renders_as_json():
     pydeck.settings.custom_libraries = []
     pydeck.settings.register_library("EsmLibrary", "https://deck.gl/demo.mjs", module=True)
@@ -135,7 +148,7 @@ def test_register_library_argument_errors():
 
 
 def test_shared_packages_match_jupyter_widget():
-    shared_modules = pathlib.Path(__file__).parents[3] / "modules/jupyter-widget/src/playground/shared-modules.js"
+    shared_modules = pathlib.Path(__file__).parents[3] / "modules/jupyter-widget/src/playground/shared-modules.ts"
     if not shared_modules.exists():
         pytest.skip("jupyter-widget source not available")
     specifiers = re.findall(r"^  '(@[^']+)':", shared_modules.read_text(), re.M)
