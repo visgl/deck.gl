@@ -24,7 +24,6 @@ import {
 } from '@deck.gl/core';
 import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {placeElement} from '../../../modules/react/src/dom/html';
-import {watchDeckStartup} from './deck-startup-diagnostics';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -120,15 +119,12 @@ test('Html#places by viewId, position and behind', async () => {
     seen = useViewState();
     return null;
   }
-  // TEMPORARY: this test once timed out in CI before deck.gl's first frame, so report startup
-  const watch = watchDeckStartup();
   const app = renderInto(
     <DeckGL
       views={views}
       initialViewState={{main: VIEW_STATE, mini: {...VIEW_STATE, zoom: 8}}}
       width={200}
       height={200}
-      {...watch.deckProps}
     >
       <Html viewId="mini">
         <div id="in-mini" />
@@ -144,11 +140,7 @@ test('Html#places by viewId, position and behind', async () => {
   );
   // A failure must not leave this DeckGL in the page that later test files share
   try {
-    await vi
-      .waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000})
-      .catch(async error => {
-        throw await watch.explain(error);
-      });
+    await vi.waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000});
     const canvas = app.container.querySelector('canvas')!;
 
     const mini = document.querySelector('#in-mini')!.parentElement!;
@@ -177,9 +169,9 @@ test('Html#places by viewId, position and behind', async () => {
 });
 
 test('Html#moves one mounted host across the canvas when behind toggles', async () => {
-  function App({behind, deckProps}: {behind: boolean; deckProps?: Record<string, unknown>}) {
+  function App({behind}: {behind: boolean}) {
     return (
-      <DeckGL initialViewState={VIEW_STATE} width={200} height={200} {...deckProps}>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
         <Html>
           <div id="first" />
         </Html>
@@ -189,15 +181,9 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
       </DeckGL>
     );
   }
-  // TEMPORARY: this test once timed out in CI before deck.gl started, so report startup
-  const watch = watchDeckStartup();
-  const app = renderInto(<App behind={false} deckProps={watch.deckProps} />);
+  const app = renderInto(<App behind={false} />);
   const button = () => document.querySelector<HTMLButtonElement>('#counter-toggle');
-  await vi
-    .waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000})
-    .catch(async error => {
-      throw await watch.explain(error);
-    });
+  await vi.waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000});
   const canvas = app.container.querySelector('canvas')!;
   const container = canvas.parentElement!;
   const host = button()!.parentElement!;
@@ -209,11 +195,11 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
   await vi.waitUntil(() => button()?.textContent === 'toggle:none:1');
   expect(order(), 'foreground: after the canvas').toBeGreaterThan(0);
 
-  act(() => app.root.render(<App behind deckProps={watch.deckProps} />));
+  act(() => app.root.render(<App behind />));
   await vi.waitUntil(() => order() < 0, {timeout: 5000});
   expect(host.nextElementSibling, 'behind: right before the canvas').toBe(canvas);
 
-  act(() => app.root.render(<App behind={false} deckProps={watch.deckProps} />));
+  act(() => app.root.render(<App behind={false} />));
   await vi.waitUntil(() => order() > 0, {timeout: 5000});
   expect(button()!.parentElement, 'the same host').toBe(host);
   expect(button()!.textContent, 'its state survives').toBe('toggle:none:1');
