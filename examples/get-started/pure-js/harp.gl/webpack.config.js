@@ -5,6 +5,7 @@
 const webpack = require('webpack');
 const HtmlPlugin = require('html-webpack-plugin');
 
+/** Compiler settings shared by the map page and its decoder worker. */
 const baseConfig = {
   devtool: 'source-map',
   output: {filename: '[name].bundle.js'},
