@@ -26,8 +26,10 @@ import type MapLibreLayerGroup from './layer-group';
 import type {MapLibreLayerProps} from './layer-utils';
 
 export const MAPLIBRE_VIEW_ID = 'maplibre';
-// Subdivide layers into 10° steps on the globe, as `GlobeView` did by default in 9.4. Without it,
-// paths, polygons and bitmaps are straight chords that sag below MapLibre's globe surface.
+/**
+ * Subdivisions around the earth of the globe view: 10° steps, as `GlobeView` did by default in
+ * 9.4. Without them, paths, polygons and bitmaps sag below MapLibre's globe surface.
+ */
 const GLOBE_RESOLUTION = 36;
 
 /** A deck.gl view state with the transition props a widget or app may pass. */
