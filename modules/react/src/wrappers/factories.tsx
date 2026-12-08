@@ -34,6 +34,17 @@ export type LayerProps<LayerClassT extends abstract new (...args: never[]) => La
 export type NoInferProps<T> = [T][T extends unknown ? 0 : never];
 
 /**
+ * Props the Mapbox and MapLibre overlays read from a layer in interleaved mode. Every layer
+ * component takes them; other roots ignore them.
+ */
+export type MapLayerProps = {
+  /** The id of the map style layer to draw this layer before. */
+  beforeId?: string;
+  /** The Mapbox Standard style slot to draw this layer in. */
+  slot?: 'bottom' | 'middle' | 'top';
+};
+
+/**
  * The four functions below are the only place the wrappers name the native elements.
  * @internal
  */
@@ -78,8 +89,8 @@ function nameComponent<ComponentT extends (props: never) => ReactElement>(
  */
 export function createLayerComponent<PropsT extends {id?: string}>(
   LayerClass: new (props: PropsT) => Layer
-): (props: PropsT) => ReactElement {
-  return nameComponent(function LayerComponent(props: PropsT) {
+): (props: PropsT & MapLayerProps) => ReactElement {
+  return nameComponent(function LayerComponent(props: PropsT & MapLayerProps) {
     return renderLayer(new LayerClass(props));
   }, LayerClass);
 }

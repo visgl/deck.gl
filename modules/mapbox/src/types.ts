@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-export type LayerOverlayProps = {
+/** Props `MapboxOverlay` reads from a layer in interleaved mode. */
+export type MapboxLayerProps = {
+  /** The Mapbox Standard style slot to draw the layer in. */
   slot?: 'bottom' | 'middle' | 'top';
+  /** The id of the map style layer to draw the layer before. */
   beforeId?: string;
 };
 

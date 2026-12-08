@@ -23,4 +23,4 @@ export {
   createViewComponent,
   createWidgetComponent
 } from '../wrappers/factories';
-export type {WidgetComponentOptions} from '../wrappers/factories';
+export type {MapLayerProps, WidgetComponentOptions} from '../wrappers/factories';
