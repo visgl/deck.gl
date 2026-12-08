@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {DrawOptions} from '@deck.gl/core';
 import {JSONLoader} from '@loaders.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
@@ -529,7 +530,7 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   /** Draw one icon model with the current atlas and layer props. */
-  protected _drawModel(model: ArrowModel, opts?: Parameters<Layer['draw']>[0]): void {
+  protected _drawModel(model: ArrowModel, opts?: DrawOptions): void {
     const {sizeScale, sizeBasis, sizeMinPixels, sizeMaxPixels, sizeUnits, billboard, alphaCutoff} =
       this.props;
     const {iconManager} = this.state;

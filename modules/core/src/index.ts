@@ -121,7 +121,7 @@ export type {GlobeViewState, GlobeViewProps} from './views/globe-view';
 export type {ChangeFlags} from './lib/layer-state';
 export type {LayersList, LayerContext} from './lib/layer-manager';
 export type {ViewStateMap} from './lib/view-manager';
-export type {UpdateParameters} from './lib/layer';
+export type {DrawOptions, UpdateParameters} from './lib/layer';
 export type {DeckProps} from './lib/deck';
 export type {
   LayerProps,

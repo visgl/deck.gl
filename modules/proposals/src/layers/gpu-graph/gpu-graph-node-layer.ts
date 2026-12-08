@@ -9,6 +9,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type DrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {Buffer} from '@luma.gl/core';
@@ -280,10 +281,9 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   }
 
   override draw(
-    opts: Pick<
-      Parameters<Layer['draw']>[0],
-      'renderPass' | 'pipelineParameters' | 'polygonOffset'
-    > & {shaderModuleProps?: {picking?: {isActive?: number | boolean}}}
+    opts: Pick<DrawOptions, 'renderPass' | 'pipelineParameters' | 'polygonOffset'> & {
+      shaderModuleProps?: {picking?: {isActive?: number | boolean}};
+    }
   ): void {
     const {renderPass, shaderModuleProps} = opts;
     const {model, styleUniforms} = this.state as GPUGraphNodeLayerState;

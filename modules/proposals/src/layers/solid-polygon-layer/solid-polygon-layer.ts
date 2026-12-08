@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type DrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import type {Model} from '@luma.gl/engine';
@@ -99,7 +100,7 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
   }
 
   override draw(
-    opts: Pick<Parameters<Layer['draw']>[0], 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
+    opts: Pick<DrawOptions, 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
   ): void {
     const {renderPass} = opts;
     const {model} = this.state as StorageSolidPolygonLayerState;

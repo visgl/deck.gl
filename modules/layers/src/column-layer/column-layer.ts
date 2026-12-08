@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {DrawOptions} from '@deck.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -571,7 +572,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   }
 
   /** Draws aligned chunks with global picking indices and the requested instance limit. */
-  protected drawModel(model: GPUVectorModel, opts?: Parameters<Layer['draw']>[0]): void {
+  protected drawModel(model: GPUVectorModel, opts?: DrawOptions): void {
     if (!this.state.columns) {
       model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
       return;

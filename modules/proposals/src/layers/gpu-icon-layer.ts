@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type DrawOptions,
   type UpdateParameters,
   _withBatchPipelineParameters
 } from '@deck.gl/core';
@@ -200,7 +201,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
     }
   }
   override draw(
-    opts: Pick<Parameters<Layer['draw']>[0], 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
+    opts: Pick<DrawOptions, 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
   ): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUIconLayerState;

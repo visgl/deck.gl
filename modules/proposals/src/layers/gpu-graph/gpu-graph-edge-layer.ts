@@ -7,6 +7,7 @@ import {
   project32,
   type LayerContext,
   type LayerProps,
+  type DrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {Buffer} from '@luma.gl/core';
@@ -158,7 +159,7 @@ export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
   }
 
   override draw(
-    opts: Pick<Parameters<Layer['draw']>[0], 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
+    opts: Pick<DrawOptions, 'renderPass' | 'pipelineParameters' | 'polygonOffset'>
   ): void {
     const {renderPass} = opts;
     const {model, styleUniforms} = this.state as GPUGraphEdgeLayerState;

@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type DrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {
@@ -458,7 +459,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw(opts: Parameters<Layer['draw']>[0]): void {
+  override draw(opts: DrawOptions): void {
     const {renderPass, context} = opts;
     const renderer = this.getRendererOrNull();
     if (!renderer) {
@@ -496,8 +497,8 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   /** Draw hook for WebGPU-only example layers that replace the normal instance draw. */
   protected drawTextRenderer(
     renderer: ArrowTextRenderer,
-    renderPass: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]['renderPass'],
-    opts?: Parameters<Layer['draw']>[0]
+    renderPass: DrawOptions['renderPass'],
+    opts?: DrawOptions
   ): void {
     renderer.model.draw(renderPass, this.getModelDrawOptions(renderer.model, opts));
   }

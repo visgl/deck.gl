@@ -224,11 +224,17 @@ export type UpdateParameters<LayerT extends Layer> = {
   changeFlags: ChangeFlags;
 };
 
-type DrawOptions = {
+/** Values passed to a layer’s draw callback for the active render pass. */
+export type DrawOptions = {
+  /** Active render pass for the layer and its models. */
   renderPass: RenderPass;
+  /** Shader module props supplied by the current pass. */
   shaderModuleProps: any;
+  /** Uniform values supplied by the current pass. */
   uniforms: any;
+  /** Combined deck, view, layer and pass parameters. */
   parameters: any;
+  /** Rendering context for the active viewport. */
   context: LayerContext;
   /** Fixed WebGPU pipeline overrides for models drawn by this layer. */
   pipelineParameters?: RenderPipelineParameters;

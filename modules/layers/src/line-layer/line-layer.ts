@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {DrawOptions} from '@deck.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -347,7 +348,7 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
   }
 
   /** Draws matching chunks with global picking offsets and explicit instance limits. */
-  private drawColumns(model: GPUVectorModel, opts: Parameters<Layer['draw']>[0]): void {
+  private drawColumns(model: GPUVectorModel, opts: DrawOptions): void {
     this.state.columns!.draw(
       model,
       this.context.renderPass,

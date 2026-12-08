@@ -55,21 +55,34 @@ instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
 ### Custom WebGPU layer draws
 
-If a custom WebGPU layer overrides `draw()` and submits its own luma.gl models,
-forward deck.gl's per-draw options. This preserves overrides from views, layers,
-picking and effects. The inherited `Layer.draw()` already forwards the options.
+If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline parameters
+to each model. The inherited `Layer.draw()` already forwards them.
 
 ```typescript
-draw(opts: Parameters<Layer['draw']>[0]) {
+import type {DrawOptions} from '@deck.gl/core';
+
+draw(opts: DrawOptions) {
   const {model} = this.state;
-  model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
+  const drawOptions = {pipelineParameters: opts.pipelineParameters};
+  model.draw(opts.renderPass, drawOptions);
 }
 ```
 
-`getModelDrawOptions()` combines the supplied `pipelineParameters` with the layer's
-triangle polygon offset. Dynamic `renderPassParameters` are already active during
-the layer and extension callbacks. Pass additional dynamic overrides to
-`Model.draw()` when they apply to an individual model.
+When drawing triangles that use the layer's polygon offset, use
+`getModelDrawOptions()` to combine that offset with the supplied pipeline parameters.
+You can also use its result as the starting point for model-specific overrides.
+
+```typescript
+draw(opts: DrawOptions) {
+  const {model} = this.state;
+  const drawOptions = this.getModelDrawOptions(model, opts);
+  model.draw(opts.renderPass, drawOptions);
+}
+```
+
+Dynamic `renderPassParameters` are already active during the layer and extension
+callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to
+an individual model.
 
 ### luma.gl v10
 
