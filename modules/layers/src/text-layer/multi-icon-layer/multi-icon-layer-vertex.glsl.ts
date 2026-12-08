@@ -13,7 +13,7 @@ in vec3 instancePositions64Low;
 in float instanceSizes;
 in float instanceAngles;
 in vec4 instanceColors;
-in vec3 instancePickingColors;
+in float rowIndexes;
 in vec4 instanceIconFrames;
 in float instanceColorModes;
 in vec2 instanceOffsets;
@@ -52,7 +52,7 @@ float getPixelOffsetFromAlignment(float anchor, float extent, float clipStart, f
 void main(void) {
   geometry.worldPosition = instancePositions;
   geometry.uv = positions;
-  geometry.pickingColor = instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromIndex(rowIndexes);
   uv = positions;
 
   vec2 iconSize = instanceIconFrames.zw;
@@ -73,8 +73,12 @@ void main(void) {
   pixelOffset.y *= -1.0;
 
   vec2 anchorPosScreen;
+  // Hide glyphs whose anchor is behind the globe; culling handles non-billboard glyphs
+  bool globeOccluded = false;
   if (icon.billboard)  {
     gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, vec3(0.0), geometry.position);
+    gl_Position = project_globe_billboard_clipspace(gl_Position, geometry.position.xyz);
+    globeOccluded = project_globe_is_occluded(geometry.position.xyz);
     anchorPosScreen = gl_Position.xy / gl_Position.w;
     DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
     vec3 offset = vec3(pixelOffset, 0.0);
@@ -88,7 +92,7 @@ void main(void) {
     DECKGL_FILTER_SIZE(offset_common, geometry);
     vec4 anchorPos = project_position_to_clipspace(instancePositions, instancePositions64Low, vec3(0.0));
     anchorPosScreen = anchorPos.xy / anchorPos.w;
-    gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, offset_common, geometry.position); 
+    gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, offset_common, geometry.position);
     DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
   }
 
@@ -133,6 +137,10 @@ void main(void) {
         gl_Position = vec4(0.0);
       }
     }
+  }
+
+  if (globeOccluded) {
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   }
 
   vTextureCoords = mix(

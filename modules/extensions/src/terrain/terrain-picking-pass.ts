@@ -62,14 +62,13 @@ export class TerrainPickingPass extends PickLayersPass {
     // At pixels where no layer renders in the cover (e.g. mesh gaps at tile edges),
     // this ensures the pixel still maps to the terrain layer instead of MISS.
     const terrainParams = this.drawParameters[terrainLayer.id];
-    const terrainAlpha = terrainParams?.blendColor?.[3] ?? 0;
+    const terrainAlpha = terrainParams?.blendConstant?.[3] ?? terrainParams?.blendColor?.[3] ?? 0;
 
     this.render({
       ...opts,
       pickingFBO: target,
       pass: `terrain-cover-picking-${terrainCover.id}`,
       layers,
-      effects: [],
       viewports: [viewport],
       // Disable the default culling because TileLayer would cull sublayers based on the screen viewport,
       // not the viewport of the terrain cover. Culling is already done by `terrainCover.filterLayers`
@@ -99,7 +98,8 @@ export class TerrainPickingPass extends PickLayersPass {
     return {
       ...base,
       terrain: {
-        project: otherShaderModuleProps.project
+        project: otherShaderModuleProps.project,
+        isPickingCover: layer.state.terrainDrawMode === 'drape'
       }
     };
   }

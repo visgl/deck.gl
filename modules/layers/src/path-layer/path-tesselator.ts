@@ -4,8 +4,9 @@
 
 import {Tesselator} from '@deck.gl/core';
 import {normalizePath} from './path';
+import {subdividePolyline} from '@math.gl/geometry/polygon';
 
-import type {TypedArray} from '@math.gl/core';
+import type {TypedArray} from '@math.gl/core/matrix';
 import type {PathGeometry, FlatPathGeometry, NormalizedPathGeometry} from './path';
 
 const START_CAP = 1;
@@ -20,8 +21,11 @@ export default class PathTesselator extends Tesselator<
   {
     fp64?: boolean;
     resolution?: number;
+    projectionTolerance?: number;
+    projectionToleranceScale?: [number, number, number];
     wrapLongitude?: boolean;
     loop?: boolean;
+    isWebGPU?: boolean;
   }
 > {
   constructor(opts) {
@@ -36,7 +40,8 @@ export default class PathTesselator extends Tesselator<
           initialize: true,
           type: opts.fp64 ? Float64Array : Float32Array
         },
-        segmentTypes: {size: 1, type: Uint8ClampedArray}
+        // WebGPU vertex inputs use a 4-byte scalar; keep WebGL's compact uint8 buffer unchanged.
+        segmentTypes: {size: 1, type: opts.isWebGPU ? Float32Array : Uint8ClampedArray}
       }
     });
   }
@@ -46,18 +51,67 @@ export default class PathTesselator extends Tesselator<
     return this.attributes[attributeName];
   }
 
+  /** Get rendered segment indexes in source traversal order. */
+  getPathSegmentIndices(dataIndex: number): number[] {
+    const segmentTypes = this.attributes.segmentTypes as TypedArray;
+    const rowStart = this.vertexStarts[dataIndex];
+    const rowEnd = Math.min(
+      this.vertexStarts[dataIndex + 1] ?? this.instanceCount,
+      this.instanceCount
+    );
+    const result: number[] = [];
+
+    for (let segmentIndex = rowStart; segmentIndex < rowEnd - 1; segmentIndex++) {
+      if ((segmentTypes[segmentIndex] & INVALID) === 0) {
+        result.push(segmentIndex);
+      }
+    }
+
+    // Closed paths are padded as [INVALID, B→C, C→A, A→B, INVALID, INVALID].
+    // Visit A→B first so consumers can anchor values at the first source position.
+    if (result.length && (segmentTypes[rowStart] & INVALID) !== 0) {
+      result.unshift(result.pop()!);
+    }
+    return result;
+  }
+
   /* Implement base Tesselator interface */
   protected getGeometryFromBuffer(buffer) {
-    if (this.normalize) {
+    // Prepared positions still need reading when their source CRS requires conversion.
+    if (this.normalize || this.opts.transform || this.opts.isWebGPU) {
       return super.getGeometryFromBuffer(buffer);
     }
-    // we don't need to read the positions if no normalization
     return null;
+  }
+
+  protected prepareGeometry(path: PathGeometry): PathGeometry {
+    const prepared = (
+      this.normalize
+        ? normalizePath(path, this.inputPositionSize, this.opts.resolution, this.opts.wrapLongitude)
+        : path
+    ) as NormalizedPathGeometry;
+    const {projectionTolerance, projectionToleranceScale, transform} = this.opts;
+    if (!projectionTolerance) return prepared as PathGeometry;
+    if (!this.normalize || !transform) {
+      throw new Error('Projection refinement requires normalized, preprojected paths');
+    }
+    const scale = projectionToleranceScale || [1, 1, 1];
+    const refine = (part: FlatPathGeometry) =>
+      subdividePolyline(part, {
+        size: this.inputPositionSize as 2 | 3,
+        targetSize: 3,
+        transform: position => {
+          const projected = transform(Array.from(position));
+          return projected.map((value, index) => value * scale[index]);
+        },
+        tolerance: projectionTolerance
+      }).sourcePositions;
+    return (isCut(prepared) ? prepared.map(refine) : refine(prepared)) as PathGeometry;
   }
 
   /* Implement base Tesselator interface */
   protected normalizeGeometry(path: PathGeometry): NormalizedPathGeometry {
-    if (this.normalize) {
+    if (this.normalize && !this.opts.transform) {
       return normalizePath(path, this.positionSize, this.opts.resolution, this.opts.wrapLongitude);
     }
     return path as NormalizedPathGeometry;

@@ -9,12 +9,18 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@deck.gl/google-maps": "^9.0.0",
     "@vis.gl/react-google-maps": "^0.7.1",
     "deck.gl": "^9.0.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0"
   },
   "devDependencies": {
-    "vite": "^7.3.1"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
+    "tar": "8.0.2",
+    "fflate@npm:0.7.4": "0.7.5"
   }
 }

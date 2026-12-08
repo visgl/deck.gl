@@ -3,9 +3,17 @@
 // Copyright (c) vis.gl contributors
 
 import {Device, Framebuffer} from '@luma.gl/core';
-import {joinLayerBounds, getRenderBounds, makeViewport, Bounds} from '../utils/projection-utils';
+import {
+  joinLayerBounds,
+  getRenderBounds,
+  makeViewport,
+  getMercatorReferenceViewport,
+  lngLatToMercatorCommon,
+  Bounds
+} from '../utils/projection-utils';
 import {createRenderTarget} from './utils';
 
+import {GlobeViewport} from '@deck.gl/core';
 import type {Viewport, Layer} from '@deck.gl/core';
 
 const MAP_MAX_SIZE = 2048;
@@ -23,6 +31,9 @@ export class HeightMapBuilder {
   /** Bounds of the height map texture, in cartesian space */
   bounds: Bounds | null = null;
 
+  /** Elevation interval in absolute common space, used to order WebGPU depth writes. */
+  heightRange: [number, number] = [0, 1];
+
   protected fbo?: Framebuffer;
   protected device: Device;
   /** Last rendered layers */
@@ -34,7 +45,7 @@ export class HeightMapBuilder {
   private lastViewport: Viewport | null = null;
 
   static isSupported(device: Device): boolean {
-    return device.isTextureFormatRenderable('rgba32float');
+    return device.type === 'webgpu' || device.isTextureFormatRenderable('rgba32float');
   }
 
   constructor(device: Device) {
@@ -49,7 +60,12 @@ export class HeightMapBuilder {
       return null;
     }
     if (!this.fbo) {
-      this.fbo = createRenderTarget(this.device, {id: 'height-map', float: true});
+      this.fbo = createRenderTarget(this.device, {
+        id: 'height-map',
+        float: this.device.type !== 'webgpu',
+        interpolate: this.device.type !== 'webgpu',
+        depth: this.device.type === 'webgpu'
+      });
     }
     return this.fbo;
   }
@@ -72,10 +88,37 @@ export class HeightMapBuilder {
       );
 
     if (layersChanged) {
-      // Recalculate cached bounds
+      // Recalculate cached bounds in absolute Mercator common space
       this.layers = layers;
       this.layersBounds = layers.map(layer => layer.getBounds());
-      this.layersBoundsCommon = joinLayerBounds(layers, viewport);
+      const referenceViewport = getMercatorReferenceViewport(viewport);
+      this.layersBoundsCommon = joinLayerBounds(layers, referenceViewport);
+      if (this.device.type === 'webgpu') {
+        let minHeight = 0;
+        let maxHeight = 0;
+        for (const layer of layers) {
+          const bounds = layer.getBounds();
+          if (!bounds) continue;
+          const options = layer.state.preproject
+            ? {
+                viewport: referenceViewport,
+                autoOffset: false,
+                sourceCrs: layer.state.packedCrs!,
+                coordinateOrigin: [0, 0, 0] as [number, number, number],
+                modelMatrix: null
+              }
+            : {viewport: referenceViewport, autoOffset: false};
+          // Include every corner: model matrices may rotate the terrain mesh.
+          for (let corner = 0; corner < 8; corner++) {
+            const position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] || 0);
+            const height = layer.projectPosition(position, options)[2];
+            minHeight = Math.min(minHeight, height);
+            maxHeight = Math.max(maxHeight, height);
+          }
+        }
+        const padding = Math.max((maxHeight - minHeight) * 0.01, 0.001);
+        this.heightRange = [minHeight - padding, maxHeight + padding];
+      }
     }
 
     const viewportChanged = !this.lastViewport || !viewport.equals(this.lastViewport);
@@ -83,7 +126,11 @@ export class HeightMapBuilder {
     if (!this.layersBoundsCommon) {
       this.renderViewport = null;
     } else if (layersChanged || viewportChanged) {
-      const bounds = getRenderBounds(this.layersBoundsCommon, viewport);
+      // On GlobeView, viewport bounds are sphere cartesian — skip intersection
+      const bounds =
+        viewport instanceof GlobeViewport
+          ? this.layersBoundsCommon
+          : getRenderBounds(this.layersBoundsCommon, viewport);
       if (bounds[2] <= bounds[0] || bounds[3] <= bounds[1]) {
         this.renderViewport = null;
         return false;
@@ -96,6 +143,14 @@ export class HeightMapBuilder {
       const pixelWidth = (bounds[2] - bounds[0]) * scale;
       const pixelHeight = (bounds[3] - bounds[1]) * scale;
 
+      // Use Mercator center — viewport.center on GlobeView is sphere cartesian
+      const centerMerc = viewport.isGeospatial
+        ? lngLatToMercatorCommon([
+            (viewport as {longitude?: number}).longitude ?? 0,
+            (viewport as {latitude?: number}).latitude ?? 0
+          ])
+        : [viewport.center[0], viewport.center[1]];
+
       this.renderViewport =
         pixelWidth > 0 || pixelHeight > 0
           ? makeViewport({
@@ -103,12 +158,7 @@ export class HeightMapBuilder {
               // vertices will not use the standard project_to_clipspace in the DRAW_TO_HEIGHT_MAP shader
               // However the viewport must have the same center and zoom as the screen viewport
               // So that projection uniforms used for calculating z are the same
-              bounds: [
-                viewport.center[0] - 1,
-                viewport.center[1] - 1,
-                viewport.center[0] + 1,
-                viewport.center[1] + 1
-              ],
+              bounds: [centerMerc[0] - 1, centerMerc[1] - 1, centerMerc[0] + 1, centerMerc[1] + 1],
               zoom: viewport.zoom,
               width: Math.min(pixelWidth, MAP_MAX_SIZE),
               height: Math.min(pixelHeight, MAP_MAX_SIZE),
@@ -122,8 +172,8 @@ export class HeightMapBuilder {
 
   delete() {
     if (this.fbo) {
-      this.fbo.colorAttachments[0].delete();
-      this.fbo.delete();
+      this.fbo.colorAttachments[0].texture.destroy();
+      this.fbo.destroy();
     }
   }
 }

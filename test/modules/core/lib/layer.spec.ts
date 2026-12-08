@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {createTestViewport} from '../viewports/test-crs';
 import {test, expect, vi} from 'vitest';
 import {
   Layer,
   LayerExtension,
   AttributeManager,
-  COORDINATE_SYSTEM,
   MapView,
   OrbitView,
-  picking
+  pickingPlugin
 } from '@deck.gl/core';
 import {testInitializeLayer, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
-import {equals, Matrix4} from '@math.gl/core';
+import {equals, Matrix4} from '@math.gl/core/matrix';
 import {Timeline, Model} from '@luma.gl/engine';
 
 import {sleep, testAsyncData} from './async-iterator-test-utils';
@@ -274,17 +274,14 @@ test('Layer#use64bitPositions', () => {
   let layer = new SubLayer({});
   expect(layer.use64bitPositions(), 'returns true for default settings').toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.LNGLAT});
-  expect(layer.use64bitPositions(), 'returns true for COORDINATE_SYSTEM.LNGLAT').toBeTruthy();
+  layer = new SubLayer({coordinateSystem: 'lnglat'});
+  expect(layer.use64bitPositions(), 'returns true for lnglat').toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.CARTESIAN});
-  expect(layer.use64bitPositions(), 'returns true for COORDINATE_SYSTEM.CARTESIAN').toBeTruthy();
+  layer = new SubLayer({coordinateSystem: 'cartesian'});
+  expect(layer.use64bitPositions(), 'returns true for cartesian').toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS});
-  expect(
-    layer.use64bitPositions(),
-    'returns false for COORDINATE_SYSTEM.METER_OFFSETS'
-  ).toBeFalsy();
+  layer = new SubLayer({coordinateSystem: 'meter-offsets'});
+  expect(layer.use64bitPositions(), 'returns false for meter-offsets').toBeFalsy();
 });
 
 test('Layer#project', () => {
@@ -295,6 +292,7 @@ test('Layer#project', () => {
     height: 300,
     viewState: {longitude: 0, latitude: 0, zoom: 10}
   });
+  layer.activateViewport(layer.context.viewport);
   expect(
     () => layer.project([0, 0, 100]),
     'default coordinate system does not throw'
@@ -304,20 +302,21 @@ test('Layer#project', () => {
     'returns correct value for default coordinate system'
   ).toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.LNGLAT});
+  layer = new SubLayer({coordinateSystem: 'lnglat'});
   testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
   layer.context.viewport = new MapView().makeViewport({
     width: 400,
     height: 300,
     viewState: {longitude: 0, latitude: 0, zoom: 10}
   });
+  layer.activateViewport(layer.context.viewport);
   expect(
     equals(layer.project([0, 0, 100]), [200, 150, 0.9981698636949582]),
     'returns correct value'
   ).toBeTruthy();
 
   layer = new SubLayer({
-    coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+    coordinateSystem: 'meter-offsets',
     coordinateOrigin: [0.01, 0.01]
   });
   testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
@@ -326,6 +325,7 @@ test('Layer#project', () => {
     height: 300,
     viewState: {longitude: 0, latitude: 0, zoom: 10}
   });
+  layer.activateViewport(layer.context.viewport);
   expect(
     equals(
       layer.project([100, 100, 100]),
@@ -335,7 +335,7 @@ test('Layer#project', () => {
   ).toBeTruthy();
 
   layer = new SubLayer({
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+    coordinateSystem: 'cartesian',
     modelMatrix: new Matrix4().rotateZ(Math.PI / 2)
   });
   testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
@@ -344,6 +344,7 @@ test('Layer#project', () => {
     height: 300,
     viewState: {zoom: 0, rotationOrbit: 30}
   });
+  layer.activateViewport(layer.context.viewport);
 
   expect(
     equals(
@@ -352,6 +353,44 @@ test('Layer#project', () => {
     ),
     'returns correct value'
   ).toBeTruthy();
+});
+
+test('Layer#projectPosition overrides projection props without mutating them', () => {
+  const modelMatrix = new Matrix4().translate([10, 20, 30]);
+  const coordinateOrigin: [number, number, number] = [100, 200, 300];
+  const layer = new SubLayer({modelMatrix, coordinateOrigin});
+  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
+  const viewport = createTestViewport({
+    converter: {
+      forward: ([x, y, z = 0]) => [x * 2, y * 3, z],
+      inverse: ([x, y, z = 0]) => [x / 2, y / 3, z]
+    },
+    distanceScale: () => [1, 1, 1]
+  });
+  const position = [1, 2, 3];
+  expect(layer.projectPosition(position, {viewport, autoOffset: false})).toEqual(
+    viewport.projectPosition(
+      modelMatrix.transformAsPoint(position).map((value, axis) => value + coordinateOrigin[axis])
+    )
+  );
+  const projectParams = {
+    viewport,
+    autoOffset: false,
+    coordinateSystem: 'cartesian' as const,
+    coordinateOrigin: [4, 5, 6] as [number, number, number],
+    modelMatrix: null
+  };
+  const scale = viewport.distanceScales.unitsPerWorldUnit;
+  expect(layer.projectPosition(position, projectParams)).toEqual(
+    [5, 7, 9].map((value, axis) => value * scale[axis])
+  );
+  expect(
+    layer.projectPosition(position, {...projectParams, modelMatrix: new Matrix4().scale([2, 3, 4])})
+  ).toEqual([6, 11, 18].map((value, axis) => value * scale[axis]));
+  expect(layer.props.modelMatrix).toBe(modelMatrix);
+  expect(layer.props.coordinateOrigin).toBe(coordinateOrigin);
+  expect(layer.props.coordinateSystem).toBe('default');
+  expect(position).toEqual([1, 2, 3]);
 });
 
 test('Layer#Async Iterable Data', async () => {
@@ -469,7 +508,7 @@ test('Layer#uniformTransitions', () => {
   testLayer({Layer: TestLayer, timeline, testCases, onError: err => expect(err).toBeFalsy()});
 });
 
-test('Layer#calculateInstancePickingColors', () => {
+test('Layer#builtin instance picking does not allocate instancePickingColors', () => {
   const testCases = [
     {
       props: {
@@ -477,13 +516,7 @@ test('Layer#calculateInstancePickingColors', () => {
       },
       onAfterUpdate: ({layer}) => {
         const {instancePickingColors} = layer.getAttributeManager().getAttributes();
-        expect(
-          instancePickingColors.state.constant,
-          'instancePickingColors is set to constant'
-        ).toBeTruthy();
-        expect(instancePickingColors.value, 'instancePickingColors is set to constant').toEqual([
-          0, 0, 0, 0
-        ]);
+        expect(instancePickingColors, 'instancePickingColors is not registered').toBeUndefined();
       }
     },
     {
@@ -492,28 +525,7 @@ test('Layer#calculateInstancePickingColors', () => {
       },
       onAfterUpdate: ({layer}) => {
         const {instancePickingColors} = layer.getAttributeManager().getAttributes();
-        expect(
-          instancePickingColors.state.constant,
-          'instancePickingColors is enabled'
-        ).toBeFalsy();
-        expect(
-          instancePickingColors.value.subarray(0, 8),
-          'instancePickingColors is populated'
-        ).toEqual([1, 0, 0, 0, 2, 0, 0, 0]);
-      }
-    },
-    {
-      updateProps: {
-        data: new Array(3).fill(0),
-        // If a layer has been pickable once, picking colors attribute is always populated
-        pickable: false
-      },
-      onAfterUpdate: ({layer}) => {
-        const {instancePickingColors} = layer.getAttributeManager().getAttributes();
-        expect(
-          instancePickingColors.value.subarray(0, 12),
-          'instancePickingColors is populated'
-        ).toEqual([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0]);
+        expect(instancePickingColors, 'instancePickingColors remains absent').toBeUndefined();
       }
     },
     {
@@ -522,28 +534,15 @@ test('Layer#calculateInstancePickingColors', () => {
       },
       onBeforeUpdate: ({layer}) => {
         layer.disablePickingIndex(1);
+        expect(layer.internalState.disabledPickingIndices, 'disabled index is tracked').toEqual([
+          1
+        ]);
         layer.restorePickingColors();
       },
       onAfterUpdate: ({layer}) => {
-        const {instancePickingColors} = layer.getAttributeManager().getAttributes();
-        expect(
-          instancePickingColors.value.subarray(0, 12),
-          'instancePickingColors is populated'
-        ).toEqual([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0]);
-      }
-    },
-    {
-      updateProps: {
-        data: new Array(2 ** 24 + 100).fill(0),
-        pickable: true
-      },
-      onAfterUpdate: ({layer}) => {
-        const {instancePickingColors} = layer.getAttributeManager().getAttributes();
-        const {length} = instancePickingColors.value;
-        expect(
-          length,
-          `no over allocation for instancePickingColors buffer after 2**24 elements`
-        ).toEqual((2 ** 24 + 100) * 4);
+        expect(layer.internalState.disabledPickingIndices, 'disabled indices are restored').toEqual(
+          []
+        );
       }
     }
   ];
@@ -593,6 +592,7 @@ test('Layer#updateModules', async () => {
 
     _getModel() {
       return new Model(this.context.device, {
+        shaderAssembler: this.context.shaderAssembler,
         vs: `\
   #version 300 es
   void main() {
@@ -607,12 +607,13 @@ test('Layer#updateModules', async () => {
     fragColor = vec4(1.0);
   }
         `,
-        modules: [picking]
+        plugins: [pickingPlugin]
       });
     }
   }
 
   const HALF_BYTE = 128 / 255;
+  let callbackLayer: Layer | null = null;
 
   await testLayerAsync({
     Layer: LayerWithModel,
@@ -650,9 +651,95 @@ test('Layer#updateModules', async () => {
         }
       },
       {
-        title: 'only highlightedObjectIndex',
+        title: 'Normalized highlights preserve the default color',
+
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: true});
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([0, 0, HALF_BYTE, HALF_BYTE]);
+        }
+      },
+      {
+        title: 'Normalized highlight constant does not change byte picking IDs',
+
+        updateProps: {highlightColor: [1, 0.5, 0, 0], highlightedObjectIndex: 1},
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([1, 0.5, 0, 0]);
+          expect(picking.highlightedObjectColor).toEqual([2, 0, 0]);
+          expect(picking.useByteColors).toBe(true);
+        }
+      },
+      {
+        title: 'Normalized hover callback supplies opaque alpha',
 
         updateProps: {
+          autoHighlight: true,
+          highlightedObjectIndex: null,
+          highlightColor: () => [1, 0.5, 0]
+        },
+        onAfterUpdate: ({layer}) => {
+          layer.updateAutoHighlight({picked: true, color: [3, 0, 0], layer});
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([1, 0.5, 0, 1]);
+          expect(picking.highlightedObjectColor).toEqual([3, 0, 0]);
+        }
+      },
+      {
+        title: 'Deck convention changes update a stationary hover',
+
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: false});
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([1 / 255, 0.5 / 255, 0, 1]);
+          expect(picking.highlightedObjectColor).toEqual([3, 0, 0]);
+        }
+      },
+      {
+        title: 'Deck convention changes update a replacement hover callback',
+
+        updateProps: {
+          highlightColor: ({layer}) => {
+            callbackLayer = layer;
+            return [0, 0.5, 1, 0];
+          }
+        },
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: true});
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(callbackLayer).toBe(layer);
+          expect(picking.highlightColor).toEqual([0, 0.5, 1, 0]);
+          expect(picking.highlightedObjectColor).toEqual([3, 0, 0]);
+        }
+      },
+      {
+        title: 'Data replacement discards the stale hover',
+
+        updateProps: {
+          data: [{}],
+          highlightColor: () => {
+            throw new Error('stale highlight callback');
+          }
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.isHighlightActive).toBe(false);
+        }
+      },
+      {
+        title: 'only highlightedObjectIndex',
+
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: false});
+        },
+        updateProps: {
+          autoHighlight: false,
           highlightColor: [255, 0, 0, 128],
           highlightedObjectIndex: 1
         },
@@ -758,7 +845,7 @@ test('Layer#updateModules', async () => {
         }
       },
       {
-        title: 'Other props update',
+        title: 'Data replacement clears constant hover highlights',
 
         updateProps: {
           data: []
@@ -766,14 +853,7 @@ test('Layer#updateModules', async () => {
 
         onAfterUpdate: ({layer}) => {
           const modelUniforms = layer.state.model.shaderInputs.getUniformValues();
-          expect(
-            modelUniforms.picking.isHighlightActive,
-            'model selectedColor uniform is enabled'
-          ).toBe(true);
-          expect(
-            modelUniforms.picking.highlightedObjectColor,
-            'model selectedColor uniform is set from hovered object index'
-          ).toEqual([3, 0, 0]);
+          expect(modelUniforms.picking.isHighlightActive).toBe(false);
         }
       },
       {

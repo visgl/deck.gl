@@ -12,7 +12,7 @@ fn deckgl_filter_size(offset: vec3<f32>, geometry: Geometry) -> vec3<f32> {
 fn deckgl_filter_gl_position(p: vec4<f32>, geometry: Geometry) -> vec4<f32> {
   if (picking.isAttribute > 0.5) {
     // For depth picking, write normalized depth into the picking payload.
-    // This mirrors the legacy DECKGL_FILTER_GL_POSITION hook on WebGL.
+    // This mirrors the legacy DECKGL_FILTER_GL_POSITION injection target on WebGL.
   }
   return p;
 }
@@ -23,8 +23,8 @@ fn deckgl_filter_gl_position(p: vec4<f32>, geometry: Geometry) -> vec4<f32> {
 fn getExtrusionOffset(line_clipspace: vec2<f32>, offset_direction: f32, width: f32) -> vec2<f32> {
   // project.viewportSize should be provided as a uniform (not shown here)
   let dir_screenspace = normalize(line_clipspace * project.viewportSize);
-  // Rotate by 90°: (x,y) becomes (-y,x)
-  let rotated = vec2<f32>(-dir_screenspace.y, dir_screenspace.x);
+  // Rotate by 90° clockwise so the strip (-1 side first) winds counter-clockwise
+  let rotated = vec2<f32>(dir_screenspace.y, -dir_screenspace.x);
   return rotated * offset_direction * width / 2.0;
 }
 
@@ -43,11 +43,11 @@ struct LineUniforms {
   widthMaxPixels: f32,
   useShortestPath: f32,
   widthUnits: i32,
+  rowIndexOffset: u32,
 };
 
 @group(0) @binding(0)
 var<uniform> line: LineUniforms;
-
 
 
 // ---------- Vertex Output Structure ----------
@@ -63,14 +63,14 @@ struct Varyings {
 
 @vertex
 fn vertexMain(
+  @builtin(instance_index) instanceIndex: u32,
   @location(0) positions: vec3<f32>,
   @location(1) instanceSourcePositions: vec3<f32>,
   @location(2) instanceTargetPositions: vec3<f32>,
   @location(3) instanceSourcePositions64Low: vec3<f32>,
   @location(4) instanceTargetPositions64Low: vec3<f32>,
   @location(5) instanceColors: vec4<f32>,
-  @location(6) instancePickingColors: vec3<f32>,
-  @location(7) instanceWidths: f32
+  @location(6) instanceWidths: f32
 ) -> Varyings {
   geometry.worldPosition = instanceSourcePositions;
   geometry.worldPositionAlt = instanceTargetPositions;
@@ -99,6 +99,7 @@ fn vertexMain(
       abortOut.gl_Position = vec4<f32>(0.0);
       abortOut.vColor = vec4<f32>(0.0);
       abortOut.uv = vec2<f32>(0.0);
+      DECKGL_FILTER_GL_POSITION(&abortOut.gl_Position, geometry);
       return abortOut;
     }
   }
@@ -115,9 +116,13 @@ fn vertexMain(
   let segmentIndex: f32 = positions.x;
   let p: vec4<f32> = sourcePos + segmentIndex * (targetPos - sourcePos);
   geometry.position = source_commonspace + segmentIndex * (target_commonspace - source_commonspace);
+#ifdef ANTIALIASING
+  var uv: vec2<f32> = positions.xy;
+#else
   let uv: vec2<f32> = positions.xy;
+#endif
   geometry.uv = uv;
-  geometry.pickingColor = instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromIndex(instanceIndex + line.rowIndexOffset);
 
   // Determine width in pixels.
   let widthPixels: f32 = clamp(
@@ -130,7 +135,19 @@ fn vertexMain(
   let offset: vec3<f32> = vec3<f32>(extrusion, 0.0);
 
   // Apply deck.gl filter functions.
-  let filteredOffset = deckgl_filter_size(offset, geometry);
+  var filteredOffset = deckgl_filter_size(offset, geometry);
+  DECKGL_FILTER_SIZE(&filteredOffset, geometry);
+#ifdef ANTIALIASING
+  let halfWidthPixels = length(filteredOffset.xy);
+  if (halfWidthPixels > 0.0) {
+    // Keep the declared edge at abs(uv.y) == 1 while rasterizing the outer half of the centered
+    // one-device-pixel coverage ramp.
+    let coverageScale = 1.0 + 0.5 / project.devicePixelRatio / halfWidthPixels;
+    filteredOffset *= coverageScale;
+    uv.y *= coverageScale;
+  }
+  geometry.uv = uv;
+#endif
   let filteredP = deckgl_filter_gl_position(p, geometry);
 
   let clipOffset: vec2<f32> = project_pixel_size_to_clipspace(filteredOffset.xy);
@@ -144,27 +161,49 @@ fn vertexMain(
   output.gl_Position = finalPosition;
   output.vColor = vColor;
   output.uv = uv;
-  output.pickingColor = instancePickingColors;
+  output.pickingColor = geometry.pickingColor;
+  DECKGL_FILTER_GL_POSITION(&output.gl_Position, geometry);
   return output;
 }
 
 @fragment
 fn fragmentMain(
-  @location(0) vColor: vec4<f32>,
-  @location(1) uv: vec2<f32>,
-  @location(2) pickingColor: vec3<f32>
+  inputs: Varyings
 ) -> @location(0) vec4<f32> {
+  let vColor = inputs.vColor;
+  let uv = inputs.uv;
+  let pickingColor = inputs.pickingColor;
   // Create and initialize geometry with the provided uv.
   var geometry: Geometry;
   geometry.uv = uv;
+  fragmentGeometry.uv = geometry.uv;
 
   // Start with the input color.
   var fragColor: vec4<f32> = vColor;
+
+#ifdef ANTIALIASING
+  // Distance to the edge in device pixels, from the derivative of uv.y. Taken in uniform control
+  // flow, ahead of the picking discard below
+  let edgeCoord = abs(uv.y);
+  let edgePixels = (1.0 - edgeCoord) / max(fwidth(edgeCoord), 1e-6);
+
+  // Fragments outside the coverage ramp must not write depth or picking colors.
+  if (edgePixels <= -SMOOTH_EDGE_RADIUS) {
+    discard;
+  }
+
+  // Feather one device pixel across the width, before premultiplication below. The ends are left
+  // hard - they abut neighbors
+  fragColor.a *= smoothedge(0.0, edgePixels);
+#endif
 
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(pickingColor)) {
       discard;
     }
+    var extensionColor = vec4<f32>(pickingColor, 1.0);
+    DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
+    // Color filters may discard, but must not alter the picking payload.
     return vec4<f32>(pickingColor, 1.0);
   }
 
@@ -186,8 +225,8 @@ fn fragmentMain(
   }
 
   // Apply premultiplied alpha as required by transparent canvas
+  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
   fragColor = deckgl_premultiplied_alpha(fragColor);
-
   return fragColor;
 }
 `;

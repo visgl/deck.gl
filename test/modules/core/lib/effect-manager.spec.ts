@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import EffectManager from '@deck.gl/core/lib/effect-manager';
-import type {Effect, EffectContext} from '@deck.gl/core';
+import {PostProcessEffect, type Effect, type EffectContext} from '@deck.gl/core';
 
 class TestEffect implements Effect {
   id: string;
@@ -104,6 +104,28 @@ test('EffectManager#update effects', () => {
   expect(effect.resources, 'Resources are regenerated (props update not implemented)').not.toBe(
     resources
   );
+});
+
+test('EffectManager replaces a post-processing effect when its definition changes', () => {
+  const manager = new EffectManager();
+  const definition = {name: 'filter', passes: []};
+  const first = new PostProcessEffect(definition);
+  vi.spyOn(first, 'setup').mockImplementation(() => {});
+  const cleanup = vi.spyOn(first, 'cleanup');
+  manager.setProps({effects: [first]});
+
+  const props = {uniforms: {filter: {amount: 0.5}}};
+  manager.setProps({effects: [new PostProcessEffect(definition, props)]});
+  expect(manager.getEffects()[0]).toBe(first);
+  expect(first.props).toBe(props);
+
+  const replacement = new PostProcessEffect({...definition});
+  const setup = vi.spyOn(replacement, 'setup').mockImplementation(() => {});
+  manager.setProps({effects: [replacement]});
+  expect(manager.getEffects()[0]).toBe(replacement);
+  expect(setup).toHaveBeenCalledOnce();
+  expect(cleanup).toHaveBeenCalledOnce();
+  manager.finalize();
 });
 
 test('EffectManager#finalize', () => {

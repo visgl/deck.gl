@@ -19,7 +19,7 @@ in vec3 instanceEndPositions64Low;
 in vec3 instanceRightPositions64Low;
 in float instanceStrokeWidths;
 in vec4 instanceColors;
-in vec3 instancePickingColors;
+in float rowIndexes;
 
 uniform float opacity;
 
@@ -29,6 +29,10 @@ out float vMiterLength;
 out vec2 vPathPosition;
 out float vPathLength;
 out float vJointType;
+#ifdef DASH_ENABLED
+// [position along the source segment, complete source-segment length]
+out vec2 vDashSegment;
+#endif
 
 const float EPSILON = 0.001;
 const vec3 ZERO_OFFSET = vec3(0.0);
@@ -41,6 +45,12 @@ float flipIfTrue(bool flag) {
 vec3 getLineJoinOffset(
   vec3 prevPoint, vec3 currPoint, vec3 nextPoint,
   vec2 width
+#ifdef DASH_ENABLED
+  , float sourcePathLength, vec2 sourcePathRange
+#endif
+#ifdef ANTIALIASING
+  , float coverageScale
+#endif
 ) {
   bool isEnd = positions.x > 0.0;
   // side of the segment - -1: left, 0: center, 1: right
@@ -80,6 +90,35 @@ vec3 getLineJoinOffset(
   // length of the segment
   float L = isEnd ? lenA : lenB;
 
+#ifdef DASH_ENABLED
+  // Extrusion happens in the XY plane, so L above is a 2D length. For a path that also moves
+  // in Z, the source-segment arclength is longer by this ratio. Keep that dash coordinate
+  // separate from vPathPosition so PathLayer's geometric cap and joint tests stay unchanged.
+  // Billboard mode extrudes in clip space, where the perspective divide has already reduced
+  // the segment to its screen projection, so its complete common-space length is supplied by
+  // the caller.
+  vec3 currDelta3 = isEnd ? deltaA3 : deltaB3;
+  float currLength2D = length(currDelta3.xy);
+  float dashArcLengthRatio = 1.0;
+  float dashPositionOffset = 0.0;
+  float dashSegmentLength = L;
+  if (path.billboard) {
+    // clipLine may shorten the visible screen-space segment. Preserve the corresponding interval
+    // of the complete common-space arclength instead of compressing the full dash period into the
+    // visible span. Keep dashSegmentLength complete so justification is stable as the camera
+    // clips it.
+    float visiblePathLength = sourcePathLength * (sourcePathRange.y - sourcePathRange.x);
+    dashArcLengthRatio = L > 0.0 ? visiblePathLength / L : 0.0;
+    dashPositionOffset = sourcePathLength * sourcePathRange.x;
+    dashSegmentLength = sourcePathLength;
+  } else if (currLength2D > 0.0) {
+    // Do not clamp a valid denominator to EPSILON: high-zoom Web Mercator deltas are often
+    // smaller than that in common space, and changing their scale corrupts even flat paths.
+    dashArcLengthRatio = length(currDelta3) / currLength2D;
+    dashSegmentLength = L * dashArcLengthRatio;
+  }
+#endif
+
   // A = angle of the corner
   float sinHalfA = abs(dot(miterVec, perp));
   float cosHalfA = abs(dot(dirA, miterVec));
@@ -117,21 +156,33 @@ vec3 getLineJoinOffset(
     vJointType = path.jointType;
   }
 
+#ifdef ANTIALIASING
+  // The physical stroke still ends at offsetVec; the scaled coordinates and vertices only extend
+  // its rasterized envelope to include the outer half of the centered coverage ramp.
+  vec2 renderOffsetVec = offsetVec * coverageScale;
+#else
+  vec2 renderOffsetVec = offsetVec;
+#endif
+
   // Generate variables for fragment shader
   vPathLength = L;
-  vCornerOffset = offsetVec;
+  vCornerOffset = renderOffsetVec;
   vMiterLength = dot(vCornerOffset, miterVec * turnDirection);
   vMiterLength = isCap ? isJoint : vMiterLength;
 
-  vec2 offsetFromStartOfPath = vCornerOffset + deltaA * float(isEnd);
-  vPathPosition = vec2(
-    dot(offsetFromStartOfPath, perp),
-    dot(offsetFromStartOfPath, dir)
+  vec2 offsetFromStartOfPath = renderOffsetVec + deltaA * float(isEnd);
+  float positionAlongPath = dot(offsetFromStartOfPath, dir);
+  vPathPosition = vec2(dot(offsetFromStartOfPath, perp), positionAlongPath);
+#ifdef DASH_ENABLED
+  vDashSegment = vec2(
+    dashPositionOffset + positionAlongPath * dashArcLengthRatio,
+    dashSegmentLength
   );
+#endif
   geometry.uv = vPathPosition;
 
   float isValid = step(instanceTypes, 3.5);
-  vec3 offset = vec3(offsetVec * width * isValid, 0.0);
+  vec3 offset = vec3(renderOffsetVec * width * isValid, 0.0);
 
   if (needsRotation) {
     offset = rotationMatrix * offset;
@@ -147,8 +198,24 @@ void clipLine(inout vec4 position, vec4 refPosition) {
   }
 }
 
+#ifdef DASH_ENABLED
+// Return the visible interval of the original segment before clipLine moves either endpoint.
+vec2 getClippedPathRange(float startW, float endW) {
+  bool startClipped = startW < EPSILON;
+  bool endClipped = endW < EPSILON;
+  if (startClipped && endClipped) {
+    return vec2(0.0);
+  }
+  if (startClipped || endClipped) {
+    float intersection = clamp((EPSILON - startW) / (endW - startW), 0.0, 1.0);
+    return startClipped ? vec2(intersection, 1.0) : vec2(0.0, intersection);
+  }
+  return vec2(0.0, 1.0);
+}
+#endif
+
 void main() {
-  geometry.pickingColor = instancePickingColors;
+  geometry.pickingColor = picking_getPickingColorFromIndex(rowIndexes);
 
   vColor = vec4(instanceColors.rgb, instanceColors.a * layer.opacity);
 
@@ -171,9 +238,35 @@ void main() {
 
   if (path.billboard) {
     // Extrude in clipspace
-    vec4 prevPositionScreen = project_position_to_clipspace(prevPosition, prevPosition64Low, ZERO_OFFSET);
+#ifdef DASH_ENABLED
+    vec4 prevPositionCommon;
+    vec4 nextPositionCommon;
+    vec4 prevPositionScreen = project_position_to_clipspace(
+      prevPosition, prevPosition64Low, ZERO_OFFSET, prevPositionCommon
+    );
+#else
+    vec4 prevPositionScreen = project_position_to_clipspace(
+      prevPosition, prevPosition64Low, ZERO_OFFSET
+    );
+#endif
     vec4 currPositionScreen = project_position_to_clipspace(currPosition, currPosition64Low, ZERO_OFFSET, geometry.position);
-    vec4 nextPositionScreen = project_position_to_clipspace(nextPosition, nextPosition64Low, ZERO_OFFSET);
+#ifdef DASH_ENABLED
+    vec4 nextPositionScreen = project_position_to_clipspace(
+      nextPosition, nextPosition64Low, ZERO_OFFSET, nextPositionCommon
+    );
+#else
+    vec4 nextPositionScreen = project_position_to_clipspace(
+      nextPosition, nextPosition64Low, ZERO_OFFSET
+    );
+#endif
+
+#ifdef DASH_ENABLED
+    vec4 sourcePathStartScreen = mix(currPositionScreen, prevPositionScreen, isEnd);
+    vec4 sourcePathEndScreen = mix(nextPositionScreen, currPositionScreen, isEnd);
+    vec2 billboardPathRange = getClippedPathRange(
+      sourcePathStartScreen.w, sourcePathEndScreen.w
+    );
+#endif
 
     clipLine(prevPositionScreen, currPositionScreen);
     clipLine(nextPositionScreen, currPositionScreen);
@@ -181,14 +274,36 @@ void main() {
 
     width = vec3(widthPixels, 0.0);
     DECKGL_FILTER_SIZE(width, geometry);
+#ifdef ANTIALIASING
+    vec2 coveragePadding = vec2(0.5 / project.devicePixelRatio);
+    float coverageScale = length(width.xy) > 0.0
+      ? length(width.xy + coveragePadding) / length(width.xy)
+      : 1.0;
+#endif
+
+#ifdef DASH_ENABLED
+    vec3 currentDeltaCommon = isEnd > 0.0
+      ? geometry.position.xyz - prevPositionCommon.xyz
+      : nextPositionCommon.xyz - geometry.position.xyz;
+    float billboardPathLength = width.x > 0.0
+      ? length(currentDeltaCommon) * project.scale / (width.x * project.focalDistance)
+      : 0.0;
+#endif
 
     vec3 offset = getLineJoinOffset(
       prevPositionScreen.xyz / prevPositionScreen.w,
       currPositionScreen.xyz / currPositionScreen.w,
       nextPositionScreen.xyz / nextPositionScreen.w,
       project_pixel_size_to_clipspace(width.xy)
+#ifdef DASH_ENABLED
+      ,
+      billboardPathLength, billboardPathRange
+#endif
+#ifdef ANTIALIASING
+      ,
+      coverageScale
+#endif
     );
-
     DECKGL_FILTER_GL_POSITION(currPositionScreen, geometry);
     gl_Position = vec4(currPositionScreen.xyz + offset * currPositionScreen.w, currPositionScreen.w);
   } else {
@@ -199,8 +314,22 @@ void main() {
 
     width = vec3(project_pixel_size(widthPixels), 0.0);
     DECKGL_FILTER_SIZE(width, geometry);
+#ifdef ANTIALIASING
+    vec2 coveragePadding = project_pixel_size(vec2(0.5 / project.devicePixelRatio));
+    float coverageScale = length(width.xy) > 0.0
+      ? length(width.xy + coveragePadding) / length(width.xy)
+      : 1.0;
+#endif
 
-    vec3 offset = getLineJoinOffset(prevPosition, currPosition, nextPosition, width.xy);
+    vec3 offset = getLineJoinOffset(
+      prevPosition, currPosition, nextPosition, width.xy
+#ifdef DASH_ENABLED
+      , 1.0, vec2(0.0, 1.0)
+#endif
+#ifdef ANTIALIASING
+      , coverageScale
+#endif
+    );
     geometry.position = vec4(currPosition + offset, 1.0);
     gl_Position = project_common_position_to_clipspace(geometry.position);
     DECKGL_FILTER_GL_POSITION(gl_Position, geometry);

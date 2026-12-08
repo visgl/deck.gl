@@ -53,7 +53,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {IconWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {IconWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -92,6 +93,12 @@ Data URL used as the button icon mask.
 #### `label` (string, optional) {#label}
 
 Tooltip message displayed while hovering over the widget.
+
+#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
+
+* Default: value of `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `color` (string, optional) {#color}
 

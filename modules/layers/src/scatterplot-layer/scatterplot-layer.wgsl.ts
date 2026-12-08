@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-export default /* wgsl */ `\
+const shaderWGSL = /* wgsl */ `\
 // Main shaders
 
 struct ScatterplotUniforms {
@@ -18,51 +18,10 @@ struct ScatterplotUniforms {
   billboard: i32,
   radiusUnits: i32,
   lineWidthUnits: i32,
-};
-
-struct ConstantAttributeUniforms {
- instancePositions: vec3<f32>,
- instancePositions64Low: vec3<f32>,
- instanceRadius: f32,
- instanceLineWidths: f32,
- instanceFillColors: vec4<f32>,
- instanceLineColors: vec4<f32>,
- instancePickingColors: vec3<f32>,
- instancePixelOffset: vec2<f32>,
-
- instancePositionsConstant: i32,
- instancePositions64LowConstant: i32,
- instanceRadiusConstant: i32,
- instanceLineWidthsConstant: i32,
- instanceFillColorsConstant: i32,
- instanceLineColorsConstant: i32,
- instancePickingColorsConstant: i32,
- instancePixelOffsetConstant: i32
+  rowIndexOffset: u32,
 };
 
 @group(0) @binding(0) var<uniform> scatterplot: ScatterplotUniforms;
-
-struct ConstantAttributes {
-  instancePositions: vec3<f32>,
-  instancePositions64Low: vec3<f32>,
-  instanceRadius: f32,
-  instanceLineWidths: f32,
-  instanceFillColors: vec4<f32>,
-  instanceLineColors: vec4<f32>,
-  instancePickingColors: vec3<f32>,
-  instancePixelOffset: vec2<f32>
-};
-
-const constants = ConstantAttributes(
-  vec3<f32>(0.0),
-  vec3<f32>(0.0),
-  0.0,
-  0.0,
-  vec4<f32>(0.0, 0.0, 0.0, 1.0),
-  vec4<f32>(0.0, 0.0, 0.0, 1.0),
-  vec3<f32>(0.0),
-  vec2<f32>(0.0)
-);
 
 struct Attributes {
   @builtin(instance_index) instanceIndex : u32,
@@ -74,8 +33,8 @@ struct Attributes {
   @location(4) instanceLineWidths: f32,
   @location(5) instanceFillColors: vec4<f32>,
   @location(6) instanceLineColors: vec4<f32>,
-  @location(7) instancePickingColors: vec3<f32>,
-  @location(8) instancePixelOffset: vec2<f32>
+  @location(7) instancePixelOffset: vec2<f32>,
+  PICKING_COLOR_ATTRIBUTE
 };
 
 struct Varyings {
@@ -116,54 +75,77 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   // outer radius needs to offset by half stroke width
   varyings.outerRadiusPixels += scatterplot.stroked * lineWidthPixels / 2.0;
   // Expand geometry to accommodate edge smoothing
+  // WGSL selects the second value when the condition is true, so keep the antialiased path second.
   let edgePadding = select(
-    (varyings.outerRadiusPixels + SMOOTH_EDGE_RADIUS) / varyings.outerRadiusPixels,
     1.0,
+    (varyings.outerRadiusPixels + SMOOTH_EDGE_RADIUS) / varyings.outerRadiusPixels,
     scatterplot.antialiasing != 0
   );
 
   // position on the containing square in [-1, 1] space
   varyings.unitPosition = edgePadding * attributes.positions.xy;
   geometry.uv = varyings.unitPosition;
-  geometry.pickingColor = attributes.instancePickingColors;
+  geometry.pickingColor = PICKING_COLOR_VALUE;
 
   varyings.innerUnitRadius = 1.0 - scatterplot.stroked * lineWidthPixels / varyings.outerRadiusPixels;
 
   if (scatterplot.billboard != 0) {
-    varyings.position = project_position_to_clipspace(attributes.instancePositions, attributes.instancePositions64Low, vec3<f32>(0.0)); // TODO , geometry.position);
+    let projectedPosition = project_position_to_clipspace_and_commonspace(
+      attributes.instancePositions,
+      attributes.instancePositions64Low,
+      vec3<f32>(0.0)
+    );
+    geometry.position = projectedPosition.commonPosition;
+    varyings.position = project_globe_billboard_clipspace(projectedPosition.clipPosition, geometry.position.xyz);
     // DECKGL_FILTER_GL_POSITION(varyings.position, geometry);
     var offset = edgePadding * attributes.positions * varyings.outerRadiusPixels;
     offset = vec3<f32>(offset.xy + attributes.instancePixelOffset, offset.z);
-    // DECKGL_FILTER_SIZE(offset, geometry);
+    DECKGL_FILTER_SIZE(&offset, geometry);
     let clipPixels = project_pixel_size_to_clipspace(offset.xy);
     varyings.position = vec4<f32>(varyings.position.x + clipPixels.x, varyings.position.y + clipPixels.y, varyings.position.z, varyings.position.w);
+    geometry.position = vec4<f32>(
+      geometry.position.xy + project_pixel_size_vec2(offset.xy),
+      geometry.position.zw
+    );
+    // Hide points whose anchor is behind the globe; culling handles non-billboard points
+    if (project_globe_is_occluded(projectedPosition.commonPosition.xyz)) {
+      varyings.position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+    }
   } else {
     var offset = edgePadding * attributes.positions * project_pixel_size_float(varyings.outerRadiusPixels);
     offset = vec3<f32>(offset.xy + project_pixel_size_vec2(attributes.instancePixelOffset), offset.z);
-    // DECKGL_FILTER_SIZE(offset, geometry);
-    varyings.position = project_position_to_clipspace(attributes.instancePositions, attributes.instancePositions64Low, offset); // TODO , geometry.position);
+    DECKGL_FILTER_SIZE(&offset, geometry);
+    let projectedPosition = project_position_to_clipspace_and_commonspace(
+      attributes.instancePositions,
+      attributes.instancePositions64Low,
+      offset
+    );
+    geometry.position = projectedPosition.commonPosition;
+    varyings.position = projectedPosition.clipPosition;
     // DECKGL_FILTER_GL_POSITION(varyings.position, geometry);
   }
+
 
   // Apply opacity to instance color, or return instance picking color
   varyings.vFillColor = vec4<f32>(attributes.instanceFillColors.rgb, attributes.instanceFillColors.a * layer.opacity);
   // DECKGL_FILTER_COLOR(varyings.vFillColor, geometry);
   varyings.vLineColor = vec4<f32>(attributes.instanceLineColors.rgb, attributes.instanceLineColors.a * layer.opacity);
   // DECKGL_FILTER_COLOR(varyings.vLineColor, geometry);
-  varyings.pickingColor = attributes.instancePickingColors;
+  varyings.pickingColor = geometry.pickingColor;
+
+  DECKGL_FILTER_GL_POSITION(&varyings.position, geometry);
 
   return varyings;
 }
 
 @fragment
 fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
-  // var geometry: Geometry;
-  // geometry.uv = unitPosition;
+  fragmentGeometry.uv = varyings.unitPosition;
 
   let distToCenter = length(varyings.unitPosition) * varyings.outerRadiusPixels;
   let inCircle = select(
-    smoothedge(distToCenter, varyings.outerRadiusPixels),
     step(distToCenter, varyings.outerRadiusPixels),
+    smoothedge(distToCenter, varyings.outerRadiusPixels),
     scatterplot.antialiasing != 0
   );
 
@@ -175,8 +157,8 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
 
   if (scatterplot.stroked != 0) {
     let isLine = select(
-      smoothedge(varyings.innerUnitRadius * varyings.outerRadiusPixels, distToCenter),
       step(varyings.innerUnitRadius * varyings.outerRadiusPixels, distToCenter),
+      smoothedge(varyings.innerUnitRadius * varyings.outerRadiusPixels, distToCenter),
       scatterplot.antialiasing != 0
     );
 
@@ -196,12 +178,18 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
 
   fragColor.a *= inCircle;
 
+
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
+    var extensionColor = fragColor;
+    DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
+    // Color filters may discard, but must not alter the picking payload.
     return vec4<f32>(varyings.pickingColor, 1.0);
   }
+
+  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
 
   if (picking.isHighlightActive > 0.5) {
     let highlightedObjectColor = picking_normalizeColor(picking.highlightedObjectColor);
@@ -222,8 +210,31 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
 
   // Apply premultiplied alpha as required by transparent canvas
   fragColor = deckgl_premultiplied_alpha(fragColor);
-
   return fragColor;
   // return vec4<f32>(0, 0, 1, 1);
 }
 `;
+
+export function getShaderWGSL(useRowIndexes: boolean, useVertexIndex = false): string {
+  const source = useVertexIndex
+    ? shaderWGSL
+        .replace('@location(0) positions: vec3<f32>,', '')
+        .replace(
+          '  var varyings: Varyings;',
+          `  var varyings: Varyings;
+  let quadPositions = array<vec3<f32>, 4>(vec3<f32>(-1.0, -1.0, 0.0), vec3<f32>(1.0, -1.0, 0.0), vec3<f32>(-1.0, 1.0, 0.0), vec3<f32>(1.0, 1.0, 0.0));
+  let quadPosition = quadPositions[attributes.vertexIndex];`
+        )
+        .replaceAll('attributes.positions', 'quadPosition')
+    : shaderWGSL;
+  return source
+    .replace('PICKING_COLOR_ATTRIBUTE', useRowIndexes ? '@location(8) rowIndexes: u32,' : '')
+    .replace(
+      'PICKING_COLOR_VALUE',
+      useRowIndexes
+        ? 'picking_getPickingColorFromIndex(attributes.rowIndexes)'
+        : 'picking_getPickingColorFromIndex(attributes.instanceIndex + scatterplot.rowIndexOffset)'
+    );
+}
+
+export default shaderWGSL;

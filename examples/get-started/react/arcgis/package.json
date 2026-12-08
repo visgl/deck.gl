@@ -5,18 +5,23 @@
   "license": "MIT",
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../../vite.config.local.mjs",
-    "build": "vite build"
+    "start-local": "vite --config ../../../../examples-v10/vite.config.local.mjs",
+    "build": "vite build",
+    "build-local": "vite build --config ../../../../examples-v10/vite.config.local.mjs"
   },
   "dependencies": {
-    "@arcgis/core": "^4.25.0",
-    "@deck.gl/arcgis": "^9.0.0",
-    "@esri/react-arcgis": "^5.2.0",
-    "deck.gl": "^9.0.0",
+    "@arcgis/core": "5.2.12",
+    "@deck.gl/arcgis": "10.0.0-alpha.3",
+    "@deck.gl/core": "10.0.0-alpha.3",
+    "@deck.gl/layers": "10.0.0-alpha.3",
     "react": "^18.0.0",
     "react-dom": "^18.0.0"
   },
   "devDependencies": {
-    "vite": "^7.3.1"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2",
+    "fflate@npm:0.7.4": "0.7.5"
   }
 }

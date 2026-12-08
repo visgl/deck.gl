@@ -10,10 +10,11 @@ PRs and bug reports are welcome, and we are actively looking for new maintainers
 The **master** branch is the active development branch.
 
 Building deck.gl locally from the source requires node.js `>=22`. Further limitations on the Node version may be imposed by [puppeteer](https://github.com/puppeteer/puppeteer#usage) and [headless-gl](https://github.com/stackgl/headless-gl#supported-platforms-and-nodejs-versions).
-We use [yarn](https://yarnpkg.com/en/docs/install) to manage the dependencies of deck.gl. The project's automated builds use Node [corepack](https://github.com/nodejs/corepack) to manage the yarn version. For local development, you can use [nvm](https://github.com/nvm-sh/nvm) or any other Node version manager of your choice - a `.nvmrc` configuration file is provided.
+We use [yarn](https://yarnpkg.com/en/docs/install) to manage the dependencies of deck.gl. The root packages and website use Yarn 4 with the `node-modules` linker. Standalone examples use Yarn 4 with separate lockfiles and installs. Run `corepack enable yarn` so each directory uses its pinned version. The project's automated builds use Node [corepack](https://github.com/nodejs/corepack) to manage the yarn version. For local development, you can use [nvm](https://github.com/nvm-sh/nvm) or any other Node version manager of your choice - a `.nvmrc` configuration file is provided.
 
 ```bash
 git checkout master
+yarn install
 yarn bootstrap
 yarn test
 ```
@@ -66,6 +67,7 @@ If you consider opening a PR, here is some documentation to get you started:
 
 - vis.gl [developer process](https://www.github.com/visgl/tsc/tree/master/developer-process)
 - [deck.gl API design guidelines](https://github.com/visgl/deck.gl/tree/master/dev-docs/deckgl-api-guidelines.md)
+- [PR description guidelines](https://github.com/visgl/deck.gl/tree/master/dev-docs/pr-description-guidelines.md)
 
 ## Testing examples with modified deck.gl source
 

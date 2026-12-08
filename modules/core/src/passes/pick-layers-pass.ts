@@ -74,6 +74,7 @@ export default class PickLayersPass extends LayersPass {
     effects,
     pass = 'picking',
     pickZ,
+    canvasContext,
     shaderModuleProps,
     clearColor
   }: PickLayersPassRenderOptions): {
@@ -82,7 +83,9 @@ export default class PickLayersPass extends LayersPass {
   } {
     this.pickZ = pickZ;
     const colorEncoderState = this._resetColorEncoder(pickZ);
-    const scissorRect = [x, y, width, height];
+    // deviceRect has a bottom-left origin. WebGPU framebuffers have a top-left origin.
+    const scissorY = this.device.type === 'webgpu' ? pickingFBO.height - y - height : y;
+    const scissorRect = [x, scissorY, width, height];
 
     // Make sure we clear scissor test and fbo bindings in case of exceptions
     // We are only interested in one pixel, no need to render anything else
@@ -99,6 +102,7 @@ export default class PickLayersPass extends LayersPass {
       cullRect,
       effects: effects?.filter(e => e.useInPicking),
       pass,
+      canvasContext,
       isPicking: true,
       shaderModuleProps,
       clearColor: clearColor ?? [0, 0, 0, 0],
@@ -129,7 +133,8 @@ export default class PickLayersPass extends LayersPass {
     return {
       picking: {
         isActive: 1,
-        isAttribute: this.pickZ
+        isAttribute: this.pickZ,
+        disabledPickingIndices: layer.internalState?.disabledPickingIndices
       },
       lighting: {enabled: false}
     };
@@ -162,8 +167,16 @@ export default class PickLayersPass extends LayersPass {
         pickParameters.blendAlphaSrcFactor = 'one';
       }
     } else if (operation.includes('terrain')) {
-      // Pure terrain layers (without 'draw') don't need picking colors
-      pickParameters.blend = false;
+      if (layer.state?._hasPickingCover) {
+        // Draped objects already carry their encoded layer index in the cover.
+        pickParameters.blend = false;
+      } else {
+        // Occlude objects without writing an unencoded alpha of 1 (layer 255).
+        Object.assign(pickParameters, PICKING_BLENDING, {
+          blend: true,
+          blendAlphaSrcFactor: 'zero'
+        });
+      }
     }
 
     return pickParameters;
