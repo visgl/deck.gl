@@ -59,165 +59,180 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@here/harp-datasource-protocol@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-datasource-protocol@npm:0.14.0"
+"@here/harp-datasource-protocol@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-datasource-protocol@npm:0.28.0"
   dependencies:
-    "@here/harp-geometry": "npm:^0.14.0"
-    "@here/harp-geoutils": "npm:^0.14.0"
-    "@here/harp-utils": "npm:^0.14.0"
+    "@here/harp-geometry": "npm:^0.28.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
+    csscolorparser: "npm:^1.0.3"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/b14d6a0eafbf38b397cef19608e11357d00e3dff776132443dde75600ef6735d0a967d0dfc7afce13fe14eaa31585510f3808574385d971daf692c1829ee6df4
+    three: ^0.129.0
+  checksum: 10c0/a0b6d08db8ea139053aab3a63827db1dd811bbfe1787892c11d717def69e2822c0cf308663a1e24a5ed478e8fabb52f6ba51c1d1b673e46e4f768643fd45ac45
   languageName: node
   linkType: hard
 
-"@here/harp-fetch@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-fetch@npm:0.14.0"
+"@here/harp-fetch@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-fetch@npm:0.28.0"
   dependencies:
-    node-fetch: "npm:^2.2.0"
-  checksum: 10c0/da9a736aa9bbef16f742ebfac182790e3fc611b270383c486a8a2849d7e74eb8b344836cd339111e8df57f888956696ad37e98889e3f4c3d768b1b2a383f8f13
+    node-fetch: "npm:^2.6.1"
+  checksum: 10c0/1b9baabf33eec7711bdcfd72672c6456d2ee13757cbb7f1224426774d731a0632306a7dec660dd46a679598ce34e0678774da9202d7f9534fc0038d158b6072f
   languageName: node
   linkType: hard
 
-"@here/harp-geometry@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-geometry@npm:0.14.0"
+"@here/harp-geometry@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-geometry@npm:0.28.0"
   dependencies:
-    "@here/harp-geoutils": "npm:^0.14.0"
-    "@here/harp-utils": "npm:^0.14.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/3edc1660afb773bc3b3dcbc23ae490029f900a392e0c127ef2fe794135e11960b5c9b26530e40bf895f67fedf88bede2c2db225b35864938319bf6ac2c9f059f
+    three: ^0.129.0
+  checksum: 10c0/dcafff5304a0d52836623a5bf0b33c5733daa90b921f372efd4b19cf8a36adaa24352dbbb7f9e1545cd5749f5f85f878ffd85dc90438f5977ef8a6fc1a000899
   languageName: node
   linkType: hard
 
-"@here/harp-geoutils@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-geoutils@npm:0.14.0"
+"@here/harp-geoutils@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-geoutils@npm:0.28.0"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/6781a755400f7c8384ca7501acfd1e4526b2d621ca1ea7e7ed4bb35b45c5d65f534b015354c96ab038c8e262f6aedb9249c4b02f93db3b7354fb78062dc4320e
+    three: ^0.129.0
+  checksum: 10c0/6e243fa40721dee2d8e1228174d7bc86aeb49fa099da676b9bff23e4ef2a667c94e1d302a437462465c332c3b0759eb1a5e2b0af5f7e09c35518b8e08586e75e
   languageName: node
   linkType: hard
 
-"@here/harp-lines@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-lines@npm:0.14.0"
+"@here/harp-lines@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-lines@npm:0.28.0"
   dependencies:
-    "@here/harp-materials": "npm:^0.14.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-materials": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/1a7fcc545997ee94468766c0e562a7da37eb999e3f2f81ab3022f34fbc589c51719ae9d93bebb15bd72361948038967787e290f9e592f5a1113ac4a7c9b7a0c8
+    three: ^0.129.0
+  checksum: 10c0/a7154e113fe92a023b92e20a42d5c207630eeaca557cdc76a89638175ffdf18f0f9666c53235bcbc2e3202e32f8924cb0375b83a17db05983792a74e3ccaf10f
   languageName: node
   linkType: hard
 
-"@here/harp-lrucache@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-lrucache@npm:0.14.0"
+"@here/harp-lrucache@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-lrucache@npm:0.28.0"
   dependencies:
-    "@here/harp-utils": "npm:^0.14.0"
-  checksum: 10c0/efe66033b76edb12dfc6ea3e5d3a9463c46aeace37add8db22fa29dd00c715887fa6be1dd783dc17badf3efeca1aa872ff1413a1c7263ef1b3df94f8f5525a13
+    "@here/harp-utils": "npm:^0.28.0"
+  checksum: 10c0/308397e411227b28966d8854728fddb21ef95cbbde6bc5833ad325a96e711b32113a51dab04bbf50f7993b528325b9d95fdc67a4ebe3d0426d497172a2706674
   languageName: node
   linkType: hard
 
-"@here/harp-mapview-decoder@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-mapview-decoder@npm:0.14.0"
+"@here/harp-mapview-decoder@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-mapview-decoder@npm:0.28.0"
   dependencies:
-    "@here/harp-datasource-protocol": "npm:^0.14.0"
-    "@here/harp-fetch": "npm:^0.14.0"
-    "@here/harp-geoutils": "npm:^0.14.0"
-    "@here/harp-lrucache": "npm:^0.14.0"
-    "@here/harp-mapview": "npm:^0.14.0"
-    "@here/harp-utils": "npm:^0.14.0"
+    "@here/harp-datasource-protocol": "npm:^0.28.0"
+    "@here/harp-fetch": "npm:^0.28.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-lrucache": "npm:^0.28.0"
+    "@here/harp-mapview": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
     geojson-vt: "npm:^3.2.1"
-  checksum: 10c0/16898618ee76cf58d9f64f325a7787a66d8f7126ce0813153cdc2bb4f7f4e436e89c89df3193dc0b23a3df1b73ba4dff805b4ddb175343ec2c931f8b9f59457d
+  checksum: 10c0/0e7b6fc87a3fe2ad571468e5fdcd5d3516daf3f26d56bd254ac8f08891dc53c0ceef405e7f1f4f8ba0ff9f06ae10e126cf6a6861988c129860425e12b97b08c8
   languageName: node
   linkType: hard
 
-"@here/harp-mapview@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-mapview@npm:0.14.0"
+"@here/harp-mapview@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-mapview@npm:0.28.0"
   dependencies:
-    "@here/harp-datasource-protocol": "npm:^0.14.0"
-    "@here/harp-fetch": "npm:^0.14.0"
-    "@here/harp-geometry": "npm:^0.14.0"
-    "@here/harp-geoutils": "npm:^0.14.0"
-    "@here/harp-lines": "npm:^0.14.0"
-    "@here/harp-lrucache": "npm:^0.14.0"
-    "@here/harp-materials": "npm:^0.14.0"
-    "@here/harp-text-canvas": "npm:^0.14.0"
-    "@here/harp-transfer-manager": "npm:^0.14.0"
-    "@here/harp-utils": "npm:^0.14.0"
+    "@here/harp-datasource-protocol": "npm:^0.28.0"
+    "@here/harp-fetch": "npm:^0.28.0"
+    "@here/harp-geometry": "npm:^0.28.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-lines": "npm:^0.28.0"
+    "@here/harp-lrucache": "npm:^0.28.0"
+    "@here/harp-materials": "npm:^0.28.0"
+    "@here/harp-text-canvas": "npm:^0.28.0"
+    "@here/harp-transfer-manager": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
     rbush: "npm:^3.0.1"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/0cb4a7ff7f67123224cc4f4e90b544702722409a08f6e8518e5d48c29c7baf77718c24a1c0c6fa65bb93477c45b4947dfe0ecc141bef95e6f3c1423098c863d6
+    three: ^0.129.0
+  checksum: 10c0/4492a0714703a2627da2c8cb130466b9ef26e4359f4e97acf05470c27fbe441b64b892cfdf9ed1f5de0e74a009e37cb8d689d285f506c522e952e7e7c4b3ae09
   languageName: node
   linkType: hard
 
-"@here/harp-materials@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-materials@npm:0.14.0"
+"@here/harp-materials@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-materials@npm:0.28.0"
   dependencies:
-    "@here/harp-datasource-protocol": "npm:^0.14.0"
-    "@here/harp-utils": "npm:^0.14.0"
+    "@here/harp-datasource-protocol": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/828ba4e220466bd472286cd337d5c719d35c965d695cf4e330f4cb9f4e50a1e84456fed22b1ca0024bbf5286b51f249998a8a64d51b1d568dde7945ba713b457
+    three: ^0.129.0
+  checksum: 10c0/29199f9142bbf4c0d4444f2004837fbe1b3d3768ee0268423b471f989a99ce4c3ae59119794b531b8df82459ecdae9e218c033ca22b644969c259d40d450d257
   languageName: node
   linkType: hard
 
-"@here/harp-omv-datasource@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-omv-datasource@npm:0.14.0"
+"@here/harp-omv-datasource@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-omv-datasource@npm:0.28.0"
   dependencies:
-    "@here/harp-datasource-protocol": "npm:^0.14.0"
-    "@here/harp-geometry": "npm:^0.14.0"
-    "@here/harp-geoutils": "npm:^0.14.0"
-    "@here/harp-lines": "npm:^0.14.0"
-    "@here/harp-lrucache": "npm:^0.14.0"
-    "@here/harp-mapview": "npm:^0.14.0"
-    "@here/harp-mapview-decoder": "npm:^0.14.0"
-    "@here/harp-materials": "npm:^0.14.0"
-    "@here/harp-text-canvas": "npm:^0.14.0"
-    "@here/harp-transfer-manager": "npm:^0.14.0"
-    "@here/harp-utils": "npm:^0.14.0"
-    earcut: "npm:^2.1.3"
+    "@here/harp-vectortile-datasource": "npm:^0.28.0"
+  peerDependencies:
+    three: ^0.129.0
+  checksum: 10c0/baacd37bdc3beb6a63efdae06018ac7ca531c5f7de373036f7c0829ad70b8ab8e075f089b95c50e7228fa4fd1376df363a4acafc0fc77077cb2902a6f130bb5e
+  languageName: node
+  linkType: hard
+
+"@here/harp-text-canvas@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-text-canvas@npm:0.28.0"
+  dependencies:
+    "@here/harp-lrucache": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
+  peerDependencies:
+    three: ^0.129.0
+  checksum: 10c0/68d119641c7292766418ef7a15a76392700a958ebd6697ccbee8e1e296d96e7eec1b0ab75c84e6572ad359551a5e6f4fc8d1cf951a23ff5457077266e10f7a0d
+  languageName: node
+  linkType: hard
+
+"@here/harp-transfer-manager@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-transfer-manager@npm:0.28.0"
+  dependencies:
+    "@here/harp-fetch": "npm:^0.28.0"
+  checksum: 10c0/354d2ee7c4fee014e13d151c4b24c68f53af70ba7a617ba46d10b718dd83f8bcdd94d64637b424aab00d798523d413b0242fa6a426189e5bce6be3d5bc796201
+  languageName: node
+  linkType: hard
+
+"@here/harp-utils@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-utils@npm:0.28.0"
+  checksum: 10c0/61c9e52a1ec966b75177190aa8c982b4bc1cbda0db2a785a513e2bdeb94903ab6d0dba0781ba43d4e53434554b36814382c6c702a03d6d378e26671c077792da
+  languageName: node
+  linkType: hard
+
+"@here/harp-vectortile-datasource@npm:^0.28.0":
+  version: 0.28.0
+  resolution: "@here/harp-vectortile-datasource@npm:0.28.0"
+  dependencies:
+    "@here/harp-datasource-protocol": "npm:^0.28.0"
+    "@here/harp-geometry": "npm:^0.28.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-lines": "npm:^0.28.0"
+    "@here/harp-lrucache": "npm:^0.28.0"
+    "@here/harp-mapview": "npm:^0.28.0"
+    "@here/harp-mapview-decoder": "npm:^0.28.0"
+    "@here/harp-materials": "npm:^0.28.0"
+    "@here/harp-text-canvas": "npm:^0.28.0"
+    "@here/harp-transfer-manager": "npm:^0.28.0"
+    "@here/harp-utils": "npm:^0.28.0"
+    earcut: "npm:^2.2.2"
     long: "npm:^4.0.0"
-    protobufjs: "npm:^6.8.4"
+    protobufjs: "npm:^6.9.0"
   peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/970057cf4d55bdb376e4f3d0a2d2def0ef3236f4950de03a33fc2d05e982d351d47f9c08850e2346834ea67d23dbc1e80a4bdef658fb36f92d387dfd5789ac9d
-  languageName: node
-  linkType: hard
-
-"@here/harp-text-canvas@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-text-canvas@npm:0.14.0"
-  dependencies:
-    "@here/harp-lrucache": "npm:^0.14.0"
-  peerDependencies:
-    three: ^0.114.0
-  checksum: 10c0/68de62ab9c5186949697c6324637acfcf46a2d37f078d9e69b644f46a512043f7cce7303649df5cba89123eca4f919869cd1e43a0ff9d8f3ee89967f321c4180
-  languageName: node
-  linkType: hard
-
-"@here/harp-transfer-manager@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-transfer-manager@npm:0.14.0"
-  dependencies:
-    "@here/harp-fetch": "npm:^0.14.0"
-  checksum: 10c0/b3b97ac643f542e2435b29d94406e1d7bcadb60943e3e956cc89b7806345d3f1d69176a2896c9d17942aeeac9ac4d05cd02e810ac5451c4155bad29bc822694c
-  languageName: node
-  linkType: hard
-
-"@here/harp-utils@npm:^0.14.0":
-  version: 0.14.0
-  resolution: "@here/harp-utils@npm:0.14.0"
-  checksum: 10c0/4a504dc0515e3fc40193d241e72b6cda524665530092acdf59386135fa5fcda8d7b5066fef71d9b367e39e09e3445b919e5b69a33a25af6a250d315a050bb7d5
+    three: ^0.129.0
+  checksum: 10c0/164d0b9539f50a7b319ffad9d12231a9494f526c2f46e9a1e59b4ca0a622c7e69a4d05e82d00ec7c311092ca82abbc395bf486318d8bb01d0437397753154f9c
   languageName: node
   linkType: hard
 
@@ -1724,6 +1739,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"csscolorparser@npm:^1.0.3":
+  version: 1.0.3
+  resolution: "csscolorparser@npm:1.0.3"
+  checksum: 10c0/57b30e1dd3e639fb74d63d3ee5a078ae6d0aaba26bc731fdec1a0f50fd77c2531a1fca2bbe07c18e0569255f92064cda0747e0115955fdb8c037332798ca634f
+  languageName: node
+  linkType: hard
+
 "debug@npm:2.6.9":
   version: 2.6.9
   resolution: "debug@npm:2.6.9"
@@ -1751,12 +1773,12 @@ __metadata:
   dependencies:
     "@deck.gl/core": "npm:^9.0.0"
     "@deck.gl/layers": "npm:^9.0.0"
-    "@here/harp-datasource-protocol": "npm:^0.14.0"
-    "@here/harp-geoutils": "npm:^0.14.0"
-    "@here/harp-mapview": "npm:^0.14.0"
-    "@here/harp-omv-datasource": "npm:^0.14.0"
+    "@here/harp-datasource-protocol": "npm:^0.28.0"
+    "@here/harp-geoutils": "npm:^0.28.0"
+    "@here/harp-mapview": "npm:^0.28.0"
+    "@here/harp-omv-datasource": "npm:^0.28.0"
     html-webpack-plugin: "npm:^5.6.8"
-    three: "npm:^0.114.0"
+    three: "npm:^0.129.0"
     ts-loader: "npm:^9.6.2"
     typescript: "npm:^5.9.3"
     webpack: "npm:^5.113.0"
@@ -1887,7 +1909,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"earcut@npm:^2.1.3, earcut@npm:^2.2.4":
+"earcut@npm:^2.2.2, earcut@npm:^2.2.4":
   version: 2.2.4
   resolution: "earcut@npm:2.2.4"
   checksum: 10c0/01ca51830edd2787819f904ae580087d37351f6048b4565e7add4b3da8a86b7bc19262ab2aa7fdc64129ab03af2d9cec8cccee4d230c82275f97ef285c79aafb
@@ -2719,7 +2741,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-fetch@npm:^2.2.0":
+"node-fetch@npm:^2.6.1":
   version: 2.7.0
   resolution: "node-fetch@npm:2.7.0"
   dependencies:
@@ -2890,7 +2912,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"protobufjs@npm:^6.8.4":
+"protobufjs@npm:^6.9.0":
   version: 6.11.6
   resolution: "protobufjs@npm:6.11.6"
   dependencies:
@@ -3308,10 +3330,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"three@npm:^0.114.0":
-  version: 0.114.0
-  resolution: "three@npm:0.114.0"
-  checksum: 10c0/77895b98499a2ac1c4c0fcfcac07fadf5b38ae9d0837a8a32f7eff53a85705fce7bddf390683845749cf97a934e44c9007e63e8097d7a0a5def7e90b39242700
+"three@npm:^0.129.0":
+  version: 0.129.0
+  resolution: "three@npm:0.129.0"
+  checksum: 10c0/18a5b5751a10d7b6dfc4e26e6e7bd15f8fb12e410ffb2935795274e66585a6e7282e04a858518657671b4e2583be2d6f63e607720cf664204735a9eba123ffef
   languageName: node
   linkType: hard
 
