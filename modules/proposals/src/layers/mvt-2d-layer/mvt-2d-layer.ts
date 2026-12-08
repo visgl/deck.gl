@@ -134,7 +134,7 @@ export class MVT2DLayer extends Tile2DLayer<
       signal: tile.signal,
       loadOptions: {
         ...loadOptions,
-        mimeType: 'application/x-protobuf',
+        core: {...loadOptions?.core, mimeType: 'application/x-protobuf'},
         mvt: {
           ...loadOptions?.mvt,
           shape: 'geojson-table',
@@ -180,6 +180,12 @@ export class MVT2DLayer extends Tile2DLayer<
     const {x, y, z} = props.tile.index;
     const scale = WORLD_SIZE / 2 ** z;
     const geographic = this._usesGeographicCoordinates();
+    const extensions = props.extensions || [];
+    const usesGlobe = this._getRenderingViewports().some(
+      viewport => viewport instanceof GlobeViewport
+    );
+    const needsClipExtension =
+      !usesGlobe && !extensions.some(extension => extension instanceof ClipExtension);
     return super.renderSubLayers({
       ...props,
       autoHighlight: false,
@@ -187,11 +193,7 @@ export class MVT2DLayer extends Tile2DLayer<
       modelMatrix: geographic ? new Matrix4() : new Matrix4().scale([scale, scale, 1]),
       coordinateOrigin: geographic ? [0, 0, 0] : [scale * x, scale * y, 0],
       coordinateSystem: geographic ? 'lnglat' : 'OSMTile512',
-      extensions:
-        geographic &&
-        this._getRenderingViewports().some(viewport => viewport instanceof GlobeViewport)
-          ? props.extensions
-          : [...(props.extensions || []), new ClipExtension()]
+      extensions: needsClipExtension ? [...extensions, new ClipExtension()] : props.extensions
     });
   }
 

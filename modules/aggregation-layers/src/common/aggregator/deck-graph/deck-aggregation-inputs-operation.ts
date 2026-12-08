@@ -4,12 +4,12 @@
 
 import {_GPUVectorModel as GPUVectorModel} from '@deck.gl/core';
 import {Buffer, Texture} from '@luma.gl/core';
-import {GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import type {
-  GPUOperation,
-  GPUOperationContract,
-  GPUOperationLowering
-} from '@luma.gl/graph/gpu-graph';
+  GPUGraphOperationInstance,
+  GPUGraphOperationContract,
+  GPUGraphOperationLowering
+} from '@luma.gl/graph/api';
 import type {AggregationShaderContext} from '../aggregator';
 import {aggregationUniforms} from '../webgpu-aggregator/aggregation-uniforms';
 
@@ -63,7 +63,7 @@ struct Varyings {
 }`;
 
 /** Deck input hooks producing the mask and weights consumed by generic grouped reductions. */
-export class DeckAggregationInputsOperation implements GPUOperation {
+export class DeckAggregationInputsOperation implements GPUGraphOperationInstance {
   /** Semantic operation discriminator. */
   readonly type = 'deck-aggregation-inputs';
   /** Stable identifier for the input shader operation. */
@@ -71,7 +71,7 @@ export class DeckAggregationInputsOperation implements GPUOperation {
   /** Capture borrowed layer shaders and input bindings. */
   constructor(readonly inputs: DeckAggregationInputs) {}
   /** Describe group-key reads and filtered contribution writes. */
-  get contract(): GPUOperationContract {
+  get contract(): GPUGraphOperationContract {
     return {
       values: [
         {value: 'keys', access: 'read'},
@@ -97,7 +97,7 @@ export function getAggregationAttributeBuffers(
 }
 
 /** Lower deck hooks to an ordinary graph render node with explicit buffer dependencies. */
-export const deckAggregationInputsLowering: GPUOperationLowering = {
+export const deckAggregationInputsLowering: GPUGraphOperationLowering = {
   type: 'deck-aggregation-inputs',
   lower(operation, context) {
     const {inputs, id} = operation as DeckAggregationInputsOperation;

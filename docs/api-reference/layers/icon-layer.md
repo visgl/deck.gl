@@ -356,7 +356,7 @@ If you choose to use auto packing, this prop should be left empty.
 
 #### `iconMapping` (object | string, optional) {#iconmapping}
 
-Icon names mapped to icon definitions, or a URL to load such mapping from a JSON file. Each icon is defined with the following values:
+Icon names mapped to icon definitions, or the URL of a JSON mapping file. The default fetch implementation parses mapping URLs as JSON independently of the layer’s data loaders. Each icon is defined with the following values:
 
 - `x` (number, required): x position of icon on the atlas image
 - `y` (number, required): y position of icon on the atlas image
