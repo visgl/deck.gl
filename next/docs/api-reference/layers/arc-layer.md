@@ -349,7 +349,7 @@ Other antialiasing techniques have different trade-offs; see [Antialiasing and M
 
 Arrow inputs follow the shared [column requirements and limitations](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#limitations).
 
-#### `getSourcePosition` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getsourceposition "Direct link to getsourceposition")
+#### `getSourcePosition` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getsourceposition "Direct link to getsourceposition")
 
 * Default: `object => object.sourcePosition`
 
@@ -357,7 +357,7 @@ Method called to retrieve the source position of each object.
 
 An Arrow vector supplies one value per object. See [position columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#positions-and-other-vectors) for requirements.
 
-#### `getTargetPosition` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#gettargetposition "Direct link to gettargetposition")
+#### `getTargetPosition` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#gettargetposition "Direct link to gettargetposition")
 
 * Default: `object => object.targetPosition`
 
@@ -365,7 +365,7 @@ Method called to retrieve the target position of each object.
 
 An Arrow vector supplies one value per object. See [position columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#positions-and-other-vectors) for requirements.
 
-#### `getSourceColor` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getsourcecolor "Direct link to getsourcecolor")
+#### `getSourceColor` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getsourcecolor "Direct link to getsourcecolor")
 
 * Default: `[0, 0, 0, 255]`
 
@@ -376,7 +376,7 @@ For arrays and callback results, the rgba color is in the format of `[r, g, b, [
 
 An Arrow vector supplies one value per object. See [color columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#colors) for requirements.
 
-#### `getTargetColor` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#gettargetcolor "Direct link to gettargetcolor")
+#### `getTargetColor` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#gettargetcolor "Direct link to gettargetcolor")
 
 * Default `[0, 0, 0, 255]`
 
@@ -387,7 +387,7 @@ The rgba color at the target, in `r, g, b, [a]`. Each component is in the 0-255 
 
 An Arrow vector supplies one value per object. See [color columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#colors) for requirements.
 
-#### `getWidth` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getwidth "Direct link to getwidth")
+#### `getWidth` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getwidth "Direct link to getwidth")
 
 * Default: `1`
 
@@ -398,7 +398,7 @@ The line width of each object, in units specified by `widthUnits` (default pixel
 
 An Arrow vector supplies one value per object. See [scalar columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#scalars) for requirements.
 
-#### `getHeight` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getheight "Direct link to getheight")
+#### `getHeight` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getheight "Direct link to getheight")
 
 * Default: `1`
 
@@ -406,7 +406,7 @@ Height multiplier in relative mode, or signed midpoint rise in absolute mode.
 
 An Arrow vector supplies one value per object. See [scalar columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#scalars) for requirements.
 
-#### `getTilt` (constant | Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#gettilt "Direct link to gettilt")
+#### `getTilt` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#gettilt "Direct link to gettilt")
 
 * Default: `0`
 

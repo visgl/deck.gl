@@ -125,17 +125,17 @@ const deckgl = new deck.DeckGL({
 There are several basemaps available today:
 
 * POSITRON
-* DARK\_MATTER
+* DARK_MATTER
 * VOYAGER
-* POSITRON\_NOLABELS
-* DARK\_MATTER\_NOLABELS
-* VOYAGER\_NOLABELS
+* POSITRON_NOLABELS
+* DARK_MATTER_NOLABELS
+* VOYAGER_NOLABELS
 
-| NAME                   | PREVIEW                                                                          | STYLE URL                                                                   |
-| ---------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| POSITRON               | ![](https://carto.com/help/images/building-maps/basemaps/positron_labels.png)    | <https://basemaps.cartocdn.com/gl/positron-gl-style/style.json>             |
-| DARK\_MATTER           | ![](https://carto.com/help/images/building-maps/basemaps/dark_labels.png)        | <https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json>          |
-| VOYAGER                | ![](https://carto.com/help/images/building-maps/basemaps/voyager_labels.png)     | <https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json>              |
-| POSITRON\_NOLABELS     | ![](https://carto.com/help/images/building-maps/basemaps/positron_no_labels.png) | <https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json>    |
-| DARK\_MATTER\_NOLABELS | ![](https://carto.com/help/images/building-maps/basemaps/dark_no_labels.png)     | <https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json> |
-| VOYAGER\_NOLABELS      | ![](https://carto.com/help/images/building-maps/basemaps/voyager_no_labels.png)  | <https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json>     |
+| NAME                 | PREVIEW                                                                          | STYLE URL                                                                   |
+| -------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| POSITRON             | ![](https://carto.com/help/images/building-maps/basemaps/positron_labels.png)    | <https://basemaps.cartocdn.com/gl/positron-gl-style/style.json>             |
+| DARK_MATTER          | ![](https://carto.com/help/images/building-maps/basemaps/dark_labels.png)        | <https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json>          |
+| VOYAGER              | ![](https://carto.com/help/images/building-maps/basemaps/voyager_labels.png)     | <https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json>              |
+| POSITRON_NOLABELS    | ![](https://carto.com/help/images/building-maps/basemaps/positron_no_labels.png) | <https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json>    |
+| DARK_MATTER_NOLABELS | ![](https://carto.com/help/images/building-maps/basemaps/dark_no_labels.png)     | <https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json> |
+| VOYAGER_NOLABELS     | ![](https://carto.com/help/images/building-maps/basemaps/voyager_no_labels.png)  | <https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json>     |

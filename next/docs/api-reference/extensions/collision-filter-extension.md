@@ -128,7 +128,7 @@ Props to override when computing collisions. A common use case is to increase th
 collisionTestProps: {radiusScale: 2}
 ```
 
-#### `getCollisionPriority` (number | Accessor | arrow\.Vector | SQL expression, optional)[​](#getcollisionpriority "Direct link to getcollisionpriority")
+#### `getCollisionPriority` (number | Accessor | arrow.Vector | SQL expression, optional)[​](#getcollisionpriority "Direct link to getcollisionpriority")
 
 The collision priority of each object. Features with higher values are shown preferentially. The priority is a number in the range -1000 -> 1000, values outside will be clamped.
 

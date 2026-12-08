@@ -105,7 +105,7 @@ Inject into the the very beginning of the main function in the vertex shader.
 
 Inject into the the very end of the main function in the vertex shader.
 
-##### vs<!-- -->:DECKGL\_FILTER\_SIZE[​](#vs "Direct link to vs")
+##### vs<!-- -->:DECKGL_FILTER_SIZE[​](#vs "Direct link to vs")
 
 Inject into a function in the vertex shader to manipulate the size of a geometry. Called before projection.
 
@@ -116,7 +116,7 @@ Arguments:
 
 The WGSL ShaderPlugin equivalent is `vs:DECKGL_FILTER_SIZE(size: ptr<function, vec3<f32>>, geometry: Geometry)`. Custom WGSL layers should call `DECKGL_FILTER_SIZE(&size, geometry)` at the corresponding size calculation to support extension size transforms.
 
-##### vs<!-- -->:DECKGL\_FILTER\_GL\_POSITION[​](#vs-1 "Direct link to vs-1")
+##### vs<!-- -->:DECKGL_FILTER_GL_POSITION[​](#vs-1 "Direct link to vs-1")
 
 Inject into a function in the vertex shader to manipulate the projected position of the current vertex. Called after projection.
 
@@ -125,7 +125,7 @@ Arguments:
 * `inout vec4 position` - position of the current vertex in clipspace
 * `VertexGeometry geometry` - descriptor of the current geometry
 
-##### vs<!-- -->:DECKGL\_FILTER\_COLOR[​](#vs-2 "Direct link to vs-2")
+##### vs<!-- -->:DECKGL_FILTER_COLOR[​](#vs-2 "Direct link to vs-2")
 
 Inject into a function in the vertex shader to manipulate the color of the current geometry. Called after projection.
 
@@ -146,7 +146,7 @@ Inject into the the very beginning of the main function in the fragment shader.
 
 Inject into the the very end of the main function in the fragment shader.
 
-##### fs<!-- -->:DECKGL\_FILTER\_COLOR[​](#fs "Direct link to fs")
+##### fs<!-- -->:DECKGL_FILTER_COLOR[​](#fs "Direct link to fs")
 
 Inject into a function in the vertex shader to manipulate the color of the current geometry. Called after projection.
 

@@ -138,9 +138,9 @@ Allows the application to define its own capture logic, perhaps to integrate a m
 
 Learn more about how to replace icons in the [styling guide](https://deck.gl/next/docs/api-reference/widgets/styling.md#replacing-icons).
 
-| Name            | Type                                                                                  | Default                                             |
-| --------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `--icon-camera` | [SVG Data Url](https://developer.mozilla.org/en-US/docs/Web/CSS/url#using_a_data_url) | \[Material Symbol Photo Camera]\[camera\_icon\_url] |
+| Name            | Type                                                                                  | Default                                           |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `--icon-camera` | [SVG Data Url](https://developer.mozilla.org/en-US/docs/Web/CSS/url#using_a_data_url) | \[Material Symbol Photo Camera]\[camera_icon_url] |
 
 ## Source[​](#source "Direct link to Source")
 

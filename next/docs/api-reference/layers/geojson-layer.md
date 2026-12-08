@@ -388,7 +388,7 @@ The minimum line width in pixels. This prop can be used to prevent the line from
 
 #### `lineWidthMaxPixels` (number, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#linewidthmaxpixels "Direct link to linewidthmaxpixels")
 
-* Default: Number.MAX\_SAFE\_INTEGER
+* Default: Number.MAX_SAFE_INTEGER
 
 The maximum line width in pixels. This prop can be used to prevent the line from getting too thick when zoomed in.
 

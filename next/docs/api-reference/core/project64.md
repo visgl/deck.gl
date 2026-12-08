@@ -14,7 +14,7 @@ The uniforms of the `project64` shader module are prefixed with `project64_` in 
 
 ## GLSL Functions[​](#glsl-functions "Direct link to GLSL Functions")
 
-### project\_position\_to\_clipspace[​](#project_position_to_clipspace "Direct link to project_position_to_clipspace")
+### project_position_to_clipspace[​](#project_position_to_clipspace "Direct link to project_position_to_clipspace")
 
 64 bit implementation of the `project_position_to_clipspace` interface.
 
@@ -33,7 +33,7 @@ Parameters:
 
 Returns: Projected position in the clipspace.
 
-### project\_position\_fp64[​](#project_position_fp64 "Direct link to project_position_fp64")
+### project_position_fp64[​](#project_position_fp64 "Direct link to project_position_fp64")
 
 64 bit counterpart of the `project` modules `project_position`
 
@@ -43,7 +43,7 @@ void project_position_fp64(vec4 position_fp64, out vec2 out_val[2])
 void project_position_fp64(vec2 position, vec2 position64Low, out vec2 out_val[2])
 ```
 
-### project\_common\_position\_to\_clipspace\_fp64[​](#project_common_position_to_clipspace_fp64 "Direct link to project_common_position_to_clipspace_fp64")
+### project_common_position_to_clipspace_fp64[​](#project_common_position_to_clipspace_fp64 "Direct link to project_common_position_to_clipspace_fp64")
 
 64 bit counterpart of the `project` modules `project_common_position_to_clipspace`
 

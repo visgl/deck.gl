@@ -4,7 +4,7 @@ The `project32` shader module is an extension of the [project](https://deck.gl/n
 
 ## GLSL Functions[​](#glsl-functions "Direct link to GLSL Functions")
 
-### project\_position\_to\_clipspace[​](#project_position_to_clipspace "Direct link to project_position_to_clipspace")
+### project_position_to_clipspace[​](#project_position_to_clipspace "Direct link to project_position_to_clipspace")
 
 32 bit implementation of the `project_position_to_clipspace` interface.
 

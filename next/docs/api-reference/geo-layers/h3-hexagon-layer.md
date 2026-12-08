@@ -299,7 +299,7 @@ Hexagon radius multiplier, between 0 - 1. When `coverage` = 1, hexagon is render
 
 ### Data Accessors[​](#data-accessors "Direct link to Data Accessors")
 
-#### `getHexagon` (Accessor | arrow\.Vector, optional)[​](#gethexagon "Direct link to gethexagon")
+#### `getHexagon` (Accessor | arrow.Vector, optional)[​](#gethexagon "Direct link to gethexagon")
 
 * Default: `object => object.hexagon`
 
@@ -307,25 +307,25 @@ Method called to retrieve the [H3](https://h3geo.org/) hexagon index of each obj
 
 Each Arrow row supplies one identifier or a list of identifiers for one source feature. See [cell identifier columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-identifiers) for supported encodings and picking behavior.
 
-#### `getFillColor` (constant | Accessor | arrow\.Vector, optional)[​](#getfillcolor "Direct link to getfillcolor")
+#### `getFillColor` (constant | Accessor | arrow.Vector, optional)[​](#getfillcolor "Direct link to getfillcolor")
 
 * Default: `[0, 0, 0, 255]`
 
 The fill color of each source feature. Accepts a constant, a row callback (Accessor), or an Arrow column in source-feature order. A value applies to all cells belonging to that feature. See [cell color columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-styling) for requirements.
 
-#### `getLineColor` (constant | Accessor | arrow\.Vector, optional)[​](#getlinecolor "Direct link to getlinecolor")
+#### `getLineColor` (constant | Accessor | arrow.Vector, optional)[​](#getlinecolor "Direct link to getlinecolor")
 
 * Default: `[0, 0, 0, 255]`
 
 The outline color of each source feature. Accepts a constant, a row callback (Accessor), or an Arrow column in source-feature order. A value applies to all cells belonging to that feature. See [cell color columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-styling) for requirements.
 
-#### `getLineWidth` (constant | Accessor | arrow\.Vector, optional)[​](#getlinewidth "Direct link to getlinewidth")
+#### `getLineWidth` (constant | Accessor | arrow.Vector, optional)[​](#getlinewidth "Direct link to getlinewidth")
 
 * Default: `1`
 
 The outline width of each source feature. Accepts a constant, a row callback (Accessor), or an Arrow column in source-feature order. A value applies to all cells belonging to that feature. See [cell style columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-styling) for requirements.
 
-#### `getElevation` (constant | Accessor | arrow\.Vector, optional)[​](#getelevation "Direct link to getelevation")
+#### `getElevation` (constant | Accessor | arrow.Vector, optional)[​](#getelevation "Direct link to getelevation")
 
 * Default: `1000`
 

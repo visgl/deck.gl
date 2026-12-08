@@ -278,7 +278,7 @@ The minimum path width in pixels. This prop can be used to prevent the path from
 
 #### `widthMaxPixels` (number, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#widthmaxpixels "Direct link to widthmaxpixels")
 
-* Default: Number.MAX\_SAFE\_INTEGER
+* Default: Number.MAX_SAFE_INTEGER
 
 The maximum path width in pixels. This prop can be used to prevent the path from getting too thick when zoomed in.
 

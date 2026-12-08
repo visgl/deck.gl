@@ -1793,11 +1793,11 @@ The shader uniforms are used for implementing picking in custom shaders, these u
 
 Following WebGL parameters are set during DeckGL component initialization.
 
-| WebGL State       | Value                                                                          |
-| ----------------- | ------------------------------------------------------------------------------ |
-| depthTest         | true                                                                           |
-| depthFunc         | gl.LEQUAL                                                                      |
-| blendFuncSeparate | \[gl.SRC\_ALPHA, gl.ONE\_MINUS\_SRC\_ALPHA, gl.ONE, gl.ONE\_MINUS\_SRC\_ALPHA] |
+| WebGL State       | Value                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| depthTest         | true                                                                    |
+| depthFunc         | gl.LEQUAL                                                               |
+| blendFuncSeparate | \[gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA] |
 
 All our layers enable depth test so we are going set this state during initialization. We are also changing blend function for more appropriate rendering when multiple elements are blended.
 

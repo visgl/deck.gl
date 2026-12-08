@@ -287,7 +287,7 @@ Inherits from all [Base Layer](https://deck.gl/next/docs/api-reference/core/laye
 
 ### Data Accessors[​](#data-accessors "Direct link to Data Accessors")
 
-#### `getPentagon` (Accessor | arrow\.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getpentagon "Direct link to getpentagon")
+#### `getPentagon` (Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getpentagon "Direct link to getpentagon")
 
 Called for each data object to retrieve the identifier of the A5 pentagon cell. May return one of the following:
 
@@ -300,25 +300,25 @@ For more information on representing the A5 cell, see [A5 Cell Representation](h
 
 Each Arrow row supplies one identifier or a list of identifiers for one source feature. See [cell identifier columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-identifiers) for supported encodings and picking behavior.
 
-#### `getFillColor` (constant | Accessor | arrow\.Vector, optional)[​](#getfillcolor "Direct link to getfillcolor")
+#### `getFillColor` (constant | Accessor | arrow.Vector, optional)[​](#getfillcolor "Direct link to getfillcolor")
 
 * Default: `[0, 0, 0, 255]`
 
 The fill color of each source feature. Accepts a constant, a row callback (Accessor), or an Arrow column in source-feature order. A value applies to all cells belonging to that feature. See [cell color columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-styling) for requirements.
 
-#### `getLineColor` (constant | Accessor | arrow\.Vector, optional)[​](#getlinecolor "Direct link to getlinecolor")
+#### `getLineColor` (constant | Accessor | arrow.Vector, optional)[​](#getlinecolor "Direct link to getlinecolor")
 
 * Default: `[0, 0, 0, 255]`
 
 The outline color of each source feature. Accepts a constant, a row callback (Accessor), or an Arrow column in source-feature order. A value applies to all cells belonging to that feature. See [cell color columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-styling) for requirements.
 
-#### `getLineWidth` (constant | Accessor | arrow\.Vector, optional)[​](#getlinewidth "Direct link to getlinewidth")
+#### `getLineWidth` (constant | Accessor | arrow.Vector, optional)[​](#getlinewidth "Direct link to getlinewidth")
 
 * Default: `1`
 
 The outline width of each source feature. Accepts a constant, a row callback (Accessor), or an Arrow column in source-feature order. A value applies to all cells belonging to that feature. See [cell style columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#cell-styling) for requirements.
 
-#### `getElevation` (constant | Accessor | arrow\.Vector, optional)[​](#getelevation "Direct link to getelevation")
+#### `getElevation` (constant | Accessor | arrow.Vector, optional)[​](#getelevation "Direct link to getelevation")
 
 * Default: `1000`
 

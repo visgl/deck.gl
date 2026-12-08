@@ -199,9 +199,9 @@ Callback when the reset view button is clicked.
 
 Learn more about how to replace icons in the [styling guide](https://deck.gl/next/docs/api-reference/widgets/styling.md#replacing-icons).
 
-| Name                | Type                                                                                  | Default                                            |
-| ------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `--icon-reset-view` | [SVG Data Url](https://developer.mozilla.org/en-US/docs/Web/CSS/url#using_a_data_url) | \[Material Symbol Reset Focus]\[icon\_reset\_view] |
+| Name                | Type                                                                                  | Default                                          |
+| ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `--icon-reset-view` | [SVG Data Url](https://developer.mozilla.org/en-US/docs/Web/CSS/url#using_a_data_url) | \[Material Symbol Reset Focus]\[icon_reset_view] |
 
 ## Source[​](#source "Direct link to Source")
 

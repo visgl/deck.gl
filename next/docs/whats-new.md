@@ -1449,7 +1449,7 @@ First introduced in v6.1 as `COORDINATE_SYSTEM.LNGLAT_EXPERIMENTAL`, the new pro
 
 ### CPU/GPU Parity in Projection[​](#cpugpu-parity-in-projection "Direct link to CPU/GPU Parity in Projection")
 
-The `layer.project()` method now supports all coordinate systems including METER\_OFFSETS, LNGLAT\_OFFSETS and IDENTITY.
+The `layer.project()` method now supports all coordinate systems including METER_OFFSETS, LNGLAT_OFFSETS and IDENTITY.
 
 ## deck.gl v6.1[​](#deckgl-v61 "Direct link to deck.gl v6.1")
 
