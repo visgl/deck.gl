@@ -50,6 +50,7 @@
     "jsdom": false
   },
   "resolutions": {
+    "handlebars": "4.7.10",
     "apache-arrow": "^21.2.0",
     "lodash-es": "4.18.1"
   },
