@@ -14,7 +14,7 @@
     "@deck.gl/widgets": "^9.0.0"
   },
   "devDependencies": {
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
   },
   "resolutions": {
     "tar": "8.0.2"
