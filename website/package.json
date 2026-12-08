@@ -67,8 +67,9 @@
     "not dead"
   ],
   "resolutions": {
-    "tinypool": "2.1.2",
-    "qs": "6.16.1"
+    "tar": "8.0.2",
+    "qs": "6.16.1",
+    "tinypool": "2.1.2"
   },
   "packageManager": "yarn@4.19.0",
   "engines": {
