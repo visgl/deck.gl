@@ -57,8 +57,8 @@ import {
 type GLTFInstantiatorOptions = Parameters<typeof createScenegraphsFromGLTF>[2];
 
 const DEFAULT_COLOR = [255, 255, 255, 255] as const;
-/** Draws that wait for every model to draw before `onFirstDraw` is called anyway */
-const MAX_FIRST_DRAW_RETRIES = 60;
+/** How long to wait for every model to draw before signaling the first draw anyway */
+const FIRST_DRAW_TIMEOUT_MS = 1000;
 
 export type ScenegraphLayerProps<DataT = unknown> = _ScenegraphLayerProps<DataT> & LayerProps;
 
@@ -233,7 +233,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     /** Scene-level controls for the active linear-light environment. */
     environmentUniforms?: ReturnType<typeof getPBREnvironmentUniforms>;
     firstDrawSignaled: boolean;
-    firstDrawRetries: number;
+    /** When the layer first tried to draw its current scenegraph */
+    firstDrawStart: number | null;
   } & Layer['state'];
 
   getShaders() {
@@ -451,7 +452,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           blendedModels: new Set(models.filter(model => model.parameters.blend)),
           environmentUniforms,
           firstDrawSignaled: false,
-          firstDrawRetries: 0
+          firstDrawStart: null
         });
         gltfAsset = null;
         this.getAttributeManager()?.invalidateAll();
@@ -612,13 +613,16 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
             model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
           })
         : model.draw(renderPass);
-      allModelsDrawn = drawn && allModelsDrawn;
+      // A model whose shaders failed never draws
+      allModelsDrawn = (drawn || model.pipeline.isErrored) && allModelsDrawn;
     }
 
     if (!this.state.firstDrawSignaled) {
       // A model skips its draw until its resources are ready, but some never draw, for example
-      // after a shader error, so stop waiting after a while
-      if (allModelsDrawn || ++this.state.firstDrawRetries > MAX_FIRST_DRAW_RETRIES) {
+      // when a texture fails to load, so stop waiting after a while. Time does not depend on
+      // how many passes or views draw the layer each frame.
+      this.state.firstDrawStart ??= Date.now();
+      if (allModelsDrawn || Date.now() - this.state.firstDrawStart > FIRST_DRAW_TIMEOUT_MS) {
         this.state.firstDrawSignaled = true;
         this.props.onFirstDraw?.();
       } else {
