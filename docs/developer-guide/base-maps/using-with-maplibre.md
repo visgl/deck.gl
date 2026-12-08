@@ -24,7 +24,7 @@ Interleaving is supported by using [MapLibreOverlay](../../api-reference/maplibr
 
 Every deck.gl redraw repaints the map in this mode, so a layer that changes every frame repaints the map every frame. The repaint costs more on a slow device or with a heavy map style.
 
-MapLibre creates its WebGL context without antialiasing by default, so paths, lines and arcs have aliased edges until you enable MSAA on the map or set `antialiasing: true` on the layers. See [antialiasing](../../api-reference/maplibre/overview.md#antialiasing).
+MapLibre creates its WebGL context without antialiasing by default, so paths, lines and arcs have aliased edges until you turn it on. Either create the map with `canvasContextAttributes: {antialias: true}` (`antialias: true` in MapLibre 4), or set `antialiasing: true` on the layers, which is `lineAntialiasing` on composite layers such as `GeoJsonLayer`. See [antialiasing](../../api-reference/maplibre/overview.md#antialiasing).
 
 
 ### Overlaid
