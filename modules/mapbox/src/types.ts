@@ -4,9 +4,13 @@
 
 /** Props `MapboxOverlay` reads from a layer in interleaved mode. */
 export type MapboxLayerProps = {
-  /** The Mapbox Standard style slot to draw the layer in. */
+  /** The slot to draw the layer in, for styles that define slots, such as Mapbox Standard. */
   slot?: 'bottom' | 'middle' | 'top';
-  /** The id of the map style layer to draw the layer before. */
+  /**
+   * The id of the map style layer to draw the layer before. Works with styles whose layers the
+   * map lists, such as Streets or a custom style. Mapbox Standard does not list its layers, so
+   * use `slot` there.
+   */
   beforeId?: string;
 };
 

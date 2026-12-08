@@ -38,9 +38,12 @@ export type NoInferProps<T> = [T][T extends unknown ? 0 : never];
  * component takes them; other roots ignore them.
  */
 export type MapLayerProps = {
-  /** The id of the map style layer to draw this layer before. */
+  /**
+   * The id of the map style layer to draw this layer before. Mapbox Standard does not list its
+   * layers, so use `slot` there.
+   */
   beforeId?: string;
-  /** The Mapbox Standard style slot to draw this layer in. */
+  /** The slot to draw this layer in, for Mapbox styles that define slots, such as Standard. */
   slot?: 'bottom' | 'middle' | 'top';
 };
 
