@@ -252,7 +252,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/react@npm:10.0.0-alpha.3, @deck.gl/react@npm:^10.0.0-alpha.2":
+"@deck.gl/react@npm:10.0.0-alpha.3":
   version: 10.0.0-alpha.3
   resolution: "@deck.gl/react@npm:10.0.0-alpha.3"
   dependencies:
@@ -1617,7 +1617,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-arcgis-i3s@workspace:."
   dependencies:
-    "@deck.gl/react": "npm:^10.0.0-alpha.2"
     "@loaders.gl/tiles-3d": "npm:^5.0.5"
     deck.gl: "npm:^10.0.0-alpha.2"
     maplibre-gl: "npm:^5.0.0"

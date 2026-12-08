@@ -252,7 +252,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/react@npm:10.0.0-alpha.3, @deck.gl/react@npm:^10.0.0-alpha.2":
+"@deck.gl/react@npm:10.0.0-alpha.3":
   version: 10.0.0-alpha.3
   resolution: "@deck.gl/react@npm:10.0.0-alpha.3"
   dependencies:
@@ -1459,7 +1459,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-google-maps-3d-tiles@workspace:."
   dependencies:
-    "@deck.gl/react": "npm:^10.0.0-alpha.2"
     d3-scale: "npm:^4.0.0"
     deck.gl: "npm:^10.0.0-alpha.2"
     react: "npm:^19.2.0"
