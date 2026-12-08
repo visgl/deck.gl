@@ -20,22 +20,7 @@ import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/api
 
 import type {PreparedArrowColumn} from '../arrow/append-arrow-column';
 import {resolveColumns} from './resolve-columns';
-
-/** Applies pipeline overrides around explicit batches until luma.gl exposes draw options there. */
-export function withBatchPipelineParameters<T>(
-  model: GPUVectorModel,
-  pipelineParameters: ModelDrawOptions['pipelineParameters'],
-  draw: () => T
-): T {
-  if (!pipelineParameters) return draw();
-  const previousParameters = model.parameters;
-  model.setParameters({...previousParameters, ...pipelineParameters});
-  try {
-    return draw();
-  } finally {
-    model.setParameters(previousParameters);
-  }
-}
+import {withBatchPipelineParameters} from './luma-upstream/model-draw-options';
 
 export type ColumnDefinition = {
   attribute: string;
