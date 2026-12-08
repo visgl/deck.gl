@@ -67,6 +67,7 @@
     "not dead"
   ],
   "resolutions": {
+    "qs": "6.16.1",
     "websocket-driver": "0.8.0"
   },
   "packageManager": "yarn@4.19.0",
