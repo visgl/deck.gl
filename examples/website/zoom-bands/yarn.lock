@@ -2085,7 +2085,7 @@ __metadata:
     "@types/react": "npm:^18.0.0"
     "@types/react-dom": "npm:^18.0.0"
     deck.gl: "npm:^9.0.0"
-    maplibre-gl: "npm:^5.0.0"
+    maplibre-gl: "npm:^5.24.1"
     react: "npm:^18.0.0"
     react-dom: "npm:^18.0.0"
     react-map-gl: "npm:^8.0.0"
@@ -2565,7 +2565,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"maplibre-gl@npm:^5.0.0":
+"maplibre-gl@npm:^5.24.1":
   version: 5.24.1
   resolution: "maplibre-gl@npm:5.24.1"
   dependencies:
