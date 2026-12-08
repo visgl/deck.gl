@@ -1756,7 +1756,7 @@ __metadata:
     "@here/harp-mapview": "npm:^0.14.0"
     "@here/harp-omv-datasource": "npm:^0.14.0"
     html-webpack-plugin: "npm:^5.6.8"
-    three: "npm:^0.114.0"
+    three: "npm:^0.137.0"
     ts-loader: "npm:^9.6.2"
     typescript: "npm:^5.9.3"
     webpack: "npm:^5.113.0"
@@ -3308,10 +3308,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"three@npm:^0.114.0":
-  version: 0.114.0
-  resolution: "three@npm:0.114.0"
-  checksum: 10c0/77895b98499a2ac1c4c0fcfcac07fadf5b38ae9d0837a8a32f7eff53a85705fce7bddf390683845749cf97a934e44c9007e63e8097d7a0a5def7e90b39242700
+"three@npm:^0.137.0":
+  version: 0.137.0
+  resolution: "three@npm:0.137.0"
+  checksum: 10c0/b74318251ccf0863b138a925f9c7a08a01f6d994f5a47add9871b107d15c29923a0d28f573c3a9519822db339d4328dbe2b118aeb704e8a9b3b79c40bfa5818b
   languageName: node
   linkType: hard
 
