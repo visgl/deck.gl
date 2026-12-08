@@ -20,6 +20,8 @@ const widgetPlugin = {
 };
 
 export default widgetPlugin;
+
+/** Registers the widget model and view with JupyterLab under the package version. */
 function activateWidgetExtension(
   _app: unknown,
   registry: {

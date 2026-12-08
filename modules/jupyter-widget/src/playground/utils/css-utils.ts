@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 /* global document */
+/** Adds a stylesheet to the document if its URL is not already linked. */
 export function loadCSS(url: string) {
   if (document.querySelector(`link[rel="stylesheet"][href="${url}"]`)) {
     return;
@@ -14,6 +15,7 @@ export function loadCSS(url: string) {
   document.getElementsByTagName('head')[0].appendChild(link);
 }
 
+/** Creates a positioned container with a CSS or pixel width and a pixel height. */
 export function createContainer(width: string | number, height: number) {
   const container = document.createElement('div');
   container.style.width = Number.isFinite(width) ? `${width}px` : String(width);

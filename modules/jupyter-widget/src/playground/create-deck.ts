@@ -84,18 +84,34 @@ function addModuleToConverter(module: Record<string, unknown>, converter: JSONCo
 }
 
 /** A classic script or ES module registered by a notebook. */
-type CustomLibrary = {libraryName: string; resourceUri: string; module?: boolean};
+type CustomLibrary = {
+  /** Library name used to look up a classic script's exports on window. */
+  libraryName: string;
+  /** URL from which to load the library. */
+  resourceUri: string;
+  /** Load the library as an ES module when true. */
+  module?: boolean;
+};
 
 /** Options passed by a Jupyter view or standalone pydeck HTML document. */
 type CreateDeckOptions = {
+  /** Element that hosts the visualization. */
   container: HTMLElement;
+  /** Serialized deck configuration to convert into props. */
   jsonInput: Record<string, unknown>;
+  /** Access token for a Mapbox basemap. */
   mapboxApiKey?: string;
+  /** API key for a Google Maps basemap. */
   googleMapsKey?: string;
+  /** Tooltip setting or template supplied by pydeck. */
   tooltip?: Parameters<typeof makeTooltip>[0];
+  /** Receives named deck interaction events and their payloads. */
   handleEvent?: (name: string, payload: unknown) => void;
+  /** Additional libraries that supply classes and functions to the JSON converter. */
   customLibraries?: CustomLibrary[];
+  /** Additional JSON converter configuration to merge before parsing the input. */
   configuration?: Parameters<JSONConverter['mergeConfiguration']>[0];
+  /** Display errors in the visualization container when true. */
   showError?: boolean;
 };
 

@@ -28,7 +28,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "watch": "npm run build -- --watch",
+    "watch": "node watch.mjs",
     "build": "esbuild src/plugin.ts --outfile=dist/plugin.js --format=esm && ocular-bundle ./src/index.ts --output=./dist/index.js --globalName= --sourcemap --format=umd --externals=@jupyter-widgets/base,module",
     "build:labextension": "npm pack",
     "prepublishOnly": "npm run build"
