@@ -634,6 +634,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/apple-mapkit-js@npm:^5.50.0":
+  version: 5.50.0
+  resolution: "@types/apple-mapkit-js@npm:5.50.0"
+  checksum: 10c0/2146c3c99c80e43c2e94fce8219b53fa9aa9cf6d537dfbb9b3529e3545260c38f33f560d0e19ba355693f98783344a0b18f327044cb384691abe053ff35846c3
+  languageName: node
+  linkType: hard
+
 "@types/estree@npm:^1.0.10":
   version: 1.0.10
   resolution: "@types/estree@npm:1.0.10"
@@ -698,6 +705,7 @@ __metadata:
   dependencies:
     "@deck.gl/core": "npm:^9.0.0"
     "@deck.gl/layers": "npm:^9.0.0"
+    "@types/apple-mapkit-js": "npm:^5.50.0"
     vite: "npm:^7.3.3"
   languageName: unknown
   linkType: soft
