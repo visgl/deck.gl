@@ -23,9 +23,9 @@ import {hasSameConfigProperties} from '../shared/has-same-config-properties';
 import {useEffectEvent} from '../shared/use-effect-event';
 import {useInstanceRef} from './use-instance-ref';
 import type {DeckGLRootProps, DeckGLProps, OnDeckChange} from '../types/index';
-import {FiberProvider, useContextBridge} from 'its-fine';
+import {FiberProvider, useContextMap} from 'its-fine';
 import type {ContextBridge} from 'its-fine';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {createElement, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {createDeckConnection, DeckConnectionContext} from './deck-connection';
@@ -195,7 +195,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       onDeckChange?.(deckgl);
     });
 
-    const Bridge: ContextBridge = useContextBridge();
+    const {Bridge, contextValues} = useRootContextBridge();
     /** For `useDeck`, the view hooks and `<Html>` inside this root. */
     const [connection] = useState(createDeckConnection);
     // An error caught inside the reconciler root, rethrown below so the application's
@@ -291,7 +291,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       if (!isNewRoot) {
         root.render(tree);
       }
-    }, [children, config, Bridge, handleRootError, connection]);
+    }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
     // configures it, so `onDeckChange` reports `null` before the new instance.
@@ -367,6 +367,43 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
 
 // Counts changes to the listed props. Uses the store-previous-render-state pattern
 // so StrictMode's repeated renders compute the same generation.
+/**
+ * Bridges the contexts above `DeckGL` into its reconciler root, as `its-fine`'s `useContextBridge`
+ * does, and returns their values for use as an effect dependency. A context can get a new value
+ * with no other change to `DeckGL`, for example when a provider updates its own state. `DeckGL`
+ * renders again then, and the root must render its tree again for the tree's consumers to see
+ * the value.
+ * @returns The bridge, and the bridged values in an array that is kept while no value changes.
+ */
+function useRootContextBridge(): {Bridge: ContextBridge; contextValues: readonly unknown[]} {
+  /** The contexts above `DeckGL` and their values. `its-fine` refills this map on every render. */
+  const contexts = useContextMap();
+  /** Provides the latest values of `contexts` when it renders. */
+  const Bridge = useMemo<ContextBridge>(
+    () =>
+      function RootContextBridge({children}) {
+        let node = children;
+        for (const [context, value] of contexts) {
+          node = createElement(context.Provider, {value}, node);
+        }
+        return createElement(FiberProvider, null, node);
+      },
+    [contexts]
+  );
+  /** The values of this render. */
+  const values = [...contexts.values()];
+  /** The values of the last render in which one changed. */
+  const [contextValues, setContextValues] = useState(values);
+  if (
+    values.length !== contextValues.length ||
+    values.some((value, index) => !Object.is(value, contextValues[index]))
+  ) {
+    // Adjusting state during render: React renders again with the new array before it commits
+    setContextValues(values);
+  }
+  return {Bridge, contextValues};
+}
+
 function useRecreateGeneration(props: object, keys: readonly PropertyKey[]): number {
   const values = keys.map(key => (props as Record<PropertyKey, unknown>)[key]);
   const [committed, setCommitted] = useState({generation: 0, values});
