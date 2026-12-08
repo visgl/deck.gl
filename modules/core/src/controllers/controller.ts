@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-disable max-statements, complexity */
-import TransitionManager, {TransitionProps} from './transition-manager';
+import TransitionManager, {TransitionProps, type TransitionTarget} from './transition-manager';
 import LinearInterpolator from '../transitions/linear-interpolator';
 import {IViewState, type ConstraintContext} from './view-state';
 import type {MaxBoundsPadding} from './utils';
@@ -116,6 +116,20 @@ export type ControllerOptions = {
   /** Enables elastic constraints during continuous interaction. Default `false`. */
   rubberBand?: boolean;
 };
+
+/**
+ * The controller options that controller states keep beside the camera. `ViewManager` leaves them
+ * out of the view state it reports to the app, unless the app's view state has them.
+ *
+ * When a controller state starts to keep another option, add it here. The "controller states add
+ * only known keys" test fails until the new key is listed here or as view state.
+ */
+export const CONTROLLER_STATE_OPTIONS = [
+  'maxBounds',
+  'maxBoundsPadding',
+  'navigation',
+  'rubberBand'
+] as const satisfies readonly (keyof ControllerOptions)[];
 
 export type ControllerProps = {
   /** Identifier of the controller */
@@ -484,6 +498,11 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
       isRotating: false,
       isZooming: false
     });
+  }
+
+  /** Experimental. The destination of the active view state transition, or null. */
+  getTransitionTarget(): TransitionTarget | null {
+    return this.transitionManager.getTransitionTarget();
   }
 
   toggleEvents(eventNames, enabled) {
