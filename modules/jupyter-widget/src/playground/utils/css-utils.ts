@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 /* global document */
-export function loadCSS(url) {
+/** Adds a stylesheet to the document if its URL is not already linked. */
+export function loadCSS(url: string) {
   if (document.querySelector(`link[rel="stylesheet"][href="${url}"]`)) {
     return;
   }
@@ -14,9 +15,10 @@ export function loadCSS(url) {
   document.getElementsByTagName('head')[0].appendChild(link);
 }
 
-export function createContainer(width, height) {
+/** Creates a positioned container with a CSS or pixel width and a pixel height. */
+export function createContainer(width: string | number, height: number) {
   const container = document.createElement('div');
-  container.style.width = Number.isFinite(width) ? `${width}px` : width;
+  container.style.width = Number.isFinite(width) ? `${width}px` : String(width);
   container.style.height = `${height}px`;
   container.style.position = 'relative';
   return container;

@@ -49,8 +49,8 @@ const POST_PROCESS_EFFECTS = {
 
 /** Adapts JSONConverter's single props argument to PostProcessEffect's definition and per-frame inputs. */
 export class JSONPostProcessEffect extends PostProcessEffect {
-  constructor({module, ...props} = {}) {
-    const definition = POST_PROCESS_EFFECTS[module];
+  constructor({module, ...props}: {module?: string; [key: string]: unknown} = {}) {
+    const definition = module && POST_PROCESS_EFFECTS[module];
     if (!definition) {
       throw new Error(`Unsupported post-processing module: ${module}`);
     }

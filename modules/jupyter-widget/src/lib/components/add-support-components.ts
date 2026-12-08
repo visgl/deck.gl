@@ -5,13 +5,13 @@
 /* global document  */
 import DescriptionCard from './description-card';
 
-export function addSupportComponents(parentContainer, props) {
+export function addSupportComponents(parentContainer: HTMLElement, props: {description?: string}) {
   const uiElementsOverlay = document.createElement('div');
   uiElementsOverlay.className = 'deckgl-ui-elements-overlay';
-  uiElementsOverlay.style.zIndex = 1;
+  uiElementsOverlay.style.zIndex = '1';
   parentContainer.insertAdjacentElement('beforebegin', uiElementsOverlay);
 
-  const components = [];
+  const components: DescriptionCard[] = [];
   for (const key of Object.keys(props)) {
     switch (key) {
       case 'description':

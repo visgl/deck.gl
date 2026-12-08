@@ -4,6 +4,7 @@
 
 /* global ResizeObserver */
 /* eslint-disable import/namespace */
+import type {MapViewState, DeckProps} from '@deck.gl/core';
 import {log} from '@deck.gl/core';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {Map, NavigationControl, getVersion} from 'maplibre-gl';
@@ -24,7 +25,7 @@ export function loadMapLibreCSS(url = MAPLIBRE_CSS_URL) {
  * notification is sent, as in a Jupyter widget view, the map keeps the fallback size.
  * Returns a function that stops waiting for the container.
  */
-export function resizeMapWhenContainerSized(map) {
+export function resizeMapWhenContainerSized(map: Pick<Map, 'getContainer' | 'resize' | 'once'>) {
   const container = map.getContainer();
   if (container.clientWidth && container.clientHeight) {
     return () => {};
@@ -56,6 +57,23 @@ export function createMapLibreDeckOverlay({
   mapStyle = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
   initialViewState = {latitude: 0, longitude: 0, zoom: 1},
   mapProjection = 'mercator'
+}: Pick<
+  DeckProps,
+  | 'layers'
+  | 'getTooltip'
+  | 'onClick'
+  | 'onHover'
+  | 'onDragStart'
+  | 'onDrag'
+  | 'onDragEnd'
+  | 'onError'
+  | 'onResize'
+> & {
+  container: HTMLElement;
+  mapStyle?: string;
+  initialViewState?: MapViewState;
+  mapProjection?: string;
+  onViewStateChange?: (event: {viewState: MapViewState}) => void;
 }) {
   log.info('Using MapLibre')();
 
@@ -88,7 +106,9 @@ export function createMapLibreDeckOverlay({
     if (mapProjection === 'globe') {
       map.setProjection({type: 'globe'});
     }
-    map.addControl(deckOverlay);
+    // The adapter supports MapLibre 4–6. Its workspace declarations use v6's Map class,
+    // while this widget bundles v5, whose private Map members differ.
+    map.addControl(deckOverlay as unknown as import('maplibre-gl').IControl);
     map.addControl(new NavigationControl());
   });
 

@@ -6,24 +6,35 @@ import * as widgets from '@jupyter-widgets/base';
 import {MODULE_NAME, MODULE_VERSION} from '../version';
 import {deserializeMatrix} from './utils/deserialize-matrix';
 
-let JupyterTransportModel = null;
 const DOMWidgetModel = widgets && widgets.DOMWidgetModel;
 
+/** Static widget metadata used by both Jupyter model defaults and the widget registry. */
+type ModelConstructor = typeof widgets.DOMWidgetModel &
+  Readonly<
+    Record<
+      | 'model_name'
+      | 'model_module'
+      | 'model_module_version'
+      | 'view_name'
+      | 'view_module'
+      | 'view_module_version',
+      string
+    >
+  >;
+
+/** Model constructor when a Jupyter widget manager is available. */
+let JupyterTransportModel: ModelConstructor | null = null;
 if (DOMWidgetModel) {
-  /**
-   *
-   * Note: Variables shared explictly between Python and JavaScript use snake_case
-   */
   class Model extends DOMWidgetModel {
     defaults() {
       return {
         ...super.defaults(),
-        _model_name: JupyterTransportModel.model_name,
-        _model_module: JupyterTransportModel.model_module,
-        _model_module_version: JupyterTransportModel.model_module_version,
-        _view_name: JupyterTransportModel.view_name,
-        _view_module: JupyterTransportModel.view_module,
-        _view_module_version: JupyterTransportModel.view_module_version,
+        _model_name: Model.model_name,
+        _model_module: Model.model_module,
+        _model_module_version: Model.model_module_version,
+        _view_name: Model.view_name,
+        _view_module: Model.view_module,
+        _view_module_version: Model.view_module_version,
         custom_libraries: [],
         json_input: null,
         mapbox_key: null,

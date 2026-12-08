@@ -21,7 +21,7 @@ export function loadMapboxCSS(url = MAPBOX_CSS_URL) {
 export function modifyMapboxElements() {
   const classes = ['mapboxgl-missing-css'];
   for (const c of classes) {
-    const el = document.getElementsByClassName(c)[0];
+    const el = document.querySelector<HTMLElement>(`.${c}`);
     if (el && el.style) {
       el.style.display = 'none';
     }

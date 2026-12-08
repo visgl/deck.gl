@@ -22,13 +22,14 @@
   "files": [
     "dist/index.js",
     "dist/index.js.map",
+    "dist/plugin.js",
     "src",
     "README.md"
   ],
   "sideEffects": false,
   "scripts": {
-    "watch": "npm run build -- --watch",
-    "build": "ocular-bundle ./src/index.js --output=./dist/index.js --globalName= --sourcemap --format=umd --externals=@jupyter-widgets/base,module",
+    "watch": "node watch.mjs",
+    "build": "esbuild src/plugin.ts --outfile=dist/plugin.js --format=esm && ocular-bundle ./src/index.ts --output=./dist/index.js --globalName= --sourcemap --format=umd --externals=@jupyter-widgets/base,module",
     "build:labextension": "npm pack",
     "prepublishOnly": "npm run build"
   },
@@ -57,7 +58,7 @@
     "maplibre-gl": "^5.24.1"
   },
   "jupyterlab": {
-    "extension": "src/plugin",
+    "extension": "dist/plugin.js",
     "sharedPackages": {
       "@jupyter-widgets/base": {
         "bundled": false,
@@ -65,5 +66,9 @@
       }
     }
   },
-  "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"
+  "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4",
+  "devDependencies": {
+    "@vis.gl/dev-tools": "2.0.0-beta.3",
+    "esbuild": "^0.28.1"
+  }
 }

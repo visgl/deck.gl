@@ -4,6 +4,7 @@
 
 // Jupyter Widget based Transport implementation
 
+import type {DOMWidgetView, WidgetModel} from '@jupyter-widgets/base';
 import {Transport} from '@deck.gl/json';
 
 /**
@@ -11,6 +12,11 @@ import {Transport} from '@deck.gl/json';
  * via the Jupyter Widget API.
  */
 export default class JupyterTransport extends Transport {
+  /** Model and view attached by the Jupyter widget lifecycle. */
+  jupyterModel: WidgetModel | null;
+  /** View that owns the widget’s DOM element. */
+  jupyterView: DOMWidgetView | null;
+
   constructor() {
     super('Jupyter Transport (JavaScript <=> Jupyter Kernel)');
     this.jupyterModel = null; // Set manually by the Jupyter Widget View
@@ -18,14 +24,14 @@ export default class JupyterTransport extends Transport {
   }
 
   getRootDOMElement() {
-    return this.jupyterView.el;
+    return this.jupyterView!.el;
   }
 
   /**
    * back-channel messaging for event handling etc
    */
-  sendJSONMessage(type, data) {
+  sendJSONMessage(type?: string, data?: unknown) {
     const string = Transport._stringifyJSONSafe({type, data});
-    this.jupyterModel.send(string);
+    this.jupyterModel!.send(string, {});
   }
 }

@@ -7,7 +7,7 @@
 // https://deck.gl/#/documentation/developer-guide/performance-optimization?section=supply-attributes-directly
 
 // eslint-disable-next-line complexity
-function dtypeToTypedArray(dtype) {
+function dtypeToTypedArray(dtype: string) {
   // Supports converting a numpy-typed array to a JavaScript-typed array
   // based on a string value dtype and a DataView `data`
   switch (dtype) {
@@ -36,7 +36,14 @@ function dtypeToTypedArray(dtype) {
   }
 }
 
-export function deserializeMatrix(obj, manager) {
+/** Per-layer binary attributes supplied by the widget manager. */
+type Matrix = Record<
+  string,
+  {attributes: Record<string, {dtype: string; value: ArrayBufferView<ArrayBuffer>}>}
+>;
+
+/** Reinterprets each binary attribute using its declared NumPy data type. */
+export function deserializeMatrix(obj: Matrix | null) {
   if (!obj) {
     return null;
   }

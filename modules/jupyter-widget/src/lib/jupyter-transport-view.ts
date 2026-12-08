@@ -5,12 +5,16 @@
 import * as widgets from '@jupyter-widgets/base';
 import JupyterTransport from './jupyter-transport';
 
-let JupyterTransportView = null;
 const DOMWidgetView = widgets && widgets.DOMWidgetView;
 
+/** View constructor when a Jupyter widget manager is available. */
+let JupyterTransportView: typeof widgets.DOMWidgetView | null = null;
 if (DOMWidgetView) {
   class View extends DOMWidgetView {
-    initialize() {
+    /** Active notebook transport, cleared when the view is removed. */
+    declare transport: JupyterTransport | null;
+
+    initialize(...args: Parameters<widgets.DOMWidgetView['initialize']>) {
       this.listenTo(this.model, 'destroy', this.remove);
 
       // TODO - is there any variable information on the model we can use to
@@ -21,7 +25,7 @@ if (DOMWidgetView) {
       this.transport.jupyterModel = this.model;
       this.transport.jupyterView = this;
       this.transport._initialize();
-      super.initialize.apply(this, arguments);
+      super.initialize(...args);
     }
 
     remove() {
@@ -44,7 +48,7 @@ if (DOMWidgetView) {
 
     onJsonChanged() {
       const json = JSON.parse(this.model.get('json_input'));
-      this.transport._messageReceived({type: 'json', json});
+      this.transport!._messageReceived({type: 'json', json});
     }
 
     onDataBufferChanged() {
@@ -52,13 +56,13 @@ if (DOMWidgetView) {
       const dataBuffer = this.model.get('data_buffer');
 
       if (json && dataBuffer) {
-        this.transport._messageReceived({
+        this.transport!._messageReceived({
           type: 'json-with-binary',
           json,
           binary: dataBuffer
         });
       } else {
-        this.transport._messageReceived({type: 'json', json});
+        this.transport!._messageReceived({type: 'json', json});
       }
     }
   }

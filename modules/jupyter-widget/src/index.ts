@@ -24,8 +24,8 @@ import * as loadersExports from '@deck.gl/core/scripting/loadersgl';
 // url for the notebook is not known at build time and is therefore computed dynamically.
 const dataBaseUrl = document.body && document.body.getAttribute('data-base-url');
 if (dataBaseUrl) {
-  // @ts-expect-error undefined global property
-  window.__webpack_public_path__ = `${dataBaseUrl}nbextensions/pydeck/nb_extension`;
+  (window as Window & {__webpack_public_path__?: string}).__webpack_public_path__ =
+    `${dataBaseUrl}nbextensions/pydeck/nb_extension`;
 }
 
 // Initialize the transport

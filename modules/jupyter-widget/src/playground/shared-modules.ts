@@ -54,7 +54,7 @@ export function installSharedModuleImportMap() {
   }
   globalThis[REGISTRY_NAME] = SHARED_MODULES;
 
-  const imports = {};
+  const imports: Record<string, string> = {};
   for (const [specifier, namespace] of Object.entries(SHARED_MODULES)) {
     const names = Object.keys(namespace).filter(
       name => IDENTIFIER.test(name) && name !== 'default'
@@ -74,5 +74,5 @@ export function installSharedModuleImportMap() {
   const script = document.createElement('script');
   script.type = 'importmap';
   script.textContent = JSON.stringify({imports});
-  document.querySelector('head').appendChild(script);
+  document.head.appendChild(script);
 }

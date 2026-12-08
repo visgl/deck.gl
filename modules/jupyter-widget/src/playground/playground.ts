@@ -70,7 +70,7 @@ export function initPlayground() {
 
 // HELPER FUNCTIONS
 
-export function loadBasemapCSS(mapProvider) {
+export function loadBasemapCSS(mapProvider?: string | null) {
   loadMapboxCSS();
   if (mapProvider === 'maplibre') {
     loadMapLibreCSS();
@@ -89,7 +89,7 @@ export function processDataBuffer({binary, convertedJson}) {
 }
 
 // Filters circular references on JSON string conversion
-function filterJsonValue(key, value) {
+function filterJsonValue(key: string, value: unknown) {
   // eslint-disable-next-line
   return value instanceof Layer ? value.id : value;
 }
