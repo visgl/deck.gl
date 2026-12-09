@@ -93,6 +93,21 @@ test('getCoverageTileIndices#pyramid without a root', () => {
   });
 });
 
+test('getCoverageTileIndices#parent zoom does not decrease', () => {
+  // An adapter zoom that stays the same on every parent: the walk stops instead of looping.
+  const constantZoom = {
+    getTileId: ({x, y, z}: {x: number; y: number; z: number}) => `${x}-${y}-${z}`,
+    getTileZoom: () => 5,
+    getParentIndex: ({x, y, z}: {x: number; y: number; z: number}) => ({
+      x: Math.floor(x / 2),
+      y: Math.floor(y / 2),
+      z: z - 1
+    })
+  };
+  const result = getCoverageTileIndices([{x: 4, y: 4, z: 5}], FLAT, constantZoom);
+  expect(result.size).toBe(0);
+});
+
 test('getCoverageTileIndices#globe', () => {
   expect(getRanks([{x: 1171, y: 1566, z: 12}], GLOBE), 'parent, coverage and fallback').toEqual({
     '585-783-11': 0,

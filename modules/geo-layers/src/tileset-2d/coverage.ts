@@ -58,7 +58,12 @@ export function getCoverageTileIndices(
       if (zooms[rank] < zoom) {
         let ancestor: TileIndex | null = index;
         while (ancestor && hierarchy.getTileZoom(ancestor) > zooms[rank]) {
-          ancestor = hierarchy.getParentIndex(ancestor);
+          const parent = hierarchy.getParentIndex(ancestor);
+          // A parent whose zoom is not lower never reaches the floor: the pyramid ends here.
+          ancestor =
+            parent && hierarchy.getTileZoom(parent) < hierarchy.getTileZoom(ancestor)
+              ? parent
+              : null;
         }
         // The pyramid ends above this floor, so the lower floors are not in it either.
         if (!ancestor) break;
