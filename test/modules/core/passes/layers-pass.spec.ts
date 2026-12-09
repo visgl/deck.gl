@@ -591,7 +591,7 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
     const model = {
       device: webgpuDevice,
       topology: 'triangle-list',
-      parameters: {depthWriteEnabled: false},
+      parameters: {depthWriteEnabled: false, depthCompare: 'always'},
       shaderInputs: {setProps() {}},
       draw(_pass, {pipelineParameters}) {
         drawnParameters[id] = {...this.parameters, ...pipelineParameters};
@@ -601,6 +601,7 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
     };
     const layer = new TestLayer({
       id,
+      pickable: true,
       parameters: id === 'forced' ? {depthWriteEnabled: true} : {}
     });
     vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
@@ -631,9 +632,22 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
 
     expect(drawnParameters.own, 'the model keeps its own depth writes').toMatchObject({
       depthWriteEnabled: false,
-      depthCompare: 'less-equal'
+      depthCompare: 'always'
     });
     expect(drawnParameters.forced, 'layer parameters win').toMatchObject({
+      depthWriteEnabled: true,
+      depthCompare: 'always'
+    });
+
+    new PickLayersPass(webgpuDevice).render({
+      pickingFBO: framebuffer,
+      viewports: [viewport],
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      onError: err => expect(err).toBeFalsy(),
+      deviceRect: {x: 0, y: 0, width: 4, height: 4}
+    });
+    expect(drawnParameters.own, 'picking keeps nearest-hit depth defaults').toMatchObject({
       depthWriteEnabled: true,
       depthCompare: 'less-equal'
     });

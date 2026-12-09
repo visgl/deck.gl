@@ -38,6 +38,12 @@ const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   blendAlphaDstFactor: 'one-minus-src-alpha'
 };
 
+// Picking keeps a depth buffer for the nearest hit even when a material disables screen depth writes.
+const WEBGPU_PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {
+  depthWriteEnabled: true,
+  depthCompare: 'less-equal'
+};
+
 export type LayersPassRenderOptions = {
   /** @deprecated TODO v9 recommend we rename this to framebuffer to minimize confusion */
   target?: Framebuffer | null;
@@ -307,6 +313,7 @@ export default class LayersPass extends Pass {
           layer.context.device.type === 'webgpu' ? WEBGPU_DEFAULT_DRAW_PARAMETERS : null;
         layerParam.layerParameters = {
           ...defaultParams,
+          ...(defaultParams && isPicking && WEBGPU_PICKING_DEPTH_PARAMETERS),
           ...layer.context.deck?.props.parameters,
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
