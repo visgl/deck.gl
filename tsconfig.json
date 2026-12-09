@@ -66,7 +66,7 @@
       },
       {
         "transform": "@vis.gl/ts-plugins/ts-transform-webgpu",
-        "webGPUEnabled": false
+        "webGPUEnabled": true
       },
       {
         "transform": "@vis.gl/ts-plugins/ts-transform-append-extension",
