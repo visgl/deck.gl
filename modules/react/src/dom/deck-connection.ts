@@ -36,6 +36,8 @@ export type DeckConnection = {
   getDeck: () => DeckGLRenderer | null;
   /** The viewports of the last frame, or an empty array before the first one. */
   getViewports: () => Viewport[];
+  /** How many frames deck.gl has drawn, so a listener can tell a new frame from other calls. */
+  getFrameNumber: () => number;
   /**
    * A view's view state in the last frame, or `null` before the first one or if the frame has no
    * such view.
@@ -143,8 +145,12 @@ export function createDeckConnection(): DeckConnection {
    */
   let frame: Frame = EMPTY_FRAME;
 
+  /** How many frames deck.gl has drawn. */
+  let frameNumber = 0;
+
   /** Copies the viewports and view states that deck.gl just drew. */
   const captureFrame = () => {
+    frameNumber++;
     /** The root's `Deck` or overlay. */
     const instance = root?.store.getState().deckgl as
       | (ViewportSource & ViewStateSource)
@@ -194,6 +200,7 @@ export function createDeckConnection(): DeckConnection {
   return {
     getDeck: () => root?.store.getState().deckgl ?? null,
     getViewports: () => frame.viewports,
+    getFrameNumber: () => frameNumber,
     getViewState: viewId => frame.viewStates.get(viewId) ?? null,
     getCanvas: viewId => {
       const instance = root?.store.getState().deckgl as ViewportSource | null | undefined;
