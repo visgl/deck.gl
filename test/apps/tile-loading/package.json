@@ -1,0 +1,12 @@
+{
+  "scripts": {
+    "start": "vite --open",
+    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
+  },
+  "dependencies": {
+    "deck.gl": "^10.0.0-alpha.2"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
