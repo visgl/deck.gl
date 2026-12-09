@@ -5,7 +5,7 @@
 Experimental. Components inside [`DeckGL`](deckgl.md) can read its views and `Deck` with these hooks. They work on the standalone root and on the [map roots](deckgl.md#map-root-properties), and throw outside `DeckGL`.
 
 ```tsx
-import {useDeck, useFrame, useProjection, useViewState} from '@deck.gl/react';
+import {useAfterRender, useDeck, useProjection, useViewState} from '@deck.gl/react';
 ```
 
 ## `useViewState` {#useviewstate}
@@ -43,7 +43,7 @@ A `select` that returns a new object or array on each call renders on every came
 
 An [`<Html>` function child](html.md#children) receives the same view state.
 
-To write a value that changes on every frame to the DOM, use [`useFrame`](#useframe), which does not render the component.
+To write a value that changes on every frame to the DOM, use [`useAfterRender`](#useafterrender), which does not render the component.
 
 ## `useProjection` {#useprojection}
 
@@ -83,10 +83,10 @@ function Route({path}: {path: [number, number][]}) {
 
 To pin one element to a position, use [`<Html position>`](html.md#position). It moves with the camera without a React render.
 
-## `useFrame` {#useframe}
+## `useAfterRender` {#useafterrender}
 
 ```tsx
-useFrame<ViewStateT = MapViewState>(
+useAfterRender<ViewStateT = MapViewState>(
   callback: (frame: {viewport: Viewport; viewState: ViewStateT}) => void,
   viewId?: string
 ): void
@@ -102,7 +102,7 @@ The callback is not called before deck.gl first draws the view. It is also calle
 ```tsx
 function Coordinates() {
   const ref = useRef<HTMLDivElement>(null);
-  useFrame(({viewState}) => {
+  useAfterRender(({viewState}) => {
     if (ref.current) {
       ref.current.textContent = `${viewState.longitude.toFixed(4)}, ${viewState.latitude.toFixed(4)}`;
     }

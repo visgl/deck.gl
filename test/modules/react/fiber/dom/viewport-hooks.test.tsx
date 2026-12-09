@@ -11,7 +11,7 @@ import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 import {
   useDeck,
-  useFrame,
+  useAfterRender,
   useProjection,
   useViewState,
   type Frame,
@@ -216,7 +216,7 @@ describe('view hooks on a map root', () => {
     app.unmount();
   });
 
-  it('useFrame calls back after each frame without rendering the component', () => {
+  it('useAfterRender calls back after each frame without rendering the component', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
     /** The longitude each callback received. */
     const frames: number[] = [];
@@ -225,7 +225,7 @@ describe('view hooks on a map root', () => {
     /** Records the frames of the main view, and of another view once `viewId` is set. */
     function Probe({viewId, scale}: {viewId?: string; scale: number}) {
       renders++;
-      useFrame(({viewport: drawn, viewState}: Frame) => {
+      useAfterRender(({viewport: drawn, viewState}: Frame) => {
         expect(drawn.id, 'the viewport of the same view').toBe(viewId ?? 'main');
         frames.push(viewState.longitude * scale);
       }, viewId);

@@ -140,7 +140,7 @@ export function useViewState(
   return useSyncExternalStore(connection.subscribe, getValue, () => null);
 }
 
-/** What a `useFrame` callback receives. */
+/** What a `useAfterRender` callback receives. */
 export type Frame<ViewStateT = MapViewState> = {
   /** The view's viewport in the frame deck.gl just drew. */
   viewport: Viewport;
@@ -156,12 +156,12 @@ export type Frame<ViewStateT = MapViewState> = {
  * before deck.gl first draws the view.
  * @param viewId The view's id. Default: the enclosing `<Html>`'s `viewId`, then the first view.
  */
-export function useFrame<ViewStateT = MapViewState>(
+export function useAfterRender<ViewStateT = MapViewState>(
   callback: (frame: Frame<ViewStateT>) => void,
   viewId?: string
 ): void {
   /** The enclosing `DeckGL`'s connection. */
-  const connection = useDeckConnection('useFrame');
+  const connection = useDeckConnection('useAfterRender');
   /** The enclosing `<Html>`'s `viewId`, the default view. */
   const htmlViewId = useContext(HtmlViewContext);
   viewId ??= htmlViewId;

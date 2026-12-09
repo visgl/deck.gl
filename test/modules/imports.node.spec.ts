@@ -102,8 +102,8 @@ describe('Top-level imports', () => {
     for (const name of [
       'createDeckGL',
       'Html',
+      'useAfterRender',
       'useDeck',
-      'useFrame',
       'useProjection',
       'useViewState'
     ]) {

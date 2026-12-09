@@ -4,7 +4,7 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 export {createDeckGL, DeckGL} from './components';
-export {useDeck, useFrame, useProjection, useViewState} from './viewport-hooks';
+export {useAfterRender, useDeck, useProjection, useViewState} from './viewport-hooks';
 export type {Frame, Projection} from './viewport-hooks';
 export {Html} from './html';
 export type {HtmlProps} from './html';
