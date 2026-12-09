@@ -6,9 +6,10 @@ import {describe} from 'vitest';
 import {runRenderTestSuite} from '../render-test-suite';
 import type {TestCase} from '../deck-test-utils';
 
-import {COORDINATE_SYSTEM, OrthographicView} from '@deck.gl/core';
+import {OrthographicView} from '@deck.gl/core';
 import {TextLayer, PathLayer} from '@deck.gl/layers';
-import {PathStyleExtension} from '@deck.gl/extensions';
+import {PointLabelLayer} from '@deck.gl/carto';
+import {CollisionFilterExtension, PathStyleExtension} from '@deck.gl/extensions';
 import {points} from 'deck.gl-test/data';
 import fontMapping from '../../data/font-atlas.json';
 
@@ -174,7 +175,8 @@ const sdfGlyphDefinitions = {
   }
 };
 
-const sdfFontRenderer = {
+/** SDF renderer that pads glyphs by `padding` pixels, like TinySDF does with `buffer` */
+const createSdfFontRenderer = (padding: number) => ({
   measure: char => {
     if (!char) {
       return {advance: 0, width: 0, ascent: 38, descent: 16};
@@ -184,14 +186,14 @@ const sdfFontRenderer = {
   },
   draw: char => {
     const glyph = sdfGlyphDefinitions[char];
-    const width = glyph.width + sdfGlyphPadding * 2;
-    const height = glyph.height + sdfGlyphPadding * 2;
+    const width = glyph.width + padding * 2;
+    const height = glyph.height + padding * 2;
     const imageData = new ImageData(width, height);
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const glyphX = x - sdfGlyphPadding + 0.5;
-        const glyphY = y - sdfGlyphPadding + 0.5;
+        const glyphX = x - padding + 0.5;
+        const glyphY = y - padding + 0.5;
         const distance = glyph.getDistance(glyphX, glyphY);
         const alpha = Math.max(
           0,
@@ -201,9 +203,9 @@ const sdfFontRenderer = {
       }
     }
 
-    return {data: imageData, left: sdfGlyphPadding, top: sdfGlyphPadding};
+    return {data: imageData, left: padding, top: padding};
   }
-};
+});
 
 const testCases = [
   {
@@ -245,7 +247,7 @@ const testCases = [
       new TextLayer({
         id: 'text-layer-sdf-outline',
         data: [0],
-        _getFontRenderer: () => sdfFontRenderer,
+        _getFontRenderer: () => createSdfFontRenderer(sdfGlyphPadding),
         fontFamily: 'Render Test SDF Variants',
         characterSet: 'auto',
         fontSettings: {
@@ -267,6 +269,44 @@ const testCases = [
         outlineColor: [0, 128, 255, 255]
       })
     ],
+    goldenImage: './test/render/golden-images/text-layer-sdf-outline.png',
+    imageDiffOptions: {threshold: 0.999}
+  },
+  {
+    // https://github.com/visgl/deck.gl/issues/9032
+    name: 'text-layer-sdf-outline-default-buffer',
+    viewState: {
+      target: [0, 0, 0],
+      zoom: 0
+    },
+    views: [new OrthographicView()],
+    layers: [
+      new TextLayer({
+        id: 'text-layer-sdf-outline-default-buffer',
+        data: [0],
+        // Pad glyphs by the `buffer` setting passed to the renderer, like TinySDF
+        _getFontRenderer: ({buffer}) => createSdfFontRenderer(buffer),
+        fontFamily: 'Render Test SDF Default Buffer',
+        characterSet: 'auto',
+        fontSettings: {
+          sdf: true,
+          fontSize: 64,
+          radius: sdfRadius,
+          cutoff: sdfCutoff,
+          smoothing: 0.1
+        },
+        getText: () => 'HOgI.',
+        getPosition: () => [-126, 0],
+        getColor: [255, 255, 255],
+        getSize: 96,
+        getTextAnchor: 'start',
+        getAlignmentBaseline: 'bottom',
+        getPixelOffset: [12, 0],
+        outlineWidth: 8,
+        outlineColor: [0, 128, 255, 255]
+      })
+    ],
+    // Golden: The outlined glyphs match the explicit-buffer case without clipped edges.
     goldenImage: './test/render/golden-images/text-layer-sdf-outline.png',
     imageDiffOptions: {threshold: 0.999}
   },
@@ -461,6 +501,77 @@ const testCases = [
     goldenImage: './test/render/golden-images/text-layer-background.png'
   },
   {
+    name: 'point-label-layer-background',
+    viewState: {
+      target: [0, 0, 0],
+      zoom: 0
+    },
+    views: [new OrthographicView()],
+    layers: [
+      new PointLabelLayer({
+        id: 'point-label',
+        data: [0],
+        getPosition: () => [0, 0],
+        getText: () => 'PointLabelLayer',
+        getRadius: 0,
+        sizeScale: 32,
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'center',
+        getColor: [180, 0, 0],
+        background: true,
+        getBackgroundColor: [240, 250, 255],
+        getBorderWidth: 3,
+        getBorderColor: [0, 100, 180],
+        backgroundPadding: [12, 8],
+        backgroundBorderRadius: 8,
+        updateTriggers: {getText: 'point-label'},
+        _subLayerProps: {
+          'point-label-primary': {_getFontRenderer: () => fontRenderer}
+        }
+      })
+    ],
+    goldenImage: './test/render/golden-images/point-label-layer-background.png'
+  },
+  {
+    name: 'point-label-layer-collision',
+    viewState: {
+      target: [0, 0, 0],
+      zoom: 0
+    },
+    views: [new OrthographicView()],
+    layers: [
+      new PointLabelLayer({
+        id: 'point-label-collision',
+        data: [
+          {position: [-60, 0], text: 'KEPT', priority: 1},
+          {position: [60, 0], text: 'HIDDEN', priority: 0}
+        ],
+        getPosition: d => d.position,
+        getText: d => d.text,
+        getCollisionPriority: d => d.priority,
+        getRadius: 0,
+        sizeScale: 32,
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'center',
+        getColor: [255, 255, 255],
+        background: true,
+        // Opaque fill and a wide contrasting border, so a missing visual
+        // background is a large enough diff to fail the image comparison
+        getBackgroundColor: [0, 90, 170],
+        getBorderWidth: 5,
+        getBorderColor: [255, 200, 0],
+        backgroundPadding: [16, 10],
+        backgroundBorderRadius: 8,
+        extensions: [new CollisionFilterExtension()],
+        updateTriggers: {getText: 'point-label-collision'},
+        _subLayerProps: {
+          'point-label-collision-primary': {_getFontRenderer: () => fontRenderer}
+        }
+      })
+    ],
+    goldenImage: './test/render/golden-images/point-label-layer-collision.png'
+  },
+  {
     name: 'text-layer-auto-wrapping',
     viewState: {
       target: [0, 0, 0],
@@ -491,7 +602,6 @@ TextLayer is a CompositeLayer that wraps around the IconLayer. It automatically 
   },
   {
     name: 'text-layer-background-dash',
-    skip: ['webgpu'],
     viewState: {
       target: [0, 0, 0],
       zoom: 0

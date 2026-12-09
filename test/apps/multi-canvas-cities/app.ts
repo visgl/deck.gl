@@ -3,8 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {Deck, MapView} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
-import {BasemapLayer} from '@deck.gl-community/basemap-layers';
+import {BitmapLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {TileLayer} from '@deck.gl/geo-layers';
 import {ZoomWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -19,7 +19,7 @@ type CityPanel = {
   id: string;
   title: string;
   subtitle: string;
-  mapStyle: string;
+  tiles: string;
   viewState: {
     longitude: number;
     latitude: number;
@@ -35,7 +35,7 @@ const CITY_PANELS: CityPanel[] = [
     id: 'new-york',
     title: 'New York',
     subtitle: 'Midtown lights and waterfront routes',
-    mapStyle: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+    tiles: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
     viewState: {longitude: -73.9857, latitude: 40.7484, zoom: 10.8, pitch: 35, bearing: -12},
     landmarks: [
       {id: 'times-square', cityId: 'new-york', name: 'Times Square', position: [-73.9851, 40.758]},
@@ -52,7 +52,7 @@ const CITY_PANELS: CityPanel[] = [
     id: 'london',
     title: 'London',
     subtitle: 'River crossings and west end clusters',
-    mapStyle: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+    tiles: 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
     viewState: {longitude: -0.1276, latitude: 51.5072, zoom: 10.8, pitch: 40, bearing: 18},
     landmarks: [
       {id: 'soho', cityId: 'london', name: 'Soho', position: [-0.1337, 51.5138]},
@@ -64,7 +64,7 @@ const CITY_PANELS: CityPanel[] = [
     id: 'tokyo',
     title: 'Tokyo',
     subtitle: 'Station density across the eastern core',
-    mapStyle: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
+    tiles: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
     viewState: {longitude: 139.7588, latitude: 35.6762, zoom: 10.7, pitch: 45, bearing: -22},
     landmarks: [
       {id: 'shibuya', cityId: 'tokyo', name: 'Shibuya', position: [139.7016, 35.6595]},
@@ -76,7 +76,7 @@ const CITY_PANELS: CityPanel[] = [
     id: 'sydney',
     title: 'Sydney',
     subtitle: 'Harbor landmarks with coastal spillover',
-    mapStyle: 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',
+    tiles: 'https://basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png',
     viewState: {longitude: 151.2093, latitude: -33.8688, zoom: 10.9, pitch: 42, bearing: 24},
     landmarks: [
       {id: 'opera-house', cityId: 'sydney', name: 'Opera House', position: [151.2153, -33.8568]},
@@ -106,16 +106,25 @@ let hoveredLandmark: Landmark | null = null;
 
 function getLayers() {
   return CITY_PANELS.flatMap(city => [
-    new BasemapLayer({
+    new TileLayer({
       id: `${city.id}-basemap`,
-      style: city.mapStyle
+      data: city.tiles,
+      tileSize: 256,
+      renderSubLayers: props => {
+        const [[west, south], [east, north]] = props.tile.boundingBox;
+        return new BitmapLayer(props, {
+          data: null,
+          image: props.data,
+          bounds: [west, south, east, north]
+        });
+      }
     }),
     new ScatterplotLayer<Landmark>({
       id: `${city.id}-landmarks`,
       data: city.landmarks,
       pickable: true,
       autoHighlight: true,
-      parameters: {depthTest: false},
+      parameters: {depthCompare: 'always', depthWriteEnabled: false},
       radiusUnits: 'pixels',
       radiusMinPixels: 18,
       radiusMaxPixels: 36,
@@ -130,6 +139,10 @@ function getLayers() {
             ? [255, 122, 89]
             : [84, 196, 255],
       getLineColor: [255, 255, 255],
+      updateTriggers: {
+        getRadius: hoveredLandmark?.id,
+        getFillColor: hoveredLandmark?.id
+      },
       onHover: info => {
         hoveredLandmark = (info.object as Landmark) || null;
         updateHoverStatus();

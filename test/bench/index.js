@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-disable no-console, no-invalid-this */
-import {Bench} from '@probe.gl/bench';
+import {Bench} from 'probe.gl/bench';
 
 import layerBench from './layer.bench';
 import coreLayersBench from './core-layers.bench';
@@ -19,6 +19,7 @@ import attributeUpdateBench from './attribute-update.bench';
 import comparePropsBench from './compare-props.bench';
 import createPropsBench from './create-props.bench';
 import textAutoWrappingBench from './text-auto-wrapping.bench';
+import pathStyleExtensionBench from './path-style-extension.bench';
 
 const suite = new Bench({minIterations: 10});
 
@@ -37,6 +38,7 @@ attributeUpdateBench(suite);
 comparePropsBench(suite);
 createPropsBench(suite);
 textAutoWrappingBench(suite);
+pathStyleExtensionBench(suite);
 
 // Run the suite
 suite.calibrate().run();

@@ -10,7 +10,9 @@ import {
   OrbitView,
   OrthographicView,
   FirstPersonView,
-  _GlobeView as GlobeView
+  WebMercatorViewport,
+  GlobeView,
+  GlobeViewport
 } from '@deck.gl/core';
 import {Timeline} from '@luma.gl/engine';
 
@@ -359,6 +361,215 @@ test('GlobeController', async () => {
     // GlobeView cannot be rotated
     ['pan#function key', 'pinch', 'multipan']
   );
+});
+
+const ZOOM_AROUND_CASES = [
+  {
+    title: 'MapController',
+    ViewClass: MapView,
+    initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+    getPosition: props => [props.longitude, props.latitude]
+  },
+  {
+    title: 'GlobeController',
+    ViewClass: GlobeView,
+    initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+    getPosition: props => [props.longitude, props.latitude]
+  },
+  {
+    title: 'OrbitController',
+    ViewClass: OrbitView,
+    initialViewState: {target: [0, 0, 0], rotationX: 0, rotationOrbit: 0, zoom: 1},
+    getPosition: props => props.target
+  },
+  {
+    title: 'OrthographicController',
+    ViewClass: OrthographicView,
+    initialViewState: {target: [0, 0, 0], zoom: 1},
+    getPosition: props => props.target
+  },
+  {
+    title: 'FirstPersonController',
+    ViewClass: FirstPersonView,
+    initialViewState: {position: [0, 0, 1], bearing: 0, pitch: 0},
+    getPosition: props => props.position
+  }
+];
+
+const makeWheelEvent = () => ({
+  type: 'wheel',
+  pointerType: 'mouse',
+  offsetCenter: {x: 75, y: 25},
+  delta: -10,
+  srcEvent: {preventDefault() {}},
+  stopPropagation() {}
+});
+
+test.each(ZOOM_AROUND_CASES)('$title applies shared zoomAround option', testCase => {
+  const makeController = (zoomAround: 'center' | 'pointer') =>
+    createTestController({
+      view: new testCase.ViewClass({controller: {zoomAround}}),
+      initialViewState: testCase.initialViewState
+    });
+
+  const centerZoomController = makeController('center');
+  const pointerZoomController = makeController('pointer');
+
+  centerZoomController.handleEvent(makeWheelEvent() as any);
+  pointerZoomController.handleEvent(makeWheelEvent() as any);
+
+  expect(
+    testCase.getPosition(pointerZoomController.props),
+    'pointer and center anchors produce different camera positions'
+  ).not.toEqual(testCase.getPosition(centerZoomController.props));
+});
+
+test('Controller defaults zoomAround to pointer', () => {
+  const makeController = controller =>
+    createTestController({
+      view: new MapView({controller}),
+      initialViewState: {longitude: 0, latitude: 0, zoom: 1}
+    });
+  const defaultController = makeController(true);
+  const pointerController = makeController({zoomAround: 'pointer'});
+
+  defaultController.handleEvent(makeWheelEvent() as any);
+  pointerController.handleEvent(makeWheelEvent() as any);
+
+  expect(defaultController.props.longitude, 'default longitude matches pointer mode').toBeCloseTo(
+    pointerController.props.longitude
+  );
+  expect(defaultController.props.latitude, 'default latitude matches pointer mode').toBeCloseTo(
+    pointerController.props.latitude
+  );
+});
+
+test('Controller center zoom preserves the padded viewport center', () => {
+  const view = new MapView({
+    controller: {zoomAround: 'center'},
+    padding: {left: 40, right: 0, top: 10, bottom: 30}
+  });
+  const controller = createTestController({
+    view,
+    initialViewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const viewport = view.makeViewport({
+    width: controller.props.width,
+    height: controller.props.height,
+    viewState: controller.props
+  })!;
+
+  const paddedCenter = viewport.project([0, 0]);
+  expect(paddedCenter[0], 'padding offsets the semantic center horizontally').toBeCloseTo(70);
+  expect(paddedCenter[1], 'padding offsets the semantic center vertically').toBeCloseTo(40);
+
+  controller.handleEvent(makeWheelEvent() as any);
+
+  expect(controller.props.longitude, 'center zoom preserves longitude').toBeCloseTo(0);
+  expect(controller.props.latitude, 'center zoom preserves latitude').toBeCloseTo(0);
+});
+
+test('Controller applies updated zoomAround option without recreating the view', () => {
+  const controller = createTestController({
+    view: new MapView({controller: {zoomAround: 'center'}}),
+    initialViewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+
+  controller.handleEvent(makeWheelEvent() as any);
+  expect(controller.props.longitude, 'center zoom preserves longitude').toBeCloseTo(0);
+
+  controller.setProps({...controller.props, zoomAround: 'pointer'});
+  controller.handleEvent(makeWheelEvent() as any);
+  expect(controller.props.longitude, 'pointer zoom adjusts longitude').not.toBeCloseTo(0);
+});
+
+test('GlobeController falls back to center zoom when the pointer is off the globe', () => {
+  const controller = createTestController({
+    view: new GlobeView({controller: {zoomAround: 'pointer'}}),
+    initialViewState: {width: 800, height: 600, longitude: 0, latitude: 0, zoom: 1}
+  });
+  const wheelEvent = makeWheelEvent();
+  wheelEvent.offsetCenter = {x: 0, y: 0};
+
+  controller.handleEvent(wheelEvent as any);
+
+  expect(controller.props.longitude, 'off-globe zoom preserves longitude').toBeCloseTo(0);
+  expect(controller.props.latitude, 'off-globe zoom preserves latitude').toBeCloseTo(0);
+  expect(controller.props.zoom, 'off-globe zoom still changes scale').not.toBeCloseTo(1);
+});
+
+test('GlobeController zooms around the pointer past zoom 12, where GlobeView switches to WebMercatorViewport', () => {
+  // Above zoom 12 the view renders with a WebMercatorViewport, which has no
+  // getZoomAnchorStrength; the wheel handler threw on it (#10736).
+  const pointer: [number, number] = [840, 240];
+  const controller = createTestController({
+    view: new GlobeView({controller: {zoomAround: 'pointer'}}),
+    initialViewState: {
+      width: 1280,
+      height: 720,
+      longitude: 10,
+      latitude: 45,
+      zoom: 12.5,
+      minZoom: 0,
+      maxZoom: 20
+    }
+  });
+  const anchor = new WebMercatorViewport(controller.props).unproject(pointer);
+  const wheelEvent = makeWheelEvent();
+  wheelEvent.offsetCenter = {x: pointer[0], y: pointer[1]};
+  wheelEvent.delta = 60;
+
+  controller.handleEvent(wheelEvent as any);
+
+  expect(controller.props.zoom, 'the wheel zooms in').toBeGreaterThan(12.5);
+  const underPointer = new WebMercatorViewport(controller.props).unproject(pointer);
+  // GlobeController anchors to ~1e-6 degrees here, not exactly like MapController, so 5 digits.
+  // A center-anchored zoom would be off by ~5e-3.
+  expect(underPointer[0], 'the pointer keeps its longitude').toBeCloseTo(anchor[0], 5);
+  expect(underPointer[1], 'the pointer keeps its latitude').toBeCloseTo(anchor[1], 5);
+});
+
+test('GlobeController zooms through the zoom 12 viewport handoff', () => {
+  // A single wheel gesture can start below zoom 12 on a GlobeViewport and land
+  // above it on a WebMercatorViewport. The anchor is resolved against the
+  // pre-gesture viewport, so this case does not hit #10736 itself; it pins that
+  // the coordinate under the pointer survives the handoff.
+  const pointer: [number, number] = [760, 300];
+  const view = new GlobeView({controller: {zoomAround: 'pointer'}});
+  const controller = createTestController({
+    view,
+    initialViewState: {
+      width: 1280,
+      height: 720,
+      longitude: 10,
+      latitude: 45,
+      zoom: 11.9,
+      minZoom: 0,
+      maxZoom: 20
+    }
+  });
+  const makeViewport = () =>
+    view.makeViewport({
+      width: controller.props.width,
+      height: controller.props.height,
+      viewState: controller.props
+    })!;
+
+  const before = makeViewport();
+  expect(before, 'the gesture starts on a globe viewport').toBeInstanceOf(GlobeViewport);
+  const anchor = before.unproject(pointer);
+  const wheelEvent = makeWheelEvent();
+  wheelEvent.offsetCenter = {x: pointer[0], y: pointer[1]};
+  wheelEvent.delta = 60;
+
+  controller.handleEvent(wheelEvent as any);
+
+  expect(controller.props.zoom, 'the wheel zooms past the handoff').toBeGreaterThan(12);
+  const after = makeViewport();
+  expect(after, 'the gesture ends on a web mercator viewport').toBeInstanceOf(WebMercatorViewport);
+  const underPointer = after.unproject(pointer);
+  expect(underPointer[0], 'the pointer keeps its longitude').toBeCloseTo(anchor[0], 5);
+  expect(underPointer[1], 'the pointer keeps its latitude').toBeCloseTo(anchor[1], 5);
 });
 
 test('GlobeController initializes multipan like pointer pan', () => {

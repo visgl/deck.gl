@@ -9,7 +9,7 @@ import {
   Color,
   CompositeLayer,
   CompositeLayerProps,
-  COORDINATE_SYSTEM,
+  CoordinateSystem,
   FilterContext,
   GetPickingInfoParams,
   Layer,
@@ -25,15 +25,48 @@ import {PointCloudLayer} from '@deck.gl/layers';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import {default as MeshLayer} from '../mesh-layer/mesh-layer';
 
-import {load} from '@loaders.gl/core';
-import {MeshAttributes} from '@loaders.gl/schema';
-import {Tileset3D, Tile3D, TILE_TYPE} from '@loaders.gl/tiles';
-import {Tiles3DLoader} from '@loaders.gl/3d-tiles';
+import {coreApi} from '@loaders.gl/core';
+import {MeshAttributes} from '@loaders.gl/core/schema';
+import {Tileset3D, Tile3D, TILE_TYPE} from '@loaders.gl/tiles-3d/tileset';
+import {Tiles3DSource} from '@loaders.gl/tiles-3d/tiles-3d-source';
+import {I3SSource} from '@loaders.gl/tiles-3d/i3s-source';
+import {Tiles3DLoader} from '@loaders.gl/tiles-3d/3d-tiles';
+
+import {toByteColor} from '../utils/normalized-color';
 
 const SINGLE_DATA = [0];
 
+/**
+ * Numeric `COORDINATE_SYSTEM` values used by deck.gl before v9.3, still emitted on tile content by
+ * released versions of loaders such as `@loaders.gl/tiles-3d/i3s`. Mapped back to the string constants that
+ * the layers understand.
+ */
+const LEGACY_COORDINATE_SYSTEMS: Record<number, CoordinateSystem> = {
+  [-1]: 'default',
+  0: 'cartesian',
+  1: 'lnglat',
+  2: 'meter-offsets',
+  3: 'lnglat-offsets'
+};
+
+/** @internal Exported for testing. */
+export function normalizeCoordinateSystem(
+  coordinateSystem: CoordinateSystem | number
+): CoordinateSystem | number {
+  if (typeof coordinateSystem === 'number') {
+    // Unrecognized values are passed through so that the core reports `Invalid coordinateSystem`
+    return LEGACY_COORDINATE_SYSTEMS[coordinateSystem] ?? coordinateSystem;
+  }
+  return coordinateSystem;
+}
+
+/** Byte RGBA for tiles with no point color. */
+const DEFAULT_POINT_COLOR: Color = [0, 0, 0, 255];
+/** Supplies the default byte RGB for mesh tiles. */
+const getDefaultMeshColor = (): Color => [255, 255, 255];
+
 const defaultProps: DefaultProps<Tile3DLayerProps> = {
-  getPointColor: {type: 'accessor', value: [0, 0, 0, 255]},
+  getPointColor: {type: 'accessor', value: DEFAULT_POINT_COLOR},
   pointSize: 1.0,
 
   // Disable async data loading (handling it in _loadTileSet)
@@ -44,7 +77,7 @@ const defaultProps: DefaultProps<Tile3DLayerProps> = {
   onTileLoad: {type: 'function', value: tileHeader => {}},
   onTileUnload: {type: 'function', value: tileHeader => {}},
   onTileError: {type: 'function', value: (tile, message, url) => {}},
-  _getMeshColor: {type: 'function', value: tileHeader => [255, 255, 255]}
+  _getMeshColor: {type: 'function', value: getDefaultMeshColor}
 };
 
 /** All properties supported by Tile3DLayer */
@@ -53,7 +86,7 @@ export type Tile3DLayerProps<DataT = unknown> = _Tile3DLayerProps<DataT> & Compo
 /** Props added by the Tile3DLayer */
 type _Tile3DLayerProps<DataT> = {
   data: string;
-  /** Color Accessor for point clouds. **/
+  /** Fallback point cloud color. Plain arrays use 0–1 with Deck normalizedColors. */
   getPointColor?: Accessor<DataT, Color>;
 
   /** Global radius of all points in pixels. **/
@@ -76,7 +109,7 @@ type _Tile3DLayerProps<DataT> = {
   /** Called when a tile fails to load. **/
   onTileError?: (tile: Tile3D, url: string, message: string) => void;
 
-  /** (Experimental) Accessor to change color of mesh based on properties. **/
+  /** (Experimental) Mesh color accessor. Plain arrays use 0–1 with Deck normalizedColors. */
   _getMeshColor?: (tile: Tile3D) => Color;
 };
 
@@ -92,6 +125,8 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     frameNumber?: number;
     lastUpdatedViewports: {[viewportId: string]: Viewport} | null;
     layerMap: {[layerId: string]: any};
+    /** Color convention applied to cached tile sublayers. */
+    normalizedColors?: boolean;
     tileset3d: Tileset3D | null;
   };
 
@@ -131,7 +166,13 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
         this.state.activeViewports = {};
       }
     }
-    if (changeFlags.propsChanged) {
+    const normalizedColors = this.usesNormalizedColors();
+    if (
+      changeFlags.propsChanged ||
+      changeFlags.updateTriggersChanged ||
+      normalizedColors !== this.state.normalizedColors
+    ) {
+      this.state.normalizedColors = normalizedColors;
       const {layerMap} = this.state;
       for (const key in layerMap) {
         layerMap[key].needsUpdate = true;
@@ -215,33 +256,21 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     const {tileset: tilesetOptions, ...remainingLoadOptions} = loadOptions;
 
     const options = {loadOptions: {...remainingLoadOptions}, ...tilesetOptions};
-    let actualTilesetUrl = tilesetUrl;
-    if ('preload' in loader && typeof loader.preload === 'function') {
-      const preloadOptions = await loader.preload(tilesetUrl, loadOptions);
-      if (preloadOptions.url) {
-        actualTilesetUrl = preloadOptions.url;
-      }
+    const sourceInput = {url: tilesetUrl, loader, coreApi};
+    const source =
+      loader.id === 'i3s'
+        ? new I3SSource(sourceInput, options.loadOptions)
+        : new Tiles3DSource(sourceInput, options.loadOptions);
 
-      if (preloadOptions.headers) {
-        options.loadOptions.core = {
-          ...options.loadOptions.core,
-          fetch: {
-            ...options.loadOptions.core?.fetch,
-            headers: preloadOptions.headers
-          }
-        };
-      }
-      Object.assign(options, preloadOptions);
-    }
-    const tilesetJson = await load(actualTilesetUrl, loader, options.loadOptions);
-
-    const tileset3d = new Tileset3D(tilesetJson, {
+    const tileset3d = new Tileset3D(source, {
       onTileLoad: this._onTileLoad.bind(this),
       onTileUnload: this._onTileUnload.bind(this),
       onTileError: this.props.onTileError,
       onUpdate: () => this.setNeedsUpdate(),
       ...options
     });
+
+    await tileset3d.tilesetInitializationPromise;
 
     this.setState({
       tileset3d,
@@ -331,22 +360,32 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     };
 
     const {pointSize, getPointColor} = this.props;
+    let color = getPointColor;
+    if (!constantRGBA && getPointColor !== DEFAULT_POINT_COLOR && this.usesNormalizedColors()) {
+      color =
+        typeof getPointColor === 'function'
+          ? (object, info) => toByteColor(getPointColor(object, info))
+          : toByteColor(getPointColor);
+    }
     const SubLayerClass = this.getSubLayerClass('pointcloud', PointCloudLayer);
     return new SubLayerClass(
       {
         pointSize
       },
       this.getSubLayerProps({
-        id: 'pointcloud'
+        id: 'pointcloud',
+        updateTriggers: {
+          getColor: [this.props.updateTriggers.getPointColor, this.state.normalizedColors]
+        }
       }),
       {
         id: `${this.id}-pointcloud-${tileHeader.id}`,
         tile: tileHeader,
         data,
-        coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+        coordinateSystem: 'meter-offsets',
         coordinateOrigin: cartographicOrigin,
         modelMatrix,
-        getColor: constantRGBA || getPointColor,
+        getColor: constantRGBA || color,
         _offset: 0
       }
     );
@@ -370,7 +409,7 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
         data: instances || SINGLE_DATA,
         scenegraph: gltf,
 
-        coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+        coordinateSystem: 'meter-offsets',
         coordinateOrigin: cartographicOrigin,
         modelMatrix,
         getTransformMatrix: instance => instance.modelMatrix,
@@ -390,11 +429,13 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
       indices,
       modelMatrix,
       cartographicOrigin,
-      coordinateSystem = COORDINATE_SYSTEM.METER_OFFSETS,
+      coordinateSystem = 'meter-offsets',
       material,
       featureIds
     } = content;
     const {_getMeshColor} = this.props;
+    const color = _getMeshColor(tileHeader);
+    const normalize = _getMeshColor !== getDefaultMeshColor && this.usesNormalizedColors();
 
     const geometry =
       (oldLayer && oldLayer.props.mesh) ||
@@ -415,11 +456,11 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
         tile: tileHeader,
         mesh: geometry,
         data: SINGLE_DATA,
-        getColor: _getMeshColor(tileHeader),
+        getColor: normalize ? toByteColor(color) : color,
         pbrMaterial: material,
         modelMatrix,
         coordinateOrigin: cartographicOrigin,
-        coordinateSystem,
+        coordinateSystem: normalizeCoordinateSystem(coordinateSystem),
         featureIds,
         _offset: 0
       }
