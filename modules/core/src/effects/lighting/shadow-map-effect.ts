@@ -2,82 +2,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {RenderPipelineParameters} from '@luma.gl/core';
 import {
   ShadowMapRenderer,
   type ShadowCamera,
-  type ShadowRenderView,
   type ShadowShaderProps
 } from '@luma.gl/engine/lighting';
-import {shadow} from '@luma.gl/shaders';
 import {Matrix4} from '@math.gl/core/matrix';
-import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 import type {Effect, EffectContext, PreRenderOptions} from '../../lib/effect';
 import type Layer from '../../lib/layer';
-import LayersPass from '../../passes/layers-pass';
-import project from '../../shaderlib/project/project';
+import {shadowMapPlugin as plugin} from '../../shaderlib/shadow/shadow-map';
 import type Viewport from '../../viewports/viewport';
-
-const shadowMap = {
-  name: 'deckShadowMap',
-  source: /* wgsl */ `
-struct DeckShadowMapUniforms {
-  caster: i32,
-  matrix: mat4x4f,
-  viewMatrix: mat4x4f,
-  color: vec4f,
-  commonOrigin: vec3f,
-  unitsPerMeter: f32,
-};
-@group(0) @binding(auto) var<uniform> deckShadowMap: DeckShadowMapUniforms;
-`,
-  dependencies: [project, shadow],
-  uniformTypes: {
-    caster: 'i32',
-    matrix: 'mat4x4<f32>',
-    viewMatrix: 'mat4x4<f32>',
-    color: 'vec4<f32>',
-    commonOrigin: 'vec3<f32>',
-    unitsPerMeter: 'f32'
-  }
-} as const satisfies ShaderModule;
-
-const plugin: ShaderPlugin = {
-  name: 'deckShadowMap',
-  module: shadowMap,
-  interStageVariables: {
-    deckShadowMap_position: {type: 'vec4<f32>'},
-    deckShadowMap_normal: {type: 'vec3<f32>'}
-  },
-  injections: {
-    'wgsl:vs:DECKGL_FILTER_GL_POSITION': /* wgsl */ `
-if (geometry.position.w != 0.0 && deckShadowMap.unitsPerMeter > 0.0) {
-  let centeredPosition = geometry.position.xyz + (project.commonOrigin - deckShadowMap.commonOrigin);
-  deckShadowMap_position = vec4f(centeredPosition / deckShadowMap.unitsPerMeter, 1.0);
-  deckShadowMap_normal = geometry.normal;
-}
-if (deckShadowMap.caster != 0) {
-  // Vertices without a common-space position must not cast in camera clip space.
-  if (deckShadowMap_position.w > 0.0) {
-    *position = deckShadowMap.matrix * deckShadowMap_position;
-  } else {
-    *position = vec4f(0.0, 0.0, 2.0, 1.0);
-  }
-}
-`,
-    'wgsl:fs:DECKGL_FILTER_COLOR': /* wgsl */ `
-if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.directionalLightCount > 0) {
-  let position = deckShadowMap_position;
-  let viewDepth = -(deckShadowMap.viewMatrix * position).z;
-  let normal = select(vec3f(0.0, 0.0, 1.0), deckShadowMap_normal,
-    dot(deckShadowMap_normal, deckShadowMap_normal) > 0.0);
-  let visibility = shadow_getDirectionalFactor(position.xyz, normal, viewDepth);
-  (*color) = vec4f(mix((*color).rgb, deckShadowMap.color.rgb,
-    (1.0 - visibility) * deckShadowMap.color.a), (*color).a);
-}
-`
-  }
-};
+import {
+  CascadeCasterPass,
+  getCommonSpace,
+  getShadowCamera as getCamera
+} from './shadow-caster-pass';
 
 /** Settings for opt-in WebGPU directional shadow maps. */
 export type ShadowMapEffectProps = {
@@ -185,72 +124,4 @@ export class ShadowMapEffect implements Effect {
     this.frame = undefined;
     deck._removeDefaultShaderPlugin(plugin);
   }
-}
-
-class CascadeCasterPass extends LayersPass {
-  private rasterParameters: Readonly<RenderPipelineParameters> = {};
-
-  draw(
-    view: ShadowRenderView,
-    viewport: Viewport,
-    options: PreRenderOptions,
-    emptyShadow: ShadowShaderProps
-  ): void {
-    this.rasterParameters = view.rasterParameters;
-    this._drawIntoPass(view.renderPass, viewport, {
-      ...options,
-      pass: 'shadow',
-      target: view.framebuffer,
-      effects: undefined,
-      shaderModuleProps: {
-        // A depth attachment cannot be bound for sampling in the same pass.
-        shadow: emptyShadow,
-        deckShadowMap: {caster: 1, matrix: view.viewProjectionMatrix, ...getCommonSpace(viewport)}
-      }
-    });
-  }
-
-  shouldDrawLayer(layer: Layer): boolean {
-    return (
-      (layer.props as {shadowEnabled?: boolean}).shadowEnabled !== false &&
-      layer.props.operation.includes('draw')
-    );
-  }
-
-  protected getLayerParameters(layer: Layer): RenderPipelineParameters {
-    return {...layer.props.parameters, ...this.rasterParameters, blend: false, cullMode: 'none'};
-  }
-}
-
-function getCommonSpace(viewport?: Viewport) {
-  return {
-    commonOrigin: viewport?.center ?? [0, 0, 0],
-    unitsPerMeter: viewport?.getDistanceScales().unitsPerMeter[2] ?? 1
-  };
-}
-
-function getCamera(viewport: Viewport): ShadowCamera | null {
-  const {viewMatrix, projectionMatrix} = viewport;
-  const {unitsPerMeter, commonOrigin} = getCommonSpace(viewport);
-  const viewUnitsPerMeter =
-    unitsPerMeter * Math.hypot(viewMatrix[8], viewMatrix[9], viewMatrix[10]);
-  const depth = projectionMatrix[10];
-  const translation = projectionMatrix[14];
-  const perspective = projectionMatrix[11] !== 0;
-  const near =
-    (perspective ? translation / (depth - 1) : (translation + 1) / depth) / viewUnitsPerMeter;
-  const far =
-    (perspective ? translation / (depth + 1) : (translation - 1) / depth) / viewUnitsPerMeter;
-  // Luma fits cascades only for a positive, finite camera depth range.
-  if (!(near > 0 && far > near && Number.isFinite(far))) return null;
-  return {
-    viewMatrix: new Matrix4()
-      .scale(1 / viewUnitsPerMeter)
-      .multiplyRight(viewMatrix)
-      .translate(commonOrigin)
-      .scale(unitsPerMeter),
-    projectionMatrix: new Matrix4(projectionMatrix).scale(viewUnitsPerMeter),
-    near,
-    far
-  };
 }
