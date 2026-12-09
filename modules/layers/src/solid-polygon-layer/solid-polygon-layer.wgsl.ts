@@ -7,8 +7,7 @@ type SolidPolygonShaderType = 'top' | 'side';
 function getSolidPolygonVertexHelpers() {
   return /* wgsl */ `\
 fn project_offset_normal(vector: vec3<f32>) -> vec3<f32> {
-  if (project.coordinateSystem == COORDINATE_SYSTEM_LNGLAT ||
-      project.coordinateSystem == COORDINATE_SYSTEM_LNGLAT_OFFSETS) {
+  if (project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
     return normalize(vector * project.commonUnitsPerWorldUnit);
   }
   return project_normal(vector);
@@ -38,11 +37,16 @@ function getSolidPolygonFragmentMain() {
 @fragment
 fn fragmentMain(inp: Varyings) -> @location(0) vec4<f32> {
   geometry.uv = vec2<f32>(0.0, 0.0);
+  fragmentGeometry.uv = geometry.uv;
+
 
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(inp.pickingColor)) {
       discard;
     }
+    var extensionColor = vec4<f32>(inp.pickingColor, 1.0);
+    DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
+    // Color filters may discard, but must not alter the picking payload.
     return vec4<f32>(inp.pickingColor, 1.0);
   }
 
@@ -65,6 +69,7 @@ fn fragmentMain(inp: Varyings) -> @location(0) vec4<f32> {
     }
   }
 
+  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
   return deckgl_premultiplied_alpha(fragColor);
 }
 `;
@@ -120,6 +125,9 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   outp.vColor = apply_polygon_color(colors, normal, geometry.position);
   outp.pickingColor = geometry.pickingColor;
 
+
+  DECKGL_FILTER_GL_POSITION(&outp.position, geometry);
+
   return outp;
 }
 
@@ -160,6 +168,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   outp.pickingColor = picking_getPickingColorFromIndex(attributes.rowIndexes);
 
   if (attributes.vertexValid < 0.5) {
+    DECKGL_FILTER_GL_POSITION(&outp.position, geometry);
     return outp;
   }
 
@@ -209,6 +218,9 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   );
   outp.vColor = apply_polygon_color(colors, normal, geometry.position);
   outp.pickingColor = geometry.pickingColor;
+
+
+  DECKGL_FILTER_GL_POSITION(&outp.position, geometry);
 
   return outp;
 }

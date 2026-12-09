@@ -5,13 +5,13 @@
   },
   "dependencies": {
     "deck.gl": "^8.9.0",
-    "maplibre-gl": "^3.0.0",
+    "maplibre-gl": "^5.24.1",
     "mapbox-gl": "^3.0.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
-    "react-map-gl": "^7.1.0"
+    "react-map-gl": "^8.0.0"
   },
   "devDependencies": {
-    "vite": "^7.3.1"
+    "vite": "^8.4.2"
   }
 }

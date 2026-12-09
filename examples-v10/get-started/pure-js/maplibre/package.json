@@ -1,0 +1,25 @@
+{
+  "name": "deckgl-example-pure-js-maplibre",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "vite --open",
+    "start-local": "vite --config ../../../vite.config.local.mjs",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@deck.gl/core": "^9.4.0",
+    "@deck.gl/layers": "^9.4.0",
+    "@deck.gl/maplibre": "^9.4.0",
+    "@loaders.gl/tables": "^5.0.5",
+    "apache-arrow": "^21.2.0",
+    "maplibre-gl": "^6.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
+  }
+}

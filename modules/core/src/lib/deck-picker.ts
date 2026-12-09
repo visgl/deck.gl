@@ -14,7 +14,7 @@ import {
   PickingInfo
 } from './picking/pick-info';
 import type {RenderStats} from '../passes/layers-pass';
-import type {Stats} from '@probe.gl/stats';
+import type {Stats} from 'probe.gl/stats';
 import type {Framebuffer} from '@luma.gl/core';
 import type {FilterContext, Rect} from '../passes/layers-pass';
 import type Layer from './layer';
@@ -22,21 +22,39 @@ import type {Effect} from './effect';
 import type View from '../views/view';
 import type Viewport from '../viewports/viewport';
 
+/** CSS-pixel coordinates and routing options for picking a single point. */
 export type PickByPointOptions = {
+  /** Horizontal position in CSS pixels relative to the selected canvas. */
   x: number;
+  /** Vertical position in CSS pixels relative to the selected canvas. */
   y: number;
+  /** Presentation canvas to query when experimental multi-canvas mode is enabled. */
+  canvasId?: string;
+  /** Additional CSS-pixel radius around the queried point. */
   radius?: number;
+  /** Maximum number of overlapping objects to return. */
   depth?: number;
+  /** Picking mode used when dispatching layer picking callbacks. */
   mode?: string;
+  /** Whether to reconstruct a three-dimensional world coordinate. */
   unproject3D?: boolean;
 };
 
+/** CSS-pixel bounds and routing options for picking a rectangular region. */
 export type PickByRectOptions = {
+  /** Horizontal position of the rectangle in the selected canvas. */
   x: number;
+  /** Vertical position of the rectangle in the selected canvas. */
   y: number;
+  /** Presentation canvas to query when experimental multi-canvas mode is enabled. */
+  canvasId?: string;
+  /** Width of the query rectangle in CSS pixels. */
   width?: number;
+  /** Height of the query rectangle in CSS pixels. */
   height?: number;
+  /** Picking mode used when dispatching layer picking callbacks. */
   mode?: string;
+  /** Optional upper bound on the number of returned objects. */
   maxObjects?: number | null;
 };
 
@@ -883,7 +901,12 @@ export default class DeckPicker {
     });
 
     try {
-      texture.readBuffer(options, readBuffer);
+      // options has a bottom-left origin. WebGPU textures have a top-left origin.
+      const flipY = this.device.type === 'webgpu';
+      texture.readBuffer(
+        flipY ? {...options, y: texture.height - options.y - height} : options,
+        readBuffer
+      );
       const readData = await readBuffer.readAsync(0, layout.byteLength);
       const bytesPerElement = ArrayType.BYTES_PER_ELEMENT;
       if (layout.bytesPerRow % bytesPerElement !== 0) {
@@ -908,7 +931,9 @@ export default class DeckPicker {
       const packed = new ArrayType(width * height * 4);
 
       for (let row = 0; row < height; row++) {
-        const sourceStart = row * sourceRowLength;
+        // Pack rows bottom to top on both backends, as the picking decoders expect
+        const sourceRow = flipY ? height - 1 - row : row;
+        const sourceStart = sourceRow * sourceRowLength;
         packed.set(
           source.subarray(sourceStart, sourceStart + packedRowLength),
           row * packedRowLength

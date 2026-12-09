@@ -11,10 +11,13 @@
   "dependencies": {
     "@deck.gl/core": "^9.4.0",
     "@deck.gl/layers": "^9.4.0",
-    "@deck.gl/maplibre": "^9.4.0-alpha.2",
+    "@deck.gl/maplibre": "^9.4.0",
     "maplibre-gl": "^6.0.0"
   },
   "devDependencies": {
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

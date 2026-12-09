@@ -3,11 +3,20 @@
 // Copyright (c) vis.gl contributors
 
 // deck.gl, MIT license
-import ComponentState from '../lifecycle/component-state';
+import type {ResolvedScale} from '@math.gl/core/color';
+import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
+import {compareLoaderOptions} from '@loaders.gl/core';
+import ComponentState, {type StreamProcessor} from '../lifecycle/component-state';
+import type {ArrowStreamProcessor} from '../arrow/arrow-stream-processor';
+import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
+import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 
-import type Layer from './layer';
+import Layer from './layer';
+import type {Table, Vector} from 'apache-arrow';
+import type {SQLFunctions, SQLParser} from '../types/layer-props';
 import type AttributeManager from './attribute/attribute-manager';
 import type Viewport from '../viewports/viewport';
+import type {PickingInfo} from './picking/pick-info';
 import type UniformTransitionManager from './uniform-transition-manager';
 
 export type ChangeFlags = {
@@ -17,6 +26,8 @@ export type ChangeFlags = {
   updateTriggersChanged: Record<string, true> | false;
   extensionsChanged: boolean;
   viewportChanged: boolean;
+  /** The viewport input-to-common conversion or its tessellation configuration changed. */
+  projectionChanged: boolean;
   stateChanged: boolean;
 
   // Derived changeFlags
@@ -25,6 +36,34 @@ export type ChangeFlags = {
 };
 
 export default class LayerState<LayerT extends Layer> extends ComponentState<LayerT> {
+  /** Evaluation of SQL accessors for the current loaded data. */
+  accessorQueries?: {
+    source: unknown;
+    expressions: Record<string, string>;
+    parseExpression: SQLParser['parseExpression'];
+    /** Effective function declarations used by this evaluation. */
+    functions?: SQLFunctions;
+    pending: boolean;
+    table?: Table;
+    columns?: Record<string, Vector>;
+    /** Resolved scales for the colors currently applied to the layer. */
+    scales?: Readonly<Record<string, ResolvedScale>>;
+  };
+  /** Options and parser used by the current data request. */
+  private dataRequest?: {
+    query?: string | null;
+    mode?: LayerT['props']['_dataLoadOptions'];
+    parser: SQLParser['parseQuery'];
+    fetch?: Layer['props']['fetch'];
+    loaders?: Layer['props']['loaders'];
+    options: unknown;
+  };
+
+  /** Last hovered object, used to refresh highlight callbacks during layer updates. */
+  hoverHighlightInfo: PickingInfo | null = null;
+  /** Color convention used for the most recent picking module update. */
+  normalizedHighlightColor = false;
+
   attributeManager: AttributeManager | null;
   needsRedraw: boolean;
   needsUpdate: boolean;
@@ -51,7 +90,22 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
    */
   changeFlags!: ChangeFlags;
 
-  /** The last viewport rendered by this layer */
+  /** CRS of the input positions after modelMatrix and coordinateOrigin. */
+  sourceCrs: CRSDescriptor | null = null;
+  /** CRS of packed attributes, after any CPU conversion. */
+  packedCrs: CRSDescriptor | null = null;
+  /** Source-CRS positions to the packed attribute CRS, excluding layer transforms. */
+  preproject: ((position: number[]) => [number, number, number]) | null = null;
+  /** Packed attribute positions back to the source CRS. */
+  unpreproject: ((position: number[]) => [number, number, number]) | null = null;
+  /** Input/target identity used to retain a conversion pair across camera changes. */
+  preprojectionSignature: string | null = null;
+  /** Packed position conversion changed since the last attribute update. */
+  preprojectionChanged = false;
+  /** Target geometry configuration, independent of the packed attribute CRS. */
+  tessellationSignature: string | null = null;
+
+  /** First eligible viewport, retained for attribute and sublayer updates. */
   viewport?: Viewport;
 
   uniformTransitions!: UniformTransitionManager;
@@ -80,9 +134,140 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   /* Override base Component methods with Layer-specific handling */
 
+  /** Reloads the same layer's data if its query parser is replaced or installed. */
+  refreshQueryParser(): void {
+    const layer = this.layer;
+    if (layer?.props.query && this.dataRequest?.parser !== layer.context.sqlParser?.parseQuery) {
+      this.setAsyncProps(layer.props);
+    }
+  }
+
+  /** Detects changes to the data request even when the original data is unchanged. */
+  protected _didAsyncRequestChange(propName: string, value: unknown): boolean {
+    if (propName !== 'data') {
+      return false;
+    }
+    const layer = this.layer;
+    const query = layer?.props.query;
+    const isURL = typeof value === 'string';
+    const mode = layer?.props._dataLoadOptions ?? 'auto';
+    const request =
+      layer && (query || (isURL && mode !== 'auto'))
+        ? {
+            query,
+            mode: isURL && !query ? mode : undefined,
+            parser: query ? layer.context.sqlParser?.parseQuery : undefined,
+            fetch: isURL && query ? layer.props.fetch : undefined,
+            loaders: isURL ? layer.props.loaders : undefined,
+            options: isURL ? layer.getLoadOptions() : undefined
+          }
+        : undefined;
+    const changed = !compareLoaderOptions(this.dataRequest, request);
+    this.dataRequest = request;
+    return changed;
+  }
+
+  /** Unwraps loader results before a layer sees its resolved data. */
+  protected override _normalizeAsyncValue(propName: string, value: unknown): unknown {
+    return propName === 'data' ? unwrapLoaderArrowResult(value) : value;
+  }
+
+  /** Accumulates row or Arrow chunks using the layer's current load options. */
+  protected override _createStreamProcessor(
+    propName: string,
+    isCurrent: () => boolean
+  ): StreamProcessor {
+    if (propName !== 'data') {
+      return super._createStreamProcessor(propName, isCurrent);
+    }
+    let data: any[] = [];
+    let count = 0;
+    let kind: 'rows' | 'arrow' | undefined;
+    let arrowStream: ArrowStreamProcessor | undefined;
+
+    return chunk => {
+      if (chunk?.batchType === 'metadata' || chunk?.shape === 'metadata') {
+        return null;
+      }
+      const {dataTransform, _dataLoadOptions = 'auto'} = this.layer!.props;
+      const arrow = unwrapLoaderArrowResult(chunk);
+      if (isArrowTable(arrow)) {
+        if (kind === 'rows') {
+          throw new Error('Cannot mix Arrow and row chunks');
+        }
+        kind = 'arrow';
+        const snapshot = _dataLoadOptions === 'snapshots';
+        if (arrowStream) {
+          return {value: arrowStream(arrow, snapshot, dataTransform)};
+        }
+        return import('../arrow/arrow-stream-processor').then(({createArrowStreamProcessor}) => {
+          if (!isCurrent()) {
+            return null;
+          }
+          arrowStream = createArrowStreamProcessor();
+          return {value: arrowStream(arrow, snapshot, dataTransform)};
+        });
+      }
+      if (_dataLoadOptions === 'snapshots') {
+        throw new Error('snapshots requires Arrow chunks');
+      }
+      if (kind === 'arrow') {
+        throw new Error('Cannot mix Arrow and row chunks');
+      }
+      kind = 'rows';
+      const rows =
+        (chunk?.shape === 'object-row-table' ||
+          chunk?.shape === 'array-row-table' ||
+          chunk?.shape === 'unknown') &&
+        Array.isArray(chunk.data)
+          ? chunk.data
+          : chunk;
+      data = dataTransform ? dataTransform(rows, data) : data.concat(rows);
+      // Used by the default _dataDiff function.
+      Object.defineProperty(data, '__diff', {
+        enumerable: false,
+        value: [{startRow: count, endRow: data.length}]
+      });
+      count = data.length;
+      return {value: data};
+    };
+  }
+
+  protected _onProgress(propName: string, value: unknown) {
+    const layer = this.layer;
+    if (propName === 'data' && layer) {
+      layer.props.onDataProgress?.(value, {propName, layer});
+    }
+  }
+
+  /** Evaluates SQL against the original input before resolving the data prop. */
+  protected _prepareAsyncInput(propName: string, value: unknown): unknown {
+    const request = propName === 'data' ? this.dataRequest : undefined;
+    if (!request?.query) {
+      return value;
+    }
+    const {query, parser} = request;
+    return Promise.resolve(value).then(async data => {
+      const {queryLayerData} = await import('../arrow/data-query');
+      return queryLayerData(data, query, undefined, undefined, parser);
+    });
+  }
+
   protected _fetch(propName, url: string) {
     const layer = this.layer;
+    const request = propName === 'data' ? this.dataRequest : undefined;
     const fetch = layer?.props.fetch;
+    if (request?.query && layer) {
+      layer.context.resourceManager?.unsubscribe({consumerId: layer.id, requestId: propName});
+      const {fetch: defaultFetch} = Layer.defaultProps as {fetch: {value: Layer['props']['fetch']}};
+      if (fetch && fetch !== defaultFetch.value) {
+        return this._prepareAsyncInput(propName, fetch(url, {propName, layer}));
+      }
+      const {query} = request;
+      return import('../arrow/data-query').then(({queryLayerData}) =>
+        queryLayerData(url, query, request.loaders, request.options, request.parser)
+      );
+    }
     if (fetch) {
       return fetch(url, {propName, layer});
     }
