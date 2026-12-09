@@ -52,6 +52,20 @@ describe('v10 codemods', () => {
     );
   });
 
+  it.each(FIXTURES)('%s changes nothing when run again on the output for %s', (area, name) => {
+    const {output} = run(area, name);
+    if (output === undefined) {
+      return;
+    }
+    const transform = require(path.join(CODEMODS, area, 'transform.cjs'));
+    const again = transform(
+      {path: name, source: output},
+      {jscodeshift: jscodeshift.withParser('tsx'), report: () => {}},
+      {}
+    );
+    expect(again).toBeUndefined();
+  });
+
   it.each(FIXTURES)('the entry point gives the same result for %s %s', (area, name) => {
     // With one area, running every transform equals running that area's
     if (AREAS.length === 1) {
@@ -85,6 +99,60 @@ describe('v10 react codemod', () => {
       expect.stringMatching(/^04-left-for-you\.tsx:15 DeckGL has an expression among its children/),
       expect.stringMatching(/^04-left-for-you\.tsx:16 DeckGL has a function child/)
     ]);
+  });
+
+  it('moves widgets off the root import and reports removed exports', () => {
+    const {output, reports} = run('react', '06-root-widgets.tsx');
+    expect(output).toContain(
+      "import {ZoomWidget, CompassWidget as Compass} from '@deck.gl/react/widgets';"
+    );
+    expect(reports).toEqual([
+      expect.stringMatching(/:2 useWidget is removed from @deck\.gl\/react/),
+      expect.stringMatching(/:3 DeckGLContextValue is removed from @deck\.gl\/react/)
+    ]);
+  });
+
+  it('wraps only HTML elements and text, and reports children it does not recognize', () => {
+    const {output, reports} = run('react', '07-unknown-children.tsx');
+    // A custom or community layer is not HTML
+    expect(output).toMatch(/<DeckGL>\s+<MyLayer id="mine"/);
+    expect(output).toMatch(/<Html>\s+<div className="title">Title<\/div>\s+text\s+<\/Html>/);
+    expect(reports.map(report => report.replace(/ is a .*$/, ''))).toEqual([
+      '07-unknown-children.tsx:13 <MyLayer>',
+      '07-unknown-children.tsx:14 <EditableGeoJsonLayer>',
+      '07-unknown-children.tsx:15 <layers.ScatterplotLayer>',
+      '07-unknown-children.tsx:16 <Legend>',
+      '07-unknown-children.tsx:17 A fragment'
+    ]);
+  });
+
+  it('keeps one `Deck` binding in a file that already imports it', () => {
+    const {output} = run('react', '08-existing-deck.tsx');
+    expect(output!.match(/\bDeck\b[^G]*from '@deck\.gl\/core'/g)).toHaveLength(1);
+    // The ref is found inside `deckRef ?? ownRef`
+    expect(output).toContain('ownRef.current?.pickObject({x, y})');
+  });
+
+  it('keeps an alias of DeckGLRef as an alias of Deck', () => {
+    const {output} = run('react', '09-ref-alias.tsx');
+    expect(output).toContain("import type {Deck as R} from '@deck.gl/core';");
+    expect(output).toContain('deckRef.current.redraw()');
+  });
+
+  it("imports Html from 'deck.gl' and reports its classes and a view's function child", () => {
+    const {output, reports} = run('react', '10-umbrella.tsx');
+    expect(output).toContain("import {DeckGL, ScatterplotLayer, MapView, Html} from 'deck.gl';");
+    expect(reports).toEqual([
+      expect.stringMatching(/:2 <ScatterplotLayer> from 'deck\.gl' is a class/),
+      expect.stringMatching(/:2 <MapView> from 'deck\.gl' is a class/),
+      expect.stringMatching(/:8 A view has a function child/)
+    ]);
+  });
+
+  it('turns a re-export of the default export into the named one', () => {
+    expect(run('react', '11-re-export.tsx').output).toBe(
+      "export {DeckGL as default} from '@deck.gl/react';\nexport {DeckGL as Deck9} from 'deck.gl';\n"
+    );
   });
 
   it('leaves a file that does not import DeckGL alone', () => {

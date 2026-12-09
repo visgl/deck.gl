@@ -10,15 +10,19 @@
  * `../index.cjs` runs it with the other deck.gl 10 codemods.
  *
  * It makes the edits that need no judgment:
- * - `import DeckGL from '@deck.gl/react'` becomes the named import
+ * - `import DeckGL from '@deck.gl/react'` becomes the named import, and so does a re-export
  * - layer, view and widget classes used as JSX are imported from the `@deck.gl/react` subpaths
+ * - widget components imported from `@deck.gl/react` are imported from `@deck.gl/react/widgets`
  * - a react-map-gl map that is a child of `DeckGL` moves into `<Html behind>`
- * - other HTML children of `DeckGL` move into `<Html>`
+ * - HTML elements and text that are children of `DeckGL` move into `<Html>`
  * - `ref.current.deck` becomes `ref.current`, and `DeckGLRef` becomes `Deck`
  * - the `ContextProvider` prop is removed
  *
- * It reports what it leaves for you, with the file and line: function children, expressions
- * among `DeckGL`'s children, maps inside a view, and classes used both as JSX and with `new`.
+ * It reports what it leaves for you, with the file and line: function children, expressions and
+ * components it does not know among `DeckGL`'s children, maps inside a view, classes used both
+ * as JSX and with `new`, classes from `deck.gl` used as JSX, and removed exports.
+ *
+ * Running it again on its own output changes nothing.
  *
  * See docs/developer-guide/react/migrate-from-deckgl-react.md.
  */
@@ -35,6 +39,16 @@ const COMPONENT_SUBPATHS = {
   '@deck.gl/widgets': '@deck.gl/react/widgets',
   '@deck.gl/core': '@deck.gl/react/core'
 };
+
+/** Exports of deck.gl 9's `@deck.gl/react` that deck.gl 10 removes, with what replaces each. */
+const REMOVED_EXPORTS = {
+  useWidget: 'wrap the widget class with createWidgetComponent from @deck.gl/react',
+  DeckGLContext: 'use the useDeck, useViewState and useProjection hooks',
+  DeckGLContextValue: 'use the useDeck, useViewState and useProjection hooks'
+};
+
+/** What the `deck.gl` package exports from `@deck.gl/react`, which are not classes. */
+const UMBRELLA_REACT_EXPORTS = new Set(['DeckGL', 'Html']);
 
 /** Packages whose default or `Map` export is a react-map-gl map. */
 const MAP_SOURCE = /^(react-map-gl(\/.*)?|@vis\.gl\/react-(maplibre|mapbox))$/;
@@ -75,6 +89,8 @@ function transform(file, api) {
   // --- The root: a named import ---------------------------------------------------------------
   /** Local names of the `DeckGL` root. */
   const rootNames = new Set();
+  /** The package the root is imported from, which `Html` is then imported from too. */
+  let rootSource = '@deck.gl/react';
   root
     .find(j.ImportDeclaration)
     .filter(path => ROOT_SOURCES.has(path.node.source.value))
@@ -82,21 +98,47 @@ function transform(file, api) {
       path.node.specifiers = (path.node.specifiers || []).map(specifier => {
         if (specifier.type === 'ImportDefaultSpecifier') {
           rootNames.add(specifier.local.name);
+          rootSource = path.node.source.value;
           changed = true;
           return j.importSpecifier(j.identifier('DeckGL'), j.identifier(specifier.local.name));
         }
         if (specifier.type === 'ImportSpecifier' && specifier.imported.name === 'DeckGL') {
           rootNames.add(specifier.local.name);
+          rootSource = path.node.source.value;
+        }
+        return specifier;
+      });
+    });
+  // `export {default} from '@deck.gl/react'`: the root is a named export now
+  root
+    .find(j.ExportNamedDeclaration)
+    .filter(path => path.node.source && ROOT_SOURCES.has(path.node.source.value))
+    .forEach(path => {
+      path.node.specifiers = (path.node.specifiers || []).map(specifier => {
+        if (specifier.local && specifier.local.name === 'default') {
+          changed = true;
+          // A new node: the parser can share one node between `local` and `exported`
+          return j.exportSpecifier.from({
+            local: j.identifier('DeckGL'),
+            exported: j.identifier(specifier.exported.name)
+          });
         }
         return specifier;
       });
     });
   if (rootNames.size === 0) {
-    return undefined;
+    return changed ? root.toSource({quote: 'single', objectCurlySpacing: false}) : undefined;
   }
 
-  /** Adds `name` to the import from `source`, creating the import after the last one if needed. */
-  const addImport = (source, name, {type = false} = {}) => {
+  /**
+   * Adds `name` to the import from `source`, creating the import after the last one if needed.
+   * `local` is the name it is imported as, when that differs.
+   */
+  const addImport = (source, name, {type = false, local = name} = {}) => {
+    const specifier = () =>
+      local === name
+        ? j.importSpecifier(j.identifier(name))
+        : j.importSpecifier(j.identifier(name), j.identifier(local));
     const existing = root
       .find(j.ImportDeclaration)
       .filter(
@@ -104,15 +146,15 @@ function transform(file, api) {
       );
     if (existing.size()) {
       const node = existing.get().node;
-      if (!node.specifiers.some(s => s.type === 'ImportSpecifier' && s.imported.name === name)) {
-        node.specifiers.push(j.importSpecifier(j.identifier(name)));
+      const has = node.specifiers.some(
+        s => s.type === 'ImportSpecifier' && s.imported.name === name && s.local.name === local
+      );
+      if (!has) {
+        node.specifiers.push(specifier());
       }
       return;
     }
-    const declaration = j.importDeclaration(
-      [j.importSpecifier(j.identifier(name))],
-      j.literal(source)
-    );
+    const declaration = j.importDeclaration([specifier()], j.literal(source));
     if (type) {
       declaration.importKind = 'type';
     }
@@ -143,14 +185,7 @@ function transform(file, api) {
             `<${local}> is used as JSX and as a class. Import the component from '${subpath}' under another name for the JSX.`
           );
         } else {
-          addImport(subpath, specifier.imported.name);
-          if (local !== specifier.imported.name) {
-            const added = root
-              .find(j.ImportDeclaration)
-              .filter(p => p.node.source.value === subpath)
-              .get().node.specifiers;
-            added[added.length - 1].local = j.identifier(local);
-          }
+          addImport(subpath, specifier.imported.name, {local});
           bindings.set(local, {source: subpath, imported: specifier.imported.name});
           changed = true;
         }
@@ -162,34 +197,94 @@ function transform(file, api) {
       }
     });
 
-  // --- `DeckGLRef` is the `Deck` instance -----------------------------------------------------
+  // --- Classes from `deck.gl` used as JSX: reported, since the package does not say their module
+  root
+    .find(j.ImportDeclaration)
+    .filter(path => path.node.source.value === 'deck.gl' && path.node.importKind !== 'type')
+    .forEach(path => {
+      for (const specifier of path.node.specifiers || []) {
+        if (
+          specifier.type === 'ImportSpecifier' &&
+          !UMBRELLA_REACT_EXPORTS.has(specifier.imported.name) &&
+          root.find(j.JSXIdentifier, {name: specifier.local.name}).size()
+        ) {
+          report(
+            specifier,
+            `<${specifier.local.name}> from 'deck.gl' is a class. Import its component from the '@deck.gl/react' subpath for its module: '@deck.gl/react/layers' and the other layer subpaths, '/core' for views, '/widgets' for widgets.`
+          );
+        }
+      }
+    });
+
+  // --- Exports that moved or were removed, and `DeckGLRef`, which is the `Deck` instance -------
   root
     .find(j.ImportDeclaration)
     .filter(path => ROOT_SOURCES.has(path.node.source.value))
     .forEach(path => {
-      const before = path.node.specifiers.length;
-      path.node.specifiers = path.node.specifiers.filter(
-        s => !(s.type === 'ImportSpecifier' && s.imported.name === 'DeckGLRef')
-      );
-      if (path.node.specifiers.length !== before) {
-        root.find(j.Identifier, {name: 'DeckGLRef'}).forEach(p => {
-          p.node.name = 'Deck';
-        });
-        addImport('@deck.gl/core', 'Deck', {type: true});
-        changed = true;
+      const kept = [];
+      for (const specifier of path.node.specifiers) {
+        const imported = specifier.type === 'ImportSpecifier' ? specifier.imported.name : null;
+        const local = specifier.local.name;
+        if (imported === 'DeckGLRef') {
+          // Under its own name the type is renamed; under an alias the alias now names `Deck`
+          if (local === 'DeckGLRef') {
+            root.find(j.Identifier, {name: 'DeckGLRef'}).forEach(p => {
+              p.node.name = 'Deck';
+            });
+          }
+          /** The name the file uses for the type from here on. */
+          const name = local === 'DeckGLRef' ? 'Deck' : local;
+          // A file that already imports `Deck` keeps that one binding
+          if (!(name === 'Deck' && bindings.has('Deck'))) {
+            addImport('@deck.gl/core', 'Deck', {type: true, local: name});
+          }
+          changed = true;
+        } else if (
+          path.node.source.value === '@deck.gl/react' &&
+          imported &&
+          !(imported in REMOVED_EXPORTS) &&
+          /Widget$/.test(imported)
+        ) {
+          addImport('@deck.gl/react/widgets', imported, {local});
+          bindings.set(local, {source: '@deck.gl/react/widgets', imported});
+          changed = true;
+        } else {
+          if (imported && imported in REMOVED_EXPORTS) {
+            report(
+              specifier,
+              `${imported} is removed from ${path.node.source.value}: ${REMOVED_EXPORTS[imported]}.`
+            );
+          }
+          kept.push(specifier);
+        }
       }
-      if (path.node.specifiers.length === 0) {
+      if (kept.length) {
+        path.node.specifiers = kept;
+      } else {
         j(path).remove();
       }
     });
 
   // --- `DeckGL` elements ----------------------------------------------------------------------
+  /** The identifier a JSX name starts with: `layers` for `<layers.ScatterplotLayer>`. */
+  const rootIdentifier = name => {
+    while (name.type === 'JSXMemberExpression') {
+      name = name.object;
+    }
+    return name.type === 'JSXIdentifier' ? name.name : null;
+  };
   /** Whether a JSX element is a deck.gl layer, view, widget or the root. */
   const isDeckElement = element => {
-    const name = element.openingElement.name;
-    const binding = name.type === 'JSXIdentifier' ? bindings.get(name.name) : null;
+    const binding = bindings.get(rootIdentifier(element.openingElement.name));
     return Boolean(binding && /^(@deck\.gl\/|deck\.gl$)/.test(binding.source));
   };
+  /** Whether a JSX element is an HTML or SVG element, such as `<div>`. */
+  const isHtmlElement = element => {
+    const name = element.openingElement.name;
+    return name.type === 'JSXIdentifier' && /^[a-z]/.test(name.name);
+  };
+  /** A JSX element's name as written. */
+  const nameOf = element => j(element.openingElement.name).toSource();
   /** Whether a JSX element is a react-map-gl map. */
   const isMapElement = element => {
     const name = element.openingElement.name;
@@ -221,13 +316,22 @@ function transform(file, api) {
           return true;
         }
         const value = attribute.value;
-        if (
-          attribute.name.name === 'ref' &&
-          value &&
-          value.type === 'JSXExpressionContainer' &&
-          value.expression.type === 'Identifier'
-        ) {
-          refNames.add(value.expression.name);
+        if (attribute.name.name === 'ref' && value && value.type === 'JSXExpressionContainer') {
+          // Every name in the expression may be the ref: `ref={props.ref ?? deckRef}`
+          if (value.expression.type === 'Identifier') {
+            refNames.add(value.expression.name);
+          }
+          j(value)
+            .find(j.Identifier)
+            .filter(p => {
+              const parent = p.parent.node;
+              const isProperty =
+                /MemberExpression$/.test(parent.type) &&
+                parent.property === p.node &&
+                !parent.computed;
+              return !isProperty;
+            })
+            .forEach(p => refNames.add(p.node.name));
         }
         return attribute.name.name !== 'ContextProvider';
       });
@@ -240,7 +344,7 @@ function transform(file, api) {
         if (child.type === 'JSXText') {
           // Whitespace between children is rebuilt below
           if (child.value.trim()) {
-            html.push(child);
+            html.push(j.jsxText(child.value.trim()));
           }
         } else if (child.type === 'JSXExpressionContainer') {
           const expression = child.expression;
@@ -285,10 +389,16 @@ function transform(file, api) {
               [newline(), j.jsxExpressionContainer(render), newline()]
             )
           );
-          addImport('@deck.gl/react', 'Html');
+          addImport(rootSource, 'Html');
           changed = true;
         } else if (child.type === 'JSXElement' && isDeckElement(child)) {
           children.push(child);
+          if (child.openingElement.name.type === 'JSXMemberExpression') {
+            report(
+              child,
+              `<${nameOf(child)}> is a deck.gl class used through a namespace import. Import its component by name from the matching '@deck.gl/react' subpath.`
+            );
+          }
           j(child)
             .find(j.JSXElement)
             .filter(p => isMapElement(p.node))
@@ -298,14 +408,38 @@ function transform(file, api) {
                 'A map inside a view. Move it out of the view into <Html behind viewId="...">, with the view state from the function child.'
               )
             );
-        } else {
+          // `<Html>` takes a function child; a view does not
+          if (nameOf(child) !== 'Html') {
+            j(child)
+              .find(j.JSXExpressionContainer)
+              .filter(
+                p =>
+                  /Function/.test(p.node.expression.type) &&
+                  p.parent.node.type === 'JSXElement' &&
+                  nameOf(p.parent.node) !== 'Html'
+              )
+              .forEach(p =>
+                report(
+                  p.node,
+                  'A view has a function child. Move it into <Html viewId="...">, whose function child receives the view state.'
+                )
+              );
+          }
+        } else if (child.type === 'JSXElement' && isHtmlElement(child)) {
           html.push(child);
+        } else {
+          // A component the codemod can't classify: a custom layer, or one that renders HTML
+          children.push(child);
+          report(
+            child,
+            `${child.type === 'JSXElement' ? `<${nameOf(child)}>` : 'A fragment'} is a child of DeckGL that the codemod does not recognize. If it renders HTML, wrap it in <Html>; if it is a layer class, make a component with createLayerComponent.`
+          );
         }
       }
       if (html.length) {
         const body = html.flatMap(node => [newline(), node]);
         children.push(jsx('Html', [], [...body, newline()]));
-        addImport('@deck.gl/react', 'Html');
+        addImport(rootSource, 'Html');
         changed = true;
       }
       path.node.children = children.length
