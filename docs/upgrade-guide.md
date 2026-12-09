@@ -28,7 +28,7 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ### @deck.gl/mapbox
 
-`MapboxOverlay` no longer supports MapLibre GL JS, and throws when it is added to a MapLibre map. Use `MapLibreOverlay` from [`@deck.gl/maplibre`](./api-reference/maplibre/overview.md), which takes the same props:
+`MapboxOverlay` no longer supports MapLibre GL JS, and throws when it is added to a MapLibre map. Use `MapLibreOverlay` from [`@deck.gl/maplibre`](./api-reference/maplibre/overview.md), which takes the same props. If you pass your own `views`, the view that follows the map has the id `'maplibre'`, where `MapboxOverlay` uses `'mapbox'`:
 
 ```ts
 // Before
@@ -38,6 +38,14 @@ map.addControl(new MapboxOverlay({interleaved: true, layers}));
 // After
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 map.addControl(new MapLibreOverlay({interleaved: true, layers}));
+```
+
+```ts
+// Before
+views: [new MapView({id: 'mapbox'}), minimapView]
+
+// After
+views: [new MapView({id: 'maplibre'}), minimapView]
 ```
 
 Apps that use Mapbox GL JS are not affected.

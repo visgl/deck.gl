@@ -15,7 +15,7 @@ import {mapboxBuildingLayer, deckPoiLayer, deckRouteLayer, deckTextLayer} from '
 import {MapView, OrthographicView} from '@deck.gl/core';
 
 const INITIAL_VIEW_STATE = {
-  mapbox: {
+  maplibre: {
     longitude: -74.012,
     latitude: 40.705,
     zoom: 15.5,
@@ -28,7 +28,8 @@ const INITIAL_VIEW_STATE = {
   }
 };
 
-const mapboxView = new MapView({id: 'mapbox', controller: true});
+// The id of the view that MapLibreOverlay keeps in step with the map
+const mapView = new MapView({id: 'maplibre', controller: true});
 const widgetView = new OrthographicView({
   id: 'widget',
   x: 20,
@@ -63,7 +64,7 @@ function DeckGLOverlay(props) {
 }
 
 function App() {
-  // DeckGL and mapbox will both draw into this WebGL context
+  // DeckGL and MapLibre will both draw into this WebGL context
   const mapRef = useRef(null);
   const [layers, setLayers] = useState([
     new ScatterplotLayer(deckPoiLayer),
@@ -88,7 +89,7 @@ function App() {
   return (
     <Map
       ref={mapRef}
-      initialViewState={INITIAL_VIEW_STATE.mapbox}
+      initialViewState={INITIAL_VIEW_STATE.maplibre}
       style={{position: 'absolute', width: '100%', height: '100%'}}
       mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
       onLoad={onMapLoad}
@@ -96,7 +97,7 @@ function App() {
       <DeckGLOverlay
         interleaved
         layers={layers}
-        views={[mapboxView, widgetView]}
+        views={[mapView, widgetView]}
         deviceProps={{type: 'webgl', webgl: {stencil: true}}}
         layerFilter={layerFilter}
       />

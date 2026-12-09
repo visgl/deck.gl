@@ -217,7 +217,8 @@ export function assertMapboxMap(map: Map): void {
   if (map.getCanvas?.()?.classList?.contains('maplibregl-canvas')) {
     throw new Error(
       "MapboxOverlay does not support MapLibre GL JS. Use MapLibreOverlay from '@deck.gl/maplibre', " +
-        'which takes the same props. See https://deck.gl/docs/upgrade-guide'
+        "which takes the same props; its map view has the id 'maplibre'. " +
+        'See https://deck.gl/docs/upgrade-guide'
     );
   }
 }
