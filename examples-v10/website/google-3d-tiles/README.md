@@ -9,7 +9,7 @@ To run this example, you need a [Google Maps API key](https://developers.google.
 export GoogleMapsAPIKey=<google_maps_api_key>
 ```
 
-Or set the `GOOGLE_MAPS_API_KEY` variable in `app.js`.
+Or set the `GOOGLE_MAPS_API_KEY` variable in `app.tsx`.
 
 ```bash
 # install dependencies

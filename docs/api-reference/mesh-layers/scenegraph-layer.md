@@ -202,7 +202,7 @@ Inherits from all [Base Layer](../core/layer.md) properties.
 The geometry to render for each data object.
 Can be a URL of an object. You need to provide the `fetch` function to load the object.
 Can also be a luma.gl [ScenegraphNode](https://github.com/visgl/luma.gl/blob/8.5-release/modules/experimental/docs/api-reference/scenegraph/scenegraph-node.md), or a `Promise` that resolves to one.
-The layer calls _delete()_ on _scenegraph_ when a new one is provided or the layer is finalized.
+The layer calls `destroy()` on the scene root when it is replaced or the layer is finalized. For loaded glTF, the layer also releases the glTF asset and its shared resources.
 
 
 #### `loadOptions` (object, optional) {#loadoptions}
@@ -259,15 +259,30 @@ Only triggers when scenegraph property changes.
 Only read when scenegraph property changes.
 Uses [global light configuration](../../developer-guide/using-effects.md#lighting) from deck.
 
-#### `_imageBasedLightingEnvironment` (Function | GLTFEnvironment, optional) {#_imagebasedlightingenvironment}
+#### `_imageBasedLightingEnvironment` (Function | PBRLightingEnvironment | PBREnvironment, optional) {#_imagebasedlightingenvironment}
 
 - Default: `null`
 
 **Experimental** Can be:
-- A `GLTFEnvironment` object.
-- A function that takes `{gl, layer}` as first argument and returns a `GLTFEnvironment`.
+- A luma.gl `PBRLightingEnvironment` object. It holds the linear-light textures `diffuseTexture`, `specularTexture` and `brdfLUTTexture`, for example the `textures` of a `createPrefilteredEnvironment()` result. The optional `intensity` (default `1`) scales the environment light. The optional `rotation` (default `0`) turns the environment around the vertical axis, in radians.
+- A luma.gl `PBREnvironment` object, the result of `loadPBREnvironment()`.
+- A function that takes `{device, layer}` as first argument and returns one of the two objects.
 
-Only read when scenegraph property changes.
+```js
+import {createPrefilteredEnvironment} from '@luma.gl/engine/lighting';
+
+const environment = createPrefilteredEnvironment(device, {source: equirectangularTexture});
+
+new ScenegraphLayer({
+  // ...
+  _lighting: 'pbr',
+  _imageBasedLightingEnvironment: {...environment.textures, intensity: 1.5, rotation: Math.PI / 2}
+});
+```
+
+The textures are only read when the scenegraph property changes. The `intensity` and `rotation` of a `PBRLightingEnvironment` object also update when this property changes. The layer does not destroy the textures.
+
+For image-based lighting, the layer uses the view's up axis for flat projections and a local east–north–up frame at each instance anchor in `GlobeView`. Orthographic projections use a constant surface-to-camera direction for reflections.
 
 ### Data Accessors
 

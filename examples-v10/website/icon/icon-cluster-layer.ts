@@ -31,7 +31,7 @@ function getIconSize(size: number): number {
   return Math.min(100, size) / 100 + 1;
 }
 
-export default class IconClusterLayer<
+export class IconClusterLayer<
   DataT extends {[key: string]: any} = any,
   ExtraProps extends {} = {}
 > extends CompositeLayer<Required<IconLayerProps<DataT>> & ExtraProps> {
