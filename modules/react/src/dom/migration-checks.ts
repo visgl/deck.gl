@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Layer, log, View, Widget} from '@deck.gl/core';
-import {Children, isValidElement, type ReactNode} from 'react';
+import {isValidElement, type ReactNode} from 'react';
 
 import {MIGRATION_GUIDE} from '../shared/constants';
 
@@ -17,26 +17,39 @@ const REMOVED_PROPS: Readonly<Record<string, string>> = {
 /** Removed props already warned about, so each warns once per page. */
 const warnedProps = new Set<string>();
 
+/** What to do about a custom class, appended to the advice for classes that can be wrapped. */
+const WRAP_ADVICE = 'or wrap a custom class with a create*Component factory.';
+
 /**
- * Says where the component for a deck.gl class is imported from, if `type` is one. Layers are
- * split over subpaths by the module they come from, which the class does not record.
+ * Says what replaces a deck.gl class used as JSX, if `type` is one. Layers are split over
+ * subpaths by the module they come from, which the class does not record.
  * @param type The type of a React element.
- * @returns The import advice, or `null` if `type` is not a deck.gl layer, view or widget class.
+ * @returns The advice, or `null` if `type` is not a deck.gl layer, view or widget class.
  */
 function getImportAdvice(type: unknown): string | null {
-  const prototype = typeof type === 'function' ? (type as {prototype?: unknown}).prototype : null;
-  if (prototype instanceof Layer) {
+  /** Whether `type` is `Base` or a subclass of it. `Base.prototype` is not an instance of `Base`. */
+  const isClass = (Base: {prototype: object}) =>
+    typeof type === 'function' &&
+    (type === Base || Base.prototype.isPrototypeOf((type as {prototype: object}).prototype));
+  if (isClass(Layer)) {
     return (
-      "the '@deck.gl/react' subpath named after the layer's module, such as " +
-      "'@deck.gl/react/layers' for '@deck.gl/layers' or '@deck.gl/react/geo-layers' for " +
-      "'@deck.gl/geo-layers'"
+      "Import the component from the '@deck.gl/react' subpath named after the layer's module, " +
+      "such as '@deck.gl/react/layers' for '@deck.gl/layers' or '@deck.gl/react/geo-layers' for " +
+      `'@deck.gl/geo-layers', ${WRAP_ADVICE}`
     );
   }
-  if (prototype instanceof View) {
-    return "'@deck.gl/react/core'";
+  if (type === View) {
+    // The base class has no component: deck.gl 9 used it to place children in a view's area
+    return (
+      "Use a view component such as MapView from '@deck.gl/react/core', and put HTML for a " +
+      "view's area in <Html viewId>."
+    );
   }
-  if (prototype instanceof Widget) {
-    return "'@deck.gl/react/widgets'";
+  if (isClass(View)) {
+    return `Import the component from '@deck.gl/react/core', ${WRAP_ADVICE}`;
+  }
+  if (isClass(Widget)) {
+    return `Import the component from '@deck.gl/react/widgets', ${WRAP_ADVICE}`;
   }
   return null;
 }
@@ -48,23 +61,24 @@ function getImportAdvice(type: unknown): string | null {
  * @throws If `children` is a function, or a direct child is a deck.gl layer, view or widget class.
  */
 export function checkDeck9Usage(props: object, children: ReactNode): void {
-  if (typeof children === 'function') {
+  /** The direct children. React's `Children` helpers skip functions, so walk the arrays here. */
+  const list: unknown[] = Array.isArray(children) ? children.flat(Infinity) : [children];
+  if (list.some(child => typeof child === 'function')) {
     throw new Error(
       'DeckGL: a function child is not rendered. Move it into <Html>, whose function child ' +
         `receives the view state: <Html>{viewState => ...}</Html>. See ${MIGRATION_GUIDE}#replace-html-and-function-children`
     );
   }
-  Children.forEach(children, child => {
+  for (const child of list) {
     const advice = isValidElement(child) ? getImportAdvice(child.type) : null;
     if (advice) {
       const name = (child as {type: {layerName?: string; name: string}}).type;
       throw new Error(
         `DeckGL: <${name.layerName ?? name.name}> is a deck.gl class, not a component. ` +
-          `Import the component from ${advice}, or wrap a custom class with ` +
-          `a create*Component factory. See ${MIGRATION_GUIDE}#change-the-imports`
+          `${advice} See ${MIGRATION_GUIDE}#change-the-imports`
       );
     }
-  });
+  }
   if (process.env.NODE_ENV !== 'production') {
     for (const [name, replacement] of Object.entries(REMOVED_PROPS)) {
       if (name in props && !warnedProps.has(name)) {

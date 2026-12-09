@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {log, MapView as DeckMapView} from '@deck.gl/core';
+import {log, MapView as DeckMapView, View as DeckView} from '@deck.gl/core';
 import {TripsLayer as DeckTripsLayer} from '@deck.gl/geo-layers';
 import {ScatterplotLayer as DeckScatterplotLayer} from '@deck.gl/layers';
 import {ZoomWidget as DeckZoomWidget} from '@deck.gl/widgets';
@@ -31,12 +31,21 @@ describe('deck.gl 9 usage', () => {
     // A layer outside @deck.gl/layers: the advice names its own subpath too
     [DeckTripsLayer, 'TripsLayer', 'geo-layers'],
     [DeckMapView, 'MapView', 'core'],
+    // The base class itself, as in deck.gl 9's <View id="...">, which has no component
+    [DeckView, 'View', 'core.*<Html viewId>'],
     [DeckZoomWidget, 'ZoomWidget', 'widgets']
   ])('rejects the deck.gl class %o as JSX and names its subpath', (DeckClass, name, subpath) => {
     // deck.gl 9 code such as <ScatterplotLayer /> with the class from @deck.gl/layers
     const child = createElement(DeckClass as unknown as React.FC);
     expect(() => checkDeck9Usage({}, [child])).toThrow(
       new RegExp(`<${name}> is a deck\\.gl class.*@deck\\.gl/react/${subpath}.*#change-the-imports`)
+    );
+  });
+
+  it('rejects a function child that has siblings', () => {
+    const children = [createElement(ScatterplotLayer, {key: 'a', id: 'a'}), [() => null]];
+    expect(() => checkDeck9Usage({}, children as unknown as React.ReactNode)).toThrow(
+      `${MIGRATION_GUIDE}#replace-html-and-function-children`
     );
   });
 
