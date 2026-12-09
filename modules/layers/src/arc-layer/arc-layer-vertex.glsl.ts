@@ -93,6 +93,56 @@ float getAngularDist (vec2 source, vec2 target) {
   return 2.0 * asin(sqrt(a));
 }
 
+float greatCircleHeight(vec3 source, vec3 target, float angularDist, float t) {
+  return arc.absoluteHeight
+    ? mix(source.z, target.z, t) + 4.0 * t * (1.0 - t) * instanceHeights
+    : paraboloid(angularDist * EARTH_RADIUS, source.z, target.z, t);
+}
+
+const float MAX_LOCAL_ARC_DEGREES = 0.01;
+
+// Express the target on the unit sphere in an east/north/up frame at source.
+vec3 greatCircleDirection(float sourceLatitude, vec2 delta) {
+  float cosTargetLat = cos(sourceLatitude + delta.y);
+  float sinHalfLon = sin(delta.x * 0.5);
+  float cosLonDifference = 2.0 * sinHalfLon * sinHalfLon;
+  return vec3(
+    cosTargetLat * sin(delta.x),
+    sin(delta.y) + sin(sourceLatitude) * cosTargetLat * cosLonDifference,
+    cos(delta.y) - cos(sourceLatitude) * cosTargetLat * cosLonDifference
+  );
+}
+
+// Retain small angular offsets from source. Normalized lerp follows the same
+// great circle; at this angular scale both parameter and tan/atan errors are cubic.
+vec2 greatCircleOffset(float latitude, vec3 direction, float t) {
+  float s = sin(latitude);
+  float c = cos(latitude);
+  vec3 p = mix(vec3(0.0, 0.0, 1.0), direction, t);
+  float x = c * p.z - s * p.y;
+  float h = length(vec2(x, p.x));
+  // h - x, expressed without subtracting two nearly equal values.
+  float correction = p.x * p.x / (h + x);
+  return degrees(vec2(p.x / x, (p.y - s * correction) / (p.z + c * correction)));
+}
+
+vec4 projectLocalGreatCircle(vec3 source, vec3 target, vec3 sourceLow, vec3 targetLow,
+  float latitude, vec3 direction, float angularDist, float t) {
+  if (t == 0.0) {
+    return vec4(project_position(source, sourceLow), 1.0);
+  }
+  if (t == 1.0) {
+    return vec4(project_position(target, targetLow), 1.0);
+  }
+  vec2 shift = greatCircleOffset(latitude, direction, t);
+  float z = greatCircleHeight(source, target, angularDist, t);
+  // Work relative to the projection origin before adding small offsets. Apply
+  // the nonlinear projection correction once to the full relative position.
+  vec3 relative = (vec3(source.xy, z) - project.coordinateOrigin)
+    + vec3(sourceLow.xy + shift, mix(sourceLow.z, targetLow.z, t));
+  return project_offset_(vec4(relative, 1.0));
+}
+
 vec3 interpolateGreatCircle(vec3 source, vec3 target, vec3 source3D, vec3 target3D, float angularDist, float t) {
   vec2 lngLat;
 
@@ -106,11 +156,7 @@ vec3 interpolateGreatCircle(vec3 source, vec3 target, vec3 source3D, vec3 target
     lngLat = degrees(vec2(atan(p.y, -p.x), atan(p.z, length(p.xy))));
   }
 
-  float z = arc.absoluteHeight
-    ? mix(source.z, target.z, t) + 4.0 * t * (1.0 - t) * instanceHeights
-    : paraboloid(angularDist * EARTH_RADIUS, source.z, target.z, t);
-
-  return vec3(lngLat, z);
+  return vec3(lngLat, greatCircleHeight(source, target, angularDist, t));
 }
 
 /* END GREAT CIRCLE */
@@ -147,38 +193,63 @@ void main(void) {
   vec3 target;
 
   if ((arc.greatCircle || project.projectionMode == PROJECTION_MODE_GLOBE) && project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC && project.projectionMode != PROJECTION_MODE_GEODETIC_OFFSETS) {
-    source = project_globe_(vec3(instanceSourcePositions.xy, 0.0));
-    target = project_globe_(vec3(instanceTargetPositions.xy, 0.0));
-    float angularDist = getAngularDist(instanceSourcePositions.xy, instanceTargetPositions.xy);
+    vec2 delta = (instanceTargetPositions.xy - instanceSourcePositions.xy)
+      + (instanceTargetPositions64Low.xy - instanceSourcePositions64Low.xy);
+    float neighborRatio = indexDir < 0.0 ? prevSegmentRatio : nextSegmentRatio;
+    // Keep local samples within Mercator's offset range and away from the seam.
+    if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR_AUTO_OFFSET
+      && project.modelMatrix == mat4(1.0)
+      && abs(instanceSourcePositions.x) < 179.999
+      && abs(instanceTargetPositions.x) < 179.999
+      && abs(instanceSourcePositions.y - project.coordinateOrigin.y) < 0.2
+      && abs(instanceSourcePositions.y) < 85.0
+      && max(abs(delta.x), abs(delta.y)) < MAX_LOCAL_ARC_DEGREES) {
+      float latitude = radians(instanceSourcePositions.y);
+      vec3 direction = greatCircleDirection(latitude, radians(delta));
+      float angularDist = length(direction.xy);
+      geometry.position = projectLocalGreatCircle(
+        instanceSourcePositions, instanceTargetPositions,
+        instanceSourcePositions64Low, instanceTargetPositions64Low,
+        latitude, direction, angularDist, segmentRatio);
+      vec4 neighborCommon = projectLocalGreatCircle(
+        instanceSourcePositions, instanceTargetPositions,
+        instanceSourcePositions64Low, instanceTargetPositions64Low,
+        latitude, direction, angularDist, neighborRatio);
+      curr = project_common_position_to_clipspace(geometry.position);
+      next = project_common_position_to_clipspace(neighborCommon);
+    } else {
+      source = project_globe_(vec3(instanceSourcePositions.xy, 0.0));
+      target = project_globe_(vec3(instanceTargetPositions.xy, 0.0));
+      float angularDist = getAngularDist(instanceSourcePositions.xy, instanceTargetPositions.xy);
 
-    vec3 prevPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, prevSegmentRatio);
-    vec3 currPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, segmentRatio);
-    vec3 nextPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, nextSegmentRatio);
+      vec3 prevPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, prevSegmentRatio);
+      vec3 currPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, segmentRatio);
+      vec3 nextPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, nextSegmentRatio);
 
-    if (abs(currPos.x - prevPos.x) > 180.0) {
-      indexDir = -1.0;
-      isValid = 0.0;
-    } else if (abs(currPos.x - nextPos.x) > 180.0) {
-      indexDir = 1.0;
-      isValid = 0.0;
+      if (abs(currPos.x - prevPos.x) > 180.0) {
+        indexDir = -1.0;
+        isValid = 0.0;
+      } else if (abs(currPos.x - nextPos.x) > 180.0) {
+        indexDir = 1.0;
+        isValid = 0.0;
+      }
+      nextPos = indexDir < 0.0 ? prevPos : nextPos;
+      nextSegmentRatio = indexDir < 0.0 ? prevSegmentRatio : nextSegmentRatio;
+
+      if (isValid == 0.0) {
+        // split at the 180th meridian
+        nextPos.x += nextPos.x > 0.0 ? -360.0 : 360.0;
+        float t = ((currPos.x > 0.0 ? 180.0 : -180.0) - currPos.x) / (nextPos.x - currPos.x);
+        currPos = mix(currPos, nextPos, t);
+        segmentRatio = mix(segmentRatio, nextSegmentRatio, t);
+      }
+
+      vec3 currPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, segmentRatio);
+      vec3 nextPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, nextSegmentRatio);
+
+      curr = project_position_to_clipspace(currPos, currPos64Low, vec3(0.0), geometry.position);
+      next = project_position_to_clipspace(nextPos, nextPos64Low, vec3(0.0));
     }
-    nextPos = indexDir < 0.0 ? prevPos : nextPos;
-    nextSegmentRatio = indexDir < 0.0 ? prevSegmentRatio : nextSegmentRatio;
-
-    if (isValid == 0.0) {
-      // split at the 180th meridian
-      nextPos.x += nextPos.x > 0.0 ? -360.0 : 360.0;
-      float t = ((currPos.x > 0.0 ? 180.0 : -180.0) - currPos.x) / (nextPos.x - currPos.x);
-      currPos = mix(currPos, nextPos, t);
-      segmentRatio = mix(segmentRatio, nextSegmentRatio, t);
-    }
-
-    vec3 currPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, segmentRatio);
-    vec3 nextPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, nextSegmentRatio);
-  
-    curr = project_position_to_clipspace(currPos, currPos64Low, vec3(0.0), geometry.position);
-    next = project_position_to_clipspace(nextPos, nextPos64Low, vec3(0.0));
-  
   } else {
     vec3 source_world = instanceSourcePositions;
     vec3 target_world = instanceTargetPositions;
