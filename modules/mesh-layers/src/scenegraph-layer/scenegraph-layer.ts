@@ -605,11 +605,9 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         columns.draw(
           model,
           renderPass,
-          (offset, rowCount) => {
-            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-          },
-          opts.modelDrawOptions
+          offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
+          opts.modelDrawOptions,
+          numInstances
         );
       } else {
         model.draw(renderPass, opts.modelDrawOptions);
