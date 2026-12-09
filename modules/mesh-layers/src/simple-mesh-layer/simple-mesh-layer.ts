@@ -22,6 +22,7 @@ import {
   phongMaterial
 } from '@deck.gl/core';
 import {SamplerProps, Texture} from '@luma.gl/core';
+import {normalTransform} from '@luma.gl/shaders/modules';
 import {
   type Model,
   Geometry,
@@ -290,7 +291,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
       fs,
       source,
       defines: {TERRAIN_COVER_BEFORE_LIGHTING: true},
-      modules: [project32, color, phongMaterial, picking, simpleMeshUniforms]
+      modules: [project32, color, phongMaterial, picking, normalTransform, simpleMeshUniforms]
     });
   }
 

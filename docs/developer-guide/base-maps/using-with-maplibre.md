@@ -29,7 +29,7 @@ MapLibre creates its WebGL context without antialiasing by default, so paths, li
 
 ### Overlaid
 
-The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas inside the MapLibre's controls container. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
+The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas directly above the map, below MapLibre's markers, popups and controls. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
 
 This is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: false`.
 

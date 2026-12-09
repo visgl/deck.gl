@@ -8,7 +8,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
-import {Device} from '@luma.gl/core';
+import {Device, luma} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
@@ -74,6 +74,34 @@ function finalizeOwnedDeck(deck: Deck): void {
   ownedDevice?.loseDevice();
   ownedDevice?.destroy();
 }
+
+test.each(['resolves', 'rejects'])('Deck#finalize before device creation %s', async outcome => {
+  const pendingDevice = createDeferred<Device>();
+  const createDevice = vi.spyOn(luma, 'createDevice').mockReturnValueOnce(pendingDevice.promise);
+  const onLoad = vi.fn();
+  const onError = vi.fn();
+  const deck = new Deck({width: 1, height: 1, onLoad, onError});
+  createDevice.mockRestore();
+  const animationLoop = deck['animationLoop']!;
+  const start = vi.spyOn(animationLoop, 'start');
+  try {
+    deck.finalize();
+
+    if (outcome === 'resolves') {
+      pendingDevice.resolve(device);
+    } else {
+      pendingDevice.reject(new Error('Device creation failed'));
+    }
+    await sleep(0);
+
+    expect(start).not.toHaveBeenCalled();
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    animationLoop.stop();
+    start.mockRestore();
+  }
+});
 
 const webglTest = device.type === 'webgl' ? test : test.skip;
 

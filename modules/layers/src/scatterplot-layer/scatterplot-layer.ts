@@ -26,6 +26,7 @@ import {
 
 import type {
   LayerProps,
+  GetPickingInfoParams,
   LayerDataSource,
   UpdateParameters,
   Accessor,
@@ -227,6 +228,16 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
   /** Bypasses accessor attribute generation when explicit columns drive the model. */
   protected _getAttributeManager() {
     return hasScatterplotColumns(this.props) ? null : super._getAttributeManager();
+  }
+
+  /** Picks from the same rows as the currently bound columns. */
+  override getPickingInfo(params: GetPickingInfoParams) {
+    const {info} = params;
+    if (!this.state.columns || info.index < 0) {
+      return super.getPickingInfo(params);
+    }
+    info.object = this.state.columns.getPickingObject(info.index);
+    return info;
   }
 
   /** Uses the prepared column length as the instance count in column mode. */

@@ -4,7 +4,6 @@
     "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
   },
   "dependencies": {
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "@mapbox/vector-tile": "^1.3.1",
     "deck.gl": "^10.0.0-alpha.2",
     "pbf": "^3.1.0",
@@ -12,6 +11,6 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "vite": "^7.3.1"
+    "vite": "^8.4.2"
   }
 }
