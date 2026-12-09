@@ -78,6 +78,10 @@ With a radius other than the Earth's, the view keeps the globe at every zoom lev
 
 The `'globe'` coordinate system stays on the Earth's sphere. For geocentric coordinates on the sphere of the view, use `viewport.crs.signature` as the layer's `coordinateSystem`. Layers that describe Earth data, such as `Tile3DLayer` and `WMSLayer`, keep the Earth's ellipsoid.
 
+#### `minimumElevation` (number, optional) {#minimumelevation}
+
+Lowest visible elevation in meters when `GlobeView` switches to Web Mercator above zoom 12. See [`MapView.minimumElevation`](./map-view.md#minimumelevation) for defaults and clipping behavior.
+
 #### `parameters` (object, optional) {#parameters}
 
 `GlobeView` enables back-face culling by default with `parameters: {cullMode: 'back'}`. To override this behavior, supply the desired GPU parameters to the constructor:

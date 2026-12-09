@@ -4,26 +4,29 @@
 
 import React, {useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {MapView} from '@deck.gl/core';
-import {IconLayer} from '@deck.gl/layers';
-import {tableFromArrays} from 'apache-arrow';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {createLayerComponent, Html} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {LoadingWidget} from '@deck.gl/react/widgets';
+import '@deck.gl/widgets/stylesheet.css';
+import {IconLayer} from '@deck.gl/react/layers';
+import type {Table} from 'apache-arrow';
 import {ParquetLoader} from '@loaders.gl/tables/parquet';
-import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
+import {JSONTableLoader} from '@loaders.gl/tables/json';
 import {isArrowTable} from '@math.gl/core/arrow';
 
-import IconClusterLayer from './icon-cluster-layer';
+import {IconClusterLayer as DeckIconClusterLayer} from './icon-cluster-layer';
 import type {IconClusterLayerPickingInfo} from './icon-cluster-layer';
-import type {LayerData, PickingInfo, MapViewState} from '@deck.gl/core';
-import type {IconLayerProps} from '@deck.gl/layers';
+import type {PickingInfo, MapViewState} from '@deck.gl/core';
 import {Device} from '@luma.gl/core';
 
 // Full meteorite landings table
 const DATA_URL =
   'https://media.githubusercontent.com/media/visgl/deck.gl-data/479ec6c4c9788b2e80df9a1fe3e42443208523e2/examples/icon/meteorites.parquet';
 
-const MAP_VIEW = new MapView({repeat: true});
+/** `IconClusterLayer` as a React component. */
+const IconClusterLayer = createLayerComponent(DeckIconClusterLayer);
+
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -35,
   latitude: 36.7,
@@ -90,86 +93,78 @@ export default function App({
 }: {
   device?: Device;
   showCluster?: boolean;
-  data?: string | Meteorite[];
+  data?: string | Table;
   /** Called after data loads with the total row count, before visibility or filtering. */
   onDataLoad?: (count: number) => void;
   iconMapping?: string;
   iconAtlas?: string;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<IconClusterLayerPickingInfo<Meteorite> | null>(null);
 
   const hideTooltip = useCallback(() => {
     setHoverInfo(null);
   }, []);
-  const expandTooltip = useCallback((info: PickingInfo) => {
-    if (info.picked && showCluster) {
-      setHoverInfo(info);
-    } else {
-      setHoverInfo(null);
-    }
-  }, []);
+  const expandTooltip = useCallback(
+    (info: PickingInfo) => {
+      if (info.picked && showCluster) {
+        setHoverInfo(info);
+      } else {
+        setHoverInfo(null);
+      }
+    },
+    [showCluster]
+  );
 
-  const layerProps: IconLayerProps<Meteorite> = {
-    id: 'icon',
+  /** Props both layers share. */
+  const layerProps = {
     // Sample row: {coordinates: [-5.86666, 30.23322], name: "Northwest Africa 724", class: "LL3", mass: 1200, year: 0}
     data,
-    loaders: [ParquetLoader],
-    loadOptions: {parquet: {workerUrl: parquetWorkerUrl}},
+    loaders: [ParquetLoader, JSONTableLoader],
+    loadOptions: {core: {worker: false}},
     onDataLoad: table => {
       if (isArrowTable(table)) {
         onDataLoad?.(table.numRows);
-      } else if (Array.isArray(table)) {
-        onDataLoad?.(table.length);
       }
     },
     pickable: true,
-    getPosition: d => Array.from(d.coordinates) as [number, number],
+    getPosition: (d: Meteorite) => Array.from(d.coordinates) as [number, number],
     iconAtlas,
-    iconMapping
+    iconMapping,
+    // An expanded cluster's list stays open until the map moves or the user clicks elsewhere
+    onHover: hoverInfo?.objects ? undefined : setHoverInfo
   };
 
-  if (hoverInfo === null || !hoverInfo.objects) {
-    layerProps.onHover = setHoverInfo;
-  }
-
-  const layer = showCluster
-    ? new IconClusterLayer({...layerProps, id: 'icon-cluster', sizeScale: 40})
-    : new IconLayer({
-        ...layerProps,
-        id: 'icon',
-        dataTransform: <LayerDataT = LayerData<unknown>>(source: unknown): LayerDataT => {
-          if (!Array.isArray(source)) {
-            return source as LayerDataT;
-          }
-          return tableFromArrays({
-            coordinates: source.map(meteorite => meteorite.coordinates),
-            name: source.map(meteorite => meteorite.name),
-            class: source.map(meteorite => meteorite.class),
-            mass: source.map(meteorite => meteorite.mass),
-            year: source.map(meteorite => meteorite.year)
-          }) as LayerDataT;
-        },
-        getPosition: {sql: 'ARRAY[coordinates[1], coordinates[2]]'},
-        getIcon: () => 'marker',
-        sizeUnits: 'meters',
-        sizeScale: 2000,
-        sizeMinPixels: 6
-      });
   return (
-    <DeckGL
-      device={device}
-      layers={[layer]}
-      views={MAP_VIEW}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={{dragRotate: false}}
-      onViewStateChange={hideTooltip}
-      onClick={expandTooltip}
+      maxZoom={INITIAL_VIEW_STATE.maxZoom}
+      dragRotate={false}
+      onMove={hideTooltip}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-
-      {hoverInfo && renderTooltip(hoverInfo)}
-    </DeckGL>
+      <DeckGL map={map} device={device} onClick={expandTooltip}>
+        <LoadingWidget />
+        {showCluster ? (
+          <IconClusterLayer<Meteorite> {...layerProps} id="icon-cluster" sizeScale={40} />
+        ) : (
+          <IconLayer<Meteorite>
+            {...layerProps}
+            id="icon"
+            getPosition={{sql: 'coordinates::ARRAY[2]'}}
+            getIcon={() => 'marker'}
+            sizeUnits="meters"
+            sizeScale={2000}
+            sizeMinPixels={6}
+          />
+        )}
+        <Html>{hoverInfo && renderTooltip(hoverInfo)}</Html>
+      </DeckGL>
+    </Map>
   );
 }
 

@@ -6,6 +6,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
 import {Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
 import {MVT2DLayer, Tile2DLayer} from '@deck.gl/proposals/layers';
+import {ClipExtension} from '@deck.gl/extensions';
 import type {GeoJsonLayer} from '@deck.gl/layers';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 import {getMVTDataInWGS84} from '../../../modules/proposals/src/layers/mvt-2d-layer/mvt-2d-layer';
@@ -227,7 +228,7 @@ it('retains independent hover highlights for consumers of the same data', () => 
 });
 
 it('decodes a real MVT feature into the canonical tile-local array', async () => {
-  const {encodeSync} = await import('@loaders.gl/core');
+  const {encode} = await import('@loaders.gl/core');
   const {MVTLoader, MVTWriter} = await import('@loaders.gl/tiles/mvt');
   const feature = {
     type: 'Feature',
@@ -235,7 +236,7 @@ it('decodes a real MVT feature into the canonical tile-local array', async () =>
     properties: {name: 'test'},
     geometry: {type: 'Point', coordinates: [0.5, 0.5]}
   };
-  const bytes = encodeSync({type: 'FeatureCollection', features: [feature]}, MVTWriter, {
+  const bytes = await encode({type: 'FeatureCollection', features: [feature]}, MVTWriter, {
     mvt: {tileIndex: {x: 0, y: 0, z: 0}}
   });
   const url = `data:application/x-protobuf;base64,${Buffer.from(bytes).toString('base64')}`;
@@ -268,4 +269,19 @@ it('invalidates planar clipping when a geographic extrusion switches to a globe'
   } finally {
     baseUpdate.mockRestore();
   }
+});
+
+it('keeps one ClipExtension when a caller supplies it', () => {
+  const clipExtension = new ClipExtension();
+  const layer = new MVT2DLayer({data: null, extensions: [clipExtension]});
+  layer.context = {viewport} as any;
+  const rendered = layer.renderSubLayers({
+    ...layer.props,
+    id: 'tile',
+    data: DATA,
+    _offset: 0,
+    tile: {index: {x: 0, y: 0, z: 0}}
+  } as any) as GeoJsonLayer;
+
+  expect(rendered.props.extensions).toEqual([clipExtension]);
 });

@@ -9,7 +9,7 @@ import * as deckGeoLayers from '@deck.gl/geo-layers';
 import * as deckLayers from '@deck.gl/layers';
 import * as deckMeshLayers from '@deck.gl/mesh-layers';
 import * as deckWidgets from '@deck.gl/widgets';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {act, type ComponentType} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 
@@ -27,10 +27,7 @@ import * as layers from '@deck.gl/react/wrappers/layers';
 import * as meshLayers from '@deck.gl/react/wrappers/mesh-layers';
 import * as widgets from '@deck.gl/react/wrappers/widgets';
 
-/** A shader pass with one prop, enough for deck.gl to build a `PostProcessEffect`. */
-const tint = {name: 'tint', fs: '', passes: []} as unknown as ShaderPass<{
-  amount: number;
-}>;
+const tint = {name: 'tint', passes: []} satisfies EffectDefinition;
 
 // Tells React that these tests wrap updates in `act`.
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -142,12 +139,12 @@ describe('built-in wrappers', () => {
     expect(deck.getLayerIds()).toEqual(['points']);
   });
 
-  it('wraps LightingEffect with its lights as props, and PostProcessEffect with its module', async () => {
+  it('wraps LightingEffect with its lights as props, and PostProcessEffect with its definition', async () => {
     const ambientLight = new AmbientLight({intensity: 0.5});
     const deck = await render(
       <>
         <core.LightingEffect ambientLight={ambientLight} />
-        <core.PostProcessEffect module={tint} amount={0.2} />
+        <core.PostProcessEffect definition={tint} uniforms={{tint: {amount: 0.2}}} />
       </>
     );
 
@@ -155,8 +152,55 @@ describe('built-in wrappers', () => {
     expect(lighting).toBeInstanceOf(DeckLightingEffect);
     expect((lighting as DeckLightingEffect).ambientLight).toBe(ambientLight);
     expect(postProcess).toBeInstanceOf(deckCore.PostProcessEffect);
-    expect(postProcess?.id).toBe('tint-pass');
-    expect((postProcess as deckCore.PostProcessEffect<typeof tint>).props).toEqual({amount: 0.2});
+    // The effect's own id, `tint-pass`, plus its place among its siblings.
+    expect(postProcess?.id).toBe('tint-pass/#1');
+    expect((postProcess as deckCore.PostProcessEffect).props).toEqual({
+      uniforms: {tint: {amount: 0.2}}
+    });
+  });
+});
+
+describe('ids of components without an id', () => {
+  it('builds them from React keys, so a component keeps its id when the list changes', async () => {
+    const renderList = (keys: string[]) =>
+      render(keys.map(key => <layers.ScatterplotLayer key={key} data={[]} />));
+
+    expect((await renderList(['roads', 'rivers'])).getLayerIds()).toEqual([
+      'ScatterplotLayer/roads',
+      'ScatterplotLayer/rivers'
+    ]);
+    // Reordering and inserting keep each keyed layer's id.
+    expect((await renderList(['lakes', 'rivers', 'roads'])).getLayerIds()).toEqual([
+      'ScatterplotLayer/lakes',
+      'ScatterplotLayer/rivers',
+      'ScatterplotLayer/roads'
+    ]);
+  });
+
+  it('adds the place of a list among its siblings, and gives views and widgets ids too', async () => {
+    const deck = await render(
+      <>
+        {['roads', 'rivers'].map(key => (
+          <layers.ScatterplotLayer key={key} data={[]} />
+        ))}
+        <widgets.ZoomWidget key="zoom" />
+        <core.MapView key="main" />
+      </>
+    );
+
+    // The list is the first child of the fragment, so its items are under `#0`.
+    expect(deck.getLayerIds()).toEqual(['ScatterplotLayer/#0/roads', 'ScatterplotLayer/#0/rivers']);
+    expect(deck.widgets.map(widget => widget.id)).toEqual(['zoom/zoom']);
+    expect(deck.views.map(view => view.id)).toEqual(['MapView/main']);
+  });
+
+  it('keeps an explicit id, and the default id of a lone component', async () => {
+    expect((await render(<layers.ScatterplotLayer data={[]} />)).getLayerIds()).toEqual([
+      'ScatterplotLayer'
+    ]);
+    expect((await render(<layers.ScatterplotLayer id="points" data={[]} />)).getLayerIds()).toEqual(
+      ['points']
+    );
   });
 });
 

@@ -3,7 +3,7 @@
   "description": "A suite of 3D-enabled data visualization overlays, suitable for react-map-gl",
   "license": "MIT",
   "type": "module",
-  "version": "10.0.0-alpha.1",
+  "version": "10.0.0-alpha.3",
   "keywords": [
     "webgl",
     "visualization",
@@ -43,29 +43,29 @@
     "prepublishOnly": "npm run build-bundle && npm run build-bundle -- --env=dev"
   },
   "dependencies": {
-    "@deck.gl/aggregation-layers": "10.0.0-alpha.1",
-    "@deck.gl/arcgis": "10.0.0-alpha.1",
-    "@deck.gl/carto": "10.0.0-alpha.1",
-    "@deck.gl/core": "10.0.0-alpha.1",
-    "@deck.gl/extensions": "10.0.0-alpha.1",
-    "@deck.gl/geo-layers": "10.0.0-alpha.1",
-    "@deck.gl/google-maps": "10.0.0-alpha.1",
-    "@deck.gl/json": "10.0.0-alpha.1",
-    "@deck.gl/layers": "10.0.0-alpha.1",
-    "@deck.gl/mapbox": "10.0.0-alpha.1",
-    "@deck.gl/maplibre": "10.0.0-alpha.1",
-    "@deck.gl/mesh-layers": "10.0.0-alpha.1",
-    "@deck.gl/react": "10.0.0-alpha.1",
-    "@deck.gl/widgets": "10.0.0-alpha.1",
-    "@loaders.gl/core": "5.0.0-rc.2",
-    "@luma.gl/core": "10.0.0-beta.2",
-    "@luma.gl/engine": "10.0.0-beta.2"
+    "@deck.gl/aggregation-layers": "10.0.0-alpha.3",
+    "@deck.gl/arcgis": "10.0.0-alpha.3",
+    "@deck.gl/carto": "10.0.0-alpha.3",
+    "@deck.gl/core": "10.0.0-alpha.3",
+    "@deck.gl/extensions": "10.0.0-alpha.3",
+    "@deck.gl/geo-layers": "10.0.0-alpha.3",
+    "@deck.gl/google-maps": "10.0.0-alpha.3",
+    "@deck.gl/json": "10.0.0-alpha.3",
+    "@deck.gl/layers": "10.0.0-alpha.3",
+    "@deck.gl/mapbox": "10.0.0-alpha.3",
+    "@deck.gl/maplibre": "10.0.0-alpha.3",
+    "@deck.gl/mesh-layers": "10.0.0-alpha.3",
+    "@deck.gl/react": "10.0.0-alpha.3",
+    "@deck.gl/widgets": "10.0.0-alpha.3",
+    "@loaders.gl/core": "^5.0.5",
+    "@luma.gl/core": "^10.0.2",
+    "@luma.gl/engine": "^10.0.2"
   },
   "peerDependencies": {
-    "@arcgis/core": "^4.0.0",
+    "@arcgis/core": "^4.0.0 || ^5.2.12",
     "maplibre-gl": "^4.5.1 || ^5.0.0 || ^6.0.0",
-    "react": ">=16.3.0",
-    "react-dom": ">=16.3.0"
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "peerDependenciesMeta": {
     "@arcgis/core": {

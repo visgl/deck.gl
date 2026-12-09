@@ -134,7 +134,7 @@ const defaultProps: DefaultProps<LayerProps> = {
     ) => {
       const {resourceManager} = layer.context;
       loadOptions = loadOptions || layer.getLoadOptions();
-      loaders = loaders || layer.props.loaders;
+      loaders = loaders || layer._getLoadersForProp(propName);
       if (signal) {
         loadOptions = {
           ...loadOptions,
@@ -475,6 +475,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.internalState && this.internalState.layer;
   }
 
+  /** @internal Selects loaders for a URL-valued async prop. */
+  _getLoadersForProp(_propName: string): Loader[] {
+    return this.props.loaders ?? [];
+  }
+
   /** Returns the default parse options for async props */
   getLoadOptions(): any {
     return this.props.loadOptions;
@@ -747,9 +752,20 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
             request.pending = false;
             layer.setNeedsUpdate();
             layer.raiseError(error, 'evaluating SQL accessors');
+            layer.setChangeFlags({dataChanged: 'SQL accessor evaluation failed'});
           }
         }
       );
+  }
+
+  /** Returns whether the caller supplied a SQL expression for this accessor. */
+  protected hasAccessorQuery(name: string): boolean {
+    return Boolean(this.props[ACCESSOR_QUERIES_SYMBOL]?.[name]);
+  }
+
+  /** Returns the current row-aligned SQL accessor results with their Arrow field metadata. */
+  protected getAccessorQueryTable() {
+    return this.internalState?.accessorQueries?.table;
   }
 
   /**

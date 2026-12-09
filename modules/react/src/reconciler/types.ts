@@ -23,6 +23,9 @@ export type Type = string;
  * global store for all reconciler operations.
  */
 export interface Container {
+  /** The root is running effect cleanups before finalizing its Deck. */
+  unmounting?: boolean;
+
   /** Root store managing deck.gl state */
   store: Store;
 
@@ -41,6 +44,14 @@ export interface Container {
    * @internal
    */
   sentViews?: boolean;
+
+  /**
+   * The duplicate-id warnings of the last update sent to deck.gl, so that the next update reports
+   * only new ones.
+   *
+   * @internal
+   */
+  duplicateIdWarnings?: ReadonlySet<string>;
 }
 
 /**
@@ -99,6 +110,12 @@ export interface Instance {
    * A hidden instance and its children are not sent to deck.gl.
    */
   hidden?: boolean;
+
+  /**
+   * The element's position in the React tree, from which an element without an id gets one.
+   * See `element-ids.ts`.
+   */
+  path?: string[];
 }
 
 /**
@@ -212,6 +229,9 @@ export interface ReconcilerRoot {
 
   /** React Fiber root container (internal reconciler state) */
   container: Fiber;
+
+  /** @internal Host container used for reconciler commits and teardown. */
+  containerInfo: Container;
 
   /** Renders React elements into the deck.gl scene */
   render: (element: ReactNode) => void;

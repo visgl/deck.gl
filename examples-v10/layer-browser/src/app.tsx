@@ -5,15 +5,7 @@
 /* global window */
 
 // deck.gl ES6 components
-import {
-  MapView,
-  FirstPersonView,
-  OrbitView,
-  AmbientLight,
-  DirectionalLight,
-  LightingEffect,
-  PostProcessEffect
-} from '@deck.gl/core';
+import {AmbientLight, DirectionalLight, LightingEffect, PostProcessEffect} from '@deck.gl/core';
 import {SolidPolygonLayer} from '@deck.gl/layers';
 
 import React, {PureComponent} from 'react';
@@ -27,7 +19,7 @@ import LayerControls from './components/layer-controls';
 import LAYER_CATEGORIES from './examples';
 import Map from './map';
 
-import {ink} from '@luma.gl/engine/effects';
+import {inkEffect} from '@luma.gl/engine/effects';
 
 const AMBIENT_LIGHT = new AmbientLight({
   color: [255, 255, 255],
@@ -57,7 +49,7 @@ const GLOBAL_LIGHTING_WITH_SHADOW = new LightingEffect({
   DIRECTIONAL_LIGHT_SHADOW
 });
 
-const POST_PROCESS = new PostProcessEffect(ink, {strength: 0.5});
+const POST_PROCESS = new PostProcessEffect(inkEffect, {uniforms: {ink: {strength: 0.5}}});
 
 const LAND_COVER = [
   [
@@ -224,46 +216,6 @@ export default class App extends PureComponent {
     return modelMatrix;
   }
 
-  _getViews() {
-    const {infovis, multiview, orthographic} = this.state.settings;
-    let views;
-
-    if (infovis) {
-      views = new OrbitView({
-        id: 'infovis',
-        controller: true,
-        fov: 50,
-        minZoom: 0,
-        maxZoom: 20
-      });
-    } else if (multiview) {
-      views = [
-        new FirstPersonView({
-          id: 'first-person',
-          height: '50%',
-          viewState: {id: 'basemap', position: [0, 0, 50]}
-        }),
-        new MapView({
-          id: 'basemap',
-          controller: true,
-          y: '50%',
-          height: '50%',
-          position: [0, 0, 0],
-          orthographic
-        })
-      ];
-    } else {
-      views = new MapView({
-        id: 'basemap',
-        controller: true,
-        position: [0, 0, 0],
-        repeat: true,
-        orthographic
-      });
-    }
-    return views;
-  }
-
   _getEffects() {
     // TODO
     const {shadow, postProcessing} = this.state.settings;
@@ -282,8 +234,7 @@ export default class App extends PureComponent {
         <Map
           ref={this.mapRef}
           layers={this._renderExamples()}
-          onClick={this.state.enableDepthPickOnClick && this._multiDepthPick}
-          views={this._getViews()}
+          onClick={this.state.enableDepthPickOnClick ? this._multiDepthPick : undefined}
           effects={this._getEffects()}
           settings={settings}
           shakeCamera={this.state.shakeCamera}

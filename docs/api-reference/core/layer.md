@@ -396,14 +396,24 @@ getFillColor: {sql: "SCALE_COLOR(temperature, DOMAIN(temperature), PALETTE('viri
 The domain resolves against the complete loaded table. When data changes, existing
 rows can receive new colors. Missing values are transparent.
 
+For a fixed color scale, pass numeric stops to `DOMAIN` and one hex color
+per stop to `PALETTE`, in the same order. Each stop maps to its corresponding
+color, and values between stops interpolate between the adjacent colors.
+
+```ts
+getFillColor: {sql: "SCALE_COLOR(SQRT(count), DOMAIN(1, 3, 10), PALETTE('#edf8b1', '#7fcdbb', '#2c7fb8'))"}
+```
+
+In this example, counts of 1, 9, and 100 map to the three palette colors.
+
 #### `dataTransform` (Function, optional) {#datatransform}
 
 Executed to manipulate remote data when it's fetched. This callback applies when `data` is assigned a value that is either string (URL), Promise or an async iterable.
 
 The function receives two arguments:
 
-- `data` - the newly fetched data. A complete Arrow load supplies an Apache Arrow `Table`.
-- `previousData` - (only available when `data` is an async iterable) the previously loaded data. If `dataTransform` is not supplied, the new data chunk is appended to the previous data array.
+- `data` - the newly fetched data. Arrow loads and stream chunks supply an Apache Arrow `Table`.
+- `previousData` - (only available when `data` is an async iterable) the previously transformed data. The first streamed Arrow chunk receives `undefined` for this argument. Without `dataTransform`, deck.gl appends new batches to the current data, or replaces it in snapshot mode.
 
 And must return a valid `data` object: an array, an iterable or a non-iterable object that contains a `length` field. See documentation of the `data` prop for details.
 
