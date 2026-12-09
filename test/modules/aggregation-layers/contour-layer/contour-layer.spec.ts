@@ -12,7 +12,7 @@ import {LayerManager, MapView} from '@deck.gl/core';
 import {LineLayer, PathLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {ContourLayer} from '@deck.gl/aggregation-layers';
 import {PathStyleExtension} from '@deck.gl/extensions';
-import {getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {getGPUVectorData} from '@luma.gl/graph/api';
 import {generateContours} from '../../../../modules/aggregation-layers/src/contour-layer/contour-utils';
 import {WebGPUAggregator} from '../../../../modules/aggregation-layers/src/common/aggregator/webgpu-aggregator/webgpu-aggregator';
 import type {ContourLayerProps} from '@deck.gl/aggregation-layers';

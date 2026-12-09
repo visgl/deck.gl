@@ -14,9 +14,9 @@ import {
   type RenderPass,
   type VertexFormat
 } from '@luma.gl/core';
-import {DynamicBuffer} from '@luma.gl/core/dynamic';
+import {DynamicBuffer} from '@luma.gl/graph/api';
 import type {GPUVectorModel, GPUVectorModelInputs} from '@luma.gl/engine';
-import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {PreparedArrowColumn} from '../arrow/append-arrow-column';
 import {resolveColumns} from './resolve-columns';
@@ -26,6 +26,8 @@ export type ColumnDefinition = {
   accessor: string;
   semantic: 'position' | 'scalar' | 'color' | 'vector';
   size: number;
+  /** Accept packed XY buffers for a three-component position input. */
+  allowPackedXY?: boolean;
   prop?: boolean;
   /** Select an Arrow vector supplied through the matching accessor, after an explicit column. */
   arrowAccessor?: boolean;
@@ -93,6 +95,11 @@ export class LayerColumns {
   getBounds(): [number[], number[]] | null {
     return this.prepared?.bounds ?? null;
   }
+  /** Reads the row used by the currently prepared columns for picking. */
+  getPickingObject(index: number): unknown {
+    return this.prepared?.rows.at(index);
+  }
+
   /** Identifies the picking input in the currently prepared columns. */
   get hasRowIndexes(): boolean {
     return Boolean(this.prepared?.columns.rowIndexes);
@@ -284,7 +291,10 @@ export class LayerColumns {
               : definition.size === 1
                 ? 'float32'
                 : 'float32x' + definition.size;
-          if (source.format !== format)
+          if (
+            source.format !== format &&
+            !(definition.allowPackedXY && source.format === 'float32x2')
+          )
             throw new Error('GPU column format must match the shader input');
           if (definition.semantic === 'position') {
             if (positionOptions.transform)
