@@ -39,6 +39,9 @@
   "devDependencies": {
     "ts-json-schema-generator": "^2.9.0",
     "typescript": "^5.5.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

@@ -4,8 +4,18 @@
 
 import {CompositeLayer, type Color, type LayerContext, type UpdateParameters} from '@deck.gl/core';
 import {GPUScatterplotLayer, type GPUScatterplotLayerProps} from './gpu-scatterplot-layer';
+import {makeArrowFixedSizeListVector} from '@luma.gl/graph/arrow';
 import type {GPUVector} from '@luma.gl/graph/api';
-import {DataType, Table, Vector, type FixedSizeList, type Float32, type Uint8} from 'apache-arrow';
+import {
+  DataType,
+  Float32,
+  Float64,
+  Table,
+  Vector,
+  makeVector,
+  type FixedSizeList,
+  type Uint8
+} from 'apache-arrow';
 import {
   createLayerGPUVectors,
   destroyLayerGPUVectors,
@@ -14,7 +24,7 @@ import {
   type ArrowGPUVectorLayerData
 } from './arrow-gpu-layer-utils';
 
-type PositionType = FixedSizeList<Float32>;
+type PositionType = FixedSizeList<Float32 | Float64>;
 type ColorType = FixedSizeList<Uint8>;
 type ScalarAccessor = number | ArrowGPUVectorColumnSelector<Float32>;
 type ColorAccessor = Color | ArrowGPUVectorColumnSelector<ColorType>;
@@ -25,6 +35,7 @@ export type ArrowScatterplotLayerProps = Omit<
   'getPosition' | 'getRadius' | 'getFillColor'
 > & {
   data: ArrowGPUVectorLayerData;
+  /** Selects an interleaved XY column. Float64 coordinates are converted to Float32. */
   getPosition: ArrowGPUVectorColumnSelector<PositionType>;
   getRadius?: ScalarAccessor;
   getFillColor?: ColorAccessor;
@@ -77,13 +88,13 @@ export class ArrowScatterplotLayer extends CompositeLayer<ArrowScatterplotLayerP
   }
 
   private makeVectors(props: ArrowScatterplotLayerProps): ArrowScatterplotLayerState {
-    const positionFormat = getPositionFormat(props.data, props.getPosition, 'getPosition');
+    const positions = preparePositionVector(props.data, props.getPosition);
     return createLayerGPUVectors({
       positions: () =>
-        makeLayerGPUVectorFromArrow(this.context.device, props.data, props.getPosition, {
+        makeLayerGPUVectorFromArrow(this.context.device, props.data, positions, {
           name: 'positions',
           id: `${this.id}-positions`,
-          format: positionFormat
+          format: 'float32x2'
         }),
       radii: () => makeOptionalVector(this, props.data, props.getRadius, 'radii', 'float32'),
       fillColors: () =>
@@ -111,19 +122,31 @@ function makeOptionalVector<FormatT extends 'float32' | 'unorm8x4'>(
   });
 }
 
-function getPositionFormat(
+/** Converts Float64 points without merging their physical Arrow chunks. */
+function preparePositionVector(
   data: ArrowGPUVectorLayerData,
-  selector: ArrowGPUVectorColumnSelector<PositionType>,
-  inputName: string
-): 'float32x2' {
+  selector: ArrowGPUVectorColumnSelector<PositionType>
+): Vector {
   const vector =
     selector instanceof Vector
       ? selector
       : (data instanceof Table ? data : new Table([data])).getChild(selector);
   if (!vector || !DataType.isFixedSizeList(vector.type) || vector.type.listSize !== 2) {
-    throw new Error(`ArrowScatterplotLayer ${inputName} must be FixedSizeList[2]`);
+    throw new Error(`ArrowScatterplotLayer getPosition must be FixedSizeList[2]`);
   }
-  return 'float32x2';
+  if (!(vector.type.children[0].type instanceof Float64)) {
+    return vector;
+  }
+  return makeVector(
+    vector.data.flatMap(chunk => {
+      const coordinates = chunk.children[0];
+      if (chunk.nullCount || coordinates.nullCount) {
+        throw new Error('Arrow GPU layer column "positions" contains null rows or coordinates');
+      }
+      const values = Float32Array.from(coordinates.values.subarray(0, 2 * chunk.length));
+      return makeArrowFixedSizeListVector(new Float32(), 2, values).data;
+    })
+  );
 }
 
 function isSelector(value: unknown): value is ArrowGPUVectorColumnSelector {
