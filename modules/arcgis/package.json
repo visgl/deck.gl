@@ -45,8 +45,8 @@
   "peerDependencies": {
     "@arcgis/core": "^4.0.0 || ^5.2.12",
     "@deck.gl/core": "~10.0.0-alpha",
-    "@luma.gl/core": "^10.0.2",
-    "@luma.gl/engine": "^10.0.2"
+    "@luma.gl/core": "^10.0.3",
+    "@luma.gl/engine": "^10.0.3"
   },
   "devDependencies": {
     "@arcgis/core": "5.2.12"
