@@ -47,6 +47,11 @@ export type DeckConnection = {
    */
   getCanvas: (viewId?: string) => HTMLCanvasElement | null;
   /**
+   * Where a canvas sits in its parent, and its size. The listeners called after one frame share
+   * one read, so placing many `<Html>` elements does not lay the page out once for each.
+   */
+  getCanvasBox: (canvas: HTMLCanvasElement) => CanvasBox;
+  /**
    * Calls `listener` after each frame deck.gl draws, before the browser shows it.
    * @returns A function that stops the calls.
    */
@@ -67,6 +72,36 @@ export type DeckConnection = {
     onAfterRender: DeckProps['onAfterRender'] | undefined
   ) => DeckProps['onAfterRender'];
 };
+
+/** Where a canvas sits in its parent, and its size, in CSS pixels. */
+export type CanvasBox = {
+  /** The canvas's left offset in its parent, or 0 when the parent does not position it. */
+  offsetX: number;
+  /** The canvas's top offset in its parent, or 0 when the parent does not position it. */
+  offsetY: number;
+  /** The canvas's width. */
+  width: number;
+  /** The canvas's height. */
+  height: number;
+};
+
+/**
+ * Reads a canvas's box. Each call makes the browser lay the page out if the DOM changed since
+ * the last one.
+ * @param canvas The canvas.
+ * @returns Its offset in its parent, and its size.
+ * @internal Exported for tests.
+ */
+export function readCanvasBox(canvas: HTMLCanvasElement): CanvasBox {
+  // An external canvas can be offset in its parent
+  const positioned = canvas.offsetParent === canvas.parentElement;
+  return {
+    offsetX: positioned ? canvas.offsetLeft : 0,
+    offsetY: positioned ? canvas.offsetTop : 0,
+    width: canvas.offsetWidth,
+    height: canvas.offsetHeight
+  };
+}
 
 /** The viewports and view states of one frame. */
 type Frame = {
@@ -135,10 +170,24 @@ export function createDeckConnection(): DeckConnection {
     };
   };
 
+  /**
+   * The canvas boxes read while this frame's listeners run, so they share one read. Empty between
+   * frames: nothing is kept from one frame to the next.
+   */
+  const frameBoxes = new Map<HTMLCanvasElement, CanvasBox>();
+  /** Whether the listeners are being called. */
+  let notifying = false;
+
   /** Calls every listener. */
   const notify = () => {
-    for (const listener of [...listeners]) {
-      listener();
+    notifying = true;
+    try {
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    } finally {
+      notifying = false;
+      frameBoxes.clear();
     }
   };
 
@@ -153,6 +202,19 @@ export function createDeckConnection(): DeckConnection {
         return viewCanvas;
       }
       return instance?.getCanvas?.() ?? null;
+    },
+    getCanvasBox: canvas => {
+      if (!notifying) {
+        // Outside a frame, such as when an element mounts: read the canvas as it is now
+        return readCanvasBox(canvas);
+      }
+      /** The box another listener read in this frame, if any. */
+      let box = frameBoxes.get(canvas);
+      if (!box) {
+        box = readCanvasBox(canvas);
+        frameBoxes.set(canvas, box);
+      }
+      return box;
     },
     subscribe: listener => {
       listeners.add(listener);
