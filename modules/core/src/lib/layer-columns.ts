@@ -95,6 +95,11 @@ export class LayerColumns {
   getBounds(): [number[], number[]] | null {
     return this.prepared?.bounds ?? null;
   }
+  /** Reads the row used by the currently prepared columns for picking. */
+  getPickingObject(index: number): unknown {
+    return this.prepared?.rows.at(index);
+  }
+
   /** Identifies the picking input in the currently prepared columns. */
   get hasRowIndexes(): boolean {
     return Boolean(this.prepared?.columns.rowIndexes);
