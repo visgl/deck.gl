@@ -89,7 +89,8 @@ describe('the map prop', () => {
     await flush();
 
     expect(map.hasControl(overlays[0])).toBe(true);
-    expect(overlays[0].setProps).toHaveBeenCalledWith(expect.objectContaining({layers: [LAYER]}));
+    // The overlay starts with the committed JSX layers.
+    expect(overlays[0].props).toEqual(expect.objectContaining({layers: [LAYER]}));
 
     unmount();
     expect(map.controls.size).toBe(0);

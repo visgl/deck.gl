@@ -11,7 +11,7 @@ The `DeckGL` class is a React wrapper of the [Deck](../../core/deck.md) JavaScri
 
 ```js
 // Basic usage
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/legacy';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
 const App = (data) => (
@@ -29,7 +29,7 @@ Like any React component, `DeckGL` can accept child components. Typical React co
 - [Widgets](./overview.md#using-react-wrapped-widgets), which can display and control deck.gl state.
 
 ```js
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/legacy';
 import {Map} from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -65,7 +65,7 @@ A [Context.Provider](https://reactjs.org/docs/context.html#contextprovider) comp
 ```jsx
 /// Example using react-map-gl v6 controls with deck.gl
 /// To use react-map-gl v7, see https://deck.gl/docs/api-reference/mapbox/mapbox-overlay
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/legacy';
 import {_MapContext as MapContext, NavigationControl} from 'react-map-gl';
 
 <DeckGL ... ContextProvider={MapContext.Provider}>
@@ -180,7 +180,7 @@ This is useful when you need to specify custom rendering logic for a child:
 
 Additional Notes:
 
-* The DeckGL components own `canvas` element is added last to the child list, to sit on top of all the base components, however Z index can be used to override this.
+* A react-map-gl `Map` child is rendered before the DeckGL component's own `canvas` element, and other children after it. Map controls (`z-index: 2`) stay above the canvas.
 * Child repositioning is done with CSS styling on a wrapper div.
 * Children that do not belong to any `<View>` tag and are functions are called with the properties of the default view.
 * Children that do not belong to any `<View>` tag and are valid React elements are rendered as is.

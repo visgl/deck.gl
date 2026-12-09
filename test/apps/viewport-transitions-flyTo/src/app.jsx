@@ -5,7 +5,9 @@
 /* global window */
 import React, {Component} from 'react';
 import {Map} from 'react-map-gl/maplibre';
-import DeckGL, {MapController, FlyToInterpolator, TRANSITION_EVENTS} from 'deck.gl';
+import {DeckGL, Html} from '@deck.gl/react';
+import {MapController, FlyToInterpolator, TRANSITION_EVENTS} from '@deck.gl/core';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 import ControlPanel from './control-panel';
 
@@ -24,6 +26,10 @@ const interruptionStyles = [
   }
 ];
 
+/** Fills the `<Html>` element, which has the canvas's size. */
+const MAP_SIZE = {width: '100%', height: '100%'};
+
+/** Flies the camera to the city picked in the panel, over a base map that follows it. */
 export default class App extends Component {
   constructor(props) {
     super(props);
@@ -96,10 +102,22 @@ export default class App extends Component {
           controller={MapController}
           onViewStateChange={this._onViewStateChange}
         >
-          <Map
-            mapStyle="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json"
-            dragToRotate={false}
-          />
+          {/* The base map follows deck.gl's camera. It gets the camera only: the view state
+              also holds the transition settings. */}
+          <Html behind>
+            {({longitude, latitude, zoom, pitch, bearing}) => (
+              <Map
+                longitude={longitude}
+                latitude={latitude}
+                zoom={zoom}
+                pitch={pitch}
+                bearing={bearing}
+                mapStyle="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json"
+                interactive={false}
+                style={MAP_SIZE}
+              />
+            )}
+          </Html>
         </DeckGL>
 
         <ControlPanel

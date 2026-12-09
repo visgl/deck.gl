@@ -20,7 +20,6 @@ import {device} from '@deck.gl/test-utils/vitest';
 import {Buffer, Texture} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {getGLParameters} from '@luma.gl/core/webgl';
-import {GL} from '@luma.gl/core/webgl-constants';
 import type {CanvasContext} from '@luma.gl/core';
 
 class TestLayer extends Layer {
@@ -365,6 +364,51 @@ test('LayersPass#viewParameters', () => {
   });
   beginRenderPass.mockRestore();
   submit.mockRestore();
+});
+
+test('PickLayersPass scopes the encoded WebGL blend constant to each layer', ({skip}) => {
+  if (device.type !== 'webgl') {
+    skip();
+    return;
+  }
+
+  const viewport = new Viewport({width: 4, height: 4});
+  const manager = new LayerManager(device, {viewport});
+  const pickingFBO = device.createFramebuffer({
+    width: 4,
+    height: 4,
+    colorAttachments: ['rgba8unorm']
+  });
+  const layers = ['first', 'second'].map(id => new TestLayer({id, pickable: true}));
+  const layerCodes: number[] = [];
+  for (const layer of layers) {
+    vi.spyOn(layer, 'draw').mockImplementation(({renderPass, renderPassParameters}) => {
+      const blendConstant = renderPassParameters?.blendConstant;
+      expect(blendConstant).toBeDefined();
+      const alpha = renderPass.getParameters().blendConstant[3];
+      expect(alpha).toBeCloseTo(blendConstant![3]);
+      layerCodes.push(Math.round(alpha * 255));
+    });
+  }
+
+  try {
+    manager.setLayers(layers);
+    const {decodePickingColor} = new PickLayersPass(device).render({
+      pickingFBO,
+      deviceRect: {x: 0, y: 0, width: 4, height: 4},
+      layers: manager.getLayers(),
+      viewports: [viewport],
+      onViewportActive: manager.activateViewport
+    });
+    expect(
+      layerCodes.map(
+        alpha => decodePickingColor?.(new Uint8Array([1, 0, 0, alpha]))?.pickedLayer.id
+      )
+    ).toEqual(['first', 'second']);
+  } finally {
+    manager.finalize();
+    pickingFBO.destroy();
+  }
 });
 
 test('LayersPass#WebGPU renders and picks each repeated world in a separate pass', async ({

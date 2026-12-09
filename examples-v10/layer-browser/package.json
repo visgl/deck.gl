@@ -8,25 +8,29 @@
     "start-local": "vite --config ../vite.config.local.mjs"
   },
   "dependencies": {
-    "@loaders.gl/core": "5.0.0-rc.2",
-    "@loaders.gl/pointclouds": "5.0.0-rc.2",
-    "@loaders.gl/scene": "5.0.0-rc.2",
-    "probe.gl": "^5.0.0",
+    "@deck.gl/react": "^10.0.0-alpha.2",
+    "@loaders.gl/core": "^5.0.5",
+    "@loaders.gl/pointclouds": "^5.0.5",
+    "@loaders.gl/scene": "^5.0.5",
     "colorbrewer": "^1.0.0",
     "d3-request": "^1.0.6",
     "d3-scale": "^3.1.0",
     "extrude-polyline": "^1.0.6",
     "h3-js": "^4.4.0",
     "maplibre-gl": "^5.0.0",
+    "probe.gl": "^5.0.0",
     "prop-types": "^15.8.1",
-    "react": "^18.2.0",
+    "react": "^19.2.0",
     "react-autobind": "^1.0.6",
-    "react-dom": "^18.2.0",
+    "react-dom": "^19.2.0",
     "react-map-gl": "^8.0.0",
     "react-stats-zavatta": "^0.0.6"
   },
   "devDependencies": {
     "typescript": "^4.6.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

@@ -39,9 +39,11 @@ function getTargetY(deck: Deck | null): number | null {
   return viewport ? (viewport as unknown as {target: number[]}).target[1]! : null;
 }
 
-/** Waits until deck.gl has told the widget about its viewport, which it needs to scroll. */
+/** Wait for the widget to receive the laid-out 200px viewport used by scrollTo. */
 async function waitForViewport(widget: ScrollbarWidget): Promise<void> {
-  await waitFor(() => Boolean((widget as unknown as {viewport?: unknown}).viewport));
+  await waitFor(
+    () => (widget as unknown as {viewport?: {height: number}}).viewport?.height === 200
+  );
 }
 
 /**

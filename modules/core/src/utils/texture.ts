@@ -32,6 +32,10 @@ export function createTexture(
   image: any,
   sampler: SamplerProps
 ): Texture | null {
+  if (!image) {
+    // For example a tile whose image failed to load
+    return null;
+  }
   if (image instanceof Texture) {
     return image;
   } else if (image.constructor && image.constructor.name !== 'Object') {
@@ -74,7 +78,7 @@ export function destroyTexture(owner: string, texture: Texture) {
   }
   // Only delete the texture if requested by the same layer that created it
   if (internalTextures[texture.id] === owner) {
-    texture.delete();
+    texture.destroy();
     delete internalTextures[texture.id];
   }
 }

@@ -148,7 +148,7 @@ def test_register_library_argument_errors():
 
 
 def test_shared_packages_match_jupyter_widget():
-    shared_modules = pathlib.Path(__file__).parents[3] / "modules/jupyter-widget/src/playground/shared-modules.js"
+    shared_modules = pathlib.Path(__file__).parents[3] / "modules/jupyter-widget/src/playground/shared-modules.ts"
     if not shared_modules.exists():
         pytest.skip("jupyter-widget source not available")
     specifiers = re.findall(r"^  '(@[^']+)':", shared_modules.read_text(), re.M)
