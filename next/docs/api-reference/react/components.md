@@ -98,6 +98,8 @@ Props are checked against the class's props type, such as `ScatterplotLayerProps
   />
   ```
 
+* Every layer component takes `beforeId` and `slot`, which the Mapbox and MapLibre overlays read in interleaved mode, with no type argument: `<PathLayer id="trails" beforeId="labels" />`. Other roots ignore them. The type is `MapLayerProps` from `@deck.gl/react`.
+
 The types need TypeScript 5.3 or later.
 
 ## Effects[​](#effects "Direct link to Effects")

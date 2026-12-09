@@ -110,6 +110,16 @@ new ScatterplotLayer({
 });
 ```
 
+In TypeScript, a layer with an explicit data type takes `MapLibreLayerProps` as its second type argument:
+
+```
+import type {MapLibreLayerProps} from '@deck.gl/maplibre';
+
+
+
+new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway-label'});
+```
+
 ### Methods[​](#methods "Direct link to Methods")
 
 * `setProps(props)` updates the underlying Deck properties. It cannot change `interleaved`.
