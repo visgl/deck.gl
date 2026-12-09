@@ -75,6 +75,7 @@ export type DrawLayerParameters = {
   layerRenderIndex: number;
   shaderModuleProps: any;
   layerParameters: Parameters;
+  renderPassParameters?: RenderPassParameters;
 };
 
 export type FilterContext = {
@@ -313,6 +314,7 @@ export default class LayersPass extends Pass {
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
         };
+        layerParam.renderPassParameters = this.getLayerRenderPassParameters(layer, viewport);
         if (colorMask !== undefined) {
           layerParam.layerParameters.colorMask = colorMask;
         }
@@ -434,7 +436,8 @@ export default class LayersPass extends Pass {
         renderStatus.compositeCount++;
       }
       if (layer.isDrawable && drawLayerParameters.shouldDrawLayer) {
-        const {layerRenderIndex, shaderModuleProps, layerParameters} = drawLayerParameters;
+        const {layerRenderIndex, shaderModuleProps, layerParameters, renderPassParameters} =
+          drawLayerParameters;
         // Draw the layer
         renderStatus.visibleCount++;
 
@@ -451,16 +454,14 @@ export default class LayersPass extends Pass {
         layer.context.renderPass = renderPass;
 
         try {
-          const {blendConstant, ...pipelineParameters} = layerParameters as Parameters &
-            Pick<RenderPassParameters, 'blendConstant'>;
-          const webgpu = layer.context.device.type === 'webgpu';
           layer._drawLayer({
             renderPass,
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
             parameters: layerParameters,
-            pipelineParameters: webgpu ? pipelineParameters : undefined,
-            renderPassParameters: webgpu && blendConstant ? {blendConstant} : undefined
+            pipelineParameters:
+              layer.context.device.type === 'webgpu' ? layerParameters : undefined,
+            renderPassParameters
           });
         } catch (err) {
           layer.raiseError(err as Error, `drawing ${layer} to ${pass}`);
@@ -487,6 +488,14 @@ export default class LayersPass extends Pass {
 
   protected getLayerParameters(layer: Layer, layerIndex: number, viewport: Viewport): Parameters {
     return layer.props.parameters;
+  }
+
+  /** Returns dynamic render-pass state for the layer in this viewport. */
+  protected getLayerRenderPassParameters(
+    _layer: Layer,
+    _viewport: Viewport
+  ): RenderPassParameters | undefined {
+    return undefined;
   }
 
   /* Private */

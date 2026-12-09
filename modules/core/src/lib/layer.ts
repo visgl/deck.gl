@@ -238,7 +238,7 @@ export type LayerDrawOptions = {
   context: LayerContext;
   /** Options to pass directly to luma.gl Model.draw(). */
   modelDrawOptions?: ModelDrawOptions;
-  /** Dynamic WebGPU state scoped to the extension and layer callbacks. */
+  /** Dynamic render-pass state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
 };
 
@@ -1666,15 +1666,23 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
               },
         renderPassParameters
       };
+      const webgl = context.device instanceof WebGLDevice;
       const draw = () => {
-        for (const extension of this.props.extensions) {
-          extension.draw.call(this, opts, extension);
+        const previousParameters =
+          !webgl || renderPassParameters ? renderPass.getParameters() : undefined;
+        try {
+          if (renderPassParameters) renderPass.setParameters(renderPassParameters);
+          for (const extension of this.props.extensions) {
+            extension.draw.call(this, opts, extension);
+          }
+          this.draw(opts);
+        } finally {
+          if (previousParameters) renderPass.setParameters(previousParameters);
         }
-        this.draw(opts);
       };
 
       // Call subclass lifecycle method
-      if (context.device instanceof WebGLDevice) {
+      if (webgl) {
         const {colorMask, ...webGLParameters} = parameters;
         if (typeof colorMask === 'number') {
           Object.assign(webGLParameters, {
@@ -1690,13 +1698,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         }
         context.device.withParametersWebGL(webGLParameters, draw);
       } else {
-        const previousParameters = renderPass.getParameters();
-        try {
-          if (renderPassParameters) renderPass.setParameters(renderPassParameters);
-          draw();
-        } finally {
-          renderPass.setParameters(previousParameters);
-        }
+        draw();
       }
     } finally {
       this.props = currentProps;
