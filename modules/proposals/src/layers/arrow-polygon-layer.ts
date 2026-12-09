@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {
@@ -279,13 +280,28 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({renderPass, context}: Parameters<Layer<ArrowPolygonLayerProps>['draw']>[0]): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, context} = opts;
     const renderer = this.getRenderer();
     const model = renderer.model;
     if (model?.device.type === 'webgpu' && this.props.model !== 'storage') {
       setDeckArrowViewport(model, context.viewport);
     }
-    renderer.draw(renderPass, {aspect: getViewportAspect(context.viewport)});
+    const props = {aspect: getViewportAspect(context.viewport)};
+    const pipelineParameters = opts.modelDrawOptions?.pipelineParameters;
+    if (!model || !pipelineParameters) {
+      renderer.draw(renderPass, props);
+      return;
+    }
+
+    // ArrowPolygonRenderer does not forward draw options to its internal batch draw.
+    const previousParameters = model.parameters;
+    model.setParameters({...previousParameters, ...pipelineParameters});
+    try {
+      renderer.draw(renderPass, props);
+    } finally {
+      model.setParameters(previousParameters);
+    }
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {
