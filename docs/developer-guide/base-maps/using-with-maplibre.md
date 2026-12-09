@@ -22,18 +22,12 @@ The [interleaved](../../get-started/using-with-map.md#interleaved) mode renders 
 
 Interleaving is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: true`. It only works when WebGL2 is available. See [compatibility](../../api-reference/maplibre/overview.md#compatibility).
 
-Every deck.gl redraw repaints the map in this mode, so a layer that changes every frame repaints the map every frame. The repaint costs more on a slow device or with a heavy map style.
-
-MapLibre creates its WebGL context without antialiasing by default, so paths, lines and arcs have aliased edges until you turn it on. Either create the map with `canvasContextAttributes: {antialias: true}` (`antialias: true` in MapLibre 4), or set `antialiasing: true` on the layers, which is `lineAntialiasing` on composite layers such as `GeoJsonLayer`. See [antialiasing](../../api-reference/maplibre/overview.md#antialiasing).
-
 
 ### Overlaid
 
 The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas directly above the map, below MapLibre's markers, popups and controls. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
 
 This is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: false`.
-
-When a layer changes, only deck.gl's canvas repaints and the map does not. Prefer this mode for animated layers that don't need to sit between map layers.
 
 
 ### Reverse Controlled
