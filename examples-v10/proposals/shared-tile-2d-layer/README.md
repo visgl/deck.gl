@@ -20,7 +20,7 @@ Run the example from a deck.gl source checkout. From the repository root:
 yarn
 yarn build
 yarn build-private
-yarn --cwd examples-v10/proposals/shared-tile-2d-layer start-local
+npm --prefix examples-v10/proposals/shared-tile-2d-layer run start-local
 ```
 
 To build the example, run `yarn build-private-examples shared-tile-2d-layer`.

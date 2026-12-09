@@ -4,7 +4,7 @@
 
 import {describe, expect, test} from 'vitest';
 import {luma} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {runRenderTestSuite, isRenderTestDeviceEnabled} from '../render-test-suite';
 import {createContainer, createTestDevice, type TestCase} from '../deck-test-utils';

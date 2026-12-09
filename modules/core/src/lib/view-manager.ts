@@ -8,7 +8,9 @@ import {flatten} from '../utils/flatten';
 import {matchById, warnDuplicates} from './match-by-id';
 
 import type Controller from '../controllers/controller';
+import {CONTROLLER_STATE_OPTIONS} from '../controllers/controller';
 import type {ViewStateChangeParameters, InteractionState} from '../controllers/controller';
+import type {TransitionTarget} from '../controllers/transition-manager';
 import type Viewport from '../viewports/viewport';
 import type View from '../views/view';
 import type {CanvasContext, PresentationContext} from '@luma.gl/core';
@@ -273,6 +275,21 @@ export default class ViewManager<ViewsT extends View[]> {
   }
 
   /**
+   * Experimental. Returns the destination of the active view state transition of a view.
+   * @param viewId - Id of a view with a controller.
+   * @returns The end view state, its viewport and the remaining time in milliseconds, or null
+   * when the view has no controller or no transition runs.
+   */
+  getTransitionTarget(viewId: string): (TransitionTarget & {viewport: Viewport}) | null {
+    const view = this.getView(viewId);
+    const target = view && this.controllers[viewId]?.getTransitionTarget();
+    const viewport =
+      target &&
+      view.makeViewport({viewState: target.viewState, ...this._getCanvasDimensions(view)});
+    return viewport ? {...target, viewport} : null;
+  }
+
+  /**
    * Resolves the presentation canvas associated with an existing or supplied view.
    * @param viewOrViewId - View instance or id whose canvas association should be resolved.
    * @returns The assigned canvas id, or undefined when the view does not exist.
@@ -531,6 +548,38 @@ export default class ViewManager<ViewsT extends View[]> {
   }
 
   /**
+   * Calls the app's `onViewStateChange` with a controller's view state, without the controller
+   * options that the app did not put in its view state. A controller state holds its options
+   * beside the camera, so it would write them into the app's view state. `MapController`'s default
+   * `maxBounds` of `[[-Infinity, -90], [Infinity, 90]]` does not survive JSON, and is not a valid
+   * `maxBounds` for a base map.
+   * @param viewId - Id of the controller's view.
+   * @param params - The change the controller reports.
+   */
+  private _onControllerViewStateChange(viewId: string, params: ViewStateChangeParameters): void {
+    /** The view state the app supplied for this view. */
+    const appViewState: Record<string, unknown> = this.getViewState(viewId) || {};
+    /** Copies a view state without the options the app did not supply. */
+    const withoutControllerOptions = <T>(viewState: T): T => {
+      if (!viewState) {
+        return viewState;
+      }
+      const result: Record<string, unknown> = {...viewState};
+      for (const key of CONTROLLER_STATE_OPTIONS) {
+        if (!(key in appViewState)) {
+          delete result[key];
+        }
+      }
+      return result as T;
+    };
+    this._eventCallbacks.onViewStateChange?.({
+      ...params,
+      viewState: withoutControllerOptions(params.viewState),
+      oldViewState: withoutControllerOptions(params.oldViewState)
+    });
+  }
+
+  /**
    * Creates a controller that resolves its viewport against the view's assigned canvas.
    * @param view - View receiving the controller.
    * @param props - Controller identity and implementation class.
@@ -546,7 +595,7 @@ export default class ViewManager<ViewsT extends View[]> {
       timeline: this.timeline,
       eventManager: this._getViewEventManager(view).eventManager,
       // Set an internal callback that calls the prop callback if provided
-      onViewStateChange: this._eventCallbacks.onViewStateChange,
+      onViewStateChange: params => this._onControllerViewStateChange(view.id, params),
       onStateChange: this._eventCallbacks.onInteractionStateChange,
       makeViewport: viewState =>
         this.getView(view.id)?.makeViewport({

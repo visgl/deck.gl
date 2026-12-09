@@ -119,7 +119,12 @@ export class WebGLBinSorter {
       return;
     }
     const masks = getMaskByOperation(operations);
-    this._updateBins('SUM', masks.SUM + masks.MEAN);
+    let sumMask = masks.SUM + masks.MEAN;
+    if (masks.COUNT && !sumMask && !masks.MIN && !masks.MAX) {
+      // COUNT reads the point count from the alpha channel, which only these passes write
+      sumMask = COLOR_CHANNELS[3];
+    }
+    this._updateBins('SUM', sumMask);
     this._updateBins('MIN', masks.MIN);
     this._updateBins('MAX', masks.MAX);
   }
@@ -160,17 +165,18 @@ export class WebGLBinSorter {
           clearDepth: false,
           clearStencil: false
         });
-        model.setParameters({
-          colorMask,
-          blend: true,
-          blendColorSrcFactor: 'one',
-          blendColorDstFactor: 'one',
-          blendAlphaSrcFactor: 'one',
-          blendAlphaDstFactor: 'one',
-          blendColorOperation: operation === 'MAX' ? 'max' : operation === 'MIN' ? 'min' : 'add',
-          blendAlphaOperation: 'add'
+        model.draw(renderPass, {
+          pipelineParameters: {
+            colorMask,
+            blend: true,
+            blendColorSrcFactor: 'one',
+            blendColorDstFactor: 'one',
+            blendAlphaSrcFactor: 'one',
+            blendAlphaDstFactor: 'one',
+            blendColorOperation: operation === 'MAX' ? 'max' : operation === 'MIN' ? 'min' : 'add',
+            blendAlphaOperation: 'add'
+          }
         });
-        model.draw(renderPass);
         renderPass.end();
       }
     );

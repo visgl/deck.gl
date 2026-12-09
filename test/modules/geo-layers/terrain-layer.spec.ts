@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {device, generateLayerTests, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {device, generateLayerTests, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {
   Deck,
   LayerManager,
@@ -86,7 +86,7 @@ test('TerrainLayer#initializes its mesh sublayer with a WebGPU device', async ({
   expect(await webgpuDevice.handle.popErrorScope()).toBeNull();
 
   layerManager.finalize();
-  texture.delete();
+  texture.destroy();
 });
 
 test('TerrainLayer', async () => {
@@ -426,4 +426,32 @@ test('TerrainLayer#CustomProjectionView keys tiled meshes on the projection sign
   });
   expect(tiledKey, 'tiled meshes').toBe('another converter');
   expect(meshKey, 'single mesh').toBe(viewport.crs.signature);
+});
+
+test('TerrainLayer#lodStrategy is forwarded to the tile layer', () => {
+  testLayer({
+    Layer: TerrainLayer,
+    viewport: new MapView({}).makeViewport({
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 4}
+    }),
+    testCases: [
+      {
+        props: {
+          id: 'terrain-lod-strategy',
+          elevationData: 'terrain/{z}/{x}/{y}.png',
+          lodStrategy: 'coverage',
+          fetch: () => new Promise(() => {})
+        },
+        onAfterUpdate: ({subLayers}) => {
+          expect(subLayers[0], 'renders a TileLayer').toBeInstanceOf(TileLayer);
+          expect(subLayers[0].props.lodStrategy, 'TileLayer lodStrategy').toBe('coverage');
+        }
+      }
+    ],
+    onError: err => {
+      throw err;
+    }
+  });
 });

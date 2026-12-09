@@ -16,9 +16,15 @@ import React, {
   type ReactNode
 } from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {MapView, type Viewport} from '@deck.gl/core';
-import {DeckGL, Html, useViewport} from '@deck.gl/react';
-import {placeElement} from '../../../modules/react/src/dom/html';
+import {
+  MapView,
+  OrthographicView,
+  type MapViewState,
+  type OrthographicViewState
+} from '@deck.gl/core';
+import {DeckGL, Html, useViewState} from '@deck.gl/react';
+import {createPlaced, placeElement} from '../../../modules/react/src/dom/html';
+import {createDeckConnection, readCanvasBox} from '../../../modules/react/src/dom/deck-connection';
 import {watchDeckStartup} from './deck-startup-diagnostics';
 
 // Required by React 19
@@ -110,9 +116,9 @@ test('Html#places by viewId, position and behind', async () => {
     new MapView({id: 'main'}),
     new MapView({id: 'mini', x: 100, y: 20, width: 80, height: 60})
   ];
-  let seen: Viewport | null = null;
+  let seen: MapViewState | null = null;
   function Probe() {
-    seen = useViewport();
+    seen = useViewState();
     return null;
   }
   // TEMPORARY: this test once timed out in CI before deck.gl's first frame, so report startup
@@ -153,7 +159,7 @@ test('Html#places by viewId, position and behind', async () => {
       '80px',
       '60px'
     ]);
-    expect(seen!.id, 'useViewport inside Html reads its view').toBe('mini');
+    expect(seen!.zoom, 'useViewState inside Html reads its view').toBe(8);
 
     // The view's center projects to the middle of the 200 x 200 main view. A first frame can
     // still be at the canvas's default size, and placement follows on the next render.
@@ -424,6 +430,64 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
   }
 });
 
+test('Html#calls a render function with the camera of its view', async () => {
+  const views = [
+    new MapView({id: 'main'}),
+    new MapView({
+      id: 'mini',
+      x: 100,
+      y: 20,
+      width: 80,
+      height: 60,
+      viewState: {id: 'main', zoom: 8, pitch: 0, bearing: 0}
+    })
+  ];
+  function App({zoom}: {zoom: number}) {
+    return (
+      <DeckGL views={views} viewState={{...VIEW_STATE, zoom, pitch: 30}} width={200} height={200}>
+        <Html behind>
+          {viewState => (
+            <i id="main-camera">
+              {viewState.longitude},{viewState.latitude},{viewState.zoom},{viewState.pitch}
+            </i>
+          )}
+        </Html>
+        <Html viewId="mini">{viewState => <i id="mini-camera">{viewState.zoom}</i>}</Html>
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App zoom={12} />);
+  const text = (id: string) => document.querySelector(`#${id}`)?.textContent;
+  await vi.waitUntil(() => text('main-camera') && text('mini-camera'), {timeout: 5000});
+  expect(text('main-camera')).toBe('-122.45,37.78,12,30');
+  expect(text('mini-camera'), "the minimap's own zoom").toBe('8');
+
+  act(() => app.root.render(<App zoom={13} />));
+  await vi.waitUntil(() => text('main-camera') === '-122.45,37.78,13,30', {timeout: 5000});
+});
+
+test('Html#calls a render function with the view state of a view that is not geospatial', async () => {
+  const app = renderInto(
+    <DeckGL
+      views={new OrthographicView({id: 'flat'})}
+      initialViewState={{target: [0, 0, 0], zoom: 0}}
+      width={200}
+      height={200}
+    >
+      <Html>
+        {(viewState: OrthographicViewState) => (
+          <i id="flat-camera">
+            {String(viewState.target)},{viewState.zoom}
+          </i>
+        )}
+      </Html>
+    </DeckGL>
+  );
+  await vi.waitUntil(() => document.querySelector('#flat-camera'), {timeout: 5000});
+  expect(document.querySelector('#flat-camera')!.textContent).toBe('0,0,0,0');
+  await cleanup(app);
+});
+
 test('placeElement#sizes the element to a canvas smaller than its parent', () => {
   const parent = document.createElement('div');
   Object.assign(parent.style, {position: 'relative', width: '800px', height: '600px'});
@@ -433,6 +497,7 @@ test('placeElement#sizes the element to a canvas smaller than its parent', () =>
   document.body.append(parent);
   const connection = {
     getCanvas: () => canvas,
+    getCanvasBox: readCanvasBox,
     getViewports: () => []
   } as unknown as Parameters<typeof placeElement>[1];
   const element = document.createElement('div');
@@ -460,6 +525,7 @@ test('placeElement#uses the canvas of the view and its offset in the parent', ()
   // The part of `DeckGL`'s connection that placement reads
   const connection = {
     getCanvas: (viewId?: string) => (viewId === 'side' ? second : first),
+    getCanvasBox: readCanvasBox,
     getViewports: () => [viewport]
   } as unknown as Parameters<typeof placeElement>[1];
   const element = document.createElement('div');
@@ -470,5 +536,81 @@ test('placeElement#uses the canvas of the view and its offset in the parent', ()
   } finally {
     parent.remove();
     otherParent.remove();
+  }
+});
+
+test('DeckConnection#reads a canvas box once per frame, and keeps nothing between frames', () => {
+  const parent = document.createElement('div');
+  const canvas = document.createElement('canvas');
+  parent.append(canvas);
+  document.body.append(parent);
+  /** How many times the canvas's size was read, each of which can lay the page out. */
+  let reads = 0;
+  Object.defineProperty(canvas, 'offsetWidth', {
+    get: () => {
+      reads++;
+      return 400;
+    }
+  });
+  const connection = createDeckConnection();
+  /** The boxes two `<Html>` elements would get in one frame. */
+  const boxes: unknown[] = [];
+  const unsubscribe = connection.subscribe(() => {
+    boxes.push(connection.getCanvasBox(canvas), connection.getCanvasBox(canvas));
+  });
+  try {
+    // An element that mounts reads the canvas itself
+    expect(connection.getCanvasBox(canvas).width).toBe(400);
+    expect(reads).toBe(1);
+    connection.notify();
+    expect(reads, 'one read for the frame').toBe(2);
+    expect(boxes[0], 'shared by every element').toBe(boxes[1]);
+    connection.notify();
+    expect(reads, 'read again for the next frame').toBe(3);
+    expect(boxes[2], 'not kept from the last frame').not.toBe(boxes[0]);
+    // With no element left to place, a frame reads nothing
+    unsubscribe();
+    connection.notify();
+    expect(reads, 'no read without a reader').toBe(3);
+  } finally {
+    parent.remove();
+  }
+});
+
+test('placeElement#checks the DOM order once, and then only moves the element', () => {
+  const parent = document.createElement('div');
+  parent.style.position = 'relative';
+  const canvas = document.createElement('canvas');
+  parent.append(canvas);
+  document.body.append(parent);
+  /** A viewport that projects a position to itself, shifted by `shift`. */
+  let shift = 0;
+  const viewport = {id: 'main', x: 0, y: 0, project: ([x, y]: number[]) => [x + shift, y]};
+  const connection = {
+    getCanvas: () => canvas,
+    getCanvasBox: readCanvasBox,
+    getViewports: () => [viewport]
+  } as unknown as Parameters<typeof placeElement>[1];
+  const element = document.createElement('div');
+  /** The element's placement state, which its `<Html>` keeps between frames. */
+  const placed = createPlaced();
+  const compare = vi.spyOn(canvas, 'compareDocumentPosition');
+  try {
+    expect(placeElement(element, connection, {position: [10, 20]}, placed)).toBe(true);
+    expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
+    expect(element.style.transform).toBe('translate3d(10px, 20px, 0px)');
+    /** The order checks the first placement made. */
+    const checks = compare.mock.calls.length;
+    shift = 5;
+    expect(placeElement(element, connection, {position: [10, 20]}, placed)).toBe(true);
+    expect(element.style.transform, 'moved with the camera').toBe('translate3d(15px, 20px, 0px)');
+    expect(compare.mock.calls.length, 'no order check on a later frame').toBe(checks);
+    // Turning `behind` on orders the element again
+    expect(placeElement(element, connection, {position: [10, 20], behind: true}, placed)).toBe(
+      true
+    );
+    expect(element.nextElementSibling, 'before the canvas').toBe(canvas);
+  } finally {
+    parent.remove();
   }
 });
