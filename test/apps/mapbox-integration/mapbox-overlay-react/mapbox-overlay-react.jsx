@@ -9,7 +9,7 @@ import {ScatterplotLayer, ArcLayer, TextLayer} from 'deck.gl';
 import {Map, useControl} from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import {MapboxOverlay} from '@deck.gl/mapbox';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
 
 import {mapboxBuildingLayer, deckPoiLayer, deckRouteLayer, deckTextLayer} from '../layers';
 import {MapView, OrthographicView} from '@deck.gl/core';
@@ -57,7 +57,7 @@ function getFirstTextLayerId(style) {
 }
 
 function DeckGLOverlay(props) {
-  const overlay = useControl(() => new MapboxOverlay(props));
+  const overlay = useControl(() => new MapLibreOverlay(props));
   overlay.setProps(props);
   return null;
 }
