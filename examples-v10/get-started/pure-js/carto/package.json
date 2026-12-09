@@ -1,0 +1,28 @@
+{
+  "name": "deckgl-example-pure-js-carto",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "vite --open",
+    "start-local": "vite --config ../../../vite.config.local.mjs",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "deck.gl": "^9.0.0",
+    "maplibre-gl": "^5.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "eslintConfig": {
+    "globals": {
+      "document": true
+    }
+  },
+  "resolutions": {
+    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
+    "tar": "8.0.2",
+    "fflate@npm:0.7.4": "0.7.5"
+  }
+}

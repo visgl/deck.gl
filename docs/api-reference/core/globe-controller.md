@@ -1,4 +1,4 @@
-# GlobeController (Experimental)
+# GlobeController
 
 Inherits from [Base Controller](./controller.md).
 
@@ -11,7 +11,7 @@ The `GlobeController` class can be passed to either the `Deck` class's [controll
 Use with the default view:
 
 ```js
-import {Deck, _GlobeView as GlobeView} from '@deck.gl/core';
+import {Deck, GlobeView} from '@deck.gl/core';
 
 new Deck({
   views: new GlobeView(),
@@ -23,7 +23,7 @@ new Deck({
 is equivalent to:
 
 ```js
-import {Deck, _GlobeView as GlobeView} from '@deck.gl/core';
+import {Deck, GlobeView} from '@deck.gl/core';
 
 new Deck({
   views: new GlobeView({
@@ -43,13 +43,14 @@ Supports all [Controller options](./controller.md#options) with the following de
 - `keyboard`: arrow keys to pan, +/- to zoom
 - `inertia`: when set to a number (milliseconds), the globe continues spinning after a fling gesture with exponential decay
 - `maxBounds` - constrains the viewport to the specified bounding box `[[minLng, minLat], [maxLng, maxLat]]`
+- `maxBoundsPadding` - padding inside the viewport when fitting `maxBounds`, using the same `{left, right, top, bottom}` format as view padding. Numeric values are pixels; strings may be percentages or layout expressions such as `calc(10% - 4px)`. Each side is measured from the projected globe center. Default `0`.
 
 ## Custom GlobeController
 
 You can further customize the `GlobeController`'s behavior by extending the class:
 
 ```js
-import {Deck, _GlobeView as GlobeView, _GlobeController as GlobeController} from '@deck.gl/core';
+import {Deck, GlobeView, GlobeController} from '@deck.gl/core';
 
 class MyGlobeController extends GlobeController {
 

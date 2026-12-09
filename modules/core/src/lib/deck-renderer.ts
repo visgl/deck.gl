@@ -8,7 +8,7 @@ import debug from '../debug/index';
 import DrawLayersPass from '../passes/draw-layers-pass';
 import PickLayersPass from '../passes/pick-layers-pass';
 import type {RenderStats} from '../passes/layers-pass';
-import type {Stats} from '@probe.gl/stats';
+import type {Stats} from 'probe.gl/stats';
 import type Layer from './layer';
 import type Viewport from '../viewports/viewport';
 import type View from '../views/view';
@@ -19,6 +19,7 @@ const TRACE_RENDER_LAYERS = 'deckRenderer.renderLayers';
 
 type LayerFilter = ((context: FilterContext) => boolean) | null;
 
+/** Color formats supported by deck.gl's postprocess intermediate buffers. */
 export type PostProcessColorFormat = Extract<TextureFormatColor, 'rgba8unorm' | 'rgba16float'>;
 
 export default class DeckRenderer {
@@ -29,6 +30,8 @@ export default class DeckRenderer {
   pickLayersPass: PickLayersPass;
   stats?: Stats;
 
+  /** Whether view clear colors use 0–1 channels. */
+  private normalizedColors = false;
   private renderCount: number;
   private _needsRedraw: string | false;
   private renderBuffers: Framebuffer[];
@@ -53,7 +56,14 @@ export default class DeckRenderer {
     layerFilter: LayerFilter;
     drawPickingColors: boolean;
     postProcessColorFormat?: PostProcessColorFormat;
+    normalizedColors?: boolean;
   }) {
+    const normalizedColors = props.normalizedColors ?? false;
+    if (this.normalizedColors !== normalizedColors) {
+      this.normalizedColors = normalizedColors;
+      this._needsRedraw = 'normalizedColors changed';
+    }
+
     if (this.layerFilter !== props.layerFilter) {
       this.layerFilter = props.layerFilter;
       this._needsRedraw = 'layerFilter changed';
@@ -78,6 +88,8 @@ export default class DeckRenderer {
     viewports: Viewport[];
     views: {[viewId: string]: View};
     onViewportActive: (viewport: Viewport) => void;
+    /** Reports screen-layer eligibility to the caller. */
+    onLayerEligible?: LayersPassRenderOptions['onLayerEligible'];
     effects: Effect[];
     target?: Framebuffer | null;
     canvasContext?: CanvasContext | PresentationContext;
@@ -85,17 +97,21 @@ export default class DeckRenderer {
     clearStack?: boolean;
     clearCanvas?: boolean;
   }) {
-    if (!opts.viewports.length) {
-      return;
-    }
-
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
     const renderOpts: LayersPassRenderOptions = {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
+      normalizedColors: this.normalizedColors,
       ...opts
     };
+
+    if (!opts.viewports.length) {
+      const renderResult = layerPass.render(renderOpts);
+      const renderStats = 'stats' in renderResult ? renderResult.stats : renderResult;
+      this._updateStats(renderStats);
+      return;
+    }
 
     if (renderOpts.effects) {
       this._preRender(renderOpts.effects, renderOpts);
@@ -137,10 +153,11 @@ export default class DeckRenderer {
     this._deleteRenderBuffers();
   }
 
-  private _deleteRenderBuffers() {
+  /** Releases intermediate framebuffers when the color format changes or the renderer closes. */
+  private _deleteRenderBuffers(): void {
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
-      buffer.delete();
+      buffer.destroy();
     }
     renderBuffers.length = 0;
   }
@@ -182,20 +199,20 @@ export default class DeckRenderer {
           `Postprocess color format ${postProcessColorFormat} must be renderable and filterable on this device`
         );
       }
-      [0, 1].map(i => {
-        const texture = this.device.createTexture({
-          sampler: {minFilter: 'linear', magFilter: 'linear'},
+      for (let i = 0; i < 2; i++) {
+        const framebuffer = this.device.createFramebuffer({
+          id: `deck-renderbuffer-${i}`,
           width,
           height,
-          format: postProcessColorFormat
+          colorAttachments: [postProcessColorFormat],
+          ...(this.device.type === 'webgpu' ? {depthStencilAttachment: 'depth24plus' as const} : {})
         });
-        renderBuffers.push(
-          this.device.createFramebuffer({
-            id: `deck-renderbuffer-${i}`,
-            colorAttachments: [texture]
-          })
-        );
-      });
+        framebuffer.colorAttachments[0].texture.setSampler({
+          minFilter: 'linear',
+          magFilter: 'linear'
+        });
+        renderBuffers.push(framebuffer);
+      }
     }
     for (const buffer of renderBuffers) {
       buffer.resize(size);
@@ -208,7 +225,8 @@ export default class DeckRenderer {
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
-      swapBuffer: renderBuffers[1]
+      swapBuffer: renderBuffers[1],
+      depthTexture: renderBuffers[0]?.depthStencilAttachment?.texture
     };
     for (const effect of effects) {
       if (effect.postRender) {

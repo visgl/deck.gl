@@ -9,7 +9,7 @@ import {gridUniforms} from '@deck.gl/aggregation-layers/grid-layer/grid-layer-un
 import {
   getShaderModuleSource,
   getShaderModuleUniformLayoutValidationResult
-} from '@luma.gl/shadertools';
+} from '@luma.gl/shaders';
 import * as FIXTURES from 'deck.gl-test/data';
 import {device} from '@deck.gl/test-utils/vitest';
 
@@ -52,16 +52,15 @@ test('GridLayer', () => {
     onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate({layer, subLayer}) {
       expect(layer.state.aggregator, 'should have aggregator').toBeTruthy();
-      for (const model of subLayer?.getModels() || []) {
-        const bufferNames = model.bufferLayout.map(layout => layout.name);
-        expect(
-          bufferNames.filter(name => name === 'geometry'),
-          `${model.id} has one geometry buffer layout`
-        ).toHaveLength(1);
-        expect(new Set(bufferNames).size, `${model.id} has unique buffer layouts`).toBe(
-          bufferNames.length
-        );
-      }
+      const model = subLayer?.state.fillModel!;
+      const bufferNames = model.bufferLayout.map(layout => layout.name);
+      expect(
+        bufferNames.filter(name => name === 'geometry'),
+        `${model.id} has one geometry buffer layout`
+      ).toHaveLength(1);
+      expect(new Set(bufferNames).size, `${model.id} has unique buffer layouts`).toBe(
+        bufferNames.length
+      );
     }
   });
 

@@ -100,7 +100,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {ScrollbarWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ScrollbarWidget} from '@deck.gl/react/widgets';
 import {OrthographicView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import '@deck.gl/widgets/stylesheet.css';
@@ -164,6 +165,10 @@ The full extent of the scrollable content, in world coordinates.
 The widget relies on this value to calculate the position and size of the slider button and track.
 If not supplied, falls back to [maxBounds](../core/controller.md#options) of the controller.
 If no bounds definition is found, the scrollbar will always be hidden.
+
+#### contentBoundsPadding (object, optional)
+
+Padding inside the viewport used to display `contentBounds`, in the shape of `{left, right, top, bottom}`. Values use the same pixel, percentage, and CSS-style expression syntax as [`maxBoundsPadding`](../core/controller.md#options). If not supplied, falls back to `maxBoundsPadding` of the target view's controller.
 
 #### orientation (string, optional)
 

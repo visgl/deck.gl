@@ -1,4 +1,9 @@
+---
+description: "ScenegraphLayer renders glTF scenegraph models at given coordinates."
+---
+
 # ScenegraphLayer
+![webgpu](https://img.shields.io/badge/webgpu-supported-blue.svg?style=flat-square)
 
 import {ScenegraphLayerDemo} from '@site/src/doc-demos/mesh-layers';
 
@@ -9,6 +14,9 @@ The `ScenegraphLayer` renders a number of instances of a complete glTF scenegrap
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+
+<Tabs groupId="layer-input">
+  <TabItem value="accessors" label="Classic accessors">
 
 <Tabs groupId="language">
   <TabItem value="js" label="JavaScript">
@@ -129,6 +137,27 @@ function App() {
   </TabItem>
 </Tabs>
 
+  </TabItem>
+  <TabItem value="arrow" label="Arrow inputs">
+
+```js
+import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
+import {ScenegraphLayer} from '@deck.gl/mesh-layers';
+
+const positionType = new FixedSizeList(2, new Field('value', new Float32()));
+const positions = vectorFromArray([[-122.4, 37.74]], positionType);
+
+const layer = new ScenegraphLayer({
+  getPosition: positions,
+  scenegraph: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxAnimated/glTF-Binary/BoxAnimated.glb'
+});
+```
+
+See [Using with Arrow](../../developer-guide/using-with-arrow.md) for column layouts and mixed inputs.
+
+  </TabItem>
+</Tabs>
+
 
 ## Installation
 
@@ -173,7 +202,7 @@ Inherits from all [Base Layer](../core/layer.md) properties.
 The geometry to render for each data object.
 Can be a URL of an object. You need to provide the `fetch` function to load the object.
 Can also be a luma.gl [ScenegraphNode](https://github.com/visgl/luma.gl/blob/8.5-release/modules/experimental/docs/api-reference/scenegraph/scenegraph-node.md), or a `Promise` that resolves to one.
-The layer calls _delete()_ on _scenegraph_ when a new one is provided or the layer is finalized.
+The layer calls `destroy()` on the scene root when it is replaced or the layer is finalized. For loaded glTF, the layer also releases the glTF asset and its shared resources.
 
 
 #### `loadOptions` (object, optional) {#loadoptions}
@@ -230,34 +259,58 @@ Only triggers when scenegraph property changes.
 Only read when scenegraph property changes.
 Uses [global light configuration](../../developer-guide/using-effects.md#lighting) from deck.
 
-#### `_imageBasedLightingEnvironment` (Function | GLTFEnvironment, optional) {#_imagebasedlightingenvironment}
+#### `_imageBasedLightingEnvironment` (Function | PBRLightingEnvironment | PBREnvironment, optional) {#_imagebasedlightingenvironment}
 
 - Default: `null`
 
 **Experimental** Can be:
-- A `GLTFEnvironment` object.
-- A function that takes `{gl, layer}` as first argument and returns a `GLTFEnvironment`.
+- A luma.gl `PBRLightingEnvironment` object. It holds the linear-light textures `diffuseTexture`, `specularTexture` and `brdfLUTTexture`, for example the `textures` of a `createPrefilteredEnvironment()` result. The optional `intensity` (default `1`) scales the environment light. The optional `rotation` (default `0`) turns the environment around the vertical axis, in radians.
+- A luma.gl `PBREnvironment` object, the result of `loadPBREnvironment()`.
+- A function that takes `{device, layer}` as first argument and returns one of the two objects.
 
-Only read when scenegraph property changes.
+```js
+import {createPrefilteredEnvironment} from '@luma.gl/engine/lighting';
+
+const environment = createPrefilteredEnvironment(device, {source: equirectangularTexture});
+
+new ScenegraphLayer({
+  // ...
+  _lighting: 'pbr',
+  _imageBasedLightingEnvironment: {...environment.textures, intensity: 1.5, rotation: Math.PI / 2}
+});
+```
+
+The textures are only read when the scenegraph property changes. The `intensity` and `rotation` of a `PBRLightingEnvironment` object also update when this property changes. The layer does not destroy the textures.
+
+For image-based lighting, the layer uses the view's up axis for flat projections and a local east–north–up frame at each instance anchor in `GlobeView`. Orthographic projections use a constant surface-to-camera direction for reflections.
 
 ### Data Accessors
 
+Arrow inputs follow the shared [column requirements and limitations](../../developer-guide/using-with-arrow.md#limitations).
 
-#### `getPosition` ([Accessor&lt;Position&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getposition}
+
+#### `getPosition` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getposition}
 
 - Default: `object => object.position`
 
 Method called to retrieve the center position for each object in the `data` stream.
 
+An Arrow vector supplies one value per object. See [position columns](../../developer-guide/using-with-arrow.md#positions-and-other-vectors) for requirements.
 
-#### `getColor` ([Accessor&lt;Color&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getcolor}
+
+Deck’s [`normalizedColors`](../core/deck.md#normalizedcolors) lets top-level layers accept 0–1 plain-array instance colors. Byte defaults, typed arrays, and binary inputs retain their encoding.
+
+#### `getColor` (constant | Accessor | arrow.Vector, optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getcolor}
 
 - Default: `[0, 0, 0, 255]`
 
-The rgba color is in the format of `[r, g, b, [a]]`. Each channel is a number between 0-255 and `a` is 255 if not supplied. Only used if `texture` is empty.
+For arrays and callback results, the rgba color is in the format of `[r, g, b, [a]]`. Plain arrays use 0–255 channels by default and 0–1 when Deck enables `normalizedColors`. Omitted alpha is opaque (255 or 1, respectively). Only used if `texture` is empty.
 
 * If an array is provided, it is used as the color for all objects.
 * If a function is provided, it is called on each object to retrieve its color.
+
+An Arrow vector supplies one value per object. See [color columns](../../developer-guide/using-with-arrow.md#colors) for requirements.
+
 
 #### `getOrientation` ([Accessor&lt;number[3]&gt;](../../developer-guide/using-layers.md#accessors), optional) {#getorientation}
 
@@ -307,6 +360,20 @@ The minimum size in pixels for one unit of the scene.
 * Default: `Number.MAX_SAFE_INTEGER`
 
 The maximum size in pixels for one unit of the scene.
+
+## GPUVector inputs 🧪 {#gpuvector-inputs-unstable}
+
+> GPU buffer layouts are internal to layer implementations and can change in future releases.
+
+GPUVector props let applications supply caller-owned GPU buffers to the rendering path. This is particularly useful when applications compute rendering attributes on the GPU.
+
+- `positions` – `float32x3` – Positions in XYZ order.
+- `colors` – `unorm8x4` – Packed RGBA colors.
+
+Notes:
+
+- Supply one value per rendered instance, in instance order.
+- See [Direct GPUVector inputs](../../developer-guide/using-with-arrow.md#direct-gpuvector-inputs) for ownership, chunk alignment, and preprocessing requirements.
 
 ## Source
 
