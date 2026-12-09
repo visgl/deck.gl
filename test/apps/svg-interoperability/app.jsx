@@ -6,8 +6,10 @@
 /* eslint-disable no-console */
 import React, {PureComponent} from 'react';
 import {createRoot} from 'react-dom/client';
-import DeckGL, {ScatterplotLayer, OrthographicView} from 'deck.gl';
-import ContourLayer from '@deck.gl/layers/contour-layer/contour-layer';
+import {DeckGL} from '@deck.gl/react';
+import {OrthographicView} from '@deck.gl/react/core';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
+import {ContourLayer} from '@deck.gl/react/aggregation-layers';
 
 const DEGREE_TO_RADIAN = Math.PI / 180;
 const NUM_POINTS = 20000;
@@ -17,6 +19,10 @@ const VIEW_MODE = {
   HYBRID: 2
 };
 
+/**
+ * The same points drawn with SVG, with deck.gl, or with both, to compare the two. The buttons
+ * switch the mode and toggle contours, isobands and rotation.
+ */
 class Root extends PureComponent {
   constructor(props) {
     super(props);
@@ -132,19 +138,21 @@ class Root extends PureComponent {
     const {width, height, points} = this.state;
     const size = Math.min(width, height) / 2;
 
-    return new ScatterplotLayer({
-      id: 'scatterplot-layer',
-      data: points,
-      getPosition: p => [
-        p.radius * Math.cos(p.theta * DEGREE_TO_RADIAN) * size,
-        p.radius * Math.sin(p.theta * DEGREE_TO_RADIAN) * size
-      ],
-      getRadius: p => 2,
-      getColor: p => [255, 0, 128, 196],
-      coordinateSystem: 'cartesian',
-      // there's a bug that the radius calculated with project_scale
-      radiusMinPixels: 2
-    });
+    return (
+      <ScatterplotLayer
+        id="scatterplot-layer"
+        data={points}
+        getPosition={p => [
+          p.radius * Math.cos(p.theta * DEGREE_TO_RADIAN) * size,
+          p.radius * Math.sin(p.theta * DEGREE_TO_RADIAN) * size
+        ]}
+        getRadius={() => 2}
+        getColor={() => [255, 0, 128, 196]}
+        coordinateSystem="cartesian"
+        // there's a bug that the radius calculated with project_scale
+        radiusMinPixels={2}
+      />
+    );
   }
 
   _getContours(bandsOn) {
@@ -165,26 +173,24 @@ class Root extends PureComponent {
     const {width, height, points} = this.state;
     const size = Math.min(width, height) / 2;
 
-    return new ContourLayer({
-      id: 'contour-layer',
-      data: points,
-      getPosition: p => [
-        p.radius * Math.cos(p.theta * DEGREE_TO_RADIAN) * size,
-        p.radius * Math.sin(p.theta * DEGREE_TO_RADIAN) * size
-      ],
-      coordinateSystem: 'cartesian',
-      cellSize: 20,
-      contours: this._getContours(bandsOn),
-      gpuAggregation: true
-    });
+    return (
+      <ContourLayer
+        id={bandsOn ? 'contour-layer-bands' : 'contour-layer'}
+        data={points}
+        getPosition={p => [
+          p.radius * Math.cos(p.theta * DEGREE_TO_RADIAN) * size,
+          p.radius * Math.sin(p.theta * DEGREE_TO_RADIAN) * size
+        ]}
+        coordinateSystem="cartesian"
+        cellSize={20}
+        contours={this._getContours(bandsOn)}
+        gpuAggregation={true}
+      />
+    );
   }
 
   render() {
     const {width, height, viewMode, renderContours, bandsOn} = this.state;
-    const left = -Math.min(width, height) / 2;
-    const top = -Math.min(width, height) / 2;
-    const view = new OrthographicView({width, height, left, top});
-
     return (
       width &&
       height && (
@@ -196,14 +202,13 @@ class Root extends PureComponent {
             <DeckGL
               width={width}
               height={height}
-              views={view}
               style={{position: 'absolute', top: '0px', left: '0px'}}
-              layers={[
-                this._renderScatterplotLayer(),
-                bandsOn && this._renderContourLayer(true),
-                renderContours && this._renderContourLayer(false)
-              ]}
-            />
+            >
+              <OrthographicView width={width} height={height} />
+              {this._renderScatterplotLayer()}
+              {bandsOn && this._renderContourLayer(true)}
+              {renderContours && this._renderContourLayer(false)}
+            </DeckGL>
           )}
           <button style={{position: 'absolute', top: '8px', left: '8px'}} onClick={this._onClick}>
             switch

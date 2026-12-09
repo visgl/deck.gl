@@ -234,7 +234,7 @@ export default class CollisionFilterEffect implements Effect {
 
   cleanup(): void {
     if (this.dummyCollisionMap) {
-      this.dummyCollisionMap.delete();
+      this.dummyCollisionMap.destroy();
       this.dummyCollisionMap = undefined;
     }
     this.channels = {};

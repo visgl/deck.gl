@@ -5,11 +5,11 @@
 /* global fetch */
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {MapView} from '@deck.gl/core';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
+import {MapView} from '@deck.gl/react/core';
 import {Tileset2D} from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
 import {BitmapLayer} from '@deck.gl/layers';
-import {DeckGL} from '@deck.gl/react/legacy';
 import type {MapViewState, ViewStateChangeParameters} from '@deck.gl/core';
 import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import './style.css';
@@ -51,19 +51,8 @@ const INITIAL_VIEW_STATE = {
   right: CAMERA,
   minimap: {...CAMERA, zoom: CAMERA.zoom - 2}
 };
-const VIEWS = [
-  new MapView({id: 'left', width: '50%', controller: true}),
-  new MapView({id: 'right', x: '50%', width: '50%', controller: true}),
-  new MapView({
-    id: 'minimap',
-    x: '70%',
-    y: '70%',
-    width: '28%',
-    height: '27%',
-    clear: true,
-    clearColor: [24, 40, 56, 255]
-  })
-];
+/** JSX component for the proposed `Tile2DLayer`. */
+const Tile2DLayer = createLayerComponent(DeckTile2DLayer);
 const EMPTY_STATS: TileDemoStats = {
   requests: 0,
   caches: 1,
@@ -162,37 +151,42 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
     []
   );
 
-  const layers = ['left', 'right'].map(
-    (viewId, index) =>
-      new Tile2DLayer<ImageBitmap>({
-        id: 'raster-' + viewId,
-        data: pool.tilesets[shared ? 0 : index],
-        viewIds: index === 0 ? ['left'] : ['right', 'minimap'],
-        pickable: true,
-        renderSubLayers: props => {
-          const [[west, south], [east, north]] = props.tile.boundingBox;
-          return new BitmapLayer(props, {
-            data: null,
-            image: props.data,
-            bounds: [west, south, east, north],
-            tintColor: index === 0 ? [255, 255, 255] : [160, 215, 245]
-          });
-        }
-      })
-  );
-
   return (
     <div
       className={showStats ? 'shared-tiles-demo' : 'shared-tiles-demo shared-tiles-demo--website'}
       aria-label="Shared tileset comparison"
     >
-      <DeckGL
-        views={VIEWS}
-        layers={layers}
-        viewState={viewState}
-        onViewStateChange={onViewStateChange}
-        getTooltip={getTooltip}
-      />
+      <DeckGL viewState={viewState} onViewStateChange={onViewStateChange} getTooltip={getTooltip}>
+        <MapView id="left" width="50%" controller={true} />
+        <MapView id="right" x="50%" width="50%" controller={true} />
+        <MapView
+          id="minimap"
+          x="70%"
+          y="70%"
+          width="28%"
+          height="27%"
+          clear={true}
+          clearColor={[24, 40, 56, 255]}
+        />
+        {['left', 'right'].map((viewId, index) => (
+          <Tile2DLayer<ImageBitmap>
+            key={viewId}
+            id={'raster-' + viewId}
+            data={pool.tilesets[shared ? 0 : index]}
+            viewIds={index === 0 ? ['left'] : ['right', 'minimap']}
+            pickable={true}
+            renderSubLayers={props => {
+              const [[west, south], [east, north]] = props.tile.boundingBox;
+              return new BitmapLayer(props, {
+                data: null,
+                image: props.data,
+                bounds: [west, south, east, north],
+                tintColor: index === 0 ? [255, 255, 255] : [160, 215, 245]
+              });
+            }}
+          />
+        ))}
+      </DeckGL>
       <div className="shared-tiles-demo__controls">
         <label>
           <input
