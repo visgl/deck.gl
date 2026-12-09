@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {JSONLoader} from '@loaders.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -29,7 +30,7 @@ import vs from './icon-layer-vertex.glsl';
 import fs from './icon-layer-fragment.glsl';
 import {getShaderWGSL} from './icon-layer.wgsl';
 import IconManager from './icon-manager';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 
 import type {
   LayerProps,
@@ -247,6 +248,11 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     iconDefinitionsDirty?: boolean;
     iconManager: IconManager;
   };
+
+  /** Loads atlas metadata as a JSON object independently of the data loaders. */
+  override _getLoadersForProp(propName: string) {
+    return propName === 'iconMapping' ? [JSONLoader] : super._getLoadersForProp(propName);
+  }
 
   getShaders() {
     const useRowIndexes = Boolean((this.props.data as any)?.attributes?.rowIndexes);

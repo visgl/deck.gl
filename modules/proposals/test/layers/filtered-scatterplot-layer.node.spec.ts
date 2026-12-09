@@ -7,7 +7,7 @@ import type {LayerContext} from '@deck.gl/core';
 import {FilteredScatterplotLayer} from '@deck.gl/proposals/layers';
 import type {Buffer, Device, RenderPass} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
-import type {DrawCommandBuffer} from '@luma.gl/graph/gpu-core';
+import type {DrawCommandBuffer} from '@luma.gl/graph/api';
 import {describe, expect, test, vi} from 'vitest';
 
 function makeLayer(

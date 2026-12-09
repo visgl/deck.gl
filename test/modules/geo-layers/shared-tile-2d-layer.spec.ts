@@ -107,6 +107,7 @@ describe('Tile2DLayer', () => {
   it('runs the deck layer lifecycle with TileLayer-style rendering and refetches', async () => {
     let tileDataLoadCount = 0;
     let tileLoadCount = 0;
+    const unloadedTiles: string[] = [];
     let viewportLoadCount = 0;
     let autoHighlightCount = 0;
 
@@ -139,6 +140,7 @@ describe('Tile2DLayer', () => {
             onTileLoad: () => {
               tileLoadCount++;
             },
+            onTileUnload: tile => unloadedTiles.push(tile.id),
             onViewportLoad: () => {
               viewportLoadCount++;
             },
@@ -210,6 +212,8 @@ describe('Tile2DLayer', () => {
         throw error;
       }
     });
+    expect(unloadedTiles).toHaveLength(2);
+    expect(new Set(unloadedTiles).size).toBe(2);
   });
 
   it('adopts TileSource metadata with explicit overrides winning', async () => {
@@ -286,6 +290,19 @@ describe('Tile2DLayer', () => {
     expect(tilesetOptions.getTileData).toBeUndefined();
     expect(tilesetOptions).not.toHaveProperty('minZoom');
     expect(tilesetOptions).not.toHaveProperty('maxZoom');
+  });
+
+  it('forwards lodStrategy to the owned tileset', () => {
+    const data = 'https://example.com/{z}/{x}/{y}.json';
+    const coverageLayer = new Tile2DLayer({
+      id: 'shared-tile-coverage',
+      data,
+      lodStrategy: 'coverage'
+    });
+    const defaultLayer = new Tile2DLayer({id: 'shared-tile-default', data});
+
+    expect((coverageLayer as any)._getTilesetOptions().lodStrategy).toBe('coverage');
+    expect((defaultLayer as any)._getTilesetOptions()).not.toHaveProperty('lodStrategy');
   });
 
   it('shares one Tileset2D across multiple consumers and views', async () => {
