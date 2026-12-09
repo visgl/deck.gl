@@ -17,17 +17,26 @@ const REMOVED_PROPS: Readonly<Record<string, string>> = {
 /** Removed props already warned about, so each warns once per page. */
 const warnedProps = new Set<string>();
 
-/** The subpath of `@deck.gl/react` that has a component for a deck.gl class, if it is one. */
-function getClassKind(type: unknown): 'layers' | 'core' | 'widgets' | null {
+/**
+ * Says where the component for a deck.gl class is imported from, if `type` is one. Layers are
+ * split over subpaths by the module they come from, which the class does not record.
+ * @param type The type of a React element.
+ * @returns The import advice, or `null` if `type` is not a deck.gl layer, view or widget class.
+ */
+function getImportAdvice(type: unknown): string | null {
   const prototype = typeof type === 'function' ? (type as {prototype?: unknown}).prototype : null;
   if (prototype instanceof Layer) {
-    return 'layers';
+    return (
+      "the '@deck.gl/react' subpath named after the layer's module, such as " +
+      "'@deck.gl/react/layers' for '@deck.gl/layers' or '@deck.gl/react/geo-layers' for " +
+      "'@deck.gl/geo-layers'"
+    );
   }
   if (prototype instanceof View) {
-    return 'core';
+    return "'@deck.gl/react/core'";
   }
   if (prototype instanceof Widget) {
-    return 'widgets';
+    return "'@deck.gl/react/widgets'";
   }
   return null;
 }
@@ -46,12 +55,12 @@ export function checkDeck9Usage(props: object, children: ReactNode): void {
     );
   }
   Children.forEach(children, child => {
-    const kind = isValidElement(child) ? getClassKind(child.type) : null;
-    if (kind) {
+    const advice = isValidElement(child) ? getImportAdvice(child.type) : null;
+    if (advice) {
       const name = (child as {type: {layerName?: string; name: string}}).type;
       throw new Error(
         `DeckGL: <${name.layerName ?? name.name}> is a deck.gl class, not a component. ` +
-          `Import the component from '@deck.gl/react/${kind}', or wrap a custom class with ` +
+          `Import the component from ${advice}, or wrap a custom class with ` +
           `a create*Component factory. See ${MIGRATION_GUIDE}#change-the-imports`
       );
     }

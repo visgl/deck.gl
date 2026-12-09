@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {log, MapView as DeckMapView} from '@deck.gl/core';
+import {TripsLayer as DeckTripsLayer} from '@deck.gl/geo-layers';
 import {ScatterplotLayer as DeckScatterplotLayer} from '@deck.gl/layers';
 import {ZoomWidget as DeckZoomWidget} from '@deck.gl/widgets';
 import {createElement} from 'react';
@@ -27,6 +28,8 @@ describe('deck.gl 9 usage', () => {
 
   it.each([
     [DeckScatterplotLayer, 'ScatterplotLayer', 'layers'],
+    // A layer outside @deck.gl/layers: the advice names its own subpath too
+    [DeckTripsLayer, 'TripsLayer', 'geo-layers'],
     [DeckMapView, 'MapView', 'core'],
     [DeckZoomWidget, 'ZoomWidget', 'widgets']
   ])('rejects the deck.gl class %o as JSX and names its subpath', (DeckClass, name, subpath) => {
