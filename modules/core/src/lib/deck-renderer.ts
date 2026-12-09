@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {CanvasContext, Device, PresentationContext, TextureFormatColor} from '@luma.gl/core';
-import {Framebuffer} from '@luma.gl/core';
+import {Framebuffer, Texture} from '@luma.gl/core';
 import debug from '../debug/index';
 import DrawLayersPass from '../passes/draw-layers-pass';
 import PickLayersPass from '../passes/pick-layers-pass';
@@ -200,18 +200,30 @@ export default class DeckRenderer {
         );
       }
       for (let i = 0; i < 2; i++) {
-        const framebuffer = this.device.createFramebuffer({
-          id: `deck-renderbuffer-${i}`,
+        const texture = this.device.createTexture({
+          format: postProcessColorFormat,
+          usage: Texture.RENDER | Texture.SAMPLE,
+          sampler: {minFilter: 'linear', magFilter: 'linear'},
           width,
-          height,
-          colorAttachments: [postProcessColorFormat],
-          ...(this.device.type === 'webgpu' ? {depthStencilAttachment: 'depth24plus' as const} : {})
+          height
         });
-        framebuffer.colorAttachments[0].texture.setSampler({
-          minFilter: 'linear',
-          magFilter: 'linear'
-        });
-        renderBuffers.push(framebuffer);
+        try {
+          const framebuffer = this.device.createFramebuffer({
+            id: `deck-renderbuffer-${i}`,
+            width,
+            height,
+            colorAttachments: [texture],
+            ...(this.device.type === 'webgpu'
+              ? {depthStencilAttachment: 'depth24plus' as const}
+              : {})
+          });
+          framebuffer.adopt(texture);
+          renderBuffers.push(framebuffer);
+        } catch (error) {
+          texture.destroy();
+          this._deleteRenderBuffers();
+          throw error;
+        }
       }
     }
     for (const buffer of renderBuffers) {
