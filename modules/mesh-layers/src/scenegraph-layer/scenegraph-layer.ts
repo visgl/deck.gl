@@ -543,7 +543,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   }
 
   /** Draws opaque and masked primitives before blended primitives in every view. */
-  draw({context}) {
+  draw(opts) {
+    const {context} = opts;
     if (!this.state.scenegraph || (this.state.columns?.loading && !this.state.columns.length))
       return;
 
@@ -601,12 +602,15 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         ...(environmentUniforms && {pbrScene: environmentUniforms})
       });
       if (columns) {
-        columns.draw(model, renderPass, (offset, rowCount) => {
-          model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-          model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-        });
+        columns.draw(
+          model,
+          renderPass,
+          offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
+          opts.modelDrawOptions,
+          numInstances
+        );
       } else {
-        model.draw(renderPass);
+        model.draw(renderPass, opts.modelDrawOptions);
       }
     }
 

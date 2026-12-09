@@ -514,7 +514,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     }
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       jointRounded,
       capRounded,
@@ -538,7 +538,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       widthMaxPixels
     };
     model.shaderInputs.setProps({path: pathProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 
   protected _getModel(): Model {
