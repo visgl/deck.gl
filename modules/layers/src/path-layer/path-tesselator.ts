@@ -14,7 +14,7 @@ const END_CAP = 2;
 const INVALID = 4;
 
 /** Space for WebGL's final neighbor reads, including high and low XYZ components. */
-const POSITION_PADDING = 18;
+export const PATH_POSITION_PADDING = 18;
 
 // This class is set up to allow querying one attribute at a time
 // the way the AttributeManager expects it
@@ -37,7 +37,7 @@ export default class PathTesselator extends Tesselator<
       attributes: {
         positions: {
           size: 3,
-          padding: POSITION_PADDING,
+          padding: PATH_POSITION_PADDING,
           type: opts.fp64 ? Float64Array : Float32Array
         },
         // WebGPU vertex inputs use a 4-byte scalar; keep WebGL's compact uint8 buffer unchanged.
@@ -51,7 +51,7 @@ export default class PathTesselator extends Tesselator<
     super._rebuildGeometry(dataRange);
     /** First element after the packed XYZ positions. */
     const positionEnd = this.instanceCount * 3;
-    this.attributes.positions?.fill(0, positionEnd, positionEnd + POSITION_PADDING);
+    this.attributes.positions?.fill(0, positionEnd, positionEnd + PATH_POSITION_PADDING);
   }
 
   /** Get packed attribute by name */
