@@ -6,7 +6,6 @@
 
 // deck.gl ES6 components
 import {
-  COORDINATE_SYSTEM,
   MapView,
   FirstPersonView,
   OrbitView,
@@ -20,7 +19,7 @@ import {SolidPolygonLayer} from '@deck.gl/layers';
 import React, {PureComponent} from 'react';
 import autobind from 'react-autobind';
 
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 
 import LayerSelector from './components/layer-selector';
 import LayerControls from './components/layer-controls';
@@ -28,7 +27,7 @@ import LayerControls from './components/layer-controls';
 import LAYER_CATEGORIES from './examples';
 import Map from './map';
 
-import {ink} from '@luma.gl/effects';
+import {inkEffect} from '@luma.gl/engine/effects';
 
 const AMBIENT_LIGHT = new AmbientLight({
   color: [255, 255, 255],
@@ -58,7 +57,7 @@ const GLOBAL_LIGHTING_WITH_SHADOW = new LightingEffect({
   DIRECTIONAL_LIGHT_SHADOW
 });
 
-const POST_PROCESS = new PostProcessEffect(ink, {strength: 0.5});
+const POST_PROCESS = new PostProcessEffect(inkEffect, {uniforms: {ink: {strength: 0.5}}});
 
 const LAND_COVER = [
   [
@@ -88,6 +87,7 @@ export default class App extends PureComponent {
         useDevicePixels: true,
         pickingRadius: 0,
         drawPickingColors: false,
+        interleaved: true,
 
         // Model matrix manipulation
         separation: 0,
@@ -207,8 +207,8 @@ export default class App extends PureComponent {
     const modelMatrix = new Matrix4().translate([0, 0, 5 * index * separation]);
 
     switch (coordinateSystem) {
-      case COORDINATE_SYSTEM.METER_OFFSETS:
-      case COORDINATE_SYSTEM.CARTESIAN:
+      case 'meter-offsets':
+      case 'cartesian':
         const {
           settings: {rotationZ, rotationX}
         } = this.state;

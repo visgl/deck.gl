@@ -2,13 +2,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Layer, project32, picking, UNIT} from '@deck.gl/core';
+import {
+  Layer,
+  color,
+  project32,
+  picking,
+  UNIT,
+  _GPUVectorModel as GPUVectorModel
+} from '@deck.gl/core';
 import {Geometry} from '@luma.gl/engine';
-import {Model} from '@luma.gl/engine';
+import type {Model} from '@luma.gl/engine';
 
 import {TextBackgroundProps, textBackgroundUniforms} from './text-background-layer-uniforms';
+import {TextModuleProps, textUniforms} from '../text-uniforms';
 import vs from './text-background-layer-vertex.glsl';
 import fs from './text-background-layer-fragment.glsl';
+import source from './text-background-layer.wgsl';
 
 import type {
   LayerProps,
@@ -28,15 +37,17 @@ type _TextBackgroundLayerProps<DataT> = {
   sizeUnits?: Unit;
   sizeMinPixels?: number;
   sizeMaxPixels?: number;
+  fontSize?: number;
 
-  borderRadius?: number | [number, number, number, number];
-  padding?: [number, number] | [number, number, number, number];
+  borderRadius?: number | Readonly<[number, number, number, number]>;
+  padding?: Readonly<[number, number]> | Readonly<[number, number, number, number]>;
 
   getPosition?: Accessor<DataT, Position>;
   getSize?: Accessor<DataT, number>;
   getAngle?: Accessor<DataT, number>;
-  getPixelOffset?: Accessor<DataT, [number, number]>;
-  getBoundingRect?: Accessor<DataT, [number, number, number, number]>;
+  getPixelOffset?: Accessor<DataT, Readonly<[number, number]>>;
+  getBoundingRect?: Accessor<DataT, Readonly<[number, number, number, number]>>;
+  getClipRect?: Accessor<DataT, [x: number, y: number, width: number, height: number]>;
   getFillColor?: Accessor<DataT, Color>;
   getLineColor?: Accessor<DataT, Color>;
   getLineWidth?: Accessor<DataT, number>;
@@ -51,6 +62,7 @@ const defaultProps: DefaultProps<TextBackgroundLayerProps> = {
   sizeUnits: 'pixels',
   sizeMinPixels: 0,
   sizeMaxPixels: Number.MAX_SAFE_INTEGER,
+  fontSize: 1,
 
   borderRadius: {type: 'object', value: 0},
   padding: {type: 'array', value: [0, 0, 0, 0]},
@@ -60,6 +72,7 @@ const defaultProps: DefaultProps<TextBackgroundLayerProps> = {
   getAngle: {type: 'accessor', value: 0},
   getPixelOffset: {type: 'accessor', value: [0, 0]},
   getBoundingRect: {type: 'accessor', value: [0, 0, 0, 0]},
+  getClipRect: {type: 'accessor', value: [0, 0, -1, -1]},
   getFillColor: {type: 'accessor', value: [0, 0, 0, 255]},
   getLineColor: {type: 'accessor', value: [0, 0, 0, 255]},
   getLineWidth: {type: 'accessor', value: 1}
@@ -76,7 +89,12 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
   };
 
   getShaders() {
-    return super.getShaders({vs, fs, modules: [project32, picking, textBackgroundUniforms]});
+    return super.getShaders({
+      vs,
+      fs,
+      source,
+      modules: [project32, color, picking, textBackgroundUniforms, textUniforms]
+    });
   }
 
   initializeState() {
@@ -85,27 +103,39 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
         size: 3,
         type: 'float64',
         fp64: this.use64bitPositions(),
+        ...this.usePositionTransforms(),
         transition: true,
         accessor: 'getPosition'
       },
+      // Interleave six inputs to stay below WebGPU's portable vertex-buffer and storage-buffer limits.
       instanceSizes: {
         size: 1,
         transition: true,
+        bufferGroup: 'text-background-instance-data',
         accessor: 'getSize',
         defaultValue: 1
       },
       instanceAngles: {
         size: 1,
         transition: true,
+        bufferGroup: 'text-background-instance-data',
         accessor: 'getAngle'
       },
       instanceRects: {
         size: 4,
+        bufferGroup: 'text-background-instance-data',
         accessor: 'getBoundingRect'
+      },
+      instanceClipRect: {
+        size: 4,
+        bufferGroup: 'text-background-instance-data',
+        accessor: 'getClipRect',
+        defaultValue: [0, 0, -1, -1]
       },
       instancePixelOffsets: {
         size: 2,
         transition: true,
+        bufferGroup: 'text-background-instance-data',
         accessor: 'getPixelOffset'
       },
       instanceFillColors: {
@@ -125,6 +155,7 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
       instanceLineWidths: {
         size: 1,
         transition: true,
+        bufferGroup: 'text-background-instance-data',
         accessor: 'getLineWidth',
         defaultValue: 1
       }
@@ -142,7 +173,7 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
   }
 
   draw({uniforms}) {
-    const {billboard, sizeScale, sizeUnits, sizeMinPixels, sizeMaxPixels, getLineWidth} =
+    const {billboard, sizeScale, sizeUnits, sizeMinPixels, sizeMaxPixels, getLineWidth, fontSize} =
       this.props;
     let {padding, borderRadius} = this.props;
 
@@ -151,29 +182,39 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
     }
 
     if (!Array.isArray(borderRadius)) {
-      borderRadius = [borderRadius, borderRadius, borderRadius, borderRadius];
+      borderRadius = [
+        borderRadius as number,
+        borderRadius as number,
+        borderRadius as number,
+        borderRadius as number
+      ];
     }
 
     const model = this.state.model!;
     const textBackgroundProps: TextBackgroundProps = {
       billboard,
       stroked: Boolean(getLineWidth),
-      borderRadius,
+      borderRadius: borderRadius as [number, number, number, number],
       padding: padding as [number, number, number, number],
       sizeUnits: UNIT[sizeUnits],
       sizeScale,
       sizeMinPixels,
       sizeMaxPixels
     };
-    model.shaderInputs.setProps({textBackground: textBackgroundProps});
+    const textProps: TextModuleProps = {
+      fontSize,
+      viewport: this.context.viewport
+    };
+    model.shaderInputs.setProps({textBackground: textBackgroundProps, text: textProps});
     model.draw(this.context.renderPass);
   }
 
   protected _getModel(): Model {
-    // a square that minimally cover the unit circle
-    const positions = [0, 0, 1, 0, 0, 1, 1, 1];
+    // Unit square, top row first: the shader flips y, so this order keeps the strip front-facing
+    // (counter-clockwise) and it survives back-face culling, which GlobeView enables by default
+    const positions = [0, 1, 1, 1, 0, 0, 1, 0];
 
-    return new Model(this.context.device, {
+    return new GPUVectorModel(this.context.device, {
       ...this.getShaders(),
       id: this.props.id,
       bufferLayout: this.getAttributeManager()!.getBufferLayouts(),

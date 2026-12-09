@@ -72,7 +72,7 @@ returns the shaders and modules used by the layer in an object:
 * `vs`: string, GLSL source of the vertex shader
 * `fs`: string, GLSL source of the fragment shader
 * `modules`: Array, list of shader modules to be used
-* `inject`: Object, map from injection points to custom GLSL code to be injected
+* `plugins`: Array of `ShaderPlugin` descriptors contributing modules and injection target injections
 
 Read about [writing your own shaders](./writing-shaders.md).
 
@@ -206,7 +206,6 @@ attribute vec3 instanceNormals;
 attribute vec4 instanceColors;
 attribute vec3 instancePositions;
 attribute vec3 instancePositions64Low;
-attribute vec3 instancePickingColors;
 
 /* New attribute */
 attribute flat instanceRadiusPixels;
@@ -228,7 +227,7 @@ void main(void) {
 
   vColor = vec4(lightColor, instanceColors.a * opacity) / 255.0;
 
-  picking_setPickingColor(instancePickingColors);
+  picking_setPickingColorFromInstanceID();
 }
 `;
 ```

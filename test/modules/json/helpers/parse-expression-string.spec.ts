@@ -3,8 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 // Based on https://github.com/donmccurdy/expression-eval under MIT license
-import test from 'tape-promise/tape';
-import parseExpressionString from '@deck.gl/json/helpers/parse-expression-string';
+import {test, expect} from 'vitest';
+import {parseExpressionString} from '@deck.gl/json/helpers/parse-expression-string';
 
 const row = Object.freeze({
   foo: {
@@ -79,6 +79,8 @@ const TEST_CASES = [
   {expr: 'false || true', expected: true},
   {expr: 'true && false', expected: false},
 
+  {expr: 'missing.value', expected: undefined},
+
   // member expression
   {expr: 'foo.bar', expected: 'baz'},
   {expr: 'foo["bar"]', expected: 'baz'},
@@ -104,36 +106,48 @@ const TEST_CASES = [
   {expr: 'this.three', expected: 3}
 ];
 
-const isAccessor = true;
-
-test('parseExpressionString', t => {
+test('parseExpressionString', () => {
   for (const testCase of TEST_CASES) {
     const isErrorCase = Boolean(testCase.errorRegex);
     if (isErrorCase) {
-      t.throws(
-        () => parseExpressionString(testCase.expr, null, isAccessor),
-        testCase.errorRegex,
-        `throws on ${testCase.expr}`
+      expect(() => parseExpressionString(testCase.expr), `throws on ${testCase.expr}`).toThrow(
+        testCase.errorRegex
       );
       /* eslint-disable-next-line no-continue */
       continue;
     }
-    const func = parseExpressionString(testCase.expr, null, isAccessor);
+    const func = parseExpressionString(testCase.expr);
 
-    t.ok(func, `parseExpressionString converted ${testCase.expr}`);
-    t.deepEquals(
+    expect(func, `parseExpressionString converted ${testCase.expr}`).toBeTruthy();
+    expect(
       func(row),
-      testCase.expected,
       `parseExpressionString correctly evaluated ${testCase.expr} to ${testCase.expected}`
-    );
+    ).toEqual(testCase.expected);
   }
 
-  const func = parseExpressionString('-', null, isAccessor);
-  t.deepEquals(
-    func('identity'),
-    'identity',
-    'parseExpressionString of - returns a cached identity function'
+  const func = parseExpressionString('-');
+  expect(func('identity'), 'parseExpressionString of - returns a cached identity function').toEqual(
+    'identity'
   );
+});
 
-  t.end();
+test('JSON accessors short-circuit logical expressions', () => {
+  const row = {
+    get unused() {
+      throw new Error('Unexpected property access');
+    }
+  };
+  expect(parseExpressionString('false && unused')(row)).toBe(false);
+  expect(parseExpressionString('true || unused')(row)).toBe(true);
+});
+
+test('JSON accessors reject restricted members', () => {
+  for (const key of ['__proto__', 'prototype', 'constructor']) {
+    const row = {data: {}, key};
+    for (const expression of [`data.${key}`, `data["${key}"]`, 'data[key]']) {
+      expect(() => parseExpressionString(expression)(row)).toThrow(
+        `Access to member "${key}" disallowed`
+      );
+    }
+  }
 });

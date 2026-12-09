@@ -3,42 +3,74 @@ name: website
 on:
   push:
     branches:
+      - master
       - '*-release'
+  workflow_dispatch:
 
 jobs:
   check_branch:
     runs-on: ubuntu-latest
     outputs:
-      should_deploy: ${{ endsWith(github.ref, steps.get_version.outputs.latest) }}
+      should_deploy: ${{ steps.deploy_config.outputs.should_deploy }}
+      target_folder: ${{ steps.deploy_config.outputs.target_folder }}
+      website_base_url: ${{ steps.deploy_config.outputs.website_base_url }}
 
     steps:
       - name: Get version
         id: get_version
+        if: github.ref_name != 'master'
         run: |
           LATEST=$(npm show deck.gl@latest version | grep -o -E "^[0-9]+\.[0-9]+")
           echo "latest=${LATEST}-release" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve deploy config
+        id: deploy_config
+        env:
+          LATEST_RELEASE_BRANCH: ${{ steps.get_version.outputs.latest }}
+        run: |
+          if [ "${GITHUB_REF_NAME}" = "master" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "target_folder=next" >> "$GITHUB_OUTPUT"
+            echo "website_base_url=/next/" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF_NAME}" = "${LATEST_RELEASE_BRANCH}" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "target_folder=" >> "$GITHUB_OUTPUT"
+            echo "website_base_url=/" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "target_folder=" >> "$GITHUB_OUTPUT"
+            echo "website_base_url=/" >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
     runs-on: ubuntu-latest
     needs: check_branch
-    
+    concurrency:
+      group: website-gh-pages-${{ needs.check_branch.outputs.target_folder || 'root' }}
+      cancel-in-progress: false
+
     permissions:
       contents: write
 
-    if: ${{ github.repository_owner == 'visgl' && needs.check_branch.outputs.should_deploy }}
+    if: ${{ github.repository_owner == 'visgl' && needs.check_branch.outputs.should_deploy == 'true' }}
 
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
 
-      - name: Use Node.js
-        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '18.x'
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable yarn
 
       - name: Install dependencies
         run: |
+          yarn install --immutable
           yarn bootstrap
           (cd website && yarn)
 
@@ -47,12 +79,31 @@ jobs:
           MapboxAccessToken: ${{ secrets.MAPBOX_ACCESS_TOKEN }}
           GoogleMapsAPIKey: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           GoogleMapsMapId: ${{ secrets.GOOGLE_MAPS_MAP_ID }}
+          WEBSITE_BASE_URL: ${{ needs.check_branch.outputs.website_base_url }}
         run: (cd website && yarn build)
 
-      - name: Deploy
-        uses: JamesIves/github-pages-deploy-action@15de0f09300eea763baee31dff6c6184995c5f6a # 4.7.2
+      # Pages checks the branch root, even when the site lives under /next/.
+      - name: Prepare Pages marker
+        run: |
+          mkdir -p "website-pages-marker"
+          touch "website-pages-marker/.nojekyll"
+
+      - name: Disable Jekyll at the Pages branch root
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # 4.9.0
         with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: gh-pages
-          FOLDER: website/build
-          CLEAN: true
+          token: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+          branch: gh-pages
+          folder: website-pages-marker
+          clean: false
+
+      - name: Deploy
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # 4.9.0
+        with:
+          token: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+          branch: gh-pages
+          folder: website/build
+          target-folder: ${{ needs.check_branch.outputs.target_folder }}
+          clean: true
+          clean-exclude: |
+            next
+            .nojekyll

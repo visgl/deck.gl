@@ -6,25 +6,43 @@ This module contains the following widgets:
 
 ### Navigation Widgets
 
-- [ZoomWidget](./zoom-widget.md)
+- [GimbalWidget](./gimbal-widget.md)
 - [ResetViewWidget](./reset-view-widget.md)
-<!-- - [GimbalWidget](./gimbal-widget.md) -->
+- [ZoomWidget](./zoom-widget.md)
+- [ScrollbarWidget](./scrollbar-widget.md)
 
 ### Geospatial Widgets
 
 - [CompassWidget](./compass-widget.md)
-<!-- - [ScaleWidget](./scale-widget.md) -->
-<!-- - [GeolocateWidget](./geolocate-widget.md) -->
+- [GeocoderWidget](./geocoder-widget.md)
+- [ScaleWidget](./scale-widget.md)
+- [_LegendWidget](./color-scale-widget.md)
+
+### View Widgets
+
+- [FullscreenWidget](./fullscreen-widget.md)
+- [SplitterWidget](./splitter-widget.md)
+- [View Layout](./view-layout.md)
+
+### Information Widgets
+
+- [ContextMenuWidget](./context-menu-widget.md)
+- [InfoWidget](./info-widget.md)
+- [PopupWidget](./popup-widget.md)
+
+### Control Widgets
+
+- [IconWidget](./icon-widget.md)
+- [ToggleWidget](./toggle-widget.md)
+- [SelectorWidget](./selector-widget.md)
+- [TimelineWidget](./timeline-widget.md)
 
 ### Utility Widgets
 
-- [FullscreenWidget](./fullscreen-widget.md)
-- [ScreenshotWidget](./screenshot-widget.md)
 - [LoadingWidget](./loading-widget.md)
+- [ScreenshotWidget](./screenshot-widget.md)
+- [StatsWidget](./stats-widget.md)
 - [ThemeWidget](./theme-widget.md)
-- [InfoWidget](./info-widget.md)
-- [SplitterWidget](./splitter-widget.md)
-- [TimelineWidget](./timeline-widget.md)
 
 ## Installation
 
@@ -112,33 +130,158 @@ new Deck({
 });
 ```
 
+### Using with Multiple Views
+
+Widgets with UI (e.g. a button or panel) can be positioned relative to the deck.gl view they are controlling, via the `viewId` and `placement` props. See [WidgetProps](../core/widget.md#widgetprops).
+
+The `viewId` selects a deck-managed view container under the shared widget root, and the `placement` prop positions the widget within that container:
+
+```ts
+new Deck({
+  views:[
+    new MapView({id: 'left-map'}),
+    new MapView({id: 'right-map'})
+  ],
+  widgets: [
+    new FullscreenWidget({placement: 'top-right'}),
+    new ZoomWidget({viewId: 'left-map'}),
+    new GimbalWidget({viewId: 'right-map'}),
+  ]
+})
+```
+
+This configuration will result in the following HTML structure:
+
+```html
+<!-- map container -->
+<div class="deck-widget-container">
+  <canvas id="deckgl-overlay">
+  <!-- size of full map container -->
+  <div>
+    <div class="top-right">
+      </FullscreenWidget>
+    </div>
+  </div>
+  <!-- size and position of the "left-map" view -->
+  <div>
+    <div class="top-left">
+      </ZoomWidget>
+    </div>
+  </div>
+  <!-- size and position of the "right-map" view -->
+  <div>
+    <div class="top-left">
+      </GimbalWidget>
+    </div>
+  </div>
+</div>
+```
+
+Remarks:
+
+* Widgets in the default container will be overlapped by view-specific widgets.
+* Widget UI with dynamic positioning, such as an `InfoWidget`, may not expose the `placement` prop as they control positioning internally.
+* For more information about using multiple deck.gl views, see the [Using Multiple Views](../../developer-guide/views.md#using-multiple-views) guide.
+
+### Using with Multiple Canvases
+
+When [`Deck._canvases`](../core/deck.md#_canvases) is supplied, deck.gl still mounts generated widget DOM under one shared `.deck-widget-container`. A widget's `viewId` selects the view used for positioning and event handling; that view's [`canvasId`](../core/view.md#canvasid) determines which presentation-canvas bounds offset the view container. The widget is not reparented into the canvas element.
+
+```ts
+new Deck({
+  parent: document.getElementById('deck-root'),
+  _canvases: ['canvas-london', 'canvas-tokyo'],
+  views: [
+    new MapView({id: 'london', canvasId: 'canvas-london'}),
+    new MapView({id: 'tokyo', canvasId: 'canvas-tokyo'})
+  ],
+  widgets: [
+    new ZoomWidget({viewId: 'london'}),
+    new ZoomWidget({id: 'tokyo-zoom', viewId: 'tokyo'})
+  ]
+});
+```
+
+Widgets without a `viewId` stay in the root widget container and are positioned relative to the shared parent, not a specific presentation canvas. Use a common `parent` that covers the presentation canvases when deck-managed widgets need to span them. To opt out of deck-managed positioning, supply an HTMLElement through [`_container`](../core/widget.md#_container).
+
+## Controlled vs Uncontrolled Mode
+
+Many deck.gl widgets support both controlled and uncontrolled modes, similar to React form components.
+
+### Uncontrolled Mode (Default)
+
+By default, widgets manage their own internal state. You can optionally provide an initial value and receive callbacks when the state changes:
+
+```ts
+new ThemeWidget({
+  initialThemeMode: 'light',
+  onThemeModeChange: (mode) => console.log('Theme changed:', mode)
+})
+```
+
+### Controlled Mode
+
+When you provide a state prop (e.g., `themeMode`, `fullscreen`, `time`), the widget enters controlled mode. In this mode, the widget's state is driven entirely by the prop value, and you must update it via callbacks:
+
+```ts
+let themeMode = 'light';
+
+new ThemeWidget({
+  themeMode,
+  onThemeModeChange: (mode) => {
+    themeMode = mode;
+    deck.setProps({widgets: [new ThemeWidget({themeMode, onThemeModeChange: ...})]});
+  }
+})
+```
+
+### Reading Widget State
+
+Widgets with internal state expose getter methods (e.g., `getThemeMode()`, `getFullscreen()`) that return the current state regardless of whether the widget is controlled or uncontrolled.
+
 ## Writing new Widgets
 
-A widget should inherit the `Widget` class. 
+A widget should extend the [`Widget`](../core/widget.md) class.
 Here is a custom widget that shows a spinner while layers are loading:
 
 ```ts
 import {Deck, Widget} from '@deck.gl/core';
+import type {Layer, WidgetProps, WidgetPlacement} from '@deck.gl/core';
 
-class LoadingIndicator extends Widget {
-  element?: HTMLDivElement;
-  size: number;
+type LoadingIndicatorProps = WidgetProps & {
+  placement?: WidgetPlacement;
+  size?: number;
+};
 
-  constructor(options: {
-    size: number;
-  }) {
-    this.size = options.size;
+class LoadingIndicator extends Widget<LoadingIndicatorProps> {
+  static defaultProps: Required<LoadingIndicatorProps> = {
+    ...Widget.defaultProps,
+    id: 'loading-indicator',
+    placement: 'top-left',
+    size: 32
+  };
+
+  className = 'spinner';
+  placement: WidgetPlacement = 'top-left';
+  loading = false;
+
+  constructor(props: LoadingIndicatorProps = {}) {
+    super(props);
+    this.placement = this.props.placement;
   }
 
   onRenderHTML(el: HTMLElement) {
-    el.className = 'spinner';
-    el.style.width = `${this.size}px`;
+    el.style.width = `${this.props.size}px`;
+    el.style.display = this.loading ? 'block' : 'none';
     // TODO - create animation for .spinner in the CSS stylesheet
   }
 
-  onRedraw({layers}) {
-    const isVisible = layers.some(layer => !layer.isLoaded);
-    this.rootElement.style.display = isVisible ? 'block' : 'none';
+  onRedraw({layers}: {layers: Layer[]}) {
+    const loading = layers.some(layer => !layer.isLoaded);
+    if (loading !== this.loading) {
+      this.loading = loading;
+      this.updateHTML();
+    }
   }
 }
 
@@ -146,6 +289,12 @@ new Deck({
   widgets: [new LoadingIndicator({size: 48})]
 });
 ```
+
+For a full walk-through of the widget lifecycle, styling, and using Preact or React to render widget UI, see the [Writing Custom Widgets](../../developer-guide/custom-widgets/README.md) developer guide.
+
+## Tooltips
+
+Built-in button widgets show styled tooltips on hover. See [Widget Tooltips](./tooltips) for customization and usage in custom widgets.
 
 ## Themes and Styling
 

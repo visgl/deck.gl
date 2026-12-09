@@ -6,19 +6,12 @@
 import {CompositeLayer} from '@deck.gl/core';
 import {JSONConverter, JSONConfiguration} from '@deck.gl/json';
 
-import {
-  MapView,
-  FirstPersonView,
-  OrbitView,
-  OrthographicView,
-  COORDINATE_SYSTEM
-} from '@deck.gl/core';
+import {MapView, FirstPersonView, OrbitView, OrthographicView} from '@deck.gl/core';
 import * as layers from '@deck.gl/layers';
-import GL from '@luma.gl/constants';
 
 const DEFAULT_CONFIGURATION = {
   classes: Object.assign({MapView, FirstPersonView, OrbitView, OrthographicView}, layers),
-  enumerations: {COORDINATE_SYSTEM, GL}
+  enumerations: {GL: globalThis.WebGL2RenderingContext ?? {}}
 };
 
 const defaultProps = {
@@ -29,9 +22,11 @@ const defaultProps = {
 
 export default class JSONLayer extends CompositeLayer {
   initializeState() {
+    const configuration = new JSONConfiguration(DEFAULT_CONFIGURATION);
+    configuration.merge(this.props.configuration);
     this.state = {
       jsonConverter: new JSONConverter({
-        configuration: new JSONConfiguration(DEFAULT_CONFIGURATION, this.props.configuration)
+        configuration
       }),
       layers: []
     };

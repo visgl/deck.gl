@@ -2,11 +2,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
-import {project, phongLighting} from '@deck.gl/core';
+import {test, expect} from 'vitest';
+import {project, phongMaterial} from '@deck.gl/core';
 import {mergeShaders} from '@deck.gl/core/utils/shader';
 
 const TEST_SHADERS = {vs: 'vs', fs: 'fs'};
+const discardPlugin = {name: 'discard', injections: {'glsl:fs:#main-start': 'discard;'}};
+const colorPlugin = {
+  name: 'color',
+  injections: {'glsl:fs:#main-end': 'filter_pickingColor(gl_FragColor);'}
+};
 
 const TEST_CASES = [
   {
@@ -19,14 +24,14 @@ const TEST_CASES = [
     input: {
       defines: {DRAW: 1},
       modules: [project],
-      inject: {'fs#main-start': 'discard;'}
+      plugins: [discardPlugin]
     },
     output: {
       vs: 'vs',
       fs: 'fs',
       defines: {DRAW: 1},
       modules: [project],
-      inject: {'fs#main-start': 'discard;'}
+      plugins: [discardPlugin]
     }
   },
   {
@@ -34,26 +39,36 @@ const TEST_CASES = [
     input: {
       vs: 'vs-v2',
       defines: {DRAW: 0, EXTRUDE: 1},
-      modules: [phongLighting],
-      inject: {'fs#main-end': 'filter_pickingColor(gl_FragColor);'}
+      modules: [phongMaterial],
+      plugins: [colorPlugin]
     },
     output: {
       vs: 'vs-v2',
       fs: 'fs',
       defines: {DRAW: 0, EXTRUDE: 1},
-      modules: [project, phongLighting],
-      inject: {'fs#main-start': 'discard;', 'fs#main-end': 'filter_pickingColor(gl_FragColor);'}
+      modules: [project, phongMaterial],
+      plugins: [discardPlugin, colorPlugin]
     }
   }
 ];
 
-test('mergeShaders', t => {
+test('mergeShaders', () => {
   let shaders = TEST_SHADERS;
 
   for (const testCase of TEST_CASES) {
     shaders = mergeShaders(shaders, testCase.input);
-    t.deepEqual(shaders, testCase.output, `${testCase.title} returned correct result`);
+    expect(shaders, `${testCase.title} returned correct result`).toEqual(testCase.output);
   }
+});
 
-  t.end();
+test('mergeShaders preserves layer and extension plugins in order', () => {
+  const basePlugin = {name: 'base'};
+  const firstPlugin = {name: 'first'};
+  const secondPlugin = {name: 'second'};
+  const shaders = {plugins: [basePlugin]};
+  const merged = mergeShaders(mergeShaders(shaders, {plugins: [firstPlugin]}), {
+    plugins: [secondPlugin]
+  });
+  expect(merged.plugins).toEqual([basePlugin, firstPlugin, secondPlugin]);
+  expect(shaders.plugins).toEqual([basePlugin]);
 });

@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {registerLoaders} from '@loaders.gl/core';
-import {BinaryPointFeature} from '@loaders.gl/schema';
+import {BinaryPointFeature} from '@loaders.gl/core/schema';
 import CartoPropertiesTileLoader from './schema/carto-properties-tile-loader';
 import CartoVectorTileLoader from './schema/carto-vector-tile-loader';
 registerLoaders([CartoPropertiesTileLoader, CartoVectorTileLoader]);
@@ -27,8 +27,11 @@ import {createPointsFromLines, createPointsFromPolygons} from './label-utils';
 import {createEmptyBinary} from '../utils';
 import PointLabelLayer from './point-label-layer';
 
+const MVT_BBOX: GeoBoundingBox = {west: 0, east: 1, south: 0, north: 1};
+
 const defaultProps: DefaultProps<VectorTileLayerProps> = {
   ...MVTLayer.defaultProps,
+  coordinateSystem: 'lnglat',
   autoLabels: false,
   data: TilejsonPropType,
   dataComparator: TilejsonPropType.equal,
@@ -68,9 +71,9 @@ export default class VectorTileLayer<
     super(...propObjects);
   }
 
-  initializeState(): void {
-    super.initializeState();
-    this.setState({binary: true});
+  protected useBinary(): boolean {
+    // Both CARTO's native tiles and its MVT loader always return binary geometry.
+    return true;
   }
 
   updateState(parameters) {
@@ -159,7 +162,14 @@ export default class VectorTileLayer<
     };
 
     if (this.state.mvt) {
-      subLayers.push(super.renderSubLayers(props) as GeoJsonLayer);
+      const subLayerProps = {
+        ...props,
+        _subLayerProps: {
+          ...props._subLayerProps,
+          ...defaultToPointLabelLayer
+        }
+      };
+      subLayers.push(super.renderSubLayers(subLayerProps) as GeoJsonLayer);
     } else {
       const {west, south, east, north} = tileBbox;
 
@@ -205,7 +215,12 @@ export default class VectorTileLayer<
         ) as BinaryPointFeature;
       }
       if (props.data.polygons && props.data.polygons.positions.value.length > 0) {
-        labelData.points = createPointsFromPolygons(props.data.polygons, tileBbox, props);
+        labelData.points = createPointsFromPolygons(
+          props.data.polygons,
+          this.state.mvt ? MVT_BBOX : tileBbox,
+          props,
+          tileBbox
+        );
       }
 
       subLayers.push(
@@ -227,7 +242,7 @@ export default class VectorTileLayer<
     }
 
     // Sort layers so that label layers are rendered after the main layer
-    const validLayers = layers.flat().filter(Boolean) as Layer[];
+    const validLayers = (layers || []).flat().filter(Boolean) as Layer[];
     validLayers.sort((a: Layer, b: Layer) => {
       const aHasLabel = a.id.includes('labels');
       const bHasLabel = b.id.includes('labels');

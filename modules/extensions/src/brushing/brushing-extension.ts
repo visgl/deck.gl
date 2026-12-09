@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {LayerExtension} from '@deck.gl/core';
-import shaderModule, {BrushingModuleProps} from './shader-module';
+import {addBrushingAttributes} from './attributes';
+import {brushingPlugin, BrushingModuleProps} from './shader-module';
 
 import type {Layer, LayerContext, Accessor} from '@deck.gl/core';
 
@@ -20,7 +21,7 @@ export type BrushingExtensionProps<DataT = any> = {
    * Called to retrieve an arbitrary position for each object that it will be filtered by.
    * Only effective if `brushingTarget` is set to `custom`.
    */
-  getBrushingTarget?: Accessor<DataT, [number, number]>;
+  getBrushingTarget?: Accessor<DataT, Readonly<[number, number]>>;
   /**
    * Enable/disable brushing. If brushing is disabled, all objects are rendered.
    * @default true
@@ -43,20 +44,14 @@ export default class BrushingExtension extends LayerExtension {
 
   getShaders(): any {
     return {
-      modules: [shaderModule]
+      plugins: [brushingPlugin]
     };
   }
 
   initializeState(this: Layer<BrushingExtensionProps>, context: LayerContext, extension: this) {
     const attributeManager = this.getAttributeManager();
     if (attributeManager) {
-      attributeManager.add({
-        brushingTargets: {
-          size: 2,
-          stepMode: 'dynamic',
-          accessor: 'getBrushingTarget'
-        }
-      });
+      addBrushingAttributes(attributeManager);
     }
 
     // Trigger redraw when mouse moves

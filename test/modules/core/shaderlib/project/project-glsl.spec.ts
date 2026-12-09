@@ -2,17 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
+import {test, expect} from 'vitest';
 
-import {
-  COORDINATE_SYSTEM,
-  WebMercatorViewport,
-  OrthographicViewport,
-  project,
-  ProjectProps
-} from '@deck.gl/core';
-import {Matrix4, Vector3, config, equals, NumericArray, NumberArray3} from '@math.gl/core';
-import {fp64} from '@luma.gl/shadertools';
+import {WebMercatorViewport, OrthographicViewport, project, ProjectProps} from '@deck.gl/core';
+import {Matrix4, Vector3, config, equals, NumericArray, NumberArray3} from '@math.gl/core/matrix';
+import {fp64} from '@luma.gl/shaders';
 const {fp64LowPart} = fp64;
 
 import {
@@ -22,7 +16,9 @@ import {
   testUniforms,
   verifyGPUResult
 } from './project-glsl-test-utils';
+import {device} from '@deck.gl/test-utils/vitest';
 const PIXEL_TOLERANCE = 1e-4;
+const webglTest = device.type === 'webgl' ? test : test.skip;
 
 const TEST_VIEWPORT = new WebMercatorViewport({
   longitude: -122,
@@ -112,7 +108,7 @@ const TEST_CASES: TestCase[] = [
     title: 'LNGLAT mode',
     projectProps: {
       viewport: TEST_VIEWPORT,
-      coordinateSystem: COORDINATE_SYSTEM.LNGLAT
+      coordinateSystem: 'lnglat'
     },
     tests: [
       {
@@ -179,7 +175,7 @@ const TEST_CASES: TestCase[] = [
     title: 'LNGLAT mode - auto offset',
     projectProps: {
       viewport: TEST_VIEWPORT_HIGH_ZOOM,
-      coordinateSystem: COORDINATE_SYSTEM.LNGLAT
+      coordinateSystem: 'lnglat'
     },
     tests: [
       {
@@ -224,7 +220,7 @@ const TEST_CASES: TestCase[] = [
     title: 'METER_OFFSETS mode',
     projectProps: {
       viewport: TEST_VIEWPORT,
-      coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+      coordinateSystem: 'meter-offsets',
       coordinateOrigin: [-122.05, 37.92, 0],
       modelMatrix: new Matrix4().translate([0, 0, 100])
     },
@@ -260,7 +256,7 @@ const TEST_CASES: TestCase[] = [
     title: 'LNGLAT_OFFSETS mode',
     projectProps: {
       viewport: TEST_VIEWPORT,
-      coordinateSystem: COORDINATE_SYSTEM.LNGLAT_OFFSETS,
+      coordinateSystem: 'lnglat-offsets',
       coordinateOrigin: [-122.05, 37.92, 0]
     },
     tests: [
@@ -290,10 +286,40 @@ const TEST_CASES: TestCase[] = [
     ]
   },
   {
+    title: 'CARTESIAN mode',
+    projectProps: {
+      viewport: TEST_VIEWPORT,
+      coordinateSystem: 'cartesian'
+    },
+    tests: [
+      {
+        name: 'project_position',
+        vs: TRANSFORM_VS.project_position,
+        testProps: {
+          // common space position with z in meters
+          uPos: [...TEST_VIEWPORT.projectFlat([-122, 38]), 1000] as NumberArray3,
+          uPos64Low: [0, 0, 0]
+        },
+        // z is scaled at the viewport latitude, same as in WEB_MERCATOR_AUTO_OFFSET mode
+        output: TEST_VIEWPORT.projectPosition([-122, 38, 1000]).concat([1]),
+        precision: PIXEL_TOLERANCE
+      },
+      {
+        name: 'project_common_position_to_clipspace(vec4)',
+        vs: TRANSFORM_VS.project_common_position_to_clipspace,
+        testProps: {
+          uPos: [...TEST_VIEWPORT.projectFlat([-122, 38]), 1000] as NumberArray3
+        },
+        output: TEST_VIEWPORT.project([-122, 38, 1000]),
+        precision: PIXEL_TOLERANCE
+      }
+    ]
+  },
+  {
     title: 'IDENTITY mode with modelMatrix',
     projectProps: {
       viewport: TEST_VIEWPORT_ORTHO,
-      coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+      coordinateSystem: 'cartesian',
       modelMatrix: new Matrix4().rotateZ(Math.PI / 2).translate([0, 0, 10])
     },
     tests: [
@@ -324,34 +350,35 @@ const TEST_CASES: TestCase[] = [
   }
 ];
 
-test('project#vs', async t => {
+webglTest('project#vs', async () => {
   const oldEpsilon = config.EPSILON;
 
-  for (const testCase of TEST_CASES) {
-    t.comment(testCase.title);
+  try {
+    for (const testCase of TEST_CASES) {
+      console.log(testCase.title);
 
-    for (const {name, vs, testProps, output, precision = 1e-7} of testCase.tests) {
-      config.EPSILON = precision;
-      let actual: NumericArray = await runOnGPU({
-        vs,
-        varying: 'outValue',
-        modules: [project, testUniforms],
-        vertexCount: 1,
-        shaderInputProps: {
-          project: testCase.projectProps,
-          test: testProps
-        }
-      });
+      for (const {name, vs, testProps, output, precision = 1e-7} of testCase.tests) {
+        config.EPSILON = precision;
+        let actual: NumericArray = await runOnGPU({
+          vs,
+          varying: 'outValue',
+          modules: [project, testUniforms],
+          vertexCount: 1,
+          shaderInputProps: {
+            project: testCase.projectProps,
+            test: testProps
+          }
+        });
 
-      t.is(verifyGPUResult(actual, output), true, name);
+        expect(verifyGPUResult(actual, output), name).toBe(true);
+      }
     }
+  } finally {
+    config.EPSILON = oldEpsilon;
   }
-
-  config.EPSILON = oldEpsilon;
-  t.end();
 });
 
-test('project#vs#project_get_orientation_matrix', async t => {
+webglTest('project#vs#project_get_orientation_matrix', async () => {
   const vs = `\
 #version 300 es
 
@@ -361,7 +388,7 @@ void main() {
   mat3 transform = project_get_orientation_matrix(test.uDirUp);
   outValue = transform * test.uInput;
 }
-  `;
+`;
   const runTransform = async (up: NumericArray, v: NumericArray): Promise<Vector3> => {
     const result = await runOnGPU({
       vs,
@@ -371,7 +398,7 @@ void main() {
       shaderInputProps: {
         project: {
           viewport: TEST_VIEWPORT,
-          coordinateSystem: COORDINATE_SYSTEM.LNGLAT
+          coordinateSystem: 'lnglat'
         },
         test: {uDirUp: up as NumberArray3, uInput: v as NumberArray3}
       }
@@ -393,20 +420,24 @@ void main() {
     const up = matrix.transformAsVector([0, 0, 1]);
 
     const transformedUp = await runTransform(up, [0, 0, 1]);
-    t.comment(`actual=${transformedUp}`);
-    t.comment(`expected=${up}`);
-    t.ok(equals(transformedUp, up, 1e-7), 'Transformed up as expected');
+    console.log(`actual=${transformedUp}`);
+    console.log(`expected=${up}`);
+    expect(equals(transformedUp, up, 1e-7), 'Transformed up as expected').toBeTruthy();
 
     const transformedA = await runTransform(up, vectorA);
-    t.ok(equals(transformedA.length, vectorA.length, 1e-7), 'Vector length is preserved');
+    expect(
+      equals(transformedA.length, vectorA.length, 1e-7),
+      'Vector length is preserved'
+    ).toBeTruthy();
     const transformedB = await runTransform(up, vectorB);
-    t.ok(equals(transformedB.length, vectorB.length, 1e-7), 'Vector length is preserved');
+    expect(
+      equals(transformedB.length, vectorB.length, 1e-7),
+      'Vector length is preserved'
+    ).toBeTruthy();
 
-    t.ok(
+    expect(
       equals(transformedA.normalize().dot(transformedB.normalize()), angleAB, 1e-7),
       'Angle between vectors is preserved'
-    );
+    ).toBeTruthy();
   }
-
-  t.end();
 });

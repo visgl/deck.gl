@@ -1,3 +1,7 @@
+---
+description: "Reference for the @deck.gl/json prefixes: @@type, @@function, @@# constants and enumerations, and @@= accessor expressions."
+---
+
 # Conversion Reference
 
 | Prefix | Description | Example usage |
@@ -213,52 +217,29 @@ Often deck.gl visualizations require access to particular enumerations. For this
  object can also contain a map of enumerations that should be made available to the @deck.gl/json string
 resolver. The `@@#` prefix on an enumeration triggers this lookup.
 
-For example, when this configuration is passed to the `JSONConverter`–
+For example, supply a named set of radius units in the `JSONConverter` configuration.
 
 ```js
-import {COORDINATE_SYSTEM} from '@deck.gl/core';
-import GL from '@luma.gl/constants';
+import {ScatterplotLayer} from '@deck.gl/layers';
 
 const configuration = {
-  ...
+  classes: {ScatterplotLayer},
   enumerations: {
-    COORDINATE_SYSTEM,
-    GL
+    RadiusUnits: {METERS: 'meters', PIXELS: 'pixels'}
   }
 };
 ```
 
-and used to resolve this JSON object–
+The following JSON creates a scatterplot with `radiusUnits` set to `'meters'`.
 
 ```json
 {
   "layers": [
     {
       "@@type": "ScatterplotLayer",
-      "data": ...,
-      "coordinateSystem": "@@#COORDINATE_SYSTEM.METER_OFFSETS",
-      "parameters": {
-        "blend": true,
-        "blendFunc": ["@@#GL.ONE", "@@#GL.ZERO", "@@#GL.SRC_ALPHA", "@@#GL.DST_ALPHA"]
-      }
+      "data": [],
+      "radiusUnits": "@@#RadiusUnits.METERS"
     }
-  ]
-}
-```
-
-the `@@#<enum-name>.<enum-value>` will be resolved to values in the `enumerations` config:
-
-```js
-{
-  layers: [
-    new ScatterplotLayer({
-      data: ...,
-      coordinateSystem: 2,  // The enumerated value of COORDINATE_SYSTEM.METER_OFFSETS
-      parameters: {
-        blend: true,
-        blendFunc: [1, 0, 770, 772]
-      }
-    })
   ]
 }
 ```
@@ -288,8 +269,9 @@ from the JSON data rows.
 Passing `@@=-` will simply return a function of the format `(datum) => (datum)`. For example, if data were
 an array of coordinates (e.g., `[[0, 1], [0, 5]]`), passing `@@=-` would return those values.
 
-Additionally, `@@=` provides access to a small Javascript expression parser. You can apply basic Boolean,
-inline conditionals, and arithmetic operations via this parser.
+The default `@@=` accessor uses math.gl expressions. It supports Boolean operators, inline conditionals,
+arithmetic, and property access. Nested paths such as `@@=properties.height` return `undefined` when an
+intermediate property is missing. The accessor rejects function calls in expressions.
 For example, the following are all valid functions–
 
 ```json
@@ -305,4 +287,3 @@ datum => [datum.lng, datum.lat, altitudeMeters / 1000]
 datum => [datum.color / 255, 200, 20]
 datum => datum.value > 10 ? [255, 0, 0] : [0, 255, 200]
 ```
-

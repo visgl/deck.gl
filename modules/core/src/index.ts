@@ -11,7 +11,7 @@ export {VERSION} from './lib/init';
 export {getShaderAssembler} from './shaderlib/index';
 
 // Core Library
-export {COORDINATE_SYSTEM, OPERATION, UNIT} from './lib/constants';
+export {OPERATION, UNIT} from './lib/constants';
 
 // Effects
 export {default as LightingEffect} from './effects/lighting/lighting-effect';
@@ -20,7 +20,11 @@ export {DirectionalLight} from './effects/lighting/directional-light';
 export {PointLight} from './effects/lighting/point-light';
 export {default as _CameraLight} from './effects/lighting/camera-light';
 export {default as _SunLight} from './effects/lighting/sun-light';
-export {default as PostProcessEffect} from './effects/post-process-effect';
+export {ShadowMapEffect, type ShadowMapEffectProps} from './effects/lighting/shadow-map-effect';
+export {
+  default as PostProcessEffect,
+  type PostProcessEffectOptions
+} from './effects/post-process-effect';
 
 // Passes
 export {default as _LayersPass} from './passes/layers-pass';
@@ -38,7 +42,10 @@ export {default as DeckRenderer} from './lib/deck-renderer';
 
 // Viewports
 export {default as Viewport} from './viewports/viewport';
+export type {ProjectPositionOptions} from './viewports/viewport';
 export {default as WebMercatorViewport} from './viewports/web-mercator-viewport';
+export {default as GlobeViewport} from './viewports/globe-viewport';
+/** @deprecated Use `GlobeViewport` */
 export {default as _GlobeViewport} from './viewports/globe-viewport';
 export {default as OrbitViewport} from './viewports/orbit-viewport';
 export {default as OrthographicViewport} from './viewports/orthographic-viewport';
@@ -46,12 +53,15 @@ export {default as FirstPersonViewport} from './viewports/first-person-viewport'
 
 // Shader modules
 export {
+  color,
   picking,
+  pickingPlugin,
   project,
   project32,
-  gouraudLighting,
-  phongLighting,
-  shadow
+  gouraudMaterial,
+  phongMaterial,
+  shadow,
+  shadowPlugin
 } from './shaderlib/index';
 
 export {default as View} from './views/view';
@@ -59,11 +69,16 @@ export {default as MapView} from './views/map-view';
 export {default as FirstPersonView} from './views/first-person-view';
 export {default as OrbitView} from './views/orbit-view';
 export {default as OrthographicView} from './views/orthographic-view';
+export {default as GlobeView} from './views/globe-view';
+/** @deprecated Use `GlobeView` */
 export {default as _GlobeView} from './views/globe-view';
 
 // Controllers
 export {default as Controller} from './controllers/controller';
 export {default as MapController} from './controllers/map-controller';
+export {default as TerrainController} from './controllers/terrain-controller';
+export {default as GlobeController} from './controllers/globe-controller';
+/** @deprecated Use `GlobeController` */
 export {default as _GlobeController} from './controllers/globe-controller';
 export {default as FirstPersonController} from './controllers/first-person-controller';
 export {default as OrbitController} from './controllers/orbit-controller';
@@ -87,12 +102,14 @@ export {default as Tesselator} from './utils/tesselator'; // Export? move to lum
 
 // Experimental utilities
 export {fillArray as _fillArray, flatten as _flatten} from './utils/flatten'; // Export? move to luma.gl or math.gl?
+export {packNormalizedColor as _packNormalizedColor} from './utils/color';
 export {count as _count} from './utils/count';
 export {deepEqual as _deepEqual} from './utils/deep-equal';
 export {default as _memoize} from './utils/memoize';
 export {mergeShaders as _mergeShaders} from './utils/shader';
 export {compareProps as _compareProps} from './lifecycle/props';
 export {applyStyles as _applyStyles, removeStyles as _removeStyles} from './utils/apply-styles';
+export {getMaxBoundsRect as _getMaxBoundsRect} from './controllers/utils';
 
 // Types
 export type {CoordinateSystem} from './lib/constants';
@@ -108,8 +125,12 @@ export type {UpdateParameters} from './lib/layer';
 export type {DeckProps} from './lib/deck';
 export type {
   LayerProps,
+  SQLParser,
+  SQLFunctions,
   CompositeLayerProps,
   Accessor,
+  ArrowAccessor,
+  ArrowAccessorFunction,
   AccessorContext,
   AccessorFunction,
   LayerData,
@@ -142,9 +163,41 @@ export type {
   ViewStateChangeParameters,
   InteractionState
 } from './controllers/controller';
+export type {TransitionTarget as _TransitionTarget} from './controllers/transition-manager';
 
 // INTERNAL, DO NOT USE
+export {default as _GPUVectorModel} from './lib/luma-upstream/gpu-vector-model';
 // @deprecated internal do not use
 export {default as _Component} from './lifecycle/component';
 // @deprecated internal do not use
 export {default as _ComponentState} from './lifecycle/component-state';
+
+export {default as _CustomProjectionView} from './views/custom-projection-view';
+export {default as _CustomProjectionViewport} from './viewports/custom-projection-viewport';
+export {default as _CustomProjectionController} from './controllers/custom-projection-controller';
+export type {
+  CustomProjectionViewProps,
+  CustomProjectionViewState
+} from './views/custom-projection-view';
+export type {CustomProjectionViewportOptions} from './viewports/custom-projection-viewport';
+
+export {
+  LayerColumns as _LayerColumns,
+  type ColumnDefinition as _ColumnDefinition
+} from './lib/layer-columns';
+export {resolveColumns as _resolveColumns} from './lib/resolve-columns';
+
+export {
+  makePathShaderWGSL as _makePathShaderWGSL,
+  shaderWGSL as _pathShaderWGSL,
+  pathShaderPlugin as _pathShaderPlugin
+} from './shaderlib/path/path.wgsl';
+export {
+  pathUniforms as _pathUniforms,
+  type PathProps as _PathProps
+} from './shaderlib/path/path-uniforms';
+
+export {isArrowVector as _isArrowVector} from './arrow/upstream-math/is-arrow-vector';
+
+/** Scale metadata types exposed by the experimental color scale accessor. */
+export type {ResolvedScale, ResolvedScaleDescriptor} from '@math.gl/core/color';

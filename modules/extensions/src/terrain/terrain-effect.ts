@@ -5,7 +5,7 @@
 import {Texture} from '@luma.gl/core';
 import {log} from '@deck.gl/core';
 
-import {terrainModule, TerrainModuleProps} from './shader-module';
+import {terrainPlugin, TerrainModuleProps} from './shader-module';
 import {TerrainCover} from './terrain-cover';
 import {TerrainPass} from './terrain-pass';
 import {TerrainPickingPass, TerrainPickingPassRenderOptions} from './terrain-picking-pass';
@@ -38,6 +38,7 @@ export class TerrainEffect implements Effect {
       height: 1,
       data: new Uint8Array([0, 0, 0, 0])
     });
+
     this.terrainPass = new TerrainPass(device, {id: 'terrain'});
     this.terrainPickingPass = new TerrainPickingPass(device, {id: 'terrain-picking'});
 
@@ -47,7 +48,7 @@ export class TerrainEffect implements Effect {
       log.warn('Terrain offset mode is not supported by this browser')();
     }
 
-    deck._addDefaultShaderModule(terrainModule);
+    deck._addDefaultShaderPlugin(terrainPlugin);
   }
 
   preRender(opts: PreRenderOptions): void {
@@ -83,14 +84,36 @@ export class TerrainEffect implements Effect {
     }
 
     const drapeLayers = layers.filter(l => l.state.terrainDrawMode === 'drape');
-    this._updateTerrainCovers(terrainLayers, drapeLayers, viewport, opts);
+    // Filter out the terrain effect itself to avoid feedback loops when rendering terrain covers
+    // (the terrain cover FBO would be both read and written to). Other effects like MaskEffect
+    // need to be passed through so they can apply to draped layers.
+    const nonTerrainEffects = opts.effects?.filter(e => e !== this);
+    this._updateTerrainCovers(terrainLayers, drapeLayers, viewport, {
+      ...opts,
+      effects: nonTerrainEffects
+    });
   }
 
   getShaderModuleProps(
     layer: Layer,
     otherShaderModuleProps: Record<string, any>
-  ): {terrain: TerrainModuleProps} {
+  ): {terrain: Partial<TerrainModuleProps>} {
+    // Mask layers need the terrain_map binding satisfied but shouldn't use terrain features
+    if (layer.props.operation.includes('mask')) {
+      return {
+        terrain: {
+          dummyHeightMap: this.dummyHeightMap!
+        }
+      };
+    }
+
     const {terrainDrawMode} = layer.state;
+    const terrainCover = this.isDrapingEnabled ? (this.terrainCovers.get(layer.id) ?? null) : null;
+
+    // Communicate cover FBO availability to getLayerParameters for blend factor selection
+    if (this.isPicking && layer.props.operation.includes('terrain')) {
+      layer.state._hasPickingCover = Boolean(terrainCover?.getPickingFramebuffer());
+    }
 
     return {
       terrain: {
@@ -99,7 +122,7 @@ export class TerrainEffect implements Effect {
         heightMap: this.heightMap?.getRenderFramebuffer()?.colorAttachments[0].texture || null,
         heightMapBounds: this.heightMap?.bounds,
         dummyHeightMap: this.dummyHeightMap!,
-        terrainCover: this.isDrapingEnabled ? this.terrainCovers.get(layer.id) : null,
+        terrainCover,
         useTerrainHeightMap: terrainDrawMode === 'offset',
         terrainSkipRender: terrainDrawMode === 'drape' || !layer.props.operation.includes('draw')
       }
@@ -108,7 +131,7 @@ export class TerrainEffect implements Effect {
 
   cleanup({deck}: EffectContext): void {
     if (this.dummyHeightMap) {
-      this.dummyHeightMap.delete();
+      this.dummyHeightMap.destroy();
       this.dummyHeightMap = undefined;
     }
 
@@ -122,7 +145,7 @@ export class TerrainEffect implements Effect {
     }
     this.terrainCovers.clear();
 
-    deck._removeDefaultShaderModule(terrainModule);
+    deck._removeDefaultShaderPlugin(terrainPlugin);
   }
 
   private _updateHeightMap(terrainLayers: Layer[], viewport: Viewport, opts: PreRenderOptions) {
@@ -142,6 +165,7 @@ export class TerrainEffect implements Effect {
       shaderModuleProps: {
         terrain: {
           heightMapBounds: this.heightMap.bounds,
+          heightMapRange: this.heightMap.heightRange,
           dummyHeightMap: this.dummyHeightMap,
           drawToTerrainHeightMap: true
         },

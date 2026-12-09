@@ -5,6 +5,7 @@
 import {Widget, LinearInterpolator} from '@deck.gl/core';
 import type {Viewport, WidgetPlacement, WidgetProps} from '@deck.gl/core';
 import {render} from 'preact';
+import {Tooltip} from './lib/components/tooltip';
 
 export type GimbalWidgetProps = WidgetProps & {
   placement?: WidgetPlacement;
@@ -12,10 +13,24 @@ export type GimbalWidgetProps = WidgetProps & {
   viewId?: string | null;
   /** Tooltip message. */
   label?: string;
-  /** Width of gimbal lines */
+  /** Custom tooltip content. Overrides label for tooltip display. */
+  tooltip?: string | HTMLElement | false;
+  /** Width of gimbal lines. */
   strokeWidth?: number;
   /** Transition duration in ms when resetting rotation. */
   transitionDuration?: number;
+  /**
+   * Callback when the gimbal reset button is clicked.
+   * Called for each viewport that will be reset.
+   */
+  onReset?: (params: {
+    /** The view being reset */
+    viewId: string;
+    /** The new rotationOrbit value (0) */
+    rotationOrbit: number;
+    /** The new rotationX value (0) */
+    rotationX: number;
+  }) => void;
 };
 
 export class GimbalWidget extends Widget<GimbalWidgetProps> {
@@ -23,18 +38,20 @@ export class GimbalWidget extends Widget<GimbalWidgetProps> {
     ...Widget.defaultProps,
     id: 'gimbal',
     placement: 'top-left',
-    viewId: undefined!,
+    viewId: null,
     label: 'Gimbal',
+    tooltip: undefined!,
     strokeWidth: 1.5,
-    transitionDuration: 200
+    transitionDuration: 200,
+    onReset: () => {}
   };
 
   className = 'deck-widget-gimbal';
   placement: WidgetPlacement = 'top-left';
-  viewId?: string | null = null;
+  viewports: {[id: string]: Viewport} = {};
 
   constructor(props: GimbalWidgetProps = {}) {
-    super(props, GimbalWidget.defaultProps);
+    super(props);
     this.setProps(this.props);
   }
 
@@ -45,64 +62,72 @@ export class GimbalWidget extends Widget<GimbalWidgetProps> {
   }
 
   onRenderHTML(rootElement: HTMLElement): void {
-    const {rotationOrbit, rotationX} = this.getNormalizedRotation();
+    const viewId = this.viewId || Object.values(this.viewports)[0]?.id || 'default-view';
+    const widgetViewport = this.viewports[viewId];
+    const {rotationOrbit, rotationX} = this.getNormalizedRotation(widgetViewport);
     // Note - we use CSS 3D transforms instead of SVG 2D transforms
+    const tooltipContent =
+      this.props.tooltip === false ? undefined : (this.props.tooltip ?? this.props.label);
     const ui = (
       <div className="deck-widget-button" style={{perspective: 100, pointerEvents: 'auto'}}>
-        <button
-          type="button"
-          onClick={() => {
-            this.resetOrbitView();
-          }}
-          title={this.props.label}
-          style={{position: 'relative', width: 26, height: 26}}
-        >
-          {/* Outer ring */}
-          <svg
-            className="gimbal-outer-ring"
-            width="100%"
-            height="100%"
-            viewBox="0 0 26 26"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              transform: `rotateY(${rotationOrbit}deg)`
+        <Tooltip content={tooltipContent}>
+          <button
+            type="button"
+            onClick={() => {
+              for (const viewport of Object.values(this.viewports)) {
+                this.resetOrbitView(viewport);
+              }
             }}
+            aria-label={this.props.label}
+            style={{position: 'relative', width: 26, height: 26}}
           >
-            <circle
-              cx="13"
-              cy="13"
-              r="10"
-              stroke="var(--icon-gimbal-outer-color, rgb(68, 92, 204))"
-              strokeWidth={this.props.strokeWidth}
-              fill="none"
-            />
-          </svg>
+            {/* Outer ring */}
+            <svg
+              className="gimbal-outer-ring"
+              width="100%"
+              height="100%"
+              viewBox="0 0 26 26"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                transform: `rotateY(${rotationOrbit}deg)`
+              }}
+            >
+              <circle
+                cx="13"
+                cy="13"
+                r="10"
+                stroke="var(--icon-gimbal-outer-color, rgb(68, 92, 204))"
+                strokeWidth={this.props.strokeWidth}
+                fill="none"
+              />
+            </svg>
 
-          {/* Inner ring */}
-          <svg
-            className="gimbal-inner-ring"
-            width="100%"
-            height="100%"
-            viewBox="0 0 26 26"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              transform: `rotateX(${rotationX}deg)`
-            }}
-          >
-            <circle
-              cx="13"
-              cy="13"
-              r="7"
-              stroke="var(--icon-gimbal-inner-color, rgb(240, 92, 68))"
-              strokeWidth={this.props.strokeWidth}
-              fill="none"
-            />
-          </svg>
-        </button>
+            {/* Inner ring */}
+            <svg
+              className="gimbal-inner-ring"
+              width="100%"
+              height="100%"
+              viewBox="0 0 26 26"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                transform: `rotateX(${rotationX}deg)`
+              }}
+            >
+              <circle
+                cx="13"
+                cy="13"
+                r="7"
+                stroke="var(--icon-gimbal-inner-color, rgb(240, 92, 68))"
+                strokeWidth={this.props.strokeWidth}
+                fill="none"
+              />
+            </svg>
+          </button>
+        </Tooltip>
       </div>
     );
 
@@ -110,13 +135,17 @@ export class GimbalWidget extends Widget<GimbalWidgetProps> {
   }
 
   onViewportChange(viewport: Viewport) {
+    this.viewports[viewport.id] = viewport;
     this.updateHTML();
   }
 
-  resetOrbitView() {
-    const viewId = this.getViewId();
+  resetOrbitView(viewport?: Viewport) {
+    const viewId = this.viewId || viewport?.id || 'OrbitView';
     const viewState = this.getViewState(viewId);
     if ('rotationOrbit' in viewState || 'rotationX' in viewState) {
+      // Call callback
+      this.props.onReset?.({viewId, rotationOrbit: 0, rotationX: 0});
+
       const nextViewState = {
         ...viewState,
         rotationOrbit: 0,
@@ -126,13 +155,13 @@ export class GimbalWidget extends Widget<GimbalWidgetProps> {
           transitionProps: ['rotationOrbit', 'rotationX']
         })
       };
-      // @ts-ignore Using private method temporary until there's a public one
-      this.deck._onViewStateChange({viewId, viewState: nextViewState, interactionState: {}});
+      this.setViewState(viewId, nextViewState);
     }
   }
 
-  getNormalizedRotation() {
-    const viewState = this.getViewState(this.getViewId());
+  getNormalizedRotation(viewport?: Viewport): {rotationOrbit: number; rotationX: number} {
+    const viewId = this.viewId || viewport?.id || 'OrbitView';
+    const viewState = this.getViewState(viewId);
     const [rz, rx] = this.getRotation(viewState);
     const rotationOrbit = normalizeAndClampAngle(rz);
     const rotationX = normalizeAndClampAngle(rx);
@@ -144,28 +173,6 @@ export class GimbalWidget extends Widget<GimbalWidgetProps> {
       return [-(viewState.rotationOrbit || 0), viewState.rotationX || 0];
     }
     return [0, 0];
-  }
-
-  // Move to Widget/WidgetManager?
-
-  getViewId() {
-    const viewId = this.viewId || 'OrbitView';
-    return viewId;
-  }
-
-  getViewState(viewId: string) {
-    const viewManager = this.getViewManager();
-    const viewState = (viewId && viewManager.getViewState(viewId)) || viewManager.viewState;
-    return viewState;
-  }
-
-  getViewManager() {
-    // @ts-expect-error protected
-    const viewManager = this.deck?.viewManager;
-    if (!viewManager) {
-      throw new Error('wigdet must be added to a deck instance');
-    }
-    return viewManager;
   }
 }
 

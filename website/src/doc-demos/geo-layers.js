@@ -6,6 +6,7 @@
 import {BitmapLayer} from '@deck.gl/layers';
 
 import {
+  A5Layer,
   GreatCircleLayer,
   S2Layer,
   TileLayer,
@@ -81,6 +82,25 @@ export const S2LayerDemo = makeLayerDemo({
     getS2Token: d => d.token,
     getFillColor: d => [d.value * 255, (1 - d.value) * 255, (1 - d.value) * 128],
     getElevation: d => d.value
+  }`
+});
+
+export const A5LayerDemo = makeLayerDemo({
+  Layer: A5Layer,
+  getTooltip: '({object}) => object && `${object.pentagon} count: ${object.count}`',
+  props: `{
+    data: '${DATA_URI}/sf.bike.parking.a5v1.json',
+    pickable: true,
+    wireframe: false,
+    filled: true,
+    extruded: true,
+    elevationScale: 10,
+    getPentagon: f => f.pentagon,
+    getFillColor: f => {
+      const value = f.count / 211;
+      return [(1 - value) * 235, 255 - 85 * value, 255 - 170 * value];
+    },
+    getElevation: f => f.count
   }`
 });
 
@@ -177,11 +197,10 @@ export const TerrainLayerDemo = makeLayerDemo({
 export const MVTLayerDemo = makeLayerDemo({
   Layer: MVTLayer,
   mapStyle: null,
+  attribution: true,
   getTooltip: '({object}) => object && (object.properties.name || object.properties.layerName)',
   props: `{
-    data: [
-      'https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt'
-    ],
+    data: 'https://tiles.openfreemap.org/planet',
 
     minZoom: 0,
     maxZoom: 14,

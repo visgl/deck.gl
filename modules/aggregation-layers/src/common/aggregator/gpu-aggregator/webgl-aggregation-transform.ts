@@ -14,7 +14,7 @@ import {
   AggregatorTransformProps,
   aggregatorTransformUniforms
 } from './aggregation-transform-uniforms';
-import {NumberArray3} from '@math.gl/core';
+import {NumberArray3} from '@math.gl/core/matrix';
 
 const MAX_FLOAT32 = 3e38;
 
@@ -78,14 +78,16 @@ export class WebGLAggregationTransform {
     model.shaderInputs.setProps({aggregatorTransform: aggregatorTransformProps});
 
     // Only destroy existing buffer if it is not large enough
-    const binBufferByteLength = binCount * binIdRange.length * 4;
+    // Transform feedback cannot bind zero-byte buffers. Logical output length stays binCount.
+    const capacity = Math.max(1, binCount);
+    const binBufferByteLength = capacity * binIdRange.length * 4;
     if (!this.binBuffer || this.binBuffer.byteLength < binBufferByteLength) {
       this.binBuffer?.destroy();
       this.binBuffer = this.device.createBuffer({byteLength: binBufferByteLength});
       transformFeedback.setBuffer('binIds', this.binBuffer);
     }
 
-    const valueBufferByteLength = binCount * this.channelCount * 4;
+    const valueBufferByteLength = capacity * this.channelCount * 4;
     if (!this.valueBuffer || this.valueBuffer.byteLength < valueBufferByteLength) {
       this.valueBuffer?.destroy();
       this.valueBuffer = this.device.createBuffer({byteLength: valueBufferByteLength});
@@ -112,6 +114,7 @@ export class WebGLAggregationTransform {
     transform.run({
       id: 'gpu-aggregation-domain',
       framebuffer: target,
+      discard: false,
       parameters: {
         viewport: [0, 0, 2, 1]
       },
@@ -221,6 +224,12 @@ void main() {
   }
 }
 `;
+
+  // Enable intBitsToFloat on Firefox + Nvidia driver: https://github.com/visgl/deck.gl/pull/10069
+  if (device.type === 'webgl') {
+    // @ts-expect-error WebGLDevice method
+    device.getExtension('GL_ARB_shader_bit_encoding');
+  }
 
   return new BufferTransform(device, {
     vs,

@@ -3,9 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-disable func-style, no-console, max-len */
-import test from 'tape-promise/tape';
-import {LayerManager, ScatterplotLayer, Layer, CompositeLayer} from 'deck.gl';
-import {device} from '@deck.gl/test-utils';
+import {test, expect, vi} from 'vitest';
+import {LayerManager, ScatterplotLayer, Layer, CompositeLayer, Viewport, MapView} from 'deck.gl';
+import ViewManager from '../../../../modules/core/src/lib/view-manager';
+import {Timeline} from '@luma.gl/engine';
+import {device} from '@deck.gl/test-utils/vitest';
 
 class TestLayer extends Layer {
   initializeState() {}
@@ -29,35 +31,72 @@ const LAYERS = [
   new TestCompositeLayer({id: 'composite', stroked: true, filled: true})
 ];
 
-test('LayerManager#constructor', t => {
-  t.ok(LayerManager, 'LayerManager imported');
+test('LayerManager#constructor', () => {
+  expect(LayerManager, 'LayerManager imported').toBeTruthy();
 
   let layerManager = new LayerManager(device);
-  t.ok(layerManager, 'LayerManager created');
+  expect(layerManager, 'LayerManager created').toBeTruthy();
   layerManager.finalize();
-  t.pass('LayerManager finalized');
+  console.log('LayerManager finalized');
 
   layerManager = new LayerManager(null);
-  t.ok(layerManager, 'LayerManager created without GL context');
+  expect(layerManager, 'LayerManager created without GL context').toBeTruthy();
   layerManager.finalize();
-  t.pass('LayerManager finalized');
-
-  t.end();
+  console.log('LayerManager finalized');
 });
 
-test('LayerManager#getLayers', t => {
-  const layerManager = new LayerManager(device);
+test('LayerManager#getLayers', () => {
+  const layerManager = new LayerManager(device, {viewport: new Viewport()});
   layerManager.setLayers(LAYERS);
   let layers = layerManager.getLayers();
-  t.equal(layers.length, 4, 'LayerManager.getLayers()');
+  expect(layers.length, 'LayerManager.getLayers()').toBe(4);
   layers = layerManager.getLayers({layerIds: ['composite']});
-  t.equal(layers.length, 3, 'LayerManager.getLayers()');
+  expect(layers.length, 'LayerManager.getLayers()').toBe(3);
   layers = layerManager.getLayers({layerIds: ['non-existent-id']});
-  t.equal(layers.length, 0, 'LayerManager.getLayers()');
-  t.end();
+  expect(layers.length, 'LayerManager.getLayers()').toBe(0);
 });
 
-test('LayerManager#setLayers', t => {
+test('LayerManager#getViewports follows active views, removal and renaming', () => {
+  const viewManager = new ViewManager({
+    width: 256,
+    height: 256,
+    timeline: new Timeline(),
+    eventManager: null
+  });
+  const deck = {getViewports: () => viewManager.getViewports()} as any;
+  const layerManager = new LayerManager(device, {deck});
+  try {
+    const setViews = (ids: string[]) =>
+      viewManager.setProps({
+        views: ids.map(id => new MapView({id})),
+        viewState: {longitude: 0, latitude: 0, zoom: 4}
+      });
+    setViews(['main', 'mini']);
+    expect(layerManager.getViewports().map(viewport => viewport.id)).toEqual(['main', 'mini']);
+    setViews(['main']);
+    expect(layerManager.getViewports().map(viewport => viewport.id)).toEqual(['main']);
+    setViews(['main', 'mini2']);
+    expect(layerManager.getViewports().map(viewport => viewport.id)).toEqual(['main', 'mini2']);
+  } finally {
+    layerManager.finalize();
+    viewManager.finalize();
+  }
+});
+
+test('LayerManager#getViewports falls back to the active viewport without a deck', () => {
+  const viewport = new Viewport({id: 'fallback'});
+  const layerManager = new LayerManager(device, {viewport});
+  try {
+    expect(layerManager.getViewports()).toEqual([viewport]);
+    const next = new Viewport({id: 'next'});
+    layerManager.activateViewport(next);
+    expect(layerManager.getViewports()).toEqual([next]);
+  } finally {
+    layerManager.finalize();
+  }
+});
+
+test('LayerManager#setLayers', () => {
   const stats = {
     initializeCalled: 0,
     updateCalled: 0,
@@ -161,37 +200,36 @@ test('LayerManager#setLayers', t => {
     }
   ];
 
-  const layerManager = new LayerManager(device);
+  const layerManager = new LayerManager(device, {viewport: new Viewport()});
 
   TEST_CASES.forEach(testCase => {
-    t.comment(testCase.title);
+    console.log(testCase.title);
     const oldStats = Object.assign({}, stats);
     layerManager.setLayers(testCase.layers);
-    t.is(
+    expect(
       stats.initializeCalled - oldStats.initializeCalled,
-      testCase.initialize ? 1 : 0,
       `${testCase.initialize ? 'should' : 'shoudl not'} initialize layer`
-    );
-    t.is(
+    ).toBe(testCase.initialize ? 1 : 0);
+    expect(
       stats.updateCalled - oldStats.updateCalled,
-      testCase.update ? 1 : 0,
       `${testCase.update ? 'should' : 'shoudl not'} update layer`
-    );
+    ).toBe(testCase.update ? 1 : 0);
     if (testCase.update) {
-      t.is(Boolean(stats.dataChanged), testCase.dataChanged, 'set dataChanged flag correctly');
-      t.is(Boolean(stats.propsChanged), testCase.propsChanged, 'set propsChanged flag correctly');
+      expect(Boolean(stats.dataChanged), 'set dataChanged flag correctly').toBe(
+        testCase.dataChanged
+      );
+      expect(Boolean(stats.propsChanged), 'set propsChanged flag correctly').toBe(
+        testCase.propsChanged
+      );
     }
-    t.is(
+    expect(
       stats.finalizeCalled - oldStats.finalizeCalled,
-      testCase.finalize ? 1 : 0,
       `${testCase.finalize ? 'should' : 'shoudl not'} finalize layer`
-    );
+    ).toBe(testCase.finalize ? 1 : 0);
   });
-
-  t.end();
 });
 
-test('LayerManager#error handling', t => {
+test('LayerManager#error handling', () => {
   const errorArgs = [];
   const onError = (error, layer) => errorArgs.push({error, layer});
 
@@ -205,7 +243,9 @@ test('LayerManager#error handling', t => {
     }
   }
 
-  const layerManager = new LayerManager(device);
+  BadLayer.layerName = 'BadLayer';
+
+  const layerManager = new LayerManager(device, {viewport: new Viewport()});
   layerManager.setProps({onError});
 
   layerManager.setLayers([
@@ -214,8 +254,8 @@ test('LayerManager#error handling', t => {
     new BadLayer({id: 'crash-on-update', throw: false})
   ]);
 
-  t.is(errorArgs.length, 1, 'onError is called');
-  t.is(errorArgs[0].layer.id, 'crash-on-init', 'onError is called with correct args');
+  expect(errorArgs.length, 'onError is called').toBe(1);
+  expect(errorArgs[0].layer.id, 'onError is called with correct args').toBe('crash-on-init');
 
   layerManager.setLayers([
     new ScatterplotLayer({id: 'scatterplot'}),
@@ -223,8 +263,65 @@ test('LayerManager#error handling', t => {
     new BadLayer({id: 'crash-on-update', throw: true})
   ]);
 
-  t.is(errorArgs.length, 2, 'onError is called');
-  t.is(errorArgs[1].layer.id, 'crash-on-update', 'onError is called with correct args');
+  expect(errorArgs.length, 'onError is called').toBe(2);
+  expect(errorArgs[1].layer.id, 'onError is called with correct args').toBe('crash-on-update');
+});
 
-  t.end();
+test('LayerManager defers lifecycle work until a viewport is available', () => {
+  const manager = new LayerManager(device);
+  const discarded = new TestLayer({id: 'discarded'});
+  const composite = new TestCompositeLayer({id: 'pending'});
+  const initialize = vi.spyOn(composite, '_initialize');
+  const update = vi.spyOn(composite, '_update');
+  const render = vi.spyOn(composite, 'renderLayers');
+  const discardedInitialize = vi.spyOn(discarded, '_initialize');
+  try {
+    expect(manager.context.viewport).toBeNull();
+    manager.setLayers([discarded]);
+    manager.setProps({layers: [composite]});
+    manager.addDefaultShaderModule({name: 'pending-module'});
+    manager.updateLayers();
+    manager.updateLayers();
+    expect(manager.needsUpdate()).toBeTruthy();
+    expect(manager.getLayers()).toHaveLength(0);
+    expect(initialize).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+
+    const viewport = new Viewport({id: 'resolved'});
+    manager.activateViewport(viewport);
+    manager.updateLayers();
+    expect(discardedInitialize).not.toHaveBeenCalled();
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(manager.getLayers()).toHaveLength(3);
+    expect(manager.needsUpdate()).toBe(false);
+
+    composite.activateViewport(viewport);
+    update.mockClear();
+    render.mockClear();
+    manager.activateViewport(null);
+    composite.setNeedsUpdate();
+    manager.updateLayers();
+    expect(manager.context.viewport).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+    expect(manager.needsUpdate()).toBeTruthy();
+
+    const nextViewport = new Viewport({id: 'next'});
+    manager.activateViewport(nextViewport);
+    expect(update).not.toHaveBeenCalled();
+    manager.updateLayers();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(composite.internalState!.viewport).toBe(nextViewport);
+    expect(render).toHaveBeenCalledTimes(1);
+
+    manager.activateViewport(undefined);
+    const finalize = vi.spyOn(composite, '_finalize');
+    manager.finalize();
+    expect(finalize).toHaveBeenCalledTimes(1);
+  } catch (error) {
+    manager.finalize();
+    throw error;
+  }
 });

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 
 const uniformBlock = `\
-uniform sdfUniforms {
+layout(std140) uniform sdfUniforms {
   float gamma;
   bool enabled;
   float buffer;

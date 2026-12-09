@@ -4,9 +4,8 @@
 
 import type {Device} from '@luma.gl/core';
 import {Timeline, BufferTransform} from '@luma.gl/engine';
-import {fp64arithmetic} from '@luma.gl/shadertools';
-import type {ShaderModule} from '@luma.gl/shadertools';
-import {GL} from '@luma.gl/constants';
+import {fp64arithmetic} from '@luma.gl/shaders';
+import type {ShaderModule} from '@luma.gl/shaders';
 import Attribute from '../lib/attribute/attribute';
 import {
   getAttributeTypeFromSize,
@@ -24,6 +23,7 @@ export default class GPUInterpolationTransition extends GPUTransitionBase<Interp
   type = 'interpolation';
 
   private transform: BufferTransform;
+  private hasUpdated: boolean = false;
 
   constructor({
     device,
@@ -50,10 +50,12 @@ export default class GPUInterpolationTransition extends GPUTransitionBase<Interp
     }
 
     const {buffers, attribute} = this;
-    // Alternate between two buffers when new transitions start.
-    // Last destination buffer is used as an attribute (from state),
-    // And the other buffer is now the current buffer.
-    cycleBuffers(buffers);
+    // A transition may restart before its first render. Only promote the destination
+    // after the GPU has written it; otherwise preserve the initialized source.
+    if (this.hasUpdated) {
+      cycleBuffers(buffers);
+    }
+    this.hasUpdated = false;
 
     buffers[0] = padBuffer({
       device: this.device,
@@ -103,6 +105,7 @@ export default class GPUInterpolationTransition extends GPUTransitionBase<Interp
     model.shaderInputs.setProps({interpolation: interpolationProps});
 
     this.transform.run({discard: true});
+    this.hasUpdated = true;
   }
 
   override delete() {
@@ -112,7 +115,7 @@ export default class GPUInterpolationTransition extends GPUTransitionBase<Interp
 }
 
 const uniformBlock = `\
-uniform interpolationUniforms {
+layout(std140) uniform interpolationUniforms {
   float time;
 } interpolation;
 `;
@@ -167,7 +170,7 @@ void main(void) {
 `;
 
 function useFp64(attribute: Attribute): boolean {
-  return attribute.doublePrecision && attribute.value instanceof Float64Array;
+  return attribute.isDoublePrecisionBuffer;
 }
 
 function getTransform(device: Device, attribute: Attribute): BufferTransform {
@@ -197,16 +200,16 @@ function getTransform(device: Device, attribute: Attribute): BufferTransform {
           ]
         }
       ],
-      // @ts-expect-error fp64 module only sets ONE uniform via defaultUniforms
       modules: [fp64arithmetic, interpolationUniforms],
       defines: {
+        // @ts-expect-error TODO fix luma type
         ATTRIBUTE_TYPE: attributeType,
         ATTRIBUTE_SIZE: attributeSize
       },
       // Default uniforms are not set without this
       moduleSettings: {},
       varyings: ['vCurrent', 'vCurrent64Low'],
-      bufferMode: GL.INTERLEAVED_ATTRIBS,
+      feedbackBufferMode: 'interleaved',
       disableWarnings: true
     });
   }
@@ -218,6 +221,7 @@ function getTransform(device: Device, attribute: Attribute): BufferTransform {
     ],
     modules: [interpolationUniforms],
     defines: {
+      // @ts-expect-error TODO fix luma type
       ATTRIBUTE_TYPE: attributeType
     },
     varyings: ['vCurrent'],

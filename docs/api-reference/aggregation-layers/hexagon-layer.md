@@ -1,4 +1,9 @@
+---
+description: "HexagonLayer aggregates points into hexagonal bins and encodes counts or weights as color and elevation."
+---
+
 # HexagonLayer
+![webgpu](https://img.shields.io/badge/webgpu-supported-blue.svg?style=flat-square)
 
 import {HexagonLayerDemo} from '@site/src/doc-demos/aggregation-layers';
 
@@ -170,7 +175,7 @@ Inherits from all [Base Layer](../core/layer.md) and [CompositeLayer](../core/co
 
 #### `gpuAggregation` (boolean, optional) {#gpuaggregation}
 
-* Default: `false`
+* Default: `true`
 
 When set to `true`, aggregation is performed on the GPU. 
 
@@ -179,16 +184,28 @@ In the right context, enabling GPU aggregation can significantly speed up your a
 CPU aggregation is used as fallback in the following cases:
 
 - The current browser does not support GPU aggregation
-- `gridAggregator` is defined
+- `hexagonAggregator` is defined
 - `getColorValue` is defined
 - `getElevationValue` is defined
 
+
+##### Compute aggregation
+
+On a WebGPU device, HexagonLayer aggregates in compute shaders when `gpuAggregation` is true.
+Automatic domains, picking, domain callbacks, quantile and ordinal scales and percentiles copy
+results back to the CPU after each change. Until the copy lands, the previous cells stay visible
+and cannot be picked. With `colorDomain`, `elevationDomain`, linear or quantize scales and default
+percentiles, new cells draw without waiting. Extensions work with accessor data and [supported GPU columns](./aggregator.md#gpu-column-extensions).
+[GPU column inputs](./aggregator.md#gpu-column-inputs) also need `dataBounds`.
+Data over the device buffer limits uses CPU aggregation.
 
 #### `radius` (number, optional) {#radius}
 
 * Default: `1000`
 
 Radius of hexagon in meters. The hexagons are pointy-topped (rather than flat-topped).
+
+In geospatial views, this size represents locally approximated ground meters. The viewport's distance scale is evaluated at the center of the data bounds and applied uniformly to all bins. Projection distortion may vary across the dataset, so ground dimensions away from that anchor are approximate. Panning does not change the bin definitions.
 
 #### `colorAggregation` (string, optional) {#coloraggregation}
 
@@ -510,6 +527,7 @@ This callback will be called when hexagon elevation domain has been calculated.
 
 The [PickingInfo.object](../../developer-guide/interactivity.md#the-pickinginfo-object) field returned by hover/click events of this layer represents an aggregated hexagon. The object contains the following fields:
 
+- `position` (number[] | null) - Center of the picked hexagon in the source CRS, or `null` when inverse projection is unavailable.
 - `col` (number) - Column index of the picked hexagon.
 - `row` (number) - Row index of the picked hexagon.
 - `colorValue` (number) - Aggregated color value, as determined by `getColorWeight` and `colorAggregation`
@@ -525,6 +543,21 @@ The HexagonLayer renders the following sublayers:
 
 * `cells` - a [ColumnLayer](../layers/column-layer.md) rendering the aggregated columns.
 
+
+## GPUVector inputs 🧪 {#gpuvector-inputs-unstable}
+
+> GPU buffer layouts are internal to layer implementations and can change in future releases.
+
+GPUVector props let applications supply caller-owned GPU buffers to the aggregation path. This is particularly useful when applications compute input data on the GPU. Values follow input point order.
+
+- `positions` – A GPUVector of input positions.
+- `weights` – Matching weight vectors in color and elevation order.
+- `dataBounds` – `[min, max]` – Bounds in input coordinates.
+
+Notes:
+
+- GPU inputs require a compatible WebGPU compute configuration with explicit color and elevation domains.
+- The GPU position path requires a coordinate system that the layer can use without CPU preprojection.
 
 ## Source
 

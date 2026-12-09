@@ -2,25 +2,47 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {log} from '@deck.gl/core';
+import {log, createIterable} from '@deck.gl/core';
+import {normalizeByteColor4} from '@luma.gl/shaders';
 import IconLayer from '../../icon-layer/icon-layer';
 
 import {SdfProps, sdfUniforms} from './sdf-uniforms';
+import {TextModuleProps, textUniforms, ContentAlignModes} from '../text-uniforms';
+
+import vs from './multi-icon-layer-vertex.glsl';
 import fs from './multi-icon-layer-fragment.glsl';
+import {shaderWGSL as source} from './multi-icon-layer.wgsl';
 
 import type {IconLayerProps} from '../../icon-layer/icon-layer';
-import type {Accessor, Color, UpdateParameters, DefaultProps} from '@deck.gl/core';
+import type {
+  Attribute,
+  Accessor,
+  AccessorFunction,
+  Color,
+  UpdateParameters,
+  DefaultProps
+} from '@deck.gl/core';
+import type {Model} from '@luma.gl/engine';
 
 // TODO expose as layer properties
 const DEFAULT_BUFFER = 192.0 / 256;
 const EMPTY_ARRAY = [];
 
 type _MultiIconLayerProps<DataT> = {
-  getIconOffsets?: Accessor<DataT, number[]>;
+  getIconOffsets?: AccessorFunction<DataT, number[]>;
+  getContentBox?: Accessor<DataT, [x: number, y: number, width: number, height: number]>;
+
+  fontSize?: number;
   sdf?: boolean;
   smoothing?: number;
   outlineWidth?: number;
   outlineColor?: Color;
+  /** @internal Byte convention to use for plain arrays forwarded by TextLayer. */
+  outlineColorUseByteColors?: boolean;
+
+  contentCutoffPixels?: [width: number, height: number];
+  contentAlignHorizontal?: ContentAlignModes;
+  contentAlignVertical?: ContentAlignModes;
 };
 
 export type MultiIconLayerProps<DataT = unknown> = _MultiIconLayerProps<DataT> &
@@ -28,10 +50,16 @@ export type MultiIconLayerProps<DataT = unknown> = _MultiIconLayerProps<DataT> &
 
 const defaultProps: DefaultProps<MultiIconLayerProps> = {
   getIconOffsets: {type: 'accessor', value: (x: any) => x.offsets},
+  getContentBox: {type: 'accessor', value: [0, 0, -1, -1]},
+  fontSize: 1,
   alphaCutoff: 0.001,
   smoothing: 0.1,
   outlineWidth: 0,
-  outlineColor: {type: 'color', value: [0, 0, 0, 255]}
+  outlineColor: {type: 'color', value: [0, 0, 0, 255]},
+  outlineColorUseByteColors: true,
+  contentCutoffPixels: {type: 'array', value: [0, 0]},
+  contentAlignHorizontal: 'none',
+  contentAlignVertical: 'none'
 };
 
 export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends IconLayer<
@@ -43,42 +71,75 @@ export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends 
 
   state!: IconLayer['state'] & {
     outlineColor: [number, number, number, number];
+    fillModel?: Model;
+    models?: Model[];
   };
 
   getShaders() {
     const shaders = super.getShaders();
-    return {...shaders, modules: [...shaders.modules, sdfUniforms], fs};
+    return {
+      ...shaders,
+      modules: [...shaders.modules, textUniforms, sdfUniforms],
+      vs,
+      fs,
+      source
+    };
   }
 
   initializeState() {
     super.initializeState();
 
     const attributeManager = this.getAttributeManager();
+    const instanceIconDefs = attributeManager!.attributes.instanceIconDefs;
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    instanceIconDefs.settings.update = this.calculateInstanceIconDefs;
     attributeManager!.addInstanced({
-      instanceOffsets: {
-        size: 2,
-        accessor: 'getIconOffsets'
+      /** Source text row for each generated character instance. */
+      rowIndexes: {
+        type: 'uint32',
+        size: 1,
+        bufferGroup: 'icon-instance-data',
+        accessor: (object, {index}) => index
       },
-      instancePickingColors: {
-        type: 'uint8',
-        size: 3,
-        accessor: (object, {index, target: value}) => this.encodePickingColor(index, value)
+      instanceClipRect: {
+        size: 4,
+        bufferGroup: 'icon-instance-data',
+        accessor: 'getContentBox',
+        defaultValue: [0, 0, -1, -1]
       }
     });
   }
 
   updateState(params: UpdateParameters<this>) {
     super.updateState(params);
-    const {props, oldProps} = params;
-    let {outlineColor} = props;
+    const {props, oldProps, changeFlags} = params;
+    const {outlineColor, outlineColorUseByteColors} = props;
 
-    if (outlineColor !== oldProps.outlineColor) {
-      outlineColor = outlineColor.map(x => x / 255) as Color;
-      outlineColor[3] = Number.isFinite(outlineColor[3]) ? outlineColor[3] : 1;
+    if (changeFlags.extensionsChanged) {
+      this.state.fillModel?.destroy();
 
+      // WebGPU records both passes before submitting them. Separate models keep each pass's
+      // SDF uniforms in a distinct buffer so the fill update cannot overwrite the outline pass.
+      const fillModel =
+        this.context.device.type === 'webgpu' ? this._getModel(`${this.props.id}-fill`) : undefined;
       this.setState({
-        outlineColor
+        fillModel,
+        models: fillModel ? [this.state.model!, fillModel] : [this.state.model!]
       });
+    }
+
+    if (
+      changeFlags.updateTriggersChanged &&
+      (changeFlags.updateTriggersChanged.getIcon ||
+        changeFlags.updateTriggersChanged.getIconOffsets)
+    ) {
+      this.getAttributeManager()!.invalidate('instanceIconDefs');
+    }
+    if (
+      outlineColor !== oldProps.outlineColor ||
+      outlineColorUseByteColors !== oldProps.outlineColorUseByteColors
+    ) {
+      this.setState({outlineColor: normalizeByteColor4(outlineColor, outlineColorUseByteColors)});
     }
     if (!props.sdf && props.outlineWidth) {
       log.warn(`${this.id}: fontSettings.sdf is required to render outline`)();
@@ -86,7 +147,15 @@ export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends 
   }
 
   draw(params) {
-    const {sdf, smoothing, outlineWidth} = this.props;
+    const {
+      sdf,
+      smoothing,
+      fontSize,
+      outlineWidth,
+      contentCutoffPixels,
+      contentAlignHorizontal,
+      contentAlignVertical
+    } = this.props;
     const {outlineColor} = this.state;
     const outlineBuffer = outlineWidth
       ? Math.max(smoothing, DEFAULT_BUFFER * (1 - outlineWidth))
@@ -100,7 +169,14 @@ export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends 
       enabled: Boolean(sdf),
       outlineColor
     };
-    model.shaderInputs.setProps({sdf: sdfProps});
+    const textProps: TextModuleProps = {
+      contentCutoffPixels,
+      contentAlignHorizontal,
+      contentAlignVertical,
+      fontSize,
+      viewport: this.context.viewport
+    };
+    model.shaderInputs.setProps({sdf: sdfProps, text: textProps});
     super.draw(params);
 
     // draw text without outline on top to ensure a thick outline won't occlude other characters
@@ -109,23 +185,40 @@ export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends 
       const iconsTexture = iconManager.getTexture();
 
       if (iconsTexture) {
-        model.shaderInputs.setProps({sdf: {...sdfProps, outlineBuffer: DEFAULT_BUFFER}});
-        model.draw(this.context.renderPass);
+        const fillModel = this.state.fillModel || model;
+        fillModel.shaderInputs.setProps({
+          sdf: {...sdfProps, outlineBuffer: DEFAULT_BUFFER},
+          text: textProps
+        });
+        this._drawModel(fillModel);
       }
     }
   }
 
-  protected getInstanceOffset(icons: string): number[] {
-    return icons ? Array.from(icons).flatMap(icon => super.getInstanceOffset(icon)) : EMPTY_ARRAY;
-  }
-
-  getInstanceColorMode(icons: string): number {
-    return 1; // mask
-  }
-
-  getInstanceIconFrame(icons: string): number[] {
-    return icons
-      ? Array.from(icons).flatMap(icon => super.getInstanceIconFrame(icon))
-      : EMPTY_ARRAY;
+  protected calculateInstanceIconDefs(
+    attribute: Attribute,
+    {startRow, endRow}: {startRow: number; endRow: number}
+  ) {
+    const {data, getIcon, getIconOffsets} = this.props;
+    let i = attribute.getVertexOffset(startRow);
+    const output = attribute.value as Float32Array;
+    const {iterable, objectInfo} = createIterable(data, startRow, endRow);
+    for (const object of iterable) {
+      objectInfo.index++;
+      const text = (getIcon as AccessorFunction<DataT, string>)(object, objectInfo); // forwarded getText
+      const offsets = getIconOffsets(object, objectInfo); // text length x 2
+      if (text) {
+        let j = 0;
+        for (const char of Array.from(text)) {
+          const def = super.getInstanceIconDef(char);
+          def[0] = offsets[j * 2];
+          def[1] += offsets[j * 2 + 1];
+          def[6] = 1; // mask
+          output.set(def, i);
+          i += attribute.size;
+          j++;
+        }
+      }
+    }
   }
 }

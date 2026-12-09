@@ -2,10 +2,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
+
+const uniformBlockWGSL = /* wgsl */ `\
+struct TextBackgroundUniforms {
+  billboard: f32,
+  sizeScale: f32,
+  sizeMinPixels: f32,
+  sizeMaxPixels: f32,
+  borderRadius: vec4<f32>,
+  padding: vec4<f32>,
+  sizeUnits: i32,
+  stroked: f32,
+};
+
+@group(0) @binding(auto) var<uniform> textBackground: TextBackgroundUniforms;
+`;
 
 const uniformBlock = `\
-uniform textBackgroundUniforms {
+layout(std140) uniform textBackgroundUniforms {
   bool billboard;
   float sizeScale;
   float sizeMinPixels;
@@ -22,14 +37,15 @@ export type TextBackgroundProps = {
   sizeScale: number;
   sizeMinPixels: number;
   sizeMaxPixels: number;
-  borderRadius: [number, number, number, number];
-  padding: [number, number, number, number];
+  borderRadius: Readonly<[number, number, number, number]>;
+  padding: Readonly<[number, number, number, number]>;
   sizeUnits: number;
   stroked: boolean;
 };
 
 export const textBackgroundUniforms = {
   name: 'textBackground',
+  source: uniformBlockWGSL,
   vs: uniformBlock,
   fs: uniformBlock,
   uniformTypes: {

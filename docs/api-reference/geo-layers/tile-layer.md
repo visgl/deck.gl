@@ -1,4 +1,9 @@
+---
+description: "TileLayer loads tiled data for the current viewport and renders it through sub-layers."
+---
+
 # TileLayer
+![webgpu](https://img.shields.io/badge/webgpu-supported-blue.svg?style=flat-square)
 
 import {TileLayerDemo} from '@site/src/doc-demos/geo-layers';
 
@@ -261,9 +266,21 @@ The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`)
 
 - Default: 0
 
+#### `visibleMinZoom` (number | null, optional) {#visibleminzoom}
+
+The minimum zoom level at which tiles are visible. When the viewport zoom is below this level, no tiles are rendered. This is independent of `minZoom`, which controls the minimum zoom level at which tiles are *fetched*.
+
+- Default: `null`
+
+#### `visibleMaxZoom` (number | null, optional) {#visiblemaxzoom}
+
+The maximum zoom level at which tiles are visible. When the viewport zoom is above this level, no tiles are rendered. This is independent of `maxZoom`, which controls the maximum zoom level at which tiles are *fetched*.
+
+- Default: `null`
+
 #### `extent` (number[4], optional) {#extent}
 
-The bounding box of the layer's data, in the form of `[minX, minY, maxX, maxY]`. If provided, the layer will only load and render the tiles that are needed to fill this box. 
+The bounding box of the layer's data, in the form of `[minX, minY, maxX, maxY]`. If provided, the layer will only load and render the tiles that are needed to fill this box.
 
 - Default: `null`
 
@@ -305,6 +322,17 @@ Apps may define a custom `refinementStrategy` by supplying its own callback func
 
 When called, the function receives an array of [Tile](#tile) instances representing every tile that is currently in the cache. It is an opportunity to manipulate `tile.isVisible` before sub layers are rendered. `isVisible` is initially set to the value of `isSelected` (equivalent to `refinementStrategy: 'never'`).
 
+#### `lodStrategy` (string, optional) {#lodstrategy}
+
+Whether the layer prefetches lower resolution tiles that cover the viewport while sharper tiles load, for example during camera transitions.
+
+* `'none'`: Only request the tiles in the current viewport.
+* `'coverage'`: Also request the parent of each tile in the viewport and its ancestor at `minZoom`. In a `GlobeView`, that ancestor is at zoom 6, with a fallback at zoom 4. These tiles are requested after the tiles in view, their requests are not aborted while they are needed, and they are evicted from the cache after other unused tiles. With `refinementStrategy: 'best-available'`, a pending tile shows its nearest loaded ancestor, with loaded descendants drawn on top.
+
+Use `'coverage'` when the camera moves often and visual continuity matters more than the number of requests. It is designed for geospatial views, where tiles follow a power-of-2 hierarchy.
+
+- Default: `'none'`
+
 #### `maxRequests` (number, optional) {#maxrequests}
 
 The maximum number of concurrent `getTileData` calls.
@@ -312,6 +340,8 @@ The maximum number of concurrent `getTileData` calls.
 If `<= 0`, no throttling will occur, and `getTileData` may be called an unlimited number of times concurrently regardless of how long that tile is or was visible.
 
 If `> 0`, a maximum of `maxRequests` instances of `getTileData` will be called concurrently. Requests may never be called if the tile wasn't visible long enough to be scheduled and started. Requests may also be aborted (through the `signal` passed to `getTileData`) if there are more than `maxRequests` ongoing requests and some of those are for tiles that are no longer visible.
+
+When requests are queued, tiles closer to the viewport center are scheduled first.
 
 If `getTileData` makes `fetch` requests against an HTTP 1 web server, then `maxRequests` should correlate to the browser's maximum number of concurrent `fetch` requests. For Chrome, the max is 6 per domain. If you use the `data` prop and specify multiple domains, you can increase this limit. For example, with Chrome and 3 domains specified, you can set `maxRequests=18`.
 
@@ -360,6 +390,12 @@ Affects both rendering and tile fetching to produce a transformed tile layer.  N
 
 - Default: `null`
 
+#### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
+
+- Default: no limit
+
+Maximum number of loaded tiles that get sublayers per frame. Creating sublayers generates their attributes and uploads them to the GPU, so many tiles loading at once can stall a frame. Visible tiles are always created right away and count toward the limit. Hidden tiles, such as those prefetched by [`lodStrategy`](#lodstrategy), are created on later frames in request order. At least one hidden tile is created per frame, even when visible tiles use up the limit.
+
 ### Callbacks
 
 #### `onViewportLoad` (Function, optional) {#onviewportload}
@@ -392,7 +428,7 @@ Receives arguments:
 
 #### `onTileUnload` (Function, optional) {#ontileunload}
 
-`onTileUnload` called when a tile is cleared from cache.
+`onTileUnload` called when a tile is cleared from cache, including when the layer is removed. Use `onTileUnload` to release any resources created for the tile in `getTileData`. If a tile is cleared while it's still loading, `onTileUnload` is called again when its data arrives, instead of `onTileLoad`.
 
 - Default: `() => {}`
 

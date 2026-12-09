@@ -3,27 +3,20 @@
 // Copyright (c) vis.gl contributors
 
 /* global google */
-import {GL, GLParameters} from '@luma.gl/constants';
-import {WebGLDevice} from '@luma.gl/webgl';
+import {WebGLDevice} from '@luma.gl/core/webgl';
 import {
   createDeckInstance,
   destroyDeckInstance,
   getViewPropsFromOverlay,
-  getViewPropsFromCoordinateTransformer
+  getViewPropsFromCoordinateTransformer,
+  moveMapToViewState,
+  POSITIONING_CONTAINER_ID
 } from './utils';
-import {Deck} from '@deck.gl/core';
+import {Deck, _flatten as flatten} from '@deck.gl/core';
 
-import type {DeckProps, MapViewState} from '@deck.gl/core';
-import type {Device} from '@luma.gl/core';
-
+import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
+import type {Device, Framebuffer} from '@luma.gl/core';
 const HIDE_ALL_LAYERS = () => false;
-const GL_STATE: GLParameters = {
-  depthMask: true,
-  depthTest: true,
-  blend: true,
-  blendFunc: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA, GL.ONE, GL.ONE_MINUS_SRC_ALPHA],
-  blendEquation: GL.FUNC_ADD
-};
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
@@ -51,8 +44,22 @@ export type GoogleMapsOverlayProps = Omit<
 export default class GoogleMapsOverlay {
   private props: GoogleMapsOverlayProps = {};
   private _map: google.maps.Map | null = null;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck: Deck | null = null;
   private _overlay: google.maps.WebGLOverlayView | google.maps.OverlayView | null = null;
+  private _positioningOverlay: google.maps.OverlayView | null = null;
+  private _positioningContainer: HTMLElement | null = null;
+  private _renderingType: ReturnType<google.maps.Map['getRenderingType']> | null = null;
+  private _renderingTypeListener: google.maps.MapsEventListener | null = null;
+  private _externalFramebuffer: {
+    handle: WebGLFramebuffer;
+    wrapper: import('@luma.gl/core').Framebuffer;
+  } | null = null;
 
   constructor(props: GoogleMapsOverlayProps) {
     this.setProps({...defaultProps, ...props});
@@ -66,24 +73,24 @@ export default class GoogleMapsOverlay {
       return;
     }
 
-    const {VECTOR, UNINITIALIZED} = google.maps.RenderingType;
+    const {VECTOR} = google.maps.RenderingType;
     if (this._map) {
       if (!map && this._map.getRenderingType() === VECTOR && this.props.interleaved) {
         (this._overlay as google.maps.WebGLOverlayView).requestRedraw();
       }
-      this._overlay?.setMap(null);
+      this._renderingTypeListener?.remove();
+      this._renderingTypeListener = null;
+      this._removeOverlay();
       this._map = null;
     }
     if (map) {
       this._map = map;
-      const renderingType = map.getRenderingType();
-      if (renderingType !== UNINITIALIZED) {
-        this._createOverlay(map);
-      } else {
-        map.addListener('renderingtype_changed', () => {
-          this._createOverlay(map);
-        });
-      }
+      // The rendering type may be UNINITIALIZED at first, and Google falls back from a vector map
+      // to a raster map when the browser cannot run it
+      this._renderingTypeListener = map.addListener('renderingtype_changed', () => {
+        this._onRenderingTypeChanged(map);
+      });
+      this._createOverlay(map);
     }
   }
 
@@ -93,15 +100,30 @@ export default class GoogleMapsOverlay {
   setProps(props: Partial<GoogleMapsOverlayProps>): void {
     Object.assign(this.props, props);
     if (this._deck) {
-      const canvas = this._deck.getCanvas();
-      if (props.style && canvas?.parentElement) {
-        const parentStyle = canvas.parentElement.style;
+      const parent = this._deck.props.parent || this._deck.getCanvas()?.parentElement;
+      if (props.style && parent) {
+        const parentStyle = parent.style;
         Object.assign(parentStyle, props.style);
         props.style = null;
       }
-      this._deck.setProps(props);
+      // The overlay's own handler stays on deck.gl; it calls the app's from `this.props`
+      const {onViewStateChange: _onViewStateChange, ...deckProps} = props;
+      this._deck.setProps(deckProps);
     }
   }
+
+  /**
+   * Moves the map when deck.gl is asked to change its camera, as navigation widgets do. The map
+   * owns the camera, so deck.gl's own view state would be overwritten on the next draw. The app's
+   * `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this.props.onViewStateChange?.(params) || params.viewState;
+    if (this._map) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
 
   /** Equivalent of `deck.pickObject`. */
   pickObject(params) {
@@ -118,6 +140,23 @@ export default class GoogleMapsOverlay {
     return this._deck && this._deck.pickObjects(params);
   }
 
+  /**
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
+   */
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
+  }
+
+  /**
+   * Forwards `Deck.getCanvas`.
+   * @returns The canvas the overlay draws to, or `null` before it is created.
+   */
+  getCanvas(): HTMLCanvasElement | null {
+    return this._deck?.getCanvas() ?? null;
+  }
+
   /** Remove the overlay and release all underlying resources. */
   finalize() {
     this.setMap(null);
@@ -129,41 +168,164 @@ export default class GoogleMapsOverlay {
 
   /* Private API */
   _createOverlay(map: google.maps.Map) {
-    const {interleaved} = this.props;
     const {VECTOR, UNINITIALIZED} = google.maps.RenderingType;
     const renderingType = map.getRenderingType();
     if (renderingType === UNINITIALIZED) {
       return;
     }
+    this._renderingType = renderingType;
 
     const isVectorMap = renderingType === VECTOR && google.maps.WebGLOverlayView;
-    const OverlayView = isVectorMap ? google.maps.WebGLOverlayView : google.maps.OverlayView;
-    const overlay = new OverlayView();
-
-    if (overlay instanceof google.maps.WebGLOverlayView) {
-      if (interleaved) {
-        overlay.onAdd = noop;
-        overlay.onContextRestored = this._onContextRestored.bind(this);
-        overlay.onDraw = this._onDrawVectorInterleaved.bind(this);
-      } else {
-        overlay.onAdd = this._onAdd.bind(this);
-        overlay.onContextRestored = noop;
-        overlay.onDraw = this._onDrawVectorOverlay.bind(this);
-      }
-      overlay.onContextLost = this._onContextLost.bind(this);
+    if (isVectorMap) {
+      this._createOverlayVector(map);
     } else {
-      overlay.onAdd = this._onAdd.bind(this);
-      overlay.draw = this._onDrawRaster.bind(this);
+      this._createOverlayRaster(map);
     }
-    overlay.onRemove = this._onRemove.bind(this);
+  }
 
+  _removeOverlay() {
+    this._overlay?.setMap(null);
+    this._positioningOverlay?.setMap(null);
+    this._renderingType = null;
+  }
+
+  _onRenderingTypeChanged(map: google.maps.Map) {
+    if (map.getRenderingType() === this._renderingType) {
+      return;
+    }
+    if (this._renderingType) {
+      // The overlays, and the deck that may share the vector map's context, are for the old type
+      this._removeOverlay();
+      this._destroyDeck();
+    }
+    this._createOverlay(map);
+  }
+
+  /** Destroys the deck, and removes the layers that it drew from the props of the next deck */
+  _destroyDeck() {
+    if (!this._deck) {
+      return;
+    }
+    destroyDeckInstance(this._deck);
+    this._deck = null;
+    // A layer that the destroyed deck finalized cannot be drawn by another deck, and would pass its
+    // finalized state to a new layer with the same id. The app supplies new layers in onLoad
+    if (this.props.layers) {
+      this.props.layers = (flatten(this.props.layers, Boolean) as Layer[]).filter(
+        layer => !layer.internalState
+      );
+    }
+  }
+
+  /**
+   * Create overlays for vector maps.
+   * Uses OverlayView for DOM positioning (correct z-index) and
+   * WebGLOverlayView for camera data (smooth animations).
+   * In interleaved mode, WebGLOverlayView also provides the shared GL context.
+   */
+  _createOverlayVector(map: google.maps.Map) {
+    const interleaved = this.props.interleaved ?? defaultProps.interleaved;
+    // Create positioning overlay for proper DOM placement
+    const positioningOverlay = new google.maps.OverlayView();
+    positioningOverlay.onAdd = this._onAddVectorOverlay.bind(this, interleaved);
+    positioningOverlay.draw = this._updateContainerSize.bind(this);
+    positioningOverlay.onRemove = this._onRemoveVectorOverlay.bind(this);
+    this._positioningOverlay = positioningOverlay;
+    this._positioningOverlay.setMap(map);
+
+    // Create WebGL overlay for camera data (and GL context if interleaved)
+    const overlay = new google.maps.WebGLOverlayView();
+    // Google may still call an overlay that was replaced, e.g. onContextLost after a fallback to a
+    // raster map, and the deck is no longer the one that it was drawing
+    const ifCurrent =
+      <ArgsT extends unknown[]>(callback: (...args: ArgsT) => void) =>
+      (...args: ArgsT) => {
+        if (this._overlay === overlay) {
+          callback(...args);
+        }
+      };
+    overlay.onAdd = noop;
+    overlay.onContextRestored = interleaved ? ifCurrent(this._onContextRestored.bind(this)) : noop;
+    overlay.onDraw = ifCurrent(this._onDrawVector.bind(this, interleaved));
+    overlay.onContextLost = interleaved ? ifCurrent(this._onContextLost.bind(this)) : noop;
+    overlay.onRemove = interleaved ? ifCurrent(this._onRemove.bind(this)) : noop;
+    this._overlay = overlay;
+    this._overlay.setMap(map);
+  }
+
+  _createOverlayRaster(map: google.maps.Map) {
+    // Raster maps use standard OverlayView
+    const overlay = new google.maps.OverlayView();
+    overlay.onAdd = this._onAdd.bind(this);
+    overlay.draw = this._onDrawRaster.bind(this);
+    overlay.onRemove = this._onRemove.bind(this);
     this._overlay = overlay;
     this._overlay.setMap(map);
   }
 
   _onAdd() {
-    // @ts-ignore (TS2345) map is defined at this stage
-    this._deck = createDeckInstance(this._map, this._overlay, this._deck, this.props);
+    this._deck = createDeckInstance(
+      // @ts-ignore (TS2345) map is defined at this stage
+      this._map,
+      (this._overlay as google.maps.OverlayView).getPanes()?.overlayLayer,
+      this._deck,
+      {...this.props, onViewStateChange: this._onViewStateChange}
+    );
+  }
+
+  _onAddVectorOverlay(interleaved: boolean) {
+    // For non-interleaved vector maps, create a positioning container
+    // that Google Maps will place correctly in the DOM with proper z-index
+    const overlay = this._positioningOverlay as google.maps.OverlayView;
+    const panes = overlay.getPanes();
+    if (panes) {
+      const container = document.createElement('div');
+      container.id = POSITIONING_CONTAINER_ID;
+      container.style.position = 'absolute';
+      panes.overlayLayer.appendChild(container);
+      this._positioningContainer = container;
+    }
+
+    if (!interleaved) {
+      this._deck = createDeckInstance(
+        // @ts-ignore (TS2345) map is defined at this stage
+        this._map,
+        this._positioningContainer,
+        this._deck,
+        {...this.props, onViewStateChange: this._onViewStateChange}
+      );
+    } else if (this._deck?.props.parent && this._positioningContainer) {
+      // _onContextRestored creates Deck with Google's context, and may have run first
+      this._positioningContainer.appendChild(this._deck.props.parent);
+    }
+  }
+
+  _onRemoveVectorOverlay() {
+    // Google leaves removing the elements to the overlay. The deck container stays inside this
+    // one, and moves to the next positioning container if this overlay is bound again.
+    this._positioningContainer?.remove();
+    this._positioningContainer = null;
+    this._onRemove();
+  }
+
+  _updateContainerSize() {
+    // Update positioning container size and position to match map
+    if (!this._map) return;
+
+    const container = this._positioningContainer;
+    if (!container) return;
+
+    const mapContainer = this._map.getDiv().firstChild as HTMLElement;
+    if (!mapContainer) return;
+
+    const width = mapContainer.offsetWidth;
+    const height = mapContainer.offsetHeight;
+
+    container.style.width = `${width}px`;
+    container.style.height = `${height}px`;
+    // Position at top-left (overlayLayer uses centered coords, so offset by half)
+    container.style.left = `${-width / 2}px`;
+    container.style.top = `${-height / 2}px`;
   }
 
   _onContextRestored({gl}) {
@@ -175,10 +337,11 @@ export default class GoogleMapsOverlay {
         (this._overlay as google.maps.WebGLOverlayView).requestRedraw();
       }
     };
-    const deck = createDeckInstance(this._map, this._overlay, this._deck, {
+    const deck = createDeckInstance(this._map, this._positioningContainer, this._deck, {
       gl,
       _customRender,
-      ...this.props
+      ...this.props,
+      onViewStateChange: this._onViewStateChange
     });
     this._deck = deck;
 
@@ -188,22 +351,18 @@ export default class GoogleMapsOverlay {
     // @ts-ignore accessing protected member
     const animationLoop = deck.animationLoop!;
     animationLoop._renderFrame = () => {
-      const ab = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
       // @ts-expect-error accessing protected member
       const device: Device = deck.device;
-      device.withParametersWebGL({}, () => {
+      const arrayBuffer = device.getParametersWebGL(gl.ARRAY_BUFFER_BINDING);
+      device.withParametersWebGL({[gl.ARRAY_BUFFER_BINDING]: arrayBuffer}, () => {
         animationLoop.props.onRender(animationLoop.animationProps!);
       });
-      gl.bindBuffer(gl.ARRAY_BUFFER, ab);
     };
   }
 
   _onContextLost() {
     // TODO this isn't working
-    if (this._deck) {
-      destroyDeckInstance(this._deck);
-      this._deck = null;
-    }
+    this._destroyDeck();
   }
 
   _onRemove() {
@@ -240,8 +399,7 @@ export default class GoogleMapsOverlay {
     deck.redraw();
   }
 
-  // Vector code path
-  _onDrawVectorInterleaved({gl, transformer}) {
+  _onDrawVector(interleaved: boolean, {gl, transformer}) {
     if (!this._deck || !this._map) {
       return;
     }
@@ -250,26 +408,34 @@ export default class GoogleMapsOverlay {
 
     deck.setProps({
       ...getViewPropsFromCoordinateTransformer(this._map, transformer),
-
       // Using external gl context - do not set css size
-      width: null,
-      height: null
+      ...(interleaved && {width: null, height: null})
     });
 
-    if (deck.isInitialized) {
+    if (interleaved && deck.isInitialized) {
       // @ts-expect-error
       const device: Device = deck.device;
 
       // As an optimization, some renders are to an separate framebuffer
-      // which we need to pass onto deck
+      // which we need to pass onto deck. Wrap external handle so luma.gl
+      // treats it as a proper Framebuffer resource.
       if (device instanceof WebGLDevice) {
-        const _framebuffer = device.getParametersWebGL(GL.FRAMEBUFFER_BINDING);
+        const externalFbo = device.getParametersWebGL(gl.FRAMEBUFFER_BINDING);
+        let _framebuffer: Framebuffer | null = null;
+        if (externalFbo) {
+          if (this._externalFramebuffer?.handle !== externalFbo) {
+            this._externalFramebuffer?.wrapper.destroy();
+            const wrapper = device.createFramebuffer({
+              handle: externalFbo,
+              width: gl.canvas.width,
+              height: gl.canvas.height
+            });
+            this._externalFramebuffer = {handle: externalFbo, wrapper};
+          }
+          _framebuffer = this._externalFramebuffer!.wrapper;
+        }
         deck.setProps({_framebuffer});
       }
-
-      // With external gl context, animation loop doesn't resize webgl-canvas and thus fails to
-      // calculate corrext pixel ratio. Force this manually.
-      device.getDefaultCanvasContext().resize();
 
       // Camera changed, will trigger a map repaint right after this
       // Clear any change flag triggered by setting viewState so that deck does not request
@@ -285,25 +451,21 @@ export default class GoogleMapsOverlay {
           stencilFunc: [gl.ALWAYS, 0, 255, gl.ALWAYS, 0, 255]
         });
 
-        device.withParametersWebGL(GL_STATE, () => {
-          deck._drawLayers('google-vector', {
-            clearCanvas: false
-          });
-        });
+        device.withParametersWebGL(
+          {
+            depthMask: true,
+            depthTest: true,
+            blend: true,
+            blendFunc: [gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
+            blendEquation: gl.FUNC_ADD
+          },
+          () => {
+            deck._drawLayers('google-vector', {clearCanvas: false});
+          }
+        );
       }
+    } else if (!interleaved) {
+      deck.redraw();
     }
-  }
-
-  _onDrawVectorOverlay({transformer}) {
-    if (!this._deck || !this._map) {
-      return;
-    }
-
-    const deck = this._deck;
-
-    deck.setProps({
-      ...getViewPropsFromCoordinateTransformer(this._map, transformer)
-    });
-    deck.redraw();
   }
 }

@@ -9,73 +9,67 @@
 //
 
 export {
-  // CONSTANTS
   VERSION,
-  COORDINATE_SYSTEM,
   OPERATION,
   UNIT,
-  // Main class
   Deck,
-  // Base Layers
   Layer,
   CompositeLayer,
-  // Views
   View,
   MapView,
   FirstPersonView,
   OrbitView,
   OrthographicView,
+  _CustomProjectionView,
+  GlobeView,
   _GlobeView,
-  // Viewports
   Viewport,
   WebMercatorViewport,
+  GlobeViewport,
   _GlobeViewport,
   OrbitViewport,
   OrthographicViewport,
   FirstPersonViewport,
-  // Controllers
+  _CustomProjectionViewport,
   Controller,
   MapController,
+  TerrainController,
   OrbitController,
   FirstPersonController,
   OrthographicController,
+  _CustomProjectionController,
+  GlobeController,
   _GlobeController,
-  // For custom layers
   Attribute,
   AttributeManager,
-  // Shader modules
+  color,
   picking,
+  pickingPlugin,
   project,
   project32,
-  gouraudLighting,
-  phongLighting,
+  gouraudMaterial,
+  phongMaterial,
   shadow,
-  // Internal classes
+  shadowPlugin,
   LayerManager,
   DeckRenderer,
-  // Logging
   log,
   assert,
-  // Transition bindings
   TRANSITION_EVENTS,
   TransitionInterpolator,
   LinearInterpolator,
   FlyToInterpolator,
-  // Effects
   LightingEffect,
   PostProcessEffect,
-  // Lights
+  ShadowMapEffect,
   AmbientLight,
   PointLight,
   DirectionalLight,
-  // Extension
   LayerExtension,
-  // Utilities
   Tesselator,
   fp64LowPart,
   createIterable,
   getShaderAssembler,
-  // Widgets
   Widget
 } from '@deck.gl/core';
 
@@ -106,16 +100,23 @@ export {
   GridLayer,
   HeatmapLayer,
   WebGLAggregator,
-  CPUAggregator
+  CPUAggregator,
+  ReadbackAggregator,
+  _GraphScreenGridAggregator
 } from '@deck.gl/aggregation-layers';
 
 export {
+  A5Layer,
   GreatCircleLayer,
   S2Layer,
   QuadkeyLayer,
   H3ClusterLayer,
   H3HexagonLayer,
   TileLayer,
+  Tileset2D,
+  Tile2DHeader,
+  tile2DDeckAdapter,
+  /** @deprecated Use Tileset2D. */
   _Tileset2D,
   TripsLayer,
   Tile3DLayer,
@@ -127,16 +128,62 @@ export {
 export {ScenegraphLayer, SimpleMeshLayer} from '@deck.gl/mesh-layers';
 
 //
+// MAPLIBRE INTEGRATION PACKAGE
+//
+
+export {MapLibreOverlay} from '@deck.gl/maplibre';
+export type {MapLibreOverlayProps} from '@deck.gl/maplibre';
+
+//
 // REACT BINDINGS PACKAGE
 //
 
-export {default, DeckGL} from '@deck.gl/react';
+export {
+  DeckGL,
+  createDeckGL,
+  Html,
+  useDeck,
+  useProjection,
+  useViewState,
+  createEffectComponent,
+  createLayerComponent,
+  createViewComponent,
+  createWidgetComponent
+} from '@deck.gl/react';
 
 //
 // WIDGETS PACKAGE
 //
 
-export {FullscreenWidget, ZoomWidget, CompassWidget} from '@deck.gl/widgets';
+export {
+  // Navigation widgets
+  ZoomWidget,
+  ResetViewWidget,
+  GimbalWidget,
+  // Geospatial widgets
+  CompassWidget,
+  _ScaleWidget,
+  _GeocoderWidget,
+  // View widgets
+  FullscreenWidget,
+  _SplitterWidget,
+  buildViewsFromViewLayout,
+  // Information widgets
+  InfoWidget,
+  PopupWidget,
+  ContextMenuWidget,
+  ScrollbarWidget,
+  // Control widgets
+  IconWidget,
+  ToggleWidget,
+  SelectorWidget,
+  _TimelineWidget,
+  // Utility widgets
+  ScreenshotWidget,
+  ThemeWidget,
+  LoadingWidget,
+  _StatsWidget
+} from '@deck.gl/widgets';
 
 /* Types */
 
@@ -146,6 +193,9 @@ export type {
   OrbitViewState,
   OrthographicViewState,
   GlobeViewState,
+  CustomProjectionViewState,
+  CustomProjectionViewProps,
+  CustomProjectionViewportOptions,
   CoordinateSystem,
   ChangeFlags,
   LayersList,
@@ -164,7 +214,9 @@ export type {
   PickingInfo,
   GetPickingInfoParams,
   BinaryAttribute,
-  Effect
+  Effect,
+  PostProcessEffectOptions,
+  ShadowMapEffectProps
 } from '@deck.gl/core';
 
 export type {
@@ -193,8 +245,50 @@ export type {
   ScreenGridLayerProps
 } from '@deck.gl/aggregation-layers';
 
-export type {MVTLayerProps, QuadkeyLayerProps, TileLayerProps} from '@deck.gl/geo-layers';
+export type {
+  MVTLayerProps,
+  QuadkeyLayerProps,
+  RefinementStrategy,
+  TileLoadProps,
+  Tileset2DAdapter,
+  Tileset2DListener,
+  Tileset2DProps,
+  Tileset2DTileContext,
+  Tileset2DTraversalContext,
+  TileLayerProps
+} from '@deck.gl/geo-layers';
 
-export type {DeckGLProps, DeckGLRef, DeckGLContextValue} from '@deck.gl/react';
+export type {
+  DeckGLProps,
+  DeckGLRootProps,
+  OnDeckChange,
+  HtmlProps,
+  Projection,
+  WidgetComponentOptions
+} from '@deck.gl/react';
 
-export type {FullscreenWidgetProps, ZoomWidgetProps, CompassWidgetProps} from '@deck.gl/widgets';
+export type {
+  FullscreenWidgetProps,
+  CompassWidgetProps,
+  ZoomWidgetProps,
+  ScreenshotWidgetProps,
+  ResetViewWidgetProps,
+  GeocoderWidgetProps,
+  LoadingWidgetProps,
+  IconWidgetProps,
+  ToggleWidgetProps,
+  ScaleWidgetProps,
+  ThemeWidgetProps,
+  InfoWidgetProps,
+  PopupWidgetProps,
+  StatsWidgetProps,
+  ContextMenuWidgetProps,
+  SplitterWidgetProps,
+  SplitterWidgetViewLayout,
+  CompiledDeckViews,
+  ViewLayout,
+  TimelineWidgetProps,
+  SelectorWidgetProps,
+  GimbalWidgetProps,
+  ScrollbarWidgetProps
+} from '@deck.gl/widgets';

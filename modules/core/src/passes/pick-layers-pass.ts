@@ -15,7 +15,7 @@ const PICKING_BLENDING: RenderPipelineParameters = {
   blendColorSrcFactor: 'one',
   blendColorDstFactor: 'zero',
   blendAlphaOperation: 'add',
-  blendAlphaSrcFactor: 'constant-alpha',
+  blendAlphaSrcFactor: 'constant',
   blendAlphaDstFactor: 'zero'
 };
 
@@ -46,13 +46,17 @@ export default class PickLayersPass extends LayersPass {
     byAlpha: EncodedPickingColors[];
   } | null = null;
 
-  render(props: LayersPassRenderOptions | PickLayersPassRenderOptions) {
+  render(props: LayersPassRenderOptions | PickLayersPassRenderOptions): {
+    decodePickingColor: PickingColorDecoder | null;
+    stats: RenderStats[];
+  } {
     if ('pickingFBO' in props) {
       // When drawing into an off-screen buffer, use the alpha channel to encode layer index
       return this._drawPickingBuffer(props);
     }
     // When drawing to screen (debug mode), do not use the alpha channel so that result is always visible
-    return super.render(props);
+    const stats = super._render(props);
+    return {decodePickingColor: null, stats};
   }
 
   // Private
@@ -70,21 +74,25 @@ export default class PickLayersPass extends LayersPass {
     effects,
     pass = 'picking',
     pickZ,
-    shaderModuleProps
+    canvasContext,
+    shaderModuleProps,
+    clearColor
   }: PickLayersPassRenderOptions): {
     decodePickingColor: PickingColorDecoder | null;
-    stats: RenderStats;
+    stats: RenderStats[];
   } {
     this.pickZ = pickZ;
     const colorEncoderState = this._resetColorEncoder(pickZ);
-    const scissorRect = [x, y, width, height];
+    // deviceRect has a bottom-left origin. WebGPU framebuffers have a top-left origin.
+    const scissorY = this.device.type === 'webgpu' ? pickingFBO.height - y - height : y;
+    const scissorRect = [x, scissorY, width, height];
 
     // Make sure we clear scissor test and fbo bindings in case of exceptions
     // We are only interested in one pixel, no need to render anything else
     // Note that the callback here is called synchronously.
     // Set blend mode for picking
     // always overwrite existing pixel with [r,g,b,layerIndex]
-    const renderStatus = super.render({
+    const renderStatus = super._render({
       target: pickingFBO,
       layers,
       layerFilter,
@@ -94,9 +102,10 @@ export default class PickLayersPass extends LayersPass {
       cullRect,
       effects: effects?.filter(e => e.useInPicking),
       pass,
+      canvasContext,
       isPicking: true,
       shaderModuleProps,
-      clearColor: [0, 0, 0, 0],
+      clearColor: clearColor ?? [0, 0, 0, 0],
       colorMask: 0xf,
       scissorRect
     });
@@ -124,7 +133,8 @@ export default class PickLayersPass extends LayersPass {
     return {
       picking: {
         isActive: 1,
-        isAttribute: this.pickZ
+        isAttribute: this.pickZ,
+        disabledPickingIndices: layer.internalState?.disabledPickingIndices
       },
       lighting: {enabled: false}
     };
@@ -137,13 +147,36 @@ export default class PickLayersPass extends LayersPass {
     };
     const {pickable, operation} = layer.props;
 
-    if (!this._colorEncoderState || operation.includes('terrain')) {
+    if (!this._colorEncoderState) {
       pickParameters.blend = false;
     } else if (pickable && operation.includes('draw')) {
+      // Encode pickable layers that include 'draw' operation (including 'terrain+draw')
       Object.assign(pickParameters, PICKING_BLENDING);
       pickParameters.blend = true;
-      // TODO: blendColor no longer part of luma.gl API
-      pickParameters.blendColor = encodeColor(this._colorEncoderState, layer, viewport);
+      if (this.device.type === 'webgpu') {
+        // WebGPU uses render-pass dynamic state for constant blending.
+        pickParameters.blendConstant = encodeColor(this._colorEncoderState, layer, viewport);
+      } else {
+        pickParameters.blendColor = encodeColor(this._colorEncoderState, layer, viewport);
+      }
+      if (operation.includes('terrain') && layer.state?._hasPickingCover) {
+        // For terrain+draw layers with a valid cover FBO, the terrain shader outputs the
+        // cover FBO pixel which already has correctly encoded alpha from the cover encoder.
+        // Use srcFactor 'one' to pass through the cover alpha without double-encoding.
+        // Without a cover FBO, keep 'constant' so the layer's own picking colors encode correctly.
+        pickParameters.blendAlphaSrcFactor = 'one';
+      }
+    } else if (operation.includes('terrain')) {
+      if (layer.state?._hasPickingCover) {
+        // Draped objects already carry their encoded layer index in the cover.
+        pickParameters.blend = false;
+      } else {
+        // Occlude objects without writing an unencoded alpha of 1 (layer 255).
+        Object.assign(pickParameters, PICKING_BLENDING, {
+          blend: true,
+          blendAlphaSrcFactor: 'zero'
+        });
+      }
     }
 
     return pickParameters;

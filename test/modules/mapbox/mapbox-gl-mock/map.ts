@@ -16,9 +16,13 @@ export default class Map extends Evented {
     super();
 
     this._container = document.createElement('div');
+    this._canvas = this._container.appendChild(document.createElement('canvas'));
     this.options = options;
     this.version = options.version;
     this.style = new Style(options.style);
+    this.projection = {
+      type: options.projection || 'mercator'
+    };
     this._controls = [];
     this.transform = new Transform(options);
     this._loaded = false;
@@ -34,6 +38,10 @@ export default class Map extends Evented {
 
   getContainer() {
     return this._container;
+  }
+
+  getCanvas() {
+    return this._canvas;
   }
 
   getCenter() {
@@ -76,10 +84,14 @@ export default class Map extends Evented {
   setRenderWorldCopies(value) {
     this.transform.renderWorldCopies = value;
   }
+  getProjection() {
+    return this.projection;
+  }
 
   addControl(control) {
     this._controls.push(control);
-    control.onAdd(this);
+    // Like Mapbox, place the control element in the map, and leave removing it to the control
+    this._container.append(control.onAdd(this));
   }
   removeControl(control) {
     const i = this._controls.indexOf(control);
@@ -116,7 +128,7 @@ export default class Map extends Evented {
   }
   removeLayer(layerId) {
     const layer = this.getLayer(layerId);
-    if (layer.type === 'custom') {
+    if (layer.type === 'custom' && layer.implementation.onRemove) {
       layer.implementation.onRemove(this);
     }
     this.style.removeLayer(layerId);
@@ -130,7 +142,11 @@ export default class Map extends Evented {
   }
 
   _render() {
-    this.style.render();
+    try {
+      this.style.render();
+    } catch (e) {
+      this._renderError = e;
+    }
     this.fire(new Event('render'));
   }
 

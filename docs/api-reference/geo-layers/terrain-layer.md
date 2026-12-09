@@ -6,7 +6,7 @@ import {TerrainLayerDemo} from '@site/src/doc-demos/geo-layers';
 
 The `TerrainLayer` reconstructs mesh surfaces from height map images, e.g. [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/formats.md), which encodes elevation into R,G,B values.
 
-When `elevationData` is supplied with a URL template, i.e. a string containing `'{x}'` and `'{y}'`, it loads terrain tiles on demand using a `TileLayer` and renders a mesh for each tile. If `elevationData` is an absolute URL, a single mesh is used, and the `bounds` prop is required to position it into the world space.
+When `elevationData` is supplied with a URL template, i.e. a string containing `'{x}'` and `'{y}'` (or `'{-y}'` for TMS tiles), it loads terrain tiles on demand using a `TileLayer` and renders a mesh for each tile. If `elevationData` is an absolute URL, a single mesh is used, and the `bounds` prop is required to position it into the world space.
 
 
 import Tabs from '@theme/Tabs';
@@ -143,9 +143,13 @@ To use pre-bundled scripts:
 new deck.TerrainLayer({});
 ```
 
+For data below the WGS84 ellipsoid, set [`MapView.minimumElevation`](../core/map-view.md#minimumelevation) to the lowest elevation you need to see in top-down views.
+
 ## Properties
 
 When in Tiled Mode, inherits from all [TileLayer](./tile-layer.md) properties. Forwards `wireframe` property to [SimpleMeshLayer](../mesh-layers/simple-mesh-layer.md).
+
+Set [`lodStrategy: 'coverage'`](./tile-layer.md#lodstrategy) to show lower resolution terrain while sharper tiles load.
 
 
 

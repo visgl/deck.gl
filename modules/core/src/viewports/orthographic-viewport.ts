@@ -4,10 +4,11 @@
 
 import Viewport from '../viewports/viewport';
 
-import {Matrix4, clamp, vec2} from '@math.gl/core';
-import {pixelsToWorld} from '@math.gl/web-mercator';
+import {Matrix4, clamp} from '@math.gl/core/matrix';
+import {vec2} from '@math.gl/core/matrix';
+import {pixelsToWorld} from '@math.gl/geospatial/web-mercator';
 
-import type {Padding} from './viewport';
+import type {DistanceScales, Padding} from './viewport';
 
 const viewMatrix = new Matrix4().lookAt({eye: [0, 0, 1]});
 
@@ -48,6 +49,10 @@ function getProjectionMatrix({
   });
 }
 
+/** independent zoom levels for X and Y axes
+ * @deprecated use `zoomX` and `zoomY` instead */
+type Deprecated2DZoom = [number, number];
+
 export type OrthographicViewportOptions = {
   /** Name of the viewport */
   id?: string;
@@ -62,8 +67,14 @@ export type OrthographicViewportOptions = {
   /** The world position at the center of the viewport. Default `[0, 0, 0]`. */
   target?: [number, number, number] | [number, number];
   /**  The zoom level of the viewport. `zoom: 0` maps one unit distance to one pixel on screen, and increasing `zoom` by `1` scales the same object to twice as large.
-   *   To apply independent zoom levels to the X and Y axes, supply an array `[zoomX, zoomY]`. Default `0`. */
-  zoom?: number | [number, number];
+   *   To apply independent zoom levels to the X and Y axes, use `zoomX` and `zoomY`.
+   * @default 0
+   */
+  zoom?: number | Deprecated2DZoom;
+  /** Independent zoom along the X axis. Overrides `zoom`. */
+  zoomX?: number;
+  /** Independent zoom along the Y axis. Overrides `zoom`. */
+  zoomY?: number;
   /** Padding around the viewport, in pixels. */
   padding?: Padding | null;
   /** Distance of near clipping plane. Default `0.1`. */
@@ -75,6 +86,13 @@ export type OrthographicViewportOptions = {
 };
 
 export default class OrthographicViewport extends Viewport {
+  static displayName = 'OrthographicViewport';
+
+  target: [number, number, number] | [number, number];
+  zoomX: number;
+  zoomY: number;
+  flipY: boolean;
+
   constructor(props: OrthographicViewportOptions) {
     const {
       width,
@@ -86,27 +104,24 @@ export default class OrthographicViewport extends Viewport {
       padding = null,
       flipY = true
     } = props;
-    const zoomX = Array.isArray(zoom) ? zoom[0] : zoom;
-    const zoomY = Array.isArray(zoom) ? zoom[1] : zoom;
-    const zoom_ = Math.min(zoomX, zoomY);
+    const zoomX = props.zoomX ?? (Array.isArray(zoom) ? zoom[0] : zoom);
+    const zoomY = props.zoomY ?? (Array.isArray(zoom) ? zoom[1] : zoom);
+    const zoom_ = Number.isFinite(props.zoom) ? (props.zoom as number) : Math.min(zoomX, zoomY);
     const scale = Math.pow(2, zoom_);
 
-    let distanceScales;
-    if (zoomX !== zoomY) {
+    let distanceScales: Partial<DistanceScales> | undefined;
+    // Axis-specific zoom overrides the scalar base zoom independently on each axis.
+    if (zoomX !== zoom_ || zoomY !== zoom_) {
       const scaleX = Math.pow(2, zoomX);
       const scaleY = Math.pow(2, zoomY);
 
       distanceScales = {
-        unitsPerMeter: [scaleX / scale, scaleY / scale, 1],
-        metersPerUnit: [scale / scaleX, scale / scaleY, 1]
+        unitsPerWorldUnit: [scaleX / scale, scaleY / scale, 1]
       };
     }
 
     super({
       ...props,
-      // in case viewState contains longitude/latitude values,
-      // make sure that the base Viewport class does not treat this as a geospatial viewport
-      longitude: undefined,
       position: target,
       viewMatrix: viewMatrix.clone().scale([scale, scale * (flipY ? -1 : 1), scale]),
       projectionMatrix: getProjectionMatrix({
@@ -119,20 +134,29 @@ export default class OrthographicViewport extends Viewport {
       zoom: zoom_,
       distanceScales
     });
+
+    this.target = target;
+    this.zoomX = zoomX;
+    this.zoomY = zoomY;
+    this.flipY = flipY;
   }
 
   projectFlat([X, Y]: number[]): [number, number] {
-    const {unitsPerMeter} = this.distanceScales;
-    return [X * unitsPerMeter[0], Y * unitsPerMeter[1]];
+    const {unitsPerWorldUnit} = this.distanceScales;
+    return [X * unitsPerWorldUnit[0], Y * unitsPerWorldUnit[1]];
   }
 
   unprojectFlat([x, y]: number[]): [number, number] {
-    const {metersPerUnit} = this.distanceScales;
-    return [x * metersPerUnit[0], y * metersPerUnit[1]];
+    const {unitsPerWorldUnit} = this.distanceScales;
+    return [x / unitsPerWorldUnit[0], y / unitsPerWorldUnit[1]];
   }
 
   /* Needed by LinearInterpolator */
-  panByPosition(coords: number[], pixel: number[]): OrthographicViewportOptions {
+  panByPosition(
+    coords: number[],
+    pixel: number[],
+    startPixel?: number[]
+  ): OrthographicViewportOptions {
     const fromLocation = pixelsToWorld(pixel, this.pixelUnprojectionMatrix);
     const toLocation = this.projectFlat(coords);
 

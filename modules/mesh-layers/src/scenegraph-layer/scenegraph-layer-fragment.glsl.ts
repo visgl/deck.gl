@@ -9,6 +9,12 @@ export default `\
 
 // Varying
 in vec4 vColor;
+#ifdef LIGHTING_PBR
+  in vec3 pbrViewDirection;
+  #ifdef USE_IBL
+    flat in mat3 pbrEnvironmentBasis;
+  #endif
+#endif
 
 out vec4 fragColor;
 
@@ -22,8 +28,13 @@ out vec4 fragColor;
 
 void main(void) {
   #ifdef LIGHTING_PBR
-    fragColor = vColor * pbr_filterColor(vec4(0));
-    geometry.uv = pbr_vUV;
+    // Vertex color is part of the material base color and must be applied before lighting.
+    #ifdef USE_IBL
+      fragColor = pbr_filterColorWithView(vColor, pbrViewDirection, pbrEnvironmentBasis);
+    #else
+      fragColor = pbr_filterColorWithView(vColor, pbrViewDirection, mat3(1.0));
+    #endif
+    geometry.uv = pbr_vUV0;
   #else
     #if defined(HAS_UV) && defined(HAS_BASECOLORMAP)
       fragColor = vColor * texture(pbr_baseColorSampler, vTEXCOORD_0);

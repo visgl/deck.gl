@@ -5,6 +5,8 @@
 import React, {useState, useEffect, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {DeckGL} from '@deck.gl/react';
+import type {Device} from '@luma.gl/core';
+import {_GlobeView as GlobeView, MapView} from '@deck.gl/core';
 import {TerrainLayer} from '@deck.gl/geo-layers';
 import {GeoJsonLayer, IconLayer, TextLayer} from '@deck.gl/layers';
 import {_TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
@@ -17,29 +19,25 @@ const DATA_URL_BASE =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/terrain';
 const DATA_URL = `${DATA_URL_BASE}/tour_de_france_2023.json`;
 
-// Set your mapbox token here
-const MAPBOX_TOKEN = process.env.MapboxAccessToken; // eslint-disable-line
-
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 43.09822,
   longitude: -0.6194,
   zoom: 10,
   pitch: 55,
-  maxZoom: 13.5,
+  maxZoom: 23.5,
   bearing: 0,
   maxPitch: 89
 };
 
-const TERRAIN_IMAGE = `https://api.mapbox.com/v4/mapbox.terrain-rgb/{z}/{x}/{y}.png?access_token=${MAPBOX_TOKEN}`;
-const SURFACE_IMAGE = `https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.png?access_token=${MAPBOX_TOKEN}`;
+const TERRAIN_IMAGE = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+const SURFACE_IMAGE = 'https://tiles.versatiles.org/tiles/satellite/{z}/{x}/{y}.webp';
 
-// https://docs.mapbox.com/help/troubleshooting/access-elevation-data/#mapbox-terrain-rgb
-// Note - the elevation rendered by this example is greatly exagerated!
+// Mapterhorn serves Terrarium-encoded elevation tiles.
 const ELEVATION_DECODER: TerrainLayerProps['elevationDecoder'] = {
-  rScaler: 6553.6,
-  gScaler: 25.6,
-  bScaler: 0.1,
-  offset: -10000
+  rScaler: 256,
+  gScaler: 1,
+  bScaler: 1 / 256,
+  offset: -32768
 };
 
 const COLOR_SCHEME: Color[] = [
@@ -67,6 +65,7 @@ type Stage = {
   coordinates: [number, number];
   type: 'start' | 'finish';
 };
+type ViewType = 'MapView' | 'GlobeView';
 
 function getTooltip({object}: PickingInfo<Route>) {
   if (!object) return null;
@@ -79,11 +78,16 @@ function getTooltip({object}: PickingInfo<Route>) {
 }
 
 export default function App({
-  initialViewState = INITIAL_VIEW_STATE
+  device,
+  initialViewState = INITIAL_VIEW_STATE,
+  view = 'GlobeView'
 }: {
+  device?: Device;
   initialViewState?: MapViewState;
+  view?: ViewType;
 }) {
   const [routes, setRoutes] = useState<FeatureCollection<LineString, RouteProperties>>();
+  const [viewState, setViewState] = useState<MapViewState>(initialViewState);
 
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
@@ -107,12 +111,14 @@ export default function App({
     new TerrainLayer({
       id: 'terrain',
       minZoom: 0,
+      maxZoom: 12,
+      tileSize: 512,
       strategy: 'no-overlap',
       elevationDecoder: ELEVATION_DECODER,
       elevationData: TERRAIN_IMAGE,
       texture: SURFACE_IMAGE,
-      wireframe: false,
-      color: [255, 255, 255],
+      material: false,
+      maxRequests: 12,
       operation: 'terrain+draw'
     }),
     new GeoJsonLayer<RouteProperties>({
@@ -129,6 +135,10 @@ export default function App({
       data: stages,
       iconAtlas: `${DATA_URL_BASE}/flag-icons.png`,
       iconMapping: `${DATA_URL_BASE}/flag-icons.json`,
+      parameters: {
+        cullMode: 'none',
+        depthCompare: 'always'
+      },
       getPosition: d => d.coordinates,
       getIcon: d => (d.type === 'start' ? 'green' : 'checker'),
       getSize: 32,
@@ -140,6 +150,7 @@ export default function App({
       characterSet: 'auto',
       parameters: {
         // should not be occluded by terrain
+        cullMode: 'none',
         depthCompare: 'always'
       },
       getPosition: d => d.coordinates,
@@ -151,14 +162,31 @@ export default function App({
     })
   ];
 
+  const deckView = useMemo(() => (view === 'GlobeView' ? new GlobeView() : new MapView()), [view]);
+
   return (
     <DeckGL
-      initialViewState={initialViewState}
+      device={device}
+      views={deckView}
+      viewState={viewState}
+      onViewStateChange={e => setViewState(e.viewState as MapViewState)}
       controller={true}
       layers={layers}
       pickingRadius={5}
       getTooltip={getTooltip}
-    />
+    >
+      <div
+        style={{position: 'absolute', bottom: 0, right: 0, background: 'white', padding: '2px 6px'}}
+      >
+        <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
+          © Mapterhorn
+        </a>
+        {' | '}
+        <a href="https://versatiles.org/sources/" target="_blank" rel="noreferrer">
+          VersaTiles sources
+        </a>
+      </div>
+    </DeckGL>
   );
 }
 

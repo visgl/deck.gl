@@ -3,42 +3,65 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-disable react/no-direct-mutation-state */
+import type {ResolvedScale} from '@math.gl/core/color';
 import {Buffer, Parameters as LumaParameters, TypedArray} from '@luma.gl/core';
-import {WebGLDevice} from '@luma.gl/webgl';
-import {COORDINATE_SYSTEM} from './constants';
+import {WebGLDevice} from '@luma.gl/core/webgl';
+import {unwrapLoaderArrowResult} from '../utils/loader-utils';
+import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
+import {resolveColumns} from './resolve-columns';
+import type {ColumnDefinitions} from './layer-columns';
 import AttributeManager from './attribute/attribute-manager';
+import GPUVectorModel from './luma-upstream/gpu-vector-model';
 import UniformTransitionManager from './uniform-transition-manager';
 import {diffProps, validateProps} from '../lifecycle/props';
-import {LIFECYCLE, Lifecycle} from '../lifecycle/constants';
+import {
+  ACCESSOR_QUERIES_SYMBOL,
+  COMPONENT_SYMBOL,
+  LIFECYCLE,
+  Lifecycle,
+  PROP_TYPES_SYMBOL,
+  ROW_ACCESSOR_COLUMNS_SYMBOL
+} from '../lifecycle/constants';
 import {count} from '../utils/count';
 import log from '../utils/log';
 import debug from '../debug/index';
 import assert from '../utils/assert';
 import memoize from '../utils/memoize';
+import {deepEqual} from '../utils/deep-equal';
 import {mergeShaders} from '../utils/shader';
-import {projectPosition, getWorldPosition} from '../shaderlib/project/project-functions';
+import {projectPosition} from '../shaderlib/project/project-functions';
 import typedArrayManager from '../utils/typed-array-manager';
+import pickingModule, {
+  pickingPlugin,
+  disablePickingIndex,
+  PICKING_INVALID_INDEX
+} from '../shaderlib/picking/picking';
 
 import Component from '../lifecycle/component';
+import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
+import {areCRSEqual, resolveCRS} from '../utils/crs';
+import {supportsSourceCRS} from '../shaderlib/project/coordinate-systems';
 import LayerState, {ChangeFlags} from './layer-state';
 
-import {worldToPixels} from '@math.gl/web-mercator';
+import {worldToPixels} from '@math.gl/geospatial/web-mercator';
+import {vec3TransformMat4 as transformMat4} from '@math.gl/core/matrix';
 
-import {load} from '@loaders.gl/core';
+import {load, loadInBatches} from '@loaders.gl/core';
 
-import type {Loader} from '@loaders.gl/loader-utils';
+import type {Loader} from '@loaders.gl/core/loader-utils';
 import type {CoordinateSystem} from './constants';
+import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import type Attribute from './attribute/attribute';
-import type {Model} from '@luma.gl/engine';
+import type {Model, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
 import type {PickingInfo, GetPickingInfoParams} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
 import type {NumericArray} from '../types/types';
 import type {DefaultProps} from '../lifecycle/prop-types';
 import type {LayerData, LayerProps} from '../types/layer-props';
 import type {LayerContext} from './layer-manager';
-import type {BinaryAttribute} from './attribute/attribute';
+import type {AttributeOptions, BinaryAttribute} from './attribute/attribute';
 import {RenderPass} from '@luma.gl/core';
-import {PickingProps} from '@luma.gl/shadertools';
+import type {PickingProps} from '../shaderlib/picking/picking';
 
 const TRACE_CHANGE_FLAG = 'layer.changeFlag';
 const TRACE_INITIALIZE = 'layer.initialize';
@@ -59,6 +82,21 @@ const areViewportsEqual = memoize(
 
 let pickingColorCache = new Uint8ClampedArray(0);
 
+function getPickingAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
+  return attributes.rowIndexes || attributes.pickingColors || attributes.instancePickingColors;
+}
+
+function getPickingIndexAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
+  return attributes.rowIndexes;
+}
+
+function getPickingColorAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
+  return attributes.pickingColors || attributes.instancePickingColors;
+}
+
+/** Built-in highlight color, expressed in bytes. */
+const DEFAULT_HIGHLIGHT_COLOR = [0, 0, 128, 128];
+
 const defaultProps: DefaultProps<LayerProps> = {
   // data: Special handling for null, see below
   data: {type: 'data', value: EMPTY_ARRAY, async: true},
@@ -69,7 +107,11 @@ const defaultProps: DefaultProps<LayerProps> = {
     value: data => data && data.__diff,
     optional: true
   },
+  query: null,
+  sqlFunctions: {type: 'array', value: [], compare: true},
   dataTransform: {type: 'function', value: null, optional: true},
+  _dataLoadOptions: 'auto',
+  onDataProgress: {type: 'function', value: null, optional: true},
   onDataLoad: {type: 'function', value: null, optional: true},
   onError: {type: 'function', value: null, optional: true},
   fetch: {
@@ -92,15 +134,23 @@ const defaultProps: DefaultProps<LayerProps> = {
     ) => {
       const {resourceManager} = layer.context;
       loadOptions = loadOptions || layer.getLoadOptions();
-      loaders = loaders || layer.props.loaders;
+      loaders = loaders || layer._getLoadersForProp(propName);
       if (signal) {
         loadOptions = {
           ...loadOptions,
-          fetch: {
-            ...loadOptions?.fetch,
-            signal
+          core: {
+            ...loadOptions?.core,
+            fetch: {
+              ...loadOptions?.core?.fetch,
+              signal
+            }
           }
         };
+      }
+
+      if (propName === 'data' && layer.props._dataLoadOptions !== 'auto') {
+        resourceManager.unsubscribe({consumerId: layer.id, requestId: propName});
+        return loadInBatches(url, loaders, loadOptions);
       }
 
       let inResourceManager = resourceManager.contains(url);
@@ -135,7 +185,12 @@ const defaultProps: DefaultProps<LayerProps> = {
   onDrag: {type: 'function', value: null, optional: true},
   onDragEnd: {type: 'function', value: null, optional: true},
 
-  coordinateSystem: COORDINATE_SYSTEM.DEFAULT,
+  coordinateSystem: {
+    type: 'object',
+    value: 'default',
+    validate: value => typeof value === 'string' || (Boolean(value) && typeof value === 'object'),
+    equal: areCRSEqual
+  },
   coordinateOrigin: {type: 'array', value: [0, 0, 0], compare: true},
   modelMatrix: {type: 'array', value: null, compare: true, optional: true},
   wrapLongitude: false,
@@ -159,7 +214,7 @@ const defaultProps: DefaultProps<LayerProps> = {
   // Selection/Highlighting
   highlightedObjectIndex: null,
   autoHighlight: false,
-  highlightColor: {type: 'accessor', value: [0, 0, 128, 128]}
+  highlightColor: {type: 'accessor', value: DEFAULT_HIGHLIGHT_COLOR}
 };
 
 export type UpdateParameters<LayerT extends Layer> = {
@@ -178,6 +233,11 @@ type DrawOptions = {
 };
 
 type SharedLayerState = {
+  /** CRS of source positions and their CPU conversion into packed attributes. */
+  sourceCrs?: CRSDescriptor | null;
+  packedCrs?: CRSDescriptor | null;
+  preproject?: ((position: number[]) => [number, number, number]) | null;
+  unpreproject?: ((position: number[]) => [number, number, number]) | null;
   [key: string]: unknown;
 };
 
@@ -198,6 +258,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   // However, they are most extensively accessed in a layer's lifecycle methods, where they are always defined.
   // Checking for null state constantly in layer implementation is unnecessarily verbose.
   context!: LayerContext; // Will reference layer manager's context, contains state shared by layers
+  private _sourceCrs?: CRSDescriptor | null;
+  private _coordinateSystemLoading = false;
   state!: SharedLayerState; // Will be set to the shared layer state object during layer matching
 
   parent: Layer | null = null;
@@ -223,12 +285,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     assert(this.internalState);
     const viewport = this.internalState.viewport || this.context.viewport;
 
-    const worldPosition = getWorldPosition(xyz, {
-      viewport,
-      modelMatrix: this.props.modelMatrix,
-      coordinateOrigin: this.props.coordinateOrigin,
-      coordinateSystem: this.props.coordinateSystem
-    });
+    const worldPosition = this.projectPosition(xyz, {autoOffset: false});
     const [x, y, z] = worldToPixels(worldPosition, viewport.pixelProjectionMatrix);
     return xyz.length === 2 ? [x, y] : [x, y, z];
   }
@@ -241,33 +298,41 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return viewport.unproject(xy);
   }
 
-  /** Projects a point with current view state from the current layer's coordinate system to the world space */
+  /** Projects a point from the layer's coordinate system to common space, with optional parameter overrides. */
   projectPosition(
     xyz: number[],
-    params?: {
+    params: {
       /** The viewport to use */
       viewport?: Viewport;
-      /** The coordinate system that the supplied position is in. Default to the same as `coordinateSystem`. */
-      fromCoordinateSystem?: CoordinateSystem;
-      /** The coordinate origin that the supplied position is in. Default to the same as `coordinateOrigin`. */
-      fromCoordinateOrigin?: [number, number, number];
-      /** Whether to apply offset mode automatically as does the project shader module.
-       * Offset mode places the origin of the common space at the given viewport's center. It is used in some use cases
-       * to improve precision in the vertex shader due to the fp32 float limitation.
-       * Use `autoOffset:false` if the returned position should not be dependent on the current viewport.
-       * Default `true` */
+      /** The model matrix to apply. Defaults to the layer prop; null disables it. */
+      modelMatrix?: NumericArray | null;
+      /** Absolute CRS of the supplied point. Defaults to the layer's resolved CRS. */
+      sourceCrs?: CRSDescriptor;
+      /** Select local coordinates or meter offsets, taking precedence over sourceCrs. */
+      coordinateSystem?: 'cartesian' | 'meter-offsets';
+      /** Input origin applied before conversion. Defaults to the layer prop. */
+      coordinateOrigin?: [number, number, number];
+      /** Whether to use the shader's automatic common-space offset for precision.
+       * Set to false for absolute common-space coordinates. Default true. */
       autoOffset?: boolean;
-    }
+    } = {}
   ): [number, number, number] {
     assert(this.internalState);
-    const viewport = this.internalState.viewport || this.context.viewport;
-
+    const {
+      viewport = this.internalState.viewport || this.context.viewport,
+      sourceCrs = this.internalState.sourceCrs,
+      coordinateSystem = params.sourceCrs?.signature ?? this.props.coordinateSystem,
+      modelMatrix = this.props.modelMatrix,
+      coordinateOrigin = this.props.coordinateOrigin,
+      autoOffset
+    } = params;
     return projectPosition(xyz, {
       viewport,
-      modelMatrix: this.props.modelMatrix,
-      coordinateOrigin: this.props.coordinateOrigin,
-      coordinateSystem: this.props.coordinateSystem,
-      ...params
+      sourceCrs,
+      coordinateSystem,
+      modelMatrix,
+      coordinateOrigin,
+      autoOffset
     });
   }
 
@@ -307,7 +372,70 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   /** Returns true if all async resources are loaded */
   get isLoaded(): boolean {
-    return this.internalState ? !this.internalState.isAsyncPropLoading() : false;
+    return this.internalState
+      ? !this._coordinateSystemLoading &&
+          !this.internalState.isAsyncPropLoading() &&
+          !this.internalState.accessorQueries?.pending
+      : false;
+  }
+
+  /** Whether the source CRS is available for lifecycle and draw operations. */
+  get isCoordinateSystemLoaded(): boolean {
+    return !this._coordinateSystemLoading;
+  }
+
+  /** (Internal) Install a resolved source CRS, or block the layer while it loads. */
+  _setSourceCrs(sourceCrs: CRSDescriptor | null | undefined): void {
+    this._coordinateSystemLoading = sourceCrs === undefined;
+    if (sourceCrs === undefined) return;
+    this._sourceCrs = sourceCrs;
+    if (this.internalState) {
+      this.internalState.sourceCrs = sourceCrs;
+      this._updatePreprojection(this.internalState.viewport || this.context.viewport);
+    }
+  }
+
+  private _updatePreprojection(viewport: Viewport): boolean {
+    const internalState = this.internalState!;
+    const needsPreprojection = !supportsSourceCRS(
+      viewport.projectionMode,
+      internalState.sourceCrs,
+      viewport.crs
+    );
+    // Only the source-to-packed conversion affects attributes. Camera precision,
+    // target common space and subdivision are handled separately from packing.
+    const signature = JSON.stringify([
+      internalState.sourceCrs?.signature,
+      needsPreprojection
+        ? viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL
+          ? viewport.crs?.signature
+          : 'WGS84'
+        : null
+    ]);
+    const changed = internalState.preprojectionSignature !== signature;
+    if (changed) {
+      Object.assign(internalState, viewport.getPreprojection(internalState.sourceCrs));
+      internalState.preprojectionSignature = signature;
+      internalState.preprojectionChanged = true;
+    }
+    const tessellationSignature = JSON.stringify([
+      viewport.crs?.signature,
+      viewport.projectionSignature
+    ]);
+    const geometryChanged = internalState.tessellationSignature !== tessellationSignature;
+    internalState.tessellationSignature = tessellationSignature;
+    // Subclasses can replace state during initializeState; publish the retained pair
+    // again before updates without allocating new conversion functions each frame.
+    Object.assign(this.state, {
+      sourceCrs: internalState.sourceCrs,
+      packedCrs: internalState.packedCrs,
+      preproject: internalState.preproject,
+      unpreproject: internalState.unpreproject
+    });
+    if ((changed || geometryChanged) && internalState.changeFlags) {
+      this.setChangeFlags({projectionChanged: true});
+    }
+    return changed || geometryChanged;
   }
 
   /** Returns true if using shader-based WGS84 longitude wrapping */
@@ -320,11 +448,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.props.pickable && this.props.visible;
   }
 
-  /** Returns an array of models used by this layer, can be overriden by layer subclass */
-  getModels(): Model[] {
+  /** Returns the rendering models used by this layer, including GPU-vector models. */
+  getModels(): LumaGPUVectorModel[] {
     const state = this.state as {
-      models?: Model[];
-      model: Model;
+      models?: LumaGPUVectorModel[];
+      model: LumaGPUVectorModel;
     };
     return (state && (state.models || (state.model && [state.model]))) || [];
   }
@@ -347,17 +475,52 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.internalState && this.internalState.layer;
   }
 
+  /** @internal Selects loaders for a URL-valued async prop. */
+  _getLoadersForProp(_propName: string): Loader[] {
+    return this.props.loaders ?? [];
+  }
+
   /** Returns the default parse options for async props */
   getLoadOptions(): any {
     return this.props.loadOptions;
   }
 
+  /** Opt an attribute into source-CRS conversion and automatic position invalidation.
+   * The transform is refreshed when the source CRS or viewport changes.
+   */
+  usePositionTransforms(): Pick<AttributeOptions, 'transformSource' | 'transform'> {
+    return {
+      transformSource: 'projection',
+      transform: this.internalState?.preproject ? transformPosition : null
+    };
+  }
+
+  /** Subdivision step in accessor coordinates, accounting for the layer model matrix.
+   * @internal Tessellators subdivide before model-matrix and CRS conversion.
+   */
+  getSubdivisionStep(): number {
+    const sourceCrs = this.internalState?.sourceCrs;
+    if (!sourceCrs) return 0;
+    const step = this.context.viewport.getSubdivisionStep(sourceCrs);
+    const {modelMatrix} = this.props;
+    if (!step || !modelMatrix) return step;
+    // A tile's matrix scales normalized local positions into CRS world units.
+    // Translation does not change the interval; use the larger horizontal axis scale.
+    const scale = Math.max(
+      Math.hypot(modelMatrix[0], modelMatrix[1], modelMatrix[2]),
+      Math.hypot(modelMatrix[4], modelMatrix[5], modelMatrix[6])
+    );
+    return scale > 0 ? step / scale : 0;
+  }
+
   use64bitPositions(): boolean {
     const {coordinateSystem} = this.props;
     return (
-      coordinateSystem === COORDINATE_SYSTEM.DEFAULT ||
-      coordinateSystem === COORDINATE_SYSTEM.LNGLAT ||
-      coordinateSystem === COORDINATE_SYSTEM.CARTESIAN
+      Boolean(this.internalState?.sourceCrs) ||
+      this.context?.viewport?.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL ||
+      coordinateSystem === 'default' ||
+      coordinateSystem === 'lnglat' ||
+      coordinateSystem === 'cartesian'
     );
   }
 
@@ -420,7 +583,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
 
     // Use container library to get a count for any ES6 container or object
-    return count(this.props.data);
+    return count(this.getColumnData());
   }
 
   /** Buffer layout describes how many attribute values are packed for each data object
@@ -448,18 +611,204 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   // / LIFECYCLE METHODS - overridden by the layer subclasses
 
+  /**
+   * Returns selected column inputs, optionally including compatible fields from loaded Arrow data.
+   * Explicit props take precedence. Unselected columns use binary attributes or accessors.
+   * Selected inputs are returned without conversion or ownership changes.
+   */
+  protected resolveColumns(
+    definitions: ColumnDefinitions,
+    useTable = false
+  ): Record<string, unknown> {
+    const data = useTable ? this.getColumnData() : this.props.data;
+    const props =
+      data === this.props.data ? this.props : Object.create(this.props, {data: {value: data}});
+    return resolveColumns(props, definitions, useTable);
+  }
+
+  /** Returns the table used by column-aware layers while leaving the loaded prop intact. */
+  protected getColumnData(): LayerData<unknown> {
+    const data = unwrapLoaderArrowResult(this.props.data) as LayerData<unknown>;
+    if (
+      Array.isArray(data) &&
+      data.length === 0 &&
+      !this.internalState?.isAsyncPropLoading('data')
+    ) {
+      const columns = this.props[ROW_ACCESSOR_COLUMNS_SYMBOL];
+      for (const [name, column] of Object.entries(columns ?? {})) {
+        const type = this.props[PROP_TYPES_SYMBOL][name];
+        if (
+          type?.type === 'accessor' &&
+          'arrowWithExtensions' in type &&
+          type.arrowWithExtensions
+        ) {
+          return {length: column.length};
+        }
+      }
+    }
+    return data;
+  }
+
+  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
+  private getSQLFunctions() {
+    return Array.from(
+      new Map(
+        [...(this.context.sqlFunctions ?? []), ...(this.props.sqlFunctions ?? [])].map(fn => [
+          fn.name.toUpperCase(),
+          fn
+        ])
+      ).values()
+    );
+  }
+
+  /** Evaluates opted-in SQL accessors against the loaded data, preserving source row order. */
+  private updateAccessorQueries(): void {
+    const state = this.internalState!;
+    const queries = this.props[ACCESSOR_QUERIES_SYMBOL];
+    if (!queries) {
+      state.accessorQueries = undefined;
+      return;
+    }
+    const source = this.props.data;
+    if (
+      source == null ||
+      (Array.isArray(source) && source.length === 0) ||
+      (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(source)))
+    ) {
+      state.accessorQueries = undefined;
+      return;
+    }
+    const parseExpression = this.context.sqlParser?.parseExpression;
+    const functions = this.getSQLFunctions();
+    const expressions = Object.fromEntries(
+      Object.entries(queries).map(([name, query]) => [name, query.sql])
+    );
+    const previous = state.accessorQueries;
+    const matches = (layer: Layer) => {
+      const inputs = layer.props[ACCESSOR_QUERIES_SYMBOL];
+      return (
+        inputs &&
+        layer.props.data === source &&
+        layer.context.sqlParser?.parseExpression === parseExpression &&
+        deepEqual(layer.getSQLFunctions(), functions, 1) &&
+        Object.keys(inputs).length === Object.keys(expressions).length &&
+        Object.entries(expressions).every(([name, sql]) => inputs[name]?.sql === sql)
+      );
+    };
+    const apply = (layer: Layer, columns: NonNullable<typeof previous>['columns']) => {
+      for (const [name, input] of Object.entries(layer.props[ACCESSOR_QUERIES_SYMBOL]!)) {
+        input.column = columns?.[name];
+      }
+    };
+    if (
+      previous &&
+      previous.source === source &&
+      previous.parseExpression === parseExpression &&
+      deepEqual(previous.functions, functions, 1) &&
+      deepEqual(previous.expressions, expressions, 1)
+    ) {
+      apply(this, previous.columns);
+      return;
+    }
+
+    const request: NonNullable<typeof state.accessorQueries> = {
+      source,
+      expressions,
+      parseExpression,
+      functions,
+      scales: previous?.scales,
+      pending: true
+    };
+    state.accessorQueries = request;
+    apply(this, undefined);
+
+    const currentLayer = () => {
+      const layer = state.layer;
+      return state.accessorQueries === request && layer && matches(layer) ? layer : null;
+    };
+    void import('../arrow/accessor-queries')
+      .then(({evaluateAccessorQueries}) =>
+        evaluateAccessorQueries(source, expressions, parseExpression, previous, functions)
+      )
+      .then(
+        ({table, scales}) => {
+          const layer = currentLayer();
+          if (layer) {
+            request.table = table;
+            request.scales = Object.keys(scales).length ? scales : undefined;
+            request.pending = false;
+            request.columns = Object.fromEntries(
+              Object.keys(expressions).map(name => [name, table.getChild(name)!])
+            );
+            apply(layer, request.columns);
+            layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
+            layer.setNeedsUpdate();
+          }
+        },
+        error => {
+          const layer = currentLayer();
+          if (layer) {
+            request.scales = undefined;
+            request.pending = false;
+            layer.setNeedsUpdate();
+            layer.raiseError(error, 'evaluating SQL accessors');
+            layer.setChangeFlags({dataChanged: 'SQL accessor evaluation failed'});
+          }
+        }
+      );
+  }
+
+  /** Returns whether the caller supplied a SQL expression for this accessor. */
+  protected hasAccessorQuery(name: string): boolean {
+    return Boolean(this.props[ACCESSOR_QUERIES_SYMBOL]?.[name]);
+  }
+
+  /** Returns the current row-aligned SQL accessor results with their Arrow field metadata. */
+  protected getAccessorQueryTable() {
+    return this.internalState?.accessorQueries?.table;
+  }
+
+  /**
+   * Experimental. Returns resolved SQL color scales keyed by accessor. The result is undefined
+   * until the first evaluation completes. While updating, it describes the previously applied
+   * colors.
+   * Color samples use normalized RGBA channels in [0, 1].
+   */
+  _getResolvedColorScales(): Readonly<Record<string, ResolvedScale>> | undefined {
+    return this.internalState?.accessorQueries?.scales;
+  }
+
   /** Called once to set up the initial state. Layers can create WebGL resources here. */
   abstract initializeState(context: LayerContext): void;
 
-  getShaders(shaders: any): any {
+  /**
+   * Returns shader options and the deck.gl assembler used by layer models.
+   * Supply a subset of extensions when assembling a dedicated render pass.
+   */
+  getShaders(shaders: any, extensions = this.props.extensions): any {
+    // Preprojection capability is stable for the lifetime of a layer instance.
+    shaders = mergeShaders(
+      {
+        defines: {
+          USE_EXTERNAL_PROJECTION:
+            this.context.viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL
+        }
+      },
+      shaders
+    );
+    // Preserve the public picking module contract while installing its injection target contributions.
+    if (shaders.modules?.includes(pickingModule) && !shaders.plugins?.includes(pickingPlugin)) {
+      shaders = mergeShaders(shaders, {plugins: [pickingPlugin]});
+    }
     shaders = mergeShaders(shaders, {
       disableWarnings: true,
-      modules: this.context.defaultShaderModules
+      modules: this.context.defaultShaderModules,
+      plugins: this.context.defaultShaderPlugins
     });
-    for (const extension of this.props.extensions) {
+    for (const extension of extensions) {
       shaders = mergeShaders(shaders, extension.getShaders.call(this, extension));
     }
-    return shaders;
+    return {...shaders, shaderAssembler: this.context.shaderAssembler};
   }
 
   /** Controls if updateState should be called. By default returns true if any prop has changed */
@@ -489,22 +838,23 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       const hasPickingBuffer = this.internalState!.hasPickingBuffer;
       const needsPickingBuffer =
         Number.isInteger(props.highlightedObjectIndex) ||
-        props.pickable ||
+        Boolean(props.pickable) ||
         props.extensions.some(extension => extension.getNeedsPickingBuffer.call(this, extension));
 
       // Only generate picking buffer if needed
       if (hasPickingBuffer !== needsPickingBuffer) {
         this.internalState!.hasPickingBuffer = needsPickingBuffer;
-        const {pickingColors, instancePickingColors} = attributeManager.attributes;
-        const pickingColorsAttribute = pickingColors || instancePickingColors;
-        if (pickingColorsAttribute) {
-          if (needsPickingBuffer && pickingColorsAttribute.constant) {
-            pickingColorsAttribute.constant = false;
-            attributeManager.invalidate(pickingColorsAttribute.id);
+        const pickingAttribute = getPickingAttribute(attributeManager.attributes);
+        if (pickingAttribute) {
+          if (needsPickingBuffer && pickingAttribute.constant) {
+            pickingAttribute.constant = false;
+            attributeManager.invalidate(pickingAttribute.id);
           }
-          if (!pickingColorsAttribute.value && !needsPickingBuffer) {
-            pickingColorsAttribute.constant = true;
-            pickingColorsAttribute.value = [0, 0, 0];
+          if (!pickingAttribute.value && !needsPickingBuffer) {
+            pickingAttribute.constant = true;
+            pickingAttribute.value = getPickingIndexAttribute(attributeManager.attributes)
+              ? [PICKING_INVALID_INDEX]
+              : [0, 0, 0];
           }
         }
       }
@@ -542,9 +892,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const {index} = info;
 
     if (index >= 0) {
-      // If props.data is an indexable array, get the object
-      if (Array.isArray(this.props.data)) {
-        info.object = this.props.data[index];
+      const data = this.getColumnData();
+      if (Array.isArray(data)) {
+        info.object = data[index];
+      } else if (isArrowTable(data)) {
+        info.object = data.get(index);
       }
     }
 
@@ -586,6 +938,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // Call subclass lifecycle method
     return (
       this.internalState.needsUpdate ||
+      this.internalState.changeFlags.projectionChanged ||
       this.hasUniformTransition() ||
       this.shouldUpdateState(this._getUpdateParams())
     );
@@ -603,11 +956,17 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       return;
     }
 
+    if (!this.context.layerManager.isViewportReady(this)) return;
     const oldViewport = this.internalState.viewport;
     this.internalState.viewport = viewport;
+    if (this._coordinateSystemLoading) return;
+    const projectionChanged = this._updatePreprojection(viewport);
 
     if (!oldViewport || !areViewportsEqual({oldViewport, viewport})) {
-      this.setChangeFlags({viewportChanged: true});
+      this.setChangeFlags({
+        viewportChanged: true,
+        projectionChanged
+      });
 
       if (this.isComposite) {
         if (this.needsUpdate()) {
@@ -646,9 +1005,20 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       }
     }
 
-    for (const model of this.getModels()) {
-      this._setModelAttributes(model, changedAttributes, bufferLayoutChanged);
+    const attributeManager = this.getAttributeManager();
+    const bufferGroupsUpdated = Boolean(attributeManager?.hasBufferGroups());
+    if (bufferGroupsUpdated) {
+      // Models share packed storage; uploading per model would destroy earlier bindings.
+      attributeManager!.getBufferGroupBindings(changedAttributes);
     }
+    for (const model of this.getModels()) {
+      this._setModelAttributes(model, changedAttributes, bufferLayoutChanged, bufferGroupsUpdated);
+    }
+  }
+
+  /** Returns the Deck input convention for a top-level layer. Composite children keep byte colors. */
+  protected usesNormalizedColors(): boolean {
+    return !this.parent && Boolean(this.context.normalizedColors);
   }
 
   /** Recalculate any attributes if needed */
@@ -659,18 +1029,31 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
     const props = this.props;
 
+    const normalizedColorInput = this.usesNormalizedColors();
+    for (const attribute of Object.values(attributeManager.attributes)) {
+      const {settings} = attribute;
+      if (
+        settings.semanticType === 'color' &&
+        settings.normalizedColorInput !== normalizedColorInput
+      ) {
+        settings.normalizedColorInput = normalizedColorInput;
+        attribute.setNeedsUpdate();
+      }
+    }
+
     // Figure out data length
     const numInstances = this.getNumInstances();
     const startIndices = this.getStartIndices();
 
+    const data = this.getColumnData();
     attributeManager.update({
-      data: props.data,
+      data,
       numInstances,
       startIndices,
       props,
       transitions: props.transitions,
       // @ts-ignore (TS2339) property attribute is not present on some acceptable data types
-      buffers: props.data.attributes,
+      buffers: data.attributes,
       context: this
     });
 
@@ -684,6 +1067,16 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     if (attributeManager) {
       attributeManager.updateTransition();
     }
+  }
+
+  /** Converts a prop to its interpolation representation before a uniform transition starts. */
+  protected getUniformTransitionValue(_propName: string, value: unknown): unknown {
+    return value;
+  }
+
+  /** Returns whether the current prop value is an interpolated uniform transition value. */
+  protected isUniformTransitionValue(propName: string): boolean {
+    return !Object.hasOwn(this.props, COMPONENT_SYMBOL) && Object.hasOwn(this.props, propName);
   }
 
   /** Update uniform (prop) transitions. This is called in updateState, may result in model updates. */
@@ -719,7 +1112,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // @ts-ignore (TS2531) internalState is always defined when this method is called
     this.internalState.usesPickingColorCache = true;
 
-    if (cacheSize < numInstances) {
+    const isPickingColorCacheInvalid = numInstances > 0 && pickingColorCache[0] === 0;
+    if (cacheSize < numInstances || isPickingColorCacheInvalid) {
       if (numInstances > MAX_PICKING_COLOR_CACHE_SIZE) {
         log.warn(
           'Layer has too many data objects. Picking might not be able to distinguish all objects.'
@@ -735,7 +1129,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       // If the attribute is larger than the cache, resize the cache and populate the missing chunk
       const newCacheSize = Math.floor(pickingColorCache.length / 4);
       const pickingColor: [number, number, number] = [0, 0, 0];
-      for (let i = cacheSize; i < newCacheSize; i++) {
+      const startIndex = isPickingColorCacheInvalid ? 0 : cacheSize;
+      for (let i = startIndex; i < newCacheSize; i++) {
         this.encodePickingColor(i, pickingColor);
         pickingColorCache[i * 4 + 0] = pickingColor[0];
         pickingColorCache[i * 4 + 1] = pickingColor[1];
@@ -747,28 +1142,71 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     attribute.value = pickingColorCache.subarray(0, numInstances * 4);
   }
 
-  /** Apply changed attributes to model */
+  private _setGPUVectorModelAttributes(
+    model: GPUVectorModel,
+    attributeManager: AttributeManager,
+    changedAttributes: Record<string, Attribute>
+  ): void {
+    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
+    const bindings = attributeManager.getBufferGroupBindings(
+      changedAttributes,
+      model,
+      excludeAttributes
+    );
+    const attributes = {...attributeManager.getAttributes()};
+    let indexBuffer: Buffer | null | undefined;
+    for (const name in attributes) {
+      if (excludeAttributes[name] || bindings.groupedAttributeIds.has(name)) {
+        delete attributes[name];
+      } else if (attributes[name].settings.isIndexed) {
+        indexBuffer = attributes[name].getBuffer();
+        delete attributes[name];
+      }
+    }
+    const columns = attributeManager.getGPUVectors(attributes, {
+      ...bindings,
+      length: this.getNumInstances()
+    });
+    model.setGPUAttributes(columns, bindings.bufferLayouts);
+    if (indexBuffer !== undefined) {
+      model.setIndexBuffer(indexBuffer);
+    }
+  }
+
+  /** Apply changed attributes to a rendering model or texture transform model. */
+  // eslint-disable-next-line max-statements
   protected _setModelAttributes(
-    model: Model,
+    model: Model | LumaGPUVectorModel,
     changedAttributes: {
       [id: string]: Attribute;
     },
-    bufferLayoutChanged = false
+    bufferLayoutChanged = false,
+    bufferGroupsUpdated = false
   ) {
     if (!Object.keys(changedAttributes).length) {
       return;
     }
 
-    if (bufferLayoutChanged) {
-      // AttributeManager is always defined when this method is called
-      const attributeManager = this.getAttributeManager()!;
-      model.setBufferLayout(attributeManager.getBufferLayouts(model));
-      // All attributes must be reset after buffer layout change
-      changedAttributes = attributeManager.getAttributes();
+    const attributeManager = this.getAttributeManager();
+    const changedGroupAttributes = bufferGroupsUpdated ? {} : changedAttributes;
+    if (model instanceof GPUVectorModel && attributeManager) {
+      this._setGPUVectorModelAttributes(model, attributeManager, changedGroupAttributes);
+      return;
+    }
+    if (attributeManager?.hasBufferGroups()) {
+      this._setGroupedModelAttributes(model, attributeManager, changedGroupAttributes);
+      return;
     }
 
-    // @ts-ignore luma.gl type issue
-    const excludeAttributes = model.userData?.excludeAttributes || {};
+    if (bufferLayoutChanged) {
+      // AttributeManager is always defined when this method is called
+      const manager = this.getAttributeManager()!;
+      model.setBufferLayout(manager.getBufferLayouts(model));
+      // All attributes must be reset after buffer layout change
+      changedAttributes = manager.getAttributes();
+    }
+
+    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
     const attributeBuffers: Record<string, Buffer> = {};
     const constantAttributes: Record<string, TypedArray> = {};
 
@@ -795,18 +1233,77 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     model.setConstantAttributes(constantAttributes);
   }
 
+  /** Apply explicit WebGPU buffer groups while preserving legacy bindings for fallbacks. */
+  private _setGroupedModelAttributes(
+    model: Model | LumaGPUVectorModel,
+    attributeManager: AttributeManager,
+    changedAttributes: {[id: string]: Attribute}
+  ) {
+    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
+    const bindings = attributeManager.getBufferGroupBindings(
+      changedAttributes,
+      model,
+      excludeAttributes
+    );
+
+    // Runtime state can make a declared group temporarily ineligible, e.g. during transitions.
+    // Refreshing the layout here lets the group safely fall back to standalone bindings.
+    model.setBufferLayout(bindings.bufferLayouts);
+
+    const attributeBuffers: Record<string, Buffer> = {...bindings.buffers};
+    const constantAttributes: Record<string, TypedArray> = {};
+    const attributes = attributeManager.getAttributes();
+
+    for (const name in attributes) {
+      if (excludeAttributes[name] || bindings.groupedAttributeIds.has(name)) {
+        continue;
+      }
+      const attribute = attributes[name];
+      const values = attribute.getValue();
+      for (const attributeName in values) {
+        const value = values[attributeName];
+        if (value instanceof Buffer) {
+          if (attribute.settings.isIndexed) {
+            model.setIndexBuffer(value);
+          } else {
+            attributeBuffers[attributeName] = value;
+          }
+        } else if (value) {
+          constantAttributes[attributeName] = value;
+        }
+      }
+    }
+
+    model.setAttributes(attributeBuffers);
+    model.setConstantAttributes(constantAttributes);
+  }
+
   /** (Internal) Sets the picking color at the specified index to null picking color. Used for multi-depth picking.
      This method may be overriden by layer implementations */
   disablePickingIndex(objectIndex: number) {
     const data = this.props.data as LayerData<any>;
-    if (!('attributes' in data)) {
+    if (!('attributes' in data) || isArrowTable(data)) {
       this._disablePickingIndex(objectIndex);
       return;
     }
 
-    // @ts-ignore (TS2531) this method is only called internally with attributeManager defined
-    const {pickingColors, instancePickingColors} = this.getAttributeManager().attributes;
-    const colors = pickingColors || instancePickingColors;
+    const attributes = this.getAttributeManager()?.getAttributes() || {};
+    const indexes = getPickingIndexAttribute(attributes);
+    const colors = getPickingColorAttribute(attributes);
+
+    const externalIndexAttribute =
+      indexes && data.attributes && (data.attributes[indexes.id] as BinaryAttribute);
+    if (externalIndexAttribute && externalIndexAttribute.value) {
+      const values = externalIndexAttribute.value;
+      for (let index = 0; index < data.length; index++) {
+        const i = indexes.getVertexOffset(index);
+        if (values[i] === objectIndex) {
+          this._disablePickingIndex(index);
+        }
+      }
+      return;
+    }
+
     const externalColorAttribute =
       colors && data.attributes && (data.attributes[colors.id] as BinaryAttribute);
     if (externalColorAttribute && externalColorAttribute.value) {
@@ -829,10 +1326,22 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   // TODO - simplify subclassing interface
   protected _disablePickingIndex(objectIndex: number): void {
-    // @ts-ignore (TS2531) this method is only called internally with attributeManager defined
-    const {pickingColors, instancePickingColors} = this.getAttributeManager().attributes;
-    const colors = pickingColors || instancePickingColors;
+    const attributes = this.getAttributeManager()?.getAttributes() || {};
+    const indexes = getPickingIndexAttribute(attributes);
+    if (indexes) {
+      const start = indexes.getVertexOffset(objectIndex);
+      const end = indexes.getVertexOffset(objectIndex + 1);
+      const invalidIndexes = new Uint32Array(end - start);
+      invalidIndexes.fill(PICKING_INVALID_INDEX);
+      indexes.buffer.write(invalidIndexes, start * invalidIndexes.BYTES_PER_ELEMENT);
+      return;
+    }
+
+    const colors = getPickingColorAttribute(attributes);
     if (!colors) {
+      if (this.internalState) {
+        disablePickingIndex(this.internalState.disabledPickingIndices, objectIndex);
+      }
       return;
     }
 
@@ -845,91 +1354,99 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   /** (Internal) Re-enable all picking indices after multi-depth picking */
   restorePickingColors(): void {
-    // @ts-ignore (TS2531) this method is only called internally with attributeManager defined
-    const {pickingColors, instancePickingColors} = this.getAttributeManager().attributes;
-    const colors = pickingColors || instancePickingColors;
-    if (!colors) {
+    const attributes = this.getAttributeManager()?.getAttributes() || {};
+    const pickingAttribute = getPickingAttribute(attributes);
+    if (!pickingAttribute) {
+      if (this.internalState) {
+        this.internalState.disabledPickingIndices.length = 0;
+      }
       return;
     }
+    const colors = getPickingColorAttribute(attributes);
     // The picking color cache may have been freed and then reallocated. This ensures we read from the currently allocated cache.
     if (
       // @ts-ignore (TS2531) this method is only called internally with internalState defined
       this.internalState.usesPickingColorCache &&
+      colors &&
       (colors.value as Uint8ClampedArray).buffer !== pickingColorCache.buffer
     ) {
       colors.value = pickingColorCache.subarray(0, (colors.value as Uint8ClampedArray).length);
     }
-    colors.updateSubBuffer({startOffset: 0});
+    pickingAttribute.updateSubBuffer({startOffset: 0});
   }
 
   /* eslint-disable max-statements */
   /* (Internal) Called by layer manager when a new layer is found */
-  _initialize() {
+  _initialize(initialViewport?: Viewport) {
     assert(!this.internalState); // finalized layer cannot be reused
-    assert(Number.isFinite(this.props.coordinateSystem)); // invalid coordinateSystem
 
-    debug(TRACE_INITIALIZE, this);
+    const previousViewport = this.context.viewport;
+    // Initial projection and subclass setup must agree with the viewport selected
+    // for this layer, before rendering has had a chance to activate it.
+    this.context.viewport = initialViewport || previousViewport;
+    try {
+      debug(TRACE_INITIALIZE, this);
 
-    const attributeManager = this._getAttributeManager();
+      const attributeManager = this._getAttributeManager();
 
-    if (attributeManager) {
-      // All instanced layers get instancePickingColors attribute by default
-      // Their shaders can use it to render a picking scene
-      // TODO - this slightly slows down non instanced layers
-      attributeManager.addInstanced({
-        instancePickingColors: {
-          type: 'uint8',
-          size: 4,
-          noAlloc: true,
-          // Updaters are always called with `this` pointing to the layer
-          // eslint-disable-next-line @typescript-eslint/unbound-method
-          update: this.calculateInstancePickingColors
+      this.internalState = new LayerState<this>({
+        attributeManager,
+        layer: this
+      });
+      this.internalState.viewport = initialViewport;
+      this._clearChangeFlags(); // populate this.internalState.changeFlags
+
+      this.state = {};
+      const coordinateSystem =
+        (this.props.coordinateSystem ?? 'default') === 'default'
+          ? this.context.viewport.isGeospatial
+            ? 'WGS84'
+            : 'cartesian'
+          : this.props.coordinateSystem;
+      const sourceCrs =
+        this._sourceCrs === undefined ? resolveCRS(coordinateSystem) : this._sourceCrs;
+      // LayerManager resolves asynchronous descriptors before initialization.
+      assert(!(sourceCrs instanceof Promise));
+      this.internalState.sourceCrs = sourceCrs;
+      this._updatePreprojection(this.context.viewport);
+      // for backwards compatibility with older layers
+      // TODO - remove in next release
+      /* eslint-disable accessor-pairs */
+      Object.defineProperty(this.state, 'attributeManager', {
+        get: () => {
+          log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
+          return attributeManager;
         }
       });
-    }
+      /* eslint-enable accessor-pairs */
 
-    this.internalState = new LayerState<this>({
-      attributeManager,
-      layer: this
-    });
-    this._clearChangeFlags(); // populate this.internalState.changeFlags
+      this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
+      this.internalState.onAsyncPropUpdated = this._onAsyncPropUpdated.bind(this);
 
-    this.state = {};
-    // for backwards compatibility with older layers
-    // TODO - remove in next release
-    /* eslint-disable accessor-pairs */
-    Object.defineProperty(this.state, 'attributeManager', {
-      get: () => {
-        log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
-        return attributeManager;
+      // Ensure any async props are updated
+      this.internalState.setAsyncProps(this.props);
+
+      // Call subclass lifecycle methods
+      this.initializeState(this.context);
+
+      // Initialize extensions
+      for (const extension of this.props.extensions) {
+        extension.initializeState.call(this, this.context, extension);
       }
-    });
-    /* eslint-enable accessor-pairs */
+      // End subclass lifecycle methods
 
-    this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-    this.internalState.onAsyncPropUpdated = this._onAsyncPropUpdated.bind(this);
+      // initializeState callback tends to clear state
+      this.setChangeFlags({
+        dataChanged: 'init',
+        propsChanged: 'init',
+        viewportChanged: true,
+        extensionsChanged: true
+      });
 
-    // Ensure any async props are updated
-    this.internalState.setAsyncProps(this.props);
-
-    // Call subclass lifecycle methods
-    this.initializeState(this.context);
-
-    // Initialize extensions
-    for (const extension of this.props.extensions) {
-      extension.initializeState.call(this, this.context, extension);
+      this._update();
+    } finally {
+      this.context.viewport = previousViewport;
     }
-    // End subclass lifecycle methods
-
-    // initializeState callback tends to clear state
-    this.setChangeFlags({
-      dataChanged: 'init',
-      propsChanged: 'init',
-      viewportChanged: true,
-      extensionsChanged: true
-    });
-
-    this._update();
   }
 
   /** (Internal) Called by layer manager to transfer state from an old layer */
@@ -939,6 +1456,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const {state, internalState} = oldLayer;
 
     if (this === oldLayer) {
+      this.internalState?.refreshQueryParser();
       return;
     }
 
@@ -953,11 +1471,24 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // Ensure any async props are updated
     this.internalState.setAsyncProps(this.props);
 
+    this.updateAccessorQueries();
     this._diffProps(this.props, this.internalState.getOldProps() as Layer<PropsT>['props']);
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
   _update(): void {
+    if (
+      !this.internalState ||
+      this._coordinateSystemLoading ||
+      !this.context.layerManager.isViewportReady(this)
+    )
+      return;
+    this._updatePreprojection(this.internalState?.viewport || this.context.viewport);
+    this.updateAccessorQueries();
+    // Keep the current attributes until the new rows and SQL columns can be applied together.
+    if (this.internalState.accessorQueries?.pending) {
+      return;
+    }
     // Call subclass lifecycle method
     const stateNeedsUpdate = this.needsUpdate();
     // End lifecycle method
@@ -966,6 +1497,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     if (!stateNeedsUpdate) {
       return;
     }
+    this.context.stats.get('Layer updates').incrementCount();
 
     const currentProps = this.props;
     const context = this.context;
@@ -974,7 +1506,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const currentViewport = context.viewport;
     const propsInTransition = this._updateUniformTransition();
     internalState.propsInTransition = propsInTransition;
-    // Overwrite this.context.viewport during update to use the last activated viewport on this layer
+    // Use the first eligible viewport retained by this layer for lifecycle updates
     // In multi-view applications, a layer may only be drawn in one of the views
     // Which would make the "active" viewport different from the shared context
     context.viewport = internalState.viewport || currentViewport;
@@ -984,6 +1516,36 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     try {
       const updateParams = this._getUpdateParams();
       const oldModels = this.getModels();
+      const coordinateSystemChanged = !areCRSEqual(
+        updateParams.props.coordinateSystem,
+        updateParams.oldProps.coordinateSystem
+      );
+      if (
+        internalState.preprojectionChanged ||
+        (this.internalState.preproject &&
+          (coordinateSystemChanged ||
+            !deepEqual(updateParams.props.modelMatrix, updateParams.oldProps.modelMatrix, 1) ||
+            !deepEqual(
+              updateParams.props.coordinateOrigin,
+              updateParams.oldProps.coordinateOrigin,
+              1
+            )))
+      ) {
+        const attributeManager = this.getAttributeManager();
+        for (const [name, attribute] of Object.entries(attributeManager?.attributes || {})) {
+          if (attribute.settings.transformSource === 'projection') {
+            // Layout-specific wrappers compose projection themselves; retain them
+            // while refreshing only the transform installed by usePositionTransforms.
+            if (
+              'transform' in attribute.settings &&
+              (!attribute.settings.transform || attribute.settings.transform === transformPosition)
+            ) {
+              attribute.settings.transform = this.usePositionTransforms().transform;
+            }
+            attributeManager!.invalidate(name);
+          }
+        }
+      }
 
       // Safely call subclass lifecycle methods
       if (context.device) {
@@ -1013,6 +1575,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.props = currentProps;
       this._clearChangeFlags();
       internalState.needsUpdate = false;
+      internalState.preprojectionChanged = false;
       internalState.resetOldProps();
     }
   }
@@ -1043,6 +1606,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     uniforms: any;
     parameters: LumaParameters;
   }): void {
+    // SQL accessors can defer the first update that creates the layer models.
+    if (this.props[ACCESSOR_QUERIES_SYMBOL] && !this.internalState?.propsInTransition) {
+      return;
+    }
     this._updateAttributeTransition();
 
     const currentProps = this.props;
@@ -1067,18 +1634,27 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         context.device.setParametersWebGL({polygonOffset: offsets});
       }
 
-      for (const model of this.getModels()) {
-        if (model.device.type === 'webgpu') {
-          // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
-          model.setParameters({...model.parameters, ...parameters});
-        } else {
-          model.setParameters(parameters);
-        }
-      }
+      const webGPUDrawParameters =
+        context.device instanceof WebGLDevice ? null : splitWebGPUDrawParameters(parameters);
+
+      applyModelParameters(this.getModels(), parameters, webGPUDrawParameters, offsets);
 
       // Call subclass lifecycle method
       if (context.device instanceof WebGLDevice) {
-        context.device.withParametersWebGL(parameters, () => {
+        const {colorMask, ...webGLParameters} = parameters;
+        if (typeof colorMask === 'number') {
+          Object.assign(webGLParameters, {
+            colorMask: [
+              Boolean(colorMask & 1),
+              Boolean(colorMask & 2),
+              Boolean(colorMask & 4),
+              Boolean(colorMask & 8)
+            ]
+          });
+        } else if (colorMask) {
+          Object.assign(webGLParameters, {colorMask});
+        }
+        context.device.withParametersWebGL(webGLParameters, () => {
           const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
 
           // extensions
@@ -1089,14 +1665,19 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
           this.draw(opts);
         });
       } else {
-        const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
+        const previousParameters = renderPass.getParameters();
+        try {
+          renderPass.setParameters(webGPUDrawParameters?.renderPassParameters || {});
+          const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
 
-        // extensions
-        for (const extension of this.props.extensions) {
-          extension.draw.call(this, opts, extension);
+          for (const extension of this.props.extensions) {
+            extension.draw.call(this, opts, extension);
+          }
+
+          this.draw(opts);
+        } finally {
+          renderPass.setParameters(previousParameters);
         }
-
-        this.draw(opts);
       }
     } finally {
       this.props = currentProps;
@@ -1158,7 +1739,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     );
     changeFlags.propsOrDataChanged = propsOrDataChanged;
     changeFlags.somethingChanged =
-      propsOrDataChanged || changeFlags.viewportChanged || changeFlags.stateChanged;
+      propsOrDataChanged ||
+      changeFlags.viewportChanged ||
+      changeFlags.projectionChanged ||
+      changeFlags.stateChanged;
   }
   /* eslint-enable complexity */
 
@@ -1170,6 +1754,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       propsChanged: false,
       updateTriggersChanged: false,
       viewportChanged: false,
+      projectionChanged: false,
       stateChanged: false,
       extensionsChanged: false,
       propsOrDataChanged: false,
@@ -1181,7 +1766,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       and extracts change flags that describe what has change so that state
       can be update correctly with minimal effort */
   private _diffProps(newProps: Layer<PropsT>['props'], oldProps: Layer<PropsT>['props']) {
-    const changeFlags = diffProps(newProps, oldProps);
+    const changeFlags = {
+      ...diffProps(newProps, oldProps),
+      projectionChanged: !areCRSEqual(newProps.coordinateSystem, oldProps.coordinateSystem)
+    };
 
     // iterate over changedTriggers
     if (changeFlags.updateTriggersChanged) {
@@ -1199,8 +1787,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         // @ts-ignore (TS2531) internalState is always defined when this method is called
         this.internalState.uniformTransitions.add(
           key,
-          oldProps[key],
-          newProps[key],
+          this.getUniformTransitionValue(key, oldProps[key]),
+          this.getUniformTransitionValue(key, newProps[key]),
           newProps.transitions?.[key]
         );
       }
@@ -1231,9 +1819,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       highlightedObjectColor: info.picked ? info.color : null
     };
     const {highlightColor} = this.props;
+    const state = this.internalState!;
+    state.hoverHighlightInfo = info.picked ? {...info} : null;
     if (info.picked && typeof highlightColor === 'function') {
-      // @ts-ignore
-      picking.highlightColor = highlightColor(info);
+      const color = highlightColor(info);
+      picking.highlightColor = color as PickingProps['highlightColor'];
+      picking.normalizedHighlightColor = this.usesNormalizedColors() && Array.isArray(color);
     }
     this.setShaderModuleProps({picking});
     // setShaderModuleProps does not trigger redraw
@@ -1255,26 +1846,55 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Called after updateState to perform common tasks */
   // eslint-disable-next-line complexity
   protected _postUpdate(updateParams: UpdateParameters<Layer<PropsT>>, forceUpdate: boolean) {
-    const {props, oldProps} = updateParams;
+    const {props, oldProps, changeFlags} = updateParams;
 
     // Note: Automatic instance count update only works for single layers
-    const model = this.state.model as Model | undefined;
+    const model = this.state.model as LumaGPUVectorModel | undefined;
     if (model?.isInstanced) {
       model.setInstanceCount(this.getNumInstances());
     }
 
     // Set picking module parameters to match props
     const {autoHighlight, highlightedObjectIndex, highlightColor} = props;
+    const state = this.internalState!;
+    const normalizedHighlightColor = this.usesNormalizedColors();
+    const colorConventionChanged = state.normalizedHighlightColor !== normalizedHighlightColor;
+    state.normalizedHighlightColor = normalizedHighlightColor;
+    const hoverDataChanged = Boolean(changeFlags.dataChanged && state.hoverHighlightInfo);
+    if (
+      forceUpdate ||
+      !autoHighlight ||
+      Number.isInteger(highlightedObjectIndex) ||
+      hoverDataChanged
+    ) {
+      state.hoverHighlightInfo = null;
+    }
     if (
       forceUpdate ||
       oldProps.autoHighlight !== autoHighlight ||
       oldProps.highlightedObjectIndex !== highlightedObjectIndex ||
-      oldProps.highlightColor !== highlightColor
+      oldProps.highlightColor !== highlightColor ||
+      colorConventionChanged ||
+      hoverDataChanged
     ) {
       const picking: PickingProps = {};
 
-      if (Array.isArray(highlightColor)) {
-        picking.highlightColor = highlightColor as [number, number, number];
+      const hoverInfo = state.hoverHighlightInfo;
+      const color =
+        typeof highlightColor === 'function'
+          ? hoverInfo &&
+            highlightColor({
+              ...hoverInfo,
+              layer: hoverInfo.layer?.id === this.id ? this : hoverInfo.layer,
+              sourceLayer: hoverInfo.sourceLayer?.id === this.id ? this : hoverInfo.sourceLayer
+            })
+          : Array.isArray(highlightColor) && highlightColor;
+      if (color) {
+        picking.highlightColor = color as PickingProps['highlightColor'];
+        picking.normalizedHighlightColor =
+          normalizedHighlightColor &&
+          Array.isArray(color) &&
+          (typeof highlightColor === 'function' || color !== DEFAULT_HIGHLIGHT_COLOR);
       }
 
       // highlightedObjectIndex will overwrite any settings from auto highlighting.
@@ -1282,7 +1902,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       if (
         forceUpdate ||
         oldProps.autoHighlight !== autoHighlight ||
-        highlightedObjectIndex !== oldProps.highlightedObjectIndex
+        highlightedObjectIndex !== oldProps.highlightedObjectIndex ||
+        hoverDataChanged
       ) {
         picking.highlightedObjectColor =
           Number.isFinite(highlightedObjectIndex) && (highlightedObjectIndex as number) >= 0
@@ -1339,4 +1960,54 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     this._diffProps(this.props, this.internalState.getOldProps());
     this.setNeedsUpdate();
   }
+}
+
+function splitWebGPUDrawParameters(parameters: LumaParameters): {
+  pipelineParameters: LumaParameters;
+  renderPassParameters?: {blendConstant: [number, number, number, number]};
+} {
+  const {blendConstant, ...pipelineParameters} = parameters as LumaParameters & {
+    blendConstant?: [number, number, number, number];
+  };
+
+  return blendConstant
+    ? {
+        pipelineParameters,
+        renderPassParameters: {blendConstant}
+      }
+    : {pipelineParameters};
+}
+
+function applyModelParameters(
+  models: LumaGPUVectorModel[],
+  parameters: LumaParameters,
+  webGPUDrawParameters: ReturnType<typeof splitWebGPUDrawParameters> | null,
+  polygonOffset: number[]
+): void {
+  for (const model of models) {
+    if (model.device.type === 'webgpu') {
+      // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
+      model.setParameters({
+        ...model.parameters,
+        // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
+        ...(model.topology.startsWith('triangle') && {
+          depthBias: Math.round(polygonOffset[1]),
+          depthBiasSlopeScale: polygonOffset[0]
+        }),
+        ...webGPUDrawParameters?.pipelineParameters
+      });
+    } else {
+      model.setParameters(parameters);
+    }
+  }
+}
+// Resolve the current layer at invocation: layer instances are replaced while attributes survive.
+function transformPosition(this: Layer, input: number[]): [number, number, number] {
+  const position: [number, number, number] = [input[0], input[1], input[2] ?? 0];
+  if (this.props.modelMatrix) {
+    // Transform the local copy in place without allocating a matrix for each vertex.
+    transformMat4(position, position, this.props.modelMatrix);
+  }
+  for (let axis = 0; axis < 3; axis++) position[axis] += this.props.coordinateOrigin[axis];
+  return this.internalState!.preproject!(position);
 }

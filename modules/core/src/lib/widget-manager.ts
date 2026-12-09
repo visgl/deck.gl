@@ -11,6 +11,7 @@ import {Widget} from './widget';
 
 import {EVENT_HANDLERS} from './constants';
 import {deepEqual} from '../utils/deep-equal';
+import {matchById} from './match-by-id';
 
 const PLACEMENTS = {
   'top-left': {top: 0, left: 0},
@@ -23,7 +24,19 @@ const DEFAULT_PLACEMENT = 'top-left';
 
 export type WidgetPlacement = keyof typeof PLACEMENTS;
 
-const ROOT_CONTAINER_ID = '__root';
+const ROOT_CONTAINER_ID = 'root';
+
+/** CSS-pixel bounds of a canvas relative to the shared widget root. */
+type WidgetCanvasBounds = {
+  /** Horizontal offset from the widget root. */
+  x: number;
+  /** Vertical offset from the widget root. */
+  y: number;
+  /** Canvas width in CSS pixels. */
+  width: number;
+  /** Canvas height in CSS pixels. */
+  height: number;
+};
 
 export type WidgetManagerProps = {
   deck: Deck<any>;
@@ -85,7 +98,8 @@ export class WidgetManager {
     }
   }
 
-  onRedraw({viewports, layers}: {viewports: Viewport[]; layers: Layer[]}) {
+  /** Dispatches screen redraw state to widgets in each active view. */
+  onRedraw({viewports, layers, renderedLayers}: Parameters<Widget['onRedraw']>[0]) {
     const viewportsById: {[id: string]: Viewport} = viewports.reduce((acc, v) => {
       acc[v.id] = v;
       return acc;
@@ -100,7 +114,7 @@ export class WidgetManager {
           if (widget.onViewportChange) {
             widget.onViewportChange(viewport);
           }
-          widget.onRedraw?.({viewports: [viewport], layers});
+          widget.onRedraw?.({viewports: [viewport], layers, renderedLayers});
         }
       } else {
         // Not attached to a specific view
@@ -109,7 +123,7 @@ export class WidgetManager {
             widget.onViewportChange(viewport);
           }
         }
-        widget.onRedraw?.({viewports, layers});
+        widget.onRedraw?.({viewports, layers, renderedLayers});
       }
     }
     this.lastViewports = viewportsById;
@@ -123,6 +137,26 @@ export class WidgetManager {
         widget.onHover?.(info, event);
       }
     }
+  }
+
+  /** Resolves a viewport's canvas bounds relative to the shared widget root. */
+  getCanvasBounds(viewport?: Viewport | null): WidgetCanvasBounds {
+    const canvas = this.deck?.getCanvas?.();
+    const canvasBounds = canvas?.getBoundingClientRect();
+    const parentBounds = this.parentElement?.getBoundingClientRect();
+    const canvasContext = this.deck?.getCanvasContext?.(viewport?.id);
+    if (canvasContext && parentBounds) {
+      canvasContext.updatePosition();
+      const [x, y] = canvasContext.getPosition();
+      const [width, height] = canvasContext.getCSSSize();
+      return {x: x - parentBounds.left, y: y - parentBounds.top, width, height};
+    }
+    return {
+      x: canvasBounds && parentBounds ? canvasBounds.left - parentBounds.left : 0,
+      y: canvasBounds && parentBounds ? canvasBounds.top - parentBounds.top : 0,
+      width: canvasBounds?.width || this.deck?.width || 0,
+      height: canvasBounds?.height || this.deck?.height || 0
+    };
   }
 
   onEvent(info: PickingInfo, event: MjolnirGestureEvent) {
@@ -146,49 +180,53 @@ export class WidgetManager {
    * Update props of existing widgets
    */
   private _setWidgets(nextWidgets: Widget[]) {
-    const oldWidgetMap: Record<string, Widget | null> = {};
+    // Default widgets come first, so a widget with the id of a default widget is a duplicate.
+    const defaultCount = this.defaultWidgets.length;
+    const {matches, removed} = matchById(
+      this.resolvedWidgets,
+      [...this.defaultWidgets, ...nextWidgets],
+      'widgets'
+    );
 
-    for (const widget of this.resolvedWidgets) {
-      oldWidgetMap[widget.id] = widget;
-    }
     // Clear and rebuild the list
     this.resolvedWidgets.length = 0;
 
-    // Add all default widgets
-    for (const widget of this.defaultWidgets) {
-      oldWidgetMap[widget.id] = null;
-      this.resolvedWidgets.push(widget);
-    }
+    matches.forEach(({item, previous, duplicate}, index) => {
+      if (index < defaultCount) {
+        // Default widgets are mounted by addDefault
+        this.resolvedWidgets.push(item);
+        return;
+      }
+      if (duplicate) {
+        // Mounting another widget with this id would leave two widgets that later updates
+        // cannot tell apart
+        return;
+      }
 
-    for (let widget of nextWidgets) {
-      const oldWidget = oldWidgetMap[widget.id];
-      if (!oldWidget) {
+      let widget = item;
+      if (!previous) {
         // Widget is new
         this._addWidget(widget);
       } else if (
-        // Widget placement changed
-        oldWidget.viewId !== widget.viewId ||
-        oldWidget.placement !== widget.placement
+        // Widget type or placement changed: replace the old widget, so the props of
+        // another widget type are never passed to it.
+        getWidgetType(previous) !== getWidgetType(widget) ||
+        previous.viewId !== widget.viewId ||
+        previous.placement !== widget.placement
       ) {
-        this._removeWidget(oldWidget);
+        this._removeWidget(previous);
         this._addWidget(widget);
-      } else if (widget !== oldWidget) {
+      } else if (widget !== previous) {
         // Widget props changed
-        oldWidget.setProps(widget.props);
-        widget = oldWidget;
+        previous.setProps(widget.props);
+        widget = previous;
       }
-
-      // mark as matched
-      oldWidgetMap[widget.id] = null;
       this.resolvedWidgets.push(widget);
-    }
+    });
 
-    for (const id in oldWidgetMap) {
-      const oldWidget = oldWidgetMap[id];
-      if (oldWidget) {
-        // No longer exists
-        this._removeWidget(oldWidget);
-      }
+    // No longer exists
+    for (const widget of removed) {
+      this._removeWidget(widget);
     }
     this.widgets = nextWidgets;
   }
@@ -196,17 +234,17 @@ export class WidgetManager {
   /** Initialize new widget */
   private _addWidget(widget: Widget) {
     const {viewId = null, placement = DEFAULT_PLACEMENT} = widget;
+    const container = widget.props._container ?? viewId;
 
     widget.widgetManager = this;
     widget.deck = this.deck;
 
     // Create an attach the HTML root element
-    widget.rootElement = widget.onCreateRootElement();
+    widget.rootElement = widget._onAdd({deck: this.deck, viewId});
     if (widget.rootElement) {
-      this._getContainer(viewId, placement).append(widget.rootElement);
+      this._getContainer(container, placement).append(widget.rootElement);
     }
 
-    widget.onAdd?.({deck: this.deck, viewId});
     widget.updateHTML();
   }
 
@@ -223,8 +261,14 @@ export class WidgetManager {
   }
 
   /** Get a container element based on view and placement */
-  private _getContainer(viewId: string | null, placement: WidgetPlacement): HTMLDivElement {
-    const containerId = viewId || ROOT_CONTAINER_ID;
+  private _getContainer(
+    viewIdOrContainer: string | HTMLDivElement | null,
+    placement: WidgetPlacement
+  ): HTMLDivElement {
+    if (viewIdOrContainer && typeof viewIdOrContainer !== 'string') {
+      return viewIdOrContainer;
+    }
+    const containerId = viewIdOrContainer || ROOT_CONTAINER_ID;
     let viewContainer = this.containers[containerId];
     if (!viewContainer) {
       viewContainer = document.createElement('div');
@@ -247,23 +291,52 @@ export class WidgetManager {
   }
 
   private _updateContainers() {
-    const canvasWidth = this.deck.width;
-    const canvasHeight = this.deck.height;
     for (const id in this.containers) {
       const viewport = this.lastViewports[id] || null;
       const visible = id === ROOT_CONTAINER_ID || viewport;
 
       const container = this.containers[id];
       if (visible) {
+        const bounds = this._getContainerBounds(viewport);
         container.style.display = 'block';
         // Align the container with the view
-        container.style.left = `${viewport ? viewport.x : 0}px`;
-        container.style.top = `${viewport ? viewport.y : 0}px`;
-        container.style.width = `${viewport ? viewport.width : canvasWidth}px`;
-        container.style.height = `${viewport ? viewport.height : canvasHeight}px`;
+        container.style.left = `${bounds.x}px`;
+        container.style.top = `${bounds.y}px`;
+        container.style.width = `${bounds.width}px`;
+        container.style.height = `${bounds.height}px`;
       } else {
         container.style.display = 'none';
       }
     }
   }
+
+  /** Resolves a root container or view container in the shared widget coordinate system. */
+  private _getContainerBounds(viewport: Viewport | null): WidgetCanvasBounds {
+    if (!viewport) {
+      return {
+        x: 0,
+        y: 0,
+        width: this.parentElement?.clientWidth || this.deck.width,
+        height: this.parentElement?.clientHeight || this.deck.height
+      };
+    }
+
+    const canvasBounds = this.getCanvasBounds(viewport);
+    return {
+      x: canvasBounds.x + viewport.x,
+      y: canvasBounds.y + viewport.y,
+      width: viewport.width,
+      height: viewport.height
+    };
+  }
+}
+
+/**
+ * The type of a widget, used to decide whether a new widget with the same id can reuse
+ * the old instance. It is the class default id (`defaultProps.id`), which is unique per
+ * class. Comparing it instead of the constructor keeps widgets mounted across hot module
+ * reloads and works across duplicate copies of a package.
+ */
+function getWidgetType(widget: Widget): string | undefined {
+  return (widget.constructor as {defaultProps?: {id?: string}}).defaultProps?.id;
 }

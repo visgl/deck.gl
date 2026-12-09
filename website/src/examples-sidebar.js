@@ -24,9 +24,12 @@ const sidebars = {
       label: 'Layers',
       items: [
         'arc-layer',
+        'bitmap-layer',
         'contour-layer',
         'geojson-layer-polygons',
         'geojson-layer-paths',
+        'global-grids',
+        'grid-layer',
         'heatmap-layer',
         'hexagon-layer',
         'icon-layer',
@@ -35,8 +38,10 @@ const sidebars = {
         'scatterplot-layer',
         'scenegraph-layer',
         'screen-grid-layer',
+        // 'simple-mesh-layer',
         'terrain-layer',
         'text-layer',
+        'text-layer-clipping',
         'tile-layer',
         'tile-layer-non-geospatial',
         'tile-3d-layer',
@@ -62,6 +67,7 @@ const sidebars = {
         'collision-filter-extension',
         'data-filter-extension',
         'mask-extension',
+        'path-style-extension',
         'terrain-extension'
       ]
     },
@@ -73,6 +79,11 @@ const sidebars = {
           type: 'link',
           label: 'Playground',
           href: `/playground`
+        },
+        {
+          type: 'link',
+          label: 'pydeck',
+          href: `/pydeck`
         }
       ]
     }

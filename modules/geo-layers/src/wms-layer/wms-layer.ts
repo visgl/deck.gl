@@ -16,13 +16,16 @@ import {
   UpdateParameters,
   DefaultProps,
   Viewport,
-  COORDINATE_SYSTEM,
   _deepEqual as deepEqual
 } from '@deck.gl/core';
 import {BitmapLayer} from '@deck.gl/layers';
-import type {GetImageParameters, ImageSourceMetadata, ImageType} from '@loaders.gl/loader-utils';
-import type {ImageServiceType} from '@loaders.gl/wms';
-import {ImageSource, createImageSource} from '@loaders.gl/wms';
+import type {
+  GetImageParameters,
+  ImageSourceMetadata,
+  ImageType
+} from '@loaders.gl/core/loader-utils';
+import {createDataSourceSync} from '@loaders.gl/core';
+import {ImageSource, WMSImageSource, WMSSource} from '@loaders.gl/ogc/wms/bundled';
 import {WGS84ToPseudoMercator} from './utils';
 
 /** All props supported by the TileLayer */
@@ -31,7 +34,7 @@ export type WMSLayerProps = CompositeLayerProps & _WMSLayerProps;
 /** Props added by the TileLayer */
 type _WMSLayerProps = {
   data: string | ImageSource;
-  serviceType?: ImageServiceType | 'auto';
+  serviceType?: 'wms' | 'auto';
   layers?: string[];
   srs?: 'EPSG:4326' | 'EPSG:3857' | 'auto';
   onMetadataLoad?: (metadata: ImageSourceMetadata) => void;
@@ -73,13 +76,8 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     imageSource: ImageSource;
     image: ImageType;
     bounds: [number, number, number, number];
-    lastRequestParameters: {
-      bbox: [number, number, number, number];
-      layers: string[];
-      srs: 'EPSG:4326' | 'EPSG:3857';
-      width: number;
-      height: number;
-    };
+    /** Parameters of the last image request, reused to query feature info */
+    lastRequestParameters: GetImageParameters;
     lastRequestId: number;
     _nextRequestId: number;
     /** TODO: Change any => setTimeout return type. Different between Node and browser... */
@@ -134,30 +132,50 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       image &&
       new BitmapLayer({
         ...this.getSubLayerProps({id: 'bitmap'}),
-        _imageCoordinateSystem:
-          lastRequestParameters.srs === 'EPSG:4326'
-            ? COORDINATE_SYSTEM.LNGLAT
-            : COORDINATE_SYSTEM.CARTESIAN,
+        _imageCoordinateSystem: lastRequestParameters.crs === 'EPSG:4326' ? 'lnglat' : 'cartesian',
         bounds,
         image
       })
     );
   }
 
+  /**
+   * Queries a WMS service for information about the map at a pixel of the last image, as
+   * `text/plain`. Resolves to an empty string before the first image has loaded, and to `null`
+   * for image sources other than WMS.
+   */
   async getFeatureInfoText(x: number, y: number): Promise<string | null> {
-    const {lastRequestParameters} = this.state;
-    if (lastRequestParameters) {
-      // @ts-expect-error Undocumented method
-      const featureInfo = await this.state.imageSource.getFeatureInfoText?.({
-        ...lastRequestParameters,
-        query_layers: lastRequestParameters.layers,
+    const {imageSource, lastRequestParameters} = this.state;
+    if (!lastRequestParameters) {
+      return '';
+    }
+    // Feature info is a WMS request, so other image sources have no equivalent.
+    if (!(imageSource instanceof WMSImageSource)) {
+      return null;
+    }
+    const {boundingBox, layers, styles, width, height, crs} = lastRequestParameters;
+    const layerList = typeof layers === 'string' ? [layers] : layers;
+    // GetFeatureInfo repeats the map request's FORMAT (WMS 1.1.1 §7.3.3.4, 1.3.0 §7.4.3.3).
+    // loaders.gl's GetFeatureInfo parameters have no `format`, so send it as an extra parameter.
+    const format = lastRequestParameters.format ?? imageSource.wmsParameters.format;
+    // The stored parameters use the loaders.gl `boundingBox: [[minX, minY], [maxX, maxY]]` shape
+    // that `getImage` accepts. WMS GetFeatureInfo takes a flat `bbox: [minX, minY, maxX, maxY]`.
+    return await imageSource.getFeatureInfoText(
+      {
+        bbox: [...boundingBox[0], ...boundingBox[1]],
+        layers: layerList,
+        query_layers: layerList,
+        // An `undefined` value would replace the source's configured default, which GetMap used.
+        ...(styles !== undefined && {styles}),
+        ...(crs !== undefined && {crs}),
+        width,
+        height,
         x,
         y,
-        info_format: 'application/vnd.ogc.gml'
-      });
-      return featureInfo;
-    }
-    return '';
+        info_format: 'text/plain'
+      },
+      {format}
+    );
   }
 
   _createImageSource(props: WMSLayerProps): ImageSource {
@@ -166,10 +184,12 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     }
 
     if (typeof props.data === 'string') {
-      return createImageSource({
-        url: props.data,
-        loadOptions: props.loadOptions,
-        type: props.serviceType
+      return createDataSourceSync(props.data, [WMSSource], {
+        ...props.loadOptions,
+        core: {
+          ...props.loadOptions?.core,
+          type: props.serviceType
+        }
       });
     }
 
@@ -209,7 +229,7 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
     let {srs} = this.props;
     if (srs === 'auto') {
       // BitmapLayer only supports LNGLAT or CARTESIAN (Web-Mercator)
-      srs = viewport.resolution ? 'EPSG:4326' : 'EPSG:3857';
+      srs = viewport.crs?.signature === 'OSMTile512' ? 'EPSG:3857' : 'EPSG:4326';
     }
     const requestParams: GetImageParameters = {
       width,
@@ -236,7 +256,6 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       // If a request takes a long time, later requests may have already loaded.
       if (this.state.lastRequestId < requestId) {
         this.getCurrentLayer()?.props.onImageLoad(requestId);
-        // Not type safe...
         this.setState({
           image,
           bounds,

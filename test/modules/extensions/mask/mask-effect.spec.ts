@@ -2,18 +2,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
-import {MapView, LayerManager} from '@deck.gl/core';
-import {COORDINATE_SYSTEM} from '@deck.gl/core';
+import {test, expect, vi} from 'vitest';
+import {MapView, LayerManager, GlobeView, GlobeViewport} from '@deck.gl/core';
 import {SolidPolygonLayer} from '@deck.gl/layers';
 import MaskEffect from '@deck.gl/extensions/mask/mask-effect';
+import {lngLatToMercatorCommon} from '@deck.gl/extensions/utils/projection-utils';
 import * as FIXTURES from 'deck.gl-test/data';
-import {device} from '@deck.gl/test-utils';
+import {device} from '@deck.gl/test-utils/vitest';
 
 const testViewport = new MapView().makeViewport({
   width: 100,
   height: 100,
   viewState: {longitude: -122, latitude: 37, zoom: 13}
+});
+
+// GlobeView hands off to WebMercatorViewport above zoom 12; zoom 10 exercises GlobeViewport
+const globeViewport = new GlobeView().makeViewport({
+  width: 100,
+  height: 100,
+  viewState: {longitude: -122, latitude: 37, zoom: 10}
 });
 
 const TEST_MASK_LAYER = new SolidPolygonLayer({
@@ -27,16 +34,15 @@ const TEST_LAYER = new SolidPolygonLayer({
   getPolygon: f => f
 });
 
-test('MaskEffect#constructor', t => {
+test('MaskEffect#constructor', () => {
   const maskEffect = new MaskEffect();
-  t.ok(maskEffect, 'Mask effect created');
-  t.ok(maskEffect.useInPicking, 'Mask effect enabled for picking render');
-  t.not(maskEffect.masks, 'Mask effect disabled by default');
+  expect(maskEffect, 'Mask effect created').toBeTruthy();
+  expect(maskEffect.useInPicking, 'Mask effect enabled for picking render').toBeTruthy();
+  expect(maskEffect.masks).not.toBe('Mask effect disabled by default');
   maskEffect.cleanup();
-  t.end();
 });
 
-test('MaskEffect#setup, cleanup', t => {
+test('MaskEffect#setup, cleanup', () => {
   const maskEffect = new MaskEffect();
 
   const layerManager = new LayerManager(device, {viewport: testViewport});
@@ -51,24 +57,23 @@ test('MaskEffect#setup, cleanup', t => {
     viewports: [testViewport]
   });
 
-  t.ok(maskEffect.masks, 'Masking is enabled');
-  t.ok(maskEffect.dummyMaskMap, 'Dummy mask map is created');
-  t.ok(maskEffect.maskPass, 'Mask pass is created');
-  t.ok(maskEffect.maskMap, 'Mask map is created');
+  expect(maskEffect.masks, 'Masking is enabled').toBeTruthy();
+  expect(maskEffect.dummyMaskMap, 'Dummy mask map is created').toBeTruthy();
+  expect(maskEffect.maskPass, 'Mask pass is created').toBeTruthy();
+  expect(maskEffect.maskMap, 'Mask map is created').toBeTruthy();
 
   maskEffect.cleanup();
 
-  t.notOk(maskEffect.masks, 'Masking is disabled');
-  t.notOk(maskEffect.dummyMaskMap, 'Dummy mask map is deleted');
-  t.notOk(maskEffect.maskPass, 'Mask pass is deleted');
-  t.notOk(maskEffect.maskMap, 'Mask map is deleted');
+  expect(maskEffect.masks, 'Masking is disabled').toBeFalsy();
+  expect(maskEffect.dummyMaskMap, 'Dummy mask map is deleted').toBeFalsy();
+  expect(maskEffect.maskPass, 'Mask pass is deleted').toBeFalsy();
+  expect(maskEffect.maskMap, 'Mask map is deleted').toBeFalsy();
 
   layerManager.finalize();
-  t.end();
 });
 
 /* eslint-disable max-statements */
-test('MaskEffect#update', t => {
+test('MaskEffect#update', () => {
   const maskEffect = new MaskEffect();
   maskEffect.setup({device});
 
@@ -82,7 +87,7 @@ test('MaskEffect#update', t => {
   const layerManager = new LayerManager(device, {viewport: testViewport});
 
   const preRenderWithLayers = (layers, description) => {
-    t.comment(description);
+    console.log(description);
     layerManager.setLayers(layers);
     layerManager.updateLayers();
     maskEffect.preRender({
@@ -96,31 +101,31 @@ test('MaskEffect#update', t => {
   preRenderWithLayers([TEST_MASK_LAYER, TEST_LAYER], 'Initial render');
 
   let parameters = maskEffect.getShaderModuleProps(TEST_LAYER).mask;
-  t.is(parameters.maskMap, maskEffect.maskMap, 'Mask map is in parameters');
+  expect(parameters.maskMap, 'Mask map is in parameters').toBe(maskEffect.maskMap);
   let mask = parameters.maskChannels['test-mask-layer'];
-  t.is(mask?.index, 0, 'Mask is rendered in channel 0');
-  t.ok(mask?.bounds, 'Mask has bounds');
+  expect(mask?.index, 'Mask is rendered in channel 0').toBe(0);
+  expect(mask?.bounds, 'Mask has bounds').toBeTruthy();
   let bounds = mask.bounds;
 
   preRenderWithLayers([TEST_MASK_LAYER, TEST_LAYER, TEST_MASK_LAYER2], 'Add second mask');
 
   parameters = maskEffect.getShaderModuleProps(TEST_LAYER).mask;
   mask = parameters.maskChannels['test-mask-layer'];
-  t.is(mask?.index, 0, 'Mask is rendered in channel 0');
-  t.is(mask?.bounds, bounds, 'Using cached mask bounds');
+  expect(mask?.index, 'Mask is rendered in channel 0').toBe(0);
+  expect(mask?.bounds, 'Using cached mask bounds').toBe(bounds);
   mask = parameters.maskChannels['test-mask-layer-2'];
-  t.ok(mask?.bounds, 'Second mask has bounds');
-  t.is(mask?.index, 1, 'Second mask is rendered in channel 1');
+  expect(mask?.bounds, 'Second mask has bounds').toBeTruthy();
+  expect(mask?.index, 'Second mask is rendered in channel 1').toBe(1);
   bounds = mask.bounds;
 
   preRenderWithLayers([TEST_LAYER, TEST_MASK_LAYER2], 'Remove first mask');
 
   parameters = maskEffect.getShaderModuleProps(TEST_LAYER).mask;
   mask = parameters.maskChannels['test-mask-layer'];
-  t.notOk(mask, 'Mask is removed');
+  expect(mask, 'Mask is removed').toBeFalsy();
   mask = parameters.maskChannels['test-mask-layer-2'];
-  t.is(mask?.index, 1, 'Second mask is rendered in channel 1');
-  t.is(mask?.bounds, bounds, 'Using cached mask bounds');
+  expect(mask?.index, 'Second mask is rendered in channel 1').toBe(1);
+  expect(mask?.bounds, 'Using cached mask bounds').toBe(bounds);
 
   preRenderWithLayers(
     [TEST_LAYER, TEST_MASK_LAYER2_ALT, TEST_MASK_LAYER3],
@@ -129,55 +134,123 @@ test('MaskEffect#update', t => {
 
   parameters = maskEffect.getShaderModuleProps(TEST_LAYER).mask;
   mask = parameters.maskChannels['test-mask-layer-2'];
-  t.is(mask?.index, 1, 'Second mask is rendered in channel 1');
-  t.not(mask?.bounds, bounds, 'Second mask is updated');
+  expect(mask?.index, 'Second mask is rendered in channel 1').toBe(1);
+  expect(mask?.bounds, 'Second mask is updated').not.toBe(bounds);
   mask = parameters.maskChannels['test-mask-layer-3'];
-  t.is(mask?.index, 0, 'New mask is rendered in channel 0');
+  expect(mask?.index, 'New mask is rendered in channel 0').toBe(0);
 
   maskEffect.cleanup();
   layerManager.finalize();
-  t.end();
 });
 
-test('MaskEffect#coordinates', t => {
+test('MaskEffect#globe', () => {
+  expect(globeViewport, 'Test viewport is a GlobeViewport').toBeInstanceOf(GlobeViewport);
+
   const maskEffect = new MaskEffect();
   maskEffect.setup({device});
 
-  const TEST_MASK_LAYER_CARTESIAN = TEST_MASK_LAYER.clone({
-    coordinateOrigin: [1, 2, 3],
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+  const polygon = FIXTURES.polygons[0];
+  const GLOBE_MASK_LAYER = new SolidPolygonLayer({
+    id: 'globe-mask-layer',
+    data: [polygon],
+    getPolygon: f => f,
+    operation: 'mask'
   });
 
-  const layerManager = new LayerManager(device, {viewport: testViewport});
+  const layerManager = new LayerManager(device, {viewport: globeViewport});
+  layerManager.setLayers([GLOBE_MASK_LAYER, TEST_LAYER]);
+  layerManager.updateLayers();
+  maskEffect.preRender({
+    pass: 'screen',
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    viewports: [globeViewport]
+  });
 
-  const preRenderWithLayers = (layers, description) => {
-    t.comment(description);
-    layerManager.setLayers(layers);
-    layerManager.updateLayers();
+  const mask = maskEffect.getShaderModuleProps().mask.maskChannels?.['globe-mask-layer'];
+  expect(mask, 'Mask is rendered under GlobeViewport').toBeTruthy();
+  const bounds = mask.bounds;
+  expect(bounds.every(Number.isFinite), 'Mask bounds are finite').toBe(true);
+  expect(bounds[0] < bounds[2] && bounds[1] < bounds[3], 'Mask bounds are ordered').toBe(true);
 
-    maskEffect.preRender({
-      pass: 'screen',
-      layers: layerManager.getLayers(),
-      onViewportActive: layerManager.activateViewport,
-      viewports: [testViewport]
-    });
-  };
+  // The mask texture is rendered in a flat Mercator viewport fitted to the polygon (border of
+  // 1px in 2048), so its lng/lat bounds must contain the polygon and hug it in one dimension
+  const positions: number[][] = [];
+  const collect = c => (typeof c[0] === 'number' ? positions.push(c) : c.forEach(collect));
+  collect(polygon);
+  const lngs = positions.map(p => p[0]);
+  const lats = positions.map(p => p[1]);
+  const polygonBounds = [
+    Math.min(...lngs),
+    Math.min(...lats),
+    Math.max(...lngs),
+    Math.max(...lats)
+  ];
+  expect(bounds[0] <= polygonBounds[0], 'Mask bounds contain polygon (min lng)').toBe(true);
+  expect(bounds[1] <= polygonBounds[1], 'Mask bounds contain polygon (min lat)').toBe(true);
+  expect(bounds[2] >= polygonBounds[2], 'Mask bounds contain polygon (max lng)').toBe(true);
+  expect(bounds[3] >= polygonBounds[3], 'Mask bounds contain polygon (max lat)').toBe(true);
 
-  preRenderWithLayers([TEST_MASK_LAYER, TEST_LAYER], 'Initial render');
-
-  let parameters = maskEffect.getShaderModuleProps(TEST_LAYER).mask;
-  let mask = parameters.maskChannels['test-mask-layer'];
-  t.same(mask?.coordinateOrigin, [0, 0, 0], 'Mask has correct coordinate origin');
-  t.is(mask?.coordinateSystem, COORDINATE_SYSTEM.DEFAULT, 'Mask has correct coordinate system');
-
-  preRenderWithLayers([TEST_MASK_LAYER_CARTESIAN, TEST_LAYER], 'Update to cartesion coordinates');
-
-  parameters = maskEffect.getShaderModuleProps(TEST_LAYER).mask;
-  mask = parameters.maskChannels['test-mask-layer'];
-  t.same(mask?.coordinateOrigin, [1, 2, 3], 'Mask has correct coordinate origin');
-  t.is(mask?.coordinateSystem, COORDINATE_SYSTEM.CARTESIAN, 'Mask has correct coordinate system');
+  const [bx0, by0] = lngLatToMercatorCommon([bounds[0], bounds[1]]);
+  const [bx1, by1] = lngLatToMercatorCommon([bounds[2], bounds[3]]);
+  const [px0, py0] = lngLatToMercatorCommon([polygonBounds[0], polygonBounds[1]]);
+  const [px1, py1] = lngLatToMercatorCommon([polygonBounds[2], polygonBounds[3]]);
+  const fit = Math.min((bx1 - bx0) / (px1 - px0), (by1 - by0) / (py1 - py0));
+  expect(fit, 'Mask viewport is fitted to the polygon in Mercator space').toBeCloseTo(1, 2);
 
   maskEffect.cleanup();
   layerManager.finalize();
-  t.end();
+});
+
+test('MaskEffect publishes the mask viewport bounds regardless of source coordinates', () => {
+  const maskEffect = new MaskEffect();
+  maskEffect.setup({device});
+  const render = vi.spyOn(maskEffect.maskPass, 'render');
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  const masks = [
+    TEST_MASK_LAYER.clone({
+      data: [
+        {
+          polygon: [
+            [-122, 37],
+            [-121.999, 37],
+            [-121.999, 37.001],
+            [-122, 37.001]
+          ]
+        }
+      ]
+    }),
+    TEST_MASK_LAYER.clone({
+      coordinateSystem: 'meter-offsets',
+      coordinateOrigin: [-122, 37, 0],
+      data: [
+        {
+          polygon: [
+            [0, 0],
+            [100, 0],
+            [100, 100],
+            [0, 100]
+          ]
+        }
+      ]
+    })
+  ];
+  try {
+    for (const layer of masks) {
+      layerManager.setLayers([layer]);
+      maskEffect.preRender({
+        pass: 'screen',
+        layers: layerManager.getLayers(),
+        onViewportActive: layerManager.activateViewport,
+        viewports: [testViewport]
+      });
+      const mask = maskEffect.getShaderModuleProps().mask.maskChannels!['test-mask-layer'];
+      const maskViewport = render.mock.lastCall![0].viewports[0];
+      expect(maskViewport).toBeTruthy();
+      expect(mask.bounds).toEqual(maskViewport.getBounds());
+    }
+  } finally {
+    maskEffect.cleanup();
+    layerManager.finalize();
+  }
 });

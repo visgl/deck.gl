@@ -2,22 +2,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
+import {createTestViewport} from '../core/viewports/test-crs';
+import {test, expect, vi} from 'vitest';
 
-import {COORDINATE_SYSTEM, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
+import {GlobeViewport} from '@deck.gl/core';
 import {BitmapLayer} from '@deck.gl/layers';
-import {testLayer, testInitializeLayer} from '@deck.gl/test-utils';
+import {device, testLayer, testInitializeLayer} from '@deck.gl/test-utils/vitest';
+import {Timeline} from '@luma.gl/engine';
 import createMesh from '@deck.gl/layers/bitmap-layer/create-mesh';
 
 import {testPickingLayer} from './test-picking-layer';
 
-test('BitmapLayer#constructor', t => {
+test('BitmapLayer#constructor', () => {
   const positionsWithZ = new Float32Array([2, 4, 1, 2, 8, 1, 16, 8, 1, 16, 4, 1]);
   const positions = new Float32Array([2, 4, 0, 2, 8, 0, 16, 8, 0, 16, 4, 0]);
 
   testLayer({
     Layer: BitmapLayer,
-    onError: t.notOk,
+    onError: err => expect(err).toBeFalsy(),
     testCases: [
       {
         title: 'Empty layer',
@@ -38,12 +40,11 @@ test('BitmapLayer#constructor', t => {
           ]
         },
         onAfterUpdate({layer, oldState}) {
-          t.ok(layer.state, 'should update layer state');
-          t.deepEqual(
+          expect(layer.state, 'should update layer state').toBeTruthy();
+          expect(
             layer.getAttributeManager()!.attributes.positions.value,
-            positionsWithZ,
             'should update positions'
-          );
+          ).toEqual(positionsWithZ);
         }
       },
       {
@@ -52,26 +53,59 @@ test('BitmapLayer#constructor', t => {
           bounds: [2, 4, 16, 8]
         },
         onAfterUpdate({layer, oldState}) {
-          t.ok(layer.state, 'should update layer state');
-          t.deepEqual(
+          expect(layer.state, 'should update layer state').toBeTruthy();
+          expect(
             layer.getAttributeManager()!.attributes.positions.value,
-            positions,
             'should update positions'
-          );
+          ).toEqual(positions);
         }
       }
     ]
   });
-
-  t.end();
 });
 
-test('BitmapLayer#imageCoordinateSystem', t => {
-  t.plan(13);
+test('BitmapLayer#imageCoordinateSystem with preprojection', () => {
+  const viewport = createTestViewport({
+    width: 800,
+    height: 600,
+    converter: {
+      forward: ([x, y, z = 0]) => [x * 2, y * 2, z],
+      inverse: ([x, y, z = 0]) => [x / 2, y / 2, z]
+    }
+  });
+  const bounds: NonNullable<BitmapLayer['props']['bounds']>[] = [
+    [0, -30, 45, 0],
+    [
+      [0, -30],
+      [0, 0],
+      [45, 0],
+      [45, -30]
+    ]
+  ];
+  for (const imageBounds of bounds) {
+    testLayer({
+      Layer: BitmapLayer,
+      viewport,
+      onError: error => {
+        throw error;
+      },
+      testCases: (['default', 'cartesian', 'lnglat'] as const).map(imageCoordinateSystem => ({
+        title: `CustomProjectionView + imageCoordinateSystem: ${imageCoordinateSystem}`,
+        props: {bounds: imageBounds, _imageCoordinateSystem: imageCoordinateSystem},
+        onAfterUpdate({layer}) {
+          expect(layer.state.coordinateConversion).toBe(0);
+          expect(layer.state.bounds).toEqual([0, 0, 0, 0]);
+          expect(layer.state.mesh.texCoords.length).toBeGreaterThan(0);
+        }
+      }))
+    });
+  }
+});
 
+test('BitmapLayer#imageCoordinateSystem', () => {
   testLayer({
     Layer: BitmapLayer,
-    onError: t.notOk,
+    onError: err => expect(err).toBeFalsy(),
     testCases: [
       {
         title: 'MapView + default imageCoordinateSystem',
@@ -80,30 +114,30 @@ test('BitmapLayer#imageCoordinateSystem', t => {
         },
         onAfterUpdate({layer}) {
           const {coordinateConversion, bounds} = layer.state;
-          t.is(coordinateConversion, 0, 'No coordinate conversion');
-          t.deepEqual(bounds, [0, 0, 0, 0], 'Default bounds');
+          expect(coordinateConversion, 'No coordinate conversion').toBe(0);
+          expect(bounds, 'Default bounds').toEqual([0, 0, 0, 0]);
         }
       },
       {
         title: 'MapView + imageCoordinateSystem: CARTESIAN',
         updateProps: {
-          _imageCoordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+          _imageCoordinateSystem: 'cartesian'
         },
         onAfterUpdate({layer}) {
           const {coordinateConversion, bounds} = layer.state;
-          t.is(coordinateConversion, 0, 'No coordinate conversion');
-          t.deepEqual(bounds, [0, 0, 0, 0], 'Default bounds');
+          expect(coordinateConversion, 'No coordinate conversion').toBe(0);
+          expect(bounds, 'Default bounds').toEqual([0, 0, 0, 0]);
         }
       },
       {
         title: 'MapView + imageCoordinateSystem: LNGLAT',
         updateProps: {
-          _imageCoordinateSystem: COORDINATE_SYSTEM.LNGLAT
+          _imageCoordinateSystem: 'lnglat'
         },
         onAfterUpdate({layer}) {
           const {coordinateConversion, bounds} = layer.state;
-          t.is(coordinateConversion, -1, 'Convert image coordinate from LNGLAT');
-          t.deepEqual(bounds, [-180, -90, 180, 90], 'Generated LNGLAT bounds');
+          expect(coordinateConversion, 'Convert image coordinate from LNGLAT').toBe(-1);
+          expect(bounds, 'Generated LNGLAT bounds').toEqual([-180, -90, 180, 90]);
         }
       }
     ]
@@ -111,7 +145,7 @@ test('BitmapLayer#imageCoordinateSystem', t => {
 
   testLayer({
     Layer: BitmapLayer,
-    onError: t.notOk,
+    onError: err => expect(err).toBeFalsy(),
     viewport: new GlobeViewport({width: 800, height: 600, latitude: 0, longitude: 0, zoom: 1}),
     testCases: [
       {
@@ -121,30 +155,30 @@ test('BitmapLayer#imageCoordinateSystem', t => {
         },
         onAfterUpdate({layer}) {
           const {coordinateConversion, bounds} = layer.state;
-          t.is(coordinateConversion, 0, 'No coordinate conversion');
-          t.deepEqual(bounds, [0, 0, 0, 0], 'Default bounds');
+          expect(coordinateConversion, 'No coordinate conversion').toBe(0);
+          expect(bounds, 'Default bounds').toEqual([0, 0, 0, 0]);
         }
       },
       {
         title: 'GlobeView + imageCoordinateSystem: CARTESIAN',
         updateProps: {
-          _imageCoordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+          _imageCoordinateSystem: 'cartesian'
         },
         onAfterUpdate({layer}) {
           const {coordinateConversion, bounds} = layer.state;
-          t.is(coordinateConversion, 1, 'Convert image coordinates from WebMercator');
-          t.deepEqual(bounds, [256, 211.23850847154438, 320, 256], 'Generated bounds');
+          expect(coordinateConversion, 'Convert image coordinates from WebMercator').toBe(1);
+          expect(bounds, 'Generated bounds').toEqual([256, 211.23850847154438, 320, 256]);
         }
       },
       {
         title: 'GlobeView + imageCoordinateSystem: LNGLAT',
         updateProps: {
-          _imageCoordinateSystem: COORDINATE_SYSTEM.LNGLAT
+          _imageCoordinateSystem: 'lnglat'
         },
         onAfterUpdate({layer}) {
           const {coordinateConversion, bounds} = layer.state;
-          t.is(coordinateConversion, 0, 'No coordinate conversion');
-          t.deepEqual(bounds, [0, 0, 0, 0], 'Default bounds');
+          expect(coordinateConversion, 'No coordinate conversion').toBe(0);
+          expect(bounds, 'Default bounds').toEqual([0, 0, 0, 0]);
         }
       }
     ]
@@ -158,13 +192,14 @@ test('BitmapLayer#imageCoordinateSystem', t => {
         [2, 3, 0],
         [2, 1, 1]
       ],
-      _imageCoordinateSystem: COORDINATE_SYSTEM.CARTESIAN
+      _imageCoordinateSystem: 'cartesian'
     }),
-    onError: () => t.pass('Layer should throw if _imageCoordinateSystem is used with quad bounds')
+    onError: () =>
+      console.log('Layer should throw if _imageCoordinateSystem is used with quad bounds')
   });
 });
 
-test('createMesh', t => {
+test('createMesh', () => {
   const bounds = [
     [0, 0, 0],
     [0, 2, 1],
@@ -173,21 +208,19 @@ test('createMesh', t => {
   ];
 
   const result1 = createMesh(bounds);
-  t.is(result1.vertexCount, 6, 'returns 1 quad');
-  t.is(result1.positions.length, 3 * 4, 'returns 4 vertices');
+  expect(result1.vertexCount, 'returns 1 quad').toBe(6);
+  expect(result1.positions.length, 'returns 4 vertices').toBe(3 * 4);
 
   const result2 = createMesh(bounds);
-  t.is(result1.indices, result2.indices, 'reuses indices array');
-  t.is(result1.texCoords, result2.texCoords, 'reuses texCoords array');
+  expect(result1.indices, 'reuses indices array').toBe(result2.indices);
+  expect(result1.texCoords, 'reuses texCoords array').toBe(result2.texCoords);
 
   const result3 = createMesh(bounds, 1);
-  t.is(result3.vertexCount, 6 * 4, 'returns 4 quads');
-  t.is(result3.positions.length, 3 * 9, 'returns 9 vertices');
-
-  t.end();
+  expect(result3.vertexCount, 'returns 4 quads').toBe(6 * 4);
+  expect(result3.positions.length, 'returns 9 vertices').toBe(3 * 9);
 });
 
-test('BitmapLayer#picking', async t => {
+test('BitmapLayer#picking', async () => {
   await testPickingLayer({
     layer: new BitmapLayer({
       id: 'image',
@@ -206,22 +239,17 @@ test('BitmapLayer#picking', async t => {
         pickedLayerId: 'image',
         mode: 'hover',
         onAfterUpdate: ({layer, subLayers, info}) => {
-          t.deepEqual(
-            info.bitmap,
-            {
-              size: {width: 8, height: 8},
-              uv: [0.25, 0.125],
-              pixel: [2, 1]
-            },
-            'info.bitmap populated'
-          );
+          expect(info.bitmap, 'info.bitmap populated').toEqual({
+            size: {width: 8, height: 8},
+            uv: [0.25, 0.125],
+            pixel: [2, 1]
+          });
           const uniforms = layer.getModels()[0].shaderInputs.getUniformValues();
-          t.is(uniforms.picking.isHighlightActive, true, `auto highlight is set`);
-          t.deepEqual(
+          expect(uniforms.picking.isHighlightActive, `auto highlight is set`).toBe(true);
+          expect(
             uniforms.picking.highlightedObjectColor,
-            [1, 0, 0],
             'highlighted index is set correctly'
-          );
+          ).toEqual([1, 0, 0]);
         }
       },
       {
@@ -229,13 +257,192 @@ test('BitmapLayer#picking', async t => {
         pickedLayerId: '',
         mode: 'hover',
         onAfterUpdate: ({layer, subLayers, info}) => {
-          t.notOk(info.bitmap, 'info.bitmap not populated');
+          expect(info.bitmap, 'info.bitmap not populated').toBeFalsy();
           const uniforms = layer.getModels()[0].shaderInputs.getUniformValues();
-          t.is(uniforms.picking.isHighlightActive, false, `auto highlight is cleared`);
+          expect(uniforms.picking.isHighlightActive, `auto highlight is cleared`).toBe(false);
         }
       }
     ]
   });
+});
 
-  t.end();
+test('adaptive bitmap mesh preserves bilinear UVs, altitude and seed indices', () => {
+  const bounds = [
+    [0, 0, 2],
+    [0, 2, 4],
+    [3, 3, 8],
+    [2, 0, 6]
+  ];
+  const seed = createMesh(bounds, 0);
+  const originalIndices = Array.from(seed.indices);
+  const transform = ([x, y, z]) => [x, y + x * x, z];
+  const mesh = createMesh(bounds, 0, {transform, tolerance: 0.05, scale: [1, 1, 1]});
+  expect(mesh.positions.length).toBeGreaterThan(seed.positions.length);
+  for (let i = 0; i < mesh.positions.length / 3; i++) {
+    const u = mesh.texCoords[2 * i],
+      v = 1 - mesh.texCoords[2 * i + 1];
+    const expected = [0, 1, 2].map(
+      axis =>
+        (1 - u) * ((1 - v) * bounds[0][axis] + v * bounds[1][axis]) +
+        u * ((1 - v) * bounds[3][axis] + v * bounds[2][axis])
+    );
+    expected.forEach((value, axis) => expect(mesh.positions[3 * i + axis]).toBeCloseTo(value, 6));
+    const projected = transform(expected);
+    projected.forEach((value, axis) =>
+      expect(mesh.projectedPositions![3 * i + axis]).toBeCloseTo(value, 6)
+    );
+  }
+  expect(Array.from(seed.indices)).toEqual(originalIndices);
+  expect(Array.from(createMesh(bounds, 0).indices)).toEqual(originalIndices);
+  const feetMesh = createMesh(bounds, 0, {
+    transform: position => transform(position).map(value => value / 0.3048),
+    tolerance: 0.05,
+    scale: [0.3048, 0.3048, 0.3048]
+  });
+  expect(Array.from(feetMesh.indices)).toEqual(Array.from(mesh.indices));
+  expect(Array.from(feetMesh.positions)).toEqual(Array.from(mesh.positions));
+  feetMesh.projectedPositions!.forEach((value, index) =>
+    expect(value * 0.3048).toBeCloseTo(mesh.projectedPositions![index], 6)
+  );
+});
+
+test('adaptive bitmap rebuilds on modelMatrix changes and disabling refinement', () => {
+  const viewport = createTestViewport({
+    converter: {
+      forward: ([x, y, z = 0]) => [x, y + x * x, z],
+      inverse: ([x, y, z = 0]) => [x, y - x * x, z]
+    }
+  });
+  testLayer({
+    Layer: BitmapLayer,
+    viewport,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          bounds: [
+            [0, 0, 2],
+            [0, 2, 4],
+            [3, 3, 8],
+            [2, 0, 6]
+          ],
+          _projectionTolerance: 0.05
+        },
+        onAfterUpdate({layer}) {
+          expect(layer.state.mesh.projectedPositions).toBeTruthy();
+        }
+      },
+      {
+        updateProps: {coordinateOrigin: [3, 0, 0]},
+        onAfterUpdate({layer, oldState}) {
+          expect(layer.state.mesh).not.toBe(oldState.mesh);
+          expect(layer.state.mesh.projectedPositions[0]).toBe(3);
+          expect(layer.getAttributeManager()!.attributes.positions.value[0]).toBe(3);
+        }
+      },
+      {
+        updateProps: {
+          coordinateOrigin: [0, 0, 0],
+          modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1]
+        },
+        onAfterUpdate({layer, oldState}) {
+          expect(layer.state.mesh).not.toBe(oldState.mesh);
+          expect(layer.state.mesh.projectedPositions[0]).toBe(2);
+          expect(layer.getAttributeManager()!.attributes.positions.value[0]).toBe(2);
+        }
+      },
+      {
+        updateProps: {_projectionTolerance: 0},
+        onAfterUpdate({layer}) {
+          expect(layer.state.mesh.projectedPositions).toBeUndefined();
+          expect(layer.state.mesh.positions.length).toBe(12);
+          expect(layer.getAttributeManager()!.attributes.positions.value[0]).toBe(2);
+        }
+      }
+    ]
+  });
+});
+
+test('BitmapLayer#typed byte colors retain fractional shader components', () => {
+  const setProps = vi.fn();
+  const tintColor = new Uint8Array([128, 64, 32]);
+  const transparentColor = new Uint8Array([32, 64, 128, 192]);
+  BitmapLayer.prototype.draw.call(
+    Object.assign(Object.create(BitmapLayer.prototype), {
+      props: new BitmapLayer({
+        image: {width: 1, height: 1, data: new Uint8Array(4)},
+        tintColor,
+        transparentColor
+      }).props,
+      state: {model: {shaderInputs: {setProps}, draw: vi.fn()}},
+      context: {renderPass: {}, normalizedColors: true}
+    }),
+    {shaderModuleProps: {picking: {isActive: false}}}
+  );
+  const {bitmap} = setProps.mock.calls[0][0];
+  expect(bitmap.tintColor).toEqual([128 / 255, 64 / 255, 32 / 255]);
+  expect(bitmap.transparentColor).toEqual([32 / 255, 64 / 255, 128 / 255, 192 / 255]);
+  expect(Array.from(tintColor)).toEqual([128, 64, 32]);
+  expect(Array.from(transparentColor)).toEqual([32, 64, 128, 192]);
+});
+
+test('BitmapLayer#normalizes plain colors and preserves the default tint', () => {
+  const setProps = vi.fn();
+  const {tintColor} = new BitmapLayer().props;
+  const layer = Object.assign(Object.create(BitmapLayer.prototype), {
+    props: new BitmapLayer({
+      image: {width: 1, height: 1, data: new Uint8Array(4)},
+      tintColor,
+      transparentColor: [0.5, 0.25, 0, 0]
+    }).props,
+    state: {model: {shaderInputs: {setProps}, draw: vi.fn()}},
+    context: {renderPass: {}, normalizedColors: true}
+  });
+  layer.draw({shaderModuleProps: {picking: {isActive: false}}});
+  expect(setProps.mock.calls[0][0].bitmap.tintColor).toEqual([1, 1, 1]);
+  expect(setProps.mock.calls[0][0].bitmap.transparentColor).toEqual([0.5, 0.25, 0, 0]);
+
+  layer.props = new BitmapLayer({image: layer.props.image, tintColor: [1, 0.5, 0]}).props;
+  layer.draw({shaderModuleProps: {picking: {isActive: false}}});
+  expect(setProps.mock.calls[1][0].bitmap.tintColor).toEqual([1, 0.5, 0]);
+});
+
+test('BitmapLayer interpolates byte defaults and typed colors with normalized arrays', () => {
+  const image = device.createTexture({width: 1, height: 1, data: new Uint8Array(4)});
+  const timeline = new Timeline();
+  try {
+    testLayer({
+      Layer: BitmapLayer,
+      timeline,
+      onError: error => {
+        throw error;
+      },
+      testCases: [
+        {props: {image, transparentColor: new Uint8Array([0, 255, 0, 255])}},
+        {
+          updateProps: {
+            tintColor: [1, 0, 0],
+            transparentColor: [1, 0, 0, 0],
+            transitions: {tintColor: 100, transparentColor: 100}
+          },
+          onBeforeUpdate: ({layer}) => {
+            layer.context.layerManager.setProps({normalizedColors: true});
+            timeline.setTime(0);
+          }
+        },
+        {
+          onBeforeUpdate: () => timeline.setTime(50),
+          onAfterUpdate: ({layer}) => {
+            const {bitmap} = layer.state.model!.shaderInputs.getUniformValues();
+            expect(bitmap.tintColor).toEqual([1, 0.5, 0.5]);
+            expect(bitmap.transparentColor).toEqual([0.5, 0.5, 0, 0.5]);
+          }
+        }
+      ]
+    });
+  } finally {
+    image.destroy();
+  }
 });

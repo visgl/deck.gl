@@ -7,7 +7,7 @@ import type {
   BinaryLineFeature,
   BinaryPointFeature,
   BinaryPolygonFeature
-} from '@loaders.gl/schema';
+} from '@loaders.gl/core/schema';
 
 type FeatureTypes = BinaryPointFeature | BinaryLineFeature | BinaryPolygonFeature;
 
@@ -98,7 +98,7 @@ function getLayerRange(
     const layerNames: Record<string, LayerRange> = {};
     const {properties} = geomData;
     for (let i = 0; i < properties.length; i++) {
-      const {layerName: key} = properties[i] as Record<string, any>;
+      const {layerName: key} = properties[i];
       if (!key) {
         // ignore
       } else if (layerNames[key]) {

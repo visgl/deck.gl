@@ -17,21 +17,39 @@ import {
 import {GeoJsonLayer} from '@deck.gl/layers';
 import {LayersList} from '@deck.gl/core';
 
+import {TileFrameBudget} from './tile-frame-budget';
 import type {TileLoadProps, ZRange} from '../tileset-2d/index';
 import {
   Tileset2D,
   Tile2DHeader,
   RefinementStrategy,
+  LODStrategy,
   STRATEGY_DEFAULT,
   Tileset2DProps
 } from '../tileset-2d/index';
 import {urlType, URLTemplate, getURLFromTemplate} from '../tileset-2d/index';
+import {Matrix4} from '@math.gl/core/matrix';
+
+/** GeoJSON tile renderer that forwards the top-level application's color convention. */
+class TileGeoJsonLayer extends GeoJsonLayer<any, {_normalizedTileColors?: boolean}> {
+  /** Layer name used by the framework for default GeoJSON tile instances. */
+  static layerName = 'TileGeoJsonLayer';
+
+  /** The tile parent forwards user styling props, including the selected input convention. */
+  protected usesNormalizedColors(): boolean {
+    return Boolean(this.props._normalizedTileColors);
+  }
+}
+
+/** Default render function used for vector tiles. */
+const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileColors?: boolean}) =>
+  new TileGeoJsonLayer(props as ConstructorParameters<typeof TileGeoJsonLayer>[0]);
 
 const defaultProps: DefaultProps<TileLayerProps> = {
   TilesetClass: Tileset2D,
   data: {type: 'data', value: []},
   dataComparator: urlType.equal,
-  renderSubLayers: {type: 'function', value: (props: any) => new GeoJsonLayer(props)},
+  renderSubLayers: {type: 'function', value: renderGeoJsonTile},
   getTileData: {type: 'function', optional: true, value: null},
   // TODO - change to onViewportLoad to align with Tile3DLayer
   onViewportLoad: {type: 'function', optional: true, value: null},
@@ -46,10 +64,14 @@ const defaultProps: DefaultProps<TileLayerProps> = {
   maxCacheSize: null,
   maxCacheByteSize: null,
   refinementStrategy: STRATEGY_DEFAULT,
+  lodStrategy: 'none',
   zRange: null,
   maxRequests: 6,
   debounceTime: 0,
-  zoomOffset: 0
+  zoomOffset: 0,
+  visibleMinZoom: null,
+  visibleMaxZoom: null,
+  _maxNewTilesPerFrame: {type: 'number', value: Number.MAX_SAFE_INTEGER, min: 1}
 };
 
 /** All props supported by the TileLayer */
@@ -63,7 +85,8 @@ type _TileLayerProps<DataT> = {
    */
   TilesetClass?: typeof Tileset2D;
   /**
-   * Renders one or an array of Layer instances.
+   * Renders one or an array of Layer instances. The default GeoJsonLayer renderer forwards
+   * color accessors using the Deck color convention.
    */
   renderSubLayers?: (
     props: TileLayerProps<DataT> & {
@@ -123,6 +146,13 @@ type _TileLayerProps<DataT> = {
    */
   refinementStrategy?: RefinementStrategy;
 
+  /**
+   * Whether lower resolution ancestors of the tiles in view are prefetched as coverage.
+   *
+   * @default 'none'
+   */
+  lodStrategy?: LODStrategy;
+
   /** Range of minimum and maximum heights in the tile. */
   zRange?: ZRange | null;
 
@@ -148,6 +178,31 @@ type _TileLayerProps<DataT> = {
    * @default 0
    */
   zoomOffset?: number;
+
+  /**
+   * The minimum zoom level at which tiles are visible.
+   * When the viewport zoom is below this level, no tiles are rendered.
+   *
+   * @default null
+   */
+  visibleMinZoom?: number | null;
+
+  /**
+   * The maximum zoom level at which tiles are visible.
+   * When the viewport zoom is above this level, no tiles are rendered.
+   *
+   * @default null
+   */
+  visibleMaxZoom?: number | null;
+
+  /**
+   * (Experimental) Maximum number of tiles that get sublayers per frame. Visible tiles are always
+   * created and count toward the limit; hidden tiles, such as prefetched coverage, wait for later
+   * frames, at least one of them created per frame.
+   *
+   * @default no limit
+   */
+  _maxNewTilesPerFrame?: number;
 };
 
 export type TileLayerPickingInfo<
@@ -167,6 +222,9 @@ export type TileLayerPickingInfo<
  *
  * Instead of fetching the entire dataset, it only loads and renders what's visible in the current viewport.
  */
+/**
+ * Compatibility layer for applications using the legacy single-view tile API.
+ */
 export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends CompositeLayer<
   ExtraPropsT & Required<_TileLayerProps<DataT>>
 > {
@@ -177,6 +235,10 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     tileset: Tileset2D | null;
     isLoaded: boolean;
     frameNumber?: number;
+    /** Color convention applied to the cached default renderers. */
+    normalizedTileColors?: boolean;
+    /** Per-frame budget shared by successive render passes. */
+    tileFrameBudget?: TileFrameBudget;
   };
 
   initializeState() {
@@ -187,13 +249,19 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   finalizeState() {
+    this.state?.tileFrameBudget?.finalize();
     this.state?.tileset?.finalize();
   }
 
   get isLoaded(): boolean {
     return Boolean(
       this.state?.tileset?.selectedTiles?.every(
-        tile => tile.isLoaded && tile.layers && tile.layers.every(layer => layer.isLoaded)
+        tile =>
+          // Error / empty tiles resolve to `content === null`. Once Tile2DHeader marks those
+          // requests as loaded, do not wait for generated sublayers because there is nothing to
+          // render for that tile and `tile.layers` will remain null.
+          tile.isLoaded &&
+          (!tile.content || !tile.layers || tile.layers.every(layer => layer.isLoaded))
       )
     );
   }
@@ -210,11 +278,20 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       (changeFlags.updateTriggersChanged &&
         (changeFlags.updateTriggersChanged.all || changeFlags.updateTriggersChanged.getTileData));
 
+    /** Whether the default tile renderer should interpret plain user colors as normalized. */
+    const normalizedTileColors =
+      this.props.renderSubLayers === renderGeoJsonTile && this.usesNormalizedColors();
+    /** Whether existing tile sublayers need to be rebuilt for a new color convention. */
+    const colorsChanged = normalizedTileColors !== this.state.normalizedTileColors;
+    this.state.normalizedTileColors = normalizedTileColors;
+
     if (!tileset) {
       tileset = new this.props.TilesetClass(this._getTilesetOptions());
       this.setState({tileset});
-    } else if (propsChanged) {
-      tileset.setOptions(this._getTilesetOptions());
+    } else if (propsChanged || colorsChanged) {
+      if (propsChanged) {
+        tileset.setOptions(this._getTilesetOptions());
+      }
 
       if (dataChanged) {
         // reload all tiles
@@ -237,12 +314,15 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       maxCacheSize,
       maxCacheByteSize,
       refinementStrategy,
+      lodStrategy,
       extent,
       maxZoom,
       minZoom,
       maxRequests,
       debounceTime,
-      zoomOffset
+      zoomOffset,
+      visibleMinZoom,
+      visibleMaxZoom
     } = this.props;
 
     return {
@@ -252,10 +332,13 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       minZoom,
       tileSize,
       refinementStrategy,
+      lodStrategy,
       extent,
       maxRequests,
       debounceTime,
       zoomOffset,
+      visibleMinZoom,
+      visibleMaxZoom,
 
       getTileData: this.getTileData.bind(this),
       onTileLoad: this._onTileLoad.bind(this),
@@ -339,7 +422,14 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       tile: Tile2DHeader<DataT>;
     }
   ): Layer | null | LayersList {
-    return this.props.renderSubLayers(props);
+    const {renderSubLayers} = this.props;
+    if (renderSubLayers === renderGeoJsonTile) {
+      return renderGeoJsonTile({
+        ...props,
+        _normalizedTileColors: this.state.normalizedTileColors
+      });
+    }
+    return renderSubLayers(props);
   }
 
   getSubLayerPropsByTile(tile: Tile2DHeader): Partial<LayerProps> | null {
@@ -363,11 +453,46 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     info.sourceTileSubLayer.updateAutoHighlight(info);
   }
 
+  /** Returns the hidden tiles whose sublayers wait for a later frame to stay within `_maxNewTilesPerFrame` */
+  private _getDeferredTiles(): Set<Tile2DHeader> | null {
+    const {_maxNewTilesPerFrame} = this.props;
+    if (_maxNewTilesPerFrame === Number.MAX_SAFE_INTEGER) {
+      return null;
+    }
+    const tileset = this.state.tileset!;
+    const newTiles = tileset.tiles.filter(tile => (tile.isLoaded || tile.content) && !tile.layers);
+    // Visible tiles are always created, so that pacing never opens a hole. At least one hidden
+    // tile is created too, so that hidden tiles advance while visible ones fill the limit.
+    const hiddenTiles = newTiles.filter(tile => !tile.isVisible);
+    const budget = (this.state.tileFrameBudget ??= new TileFrameBudget());
+    return budget.getDeferredTiles(
+      _maxNewTilesPerFrame,
+      newTiles.length - hiddenTiles.length,
+      hiddenTiles,
+      tile => tileset._getRequestPriority(tile),
+      () => this.getCurrentLayer()?.setNeedsUpdate()
+    );
+  }
+
   renderLayers(): Layer | null | LayersList {
+    const {visibleMinZoom, visibleMaxZoom, minZoom, extent} = this.props;
+    const zoom = this.context.viewport.zoom;
+    const hidden =
+      (visibleMinZoom != null && zoom < visibleMinZoom) ||
+      (visibleMaxZoom != null && zoom > visibleMaxZoom) ||
+      (minZoom != null && !extent && zoom < minZoom);
+    if (hidden) {
+      // Clear cached sublayer references so they are recreated when visible again
+      for (const tile of this.state.tileset!.tiles) {
+        tile.layers = null;
+      }
+      return [];
+    }
+    const deferredTiles = this._getDeferredTiles();
     return this.state.tileset!.tiles.map((tile: Tile2DHeader) => {
       const subLayerProps = this.getSubLayerPropsByTile(tile);
       // cache the rendered layer in the tile
-      if (!tile.isLoaded && !tile.content) {
+      if ((!tile.isLoaded && !tile.content) || deferredTiles?.has(tile)) {
         // nothing to show
       } else if (!tile.layers) {
         const layers = this.renderSubLayers({
@@ -401,6 +526,11 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   filterSubLayer({layer, cullRect}: FilterContext) {
     const {tile} = (layer as Layer<{tile: Tile2DHeader}>).props;
-    return this.state.tileset!.isTileVisible(tile, cullRect);
+    const {modelMatrix} = this.props;
+    return this.state.tileset!.isTileVisible(
+      tile,
+      cullRect,
+      modelMatrix ? new Matrix4(modelMatrix) : null
+    );
   }
 }

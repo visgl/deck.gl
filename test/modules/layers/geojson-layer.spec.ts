@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
-import {testLayer, generateLayerTests, getLayerUniforms} from '@deck.gl/test-utils';
-import {geojsonToBinary} from '@loaders.gl/gis';
+import {test, expect, vi} from 'vitest';
+import {testLayer, generateLayerTests, getLayerUniforms, device} from '@deck.gl/test-utils/vitest';
+import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
 
 import {GeoJsonLayer} from 'deck.gl';
 import {DataFilterExtension} from '@deck.gl/extensions';
+import AttributeTransitionManager from '@deck.gl/core/lib/attribute/attribute-transition-manager';
 
 import * as FIXTURES from 'deck.gl-test/data';
 import {testPickingLayer} from './test-picking-layer';
+const webglTest = device.type === 'webgl' ? test : test.skip;
 
-test('GeoJsonLayer#tests', t => {
+webglTest('GeoJsonLayer#tests', () => {
   const testCases = generateLayerTests({
     Layer: GeoJsonLayer,
     sampleProps: {
@@ -25,33 +27,31 @@ test('GeoJsonLayer#tests', t => {
       },
       getIcon: () => 'marker'
     },
-    assert: t.ok,
-    onBeforeUpdate: ({testCase}) => t.comment(testCase.title),
+    assert: (cond, msg) => expect(cond, msg).toBeTruthy(),
+    onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({layer, subLayers}) => {
-      t.ok(layer.state.features, 'should update features');
+      expect(layer.state.features, 'should update features').toBeTruthy();
       const hasData = layer.props && layer.props.data && Object.keys(layer.props.data).length;
-      t.is(
-        subLayers.length,
-        !hasData ? 0 : layer.props.stroked && !layer.props.extruded ? 6 : 5,
-        'correct number of sublayers'
+      expect(subLayers.length, 'correct number of sublayers').toBe(
+        !hasData ? 0 : layer.props.stroked && !layer.props.extruded ? 6 : 5
       );
     }
   });
 
   testCases.push({
     title: 'GeoJsonLayer#highlightedObjectIndex',
-    onBeforeUpdate: ({testCase}) => t.comment(testCase.title),
+    onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({layer, subLayers}) => {
-      t.ok(
+      expect(
         subLayers.every(l => Number.isFinite(l.props.highlightedObjectIndex)),
         "sublayers' highlightedObjectIndex prop is populated"
-      );
+      ).toBeTruthy();
       // check prop forwarding
       for (const l of subLayers) {
-        t.ok(
+        expect(
           Object.keys(l.props).every(key => key.startsWith('_') || l.props[key] !== undefined),
           'sublayer props are defined'
-        );
+        ).toBeTruthy();
       }
     },
     updateProps: {
@@ -62,23 +62,19 @@ test('GeoJsonLayer#tests', t => {
   // Add partial update test case
   testCases.push({
     title: 'GeoJsonLayer#partial update',
-    onBeforeUpdate: ({testCase}) => t.comment(testCase.title),
+    onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({layer, subLayers}) => {
       const {featuresDiff} = layer.state;
-      t.deepEquals(
-        featuresDiff,
-        {
-          polygonFeatures: [{startRow: 0, endRow: 3}],
-          polygonOutlineFeatures: [{startRow: 0, endRow: 3}],
-          lineFeatures: [{startRow: 0, endRow: 0}],
-          pointFeatures: [{startRow: 0, endRow: 0}]
-        },
-        'created diff for subLayers'
-      );
-      t.ok(
+      expect(featuresDiff, 'created diff for subLayers').toEqual({
+        polygonFeatures: [{startRow: 0, endRow: 3}],
+        polygonOutlineFeatures: [{startRow: 0, endRow: 3}],
+        lineFeatures: [{startRow: 0, endRow: 0}],
+        pointFeatures: [{startRow: 0, endRow: 0}]
+      });
+      expect(
         subLayers.every(l => l.props._dataDiff),
         "sublayers' dataDiff prop is populated"
-      );
+      ).toBeTruthy();
     },
     updateProps: {
       data: Object.assign({}, FIXTURES.choropleths),
@@ -86,32 +82,30 @@ test('GeoJsonLayer#tests', t => {
     }
   });
 
-  // TODO: @loaders.gl binaryToGeojson should no modify input data
-  // TODO: Set a right geojson example as the provided from 'deck.gl-data' contains 'GeometryCollection' types that are not compatible with geojsonToBinary
+  // TODO: @loaders.gl convertBinaryFeatureCollectionToGeojson should no modify input data
+  // TODO: Set a right geojson example as the provided from 'deck.gl-data' contains 'GeometryCollection' types that are not compatible with convertGeojsonToBinaryFeatureCollection
   const geojsonData = JSON.parse(JSON.stringify(FIXTURES.geojson.features)).slice(0, 7);
-  const binaryData = geojsonToBinary(geojsonData);
+  const binaryData = convertGeojsonToBinaryFeatureCollection(geojsonData);
 
   testCases.push({
     title: 'GeoJsonLayer#binary',
-    onBeforeUpdate: ({testCase}) => t.comment(testCase.title),
+    onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({layer, subLayers}) => {
-      t.ok(
+      expect(
         layer.state.layerProps.points.data.featureIds &&
           layer.state.layerProps.lines.data.featureIds &&
           layer.state.layerProps.polygons.data.featureIds &&
           layer.state.layerProps.polygonsOutline.data.featureIds,
         'should receive data in binary mode'
-      );
-      t.ok(layer.state.binary, 'detects binary data');
+      ).toBeTruthy();
+      expect(layer.state.binary, 'detects binary data').toBeTruthy();
       const hasData = layer.props && layer.props.data && Object.keys(layer.props.data).length;
-      t.is(
-        subLayers.length,
-        !hasData ? 0 : layer.props.stroked && !layer.props.extruded ? 4 : 3,
-        'correct number of sublayers'
+      expect(subLayers.length, 'correct number of sublayers').toBe(
+        !hasData ? 0 : layer.props.stroked && !layer.props.extruded ? 4 : 3
       );
     },
     props: {
-      // TODO: Set a right geojson example as the provided from 'deck.gl-data' contains 'GeometryCollection' types that are not compatible with geojsonToBinary
+      // TODO: Set a right geojson example as the provided from 'deck.gl-data' contains 'GeometryCollection' types that are not compatible with convertGeojsonToBinaryFeatureCollection
       data: binaryData
     }
   });
@@ -149,31 +143,31 @@ test('GeoJsonLayer#tests', t => {
 
   testCases.push({
     title: 'GeoJsonLayer#binaryAttributes',
-    onBeforeUpdate: ({testCase}) => t.comment(testCase.title),
+    onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({subLayers}) => {
       // Polygons-fill
-      t.ok(
+      expect(
         subLayers[0].props.data.attributes.getColor,
         'polygon-fill subLayer should receive passed binary attribute'
-      );
+      ).toBeTruthy();
       // Polygons-stroke
-      t.ok(
+      expect(
         subLayers[1].props.data.attributes.getColor,
         'polygon-stroke subLayer should receive passed binary attribute'
-      );
+      ).toBeTruthy();
       // Lines
-      t.ok(
+      expect(
         subLayers[2].props.data.attributes.getWidth,
         'linestrings subLayer should receive passed binary attribute'
-      );
+      ).toBeTruthy();
       // Points
-      t.ok(
+      expect(
         subLayers[3].props.data.attributes.getRadius,
         'points subLayer should receive passed binary attribute'
-      );
+      ).toBeTruthy();
     },
     props: {
-      // TODO: Set a right geojson example as the provided from 'deck.gl-data' contains 'GeometryCollection' types that are not compatible with geojsonToBinary
+      // TODO: Set a right geojson example as the provided from 'deck.gl-data' contains 'GeometryCollection' types that are not compatible with convertGeojsonToBinaryFeatureCollection
       data: binaryDataWithAttributes
     }
   });
@@ -196,17 +190,17 @@ test('GeoJsonLayer#tests', t => {
 
   testCases.push({
     title: 'GeoJsonLayer#DataFilterExtensionWithBinaryAttributes',
-    onBeforeUpdate: ({testCase}) => t.comment(testCase.title),
+    onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({subLayers, subLayer}) => {
-      t.ok(
+      expect(
         subLayers.every(_subLayer => _subLayer.props.data.attributes.getFilterValue),
         'every subLayer should receive getFilterValue binary attribute'
-      );
+      ).toBeTruthy();
       const uniforms = getLayerUniforms(subLayer, 'dataFilter');
-      t.is(uniforms.min, 1, 'has correct uniforms');
-      t.is(uniforms.max, 1, 'has correct uniforms');
-      t.is(uniforms.useSoftMargin, false, 'has correct uniforms');
-      t.is(uniforms.enabled, true, 'has correct uniforms');
+      expect(uniforms.min, 'has correct uniforms').toEqual([1, 0, 0, 0]);
+      expect(uniforms.max, 'has correct uniforms').toEqual([1, 0, 0, 0]);
+      expect(uniforms.useSoftMargin, 'has correct uniforms').toBe(false);
+      expect(uniforms.enabled, 'has correct uniforms').toBe(true);
     },
     updateProps: {
       data: binaryDataWithGetFilterValue,
@@ -215,12 +209,10 @@ test('GeoJsonLayer#tests', t => {
     }
   });
 
-  testLayer({Layer: GeoJsonLayer, testCases, onError: t.notOk});
-
-  t.end();
+  testLayer({Layer: GeoJsonLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
 
-test('GeoJsonLayer#picking', async t => {
+test('GeoJsonLayer#picking', async () => {
   await testPickingLayer({
     layer: new GeoJsonLayer({
       id: 'geojson',
@@ -234,24 +226,22 @@ test('GeoJsonLayer#picking', async t => {
         pickedLayerId: 'geojson-points-circle',
         mode: 'hover',
         onAfterUpdate: ({layer, subLayers, info}) => {
-          t.comment('hover over point feature');
+          console.log('hover over point feature');
 
-          t.ok(info.object.properties, 'info.object populated');
-          t.is(info.object.geometry.type, 'Point', 'info.object populated');
+          expect(info.object.properties, 'info.object populated').toBeTruthy();
+          expect(info.object.geometry.type, 'info.object populated').toBe('Point');
 
           for (const subLayer of subLayers) {
             const uniforms = subLayer.getModels()[0].shaderInputs.getUniformValues();
-            t.is(
+            expect(
               uniforms.picking.isHighlightActive,
-              subLayer.id === 'geojson-points-circle',
               `auto highlight is set for ${subLayer.id}`
-            );
+            ).toBe(subLayer.id === 'geojson-points-circle');
             if (uniforms.picking.isHighlightActive) {
-              t.deepEqual(
+              expect(
                 uniforms.picking.highlightedObjectColor,
-                [1, 0, 0],
                 'highlighted index is set correctly'
-              );
+              ).toEqual([1, 0, 0]);
             }
           }
         }
@@ -261,24 +251,22 @@ test('GeoJsonLayer#picking', async t => {
         pickedLayerId: 'geojson-points-circle',
         mode: 'hover',
         onAfterUpdate: ({layer, subLayers, info}) => {
-          t.comment('hover over point feature');
+          console.log('hover over point feature');
 
-          t.ok(info.object.properties, 'info.object populated');
-          t.is(info.object.geometry.type, 'Point', 'info.object populated');
+          expect(info.object.properties, 'info.object populated').toBeTruthy();
+          expect(info.object.geometry.type, 'info.object populated').toBe('Point');
 
           for (const subLayer of subLayers) {
             const uniforms = subLayer.getModels()[0].shaderInputs.getUniformValues();
-            t.is(
+            expect(
               uniforms.picking.isHighlightActive,
-              subLayer.id === 'geojson-points-circle',
               `auto highlight is set for ${subLayer.id}`
-            );
+            ).toBe(subLayer.id === 'geojson-points-circle');
             if (uniforms.picking.isHighlightActive) {
-              t.deepEqual(
+              expect(
                 uniforms.picking.highlightedObjectColor,
-                [2, 0, 0],
                 'highlighted index is set correctly'
-              );
+              ).toEqual([2, 0, 0]);
             }
           }
         }
@@ -288,24 +276,22 @@ test('GeoJsonLayer#picking', async t => {
         pickedLayerId: 'geojson-polygons-fill',
         mode: 'hover',
         onAfterUpdate: ({layer, subLayers, info}) => {
-          t.comment('hover over polygon feature');
+          console.log('hover over polygon feature');
 
-          t.ok(info.object.properties, 'info.object populated');
-          t.is(info.object.geometry.type, 'Polygon', 'info.object populated');
+          expect(info.object.properties, 'info.object populated').toBeTruthy();
+          expect(info.object.geometry.type, 'info.object populated').toBe('Polygon');
 
           for (const subLayer of subLayers) {
             const uniforms = subLayer.getModels()[0].shaderInputs.getUniformValues();
-            t.is(
+            expect(
               uniforms.picking.isHighlightActive,
-              subLayer.id !== 'geojson-points-circle',
               `auto highlight is set for ${subLayer.id}`
-            );
+            ).toBe(subLayer.id !== 'geojson-points-circle');
             if (uniforms.picking.isHighlightActive) {
-              t.deepEqual(
+              expect(
                 uniforms.picking.highlightedObjectColor,
-                [6, 0, 0],
                 'highlighted index is set correctly'
-              );
+              ).toEqual([6, 0, 0]);
             }
           }
         }
@@ -315,22 +301,196 @@ test('GeoJsonLayer#picking', async t => {
         pickedLayerId: null,
         mode: 'hover',
         onAfterUpdate: ({layer, subLayers, info}) => {
-          t.comment('pointer leave');
+          console.log('pointer leave');
 
-          t.notOk(info.object, 'info.object is null');
+          expect(info.object, 'info.object is null').toBeFalsy();
 
           for (const subLayer of subLayers) {
             const uniforms = subLayer.getModels()[0].shaderInputs.getUniformValues();
-            t.is(
+            expect(
               uniforms.picking.isHighlightActive,
-              false,
               `auto highlight is set for ${subLayer.id}`
-            );
+            ).toBe(false);
           }
         }
       }
     ]
   });
+});
 
-  t.end();
+webglTest('GeoJsonLayer forwards geometry transitions to each sublayer accessor', () => {
+  const geometry = {duration: 1000};
+  // Test forwarding and attribute setting resolution without allocating GPU transition resources.
+  const updateTransitions = vi
+    .spyOn(AttributeTransitionManager.prototype, 'update')
+    .mockImplementation(() => {});
+  try {
+    testLayer({
+      Layer: GeoJsonLayer,
+      testCases: [
+        {
+          props: {
+            data: FIXTURES.geojson,
+            transitions: {geometry, getLineWidth: 200, getFillColor: 300}
+          },
+          onAfterUpdate: ({subLayers}) => {
+            const accessors = new Set<string>();
+            for (const layer of subLayers) {
+              const accessor = layer.id.endsWith('polygons-fill')
+                ? 'getPolygon'
+                : layer.id.endsWith('points-circle')
+                  ? 'getPosition'
+                  : 'getPath';
+              accessors.add(accessor);
+              expect(layer.props.transitions[accessor]).toEqual(geometry);
+              const attribute = Object.values(layer.getAttributeManager().attributes).find(
+                attribute => attribute.settings.accessor === accessor
+              );
+              expect(attribute.getTransitionSetting(layer.props.transitions).duration).toBe(1000);
+              if (accessor === 'getPath') expect(layer.props.transitions.getWidth).toBe(200);
+              else expect(layer.props.transitions.getFillColor).toBe(300);
+            }
+            expect([...accessors].sort()).toEqual(['getPath', 'getPolygon', 'getPosition']);
+          }
+        }
+      ],
+      onError: error => {
+        throw error;
+      }
+    });
+  } finally {
+    updateTransitions.mockRestore();
+  }
+});
+
+test('GeoJsonLayer forwards normalized color inputs as bytes through its sublayers', () => {
+  const data = [
+    {type: 'Feature', geometry: {type: 'Point', coordinates: [0, 0]}, properties: {}},
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1]
+        ]
+      },
+      properties: {}
+    },
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0]
+          ]
+        ]
+      },
+      properties: {}
+    }
+  ];
+  const getLineColor = () => [1, 0.5, 0, 0];
+  const color = [0, 0.5, 1];
+  const pointFill = subLayers =>
+    subLayers.find(layer => layer.id.endsWith('points-circle')).props.getFillColor;
+  const lineBytes = subLayers =>
+    Array.from(
+      subLayers
+        .find(layer => layer.id.endsWith('linestrings'))
+        .getAttributeManager()
+        .attributes.instanceColors.value.slice(0, 4)
+    );
+
+  testLayer({
+    Layer: GeoJsonLayer,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {props: {data, getLineColor}},
+      {
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: true});
+        },
+        onAfterUpdate: ({subLayers}) => {
+          expect(pointFill(subLayers)).toEqual([0, 0, 0, 255]);
+          expect(lineBytes(subLayers)).toEqual([255, 128, 0, 0]);
+        }
+      },
+      {
+        updateProps: {getFillColor: color},
+        onAfterUpdate: ({subLayers}) => {
+          expect(pointFill(subLayers)).toEqual([0, 128, 255, 255]);
+          expect(
+            subLayers.find(layer => layer.id.endsWith('polygons-fill')).props.getFillColor
+          ).toEqual([0, 128, 255, 255]);
+          expect(color).toEqual([0, 0.5, 1]);
+        }
+      },
+      {
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: false});
+        },
+        onAfterUpdate: ({subLayers}) => {
+          expect(lineBytes(subLayers)).toEqual([1, 0, 0, 0]);
+        }
+      }
+    ]
+  });
+});
+
+test('GeoJsonLayer carries normalized icon and text colors through nested sublayers', () => {
+  const data = [{type: 'Feature', geometry: {type: 'Point', coordinates: [0, 0]}, properties: {}}];
+  const getIconColor = () => [1, 0.5, 0, 0];
+
+  testLayer({
+    Layer: GeoJsonLayer,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          data,
+          pointType: 'icon+text',
+          iconAtlas: {data: new Uint8ClampedArray(4), width: 1, height: 1},
+          iconMapping: {marker: {x: 0, y: 0, width: 1, height: 1}},
+          getIcon: () => 'marker',
+          getIconColor,
+          getText: () => 'A',
+          getTextColor: [0, 1, 0],
+          textBackground: true,
+          getTextBackgroundColor: [0.5, 0, 1, 0],
+          getTextBorderColor: [0, 0, 1]
+        }
+      },
+      {
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: true});
+        },
+        onAfterUpdate: ({subLayers}) => {
+          const icon = subLayers.find(layer => layer.id.endsWith('points-icon'));
+          const text = subLayers.find(layer => layer.id.endsWith('points-text'));
+          const characters = text.getSubLayers().find(layer => layer.id.endsWith('characters'));
+          const background = text.getSubLayers().find(layer => layer.id.endsWith('background'));
+          const color = (layer, name) =>
+            Array.from(layer.getAttributeManager().attributes[name].value.slice(0, 4));
+
+          expect(color(icon, 'instanceColors')).toEqual([255, 128, 0, 0]);
+          expect(color(characters, 'instanceColors')).toEqual([0, 1, 0, 1]);
+          expect(color(background, 'instanceFillColors')).toEqual([
+            Math.fround(128 / 255),
+            0,
+            1,
+            0
+          ]);
+          expect(color(background, 'instanceLineColors')).toEqual([0, 0, 1, 1]);
+        }
+      }
+    ]
+  });
 });

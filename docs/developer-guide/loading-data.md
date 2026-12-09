@@ -20,17 +20,19 @@ All layers support a [loadOptions](../api-reference/core/layer.md#loadoptions) p
 
 In a production environment, deck.gl applications may need to load data from secure APIs that require special HTTP headers (such as `Authorization`) to be set.
 
-In order to access a secure API, the `loadOptions.fetch` option passes through additional parameters to [fetch](https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/fetch), which deck.gl calls under the hood to load resources.
+In order to access a secure API, the `loadOptions.core.fetch` option passes through additional parameters to [fetch](https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/fetch), which deck.gl calls under the hood to load resources.
 
 ```ts
 new ScatterplotLayer({
   data: 'https://secure-server.com/userActivity',
   loadOptions: {
-    fetch: {
-      method: 'POST',
-      body: JSON.stringify(requestBody),
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
+    core: {
+      fetch: {
+        method: 'POST',
+        body: JSON.stringify(requestBody),
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        }
       }
     }
   }
@@ -91,13 +93,14 @@ All layers support a [loaders](../api-reference/core/layer.md#loaders) prop that
 For example, the following code adds the [CSVLoader](https://loaders.gl/modules/csv/docs/api-reference/csv-loader) to support CSV/TSV files:
 
 ```ts
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 
 new HexagonLayer({
   data: '/path/to/data.tsv',
   loaders: [CSVLoader],
   loadOptions: {
     csv: {
+      shape: 'object-row-table',
       delimiter: '\t',
       dynamicTyping: true,
       skipEmptyLines: true
@@ -109,7 +112,7 @@ new HexagonLayer({
 The following code adds the [LASLoader](https://loaders.gl/modules/las/docs/api-reference/las-loader) to support LAS/LAZ files:
 
 ```ts
-import {LASLoader} from '@loaders.gl/las';
+import {LASLoader} from '@loaders.gl/pointclouds/las';
 
 new PointCloudLayer({
   mesh: '/path/to/pointcloud.laz',
@@ -255,7 +258,7 @@ It might be desirable for some applications to serve the worker code itself with
 new MVTLayer({
   loadOptions: {
     mvt: {
-      // cp node_modules/@loaders.gl/mvt/dist/mvt-worker.js static/mvt-worker.js
+      // cp node_modules/@loaders.gl/tiles/dist/mvt-worker.js static/mvt-worker.js
       workerUrl: '/static/mvt-worker.js'
     }
   }
@@ -265,10 +268,10 @@ new MVTLayer({
 If the layer is used in an environment that does not support web workers, or you need to debug the loader code on the main thread, you may import the full loader like this:
 
 ```ts
-import {MVTLoader} from '@loaders.gl/mvt';
+import {MVTLoader} from '@loaders.gl/tiles/mvt';
 new MVTLayer({
   loaders: [MVTLoader],
-  loadOptions: {worker: false}
+  loadOptions: {core: {worker: false}}
 });
 ```
 
@@ -344,7 +347,7 @@ Or more directly, import the [parse](https://loaders.gl/modules/core/docs/api-re
 
 ```ts
 import {parse} from '@loaders.gl/core';
-import {GLTFLoader} from '@loaders.gl/gltf';
+import {GLTFLoader} from '@loaders.gl/scene/gltf';
 
 const layer = new ScenegraphLayer({
   scenegraph: parse(arraybuffer, GLTFLoader)

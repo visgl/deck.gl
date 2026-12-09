@@ -1,0 +1,23 @@
+{
+  "name": "deckgl-example-widgets",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "vite --open",
+    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@deck.gl/core": "^10.0.0-alpha.2",
+    "@deck.gl/layers": "^10.0.0-alpha.2",
+    "@deck.gl/widgets": "^10.0.0-alpha.2",
+    "deck.gl": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

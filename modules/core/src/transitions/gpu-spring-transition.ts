@@ -4,7 +4,7 @@
 
 import type {Device, Framebuffer, Texture} from '@luma.gl/core';
 import {Timeline, BufferTransform} from '@luma.gl/engine';
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 import {
   padBuffer,
   matchBuffer,
@@ -116,7 +116,7 @@ export default class GPUSpringTransition extends GPUTransitionBase<SpringTransit
 }
 
 const uniformBlock = `\
-uniform springUniforms {
+layout(std140) uniform springUniforms {
   float damping;
   float stiffness;
 } spring;
@@ -194,6 +194,7 @@ function getTransform(device: Device, attribute: Attribute): BufferTransform {
     ],
     varyings: ['vNext'],
     modules: [springUniforms],
+    // @ts-expect-error TODO fix luma type
     defines: {ATTRIBUTE_TYPE: attributeType},
     parameters: {
       depthCompare: 'always',
@@ -211,7 +212,6 @@ function getTexture(device: Device): Texture {
   return device.createTexture({
     data: new Uint8Array(4),
     format: 'rgba8unorm',
-    mipmaps: false,
     width: 1,
     height: 1
   });

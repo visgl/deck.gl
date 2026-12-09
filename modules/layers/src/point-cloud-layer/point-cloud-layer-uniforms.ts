@@ -2,37 +2,30 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
-
-const wgslUniformBlock = /* wgsl */ `\
-struct PointCloudUniforms {
-  radiusPixels: f32,
-  sizeUnits: i32,
-};
-
-@group(0) @binding(3)
-var<uniform> pointCloud: PointCloudUniforms;
-`;
+import type {ShaderModule} from '@luma.gl/shaders';
 
 const glslUniformBlock = `\
-uniform pointCloudUniforms {
+layout(std140) uniform pointCloudUniforms {
   float radiusPixels;
   highp int sizeUnits;
+  highp uint rowIndexOffset;
 } pointCloud;
 `;
 
 export type PointCloudProps = {
   radiusPixels: number;
   sizeUnits: number;
+  rowIndexOffset: number;
 };
 
 export const pointCloudUniforms = {
   name: 'pointCloud',
-  source: wgslUniformBlock,
+  source: '',
   vs: glslUniformBlock,
   fs: glslUniformBlock,
   uniformTypes: {
     radiusPixels: 'f32',
-    sizeUnits: 'i32'
+    sizeUnits: 'i32',
+    rowIndexOffset: 'u32'
   }
 } as const satisfies ShaderModule<PointCloudProps>;

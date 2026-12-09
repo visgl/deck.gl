@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+export type LayerOverlayProps = {
+  slot?: 'bottom' | 'middle' | 'top';
+  beforeId?: string;
+};
+
 // Types that offer basic interface compatible with mapbox-gl and maplibre-gl
 
 type Listener = (event?: any) => any;
@@ -73,6 +78,14 @@ export type MapMouseEvent = {
  * A minimal type that represents Mapbox.Map or Maplibre.Map
  * Only losely typed for compatibility
  */
+/** The camera options deck.gl passes to the map's camera methods. */
+export type CameraOptions = {
+  center?: [number, number];
+  zoom?: number;
+  bearing?: number;
+  pitch?: number;
+};
+
 export interface Map extends Evented {
   addControl(control: IControl, position?: ControlPosition);
 
@@ -108,6 +121,10 @@ export interface Map extends Evented {
   getPitch(): number;
   getPadding(): PaddingOptions;
   getRenderWorldCopies(): boolean;
+
+  jumpTo(options: CameraOptions): this;
+  easeTo(options: CameraOptions & {duration?: number}): this;
+  flyTo(options: CameraOptions & {duration?: number}): this;
 
   // mapbox v2+, maplibre v3+
   getTerrain?(): any;

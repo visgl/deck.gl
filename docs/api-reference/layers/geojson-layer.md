@@ -222,6 +222,12 @@ only the area between the outer polygon and any holes will be filled. This
 prop is effective only when the polygon is NOT extruded.
 
 
+With Deck's [`normalizedColors`](../core/deck.md#normalizedcolors), plain-array color
+accessors on a top-level GeoJsonLayer use 0–1 channels. This includes constants and
+callback results for fills, strokes, icons, and text colors. Omitted alpha is opaque.
+The layer converts these colors to bytes before forwarding them to its sublayers.
+Built-in defaults, typed arrays, and binary attributes keep their existing encoding.
+
 #### `getFillColor` ([Accessor&lt;Color&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getfillcolor}
 
 * Default: `[0, 0, 0, 255]`
@@ -310,6 +316,12 @@ Type of line joint. If `true`, draw round joints. Otherwise draw miter joints.
 
 The maximum extent of a joint in ratio to the stroke width.
 Only works if `lineJointRounded` is `false`.
+
+#### `lineAntialiasing` (boolean, optional) {#lineantialiasing}
+
+* Default: `false`
+
+If `true`, lines are rendered with smoothed edges. If `false`, they are rendered with rough edges. Antialiasing can cause artifacts where a line overlaps itself. Forwarded to the underlying [PathLayer](./path-layer.md#antialiasing).
 
 #### `lineBillboard` (boolean, optional) {#linebillboard}
 
@@ -480,7 +492,7 @@ In general this format is not intended to be human readable, and rather than bei
 At the top level the data is grouped by geometry type, into points, lines and polygons:
 
 ```ts
-import type {BinaryFeatureCollection} from '@loaders.gl/schema';
+import type {BinaryFeatureCollection} from '@loaders.gl/core/schema';
 
 const data: BinaryFeatureCollection = {
   shape: 'binary-feature-collection',
@@ -497,11 +509,11 @@ When the `GeoJsonLayer` detects this data structure it assumes it is dealing wit
 For GeoJSON features of type `Point` or `MultiPoint`, the positions are encoded as a flat interleaved array with associated properties grouped by point:
 
 ```ts
-import type {BinaryPointFeature} from '@loaders.gl/schema';
+import type {BinaryPointFeature} from '@loaders.gl/core/schema';
 
 data.points = {
   type: 'Point',
-  positions: {value: Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
+  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
   // featureIds
   // globalFeatureIds
   // numericProps
@@ -514,12 +526,12 @@ data.points = {
 GeoJSON features of type `LineString` and `MultiLineString` are represented in a similar manner, with the addition of a `pathIndices` array, which contains a series of offsets into the `positions` array, specifying the vertex index where each line begins.
 
 ```ts
-import type {BinaryLineFeature} from '@loaders.gl/schema';
+import type {BinaryLineFeature} from '@loaders.gl/core/schema';
 
 data.lines = {
   type: 'LineString',
-  positions: {value: Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
-  pathIndices: {value: Uint16Array([0, 5, 7, ...]), size: 1}, // First line contains vertex 0-4, second line contains vertex 5-6, ...
+  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
+  pathIndices: {value: new Uint16Array([0, 5, 7, ...]), size: 1}, // First line contains vertex 0-4, second line contains vertex 5-6, ...
   // featureIds
   // globalFeatureIds
   // numericProps
@@ -532,12 +544,12 @@ data.lines = {
 Polygons are an extension of the idea introduced with lines, but instead of `pathIndices` the `polygonIndicies` array specifies the vertex index where each polygon starts. Because polygons can have holes, the offsets for the outer and inner rings are stored separately in the `primitivePolygonIndices` array.
 
 ```ts
-import type {BinaryPolygonFeature} from '@loaders.gl/schema';
+import type {BinaryPolygonFeature} from '@loaders.gl/core/schema';
 
 data.polygons = {
-  positions: {value: Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
-  polygonIndices: {value: Uint16Array([0, 100, ...]), size: 1}, // First polygon contains vertex 0-99
-  primitivePolygonIndices: {value: Uint16Array([0, 60, 80, 100, ...]), size: 1}, // First polygon has 2 holes, made of vertex 60-79 and vertex 80-99
+  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
+  polygonIndices: {value: new Uint16Array([0, 100, ...]), size: 1}, // First polygon contains vertex 0-99
+  primitivePolygonIndices: {value: new Uint16Array([0, 60, 80, 100, ...]), size: 1}, // First polygon has 2 holes, made of vertex 60-79 and vertex 80-99
   // featureIds
   // globalFeatureIds
   // numericProps
@@ -569,13 +581,13 @@ data.points = {
   // featureIds
   // globalFeatureIds
   numericProps: {
-    population: {value: Float32Array([value0, value1, ...], size: 1}
+    population: {value: new Float32Array([value0, value1, ...]), size: 1}
   },
   // properties
  } as BinaryPointFeature
 ```
 
-Both `properties` and `numericProps` are specified per-feature.
+Both `properties` and `numericProps` are specified per-vertex.
 
 #### Feature IDs and global feature IDs
 
@@ -612,7 +624,7 @@ data.points = {
 
 ```ts
 import type {FeatureCollection} from 'geojson';
-import type {BinaryPointFeature} from '@loaders.gl/schema';
+import type {BinaryPointFeature} from '@loaders.gl/core/schema';
 
 const geojson: FeatureCollection = {
   type: 'FeatureCollection',
@@ -629,13 +641,13 @@ const geojson: FeatureCollection = {
 const binary: BinaryPointFeature = {
   shape: 'binary-feature-collection',
   points: {
-    positions: {value: Float32Array([1,23, 4.56]), size: 2},
+    positions: {value: new Float32Array([1,23, 4.56]), size: 2},
     properties: [{name: 'London'}],
     numericProps: {
-      population: {value: Float32Array([10000000], size: 1}
+      population: {value: new Float32Array([10000000]), size: 1}
     },
-    featureIds: {value: Uint16Array([0]), size: 1},
-    globalFeatureIds: {value: Uint16Array([0]), size: 1},
+    featureIds: {value: new Uint16Array([0]), size: 1},
+    globalFeatureIds: {value: new Uint16Array([0]), size: 1},
     fields: [{id: 123}]
   }
 };

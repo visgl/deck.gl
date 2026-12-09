@@ -47,6 +47,7 @@ export function createTexture(
     };
   }
 
+  const {width, height} = image.data;
   const texture = device.createTexture({
     ...image,
     sampler: {
@@ -54,8 +55,14 @@ export function createTexture(
       ...samplerParameters,
       ...sampler
     },
-    mipmaps: true
+    mipLevels: device.getMipLevelCount(width, height)
   });
+  if (device.type === 'webgl') {
+    texture.generateMipmapsWebGL();
+  } else if (device.type === 'webgpu') {
+    device.generateMipmapsWebGPU(texture);
+  }
+
   // Track this texture
   internalTextures[texture.id] = owner;
   return texture;
@@ -67,7 +74,7 @@ export function destroyTexture(owner: string, texture: Texture) {
   }
   // Only delete the texture if requested by the same layer that created it
   if (internalTextures[texture.id] === owner) {
-    texture.delete();
+    texture.destroy();
     delete internalTextures[texture.id];
   }
 }

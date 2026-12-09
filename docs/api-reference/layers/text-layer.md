@@ -198,7 +198,9 @@ If `true`, the text always faces camera. Otherwise the text faces up (z).
 
 Whether to render background for the text blocks.
 
-#### `backgroundBorderRadius` (number | number[4], optional) {#backgroundBorderRadius}
+If a valid content box is defined by [getContentBox](#getcontentbox), the background will fill this box. Otherwise, background is generated around the natural bounding box of the text.
+
+#### `backgroundBorderRadius` (number | number[4], optional) {#backgroundborderradius}
 
 - Default `0`
 
@@ -255,11 +257,33 @@ Advance options for fine tuning the appearance and performance of the generated 
 Options:
 
 * `fontSize` (number): Font size in pixels. Default is `64`. This option is only applied for generating `fontAtlas`, it does not impact the size of displayed text labels. Larger `fontSize` will give you a sharper look when rendering text labels with very large font sizes. But larger `fontSize` requires more time and space to generate the `fontAtlas`.
-* `buffer` (number): Whitespace buffer around each side of the character. Default is `4`. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters.
+* `buffer` (number): Whitespace buffer around each side of the character. Default is `4`. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters. With `sdf: true`, the atlas raises smaller buffers toward `ceil(radius * (1 - cutoff))` pixels (9 with the defaults). Automatic padding is capped by the atlas width and glyph size, so extreme settings can still clip the distance field.
 * `sdf` (boolean): Flag to enable / disable `sdf`. Default is `false`. [`sdf` (Signed Distance Fields)](http://cs.brown.edu/people/pfelzens/papers/dt-final.pdf) will provide a sharper look when rendering with very large or small font sizes. `TextLayer` integrates with [`TinySDF`](https://github.com/mapbox/tiny-sdf) which implements the `sdf` algorithm.
 * `radius` (number): How many pixels around the glyph shape to use for encoding distance. Default is `12`. Bigger radius yields higher quality outcome. Only applies when `sdf: true`.
 * `cutoff` (number): How much of the radius (relative) is used for the inside part the glyph. Default is `0.25`. Bigger `cutoff` makes character thinner. Smaller `cutoff` makes character look thicker. Only applies when `sdf: true`.
 * `smoothing` (number): How much smoothing to apply to the text edges. Default `0.1`. Only applies when `sdf: true`.
+
+#### `_getFontRenderer` (function, optional) {#_getfontrenderer}
+
+**Experimental** - supplies a custom glyph renderer.
+
+```ts
+(settings: Required<FontSettings>) => FontRenderer
+```
+
+For SDF glyphs, the callback's resolved `buffer` includes the automatic padding described above. The callback should return an object with:
+
+* `measure`: given a character, returns glyph metrics. The metrics are expected to contain the following fields:
+  - `advance` (number): horizontal distance to move the cursor before placing the next glyph, in pixels.
+  - `width` (number): width of the visible glyph bounds, in pixels.
+  - `ascent` (number): distance from the baseline to the top of the glyph, in pixels.
+  - `descent` (number): distance from the baseline to the bottom of the glyph, in pixels.
+* `draw`: renders a character to glyph image.
+  - `data` ([ImageData](https://developer.mozilla.org/en-US/docs/Web/API/ImageData)): rasterized glyph pixels.
+  - `left` (number, optional): x offset from the glyph origin to the left edge of `data`, in pixels. Default `0`.
+  - `top` (number, optional): y offset from the glyph origin to the top edge of `data`, in pixels. Default `0`.
+
+This hook overrides the default glyph generation path, including the built-in SDF renderer used when `fontSettings.sdf` is enabled.
 
 #### `wordBreak` (string, optional) {#wordbreak}
 
@@ -275,6 +299,50 @@ A unitless number that will be multiplied with the current text size to set the 
 
 For example, `maxWidth: 10.0` used with `getSize: 12` is roughly the equivalent of `max-width: 120px` in CSS.
 
+
+#### `contentCutoffPixels` (number[2], optional) {#contentcutoffpixels}
+
+* Default: `[0, 0]`
+
+Minimum visible region of the content box, as `[width, height]` in screen pixels. If the visible width or height is smaller than the specified cutoff, the corresponding text is hidden completely.
+This prop can be used to set the minimum length of clipped texts to improve readability.
+
+Only effective with a valid content box returned by [getContentBox](#getcontentbox).
+
+#### `contentAlignHorizontal` (string, optional) {#contentalignhorizontal}
+
+* Default: `'none'`
+
+Align the text horizontally to the visible region of the content box.
+This prop can be used to keep the text visible while zooming and panning, similar to the CSS `position: 'sticky'` behavior.
+
+Only effective with a valid content box returned by [getContentBox](#getcontentbox). Usually used with a matching [getTextAnchor](#gettextanchor) prop. See the demo of "dynamic align" in [content box behavior](#content-box-behavior).
+
+Supported values:
+
+- `'none'`
+- `'start'`
+- `'center'`
+- `'end'`
+
+
+#### `contentAlignVertical` (string, optional) {#contentalignvertical}
+
+* Default: `'none'`
+
+Align the text vertically to the visible region of the content box.
+This prop can be used to keep the text visible while zooming and panning, similar to the CSS `position: 'sticky'` behavior.
+
+Only effective with a valid content box returned by [getContentBox](#getcontentbox). Usually used with a matching [getAlignmentBaseline](#getalignmentbaseline) prop. See the demo of "dynamic align" in [content box behavior](#content-box-behavior).
+
+Supported values:
+
+- `'none'`
+- `'start'`
+- `'center'`
+- `'end'`
+
+
 #### `outlineWidth` (number, optional) {#outlinewidth}
 
 * Default: `0`
@@ -287,6 +355,12 @@ Width of outline around the text, relative to the font size. Only effective if `
 
 Color of outline around the text, in `[r, g, b, [a]]`. Each channel is a number between 0-255 and `a` is 255 if not supplied.
 
+
+With Deck's [`normalizedColors`](../core/deck.md#normalizedcolors), plain arrays for `outlineColor` on a top-level layer use 0–1 channels. Built-in defaults and byte typed arrays retain their byte encoding.
+
+On top-level TextLayer, Deck's [`normalizedColors`](../core/deck.md#normalizedcolors)
+also applies to plain arrays and callback results for glyph, background, and border colors.
+Omitted alpha is opaque.
 
 ### Data Accessors
 
@@ -362,6 +436,19 @@ Screen space offset relative to the `coordinates` in pixel unit.
 * If an array is provided, it is used as the offset for all objects.
 * If a function is provided, it is called on each object to retrieve its offset.
 
+
+#### `getContentBox` ([Accessor&lt;number[4]&gt;](../../developer-guide/using-layers.md#accessors), optional) {#getcontentbox}
+
+* Default: `[0, 0, -1, -1]`
+
+Called to retrieve the context box that contains the text. Characters that overflow the area are not displayed. Returns `[x, y, width, height]`, where all values are world space (meter) offsets from the text anchor position.
+
+- `x`, `y` define the rectangle's origin relative to the text anchor.
+- `width`, `height` define the rectangle size.
+- A negative `width` disables clipping on the X axis.
+- A negative `height` disables clipping on the Y axis.
+
+Read more about [content box behavior](#content-box-behavior).
 
 #### `getBackgroundColor` ([Accessor&lt;Color&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getbackgroundcolor}
 
@@ -621,7 +708,24 @@ TextLayer.fontAtlasCacheLimit = 10;
 // ... rest of the application
 ```
 
-It is recommended to set `fontAtlasCacheLimit` once in your application since it recreates the cache which removes existing cached `fontAtlas`.
+Set `fontAtlasCacheLimit` once, before creating any TextLayer. Each assignment clears cached atlases,
+which are rebuilt on next use. The limit must be at least 3.
+
+This setting controls TextLayer's cache. luma.gl manages its shared font atlas cache separately.
+
+### Content Box Behavior
+
+Below is an interactive demo of the content box clipping and alignment behavior. Note the coordination between the props.
+
+
+<iframe height="480" style={{width:'100%'}} scrolling="no" title="deck.gl TextLayer content box" src="https://codepen.io/vis-gl/embed/QwKxLRE?default-tab=result" frameborder="no" loading="lazy" allowtransparency="true">
+  See the Pen <a href="https://codepen.io/vis-gl/pen/QwKxLRE">
+  deck.gl TextLayer content box</a> by vis.gl (<a href="https://codepen.io/vis-gl">@vis-gl</a>)
+  on <a href="https://codepen.io">CodePen</a>.
+</iframe>
+
+
+You may observe that text simply disappears when a content box is specified. This is likely because the content box is "too tight" - the characters' bounding boxes interset with the content box, resulting in them being clipped at all times. This is because for many fonts, the actual dimensions of the glyphs can be larger than the number indicated by font size. For example, the Arial fontface with the default `getSize: 32` and `lineHeight: 1` produces a single-line text block of 32px heigh, but glyphs could be as tall as 36px. If the borders of the content box are right against the text block, then taller glyphs will be clipped. This can be mitigated by either setting a padding with `getPixelOffset`, or using a larger `lineHeight`.
 
 ## Source
 

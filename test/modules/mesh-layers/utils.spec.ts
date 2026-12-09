@@ -2,31 +2,28 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
+import {test, expect} from 'vitest';
 import {shouldComposeModelMatrix} from '@deck.gl/mesh-layers/utils/matrix';
-import {COORDINATE_SYSTEM} from '@deck.gl/core';
 
-test('shouldComposeModelMatrix', t => {
-  t.ok(
-    shouldComposeModelMatrix({isGeospatial: false}, COORDINATE_SYSTEM.DEFAULT),
+test('shouldComposeModelMatrix', () => {
+  expect(
+    shouldComposeModelMatrix({isGeospatial: false}, 'default'),
     'Should composeModelMatrix for cartesian.'
-  );
-  t.notOk(
-    shouldComposeModelMatrix({isGeospatial: true}, COORDINATE_SYSTEM.DEFAULT),
+  ).toBeTruthy();
+  expect(
+    shouldComposeModelMatrix({isGeospatial: true}, 'default'),
     'Should not composeModelMatrix for lnglat.'
-  );
-  t.ok(
-    shouldComposeModelMatrix({}, COORDINATE_SYSTEM.IDENTITY),
+  ).toBeFalsy();
+  expect(
+    shouldComposeModelMatrix({}, 'cartesian'),
     'Should composeModelMatrix for identity.'
-  );
-  t.ok(
-    shouldComposeModelMatrix({}, COORDINATE_SYSTEM.METER_OFFSETS),
+  ).toBeTruthy();
+  expect(
+    shouldComposeModelMatrix({}, 'meter-offsets'),
     'Should composeModelMatrix for meter_offsets.'
-  );
-  t.notOk(
-    shouldComposeModelMatrix({}, COORDINATE_SYSTEM.LNGLAT_OFFSETS),
+  ).toBeTruthy();
+  expect(
+    shouldComposeModelMatrix({}, 'lnglat-offsets'),
     'Should not composeModelMatrix for lnglat_offsets.'
-  );
-
-  t.end();
+  ).toBeFalsy();
 });

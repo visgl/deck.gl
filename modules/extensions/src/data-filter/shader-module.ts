@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule, UniformTypes} from '@luma.gl/shaders';
 import type {DataFilterExtensionOptions, DataFilterExtensionProps} from './data-filter-extension';
-import {UniformFormat} from '@luma.gl/shadertools/dist/types';
 
 /*
  * data filter shader module
@@ -32,40 +31,101 @@ export type Defines = {
 };
 
 const uniformBlock = /* glsl */ `\
-uniform dataFilterUniforms {
+layout(std140) uniform dataFilterUniforms {
   bool useSoftMargin;
   bool enabled;
   bool transformSize;
   bool transformColor;
-#ifdef DATAFILTER_TYPE
-  DATAFILTER_TYPE min;
-  DATAFILTER_TYPE softMin;
-  DATAFILTER_TYPE softMax;
-  DATAFILTER_TYPE max;
-#ifdef DATAFILTER_DOUBLE
-  DATAFILTER_TYPE min64High;
-  DATAFILTER_TYPE max64High;
-#endif
-#endif
-#ifdef DATACATEGORY_TYPE
+  vec4 min;
+  vec4 softMin;
+  vec4 softMax;
+  vec4 max;
+  vec4 min64High;
+  vec4 max64High;
   highp uvec4 categoryBitMask;
-#endif
 } dataFilter;
 `;
 
 const vertex = /* glsl */ `
 #ifdef DATAFILTER_TYPE
-  in DATAFILTER_TYPE filterValues;
-#ifdef DATAFILTER_DOUBLE
-  in DATAFILTER_TYPE filterValues64Low;
-#endif
-#endif
+  float dataFilter_getMin(float _) {
+    return dataFilter.min.x;
+  }
+  vec2 dataFilter_getMin(vec2 _) {
+    return dataFilter.min.xy;
+  }
+  vec3 dataFilter_getMin(vec3 _) {
+    return dataFilter.min.xyz;
+  }
+  vec4 dataFilter_getMin(vec4 _) {
+    return dataFilter.min;
+  }
 
-#ifdef DATACATEGORY_TYPE
-  in DATACATEGORY_TYPE filterCategoryValues;
-#endif
+  float dataFilter_getSoftMin(float _) {
+    return dataFilter.softMin.x;
+  }
+  vec2 dataFilter_getSoftMin(vec2 _) {
+    return dataFilter.softMin.xy;
+  }
+  vec3 dataFilter_getSoftMin(vec3 _) {
+    return dataFilter.softMin.xyz;
+  }
+  vec4 dataFilter_getSoftMin(vec4 _) {
+    return dataFilter.softMin;
+  }
 
-out float dataFilter_value;
+  float dataFilter_getSoftMax(float _) {
+    return dataFilter.softMax.x;
+  }
+  vec2 dataFilter_getSoftMax(vec2 _) {
+    return dataFilter.softMax.xy;
+  }
+  vec3 dataFilter_getSoftMax(vec3 _) {
+    return dataFilter.softMax.xyz;
+  }
+  vec4 dataFilter_getSoftMax(vec4 _) {
+    return dataFilter.softMax;
+  }
+
+  float dataFilter_getMax(float _) {
+    return dataFilter.max.x;
+  }
+  vec2 dataFilter_getMax(vec2 _) {
+    return dataFilter.max.xy;
+  }
+  vec3 dataFilter_getMax(vec3 _) {
+    return dataFilter.max.xyz;
+  }
+  vec4 dataFilter_getMax(vec4 _) {
+    return dataFilter.max;
+  }
+
+  float dataFilter_getMin64High(float _) {
+    return dataFilter.min64High.x;
+  }
+  vec2 dataFilter_getMin64High(vec2 _) {
+    return dataFilter.min64High.xy;
+  }
+  vec3 dataFilter_getMin64High(vec3 _) {
+    return dataFilter.min64High.xyz;
+  }
+  vec4 dataFilter_getMin64High(vec4 _) {
+    return dataFilter.min64High;
+  }
+
+  float dataFilter_getMax64High(float _) {
+    return dataFilter.max64High.x;
+  }
+  vec2 dataFilter_getMax64High(vec2 _) {
+    return dataFilter.max64High.xy;
+  }
+  vec3 dataFilter_getMax64High(vec3 _) {
+    return dataFilter.max64High.xyz;
+  }
+  vec4 dataFilter_getMax64High(vec4 _) {
+    return dataFilter.max64High;
+  }
+#endif
 
 float dataFilter_reduceValue(float value) {
   return value;
@@ -81,31 +141,35 @@ float dataFilter_reduceValue(vec4 value) {
 }
 
 #ifdef DATAFILTER_TYPE
-  void dataFilter_setValue(DATAFILTER_TYPE valueFromMin, DATAFILTER_TYPE valueFromMax) {
+  float dataFilter_getValue(DATAFILTER_TYPE valueFromMin, DATAFILTER_TYPE valueFromMax) {
+    DATAFILTER_TYPE dataFilter_min = dataFilter_getMin(valueFromMin);
+    DATAFILTER_TYPE dataFilter_softMin = dataFilter_getSoftMin(valueFromMin);
+    DATAFILTER_TYPE dataFilter_softMax = dataFilter_getSoftMax(valueFromMin);
+    DATAFILTER_TYPE dataFilter_max = dataFilter_getMax(valueFromMin);
     if (dataFilter.useSoftMargin) {
       // smoothstep results are undefined if edge0 ≥ edge1
       // Fallback to ignore filterSoftRange if it is truncated by filterRange
       DATAFILTER_TYPE leftInRange = mix(
-        smoothstep(dataFilter.min, dataFilter.softMin, valueFromMin),
-        step(dataFilter.min, valueFromMin),
-        step(dataFilter.softMin, dataFilter.min)
+        smoothstep(dataFilter_min, dataFilter_softMin, valueFromMin),
+        step(dataFilter_min, valueFromMin),
+        step(dataFilter_softMin, dataFilter_min)
       );
       DATAFILTER_TYPE rightInRange = mix(
-        1.0 - smoothstep(dataFilter.softMax, dataFilter.max, valueFromMax),
-        step(valueFromMax, dataFilter.max),
-        step(dataFilter.max, dataFilter.softMax)
+        1.0 - smoothstep(dataFilter_softMax, dataFilter_max, valueFromMax),
+        step(valueFromMax, dataFilter_max),
+        step(dataFilter_max, dataFilter_softMax)
       );
-      dataFilter_value = dataFilter_reduceValue(leftInRange * rightInRange);
+      return dataFilter_reduceValue(leftInRange * rightInRange);
     } else {
-      dataFilter_value = dataFilter_reduceValue(
-        step(dataFilter.min, valueFromMin) * step(valueFromMax, dataFilter.max)
+      return dataFilter_reduceValue(
+        step(dataFilter_min, valueFromMin) * step(valueFromMax, dataFilter_max)
       );
     }
   }
 #endif
 
 #ifdef DATACATEGORY_TYPE
-  void dataFilter_setCategoryValue(DATACATEGORY_TYPE category) {
+  float dataFilter_getCategoryValue(DATACATEGORY_TYPE category) {
     #if DATACATEGORY_CHANNELS == 1 // One 128-bit mask
     uint dataFilter_masks = dataFilter.categoryBitMask[category / 32u];
     #elif DATACATEGORY_CHANNELS == 2 // Two 64-bit masks
@@ -124,10 +188,11 @@ float dataFilter_reduceValue(vec4 value) {
     dataFilter_bits &= 1u;
 
     #if DATACATEGORY_CHANNELS == 1
-    if(dataFilter_bits == 0u) dataFilter_value = 0.0;
+    if (dataFilter_bits == 0u) return 0.0;
     #else
-    if(any(equal(dataFilter_bits, DATACATEGORY_TYPE(0u)))) dataFilter_value = 0.0;
+    if (any(equal(dataFilter_bits, DATACATEGORY_TYPE(0u)))) return 0.0;
     #endif
+    return 1.0;
   }
 #endif
 `;
@@ -137,20 +202,29 @@ ${uniformBlock}
 ${vertex}
 `;
 
-const fragment = /* glsl */ `
-in float dataFilter_value;
-`;
-
-const fs = `
-${uniformBlock}
-${fragment}
-`;
+const fs = uniformBlock;
 
 export type CategoryBitMask = Uint32Array;
 export type DataFilterModuleProps = {
   extensions: any[]; // used to detect if layer props are present
   categoryBitMask?: CategoryBitMask;
 } & DataFilterExtensionProps;
+
+type DataFilterUniforms = {
+  useSoftMargin: boolean;
+  enabled: boolean;
+  transformSize: boolean;
+  transformColor: boolean;
+  min: [number, number, number, number];
+  softMin: [number, number, number, number];
+  softMax: [number, number, number, number];
+  max: [number, number, number, number];
+  min64High: [number, number, number, number];
+  max64High: [number, number, number, number];
+  categoryBitMask: [number, number, number, number];
+};
+
+type DataFilterUniformTypeMap = Required<UniformTypes<DataFilterUniforms>>;
 
 /* eslint-disable camelcase */
 function getUniforms(opts?: DataFilterModuleProps | {}): Record<string, any> {
@@ -165,20 +239,26 @@ function getUniforms(opts?: DataFilterModuleProps | {}): Record<string, any> {
     categoryBitMask
   } = opts;
   const filterSoftRange = opts.filterSoftRange || filterRange;
+  const padRange = (value: number | readonly number[]) => {
+    if (Array.isArray(value)) {
+      return [value[0] || 0, value[1] || 0, value[2] || 0, value[3] || 0];
+    }
+    return [value, 0, 0, 0];
+  };
 
   return {
     ...(Number.isFinite(filterRange[0])
       ? {
-          min: filterRange[0],
-          softMin: filterSoftRange[0],
-          softMax: filterSoftRange[1],
-          max: filterRange[1]
+          min: padRange(filterRange[0]),
+          softMin: padRange(filterSoftRange[0]),
+          softMax: padRange(filterSoftRange[1]),
+          max: padRange(filterRange[1])
         }
       : {
-          min: filterRange.map(r => r[0]),
-          softMin: filterSoftRange.map(r => r[0]),
-          softMax: filterSoftRange.map(r => r[1]),
-          max: filterRange.map(r => r[1])
+          min: padRange(filterRange.map(r => r[0])),
+          softMin: padRange(filterSoftRange.map(r => r[0])),
+          softMax: padRange(filterSoftRange.map(r => r[1])),
+          max: padRange(filterRange.map(r => r[1]))
         }),
     enabled: filterEnabled,
     useSoftMargin: Boolean(opts.filterSoftRange),
@@ -193,64 +273,52 @@ function getUniforms64(opts?: DataFilterModuleProps | {}): Record<string, any> {
     return {};
   }
   const uniforms = getUniforms(opts);
-  if (Number.isFinite(uniforms.min)) {
-    const min64High = Math.fround(uniforms.min);
-    uniforms.min -= min64High;
-    uniforms.softMin -= min64High;
-    uniforms.min64High = min64High;
+  const min64High = uniforms.min.map(Math.fround);
+  uniforms.min = uniforms.min.map((x, i) => x - min64High[i]);
+  uniforms.softMin = uniforms.softMin.map((x, i) => x - min64High[i]);
+  uniforms.min64High = min64High;
 
-    const max64High = Math.fround(uniforms.max);
-    uniforms.max -= max64High;
-    uniforms.softMax -= max64High;
-    uniforms.max64High = max64High;
-  } else {
-    const min64High = uniforms.min.map(Math.fround);
-    uniforms.min = uniforms.min.map((x, i) => x - min64High[i]);
-    uniforms.softMin = uniforms.softMin.map((x, i) => x - min64High[i]);
-    uniforms.min64High = min64High;
-
-    const max64High = uniforms.max.map(Math.fround);
-    uniforms.max = uniforms.max.map((x, i) => x - max64High[i]);
-    uniforms.softMax = uniforms.softMax.map((x, i) => x - max64High[i]);
-    uniforms.max64High = max64High;
-  }
+  const max64High = uniforms.max.map(Math.fround);
+  uniforms.max = uniforms.max.map((x, i) => x - max64High[i]);
+  uniforms.softMax = uniforms.softMax.map((x, i) => x - max64High[i]);
+  uniforms.max64High = max64High;
   return uniforms;
 }
 
-const inject = {
-  'vs:#main-start': /* glsl */ `
+export const dataFilterInjections = {
+  'glsl:vs:#main-start': /* glsl */ `
     dataFilter_value = 1.0;
     if (dataFilter.enabled) {
       #ifdef DATAFILTER_TYPE
         #ifdef DATAFILTER_DOUBLE
-          dataFilter_setValue(
-            filterValues - dataFilter.min64High + filterValues64Low,
-            filterValues - dataFilter.max64High + filterValues64Low
+          dataFilter_value = dataFilter_getValue(
+            filterValues - dataFilter_getMin64High(filterValues) + filterValues64Low,
+            filterValues - dataFilter_getMax64High(filterValues) + filterValues64Low
           );
         #else
-          dataFilter_setValue(filterValues, filterValues);
+          dataFilter_value = dataFilter_getValue(filterValues, filterValues);
         #endif
       #endif
 
       #ifdef DATACATEGORY_TYPE
-        dataFilter_setCategoryValue(filterCategoryValues);
+        dataFilter_value *= dataFilter_getCategoryValue(filterCategoryValues);
       #endif
     }
   `,
 
-  'vs:#main-end': /* glsl */ `
+  'glsl:vs:#main-end': /* glsl */ `
     if (dataFilter_value == 0.0) {
       gl_Position = vec4(0.);
     }
   `,
 
-  'vs:DECKGL_FILTER_SIZE': /* glsl */ `
+  'glsl:vs:DECKGL_FILTER_SIZE': /* glsl */ `
     if (dataFilter.transformSize) {
       size = size * dataFilter_value;
     }
   `,
 
-  'fs:DECKGL_FILTER_COLOR': /* glsl */ `
+  'glsl:fs:DECKGL_FILTER_COLOR': /* glsl */ `
     if (dataFilter_value == 0.0) discard;
     if (dataFilter.transformColor) {
       color.a *= dataFilter_value;
@@ -258,53 +326,41 @@ const inject = {
   `
 };
 
-type UniformTypesFunc = (opts: DataFilterExtensionOptions) => any;
-function uniformTypesFromOptions(opts: DataFilterExtensionOptions): any {
-  const {categorySize, filterSize, fp64} = opts;
-  const uniformTypes: Record<string, UniformFormat> = {
+type UniformTypesFunc = (opts: DataFilterExtensionOptions) => DataFilterUniformTypeMap;
+function uniformTypesFromOptions(opts: DataFilterExtensionOptions): DataFilterUniformTypeMap {
+  const uniformTypes: DataFilterUniformTypeMap = {
     useSoftMargin: 'i32',
     enabled: 'i32',
     transformSize: 'i32',
-    transformColor: 'i32'
+    transformColor: 'i32',
+    min: 'vec4<f32>',
+    softMin: 'vec4<f32>',
+    softMax: 'vec4<f32>',
+    max: 'vec4<f32>',
+    min64High: 'vec4<f32>',
+    max64High: 'vec4<f32>',
+    categoryBitMask: 'vec4<u32>'
   };
-
-  if (filterSize) {
-    const uniformFormat: UniformFormat = filterSize === 1 ? 'f32' : `vec${filterSize}<f32>`;
-    uniformTypes.min = uniformFormat;
-    uniformTypes.softMin = uniformFormat;
-    uniformTypes.softMax = uniformFormat;
-    uniformTypes.max = uniformFormat;
-    if (fp64) {
-      uniformTypes.min64High = uniformFormat;
-      uniformTypes.max64High = uniformFormat;
-    }
-  }
-
-  if (categorySize) {
-    uniformTypes.categoryBitMask = 'vec4<i32>';
-  }
 
   return uniformTypes;
 }
 
-export const dataFilter: ShaderModule<DataFilterModuleProps> & {
+export const dataFilter: ShaderModule<DataFilterModuleProps, DataFilterUniforms> & {
   uniformTypesFromOptions: UniformTypesFunc;
 } = {
   name: 'dataFilter',
   vs,
   fs,
-  inject,
   getUniforms,
   uniformTypesFromOptions
 };
 
-export const dataFilter64: ShaderModule<DataFilterModuleProps> & {
+export const dataFilter64: ShaderModule<DataFilterModuleProps, DataFilterUniforms> & {
   uniformTypesFromOptions: UniformTypesFunc;
 } = {
   name: 'dataFilter',
   vs,
   fs,
-  inject,
   getUniforms: getUniforms64,
   uniformTypesFromOptions
 };
