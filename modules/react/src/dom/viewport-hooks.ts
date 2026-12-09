@@ -112,24 +112,30 @@ export function useViewState(
   selectRef.current = select;
   /** The view to read. */
   const viewId = (select ? maybeViewId : (selectOrViewId as string | undefined)) ?? htmlViewId;
-  /** The value read for the last viewport, so it is only read again on camera changes. */
-  const cache = useRef<{viewport: Viewport; value: unknown} | null>(null);
-  /** Reads the value once for each new viewport, for `useSyncExternalStore` to compare. */
+  /**
+   * The value last read, with the viewport and `select` it was read for. `useSyncExternalStore`
+   * needs the same value back until one of them changes.
+   */
+  const last = useRef<{viewport: Viewport; select: unknown; value: unknown} | null>(null);
+  /** Reads the value once for each new viewport or `select`. */
   const getValue = useCallback(() => {
     /** The view's viewport in the last frame. */
     const viewport = findViewport(connection, viewId);
     if (!viewport) {
       return null;
     }
-    if (cache.current?.viewport !== viewport) {
+    /** The function to derive the value with, if any. */
+    const currentSelect = selectRef.current;
+    if (last.current?.viewport !== viewport || last.current.select !== currentSelect) {
       /** The view's view state in the last frame. */
       const viewState = connection.getViewState(viewport.id);
-      cache.current = {
+      last.current = {
         viewport,
-        value: selectRef.current && viewState ? selectRef.current(viewState) : viewState
+        select: currentSelect,
+        value: currentSelect && viewState ? currentSelect(viewState) : viewState
       };
     }
-    return cache.current.value;
+    return last.current.value;
   }, [connection, viewId]);
   return useSyncExternalStore(connection.subscribe, getValue, () => null);
 }
@@ -162,11 +168,15 @@ export function useFrame<ViewStateT = MapViewState>(
   /** The latest `callback`, so an inline function does not resubscribe the component. */
   const onFrame = useEffectEvent(callback);
   useIsomorphicLayoutEffect(() => {
-    /** Reads the frame and calls the callback. */
+    /** The number of the frame the callback last ran for. */
+    let lastFrame = -1;
+    /** Reads the frame and calls the callback, once per frame. */
     const run = () => {
       /** The view's viewport in the last frame. */
       const viewport = findViewport(connection, viewId);
-      if (viewport) {
+      // The connection also calls its listeners when the root's `Deck` or overlay is configured
+      if (viewport && connection.getFrameNumber() !== lastFrame) {
+        lastFrame = connection.getFrameNumber();
         onFrame({viewport, viewState: connection.getViewState(viewport.id) as ViewStateT});
       }
     };

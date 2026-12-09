@@ -189,6 +189,33 @@ describe('view hooks on a map root', () => {
     app.unmount();
   });
 
+  it('useViewState with a selector reads again when the selector changes', () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    /** Whether the camera was past the threshold on each render. */
+    const seen: (boolean | null)[] = [];
+    /** Compares the longitude with a threshold from props. */
+    function Probe({threshold}: {threshold: number}) {
+      seen.push(useViewState(viewState => viewState.longitude > threshold));
+      return null;
+    }
+
+    const app = render(
+      <MapDeckGL>
+        <Probe threshold={1} />
+      </MapDeckGL>
+    );
+    overlays[0].draw([viewport('main', 5)]);
+    expect(seen.at(-1)).toBe(true);
+    // The camera stays where it is, and the selector now closes over a new threshold
+    app.rerender(
+      <MapDeckGL>
+        <Probe threshold={10} />
+      </MapDeckGL>
+    );
+    expect(seen.at(-1), 'the new selector, without a camera change').toBe(false);
+    app.unmount();
+  });
+
   it('useFrame calls back after each frame without rendering the component', () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
     /** The longitude each callback received. */
@@ -219,6 +246,14 @@ describe('view hooks on a map root', () => {
     overlay.draw(overlay.viewports);
     expect(frames, 'once per frame').toEqual([1, 3, 3]);
     expect(renders, 'no render for a frame').toBe(1);
+
+    // A changed root prop configures the overlay again, which is not a frame
+    app.rerender(
+      <MapDeckGL pickingRadius={5}>
+        <Probe scale={1} />
+      </MapDeckGL>
+    );
+    expect(frames, 'not called without a frame').toEqual([1, 3, 3]);
 
     // A new callback is used without a frame in between, and a new view is read at once
     app.rerender(
