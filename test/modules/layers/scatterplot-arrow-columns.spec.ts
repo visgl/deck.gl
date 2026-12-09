@@ -934,6 +934,13 @@ for (const backend of ['webgl', 'webgpu']) {
       size: vectorFromArray([4, 9], new Float32()),
       label: vectorFromArray(['Oak', 'Birch'])
     });
+    const replacement = new Table({
+      x: vectorFromArray([5, 6], new Float32()),
+      y: vectorFromArray([7, 8], new Float32()),
+      size: vectorFromArray([1, 2], new Float32()),
+      label: vectorFromArray(['Pine', 'Maple'])
+    });
+    let checkedPendingPicking = false;
     let firstColumns: ScatterplotLayer['state']['columns'];
     class SQLScatterplotLayer extends ScatterplotLayer {
       static layerName = 'SQLScatterplotLayer';
@@ -986,6 +993,25 @@ for (const backend of ['webgl', 'webgpu']) {
             expect(new Float32Array(bytes.buffer, bytes.byteOffset, 2)).toEqual(
               Float32Array.of(8, 18)
             );
+          }
+        },
+        {
+          title: 'Pick from the rendered table while the replacement resolves',
+          updateProps: {data: replacement},
+          onAfterUpdate: ({layer}) => {
+            expect(layer.props.data).toBe(replacement);
+            const info = layer.getPickingInfo({
+              info: {index: 1, color: null, layer, picked: true, x: 0, y: 0, pixelRatio: 1},
+              mode: 'query',
+              sourceLayer: null
+            });
+            if (!layer.isLoaded) {
+              expect(info.object.label).toBe('Birch');
+              checkedPendingPicking = true;
+              return;
+            }
+            expect(checkedPendingPicking).toBe(true);
+            expect(info.object.label).toBe('Maple');
           }
         }
       ]

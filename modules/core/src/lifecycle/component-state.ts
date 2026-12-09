@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {normalizeArrowBatch, normalizeArrowSchema} from '../arrow/normalize-arrow-batch';
+import type {ArrowStreamProcessor} from '../arrow/arrow-stream-processor';
 import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
 import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isAsyncIterable} from '../utils/iterable-utils';
@@ -318,7 +318,7 @@ export default class ComponentState<ComponentT extends Component> {
     }
     let data: any[] = [];
     let count = 0;
-    let arrowBatches: import('apache-arrow').RecordBatch[] = [];
+    let arrowStream: ArrowStreamProcessor | undefined;
     let lastResult: unknown;
     let chunkKind: 'rows' | 'arrow' | undefined;
 
@@ -342,31 +342,17 @@ export default class ComponentState<ComponentT extends Component> {
             throw new Error('Cannot mix Arrow and row chunks');
           }
           chunkKind = 'arrow';
-          const arrowRuntime = await import('apache-arrow');
-          const {Table, RecordBatch} = arrowRuntime;
+          if (!arrowStream) {
+            const {createArrowStreamProcessor} = await import('../arrow/arrow-stream-processor');
+            arrowStream = createArrowStreamProcessor();
+          }
           if (!this.component || loadCount !== asyncProp.pendingLoadCount) {
             return;
           }
-          const batches = ('batches' in arrow ? arrow.batches : [arrow]).map(batch => {
-            // Arrow 21.2 recognizes batches from other runtimes through instanceof.
-            if (Object.getPrototypeOf(batch) === RecordBatch.prototype) {
-              return batch;
-            }
-            return normalizeArrowBatch(batch as import('apache-arrow').RecordBatch, arrowRuntime);
-          });
-          const schema = batches[0]?.schema ?? normalizeArrowSchema(arrow.schema, arrowRuntime);
-          if (dataTransform) {
-            lastResult = dataTransform(new Table(schema, batches), lastResult);
-          } else {
-            if (_dataLoadOptions === 'snapshots') {
-              arrowBatches = batches;
-            } else {
-              // Preserve Arrow columnar storage without converting to row objects.
-              arrowBatches.push(...batches);
-            }
-            lastResult = new Table(schema, arrowBatches);
+          lastResult = arrowStream(arrow, _dataLoadOptions === 'snapshots', dataTransform);
+          if (!this.component || loadCount !== asyncProp.pendingLoadCount) {
+            return;
           }
-          if (!this.component || loadCount !== asyncProp.pendingLoadCount) return;
           this._setAsyncPropValue(propName, lastResult, loadCount);
           if (this.component && loadCount === asyncProp.pendingLoadCount) {
             this._onProgress(propName, lastResult);
