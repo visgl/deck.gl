@@ -6,7 +6,6 @@ import {test, expect, vi} from 'vitest';
 import {Layer, LayerExtension} from '@deck.gl/core';
 import {ScatterplotLayer, GeoJsonLayer} from '@deck.gl/layers';
 import {testLayer} from '@deck.gl/test-utils/vitest';
-import log from '@deck.gl/core/utils/log';
 
 class MockExtension extends LayerExtension {
   getShaders() {
@@ -215,28 +214,45 @@ test('LayerExtension#CompositeLayer passthrough', () => {
   expect(MockExtension.finalizeCalled, 'finalizeState called').toBe(2);
 });
 
-test.each(['module', 'plugin'] as const)(
-  'LayerExtension warns about removed injections in a %s dependency',
-  source => {
-    const legacyModule = {name: 'legacyTint', inject: {'fs:#main-end': 'INVALID_SHADER_SOURCE;'}};
-    const extension = new LayerExtension();
-    const module = {name: 'legacyTintParent', dependencies: [legacyModule]};
-    vi.spyOn(extension, 'getShaders').mockReturnValue(
-      source === 'module' ? {modules: [module]} : {plugins: [{name: 'legacyTintPlugin', module}]}
-    );
-    const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
-    try {
-      testLayer({
-        Layer: ScatterplotLayer,
-        testCases: [{props: {data: [], extensions: [extension]}}],
-        onError: error => {
-          throw error;
+test('LayerExtension#getShaders rejects removed module injections', () => {
+  const extension = new LayerExtension();
+  const inject = {'vs:DECKGL_FILTER_GL_POSITION': 'position.x += 0.01;'};
+  const dependency = {name: 'legacyDependency', inject};
+  const pluginDependency = {name: 'legacyPluginDependency', inject};
+
+  testLayer({
+    Layer: ScatterplotLayer,
+    testCases: [
+      {
+        props: {data: [], extensions: [extension]},
+        onAfterUpdate: ({layer}) => {
+          expect(() => layer.getShaders()).not.toThrow();
+
+          vi.spyOn(extension, 'getShaders').mockReturnValueOnce({
+            modules: [
+              {
+                name: 'legacyModule',
+                inject,
+                dependencies: [{name: 'intermediateModule', dependencies: [dependency]}]
+              }
+            ],
+            plugins: [
+              {
+                name: 'plugin',
+                module: {name: 'legacyPluginModule', inject, dependencies: [pluginDependency]}
+              }
+            ]
+          });
+
+          expect(() => layer.getShaders()).toThrow(
+            new Error(
+              'Move injections from the removed "inject" field on shader modules ' +
+                '"legacyModule", "legacyPluginModule", "legacyPluginDependency", "legacyDependency" ' +
+                'to ShaderPlugin descriptors (see the deck.gl v10 upgrade guide, "Shader injections").'
+            )
+          );
         }
-      });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('legacyTint'));
-      expect(legacyModule.inject['fs:#main-end']).toBe('INVALID_SHADER_SOURCE;');
-    } finally {
-      warn.mockRestore();
-    }
-  }
-);
+      }
+    ]
+  });
+});
