@@ -59,7 +59,7 @@ instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.2`.
+Update direct luma.gl dependencies to `^10.0.3`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and

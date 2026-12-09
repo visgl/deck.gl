@@ -1989,11 +1989,8 @@ function applyModelParameters(
       // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
       model.setParameters({
         ...model.parameters,
-        // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
-        ...(model.topology.startsWith('triangle') && {
-          depthBias: Math.round(polygonOffset[1]),
-          depthBiasSlopeScale: polygonOffset[0]
-        }),
+        depthBias: Math.round(polygonOffset[1]),
+        depthBiasSlopeScale: polygonOffset[0],
         ...webGPUDrawParameters?.pipelineParameters
       });
     } else {
