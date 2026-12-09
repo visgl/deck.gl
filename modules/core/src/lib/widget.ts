@@ -13,16 +13,6 @@ import {deepEqual} from '../utils/deep-equal';
 import {applyStyles, removeStyles} from '../utils/apply-styles';
 import {createPropsWithDefaultId} from '../utils/props-with-default-id';
 
-/**
- * Experimental. Content a widget renders into a container it owns: a string, an element, or a
- * function that renders into the container and returns an optional cleanup. Frameworks turn
- * their own content into such a function.
- */
-export type _WidgetContent =
-  | string
-  | HTMLElement
-  | ((container: HTMLElement) => void | (() => void));
-
 export type WidgetProps = {
   id?: string;
   /** CSS inline style overrides. */

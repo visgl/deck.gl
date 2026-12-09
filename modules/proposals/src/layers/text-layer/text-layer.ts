@@ -7,12 +7,12 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import type {RenderPass} from '@luma.gl/core';
 import type {Model, ModelProps} from '@luma.gl/engine';
-import {TextRenderer, type GPUTextData} from '@luma.gl/engine/text';
-import {getTextRendererModel} from '@luma.gl/engine/text-experimental';
+import {TextRenderer, type GPUTextData} from '@luma.gl/engine/text/2d';
+import {getTextRendererModel} from '@luma.gl/engine/text/experimental';
 import type {GPUVectorLayerPickingInfo} from '../utils/gpu-vector-picking';
 
 export type {GPUVectorLayerPickingInfo} from '../utils/gpu-vector-picking';
@@ -62,8 +62,13 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
     return renderer ? [getTextRendererModel(renderer)] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    (this.state as StorageTextLayerState).renderer?.draw(renderPass);
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
+    const {renderPass} = opts;
+    const {renderer} = this.state as StorageTextLayerState;
+    if (renderer) {
+      const model = getTextRendererModel(renderer);
+      model.draw(renderPass, opts.modelDrawOptions);
+    }
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

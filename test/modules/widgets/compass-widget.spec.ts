@@ -50,36 +50,27 @@ test('CompassWidget', async () => {
   expect(viewState.pitch).toBe(0);
 });
 
-test('CompassWidget - cleans up mount function tooltip content when removed while shown', async () => {
-  const log: string[] = [];
-  const tooltip = (container: HTMLElement) => {
-    container.textContent = 'North';
-    log.push('mount');
-    return () => log.push('cleanup');
-  };
-  testInstance = new WidgetTester({widgets: [new CompassWidget({id: 'compass', tooltip})]});
-  await testInstance.idle();
-
-  const trigger = testInstance.findElements('.deck-widget-tooltip-trigger')[0];
-  trigger.dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
-  await testInstance.idle();
-  expect(testInstance.findElements('.deck-widget-tooltip')[0]?.textContent).toBe('North');
-  expect(log).toEqual(['mount']);
-
-  testInstance.setProps({widgets: []});
-  await testInstance.idle();
-  expect(log, 'removing the widget runs the content cleanup').toEqual(['mount', 'cleanup']);
-  expect(testInstance.findElements('.deck-widget-compass').length).toBe(0);
-});
-
-test('CompassWidget - string tooltip', async () => {
+test('CompassWidget - removing it with its tooltip open cleans up the tooltip', async () => {
   testInstance = new WidgetTester({
-    widgets: [new CompassWidget({id: 'compass', tooltip: 'Due north'})]
+    widgets: [new CompassWidget({id: 'compass', tooltip: 'North'})]
   });
   await testInstance.idle();
-  testInstance
-    .findElements('.deck-widget-tooltip-trigger')[0]
-    .dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
-  await testInstance.idle();
-  expect(testInstance.findElements('.deck-widget-tooltip')[0]?.textContent).toBe('Due north');
+  const added = vi.spyOn(window, 'addEventListener');
+  const removed = vi.spyOn(window, 'removeEventListener');
+  try {
+    testInstance
+      .findElements('.deck-widget-tooltip-trigger')[0]
+      .dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+    await testInstance.idle();
+    const scrollListeners = added.mock.calls.filter(([type]) => type === 'scroll').length;
+    expect(scrollListeners, 'the open tooltip follows scrolling').toBeGreaterThan(0);
+
+    testInstance.setProps({widgets: []});
+    await testInstance.idle();
+    const scrollRemoved = removed.mock.calls.filter(([type]) => type === 'scroll').length;
+    expect(scrollRemoved, 'removal cleans up the tooltip').toBe(scrollListeners);
+  } finally {
+    added.mockRestore();
+    removed.mockRestore();
+  }
 });
