@@ -27,9 +27,11 @@ const ZERO_VECTOR: Vec4 = [0, 0, 0, 0];
 const VECTOR_TO_POINT_MATRIX: Matrix4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
 const IDENTITY_MATRIX: Matrix4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const DEFAULT_COORDINATE_ORIGIN: Vec3 = [0, 0, 0];
+/** Converts degrees to radians. */
 const DEGREES_TO_RADIANS = Math.PI / 180;
-// WGS84 ellipsoid
+/** Semi-major axis of the WGS84 ellipsoid, in meters. */
 const WGS84_SEMI_MAJOR_AXIS = 6378137;
+/** First eccentricity squared of the WGS84 ellipsoid. */
 const WGS84_ECCENTRICITY_SQUARED = 6.69437999014e-3;
 
 /** Uniform frame of normalized, packed attributes. */
@@ -81,7 +83,9 @@ function getShaderProjectionMode(projectionMode: number, coordinateSystem: strin
 }
 
 const getMemoizedViewportUniforms = memoize(calculateViewportUniforms);
+/** `calculateMeterOffsetsJacobian`, recomputed only when the viewport or the origin changes. */
 const getMemoizedMeterOffsetsJacobian = memoize(calculateMeterOffsetsJacobian);
+/** `calculateMeterOffsetsMatrix`, recomputed only when its inputs change. */
 const getMemoizedMeterOffsetsMatrix = memoize(calculateMeterOffsetsMatrix);
 
 /**
@@ -98,6 +102,12 @@ export function getMeterOffsetsJacobian(
   return getMemoizedMeterOffsetsJacobian({viewport, coordinateOrigin});
 }
 
+/**
+ * Samples `viewport.projectPosition` one meter east, west, north and south of `coordinateOrigin`,
+ * on the WGS84 ellipsoid, and returns the projected change per meter east and per meter north
+ * (`[eastX, eastY, northX, northY]`). Returns null at a pole, where a sample wraps or clamps, or
+ * where the two columns are parallel.
+ */
 function calculateMeterOffsetsJacobian({
   viewport,
   coordinateOrigin
