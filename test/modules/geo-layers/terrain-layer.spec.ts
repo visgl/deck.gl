@@ -3,14 +3,20 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {generateLayerTests, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {generateLayerTests, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {LayerManager, MapView} from '@deck.gl/core';
 import {TerrainLayer, TileLayer} from '@deck.gl/geo-layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import {TerrainLoader} from '@loaders.gl/terrain';
-import {getWebGPUTestDevice} from '@luma.gl/test-utils';
+import {TerrainLoader} from '@loaders.gl/raster/terrain';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 
 const TEST_TERRAIN_MESH = {
+  header: {
+    boundingBox: [
+      [-1, -1, 0],
+      [1, 1, 1]
+    ]
+  },
   attributes: {
     positions: {
       size: 3,
@@ -26,6 +32,9 @@ const TEST_TERRAIN_MESH = {
     }
   }
 };
+
+const fetchTerrainFixture: NonNullable<TerrainLayer['props']['fetch']> = (_url, {propName}) =>
+  Promise.resolve(propName === 'texture' ? new ImageData(1, 1) : TEST_TERRAIN_MESH);
 
 class TestTerrainLayer extends TerrainLayer {
   static layerName = 'TestTerrainLayer';
@@ -72,15 +81,16 @@ test('TerrainLayer#initializes its mesh sublayer with a WebGPU device', async ({
   expect(await webgpuDevice.handle.popErrorScope()).toBeNull();
 
   layerManager.finalize();
-  texture.delete();
+  texture.destroy();
 });
 
 test('TerrainLayer', async () => {
   const testCases = generateLayerTests({
     Layer: TerrainLayer,
     sampleProps: {
-      elevationData: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
-      texture: 'https://wms.chartbundle.com/tms/1.0.0/sec/{z}/{x}/{y}.png?origin=nw',
+      elevationData: 'terrain/{z}/{x}/{y}.png',
+      texture: 'surface/{z}/{x}/{y}.png',
+      fetch: fetchTerrainFixture,
       loaders: [TerrainLoader]
     },
     assert: (cond, msg) => expect(cond, msg).toBeTruthy(),
@@ -96,7 +106,8 @@ test('TerrainLayer', async () => {
   const testCasesNonTiled = generateLayerTests({
     Layer: TerrainLayer,
     sampleProps: {
-      elevationData: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/1/0/0.png',
+      elevationData: 'terrain.png',
+      fetch: fetchTerrainFixture,
       bounds: [-180, 85, 0, 0],
       loaders: [TerrainLoader]
     },
@@ -112,5 +123,33 @@ test('TerrainLayer', async () => {
     Layer: TerrainLayer,
     testCases: testCasesNonTiled,
     onError: err => expect(err).toBeFalsy()
+  });
+});
+
+test('TerrainLayer#lodStrategy is forwarded to the tile layer', () => {
+  testLayer({
+    Layer: TerrainLayer,
+    viewport: new MapView({}).makeViewport({
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 4}
+    }),
+    testCases: [
+      {
+        props: {
+          id: 'terrain-lod-strategy',
+          elevationData: 'terrain/{z}/{x}/{y}.png',
+          lodStrategy: 'coverage',
+          fetch: () => new Promise(() => {})
+        },
+        onAfterUpdate: ({subLayers}) => {
+          expect(subLayers[0], 'renders a TileLayer').toBeInstanceOf(TileLayer);
+          expect(subLayers[0].props.lodStrategy, 'TileLayer lodStrategy').toBe('coverage');
+        }
+      }
+    ],
+    onError: err => {
+      throw err;
+    }
   });
 });

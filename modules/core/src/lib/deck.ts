@@ -15,11 +15,22 @@ import CanvasManager from './canvas-manager';
 import log from '../utils/log';
 import {deepEqual} from '../utils/deep-equal';
 import typedArrayManager from '../utils/typed-array-manager';
+import {
+  type CreatedDevice,
+  type DeviceCanvas,
+  getDeviceCanvas,
+  destroyCreatedDevice,
+  releaseCanvas,
+  retainCanvas
+} from './release-device-context';
 import {VERSION} from './init';
 
+/** Device prop that marks a device a Deck created, as opposed to one the app created. */
+const CREATED_BY_DECK = '_createdByDeck';
+
 import {luma} from '@luma.gl/core';
-import {webgl2Adapter} from '@luma.gl/webgl';
-import {GL} from '@luma.gl/webgl/constants';
+import {attachWebGLContext, getDeviceAdapters} from './device-adapters';
+import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
 import type {
@@ -31,9 +42,9 @@ import type {
   Parameters,
   PresentationContext
 } from '@luma.gl/core';
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 
-import {Stats} from '@probe.gl/stats';
+import {Stats} from 'probe.gl/stats';
 import {EventManager} from 'mjolnir.js';
 
 import assert from '../utils/assert';
@@ -42,11 +53,13 @@ import {EVENT_HANDLERS, RECOGNIZERS, RecognizerOptions} from './constants';
 import type {Effect} from './effect';
 import type {FilterContext} from '../passes/layers-pass';
 import type Layer from './layer';
+import type {SQLFunctions, SQLParser} from '../types/layer-props';
 import type View from '../views/view';
 import type Viewport from '../viewports/viewport';
 import type {EventManagerOptions, MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {TypedArrayManagerOptions} from '../utils/typed-array-manager';
 import type {ViewStateChangeParameters, InteractionState} from '../controllers/controller';
+import type {TransitionTarget} from '../controllers/transition-manager';
 import type {PickingInfo} from './picking/pick-info';
 import type {PickByPointOptions, PickByRectOptions} from './deck-picker';
 import type {LayersList} from './layer-manager';
@@ -60,6 +73,11 @@ import {CreateDeviceProps} from '@luma.gl/core';
 function noop() {}
 
 const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
+
+/** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
+function getDeviceDebug(props: Pick<DeckProps, 'debug' | 'deviceProps'>): boolean | undefined {
+  return props.deviceProps?.debug ?? props.debug;
+}
 
 export type DeckMetrics = {
   fps: number;
@@ -97,6 +115,10 @@ type PointPickResult = {
 };
 
 export type DeckProps<ViewsT extends ViewOrViews = null> = {
+  /** Overrides the default parser for layer queries and SQL accessors. */
+  sqlParser?: SQLParser;
+  /** Additional Arrow functions shared by all layer SQL accessors. */
+  sqlFunctions?: SQLFunctions;
   /** Id of this Deck instance */
   id?: string;
   /** Width of the canvas, a number in pixels or a valid CSS string.
@@ -125,6 +147,14 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
 
   /** WebGL parameters to be set before each frame is rendered. */
   parameters?: Parameters;
+  /**
+   * Interpret plain-array color constants and callbacks as 0–1 in top-level ScatterplotLayer,
+   * LineLayer, ArcLayer, PathLayer, PolygonLayer, SolidPolygonLayer, and GeoJsonLayer. View clear colors
+   * and top-level highlights also use 0–1. Built-in layer defaults
+   * and typed or binary inputs retain their encoding.
+   * @default false
+   */
+  normalizedColors?: boolean;
   /** If supplied, will be called before a layer is drawn to determine whether it should be rendered. */
   layerFilter?: ((context: FilterContext) => boolean) | null;
 
@@ -215,9 +245,9 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard. */
   onInteractionStateChange?: (state: InteractionState) => void;
   /** Called just before the canvas rerenders. */
-  onBeforeRender?: (context: {device: Device; gl: WebGL2RenderingContext}) => void;
+  onBeforeRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
   /** Called right after the canvas rerenders. */
-  onAfterRender?: (context: {device: Device; gl: WebGL2RenderingContext}) => void;
+  onAfterRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
   /** Called once after gl context and all Deck components are created. */
   onLoad?: () => void;
   /** Called if deck.gl encounters an error.
@@ -246,13 +276,17 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Callback that takes a hovered-over point and renders a tooltip. */
   getTooltip?: ((info: PickingInfo) => TooltipContent) | null;
 
-  /** (Debug) Flag to enable WebGL debug mode. Requires importing `@luma.gl/webgl/debug`. */
+  /**
+   * Enables GPU debug mode when initializing a device. Overridden by `deviceProps.debug`.
+   * Requires importing `@luma.gl/core/webgl-debug` for WebGL debugging tools.
+   */
   debug?: boolean;
   /** (Debug) Render the picking buffer to screen. */
   drawPickingColors?: boolean;
 };
 
 const defaultProps: DeckProps = {
+  sqlFunctions: [],
   id: '',
   width: '100%',
   height: '100%',
@@ -262,6 +296,7 @@ const defaultProps: DeckProps = {
   pickingRadius: 0,
   pickAsync: 'auto',
   layerFilter: null,
+  normalizedColors: false,
   parameters: {},
   parent: null,
   device: null,
@@ -305,6 +340,17 @@ const defaultProps: DeckProps = {
   debug: false,
   drawPickingColors: false
 };
+
+/** Replace explicitly `undefined` props with their defaults, so `undefined` behaves like omitting the prop */
+function resolveUndefinedProps<PropsT extends DeckProps<any>>(props: PropsT): PropsT {
+  const resolvedProps: Record<string, unknown> = {...props};
+  for (const key in resolvedProps) {
+    if (resolvedProps[key] === undefined && key in defaultProps) {
+      resolvedProps[key] = defaultProps[key as keyof DeckProps];
+    }
+  }
+  return resolvedProps as PropsT;
+}
 
 /* eslint-disable max-statements */
 export default class Deck<ViewsT extends ViewOrViews = null> {
@@ -378,8 +424,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     getEventRoot: canvas => this._getEventRoot(canvas)
   });
   private _ownedCanvas: HTMLCanvasElement | null = null;
-  /** True until `_ownedCanvas` gets a drawing buffer size, either from props or from luma */
-  private _ownedCanvasNeedsSize: boolean = false;
+  /** Whether the owned canvas is waiting for its first positive measured layout. */
+  private _ownedCanvasNeedsSize = false;
+  /** Device wrapper created by Deck, including in-flight initialization. */
+  private _createdDevice: CreatedDevice | null = null;
+  /** The canvas this Deck renders to, counted so its context isn't released while in use. */
+  private _usedCanvas: DeviceCanvas | null = null;
   private _pickRequest: {
     mode: string;
     event: MjolnirPointerEvent | null;
@@ -408,7 +458,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   constructor(props: DeckProps<ViewsT>) {
     const initialProps = props;
     // @ts-ignore views
-    this.props = {...defaultProps, ...props};
+    this.props = {...defaultProps, ...resolveUndefinedProps(props)};
     props = this.props;
 
     this._validateCanvasConfiguration(props);
@@ -424,6 +474,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (props.device) {
       this.device = props.device;
       this._setDeviceCanvasContext(props.device);
+      this._useCanvas(getDeviceCanvas(props.device));
     }
 
     let deviceOrPromise: Device | Promise<Device> | null = this.device;
@@ -433,12 +484,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       if (props.gl instanceof WebGLRenderingContext) {
         log.error('WebGL1 context not supported.')();
       }
-      deviceOrPromise = webgl2Adapter.attach(props.gl, {
+      this._useCanvas(props.gl.canvas);
+      deviceOrPromise = attachWebGLContext(props.gl, {
         // Enable shader and pipeline caching for attached devices (matches _createDevice defaults)
         // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
         _cacheShaders: true,
         _cachePipelines: true,
-        ...this.props.deviceProps
+        _reuseDevices: true,
+        ...props.deviceProps,
+        debug: getDeviceDebug(props)
       });
     }
 
@@ -456,7 +510,24 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       typedArrayManager.setOptions(props._typedArrayManagerProps);
     }
 
-    this.animationLoop.start();
+    /** Captures the original loop so deferred startup can detect finalization or replacement. */
+    const animationLoop = this.animationLoop;
+    if (deviceOrPromise instanceof Promise) {
+      deviceOrPromise.then(
+        () => {
+          if (this.animationLoop === animationLoop) {
+            animationLoop.start();
+          }
+        },
+        error => {
+          if (this.animationLoop === animationLoop) {
+            props.onError?.(error);
+          }
+        }
+      );
+    } else {
+      animationLoop.start();
+    }
   }
 
   /** Stop rendering and dispose all resources */
@@ -494,6 +565,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this.widgetManager?.finalize();
     this.widgetManager = null;
+    this.tooltip = null;
 
     this._canvasManager.finalize();
     if (this._isMultiCanvasMode()) {
@@ -505,11 +577,18 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this._ownedCanvas = null;
     }
     this._canvasContext = null;
+
+    this._useCanvas(null);
+    if (this._createdDevice) {
+      destroyCreatedDevice(this._createdDevice);
+      this._createdDevice = null;
+    }
   }
 
   /** Partially update props */
   setProps(props: DeckProps<ViewsT>): void {
     this.stats.get('setProps Time').timeStart();
+    props = resolveUndefinedProps(props);
 
     if ('onLayerHover' in props) {
       log.removed('onLayerHover', 'onHover')();
@@ -528,6 +607,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Merge with existing props
     assert(!('_canvases' in props) || Array.isArray(props._canvases) === this._isMultiCanvasMode());
+    /** Whether these props replace `getTooltip`. */
+    const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     Object.assign(this.props, props);
     this._validateCanvasConfiguration(this.props);
     this._validateInternalPickingMode();
@@ -538,6 +619,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Update CSS size of canvas
     this._setCanvasSize(this.props);
+    if (
+      this._canvasContext &&
+      this.props.gl &&
+      this.canvas &&
+      !this.canvas.isConnected &&
+      ('width' in props || 'height' in props)
+    ) {
+      this._updateCanvasSize();
+    }
 
     // We need to overwrite CSS style width and height with actual, numeric values
     const resolvedProps: Required<DeckProps> & {
@@ -556,6 +646,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     });
 
     if (props.device && props.device.id !== this.device?.id) {
+      this._useCanvas(getDeviceCanvas(props.device));
       const canvasContext = props.device.getDefaultCanvasContext();
       this.animationLoop?.stop();
       if (!this._isMultiCanvasMode() && this.canvas !== canvasContext.canvas) {
@@ -591,12 +682,18 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (this.layerManager) {
       this.viewManager!.setProps(resolvedProps);
       // Make sure that any new layer gets initialized with the current viewport
-      this.layerManager.activateViewport(this.getViewports()[0]);
+      this.layerManager.setViewports(this.getViewports(), this.viewManager!.views);
       this.layerManager.setProps(resolvedProps);
       this.effectManager!.setProps(resolvedProps);
       this.deckRenderer!.setProps(resolvedProps);
       this.deckPicker!.setProps(resolvedProps);
       this.widgetManager!.setProps(resolvedProps);
+    }
+
+    if (getTooltipChanged) {
+      // Update the tooltip that is showing now. Otherwise it keeps the old content until the
+      // next hover. This runs last, so the tooltip sees any new views from these props.
+      this.tooltip?.refresh();
     }
 
     this.stats.get('setProps Time').timeEnd();
@@ -652,10 +749,18 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       // Not yet initialized
       return;
     }
-    if (this._ownedCanvasNeedsSize && this.canvas === this._ownedCanvas) {
-      // Drawing now would stretch a 300x150 frame over the canvas. Redraw flags are kept, and the
-      // resize that reports the size requests a redraw.
-      return;
+    const canvas = this._ownedCanvas;
+    if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
+      const canvasContext = this._canvasContext;
+      if (!canvasContext?.isInitialized || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) {
+        return;
+      }
+      // A positive live layout can appear before the resize observer updates luma’s size.
+      const [width, height] = canvasContext.getCSSSize();
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      this._ownedCanvasNeedsSize = false;
     }
     // Check if we need to redraw
     let redrawReason = this.needsRedraw({clearRedrawFlags: true});
@@ -849,7 +954,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     x: number,
     y: number,
     viewId?: string
-  ): {coordinate?: number[]} | null {
+  ): {coordinate?: number[] | null} | null {
     const internalPickingMode = this._getInternalPickingMode();
     if (internalPickingMode !== 'sync') {
       return null;
@@ -862,6 +967,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       unproject3D: true,
       canvasId: viewId ? this.viewManager?.getCanvasId(viewId) : undefined
     });
+  }
+
+  /** Experimental
+   * Returns the destination of the active view state transition of a view, or null.
+   * Layers can use it to load data for the end viewport while the transition runs.
+   */
+  _getTransitionTarget(viewId: string): (TransitionTarget & {viewport: Viewport}) | null {
+    return this.viewManager?.getTransitionTarget(viewId) ?? null;
   }
 
   /** Experimental
@@ -900,6 +1013,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   _removeDefaultShaderModule(module: ShaderModule<Record<string, unknown>>) {
     this.layerManager?.removeDefaultShaderModule(module);
+  }
+
+  /** Install an effect's shader plugin on all layer models. */
+  _addDefaultShaderPlugin(plugin: ShaderPlugin) {
+    this.layerManager!.addDefaultShaderPlugin(plugin);
+  }
+
+  /** Remove an effect's shader plugin from layer models. */
+  _removeDefaultShaderPlugin(plugin: ShaderPlugin) {
+    this.layerManager?.removeDefaultShaderPlugin(plugin);
   }
 
   // Private Methods
@@ -1152,16 +1275,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       const parent = props.parent || document.body;
       parent.appendChild(canvas);
       this._ownedCanvas = canvas;
-      // Without numeric props the drawing buffer is the default 300x150 until luma measures it
       this._ownedCanvasNeedsSize =
         typeof props.width !== 'number' || typeof props.height !== 'number';
-      // Apply the CSS size now, so that luma does not start from the default layout
-      this._setCanvasSize(this.props, canvas);
     } else {
       this._ownedCanvas = null;
     }
 
     Object.assign(canvas.style, props.style);
+    if (canvas === this._ownedCanvas) {
+      this._setCanvasSize(this.props, canvas);
+    }
 
     return canvas;
   }
@@ -1275,7 +1398,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       if (this._isMultiCanvasMode()) {
         this._updateMultiCanvasDimensions();
       } else if (canvasContext === this._canvasContext && this._canvasContext) {
-        this._updateOwnedCanvasNeedsSize();
         // Deck owns resize handling for the active render CanvasContext. Applications should use
         // DeckProps.onResize instead of the lower-level luma device callback while Deck is active.
         this._onCanvasContextResize(this._canvasContext, {
@@ -1294,15 +1416,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       resizeHandler.device.props.onResize = noop;
     }
     this._deviceResizeHandler = null;
-  }
-
-  /** Stops holding redraws once luma reports a size for a canvas that has a layout. */
-  private _updateOwnedCanvasNeedsSize(): void {
-    const canvas = this._ownedCanvas;
-    // Without a layout (detached or hidden) luma can only report the default canvas size
-    if (canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0) {
-      this._ownedCanvasNeedsSize = false;
-    }
   }
 
   /** Updates canvas width and/or height, if provided as props. */
@@ -1379,11 +1492,21 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
     const {canvas} = this;
-    const [newWidth, newHeight] = canvasContext
+    let [newWidth, newHeight] = canvasContext
       ? // The canvas context owns the authoritative CSS size after resize/DPR observation.
         canvasContext.getCSSSize()
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
+
+    // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
+    if (this.props.gl && canvas && !canvas.isConnected) {
+      if (typeof this.props.width === 'number') {
+        newWidth = this.props.width;
+      }
+      if (typeof this.props.height === 'number') {
+        newHeight = this.props.height;
+      }
+    }
 
     if (newWidth !== this.width || newHeight !== this.height) {
       // @ts-expect-error private assign to read-only property
@@ -1392,7 +1515,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this.height = newHeight;
       this.viewManager?.setProps({width: newWidth, height: newHeight});
       // Make sure that any new layer gets initialized with the current viewport
-      this.layerManager?.activateViewport(this.getViewports()[0]);
+      this.layerManager?.setViewports(this.getViewports(), this.viewManager!.views);
       this.props.onResize({width: newWidth, height: newHeight}, canvasContext || undefined);
     }
   }
@@ -1467,47 +1590,83 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     });
   }
 
+  /**
+   * Counts `canvas` as the one this Deck renders to, uncounting the previous one. Every Deck
+   * counts its canvas, whether it created its device or was passed `device` or `gl`, so a context
+   * is never released while another Deck renders with it. `finalize()` passes `null`.
+   */
+  private _useCanvas(canvas: DeviceCanvas | null): void {
+    if (canvas === this._usedCanvas) {
+      return;
+    }
+    if (this._usedCanvas) {
+      releaseCanvas(this._usedCanvas);
+    }
+    if (canvas) {
+      retainCanvas(canvas);
+    }
+    this._usedCanvas = canvas;
+  }
+
   // Create a device from the deviceProps, assigning required defaults
   private _createDevice(props: DeckProps<ViewsT>): Promise<Device> {
     const canvasContextUserProps = this.props.deviceProps?.createCanvasContext;
     const canvasContextProps =
       typeof canvasContextUserProps === 'object' ? canvasContextUserProps : undefined;
 
-    // In deck.gl v9, Deck always bundles and adds a webgl2Adapter.
-    // This behavior is expected to change in deck.gl v10 to support WebGPU only builds.
     const deviceProps = {
-      adapters: [],
       _cacheShaders: true,
       _cachePipelines: true,
-      ...props.deviceProps
+      ...props.deviceProps,
+      adapters: getDeviceAdapters(props.deviceProps?.adapters),
+      debug: getDeviceDebug(props)
     };
-    if (!deviceProps.adapters.includes(webgl2Adapter)) {
-      deviceProps.adapters.push(webgl2Adapter);
-    }
 
-    const defaultCanvasProps: CanvasContextProps = {
-      // we must use 'premultiplied' canvas for webgpu to enable transparency and match shaders
-      alphaMode: this.props.deviceProps?.type === 'webgpu' ? 'premultiplied' : undefined
-    };
+    const canvas = this._createDeviceCanvas(props);
+    // Track who created the canvas directly, including canvases in a different document.
+    const ownsCanvas = this._isMultiCanvasMode() || canvas === this._ownedCanvas;
+    const requestedType = deviceProps.type ?? 'webgl';
+    const deviceType =
+      requestedType === 'best-available'
+        ? luma.getBestAvailableAdapterType(deviceProps.adapters)
+        : requestedType;
 
     // Create the "best" device supported from the registered adapters
-    return luma.createDevice({
+    const device = luma.createDevice({
       // luma by default throws if a device is already attached
       // asynchronous device creation could happen after finalize() is called
       // TODO - createDevice should support AbortController?
       _reuseDevices: true,
+      // A supplied WebGL canvas can outlive Deck. Destroy only its luma wrapper by default.
+      ownsHandle: ownsCanvas || deviceType !== 'webgl',
       // tests can't handle WebGPU devices yet so we force WebGL2 unless overridden
       type: 'webgl',
       ...deviceProps,
       // In deck.gl v10 we may emphasize multi canvas support and unwind this prop wrapping
       createCanvasContext: {
-        ...defaultCanvasProps,
+        // Match the premultiplied colors produced by the WebGPU shaders.
+        alphaMode: deviceType === 'webgpu' ? 'premultiplied' : undefined,
         ...canvasContextProps,
-        canvas: this._createDeviceCanvas(props),
+        canvas,
         useDevicePixels: this.props.useDevicePixels,
         autoResize: true
-      }
-    });
+      },
+      // Marks the device as Deck's. luma.gl keeps a device's props, so the mark survives when another
+      // Deck reuses the device, and a device the app created never has it.
+      [CREATED_BY_DECK]: true
+    } as CreateDeviceProps);
+    this._useCanvas(canvas);
+    this._createdDevice = {
+      canvas,
+      // With `_reuseDevices`, luma.gl returns the device already on this canvas, which may be one the
+      // app created. Deck only owns a device that a Deck created.
+      device: device.then(
+        created => ((created.props as Record<string, unknown>)[CREATED_BY_DECK] ? created : null),
+        () => null
+      ),
+      ownsCanvas
+    };
+    return device;
   }
 
   // Get the most relevant view state: props.viewState, if supplied, shadows internal viewState
@@ -1644,10 +1803,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this._setDeviceCanvasContext(device, {
       syncDrawingBuffer: Boolean(this.props.gl && this.props.device !== device)
     });
-    if (this._canvasContext?.isInitialized) {
-      // luma measured the canvas before the resize handler was installed, do not wait for it
-      this._updateOwnedCanvasNeedsSize();
-    }
 
     if (this._isMultiCanvasMode()) {
       this._syncCanvasTargets();
@@ -1662,16 +1817,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // instrumentGLContext(this.device.gl, {enable: true, copyState: true});
 
     if (this.device.type === 'webgl') {
+      const {gl} = this.device as WebGLDevice;
       this.device.setParametersWebGL({
         blend: true,
-        blendFunc: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA, GL.ONE, GL.ONE_MINUS_SRC_ALPHA],
+        blendFunc: [gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
         polygonOffsetFill: true,
         depthTest: true,
-        depthFunc: GL.LEQUAL
+        depthFunc: gl.LEQUAL
       });
     }
 
-    this.props.onDeviceInitialized(this.device);
+    this.props.onDeviceInitialized?.(this.device);
     if (this.device.type === 'webgl') {
       // Legacy callback - warn?
       // @ts-expect-error gl is not visible on Device base class
@@ -1698,6 +1854,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       onViewStateChange: this._onViewStateChange.bind(this),
       onInteractionStateChange: this._onInteractionStateChange.bind(this),
       onViewRemoved: viewId => this.layerManager?.projectionScaleResources.delete(viewId),
+      onError: error => this.props.onError?.(error),
       pickPosition: this._pickPositionForController.bind(this),
       views: this._getViews(),
       viewState: this._getViewState(),
@@ -1735,7 +1892,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       deck: this,
       parentElement: widgetParent
     });
-    this.widgetManager.addDefault(new TooltipWidget());
+    this.tooltip = new TooltipWidget();
+    this.widgetManager.addDefault(this.tooltip);
 
     this.setProps({});
 
@@ -1763,6 +1921,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this.props.onBeforeRender({device, gl});
 
+    // Reuse the renderer's visibility decisions without invoking user filters again.
+    const renderedLayers = new Map<Viewport, Set<Layer>>();
     const opts = {
       target: this.props._framebuffer,
       layers: this.layerManager!.getLayers(),
@@ -1771,7 +1931,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       views: this.viewManager!.getViews(),
       pass: 'screen',
       effects: this.effectManager!.getEffects(),
-      ...renderOptions
+      ...renderOptions,
+      /** Records one eligible layer for the screen widgets in each viewport. */
+      onLayerEligible: (layer: Layer, viewport: Viewport) => {
+        let layers = renderedLayers.get(viewport);
+        if (!layers) {
+          layers = new Set();
+          renderedLayers.set(viewport, layers);
+        }
+        layers.add(layer);
+      }
     };
 
     if (
@@ -1818,7 +1987,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       // Only when drawing to screen, update all widgets (UI components)
       this.widgetManager!.onRedraw({
         viewports: opts.viewports,
-        layers: opts.layers
+        layers: opts.layers,
+        renderedLayers
       });
     }
 
@@ -1843,6 +2013,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     this._updateCursor();
+
+    // Resolve newly initialized views before layers consume their projection context.
+    if (this.viewManager!.updateViewports()) {
+      this.layerManager!.setViewports(this.getViewports(), this.viewManager!.views);
+    }
 
     // Update layers if needed (e.g. some async prop has loaded)
     // Note: This can trigger a redraw

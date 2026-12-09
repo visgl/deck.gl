@@ -22,6 +22,13 @@ in vec3 positions;
   in vec2 texCoords;
 #endif
 #ifdef LIGHTING_PBR
+  #ifdef HAS_UV_1
+    in vec2 texCoords1;
+  #endif
+  out vec3 pbrViewDirection;
+  #ifdef USE_IBL
+    flat out mat3 pbrEnvironmentBasis;
+  #endif
   #ifdef HAS_NORMALS
     in vec3 normals;
   #endif
@@ -45,7 +52,7 @@ void main(void) {
   #endif
 
   geometry.worldPosition = instancePositions;
-  geometry.pickingColor = picking_getPickingColorFromInstanceID();
+  geometry.pickingColor = picking_getPickingColorFromIndex(scenegraph.rowIndexOffset + float(gl_InstanceID));
 
   mat3 instanceModelMatrix = mat3(instanceModelMatrixCol0, instanceModelMatrixCol1, instanceModelMatrixCol2);
 
@@ -80,18 +87,28 @@ void main(void) {
 
   #ifdef LIGHTING_PBR
     // set PBR data
-    pbr_vPosition = geometry.position.xyz;
-    #ifdef HAS_NORMALS
-      pbr_vNormal = geometry.normal;
-    #endif
-
+    vec2 uv0 = vec2(0.0);
+    vec2 uv1 = vec2(0.0);
     #ifdef HAS_UV
-      pbr_vUV0 = texCoords;
-    #else
-      pbr_vUV0 = vec2(0., 0.);
+      uv0 = texCoords;
     #endif
-    pbr_vUV1 = vec2(0., 0.);
-    geometry.uv = pbr_vUV0;
+    #ifdef HAS_UV_1
+      uv1 = texCoords1;
+    #endif
+    pbr_setSurfaceInputs(geometry.position.xyz, geometry.normal, mat3(1.0), uv0, uv1);
+    pbrViewDirection = dot(scenegraph.viewDirection, scenegraph.viewDirection) > 0.0
+      ? scenegraph.viewDirection
+      : project.cameraPosition - geometry.position.xyz;
+    #ifdef USE_IBL
+      mat3 zUpToEnvironment = mat3(vec3(1, 0, 0), vec3(0, 0, -1), vec3(0, 1, 0));
+      pbrEnvironmentBasis = scenegraph.zUp > 0.5 ? zUpToEnvironment : mat3(1.0);
+      if (project.projectionMode == PROJECTION_MODE_GLOBE ||
+          project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
+        vec3 anchor = project_position(instancePositions, instancePositions64Low);
+        pbrEnvironmentBasis = zUpToEnvironment * transpose(project_get_orientation_matrix(anchor));
+      }
+    #endif
+    geometry.uv = uv0;
   #endif
 
   vColor = instanceColors;

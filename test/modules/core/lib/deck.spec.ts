@@ -3,11 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, log, MapView} from '@deck.gl/core';
+import {Deck, Layer, log, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
+import {Device, luma} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
 
 function createDeferred<T>() {
@@ -72,7 +75,163 @@ function finalizeOwnedDeck(deck: Deck): void {
   ownedDevice?.destroy();
 }
 
+test.each(['resolves', 'rejects'])('Deck#finalize before device creation %s', async outcome => {
+  const pendingDevice = createDeferred<Device>();
+  const createDevice = vi.spyOn(luma, 'createDevice').mockReturnValueOnce(pendingDevice.promise);
+  const onLoad = vi.fn();
+  const onError = vi.fn();
+  const deck = new Deck({width: 1, height: 1, onLoad, onError});
+  createDevice.mockRestore();
+  const animationLoop = deck['animationLoop']!;
+  const start = vi.spyOn(animationLoop, 'start');
+  try {
+    deck.finalize();
+
+    if (outcome === 'resolves') {
+      pendingDevice.resolve(device);
+    } else {
+      pendingDevice.reject(new Error('Device creation failed'));
+    }
+    await sleep(0);
+
+    expect(start).not.toHaveBeenCalled();
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    animationLoop.stop();
+    start.mockRestore();
+  }
+});
+
 const webglTest = device.type === 'webgl' ? test : test.skip;
+
+webglTest('Deck#creates an explicitly requested WebGL device', async () => {
+  const adapters = [webgpuAdapter];
+  Object.freeze(adapters);
+  const deck = new Deck({
+    width: 1,
+    height: 1,
+    deviceProps: {type: 'webgl', adapters},
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0}
+  });
+  try {
+    await waitForRender(deck);
+    expect(deck.device?.type).toBe('webgl');
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
+test.for([
+  {type: 'webgpu', expected: 'premultiplied'},
+  {type: 'best-available', expected: 'premultiplied'},
+  {type: 'best-available', alphaMode: 'opaque', expected: 'opaque'}
+] as const)('Deck#$type selects WebGPU with $expected canvas alpha', async (options, context) => {
+  if (!(await getWebGPUTestDevice())) return context.skip();
+  const deck = new Deck({
+    width: 1,
+    height: 1,
+    deviceProps: {
+      type: options.type,
+      adapters: [webgpuAdapter],
+      createCanvasContext: 'alphaMode' in options ? {alphaMode: options.alphaMode} : {}
+    },
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0}
+  });
+  try {
+    await waitForRender(deck);
+    expect(deck.device?.type).toBe('webgpu');
+    expect(deck.device?.getDefaultCanvasContext().props.alphaMode).toBe(options.expected);
+  } finally {
+    const ownedDevice = deck.device;
+    deck.finalize();
+    ownedDevice?.destroy();
+  }
+});
+
+const gpuDebugTestCases = [
+  {name: 'default', props: {}, expected: false},
+  {name: 'enabled', props: {debug: true}, expected: true},
+  {name: 'device override off', props: {debug: true, deviceProps: {debug: false}}, expected: false},
+  {name: 'device override on', props: {debug: false, deviceProps: {debug: true}}, expected: true},
+  {
+    name: 'device override unset',
+    props: {debug: true, deviceProps: {debug: undefined}},
+    expected: true
+  }
+];
+
+webglTest.each(gpuDebugTestCases)('Deck#GPU debug $name', async ({props, expected}) => {
+  const defaultDebug = Device.defaultProps.debug;
+  let deck: Deck | undefined;
+  try {
+    Device.defaultProps.debug = !expected;
+    deck = new Deck({
+      width: 1,
+      height: 1,
+      viewState: {longitude: 0, latitude: 0, zoom: 0},
+      ...props
+    });
+    await waitForRender(deck);
+    expect(deck.device!.props.debug).toBe(expected);
+  } finally {
+    Device.defaultProps.debug = defaultDebug;
+    if (deck) finalizeOwnedDeck(deck);
+  }
+});
+
+webglTest.each(gpuDebugTestCases)(
+  'Deck#GPU debug $name forwards to attached context',
+  async ({props, expected}) => {
+    const defaultDebug = Device.defaultProps.debug;
+    let deck: Deck | undefined;
+    try {
+      Device.defaultProps.debug = !expected;
+      const canvas = document.createElement('canvas');
+      deck = new Deck({
+        gl: canvas.getContext('webgl2'),
+        width: 1,
+        height: 1,
+        viewState: {longitude: 0, latitude: 0, zoom: 0},
+        ...props
+      });
+      await waitForRender(deck);
+      expect(deck.device!.props.debug).toBe(expected);
+    } finally {
+      Device.defaultProps.debug = defaultDebug;
+      if (deck) finalizeOwnedDeck(deck);
+    }
+  }
+);
+
+webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2')!;
+  const onWebGLInitialized = vi.fn();
+  const deck = new Deck({
+    gl,
+    width: 1,
+    height: 1,
+    onWebGLInitialized,
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0}
+  });
+  const loseContext = gl.getExtension('WEBGL_lose_context');
+  try {
+    try {
+      await waitForRender(deck);
+      expect(deck.device?.type).toBe('webgl');
+      expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
+      expect(onWebGLInitialized).toHaveBeenCalledExactlyOnceWith(gl);
+      deck.setProps({width: 64, height: 32});
+      expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
+    } finally {
+      deck.finalize();
+    }
+    expect(gl.isContextLost()).toBe(false);
+  } finally {
+    loseContext?.loseContext();
+  }
+});
 
 test('Deck#constructor', async () => {
   const callbacks = {
@@ -361,6 +520,10 @@ test('Deck#useDevicePixels forwards to canvas context', async () => {
     // Numeric overrides should flow through unchanged so luma can size the drawing buffer.
     deck.setProps({useDevicePixels: 2});
     expect(useDevicePixels, 'numeric DPR override is forwarded').toBe(2);
+
+    // Explicitly undefined resets the canvas context to the default.
+    deck.setProps({useDevicePixels: undefined});
+    expect(useDevicePixels, 'undefined resets to default').toBe(true);
   } finally {
     deck.finalize();
   }
@@ -1438,4 +1601,118 @@ test('Deck#props omitted are unchanged', async () => {
       }
     });
   });
+});
+
+test('Deck#props explicitly undefined use defaults', async () => {
+  await new Promise<void>((resolve, reject) => {
+    const deck = new Deck({
+      device,
+      width: 1,
+      height: 1,
+
+      viewState: {
+        longitude: 0,
+        latitude: 0,
+        zoom: 0
+      },
+
+      layers: [],
+
+      // e.g. `onAfterRender: debug ? callback : undefined`
+      onAfterRender: undefined,
+      onBeforeRender: () => {},
+
+      onLoad: () => {
+        try {
+          expect(deck.props.onAfterRender, 'onAfterRender falls back to default').toBe(
+            Deck.defaultProps.onAfterRender
+          );
+
+          deck.setProps({
+            onBeforeRender: undefined,
+            // Only called if rendering did not stop after the first frame
+            onAfterRender: () => {
+              try {
+                expect(deck.props.onBeforeRender, 'onBeforeRender restored to default').toBe(
+                  Deck.defaultProps.onBeforeRender
+                );
+                deck.finalize();
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            }
+          });
+        } catch (error) {
+          reject(error);
+        }
+      }
+    });
+  });
+});
+
+test('Deck waits for asynchronous viewports before initializing and updating layers', async () => {
+  const initialGate = createDeferred<void>();
+  const nextGate = createDeferred<void>();
+  const readyViews = new WeakSet<MapView>();
+  class PendingView extends MapView {
+    initialize() {
+      const gate = this.id === 'initial' ? initialGate : nextGate;
+      return gate.promise.then(() => {
+        readyViews.add(this);
+      });
+    }
+    makeViewport(options) {
+      return readyViews.has(this) ? super.makeViewport(options) : null;
+    }
+  }
+  class PendingLayer extends Layer {
+    initializeState() {}
+    shouldUpdateState() {
+      return true;
+    }
+  }
+  PendingLayer.layerName = 'PendingLayer';
+  const layer = new PendingLayer({id: 'pending-layer'});
+  const initialize = vi.spyOn(layer, '_initialize');
+  const update = vi.spyOn(layer, '_update');
+  const updateState = vi.spyOn(layer, 'updateState');
+  const errors = vi.fn();
+  const loaded = createDeferred<void>();
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new PendingView({id: 'initial'}),
+    viewState: {longitude: 0, latitude: 0, zoom: 1},
+    layers: [layer],
+    onLoad: () => loaded.resolve(),
+    onError: errors
+  });
+  try {
+    await loaded.promise;
+    await sleep(50);
+    expect(deck.getViewports()).toHaveLength(0);
+    expect(initialize).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    initialGate.resolve();
+    await vi.waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
+    expect(deck.getViewports()).toHaveLength(1);
+    expect(layer.context.viewport.id).toBe('initial');
+
+    deck.setProps({views: new PendingView({id: 'next'})});
+    update.mockClear();
+    updateState.mockClear();
+    layer.setNeedsUpdate();
+    await sleep(50);
+    expect(deck.getViewports()).toHaveLength(0);
+    expect(update).not.toHaveBeenCalled();
+    nextGate.resolve();
+    await vi.waitFor(() => expect(updateState).toHaveBeenCalled());
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(layer.internalState!.viewport!.id).toBe('next');
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    deck.finalize();
+  }
 });
