@@ -23,13 +23,15 @@ for (const failure of [null, 'extension', 'layer']) {
     const original = renderPass.getParameters();
     const blendConstant: [number, number, number, number] = [1, 0, 0, 1];
     const extension = new LayerExtension();
-    const extensionDraw = vi.spyOn(extension, 'draw').mockImplementation(() => {
+    const extensionDraw = vi.spyOn(extension, 'draw').mockImplementation(opts => {
+      expect(opts.renderPassParameters).toEqual({blendConstant});
       expect(renderPass.getParameters().blendConstant).toEqual(blendConstant);
       renderPass.setParameters({scissorRect: [1, 1, 2, 2]});
       if (failure === 'extension') throw new Error('draw failed');
     });
     const layer = new TestLayer({extensions: [extension]});
-    const layerDraw = vi.spyOn(layer, 'draw').mockImplementation(() => {
+    const layerDraw = vi.spyOn(layer, 'draw').mockImplementation(opts => {
+      expect(opts.renderPassParameters).toEqual({blendConstant});
       expect(renderPass.getParameters().blendConstant).toEqual(blendConstant);
       renderPass.setParameters({viewport: [1, 1, 2, 2]});
       if (failure === 'layer') throw new Error('draw failed');
@@ -42,7 +44,8 @@ for (const failure of [null, 'extension', 'layer']) {
           renderPass,
           shaderModuleProps: null,
           uniforms: {},
-          parameters: {blendConstant}
+          parameters: {blendConstant},
+          renderPassParameters: {blendConstant}
         });
       if (failure) {
         expect(draw).toThrow('draw failed');
@@ -85,12 +88,14 @@ test('Layer composes WebGPU depth state and depth bias from the model, under the
   const plain = makeModel({});
   const layer = new TestLayer({getPolygonOffset: () => [1, 100]});
   vi.spyOn(layer, 'getModels').mockReturnValue([decal, plain] as unknown as GPUVectorModel[]);
-  vi.spyOn(layer, 'draw').mockImplementation(() => {
-    decal.draw(renderPass);
-    plain.draw(renderPass);
-  });
   const draw = (parameters: RenderPipelineParameters) =>
-    layer._drawLayer({renderPass, shaderModuleProps: null, uniforms: {}, parameters});
+    layer._drawLayer({
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters,
+      pipelineParameters: parameters
+    });
   try {
     manager.setLayers([layer]);
     // A screen pass, a shadow caster pass with its own depth bias, a screen pass whose layer
@@ -140,6 +145,7 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   manager.setProps({onError});
   const renderPass = device.beginRenderPass({});
   const drawnParameters: RenderPipelineParameters[] = [];
+  const submittedOptions: (ModelDrawOptions | undefined)[] = [];
   // Stands in for a WebGPU model of a single-sided, blended material.
   const model = {
     device: {type: 'webgpu'},
@@ -150,24 +156,32 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       this.parameters = parameters;
     },
     draw(_pass: RenderPass, options?: ModelDrawOptions) {
+      submittedOptions.push(options);
       drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       return true;
     },
-    drawBatches(_pass: RenderPass) {
-      drawnParameters.push(this.parameters);
+    drawBatches(_pass: RenderPass, _batches: object, options?: ModelDrawOptions) {
+      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       throw new Error('batch draw failed');
     },
     destroy() {}
   };
   const originalBatchDraw = model.drawBatches;
   const originalDraw = model.draw;
-  const layer = new TestLayer({getPolygonOffset: null});
-  vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
-  vi.spyOn(layer, 'draw').mockImplementation(() => {
-    model.draw(renderPass);
-  });
+  let polygonOffset: [number, number] = [0, 0];
+  const layer = new TestLayer({getPolygonOffset: () => polygonOffset});
+  const layerDraw = vi.spyOn(layer, 'draw');
+  const getModels = vi
+    .spyOn(layer, 'getModels')
+    .mockReturnValue([model as unknown as GPUVectorModel]);
   const draw = (parameters: RenderPipelineParameters) =>
-    layer._drawLayer({renderPass, shaderModuleProps: null, uniforms: {}, parameters});
+    layer._drawLayer({
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters,
+      pipelineParameters: parameters
+    });
   try {
     manager.setLayers([layer]);
     // A shadow caster pass draws first. The screen pass after it sets neither blend nor cullMode.
@@ -194,12 +208,33 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       depthWriteEnabled: true
     });
 
-    // Explicit GPU batches bypass Model.draw() in luma.gl 10.0.2.
-    vi.mocked(layer.draw).mockImplementation(() => {
-      model.drawBatches(renderPass);
+    getModels.mockReturnValue([
+      model,
+      {...model, topology: 'triangle-strip'},
+      {...model, topology: 'line-list'},
+      {...model, topology: 'point-list'}
+    ] as unknown as GPUVectorModel[]);
+    polygonOffset = [1, 3.6];
+    draw({blend: true});
+    const [triangle, strip, line, point] = submittedOptions.slice(-4);
+    const callbackOptions = layerDraw.mock.lastCall?.[0];
+    expect(triangle).toBe(callbackOptions?.modelDrawOptions);
+    expect(strip).toBe(triangle);
+    expect(line).toBe(triangle);
+    expect(point).toBe(triangle);
+    expect(triangle?.pipelineParameters).toEqual({
+      depthWriteEnabled: true,
+      depthCompare: 'less-equal',
+      blend: true,
+      depthBias: 4,
+      depthBiasSlopeScale: 1
+    });
+
+    layerDraw.mockImplementation(({modelDrawOptions}) => {
+      model.drawBatches(renderPass, {}, modelDrawOptions);
     });
     expect(() => draw({blend: false})).toThrow('batch draw failed');
-    expect(drawnParameters[3]).toMatchObject({cullMode: 'front', blend: false});
+    expect(drawnParameters.at(-1)).toMatchObject({cullMode: 'front', blend: false});
     expect(model.parameters).toEqual({cullMode: 'front'});
     expect(model.drawBatches).toBe(originalBatchDraw);
   } finally {

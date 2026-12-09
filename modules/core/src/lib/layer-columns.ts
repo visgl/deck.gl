@@ -15,7 +15,7 @@ import {
   type VertexFormat
 } from '@luma.gl/core';
 import {DynamicBuffer} from '@luma.gl/graph/api';
-import type {GPUVectorModel, GPUVectorModelInputs} from '@luma.gl/engine';
+import type {GPUVectorModel, GPUVectorModelInputs, ModelDrawOptions} from '@luma.gl/engine';
 import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {PreparedArrowColumn} from '../arrow/append-arrow-column';
@@ -95,6 +95,11 @@ export class LayerColumns {
   getBounds(): [number[], number[]] | null {
     return this.prepared?.bounds ?? null;
   }
+  /** Reads the row used by the currently prepared columns for picking. */
+  getPickingObject(index: number): unknown {
+    return this.prepared?.rows.at(index);
+  }
+
   /** Identifies the picking input in the currently prepared columns. */
   get hasRowIndexes(): boolean {
     return Boolean(this.prepared?.columns.rowIndexes);
@@ -443,7 +448,8 @@ export class LayerColumns {
   draw(
     model: GPUVectorModel,
     renderPass: RenderPass,
-    onBatch?: (offset: number, rowCount: number) => void
+    onBatch?: (offset: number, rowCount: number) => void,
+    options?: ModelDrawOptions
   ): void {
     const prepared = this.prepared;
     if (!prepared?.length) return;
@@ -495,10 +501,14 @@ export class LayerColumns {
       });
     }
     model.setAttributeVectors({...vectors, ...constants}, layouts);
-    model.drawBatches(renderPass, {
-      vectors,
-      onBatch: batch => onBatch?.(batch.rowIndexOffset, batch.rowCount)
-    });
+    model.drawBatches(
+      renderPass,
+      {
+        vectors,
+        onBatch: batch => onBatch?.(batch.rowIndexOffset, batch.rowCount)
+      },
+      options
+    );
   }
 
   /** Releases owned conversion results and prevents completion of pending replacements. */

@@ -6,8 +6,9 @@
 /* eslint-disable no-console */
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import DeckGL from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   H3TileLayer,
   HeatmapTileLayer,
@@ -21,7 +22,11 @@ import datasets from './datasets';
 import {Layer} from '@deck.gl/core';
 
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json';
+/** The map's starting camera. */
 const INITIAL_VIEW_STATE = {longitude: -87.65, latitude: 41.82, zoom: 10};
+
+/** Fills the window. The map is the app's root element, so it needs its own size. */
+const MAP_SIZE = {width: '100vw', height: '100vh'};
 
 const apiBaseUrl = 'https://gcp-us-east1.api.carto.com';
 const connectionName = 'bigquery';
@@ -30,7 +35,10 @@ const accessToken = 'XXX';
 
 const globalOptions = {accessToken, apiBaseUrl, connectionName}; // apiBaseUrl not required
 
+/** Renders the CARTO dataset picked in the select, over a base map. */
 function Root() {
+  /** The map, once it has mounted, for `DeckGL` to attach to. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [dataset, setDataset] = useState(Object.keys(datasets)[0]);
   const datasource = datasets[dataset];
   let layers: Layer[] = [];
@@ -53,20 +61,22 @@ function Root() {
 
   return (
     <>
-      <DeckGL
-        initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        layers={layers}
-        getTooltip={({object}) => {
-          const properties = object?.properties;
-          if (!properties) return null;
-          return Object.entries(properties)
-            .map(([k, v]) => `${k}: ${v}\n`)
-            .join('');
-        }}
-      >
-        <Map mapStyle={MAP_STYLE} />
-      </DeckGL>
+      <Map ref={setMap} mapStyle={MAP_STYLE} initialViewState={INITIAL_VIEW_STATE} style={MAP_SIZE}>
+        <DeckGL
+          map={map}
+          getTooltip={({object}) => {
+            const properties = object?.properties;
+            if (!properties) return null;
+            return Object.entries(properties)
+              .map(([k, v]) => `${k}: ${v}\n`)
+              .join('');
+          }}
+        >
+          {layers.map(layer => (
+            <deckLayer key={layer.id} layer={layer} />
+          ))}
+        </DeckGL>
+      </Map>
       <ObjectSelect
         title="dataset"
         obj={Object.keys(datasets)}
@@ -208,7 +218,16 @@ function ObjectSelect({title, obj, value, onSelect}) {
     <>
       <select
         onChange={e => onSelect(e.target.value)}
-        style={{position: 'relative', padding: 4, margin: 2, width: 250}}
+        // `zIndex: 2` keeps the select above the deck.gl canvas in the map
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          zIndex: 2,
+          padding: 4,
+          margin: 2,
+          width: 250
+        }}
         value={value}
       >
         <option hidden>{title}</option>

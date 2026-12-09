@@ -26,8 +26,7 @@ import type {PickingProps} from '@luma.gl/shaders';
 
 export type Rect = {x: number; y: number; width: number; height: number};
 
-// WebGPU layer shaders write premultiplied color, so these blend factors go over each model's own.
-// The default depth state goes under each model's own, in Layer.
+// WebGPU layer shaders write premultiplied color. Layer supplies depth defaults separately.
 const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   // Models retain pipeline state across mask and screen passes.
   colorMask: 0xf,
@@ -450,11 +449,16 @@ export default class LayersPass extends Pass {
         layer.context.renderPass = renderPass;
 
         try {
+          const {blendConstant, ...pipelineParameters} = layerParameters as Parameters &
+            Pick<RenderPassParameters, 'blendConstant'>;
+          const webgpu = layer.context.device.type === 'webgpu';
           layer._drawLayer({
             renderPass,
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
-            parameters: layerParameters
+            parameters: layerParameters,
+            pipelineParameters: webgpu ? pipelineParameters : undefined,
+            renderPassParameters: webgpu && blendConstant ? {blendConstant} : undefined
           });
         } catch (err) {
           layer.raiseError(err as Error, `drawing ${layer} to ${pass}`);

@@ -16,6 +16,7 @@ export default class Map extends Evented {
     super();
 
     this._container = document.createElement('div');
+    this._canvas = this._container.appendChild(document.createElement('canvas'));
     this.options = options;
     this.version = options.version;
     this.style = new Style(options.style);
@@ -37,6 +38,10 @@ export default class Map extends Evented {
 
   getContainer() {
     return this._container;
+  }
+
+  getCanvas() {
+    return this._canvas;
   }
 
   getCenter() {

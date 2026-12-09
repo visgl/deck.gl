@@ -60,7 +60,7 @@ See [Using with MapLibre](../../developer-guide/base-maps/using-with-maplibre.md
 
 If `false`, deck.gl renders to a separate canvas over the map. If `true`, deck.gl layers share MapLibre's WebGL2 context and may be inserted into its style layer stack. The default is `false`.
 
-In overlaid mode, the deck.gl canvas sits above the basemap and below MapLibre controls. Attribution and navigation controls remain visible and interactive, regardless of the control position passed to `map.addControl`.
+In overlaid mode, the deck.gl canvas sits directly above the basemap, below MapLibre's markers, popups and controls. Attribution and navigation controls remain visible and interactive, regardless of the control position passed to `map.addControl`.
 
 This property is fixed when the overlay is constructed. To change rendering modes, remove the overlay and create another one.
 
@@ -75,6 +75,14 @@ new ScatterplotLayer({
   data,
   getPosition: d => d.position
 });
+```
+
+In TypeScript, a layer with an explicit data type takes `MapLibreLayerProps` as its second type argument:
+
+```ts
+import type {MapLibreLayerProps} from '@deck.gl/maplibre';
+
+new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway-label'});
 ```
 
 ### Methods

@@ -26,6 +26,7 @@ import {
 
 import type {
   LayerProps,
+  GetPickingInfoParams,
   LayerDataSource,
   UpdateParameters,
   Accessor,
@@ -229,6 +230,16 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     return hasScatterplotColumns(this.props) ? null : super._getAttributeManager();
   }
 
+  /** Picks from the same rows as the currently bound columns. */
+  override getPickingInfo(params: GetPickingInfoParams) {
+    const {info} = params;
+    if (!this.state.columns || info.index < 0) {
+      return super.getPickingInfo(params);
+    }
+    info.object = this.state.columns.getPickingObject(info.index);
+    return info;
+  }
+
   /** Uses the prepared column length as the instance count in column mode. */
   getNumInstances(): number {
     return this.state?.columns && !Number.isFinite(this.props.numInstances)
@@ -404,7 +415,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     });
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       radiusUnits,
       radiusScale,
@@ -443,14 +454,19 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
       return;
     model.shaderInputs.setProps({scatterplot: scatterplotProps});
     if (this.state.columns) {
-      this.state.columns.draw(model, this.context.renderPass, offset => {
-        model.setInstanceCount(
-          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-        );
-        model.shaderInputs.setProps({scatterplot: {rowIndexOffset: offset}});
-      });
+      this.state.columns.draw(
+        model,
+        this.context.renderPass,
+        offset => {
+          model.setInstanceCount(
+            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
+          );
+          model.shaderInputs.setProps({scatterplot: {rowIndexOffset: offset}});
+        },
+        this.getModelDrawOptions(model, opts)
+      );
     } else {
-      model.draw(this.context.renderPass);
+      model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 

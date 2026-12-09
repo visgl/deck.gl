@@ -17,6 +17,7 @@ import {
 } from '@deck.gl/core';
 import {type Device, type RenderPipelineParameters} from '@luma.gl/core';
 import {pbrMaterial} from '@luma.gl/shaders';
+import {normalTransform} from '@luma.gl/shaders/modules';
 import type {Model} from '@luma.gl/engine/api';
 import {ScenegraphNode, GroupNode, ModelNode, orderDrawsByBlend} from '@luma.gl/engine/scenegraph';
 import {getPBREnvironmentUniforms, type PBRLightingEnvironment} from '@luma.gl/engine/lighting';
@@ -247,7 +248,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       pbr = {name: 'pbrMaterial'};
     }
 
-    const modules = [project32, color, picking, scenegraphUniforms, pbr];
+    const modules = [project32, color, picking, scenegraphUniforms, normalTransform, pbr];
     return super.getShaders({defines, vs, fs, source, modules});
   }
 
@@ -542,7 +543,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   }
 
   /** Draws opaque and masked primitives before blended primitives in every view. */
-  draw({context}) {
+  draw(opts) {
+    const {context} = opts;
     if (!this.state.scenegraph || (this.state.columns?.loading && !this.state.columns.length))
       return;
 
@@ -600,12 +602,17 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         ...(environmentUniforms && {pbrScene: environmentUniforms})
       });
       if (columns) {
-        columns.draw(model, renderPass, (offset, rowCount) => {
-          model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-          model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-        });
+        columns.draw(
+          model,
+          renderPass,
+          (offset, rowCount) => {
+            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
+            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
+          },
+          this.getModelDrawOptions(model, opts)
+        );
       } else {
-        model.draw(renderPass);
+        model.draw(renderPass, this.getModelDrawOptions(model, opts));
       }
     }
 

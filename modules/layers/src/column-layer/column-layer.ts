@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {LayerDrawOptions} from '@deck.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -571,20 +572,25 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   }
 
   /** Draws aligned chunks with global picking indices and the requested instance limit. */
-  protected drawModel(model: GPUVectorModel): void {
+  protected drawModel(model: GPUVectorModel, opts?: LayerDrawOptions): void {
     if (!this.state.columns) {
-      model.draw(this.context.renderPass);
+      model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
       return;
     }
-    this.state.columns.draw(model, this.context.renderPass, rowIndexOffset => {
-      model.setInstanceCount(
-        Math.max(0, Math.min(model.instanceCount, this.getNumInstances() - rowIndexOffset))
-      );
-      model.shaderInputs.setProps({column: {rowIndexOffset}});
-    });
+    this.state.columns.draw(
+      model,
+      this.context.renderPass,
+      rowIndexOffset => {
+        model.setInstanceCount(
+          Math.max(0, Math.min(model.instanceCount, this.getNumInstances() - rowIndexOffset))
+        );
+        model.shaderInputs.setProps({column: {rowIndexOffset}});
+      },
+      this.getModelDrawOptions(model, opts)
+    );
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       lineWidthUnits,
       lineWidthScale,
@@ -631,7 +637,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
           isStroke: true
         }
       });
-      this.drawModel(wireframeModel);
+      this.drawModel(wireframeModel, opts);
     }
 
     if (filled) {
@@ -641,7 +647,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
           isStroke: false
         }
       });
-      this.drawModel(fillModel);
+      this.drawModel(fillModel, opts);
     }
     // When drawing 2d: draw fill before stroke so that the outline is always on top
     if (!extruded && stroked) {
@@ -651,7 +657,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
           isStroke: true
         }
       });
-      this.drawModel(strokeModel);
+      this.drawModel(strokeModel, opts);
     }
   }
 }

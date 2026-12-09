@@ -604,9 +604,6 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
       parameters: id === 'forced' ? {depthWriteEnabled: true} : {}
     });
     vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
-    vi.spyOn(layer, 'draw').mockImplementation(({renderPass}) => {
-      model.draw(renderPass, {});
-    });
     return layer;
   });
   const viewport = new OrthographicView().makeViewport({
