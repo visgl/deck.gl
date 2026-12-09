@@ -26,6 +26,10 @@ export default class OnDemandFrameProvider implements AnimationFrameProvider {
   private _callback: AnimationFrameCallback | null = null;
   /** Id of the pending browser frame, `null` if none is requested */
   private _animationFrameId: unknown = null;
+  /** Whether the held callback is running */
+  private _isInFrame = false;
+  /** Whether `requestFrame()` was called while a frame was running */
+  private _isFrameRequestedInFrame = false;
 
   /** Creates a provider that asks `props.needsFrame()` before each frame */
   constructor(props: OnDemandFrameProviderProps) {
@@ -40,7 +44,9 @@ export default class OnDemandFrameProvider implements AnimationFrameProvider {
   /** Holds the loop's callback and requests a browser frame only if `needsFrame()` returns `true` */
   requestAnimationFrame(callback: AnimationFrameCallback): number {
     this._callback = callback;
-    if (this.props.needsFrame()) {
+    const isFrameRequested = this._isFrameRequestedInFrame;
+    this._isFrameRequestedInFrame = false;
+    if (isFrameRequested || this.props.needsFrame()) {
       this._scheduleFrame();
     } else {
       this.props.onIdle();
@@ -56,11 +62,15 @@ export default class OnDemandFrameProvider implements AnimationFrameProvider {
       this._animationFrameId = null;
     }
     this._callback = null;
+    this._isFrameRequestedInFrame = false;
   }
 
-  /** Requests the next frame if the loop is idle */
+  /** Requests the next frame if the loop is idle, or after the running frame */
   requestFrame(): void {
-    if (this.isIdle) {
+    if (this._isInFrame) {
+      // The loop asks for its next frame only after the callback returns
+      this._isFrameRequestedInFrame = true;
+    } else if (this.isIdle) {
       this.props.onResume();
       this._scheduleFrame();
     }
@@ -72,7 +82,12 @@ export default class OnDemandFrameProvider implements AnimationFrameProvider {
       const callback = this._callback;
       this._animationFrameId = null;
       this._callback = null;
-      callback?.(time);
+      this._isInFrame = true;
+      try {
+        callback?.(time);
+      } finally {
+        this._isInFrame = false;
+      }
     });
   }
 }
