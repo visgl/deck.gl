@@ -14,6 +14,8 @@ import type Viewport from '../../viewports/viewport';
 export class CascadeCasterPass extends LayersPass {
   /** Raster state the renderer asks for in the current view, such as depth bias. */
   private rasterParameters: Readonly<RenderPipelineParameters> = {};
+  /** Layers drawn as casters since the last {@link resetCasterState}. */
+  private casterLayers = new Set<Layer>();
 
   /** Draws every casting layer of `viewport` into `view`. */
   draw(
@@ -36,11 +38,26 @@ export class CascadeCasterPass extends LayersPass {
     });
   }
 
+  /**
+   * Turns the caster flag off on every layer drawn since the last call. Module props persist on
+   * a layer's models, and passes that do not include the effect, such as the collision pass,
+   * would otherwise draw those layers from the light's point of view.
+   */
+  resetCasterState(emptyShadow: ShadowShaderProps): void {
+    for (const layer of this.casterLayers) {
+      layer.setShaderModuleProps({shadow: emptyShadow, deckShadowMap: {caster: 0}});
+    }
+    this.casterLayers.clear();
+  }
+
   shouldDrawLayer(layer: Layer): boolean {
-    return (
+    const shouldDraw =
       (layer.props as {shadowEnabled?: boolean}).shadowEnabled !== false &&
-      layer.props.operation.includes('draw')
-    );
+      layer.props.operation.includes('draw');
+    if (shouldDraw) {
+      this.casterLayers.add(layer);
+    }
+    return shouldDraw;
   }
 
   protected getLayerParameters(layer: Layer): RenderPipelineParameters {
@@ -54,6 +71,16 @@ export function getCommonSpace(viewport?: Viewport) {
     commonOrigin: viewport?.center ?? [0, 0, 0],
     unitsPerMeter: viewport?.getDistanceScales().unitsPerMeter[2] ?? 1
   };
+}
+
+/**
+ * Returns how far receivers are offset along their normal before sampling, in meters: two
+ * screen pixels at the viewport center. luma.gl's 4 cm default is far below a cascade texel at
+ * map zooms, so flat ground that also casts would shadow itself. One pixel still leaves acne in
+ * the farther cascades.
+ */
+export function getShadowNormalBias(viewport: Viewport): number {
+  return (2 * viewport.getDistanceScales().metersPerUnit[2]) / viewport.scale;
 }
 
 /**

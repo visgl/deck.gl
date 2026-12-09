@@ -30,6 +30,10 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
 
+### Shadows
+
+`DirectionalLight` and `SunLight` take [`castShadows`](./api-reference/core/directional-light.md#castshadows) in place of `_shadow`. `_shadow` remains as a deprecated alias and will be removed in v11. `LightingEffect` now renders shadows with luma.gl's `ShadowMapRenderer`, so they have soft edges and also work on WebGPU. The `shadow` shader module and `shadowPlugin` exports are no longer used by `LightingEffect` and are deprecated.
+
 ### GlobeView
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.

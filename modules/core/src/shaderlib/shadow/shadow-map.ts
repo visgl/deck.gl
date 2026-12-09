@@ -19,6 +19,18 @@ struct DeckShadowMapUniforms {
 @group(0) @binding(auto) var<uniform> deckShadowMap: DeckShadowMapUniforms;
 `;
 
+/** GLSL declaration of the uniform block, field for field the same as the WGSL struct. */
+const UNIFORMS_GLSL = /* glsl */ `
+layout(std140) uniform deckShadowMapUniforms {
+  highp int caster;
+  mat4 matrix;
+  mat4 viewMatrix;
+  vec4 color;
+  vec3 commonOrigin;
+  float unitsPerMeter;
+} deckShadowMap;
+`;
+
 /**
  * Deck common-space adapter for luma.gl's `shadow` module. Casters draw into the maps that
  * `ShadowMapRenderer` owns, and receivers tint toward `color` where luma reports occlusion.
@@ -26,6 +38,8 @@ struct DeckShadowMapUniforms {
 export const shadowMap = {
   name: 'deckShadowMap',
   source: SOURCE_WGSL,
+  vs: UNIFORMS_GLSL,
+  fs: UNIFORMS_GLSL,
   dependencies: [project, shadow],
   uniformTypes: {
     caster: 'i32',
@@ -37,16 +51,41 @@ export const shadowMap = {
   }
 } as const satisfies ShaderModule;
 
-/** Receiver tint: mixes the final color toward `deckShadowMap.color` where luma reports occlusion. */
+/**
+ * Receiver tint. Every casting light's occlusion is averaged, as the legacy `_shadow` path did,
+ * and mixes the final color toward `deckShadowMap.color`.
+ * TODO: move the factor into each light's direct term once the RFC settles attenuation.
+ */
 const RECEIVER_WGSL = /* wgsl */ `
 if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.directionalLightCount > 0) {
   let position = deckShadowMap_position;
   let viewDepth = -(deckShadowMap.viewMatrix * position).z;
   let normal = select(vec3f(0.0, 0.0, 1.0), deckShadowMap_normal,
     dot(deckShadowMap_normal, deckShadowMap_normal) > 0.0);
-  let visibility = shadow_getDirectionalFactor(position.xyz, normal, viewDepth);
+  var occlusion = 0.0;
+  for (var slot = 0; slot < shadow.directionalLightCount; slot++) {
+    occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, position.xyz, normal, viewDepth);
+  }
+  occlusion /= f32(shadow.directionalLightCount);
   (*color) = vec4f(mix((*color).rgb, deckShadowMap.color.rgb,
-    (1.0 - visibility) * deckShadowMap.color.a), (*color).a);
+    occlusion * deckShadowMap.color.a), (*color).a);
+}
+`;
+
+/** GLSL port of {@link RECEIVER_WGSL}. */
+const RECEIVER_GLSL = /* glsl */ `
+if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.directionalLightCount > 0) {
+  vec4 position = deckShadowMap_position;
+  float viewDepth = -(deckShadowMap.viewMatrix * position).z;
+  vec3 normal = dot(deckShadowMap_normal, deckShadowMap_normal) > 0.0
+    ? deckShadowMap_normal : vec3(0.0, 0.0, 1.0);
+  float occlusion = 0.0;
+  for (int slot = 0; slot < 4; slot++) {
+    if (slot >= shadow.directionalLightCount) break;
+    occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, position.xyz, normal, viewDepth);
+  }
+  occlusion /= float(shadow.directionalLightCount);
+  color = vec4(mix(color.rgb, deckShadowMap.color.rgb, occlusion * deckShadowMap.color.a), color.a);
 }
 `;
 
@@ -67,7 +106,27 @@ if (deckShadowMap.caster != 0) {
 }
 `;
 
-/** Adds shadow map casting and receiving to every layer, on WebGPU. */
+/** GLSL port of {@link CASTER_WGSL}. */
+const CASTER_GLSL = /* glsl */ `
+if (geometry.position.w != 0.0 && deckShadowMap.unitsPerMeter > 0.0) {
+  vec3 centeredPosition = geometry.position.xyz + (project.commonOrigin - deckShadowMap.commonOrigin);
+  deckShadowMap_position = vec4(centeredPosition / deckShadowMap.unitsPerMeter, 1.0);
+  deckShadowMap_normal = geometry.normal;
+}
+if (deckShadowMap.caster != 0) {
+  // Vertices without a common-space position must not cast in camera clip space.
+  if (deckShadowMap_position.w > 0.0) {
+    position = deckShadowMap.matrix * deckShadowMap_position;
+    // Shadow matrices output WebGPU's [0, 1] clip depth, which receivers compare against.
+    // WebGL maps [-1, 1] to the depth buffer, so remap to store the same depth.
+    position.z = position.z * 2.0 - position.w;
+  } else {
+    position = vec4(0.0, 0.0, 2.0, 1.0);
+  }
+}
+`;
+
+/** Adds shadow map casting and receiving to every layer, on WebGPU and WebGL2. */
 export const shadowMapPlugin: ShaderPlugin = {
   name: 'deckShadowMap',
   module: shadowMap,
@@ -77,6 +136,8 @@ export const shadowMapPlugin: ShaderPlugin = {
   },
   injections: {
     'wgsl:vs:DECKGL_FILTER_GL_POSITION': CASTER_WGSL,
-    'wgsl:fs:DECKGL_FILTER_COLOR': RECEIVER_WGSL
+    'glsl:vs:DECKGL_FILTER_GL_POSITION': CASTER_GLSL,
+    'wgsl:fs:DECKGL_FILTER_COLOR': RECEIVER_WGSL,
+    'glsl:fs:DECKGL_FILTER_COLOR': RECEIVER_GLSL
   }
 };

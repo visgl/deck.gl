@@ -94,6 +94,7 @@ export class ShadowMapEffect implements Effect {
         device.submit();
       }
     });
+    this.casterPass!.resetCasterState(this.emptyShadowProps!);
     this.frame = {shadow: shadowProps, camera, viewport};
   }
 

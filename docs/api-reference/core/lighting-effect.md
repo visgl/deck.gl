@@ -35,12 +35,10 @@ Array of [DirectionalLight](./directional-light.md) source which emits from a sp
 
 * Default: two directional light sources
 
-| Light Source |      Color      | Intensity |   Direction  |  _shadow  |
-|:------------:|:---------------:|:---------:|:------------:|:--------:|
-| 1            | [255, 255, 255] | 1.0       | [-1, -3, -1] |   false  |
-| 2            | [255, 255, 255] | 0.9       | [1, 8, -2.5] |   false  |
-
-* For rendering experimental shadow effect, `_shadow` prop of [DirectionalLight](./directional-light.md) must be set to `true`. The effect can be toggled on and off for a layer by setting layer's `shadowEnabled` prop.
+| Light Source |      Color      | Intensity |   Direction  | castShadows |
+|:------------:|:---------------:|:---------:|:------------:|:-----------:|
+| 1            | [255, 255, 255] | 1.0       | [-1, -3, -1] |    false    |
+| 2            | [255, 255, 255] | 0.9       | [1, 8, -2.5] |    false    |
 
 #### `pointLights` (PointLight[], optional) {#pointlights}
 
@@ -48,6 +46,23 @@ Array of [PointLight](./point-light.md) source which emits from a point in all d
 
 * Default: `[]`
 
+
+## Shadows
+
+Set [`castShadows`](./directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to render soft, cascaded shadows for it with luma.gl's `ShadowMapRenderer`, on WebGPU and WebGL2.
+
+```js
+new LightingEffect({
+  ambient: new AmbientLight({intensity: 0.4}),
+  sun: new DirectionalLight({direction: [1, -0.5, -1], castShadows: true})
+});
+```
+
+* Up to 4 lights can cast shadows at once. Further casting lights are ignored with a warning.
+* Shadows tint the final color toward `shadowColor`, a normalized RGBA color with default `[0, 0, 0, 200 / 255]`. Inside a shadow, the tint also darkens the other lights and the ambient light.
+* A layer with `shadowEnabled: false` receives shadows but does not cast them.
+* Shadows are fitted to the first viewport. Other views and repeated world copies use the same shadow maps, and are lit outside them.
+* In interleaved mode with a base map, each layer group renders its own shadow maps, so a layer only receives shadows cast by layers in its own group.
 
 ## Remarks
 

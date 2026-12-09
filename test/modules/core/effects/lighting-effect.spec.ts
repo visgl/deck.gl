@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import {AmbientLight, LightingEffect} from '@deck.gl/core';
-import {_CameraLight as CameraLight, DirectionalLight, PointLight} from '@deck.gl/core';
+import {_CameraLight as CameraLight, DirectionalLight, PointLight, log} from '@deck.gl/core';
+import {_SunLight as SunLight} from '@deck.gl/core';
 import {MapView, LayerManager, WebMercatorViewport} from '@deck.gl/core';
 import {PolygonLayer} from '@deck.gl/layers';
 import {equals, Matrix4} from '@math.gl/core/matrix';
@@ -118,81 +119,120 @@ test('LightingEffect uses Deck color conventions for custom light colors', () =>
   manager.finalize();
 });
 
-test('LightingEffect#setProps toggles shadow resources', () => {
-  const makeLight = (shadow: boolean) =>
-    new DirectionalLight({
-      color: [255, 255, 255],
-      intensity: 1.0,
-      direction: [10, -20, -30],
-      _shadow: shadow
-    });
+/** Creates a directional light that casts shadows when `castShadows` is set. */
+function makeDirectionalLight(
+  castShadows: boolean,
+  color = [255, 255, 255] as [number, number, number]
+) {
+  return new DirectionalLight({color, intensity: 1.0, direction: [10, -20, -30], castShadows});
+}
 
-  const layer = new PolygonLayer({
+/** Creates a polygon layer with some fixture data. */
+function makePolygonLayer() {
+  return new PolygonLayer({
     data: FIXTURES.polygons.slice(0, 3),
     getPolygon: f => f,
     getFillColor: (f, {index}) => [index, 0, 0]
   });
+}
 
+test('DirectionalLight#castShadows maps the deprecated _shadow alias', () => {
+  const deprecated = vi.spyOn(log, 'deprecated').mockReturnValue(() => {});
+  try {
+    expect(new DirectionalLight().castShadows, 'defaults to false').toBe(false);
+    expect(new DirectionalLight({castShadows: true}).castShadows).toBe(true);
+    expect(deprecated, 'castShadows does not warn').not.toHaveBeenCalled();
+
+    const light = new DirectionalLight({_shadow: true});
+    expect(light.castShadows, '_shadow maps to castShadows').toBe(true);
+    expect(light.shadow, 'shadow reads castShadows').toBe(true);
+    expect(deprecated).toHaveBeenCalledWith('_shadow', 'castShadows');
+    expect(
+      new DirectionalLight({_shadow: true, castShadows: false}).castShadows,
+      'castShadows wins over _shadow'
+    ).toBe(false);
+
+    const sunLight = new SunLight({timestamp: 0, _shadow: true});
+    expect(sunLight.castShadows, 'SunLight maps _shadow').toBe(true);
+  } finally {
+    deprecated.mockRestore();
+  }
+});
+
+test('LightingEffect#setProps creates and releases the shadow renderer', () => {
   const layerManager = new LayerManager(device, {viewport: testViewport});
-  layerManager.setLayers([layer]);
+  layerManager.setLayers([makePolygonLayer()]);
   const hasShadowModule = () =>
-    layerManager.context.defaultShaderModules.some(module => module.name === 'shadow');
+    layerManager.context.defaultShaderModules.some(module => module.name === 'deckShadowMap');
 
-  const lightingEffect = new LightingEffect({dirLight: makeLight(true)});
+  const lightingEffect = new LightingEffect({dirLight: makeDirectionalLight(false)});
   const effectContext = makeMockContext(device, layerManager);
   lightingEffect.setup(effectContext);
+  expect(lightingEffect.shadowRenderer, 'no renderer without casting lights').toBeFalsy();
+  expect(hasShadowModule(), 'no shadow module without casting lights').toBe(false);
+  expect(lightingEffect.useInPicking, 'skips picking without casting lights').toBe(false);
+
+  lightingEffect.setProps({dirLight: makeDirectionalLight(true)});
+  expect(lightingEffect.shadowRenderer, 'renderer is created').toBeTruthy();
+  expect(hasShadowModule(), 'shadow module is added').toBe(true);
+  expect(lightingEffect.useInPicking, 'joins picking to neutralize receivers').toBe(true);
   layerManager.updateLayers();
 
-  expect(lightingEffect.shadowPasses.length, 'shadow passes are created').toBe(1);
-  expect(hasShadowModule(), 'shadow module is added').toBe(true);
-
-  lightingEffect.setProps({dirLight: makeLight(false)});
-
-  expect(lightingEffect.shadowPasses.length, 'shadow passes are released').toBe(0);
-  expect(lightingEffect.dummyShadowMap, 'dummy shadow map is released').toBeFalsy();
+  lightingEffect.setProps({dirLight: makeDirectionalLight(false)});
+  expect(lightingEffect.shadowRenderer, 'renderer is released').toBeFalsy();
+  expect(lightingEffect.emptyShadowProps, 'neutral shadow props are released').toBeFalsy();
   expect(hasShadowModule(), 'shadow module is removed').toBe(false);
   expect(layerManager.needsUpdate(), 'layers are rebuilt without the shadow module').toBeTruthy();
   layerManager.updateLayers();
 
-  lightingEffect.setProps({dirLight: makeLight(true)});
-
-  expect(lightingEffect.shadowPasses.length, 'shadow passes are recreated').toBe(1);
+  lightingEffect.setProps({dirLight: makeDirectionalLight(true)});
+  expect(lightingEffect.shadowRenderer, 'renderer is recreated').toBeTruthy();
   expect(hasShadowModule(), 'shadow module is added again').toBe(true);
 
   lightingEffect.cleanup(effectContext);
+  expect(lightingEffect.shadowRenderer, 'cleanup releases the renderer').toBeFalsy();
+  expect(hasShadowModule(), 'cleanup removes the shadow module').toBe(false);
   layerManager.finalize();
 });
 
-test('LightingEffect#preRender, cleanup', () => {
-  const dirLight0 = new DirectionalLight({
-    color: [255, 255, 255],
-    intensity: 1.0,
-    direction: [10, -20, -30],
-    _shadow: true
+test('LightingEffect keeps the material index of each casting light', () => {
+  const red = makeDirectionalLight(false, [255, 0, 0]);
+  const green = makeDirectionalLight(true, [0, 255, 0]);
+  const lightingEffect = new LightingEffect({red, green});
+  expect(lightingEffect._getCastingLights()).toEqual([{light: green, materialIndex: 1}]);
+
+  const swapped = new LightingEffect({green, red});
+  expect(swapped._getCastingLights()).toEqual([{light: green, materialIndex: 0}]);
+});
+
+test('LightingEffect warns and ignores casting lights beyond the renderer limit', () => {
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  try {
+    const lights = Object.fromEntries(
+      Array.from({length: 5}, (_, i) => [`light${i}`, makeDirectionalLight(true)])
+    );
+    const lightingEffect = new LightingEffect(lights);
+    const castingLights = lightingEffect._getCastingLights();
+    expect(castingLights.length, 'only 4 lights cast').toBe(4);
+    expect(castingLights.map(({materialIndex}) => materialIndex)).toEqual([0, 1, 2, 3]);
+    expect(warn).toHaveBeenCalled();
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test('LightingEffect#preRender renders shadow maps and resets the caster state', () => {
+  const lightingEffect = new LightingEffect({
+    dirLight0: makeDirectionalLight(true),
+    dirLight1: new DirectionalLight({direction: [-10, -20, -30], castShadows: true})
   });
-
-  const dirLight1 = new DirectionalLight({
-    color: [255, 255, 255],
-    intensity: 1.0,
-    direction: [-10, -20, -30],
-    _shadow: true
-  });
-
-  const lightingEffect = new LightingEffect({dirLight0, dirLight1});
-
-  const layer = new PolygonLayer({
-    data: FIXTURES.polygons.slice(0, 3),
-    getPolygon: f => f,
-    getFillColor: (f, {index}) => [index, 0, 0]
-  });
-
-  layer.context = {viewport: testViewport};
-
+  const layer = makePolygonLayer();
   const layerManager = new LayerManager(device, {viewport: testViewport});
   layerManager.setLayers([layer]);
 
   const effectContext = makeMockContext(device, layerManager);
   lightingEffect.setup(effectContext);
+  layerManager.updateLayers();
 
   lightingEffect.preRender({
     layers: layerManager.getLayers(),
@@ -201,13 +241,29 @@ test('LightingEffect#preRender, cleanup', () => {
     pixelRatio: 1
   });
 
-  expect(lightingEffect.shadowPasses.length, 'LightingEffect creates shadow passes').toBe(2);
-  expect(lightingEffect.dummyShadowMap, 'LightingEffect creates dummy shadow map').toBeTruthy();
+  expect(lightingEffect.shadowFrame, 'shadow maps are rendered').toBeTruthy();
+  let modelCount = 0;
+  for (const sublayer of layerManager.getLayers().filter(l => !l.isComposite)) {
+    for (const model of sublayer.getModels()) {
+      // Passes without this effect, such as the collision pass, must not draw casters.
+      expect(model.shaderInputs.getUniformValues().deckShadowMap?.caster, model.id).toBe(0);
+      modelCount++;
+    }
+  }
+  expect(modelCount, 'casters were drawn').toBeGreaterThan(0);
+
+  const picking = lightingEffect.getShaderModuleProps(layer, {}, 'picking:hover');
+  expect(picking.lighting, 'picking keeps its own lighting').toBe(undefined);
+  expect(picking.shadow, 'picking samples neutral shadow maps').toBe(
+    lightingEffect.emptyShadowProps
+  );
+  const screen = lightingEffect.getShaderModuleProps(layer, {}, 'screen');
+  expect(screen.shadow, 'screen samples this frame').toBe(lightingEffect.shadowFrame.shadow);
+  expect(screen.lighting.lights.length).toBe(2);
 
   lightingEffect.cleanup(effectContext);
   layerManager.finalize();
-  expect(lightingEffect.shadowPasses.length, 'LightingEffect creates shadow passes').toBe(0);
-  expect(lightingEffect.dummyShadowMap, 'LightingEffect cleans up dummy shadow map').toBeFalsy();
+  expect(lightingEffect.shadowFrame, 'cleanup releases the frame').toBeFalsy();
 });
 
 // Independently specified WGS84 lights must share the rendered geometry's reference.
