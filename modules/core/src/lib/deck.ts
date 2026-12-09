@@ -755,10 +755,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       // Not yet initialized
       return;
     }
-    const canvas = this._ownedCanvas;
-    if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
+    if (this._ownedCanvasNeedsSize && this._ownedCanvas && this.canvas === this._ownedCanvas) {
       const canvasContext = this._canvasContext;
-      if (!canvasContext?.isInitialized || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) {
+      if (!canvasContext?.isInitialized || this._isOwnedCanvasWithoutLayout()) {
         return;
       }
       // A positive live layout can appear before the resize observer updates luma’s size.
@@ -2047,6 +2046,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (!this.layerManager || !this.viewManager) {
       return true;
     }
+    // `redraw` keeps the initial redraw flags until a hidden owned canvas gets a layout.
+    // The resize wake restarts the loop when it does.
+    if (this._isOwnedCanvasWithoutLayout()) {
+      return false;
+    }
     return Boolean(
       this.needsRedraw({clearRedrawFlags: false}) ||
         // `updateLayers` skips layers without a viewport, e.g. on a zero-size canvas.
@@ -2056,6 +2060,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         Object.values(this.viewManager.controllers).some(controller =>
           controller?.isTransitioning()
         )
+    );
+  }
+
+  /** Whether the owned canvas still waits for its first layout and has none, e.g. under `display: none` */
+  private _isOwnedCanvasWithoutLayout(): boolean {
+    const canvas = this._ownedCanvas;
+    return Boolean(
+      this._ownedCanvasNeedsSize &&
+        canvas &&
+        this.canvas === canvas &&
+        (canvas.clientWidth <= 0 || canvas.clientHeight <= 0)
     );
   }
 

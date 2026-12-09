@@ -643,7 +643,7 @@ Receives arguments:
 
 #### `_onMetrics` (Function) {#_onmetrics}
 
-(Experimental) Called once every second with performance metrics. Not called while no animation frames are requested, so `metrics` and the [StatsWidget](../widgets/stats-widget.md) keep their last values while idle.
+(Experimental) Called every 60 rendered frames with performance metrics. Not called while no animation frames are requested, so `metrics` and the [StatsWidget](../widgets/stats-widget.md) keep their last values while idle.
 
 Receives arguments:
 

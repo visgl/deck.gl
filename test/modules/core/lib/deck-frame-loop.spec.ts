@@ -6,6 +6,7 @@ import {test, expect, vi} from 'vitest';
 import {Deck, LinearInterpolator} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
+import {nullAdapter} from '@luma.gl/core/test-utils';
 import {sleep} from './async-iterator-test-utils';
 import type {DeckProps} from '@deck.gl/core';
 
@@ -383,4 +384,31 @@ test('Deck stops requesting frames while the canvas has no size', async () => {
 
   await expectIdle(frames);
   deck.finalize();
+});
+
+test('Deck stops requesting frames while its owned canvas is hidden', async () => {
+  const parent = document.createElement('div');
+  parent.style.cssText = 'display: none; width: 10px; height: 10px';
+  document.body.appendChild(parent);
+  let draws = 0;
+  const deck = new Deck({
+    parent,
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    viewState: VIEW_STATE,
+    layers: [],
+    onAfterRender: () => draws++
+  });
+  await vi.waitFor(() => expect(deck.isInitialized).toBe(true));
+  await sleep(100);
+  // @ts-expect-error protected member
+  const frames = vi.spyOn(deck.animationLoop, 'redraw');
+  await expectIdle(frames);
+  expect(draws, 'hidden canvas is not drawn').toBe(0);
+
+  parent.style.display = 'block';
+  await vi.waitFor(() => expect(draws, 'shown canvas is drawn').toBeGreaterThan(0));
+
+  await expectIdle(frames);
+  deck.finalize();
+  parent.remove();
 });
