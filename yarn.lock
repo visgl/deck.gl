@@ -1045,7 +1045,6 @@ __metadata:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ^10.0.3
     "@luma.gl/engine": ^10.0.3
-    "@probe.gl/test-utils": ^4.1.1
     vitest: ^4.0.18 || ^5.0.0
   peerDependenciesMeta:
     vitest:
@@ -3462,42 +3461,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@probe.gl/env@npm:4.1.2":
-  version: 4.1.2
-  resolution: "@probe.gl/env@npm:4.1.2"
-  checksum: 10c0/68f6e5b2379f9f35c98c14bb9c35c46aba00c000fd49d02cf80ed1028a904a650ac69e6ad9016d15357eda76f5e6c9761491640fae8a182263af9e079115306a
-  languageName: node
-  linkType: hard
-
-"@probe.gl/log@npm:4.1.2":
-  version: 4.1.2
-  resolution: "@probe.gl/log@npm:4.1.2"
-  dependencies:
-    "@probe.gl/env": "npm:4.1.2"
-  checksum: 10c0/f5bf1a5bea94ad2c4779406a03715c7d89fd4627f43ef58342d91b17cc5ca2d56cd036217cf791b7ed12312d5cbcb597ab947815de4cc1efbf4c839f719cb2c3
-  languageName: node
-  linkType: hard
-
 "@probe.gl/stats@npm:^4.1.1":
   version: 4.1.2
   resolution: "@probe.gl/stats@npm:4.1.2"
   checksum: 10c0/4c876bca5f0ca7f599c27a8b8e36aea62d9efb57f39c678023f2da97e3a37323ea9e6e704d5258bafbb2384c906129a8459136f84ebfaf4f4bdbae978f2e1ad7
-  languageName: node
-  linkType: hard
-
-"@probe.gl/test-utils@npm:^4.1.1":
-  version: 4.1.2
-  resolution: "@probe.gl/test-utils@npm:4.1.2"
-  dependencies:
-    "@probe.gl/log": "npm:4.1.2"
-    "@types/pngjs": "npm:^6.0.1"
-    pixelmatch: "npm:^4.0.2"
-  peerDependencies:
-    puppeteer: ">=19"
-  peerDependenciesMeta:
-    puppeteer:
-      optional: true
-  checksum: 10c0/8cacd60549f25c3ae04f46d44ee7a84b8e466a00e4c6cc52753f25a837129c541131953e4a82e441e1807648d6e218bffeabd650c92b5169130f6ab4fc340009
   languageName: node
   linkType: hard
 
@@ -4328,7 +4295,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/pngjs@npm:^6.0.1, @types/pngjs@npm:^6.0.5":
+"@types/pngjs@npm:^6.0.5":
   version: 6.0.5
   resolution: "@types/pngjs@npm:6.0.5"
   dependencies:
@@ -6508,7 +6475,6 @@ __metadata:
     "@luma.gl/core": "npm:^10.0.3"
     "@luma.gl/engine": "npm:^10.0.3"
     "@math.gl/geospatial": "npm:^5.0.6"
-    "@probe.gl/test-utils": "npm:^4.1.1"
     "@testing-library/dom": "npm:^10.4.0"
     "@testing-library/react": "npm:^16.3.2"
     "@types/jscodeshift": "npm:^17.3.0"
@@ -10833,17 +10799,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pixelmatch@npm:^4.0.2":
-  version: 4.0.2
-  resolution: "pixelmatch@npm:4.0.2"
-  dependencies:
-    pngjs: "npm:^3.0.0"
-  bin:
-    pixelmatch: bin/pixelmatch
-  checksum: 10c0/81fee4a8f3f8d462ada5fc7809399384f99c137fa44974e9eddd52dcd0f0d5838387e2c4cd2397f6adbbc2a6728688ff6124faf0091a1c776d57277f9d42e9fa
-  languageName: node
-  linkType: hard
-
 "pixelmatch@npm:^7.1.0":
   version: 7.2.0
   resolution: "pixelmatch@npm:7.2.0"
@@ -10908,13 +10863,6 @@ __metadata:
   dependencies:
     fflate: "npm:^0.8.3"
   checksum: 10c0/b524df90a94da2e0895f985131a48526ab79ca09acbb7c16b5f09d4e1c7671f9c745a9b971bcbc9a2b76d592387b5a3212008204493ca408a7952a673f7e64f9
-  languageName: node
-  linkType: hard
-
-"pngjs@npm:^3.0.0":
-  version: 3.4.0
-  resolution: "pngjs@npm:3.4.0"
-  checksum: 10c0/88ee73e2ad3f736e0b2573722309eb80bd2aa28916f0862379b4fd0f904751b4f61bb6bd1ecd7d4242d331f2b5c28c13309dd4b7d89a9b78306e35122fdc5011
   languageName: node
   linkType: hard
 
