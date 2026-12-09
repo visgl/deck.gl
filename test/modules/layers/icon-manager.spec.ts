@@ -337,7 +337,7 @@ test.each(['iconMapping', 'iconAtlas'] as const)(
       width: 32,
       height: 16
     }));
-    iconManager.setProps({autoPacking: true, loadOptions: {fetch: fetchIcon}});
+    iconManager.setProps({autoPacking: true, loadOptions: {core: {fetch: fetchIcon}}});
     iconManager.packIcons(icons, d => d);
     const texture = iconManager.getTexture();
     const copyExternalImage = vi.spyOn(Object.getPrototypeOf(texture), 'copyExternalImage');
@@ -378,7 +378,7 @@ test.each(['iconMapping', 'iconAtlas'] as const)(
       try {
         await vi.waitUntil(() => iconManager.isLoaded);
       } finally {
-        iconAtlas?.delete();
+        iconAtlas?.destroy();
         copyExternalImage.mockRestore();
       }
     }
