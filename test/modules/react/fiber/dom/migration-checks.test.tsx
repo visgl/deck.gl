@@ -49,6 +49,13 @@ describe('deck.gl 9 usage', () => {
     );
   });
 
+  it('checks children in an iterable that is not an array', () => {
+    const children = new Set([createElement(DeckMapView as unknown as React.FC)]);
+    expect(() => checkDeck9Usage({}, children as unknown as React.ReactNode)).toThrow(
+      /<MapView> is a deck\.gl class/
+    );
+  });
+
   it('accepts components, fragments and empty children', () => {
     const children = [createElement(ScatterplotLayer, {id: 'points', key: 'points'}), null, false];
     expect(() => checkDeck9Usage({}, children)).not.toThrow();

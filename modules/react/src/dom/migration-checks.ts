@@ -55,14 +55,32 @@ function getImportAdvice(type: unknown): string | null {
 }
 
 /**
+ * Lists the children React would render from `node`: arrays and other iterables hold children,
+ * as they do for React, and anything else is one child.
+ * @param node A `children` value, or an entry of one.
+ * @param into The list to add to.
+ * @returns `into`.
+ */
+function flattenChildren(node: unknown, into: unknown[] = []): unknown[] {
+  if (node && typeof node === 'object' && Symbol.iterator in node && !isValidElement(node)) {
+    for (const child of node as Iterable<unknown>) {
+      flattenChildren(child, into);
+    }
+  } else {
+    into.push(node);
+  }
+  return into;
+}
+
+/**
  * Reports deck.gl 9 usage that this renderer can't render, with a link to the migration guide.
  * Without it a function child is dropped, and a deck.gl class used as JSX fails inside React
  * with "Class constructor cannot be invoked without 'new'".
  * @throws If `children` is a function, or a direct child is a deck.gl layer, view or widget class.
  */
 export function checkDeck9Usage(props: object, children: ReactNode): void {
-  /** The direct children. React's `Children` helpers skip functions, so walk the arrays here. */
-  const list: unknown[] = Array.isArray(children) ? children.flat(Infinity) : [children];
+  /** The direct children. React's `Children` helpers skip functions, so they are walked here. */
+  const list = flattenChildren(children);
   if (list.some(child => typeof child === 'function')) {
     throw new Error(
       'DeckGL: a function child is not rendered. Move it into <Html>, whose function child ' +
