@@ -215,24 +215,28 @@ test('LayerExtension#CompositeLayer passthrough', () => {
   expect(MockExtension.finalizeCalled, 'finalizeState called').toBe(2);
 });
 
-test('LayerExtension warns about removed shader module injections', () => {
-  const legacyModule = {name: 'legacyTint', inject: {'fs:#main-end': 'INVALID_SHADER_SOURCE;'}};
-  const extension = new LayerExtension();
-  vi.spyOn(extension, 'getShaders').mockReturnValue({
-    modules: [{name: 'legacyTintParent', dependencies: [legacyModule]}]
-  });
-  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
-  try {
-    testLayer({
-      Layer: ScatterplotLayer,
-      testCases: [{props: {data: [], extensions: [extension]}}],
-      onError: error => {
-        throw error;
-      }
-    });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('legacyTint'));
-    expect(legacyModule.inject['fs:#main-end']).toBe('INVALID_SHADER_SOURCE;');
-  } finally {
-    warn.mockRestore();
+test.each(['module', 'plugin'] as const)(
+  'LayerExtension warns about removed injections in a %s dependency',
+  source => {
+    const legacyModule = {name: 'legacyTint', inject: {'fs:#main-end': 'INVALID_SHADER_SOURCE;'}};
+    const extension = new LayerExtension();
+    const module = {name: 'legacyTintParent', dependencies: [legacyModule]};
+    vi.spyOn(extension, 'getShaders').mockReturnValue(
+      source === 'module' ? {modules: [module]} : {plugins: [{name: 'legacyTintPlugin', module}]}
+    );
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+    try {
+      testLayer({
+        Layer: ScatterplotLayer,
+        testCases: [{props: {data: [], extensions: [extension]}}],
+        onError: error => {
+          throw error;
+        }
+      });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('legacyTint'));
+      expect(legacyModule.inject['fs:#main-end']).toBe('INVALID_SHADER_SOURCE;');
+    } finally {
+      warn.mockRestore();
+    }
   }
-});
+);

@@ -23,6 +23,7 @@ import {
   ROW_ACCESSOR_COLUMNS_SYMBOL
 } from '../lifecycle/constants';
 import {count} from '../utils/count';
+import {mergeShaderPluginModules, type ShaderPlugin} from '@luma.gl/shaders';
 import {getShaderModuleDependencies} from '@luma.gl/shaders/api';
 import log from '../utils/log';
 import debug from '../debug/index';
@@ -809,7 +810,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     for (const extension of extensions) {
       shaders = mergeShaders(shaders, extension.getShaders.call(this, extension));
     }
-    for (const shaderModule of getShaderModuleDependencies(shaders.modules || [])) {
+    const pluginModules = (shaders.plugins as ShaderPlugin[] | undefined)?.flatMap(plugin =>
+      plugin.module ? [plugin.module] : []
+    );
+    const shaderModules = mergeShaderPluginModules(shaders.modules, pluginModules);
+    for (const shaderModule of getShaderModuleDependencies(shaderModules)) {
       if ('inject' in shaderModule) {
         log.warn(
           `Shader module "${shaderModule.name}" uses the removed "inject" field. Move its injections to a ShaderPlugin.`
