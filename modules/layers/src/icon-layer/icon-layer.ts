@@ -554,13 +554,9 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
         this.state.columns.draw(
           model,
           this.context.renderPass,
-          offset => {
-            model.setInstanceCount(
-              Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-            );
-            model.shaderInputs.setProps({icon: {rowIndexOffset: offset}});
-          },
-          opts?.modelDrawOptions
+          offset => model.shaderInputs.setProps({icon: {rowIndexOffset: offset}}),
+          opts?.modelDrawOptions,
+          this.getNumInstances()
         );
       } else {
         model.draw(this.context.renderPass, opts?.modelDrawOptions);

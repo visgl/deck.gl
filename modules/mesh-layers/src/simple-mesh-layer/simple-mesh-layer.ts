@@ -603,13 +603,9 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
       columns.draw(
         model,
         renderPass,
-        rowIndexOffset => {
-          model.setInstanceCount(
-            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - rowIndexOffset))
-          );
-          model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}});
-        },
-        opts.modelDrawOptions
+        rowIndexOffset => model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}}),
+        opts.modelDrawOptions,
+        this.getNumInstances()
       );
     } else {
       model.draw(renderPass, opts.modelDrawOptions);

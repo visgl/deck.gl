@@ -311,13 +311,9 @@ export default class PointCloudLayer<DataT = any, ExtraPropsT extends {} = {}> e
       this.state.columns.draw(
         model,
         this.context.renderPass,
-        offset => {
-          model.setInstanceCount(
-            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-          );
-          model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}});
-        },
-        opts.modelDrawOptions
+        offset => model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}}),
+        opts.modelDrawOptions,
+        this.getNumInstances()
       );
     } else model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
