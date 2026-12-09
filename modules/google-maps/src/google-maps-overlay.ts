@@ -54,7 +54,7 @@ export default class GoogleMapsOverlay {
   private _overlay: google.maps.WebGLOverlayView | google.maps.OverlayView | null = null;
   private _positioningOverlay: google.maps.OverlayView | null = null;
   private _positioningContainer: HTMLElement | null = null;
-  private _renderingType: google.maps.RenderingType | null = null;
+  private _renderingType: ReturnType<google.maps.Map['getRenderingType']> | null = null;
   private _renderingTypeListener: google.maps.MapsEventListener | null = null;
   private _externalFramebuffer: {
     handle: WebGLFramebuffer;

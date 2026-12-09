@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
+import type {MeshAttributes} from '@loaders.gl/core/schema';
 
 import {
   Layer,
@@ -38,6 +39,14 @@ import {shaderWGSL} from './point-cloud-layer.wgsl';
 const defaultPosition = (x: any) => x.position;
 
 const DEFAULT_NORMAL = [0, 0, 1] as const;
+
+/** Point cloud input with loaders.gl mesh attributes. */
+export type LoadersGLPointCloudData = {
+  /** Number of points in the attribute arrays. */
+  header: {vertexCount: number};
+  /** Attributes keyed by loaders.gl semantics such as POSITION and COLOR_0. */
+  attributes: MeshAttributes;
+};
 
 const defaultProps: DefaultProps<PointCloudLayerProps> = {
   sizeUnits: 'pixels',
@@ -83,7 +92,7 @@ export type PointCloudLayerProps<DataT = unknown> = _PointCloudLayerProps<DataT>
 
 /** Properties added by PointCloudLayer. */
 type _PointCloudLayerProps<DataT> = PointCloudColumnProps & {
-  data: LayerDataSource<DataT>;
+  data: LayerDataSource<DataT> | LoadersGLPointCloudData | Promise<LoadersGLPointCloudData>;
   /**
    * The units of the point size, one of `'meters'`, `'common'`, and `'pixels'`.
    * @default 'pixels'
@@ -308,9 +317,9 @@ export default class PointCloudLayer<DataT = any, ExtraPropsT extends {} = {}> e
           );
           model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}});
         },
-        this.getModelDrawOptions(model, opts)
+        opts.modelDrawOptions
       );
-    } else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
+    } else model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 
   protected _getModel(): GPUVectorModel {

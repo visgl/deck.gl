@@ -336,14 +336,14 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
     model.shaderInputs.setProps({line: lineProps});
     if (this.state.columns) {
       this.drawColumns(model, opts);
-    } else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
+    } else model.draw(this.context.renderPass, opts.modelDrawOptions);
 
     if (wrapLongitude) {
       // Render a second copy for the clipped lines at the 180th meridian
       const wrapped = this.state.columns ? this.state.wrappedModel! : model;
       wrapped.shaderInputs.setProps({line: {...lineProps, useShortestPath: -1}});
       if (this.state.columns) this.drawColumns(wrapped, opts);
-      else wrapped.draw(this.context.renderPass, this.getModelDrawOptions(wrapped, opts));
+      else wrapped.draw(this.context.renderPass, opts.modelDrawOptions);
     }
   }
 
@@ -358,7 +358,7 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
         );
         model.shaderInputs.setProps({line: {rowIndexOffset: offset}});
       },
-      this.getModelDrawOptions(model, opts)
+      opts.modelDrawOptions
     );
   }
 

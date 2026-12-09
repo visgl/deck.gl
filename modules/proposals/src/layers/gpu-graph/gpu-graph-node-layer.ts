@@ -281,7 +281,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'> & {
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'> & {
       shaderModuleProps?: {picking?: {isActive?: number | boolean}};
     }
   ): void {
@@ -303,7 +303,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
     ]);
     styleUniforms.write(new Uint8Array(style));
     model.setInstanceCount(this.props.vertexCount);
-    model.draw(renderPass, this.getModelDrawOptions(model, opts));
+    model.draw(renderPass, opts.modelDrawOptions);
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

@@ -3,13 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
-import {
-  Layer,
-  LayerExtension,
-  LayerManager,
-  Viewport,
-  _withBatchPipelineParameters
-} from '@deck.gl/core';
+import {Layer, LayerExtension, LayerManager, Viewport} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import type {RenderPass, RenderPipelineParameters} from '@luma.gl/core';
 import type {GPUVectorModel, ModelDrawOptions} from '@luma.gl/engine';
@@ -93,8 +87,8 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
       drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       return true;
     },
-    drawBatches(_pass: RenderPass) {
-      drawnParameters.push(this.parameters);
+    drawBatches(_pass: RenderPass, _batches: object, options?: ModelDrawOptions) {
+      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       throw new Error('batch draw failed');
     },
     destroy() {}
@@ -150,25 +144,18 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     draw({blend: true});
     const [triangle, strip, line, point] = submittedOptions.slice(-4);
     const callbackOptions = layerDraw.mock.lastCall?.[0];
-    expect(triangle).toBe(callbackOptions?.triangleModelDrawOptions);
+    expect(triangle).toBe(callbackOptions?.modelDrawOptions);
     expect(strip).toBe(triangle);
-    expect(line).toBe(callbackOptions?.modelDrawOptions);
-    expect(point).toBe(line);
+    expect(line).toBe(triangle);
+    expect(point).toBe(triangle);
     expect(triangle?.pipelineParameters).toEqual({
       blend: true,
       depthBias: 4,
       depthBiasSlopeScale: 1
     });
-    expect(line?.pipelineParameters).toEqual({blend: true});
 
-    // Explicit GPU batches bypass Model.draw() in luma.gl 10.0.2.
     layerDraw.mockImplementation(({modelDrawOptions}) => {
-      expect(modelDrawOptions).toEqual({pipelineParameters: {blend: false}});
-      _withBatchPipelineParameters(
-        model as unknown as GPUVectorModel,
-        modelDrawOptions?.pipelineParameters,
-        () => model.drawBatches(renderPass)
-      );
+      model.drawBatches(renderPass, {}, modelDrawOptions);
     });
     expect(() => draw({blend: false})).toThrow('batch draw failed');
     expect(drawnParameters.at(-1)).toMatchObject({cullMode: 'front', blend: false});

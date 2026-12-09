@@ -17,6 +17,7 @@ import {
 } from '@deck.gl/core';
 import {type Device, type RenderPipelineParameters} from '@luma.gl/core';
 import {pbrMaterial} from '@luma.gl/shaders';
+import {normalTransform} from '@luma.gl/shaders/modules';
 import type {Model} from '@luma.gl/engine/api';
 import {ScenegraphNode, GroupNode, ModelNode, orderDrawsByBlend} from '@luma.gl/engine/scenegraph';
 import {getPBREnvironmentUniforms, type PBRLightingEnvironment} from '@luma.gl/engine/lighting';
@@ -247,7 +248,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       pbr = {name: 'pbrMaterial'};
     }
 
-    const modules = [project32, color, picking, scenegraphUniforms, pbr];
+    const modules = [project32, color, picking, scenegraphUniforms, normalTransform, pbr];
     return super.getShaders({defines, vs, fs, source, modules});
   }
 
@@ -608,10 +609,10 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
             model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
             model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
           },
-          this.getModelDrawOptions(model, opts)
+          opts.modelDrawOptions
         );
       } else {
-        model.draw(renderPass, this.getModelDrawOptions(model, opts));
+        model.draw(renderPass, opts.modelDrawOptions);
       }
     }
 

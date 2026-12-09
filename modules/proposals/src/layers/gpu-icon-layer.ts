@@ -11,8 +11,7 @@ import {
   type LayerProps,
   type PickingInfo,
   type LayerDrawOptions,
-  type UpdateParameters,
-  _withBatchPipelineParameters
+  type UpdateParameters
 } from '@deck.gl/core';
 import {type Buffer, type Texture} from '@luma.gl/core';
 import {GPUVectorModel} from '@luma.gl/engine';
@@ -200,9 +199,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
       this.initializeState(this.context);
     }
   }
-  override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
-  ): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUIconLayerState;
     const {styleBuffer: previousStyleBuffer} = this.state as GPUIconLayerState;
@@ -235,28 +232,27 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
       8
     );
     uints.set([colors ? 1 : 0, sizes ? 1 : 0, angles ? 1 : 0, 0], 12);
-    _withBatchPipelineParameters(
-      model,
-      this.getModelDrawOptions(model, opts)?.pipelineParameters,
-      () =>
-        model.drawBatches(renderPass, {
-          vectors: {
-            positions: this.props.getPosition,
-            offsets: this.props.iconOffsets,
-            frames: this.props.iconFrames,
-            colorModes: this.props.iconColorModes,
-            colors,
-            sizes,
-            angles,
-            pixelOffsets: this.props.getPixelOffset
-          },
-          onBatch: batch => {
-            uints[15] = batch.rowIndexOffset;
-            const binding = getGPUVectorStyleBufferBinding(styleBuffer, 64, batch.batchIndex);
-            styleBuffer.write(new Uint8Array(bytes), binding.offset);
-            model.setBindings({iconStyle: binding});
-          }
-        })
+    model.drawBatches(
+      renderPass,
+      {
+        vectors: {
+          positions: this.props.getPosition,
+          offsets: this.props.iconOffsets,
+          frames: this.props.iconFrames,
+          colorModes: this.props.iconColorModes,
+          colors,
+          sizes,
+          angles,
+          pixelOffsets: this.props.getPixelOffset
+        },
+        onBatch: batch => {
+          uints[15] = batch.rowIndexOffset;
+          const binding = getGPUVectorStyleBufferBinding(styleBuffer, 64, batch.batchIndex);
+          styleBuffer.write(new Uint8Array(bytes), binding.offset);
+          model.setBindings({iconStyle: binding});
+        }
+      },
+      opts.modelDrawOptions
     );
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

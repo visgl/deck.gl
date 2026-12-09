@@ -560,10 +560,10 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
             );
             model.shaderInputs.setProps({icon: {rowIndexOffset: offset}});
           },
-          this.getModelDrawOptions(model, opts)
+          opts?.modelDrawOptions
         );
       } else {
-        model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
+        model.draw(this.context.renderPass, opts?.modelDrawOptions);
       }
     }
   }

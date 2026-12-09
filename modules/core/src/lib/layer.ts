@@ -240,8 +240,6 @@ export type LayerDrawOptions = {
   modelDrawOptions?: ModelDrawOptions;
   /** Dynamic WebGPU state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
-  /** WebGPU triangle draw options, including the layer polygon offset. */
-  triangleModelDrawOptions?: ModelDrawOptions;
 };
 
 type SharedLayerState = {
@@ -894,7 +892,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   // If state has a model, draw it with supplied uniforms
   draw(opts: LayerDrawOptions) {
     for (const model of this.getModels()) {
-      model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
+      model.draw(opts.renderPass, opts.modelDrawOptions);
     }
   }
 
@@ -1606,25 +1604,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
-  /** Selects the prepared draw options for the model's topology. */
-  protected getModelDrawOptions(
-    model: LumaGPUVectorModel,
-    {
-      modelDrawOptions,
-      triangleModelDrawOptions
-    }: Pick<LayerDrawOptions, 'modelDrawOptions' | 'triangleModelDrawOptions'> = {}
-  ): ModelDrawOptions | undefined {
-    // WebGPU requires zero depth bias for point and line pipelines.
-    if (
-      triangleModelDrawOptions &&
-      model.device.type === 'webgpu' &&
-      model.topology.startsWith('triangle')
-    ) {
-      return triangleModelDrawOptions;
-    }
-    return modelDrawOptions;
-  }
-
   // Calculates uniforms
   _drawLayer({
     renderPass,
@@ -1675,8 +1654,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         uniforms,
         parameters,
         context,
-        modelDrawOptions: pipelineParameters && {pipelineParameters},
-        triangleModelDrawOptions: pipelineParameters && {
+        modelDrawOptions: pipelineParameters && {
           pipelineParameters: {
             depthBias: Math.round(offsets[1]),
             depthBiasSlopeScale: offsets[0],

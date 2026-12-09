@@ -138,6 +138,6 @@ export default class HexagonCellLayer<ExtraPropsT extends {} = {}> extends Colum
       column: {extruded, coverage, radius},
       hexagon: hexagonProps
     });
-    fillModel.draw(this.context.renderPass, this.getModelDrawOptions(fillModel, opts));
+    fillModel.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 }

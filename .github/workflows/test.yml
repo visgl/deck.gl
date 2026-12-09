@@ -27,13 +27,15 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       - name: Build packages
         run: yarn build
@@ -70,13 +72,15 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       - name: Build packages
         run: yarn build
@@ -99,13 +103,15 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       - name: Build packages
         id: build-packages
@@ -222,13 +228,15 @@ jobs:
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       # test-website builds the packages from source before building the site.
       - name: Test website build
@@ -244,7 +252,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
@@ -282,6 +290,6 @@ jobs:
       - name: Test projection preprocessing and build worker
         working-directory: examples/experimental/projection-domains
         run: |
-          yarn --ignore-scripts
+          YARN_ENABLE_SCRIPTS=false yarn
           yarn test
           yarn build

@@ -9,9 +9,9 @@
   },
   "dependencies": {
     "@deck.gl/core": "^10.0.0-alpha.2",
-    "@deck.gl/google-maps": "^10.0.0-alpha.2",
     "@deck.gl/extensions": "^10.0.0-alpha.2",
     "@deck.gl/geo-layers": "^10.0.0-alpha.2",
+    "@deck.gl/google-maps": "^10.0.0-alpha.2",
     "@deck.gl/layers": "^10.0.0-alpha.2",
     "@deck.gl/mapbox": "^10.0.0-alpha.2",
     "@deck.gl/maplibre": "^10.0.0-alpha.2",
@@ -29,6 +29,9 @@
     "@types/react-dom": "^19.0.0",
     "@types/stats.js": "^0.17.4",
     "typescript": "^4.6.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

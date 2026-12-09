@@ -570,7 +570,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
     const {renderPass, context} = opts;
     for (const {model} of this.getLayerState().batches) {
       if (model.device.type === 'webgpu') setDeckArrowViewport(model, context.viewport);
-      model.draw(renderPass, this.getModelDrawOptions(model, opts));
+      model.draw(renderPass, opts.modelDrawOptions);
     }
   }
 

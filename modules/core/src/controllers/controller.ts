@@ -111,6 +111,19 @@ export type ControllerOptions = {
   rubberBand?: boolean;
 };
 
+/**
+ * The controller options that controller states keep beside the camera. `ViewManager` leaves them
+ * out of the view state it reports to the app, unless the app's view state has them.
+ *
+ * When a controller state starts to keep another option, add it here. The "controller states add
+ * only known keys" test fails until the new key is listed here or as view state.
+ */
+export const CONTROLLER_STATE_OPTIONS = [
+  'maxBounds',
+  'maxBoundsPadding',
+  'rubberBand'
+] as const satisfies readonly (keyof ControllerOptions)[];
+
 export type ControllerProps = {
   /** Identifier of the controller */
   id: string;

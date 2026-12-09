@@ -62,14 +62,12 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
     return renderer ? [getTextRendererModel(renderer)] : [];
   }
 
-  override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'triangleModelDrawOptions'>
-  ): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {renderer} = this.state as StorageTextLayerState;
     if (renderer) {
       const model = getTextRendererModel(renderer);
-      model.draw(renderPass, this.getModelDrawOptions(model, opts));
+      model.draw(renderPass, opts.modelDrawOptions);
     }
   }
 

@@ -500,7 +500,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
     renderPass: LayerDrawOptions['renderPass'],
     opts?: LayerDrawOptions
   ): void {
-    renderer.model.draw(renderPass, this.getModelDrawOptions(renderer.model, opts));
+    renderer.model.draw(renderPass, opts?.modelDrawOptions);
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {

@@ -185,7 +185,6 @@ export {
   LayerColumns as _LayerColumns,
   type ColumnDefinition as _ColumnDefinition
 } from './lib/layer-columns';
-export {withBatchPipelineParameters as _withBatchPipelineParameters} from './lib/luma-upstream/model-draw-options';
 export {resolveColumns as _resolveColumns} from './lib/resolve-columns';
 
 export {
