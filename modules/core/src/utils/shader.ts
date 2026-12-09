@@ -4,7 +4,9 @@
 
 import type {ShaderInjection} from '@luma.gl/shaders';
 
+/** Named shader sources with optional ordering on each entry. */
 type InjectionMap = Record<string, string | {injection: string; order: number}>;
+/** The descriptor injection forms accepted by the luma.gl assembler. */
 type Injections = InjectionMap | ShaderInjection[];
 
 // Merge two luma.gl shader descriptors

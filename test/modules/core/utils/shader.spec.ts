@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {project, phongMaterial} from '@deck.gl/core';
+import {getShaderAssembler, project, phongMaterial} from '@deck.gl/core';
+import {resolveShaderPlugins} from '@luma.gl/shaders';
 import {mergeShaders} from '@deck.gl/core/utils/shader';
 
 const TEST_SHADERS = {vs: 'vs', fs: 'fs'};
@@ -96,4 +97,30 @@ test('mergeShaders preserves ordered injections without coercing them to strings
   const next = {stage: 'vertex', target: '#decl', wgsl: 'const foo = 0.0;'};
   expect(mergeShaders(merged, {inject: [next]}).inject).toEqual([...merged.inject, next]);
   expect(target.inject['fs:DECKGL_FILTER_COLOR']).toEqual({injection: 'first();', order: -2});
+});
+
+test('a subclass plugin can run before equal-order descriptor injections', () => {
+  const shaders = mergeShaders(
+    {inject: {'fs:DECKGL_FILTER_COLOR': {injection: 'color.a += 0.25;', order: 0}}},
+    {inject: {'fs:DECKGL_FILTER_COLOR': 'color.a = 1.0;'}}
+  );
+  // TripsLayer adds its fade plugin after super.getShaders() merges the extensions.
+  const plugins = resolveShaderPlugins(
+    [{name: 'trip-fade', injections: {'glsl:fs:DECKGL_FILTER_COLOR': 'color.a *= 0.5;'}}],
+    'glsl'
+  );
+  const {fs} = getShaderAssembler('glsl').assembleGLSLShaderPair({
+    platformInfo: {type: 'webgl', shaderLanguage: 'glsl', shaderLanguageVersion: 300, gpu: ''},
+    vs: '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }',
+    fs: '#version 300 es\nprecision highp float;\nout vec4 color;\nvoid main() { DECKGL_FILTER_COLOR(color, geometry); }',
+    modules: [],
+    inject: shaders.inject,
+    pluginInjections: plugins.injections
+  });
+
+  const fade = fs.indexOf('color.a *= 0.5;');
+  const first = fs.indexOf('color.a += 0.25;');
+  expect(fade).toBeGreaterThanOrEqual(0);
+  expect(first).toBeGreaterThan(fade);
+  expect(fs.indexOf('color.a = 1.0;')).toBeGreaterThan(first);
 });
