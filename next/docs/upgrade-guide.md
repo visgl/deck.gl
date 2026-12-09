@@ -54,6 +54,28 @@ A View's [`clearColor`](https://deck.gl/next/docs/api-reference/core/view.md#cle
 
 `WebGLAggregator.getBins()` and `getResult(channel)` now return borrowed `GPUVector` views instead of binary attribute descriptors. They can still be passed directly as layer binary attributes. For direct buffer access, use `getGPUVectorData(vector)` from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride` instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
+### Custom WebGPU layer draws[​](#custom-webgpu-layer-draws "Direct link to Custom WebGPU layer draws")
+
+If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline parameters to each model. The inherited `Layer.draw()` already forwards them.
+
+```
+import type {LayerDrawOptions} from '@deck.gl/core';
+
+
+
+draw(options: LayerDrawOptions) {
+
+  const {model} = this.state;
+
+  model.draw(options.renderPass, options.modelDrawOptions);
+
+}
+```
+
+The draw options include the layer polygon offset. luma.gl applies depth bias to WebGPU triangle pipelines and ignores it for points and lines. GPU vector and table models also accept these options in `drawBatches()`, and WebGPU indirect draws accept them in `drawIndirect()`.
+
+Dynamic `renderPassParameters` are already active during the layer and extension callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to an individual model.
+
 ### luma.gl v10[​](#lumagl-v10 "Direct link to luma.gl v10")
 
 Update direct luma.gl dependencies to `^10.0.3`.
