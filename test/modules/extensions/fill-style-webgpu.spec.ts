@@ -44,6 +44,8 @@ test.each([
         fillPatternMapping: {pattern: {x: 0, y: 0, width: 1, height: 1}}
       };
   device.handle.pushErrorScope('validation');
+  // Set once the scope is popped, so that a failed assertion still closes it in `finally`.
+  let errorScope: Promise<GPUError | null> | null = null;
   try {
     manager.setLayers([
       new SolidPolygonLayer({
@@ -88,8 +90,12 @@ test.each([
     }
     await Promise.all(compilationChecks);
     await device.handle.queue.onSubmittedWorkDone();
-    expect(await device.handle.popErrorScope()).toBeNull();
+    errorScope = device.handle.popErrorScope();
+    expect(await errorScope).toBeNull();
   } finally {
+    if (!errorScope) {
+      await device.handle.popErrorScope();
+    }
     manager.finalize();
     atlas.destroy();
   }
