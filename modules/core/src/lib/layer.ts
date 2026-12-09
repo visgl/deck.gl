@@ -1648,26 +1648,17 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         context.device.setParametersWebGL({polygonOffset: offsets});
       }
 
-      const opts: LayerDrawOptions = {
-        renderPass,
-        shaderModuleProps,
-        uniforms,
-        parameters,
-        context,
-        modelDrawOptions:
-          context.device instanceof WebGLDevice
-            ? {pipelineParameters: parameters}
-            : pipelineParameters && {
-                pipelineParameters: {
-                  depthBias: Math.round(offsets[1]),
-                  depthBiasSlopeScale: offsets[0],
-                  ...pipelineParameters
-                }
-              },
-        renderPassParameters
-      };
       const webgl = context.device instanceof WebGLDevice;
-      const draw = () => {
+      const draw = (modelDrawOptions?: ModelDrawOptions) => {
+        const opts: LayerDrawOptions = {
+          renderPass,
+          shaderModuleProps,
+          uniforms,
+          parameters,
+          context,
+          modelDrawOptions,
+          renderPassParameters
+        };
         const previousParameters =
           !webgl || renderPassParameters ? renderPass.getParameters() : undefined;
         try {
@@ -1696,9 +1687,19 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         } else if (colorMask) {
           Object.assign(webGLParameters, {colorMask});
         }
-        context.device.withParametersWebGL(webGLParameters, draw);
+        context.device.withParametersWebGL(webGLParameters, () =>
+          draw({pipelineParameters: parameters})
+        );
       } else {
-        draw();
+        draw(
+          pipelineParameters && {
+            pipelineParameters: {
+              depthBias: Math.round(offsets[1]),
+              depthBiasSlopeScale: offsets[0],
+              ...pipelineParameters
+            }
+          }
+        );
       }
     } finally {
       this.props = currentProps;
