@@ -142,6 +142,7 @@ export {
   DeckGL,
   createDeckGL,
   Html,
+  useAfterRender,
   useDeck,
   useProjection,
   useViewState,
