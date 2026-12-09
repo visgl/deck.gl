@@ -580,13 +580,9 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     this.state.columns.draw(
       model,
       this.context.renderPass,
-      rowIndexOffset => {
-        model.setInstanceCount(
-          Math.max(0, Math.min(model.instanceCount, this.getNumInstances() - rowIndexOffset))
-        );
-        model.shaderInputs.setProps({column: {rowIndexOffset}});
-      },
-      this.getModelDrawOptions(model, opts)
+      rowIndexOffset => model.shaderInputs.setProps({column: {rowIndexOffset}}),
+      this.getModelDrawOptions(model, opts),
+      this.getNumInstances()
     );
   }
 
