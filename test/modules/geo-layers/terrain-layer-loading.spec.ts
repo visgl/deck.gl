@@ -2,18 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
-import {COORDINATE_SYSTEM, MapView, _GlobeView as GlobeView, type Viewport} from '@deck.gl/core';
-import {
-  TerrainLayer,
-  _SharedTile2DLayer as SharedTile2DLayer,
-  _SharedTileset2D as SharedTileset2D,
-  _TerrainSource as TerrainSource,
-  sharedTile2DDeckAdapter
-} from '@deck.gl/geo-layers';
-import type {_TerrainTileData as TerrainTileData} from '@deck.gl/geo-layers';
+import {GlobeView, MapView} from '@deck.gl/core';
+import {TerrainLayer} from '@deck.gl/geo-layers';
 import {testInitializeLayerAsync} from '@deck.gl/test-utils/vitest';
 import {TruncatedConeGeometry} from '@luma.gl/engine';
+import {expect, test} from 'vitest';
 
 function createDeferred() {
   let resolve;
@@ -60,24 +53,6 @@ function createTestMesh() {
 
 function createTestTexture() {
   return new ImageData(1, 1);
-}
-
-function createNormalizedTestTerrainMesh() {
-  return {
-    header: {
-      vertexCount: 3,
-      boundingBox: [
-        [0, 0, 0],
-        [1, 1, 2]
-      ]
-    },
-    mode: 4,
-    indices: {value: new Uint32Array([0, 1, 2]), size: 1},
-    attributes: {
-      POSITION: {value: new Float32Array([0, 0, 0, 1, 0, 1, 0, 1, 2]), size: 3},
-      TEXCOORD_0: {value: new Float32Array([0, 0, 1, 0, 0, 1]), size: 2}
-    }
-  };
 }
 
 test('TerrainLayer#isLoaded waits for elevation and texture in single-terrain mode', async () => {
@@ -157,6 +132,66 @@ test('TerrainLayer#isLoaded waits for elevation and texture in tiled mode', asyn
   handle?.finalize();
 });
 
+test('TerrainLayer fetches tiles at correct zoom levels for different zoomOffset values', async () => {
+  // Create a viewport at zoom 3 to test various zoomOffset values
+  const viewportZoom3 = new MapView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 3}
+  });
+
+  const testCases = [
+    {zoomOffset: -1, expectedZ: 2, description: 'zoomOffset: -1 (lower detail)'},
+    {zoomOffset: 0, expectedZ: 3, description: 'zoomOffset: 0 (normal)'},
+    {zoomOffset: 1, expectedZ: 4, description: 'zoomOffset: +1 (higher detail)'}
+  ];
+
+  for (const testCase of testCases) {
+    const fetchedUrls: {elevation: string[]; texture: string[]} = {
+      elevation: [],
+      texture: []
+    };
+
+    const layer = new TerrainLayer({
+      id: `terrain-zoom-offset-${testCase.zoomOffset}`,
+      elevationData: 'https://example.com/elevation/{z}/{x}/{y}.png',
+      texture: 'https://example.com/texture/{z}/{x}/{y}.png',
+      zoomOffset: testCase.zoomOffset,
+      minZoom: 0,
+      maxZoom: 6,
+      fetch: (url, {propName}) => {
+        if (propName === 'elevationData') {
+          fetchedUrls.elevation.push(url);
+        } else if (propName === 'texture') {
+          fetchedUrls.texture.push(url);
+        }
+        return Promise.resolve(createTestMesh());
+      }
+    });
+
+    const handle = await testInitializeLayerAsync({
+      layer,
+      viewport: viewportZoom3,
+      finalize: false
+    });
+
+    await sleep();
+
+    // Verify tiles are fetched at the expected zoom level for both elevation and texture
+    const expectedZoomPath = `/${testCase.expectedZ}/`;
+    expect(
+      fetchedUrls.elevation.some(url => url.includes(expectedZoomPath)),
+      `${testCase.description}: elevation tiles fetched at z=${testCase.expectedZ}`
+    ).toBe(true);
+    expect(
+      fetchedUrls.texture.some(url => url.includes(expectedZoomPath)),
+      `${testCase.description}: texture tiles fetched at z=${testCase.expectedZ}`
+    ).toBe(true);
+
+    handle?.finalize();
+  }
+});
+
 test('TerrainLayer renders tiled Martini meshes in lng/lat coordinates on GlobeView', async () => {
   const layer = new TerrainLayer({
     id: 'terrain-tiled-globe',
@@ -174,95 +209,6 @@ test('TerrainLayer renders tiled Martini meshes in lng/lat coordinates on GlobeV
 
   const tileLayer = layer.getSubLayers()[0];
   const meshLayer = tileLayer.getSubLayers()[0];
-  expect(meshLayer.props.coordinateSystem, 'Globe terrain mesh uses lng/lat').toBe(
-    COORDINATE_SYSTEM.LNGLAT
-  );
+  expect(meshLayer.props.coordinateSystem, 'Globe terrain mesh uses lng/lat').toBe('lnglat');
   handle?.finalize();
-});
-
-test('TerrainLayer shares terrain source payloads and projection meshes through _SharedTileset2D', async () => {
-  const fetchCalls: string[] = [];
-  let sourceTerrainBounds: number[] | undefined;
-  const source = new TerrainSource({
-    elevationData: 'https://example.com/elevation/{z}/{x}/{y}.png',
-    fetch: (_url, {loadOptions, propName}) => {
-      fetchCalls.push(propName);
-      sourceTerrainBounds = loadOptions?.terrain?.bounds;
-      return Promise.resolve(createNormalizedTestTerrainMesh());
-    }
-  });
-  const terrainTileset = SharedTileset2D.fromTileSource<TerrainTileData, Viewport>(source, {
-    adapter: sharedTile2DDeckAdapter,
-    minZoom: 0,
-    maxZoom: 0
-  });
-  const handles: Array<{finalize: () => void} | undefined> = [];
-
-  try {
-    const mapLayer = new TerrainLayer({
-      id: 'shared-terrain-map-a',
-      _terrainTileset: terrainTileset,
-      color: [255, 0, 0]
-    });
-    handles.push(
-      await testInitializeLayerAsync({
-        layer: mapLayer,
-        viewport: TEST_VIEWPORT,
-        finalize: false
-      })
-    );
-
-    const mapTileLayer = mapLayer.getSubLayers()[0];
-    expect(mapTileLayer).toBeInstanceOf(SharedTile2DLayer);
-    const mapMeshLayer = mapTileLayer.getSubLayers()[0];
-    const tileData = terrainTileset.tiles[0].content!;
-    const mapMesh = mapMeshLayer.props.mesh;
-
-    expect(fetchCalls).toEqual(['elevationData']);
-    expect(sourceTerrainBounds).toEqual([0, 0, 1, 1]);
-    expect(tileData.renderMeshes.size).toBe(1);
-    expect(terrainTileset.cacheByteSize).toBe(tileData.byteLength);
-
-    const secondMapLayer = new TerrainLayer({
-      id: 'shared-terrain-map-b',
-      _terrainTileset: terrainTileset,
-      color: [0, 255, 0]
-    });
-    handles.push(
-      await testInitializeLayerAsync({
-        layer: secondMapLayer,
-        viewport: TEST_VIEWPORT,
-        finalize: false
-      })
-    );
-
-    const secondMapMeshLayer = secondMapLayer.getSubLayers()[0].getSubLayers()[0];
-    expect(fetchCalls).toEqual(['elevationData']);
-    expect(secondMapMeshLayer.props.mesh).toBe(mapMesh);
-    expect(secondMapMeshLayer.props.getColor).toEqual([0, 255, 0]);
-
-    const globeLayer = new TerrainLayer({
-      id: 'shared-terrain-globe',
-      _terrainTileset: terrainTileset
-    });
-    handles.push(
-      await testInitializeLayerAsync({
-        layer: globeLayer,
-        viewport: TEST_GLOBE_VIEWPORT,
-        finalize: false
-      })
-    );
-
-    const globeMeshLayer = globeLayer.getSubLayers()[0].getSubLayers()[0];
-    expect(fetchCalls).toEqual(['elevationData']);
-    expect(globeMeshLayer.props.mesh).not.toBe(mapMesh);
-    expect(globeMeshLayer.props.coordinateSystem).toBe(COORDINATE_SYSTEM.LNGLAT);
-    expect(tileData.renderMeshes.size).toBe(2);
-    expect(terrainTileset.cacheByteSize).toBe(tileData.byteLength);
-  } finally {
-    for (const handle of handles) {
-      handle?.finalize();
-    }
-    terrainTileset.finalize();
-  }
 });

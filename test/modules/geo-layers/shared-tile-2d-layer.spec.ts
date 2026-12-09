@@ -3,18 +3,21 @@
 // Copyright (c) vis.gl contributors
 
 import {OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
+import {ScatterplotLayer} from '@deck.gl/layers';
 import {
-  _SharedTile2DLayer as SharedTile2DLayer,
-  _SharedTileset2D as SharedTileset2D,
-  sharedTile2DDeckAdapter,
-  type SharedTileset2DAdapter
+  Tile2DHeader,
+  Tileset2D,
+  tile2DDeckAdapter,
+  type Tileset2DAdapter
 } from '@deck.gl/geo-layers';
-import type {TileSource} from '@loaders.gl/loader-utils';
+import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {RequestScheduler, type TileSource} from '@loaders.gl/core/loader-utils';
+import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {describe, expect, it} from 'vitest';
 
-import {SharedTile2DView} from '../../../modules/geo-layers/src/shared-tile-2d-layer/shared-tile-2d-view';
+import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 
-const mockTilesetAdapter: SharedTileset2DAdapter<string> = {
+const mockTilesetAdapter: Tileset2DAdapter<string> = {
   getTileIndices: () => [],
   getTileBoundingBox: (_context, index) => ({
     left: index.x,
@@ -24,7 +27,13 @@ const mockTilesetAdapter: SharedTileset2DAdapter<string> = {
   })
 };
 
-type TestTileData = Array<{tileId: string}> & {byteLength?: number};
+type TestTileData = Array<{tileId: string; position: [number, number]}> & {byteLength?: number};
+
+function createTestTileData(tileId: string): TestTileData {
+  const result = [{tileId, position: [0, 0]}] as TestTileData;
+  result.byteLength = 16;
+  return result;
+}
 
 function createMockTileSource(
   overrides: Partial<TileSource> & {
@@ -43,11 +52,7 @@ function createMockTileSource(
         ]
       }),
     getTile: () => Promise.resolve(null),
-    getTileData: ({id}) => {
-      const result = [{tileId: id}] as TestTileData;
-      result.byteLength = 16;
-      return Promise.resolve(result);
-    },
+    getTileData: ({id}) => Promise.resolve(createTestTileData(id)),
     ...overrides
   };
 }
@@ -70,16 +75,16 @@ async function waitFor(condition: () => boolean, message: string): Promise<void>
   throw new Error(message);
 }
 
-describe('SharedTile2DLayer', () => {
+describe('Tile2DLayer', () => {
   it('exports from the package surface', () => {
-    expect(SharedTile2DLayer).toBeDefined();
-    expect(SharedTileset2D).toBeDefined();
-    expect(sharedTile2DDeckAdapter).toBeDefined();
+    expect(Tile2DLayer).toBeDefined();
+    expect(Tileset2D).toBeDefined();
+    expect(tile2DDeckAdapter).toBeDefined();
   });
 
   it('builds URL-template requests through the layer path', () => {
     let requestedUrl: string | undefined | null;
-    const layer = new SharedTile2DLayer({
+    const layer = new Tile2DLayer({
       id: 'shared-tile-url-template',
       data: 'https://example.com/{z}/{x}/{y}.json',
       getTileData: tile => {
@@ -99,8 +104,120 @@ describe('SharedTile2DLayer', () => {
     expect(requestedUrl).toBe('https://example.com/2/3/5.json');
   });
 
+  it('runs the deck layer lifecycle with TileLayer-style rendering and refetches', async () => {
+    let tileDataLoadCount = 0;
+    let tileLoadCount = 0;
+    const unloadedTiles: string[] = [];
+    let viewportLoadCount = 0;
+    let autoHighlightCount = 0;
+
+    const viewport = new WebMercatorViewport({
+      id: 'main',
+      width: 100,
+      height: 100,
+      longitude: 0,
+      latitude: 60,
+      zoom: 2
+    });
+    const renderSubLayers = props =>
+      new ScatterplotLayer(props, {
+        id: `${props.id}-points`,
+        data: props.data
+      });
+
+    await testLayerAsync({
+      Layer: Tile2DLayer,
+      viewport,
+      testCases: [
+        {
+          title: 'initial load',
+          props: {
+            data: 'https://example.com/{z}/{x}/{y}.json',
+            getTileData: ({id}) => {
+              tileDataLoadCount++;
+              return createTestTileData(id);
+            },
+            onTileLoad: () => {
+              tileLoadCount++;
+            },
+            onTileUnload: tile => unloadedTiles.push(tile.id),
+            onViewportLoad: () => {
+              viewportLoadCount++;
+            },
+            renderSubLayers
+          },
+          onAfterUpdate: ({layer, subLayers}) => {
+            if (!layer.isLoaded) {
+              return;
+            }
+            expect(tileDataLoadCount).toBe(2);
+            expect(tileLoadCount).toBe(2);
+            expect(viewportLoadCount).toBeGreaterThan(0);
+            expect(subLayers).toHaveLength(2);
+            expect(subLayers.every(subLayer => layer.filterSubLayer({layer: subLayer}))).toBe(true);
+
+            const sourceLayer = subLayers[0];
+            sourceLayer.updateAutoHighlight = () => {
+              autoHighlightCount++;
+            };
+            const pickedInfo = layer.getPickingInfo({
+              info: {picked: true},
+              sourceLayer
+            } as any);
+            expect(pickedInfo.tile).toBe(sourceLayer.props.tile);
+            expect(pickedInfo.sourceTile).toBe(sourceLayer.props.tile);
+            expect(pickedInfo.sourceTileSubLayer).toBe(sourceLayer);
+            (layer as any)._updateAutoHighlight(pickedInfo);
+            expect(autoHighlightCount).toBe(1);
+
+            const unpickedInfo = layer.getPickingInfo({
+              info: {picked: false},
+              sourceLayer
+            } as any);
+            expect(unpickedInfo.tile).toBeUndefined();
+          }
+        },
+        {
+          title: 'reuse loaded sublayers',
+          onAfterUpdate: ({layer, subLayers}) => {
+            if (layer.isLoaded) {
+              expect(subLayers).toHaveLength(2);
+              expect(tileDataLoadCount).toBe(2);
+            }
+          }
+        },
+        {
+          title: 'invalidate rendered sublayers',
+          updateProps: {opacity: 0.5},
+          onAfterUpdate: ({layer, subLayers}) => {
+            if (layer.isLoaded) {
+              expect(subLayers).toHaveLength(2);
+              expect(tileDataLoadCount).toBe(2);
+            }
+          }
+        },
+        {
+          title: 'refetch loaded tiles',
+          updateProps: {updateTriggers: {getTileData: 1}},
+          onAfterUpdate: ({layer, subLayers}) => {
+            if (layer.isLoaded) {
+              expect(subLayers).toHaveLength(2);
+              expect(tileDataLoadCount).toBe(4);
+              expect(tileLoadCount).toBe(4);
+            }
+          }
+        }
+      ],
+      onError: error => {
+        throw error;
+      }
+    });
+    expect(unloadedTiles).toHaveLength(2);
+    expect(new Set(unloadedTiles).size).toBe(2);
+  });
+
   it('adopts TileSource metadata with explicit overrides winning', async () => {
-    const tileset = SharedTileset2D.fromTileSource(createMockTileSource(), {minZoom: 2});
+    const tileset = Tileset2D.fromTileSource(createMockTileSource(), {minZoom: 2});
     await waitFor(() => tileset.maxZoom === 4, 'expected TileSource metadata to resolve');
     expect(tileset.minZoom).toBe(2);
     expect(tileset.maxZoom).toBe(4);
@@ -113,7 +230,7 @@ describe('SharedTile2DLayer', () => {
     const secondMetadata = createDeferred<any>();
     const firstSource = createMockTileSource({getMetadata: () => firstMetadata.promise});
     const secondSource = createMockTileSource({getMetadata: () => secondMetadata.promise});
-    const tileset = SharedTileset2D.fromTileSource(firstSource);
+    const tileset = Tileset2D.fromTileSource(firstSource);
 
     tileset.setOptions({tileSource: secondSource});
     secondMetadata.resolve({
@@ -142,9 +259,28 @@ describe('SharedTile2DLayer', () => {
     tileset.finalize();
   });
 
-  it('accepts TileSource data in SharedTile2DLayer options', () => {
+  it('normalizes TileSource metadata errors for subscribers', async () => {
+    let metadataError: Error | null = null;
+    const tileset = Tileset2D.fromTileSource(
+      createMockTileSource({getMetadata: () => Promise.reject('metadata failure')})
+    );
+    const unsubscribe = tileset.subscribe({
+      onError: error => {
+        metadataError = error;
+      }
+    });
+
+    await waitFor(() => metadataError !== null, 'expected TileSource metadata error');
+    expect(metadataError).toBeInstanceOf(Error);
+    expect(metadataError?.message).toBe('TileSource metadata error: metadata failure');
+
+    unsubscribe();
+    tileset.finalize();
+  });
+
+  it('accepts TileSource data in Tile2DLayer options', () => {
     const source = createMockTileSource();
-    const layer = new SharedTile2DLayer({
+    const layer = new Tile2DLayer({
       id: 'shared-tile-source',
       data: source
     });
@@ -156,10 +292,25 @@ describe('SharedTile2DLayer', () => {
     expect(tilesetOptions).not.toHaveProperty('maxZoom');
   });
 
-  it('shares one SharedTileset2D across multiple consumers and views', async () => {
-    const sharedTileset = SharedTileset2D.fromTileSource<TestTileData>(createMockTileSource());
-    const leftView = new SharedTile2DView(sharedTileset);
-    const rightView = new SharedTile2DView(sharedTileset);
+  it('forwards lodStrategy to the owned tileset', () => {
+    const data = 'https://example.com/{z}/{x}/{y}.json';
+    const coverageLayer = new Tile2DLayer({
+      id: 'shared-tile-coverage',
+      data,
+      lodStrategy: 'coverage'
+    });
+    const defaultLayer = new Tile2DLayer({id: 'shared-tile-default', data});
+
+    expect((coverageLayer as any)._getTilesetOptions().lodStrategy).toBe('coverage');
+    expect((defaultLayer as any)._getTilesetOptions()).not.toHaveProperty('lodStrategy');
+  });
+
+  it('shares one Tileset2D across multiple consumers and views', async () => {
+    const sharedTileset = Tileset2D.fromTileSource<TestTileData>(createMockTileSource(), {
+      extent: null
+    });
+    const leftView = new Tile2DView(sharedTileset);
+    const rightView = new Tile2DView(sharedTileset);
     let statsChangeCount = 0;
     const unsubscribe = sharedTileset.subscribe({
       onStatsChange: () => {
@@ -223,7 +374,7 @@ describe('SharedTile2DLayer', () => {
   });
 
   it('evicts least recently used non-visible tiles once the cache exceeds the high-water mark', () => {
-    const tileset = new SharedTileset2D({
+    const tileset = new Tileset2D({
       getTileData: () => null,
       maxCacheSize: 2,
       adapter: mockTilesetAdapter
@@ -252,8 +403,8 @@ describe('SharedTile2DLayer', () => {
     tileset.finalize();
   });
 
-  it('throws if traversal is requested without an adapter', () => {
-    const tileset = new SharedTileset2D({
+  it('requires an adapter for a non-viewport traversal context', () => {
+    const tileset = new Tileset2D({
       getTileData: () => null
     });
 
@@ -262,18 +413,65 @@ describe('SharedTile2DLayer', () => {
         viewState: 'missing-adapter',
         zRange: null
       })
-    ).toThrow('SharedTileset2D requires an adapter before tile traversal can be used.');
+    ).toThrow('Tileset2D requires an adapter for non-viewport traversal.');
 
     tileset.finalize();
   });
 
+  it('covers shared tile header loading, reload, and abort branches', async () => {
+    const tile = new Tile2DHeader<TestTileData>({x: 0, y: 0, z: 0});
+    tile.id = '0-0-0';
+    tile.zoom = 0;
+    tile.bbox = {left: 0, top: 1, right: 2, bottom: 3};
+    tile.bbox = {west: 0, south: 0, east: 1, north: 1};
+    expect(tile.boundingBox).toEqual([
+      [0, 1],
+      [2, 3]
+    ]);
+
+    const requestScheduler = new RequestScheduler({throttleRequests: false});
+    const firstLoad = createDeferred<TestTileData | null>();
+    const firstLoadPromise = tile.loadData({
+      requestScheduler,
+      getData: () => firstLoad.promise,
+      onLoad: () => {},
+      onError: () => {}
+    });
+    expect(tile.data).toBeInstanceOf(Promise);
+    tile.setNeedsReload();
+    firstLoad.resolve(null);
+    await firstLoadPromise;
+    expect(tile.isLoaded).toBe(false);
+    expect(tile.needsReload).toBe(true);
+
+    const tileData = createTestTileData(tile.id);
+    await tile.loadData({
+      requestScheduler,
+      getData: () => tileData,
+      onLoad: () => {},
+      onError: () => {}
+    });
+    expect(tile.data).toBe(tileData);
+    expect(tile.byteLength).toBe(16);
+    expect(tile.isLoaded).toBe(true);
+    tile.abort();
+    expect(tile.isLoaded).toBe(true);
+
+    const geoTile = new Tile2DHeader<TestTileData>({x: 1, y: 1, z: 1});
+    geoTile.bbox = {west: -1, south: -2, east: 3, north: 4};
+    expect(geoTile.boundingBox).toEqual([
+      [-1, -2],
+      [3, 4]
+    ]);
+  });
+
   it('does not finalize an external shared tileset when the layer finalizes', async () => {
-    const sharedTileset = SharedTileset2D.fromTileSource<TestTileData>(createMockTileSource());
-    const layer = new SharedTile2DLayer({
+    const sharedTileset = Tileset2D.fromTileSource<TestTileData>(createMockTileSource());
+    const layer = new Tile2DLayer({
       id: 'shared-tile-external-tileset',
       data: sharedTileset
     });
-    const externalView = new SharedTile2DView(sharedTileset);
+    const externalView = new Tile2DView(sharedTileset);
     const viewport = new WebMercatorViewport({
       width: 256,
       height: 256,
@@ -294,6 +492,7 @@ describe('SharedTile2DLayer', () => {
       ownsTileset: false,
       isLoaded: false,
       frameNumbers: new Map(),
+      loadedViewIds: new Set(),
       tileLayers: new Map(),
       unsubscribeTilesetEvents: null
     };
@@ -308,7 +507,7 @@ describe('SharedTile2DLayer', () => {
   });
 
   it('requests an update when a new viewport is activated', () => {
-    const layer = new SharedTile2DLayer({
+    const layer = new Tile2DLayer({
       id: 'shared-tile-activate-viewport',
       data: createMockTileSource()
     });
@@ -335,8 +534,8 @@ describe('SharedTile2DLayer', () => {
 
   it('settles errored tile loads so the view can finish loading', async () => {
     let errors = 0;
-    const tileset = new SharedTileset2D({
-      adapter: sharedTile2DDeckAdapter,
+    const tileset = new Tileset2D({
+      adapter: tile2DDeckAdapter,
       getTileData: async () => {
         throw new Error('expected tile error');
       },
@@ -344,7 +543,7 @@ describe('SharedTile2DLayer', () => {
         errors++;
       }
     });
-    const view = new SharedTile2DView(tileset);
+    const view = new Tile2DView(tileset);
     const viewport = new WebMercatorViewport({
       width: 256,
       height: 256,
@@ -364,12 +563,12 @@ describe('SharedTile2DLayer', () => {
   });
 
   it('honors visible zoom bounds during shared traversal', () => {
-    const tileset = new SharedTileset2D({
-      adapter: sharedTile2DDeckAdapter,
+    const tileset = new Tileset2D({
+      adapter: tile2DDeckAdapter,
       getTileData: () => null,
       visibleMinZoom: 2
     });
-    const view = new SharedTile2DView(tileset);
+    const view = new Tile2DView(tileset);
     const viewport = new WebMercatorViewport({
       width: 256,
       height: 256,

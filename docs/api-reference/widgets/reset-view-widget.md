@@ -69,7 +69,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import {DeckGL, ResetViewWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ResetViewWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -115,6 +116,12 @@ The `ResetViewWidget` accepts the generic [`WidgetProps`](../core/widget.md#widg
 * Default: `'Reset View'`
 
 Tooltip message displayed while hovering a mouse over the widget.
+
+#### `tooltip` (string | HTMLElement | false, optional) {#tooltip}
+
+* Default: value of `label`
+
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `initialViewState` (ViewState, optional) {#initialviewstate}
 

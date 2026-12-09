@@ -2,8 +2,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Layer, project32, picking, gouraudMaterial} from '@deck.gl/core';
-import {Model, Geometry} from '@luma.gl/engine';
+import type {ArrowAccessor, ArrowAccessorFunction} from '@deck.gl/core';
+import {
+  Layer,
+  _GPUVectorModel as GPUVectorModel,
+  color,
+  project32,
+  picking,
+  gouraudMaterial,
+  _deepEqual as deepEqual
+} from '@deck.gl/core';
+import {type Model, Geometry} from '@luma.gl/engine';
 
 // Polygon geometry generation is managed by the polygon tesselator
 import PolygonTesselator from './polygon-tesselator';
@@ -12,6 +21,8 @@ import {solidPolygonUniforms, SolidPolygonProps} from './solid-polygon-layer-uni
 import vsTop from './solid-polygon-layer-vertex-top.glsl';
 import vsSide from './solid-polygon-layer-vertex-side.glsl';
 import fs from './solid-polygon-layer-fragment.glsl';
+import {getSolidPolygonShaderWGSL} from './solid-polygon-layer.wgsl';
+import {getMetersPerUnit} from '../utils';
 
 import type {
   LayerProps,
@@ -29,6 +40,14 @@ import type {PolygonGeometry} from './polygon';
 
 type _SolidPolygonLayerProps<DataT> = {
   data: LayerDataSource<DataT>;
+  /** Sampled edge error in map meters for a projected or geocentric preprojecting viewport.
+   * Zero disables refinement.
+   * Requires normalized geometry, finite samples and pre-split projection seams.
+   * Throws when math.gl refinement limits are exhausted.
+   * @experimental
+   * @default 0
+   */
+  _projectionTolerance?: number;
   /** Whether to fill the polygons
    * @default true
    */
@@ -65,19 +84,19 @@ type _SolidPolygonLayerProps<DataT> = {
   elevationScale?: number;
 
   /** Polygon geometry accessor. */
-  getPolygon?: AccessorFunction<DataT, PolygonGeometry>;
+  getPolygon?: ArrowAccessorFunction<DataT, PolygonGeometry>;
   /** Extrusion height accessor.
    * @default 1000
    */
-  getElevation?: Accessor<DataT, number>;
+  getElevation?: ArrowAccessor<DataT, number>;
   /** Fill color accessor.
    * @default [0, 0, 0, 255]
    */
-  getFillColor?: Accessor<DataT, Color>;
+  getFillColor?: ArrowAccessor<DataT, Color>;
   /** Stroke color accessor.
    * @default [0, 0, 0, 255]
    */
-  getLineColor?: Accessor<DataT, Color>;
+  getLineColor?: ArrowAccessor<DataT, Color>;
 
   /**
    * Material settings for lighting effect. Applies if `extruded: true`
@@ -100,13 +119,14 @@ const defaultProps: DefaultProps<SolidPolygonLayerProps> = {
   _normalize: true,
   _windingOrder: 'CW',
   _full3d: false,
+  _projectionTolerance: {type: 'number', value: 0, min: 0},
 
   elevationScale: {type: 'number', min: 0, value: 1},
 
-  getPolygon: {type: 'accessor', value: (f: any) => f.polygon},
-  getElevation: {type: 'accessor', value: 1000},
-  getFillColor: {type: 'accessor', value: DEFAULT_COLOR},
-  getLineColor: {type: 'accessor', value: DEFAULT_COLOR},
+  getPolygon: {type: 'accessor', arrow: 'row', value: (f: any) => f.polygon},
+  getElevation: {type: 'accessor', arrow: 'row', value: 1000},
+  getFillColor: {type: 'accessor', arrow: 'row-color', value: DEFAULT_COLOR},
+  getLineColor: {type: 'accessor', arrow: 'row-color', value: DEFAULT_COLOR},
 
   material: true
 };
@@ -124,22 +144,26 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
   static layerName = 'SolidPolygonLayer';
 
   state!: {
+    subdivisionStep?: number;
     topModel?: Model;
     sideModel?: Model;
     wireframeModel?: Model;
     models?: Model[];
     numInstances: number;
     polygonTesselator: PolygonTesselator;
-  };
+  } & Layer['state'];
 
   getShaders(type) {
+    const ringWindingOrderCW = !this.props._normalize && this.props._windingOrder === 'CCW' ? 0 : 1;
+
     return super.getShaders({
       vs: type === 'top' ? vsTop : vsSide,
       fs,
+      source: getSolidPolygonShaderWGSL(type, Boolean(ringWindingOrderCW)),
       defines: {
-        RING_WINDING_ORDER_CW: !this.props._normalize && this.props._windingOrder === 'CCW' ? 0 : 1
+        RING_WINDING_ORDER_CW: ringWindingOrderCW
       },
-      modules: [project32, gouraudMaterial, picking, solidPolygonUniforms]
+      modules: [project32, color, gouraudMaterial, picking, solidPolygonUniforms]
     });
   }
 
@@ -152,29 +176,9 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
   }
 
   initializeState() {
-    const {viewport} = this.context;
-    let {coordinateSystem} = this.props;
-    const {_full3d} = this.props;
-    if (viewport.isGeospatial && coordinateSystem === 'default') {
-      coordinateSystem = 'lnglat';
-    }
-
-    let preproject: ((xy: number[]) => number[]) | undefined;
-
-    if (coordinateSystem === 'lnglat') {
-      if (_full3d) {
-        preproject = viewport.projectPosition.bind(viewport);
-      } else {
-        preproject = viewport.projectFlat.bind(viewport);
-      }
-    }
-
     this.setState({
       numInstances: 0,
       polygonTesselator: new PolygonTesselator({
-        // Lnglat coordinates are usually projected non-linearly, which affects tesselation results
-        // Provide a preproject function if the coordinates are in lnglat
-        preproject,
         fp64: this.use64bitPositions(),
         IndexType: Uint32Array
       })
@@ -182,6 +186,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
 
     const attributeManager = this.getAttributeManager()!;
     const noAlloc = true;
+    const isWebGPU = this.context.device.type === 'webgpu';
 
     /* eslint-disable max-len */
     attributeManager.add({
@@ -193,6 +198,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
         noAlloc
       },
       vertexPositions: {
+        ...this.usePositionTransforms(),
         size: 3,
         type: 'float64',
         stepMode: 'dynamic',
@@ -203,47 +209,57 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
         update: this.calculatePositions,
         noAlloc,
         shaderAttributes: {
+          // luma.gl binds the same buffer at a shifted offset on WebGPU.
           nextVertexPositions: {
             vertexOffset: 1
           }
         }
       },
-      instanceVertexValid: {
+      [isWebGPU ? 'vertexValid' : 'instanceVertexValid']: {
         size: 1,
-        type: 'uint16',
+        type: isWebGPU ? 'float32' : 'uint16',
         stepMode: 'instance',
         // eslint-disable-next-line @typescript-eslint/unbound-method
         update: this.calculateVertexValid,
         noAlloc
       },
       elevations: {
+        transform: null,
         size: 1,
         stepMode: 'dynamic',
         transition: ATTRIBUTE_TRANSITION,
-        accessor: 'getElevation'
+        accessor: 'getElevation',
+        bufferGroup: 'solid-polygon-instance-data'
       },
       fillColors: {
+        transform: null,
         size: this.props.colorFormat.length,
         type: 'unorm8',
         stepMode: 'dynamic',
         transition: ATTRIBUTE_TRANSITION,
         accessor: 'getFillColor',
-        defaultValue: DEFAULT_COLOR
+        semanticType: 'color',
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'solid-polygon-instance-data'
       },
       lineColors: {
+        transform: null,
         size: this.props.colorFormat.length,
         type: 'unorm8',
         stepMode: 'dynamic',
         transition: ATTRIBUTE_TRANSITION,
         accessor: 'getLineColor',
-        defaultValue: DEFAULT_COLOR
+        semanticType: 'color',
+        defaultValue: DEFAULT_COLOR,
+        bufferGroup: 'solid-polygon-instance-data'
       },
       /** Source polygon row, including __source.index for composite data. */
       rowIndexes: {
         size: 1,
         type: 'uint32',
         stepMode: 'dynamic',
-        accessor: (object, {index}) => (object && object.__source ? object.__source.index : index)
+        accessor: (object, {index}) => (object && object.__source ? object.__source.index : index),
+        bufferGroup: 'solid-polygon-instance-data'
       }
     });
     /* eslint-enable max-len */
@@ -315,6 +331,19 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
 
     const {props, oldProps, changeFlags} = updateParams;
     const attributeManager = this.getAttributeManager();
+    // An inactive transform still forces CPU conversion of binary attributes.
+    // Attach refinement validators only while refinement is enabled.
+    // Transition attributes have separate settings; update the source descriptors.
+    const attributes = attributeManager!.attributes;
+    attributes.elevations.settings.transform = props._projectionTolerance
+      ? transformRefinedElevation
+      : null;
+    attributes.fillColors.settings.transform = props._projectionTolerance
+      ? transformRefinedColor
+      : null;
+    attributes.lineColors.settings.transform = props._projectionTolerance
+      ? transformRefinedColor
+      : null;
 
     const regenerateModels =
       changeFlags.extensionsChanged ||
@@ -330,8 +359,24 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
   }
 
   protected updateGeometry({props, oldProps, changeFlags}: UpdateParameters<this>) {
+    const {viewport} = this.context;
+    const subdivisionStep = this.getSubdivisionStep();
+    const geocentric = Boolean(
+      this.state.packedCrs && viewport.crs?.coordinateFrame === 'geocentric'
+    );
+    const projectionChanged =
+      changeFlags.projectionChanged ||
+      this.state.subdivisionStep !== subdivisionStep ||
+      (viewport.isGeospatial &&
+        (!deepEqual(props.modelMatrix, oldProps.modelMatrix, 1) ||
+          !deepEqual(props.coordinateOrigin, oldProps.coordinateOrigin, 1)));
+    const refinementChanged =
+      props._projectionTolerance !== oldProps._projectionTolerance ||
+      (props._projectionTolerance > 0 && props._normalize !== oldProps._normalize);
     const geometryConfigChanged =
+      refinementChanged ||
       changeFlags.dataChanged ||
+      projectionChanged ||
       (changeFlags.updateTriggersChanged &&
         (changeFlags.updateTriggersChanged.all || changeFlags.updateTriggersChanged.getPolygon));
 
@@ -340,27 +385,59 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
     if (geometryConfigChanged) {
       const {polygonTesselator} = this.state;
       const buffers = (props.data as any).attributes || {};
+      const projectionToleranceScale = getMetersPerUnit(this.state.packedCrs);
+      if (
+        props._projectionTolerance &&
+        (!projectionToleranceScale ||
+          !this.usePositionTransforms().transform ||
+          !props._normalize ||
+          (buffers.getPolygon &&
+            !ArrayBuffer.isView(buffers.getPolygon.value ?? buffers.getPolygon)) ||
+          Object.keys(buffers).some(key => key !== 'getPolygon'))
+      ) {
+        throw new Error(
+          'Projection refinement requires linear target units, normalized polygons and per-object attributes'
+        );
+      }
       polygonTesselator.updateGeometry({
         data: props.data,
         normalize: props._normalize,
         geometryBuffer: buffers.getPolygon,
         buffers,
-        getGeometry: props.getPolygon,
+        getGeometry: props.getPolygon as AccessorFunction<DataT, PolygonGeometry>,
+        transform: this.usePositionTransforms().transform?.bind(this),
+        // Triangulate where the shader draws the polygon, including layer transforms.
+        // CPU-preprojected positions already contain those transforms.
+        preproject: this.state.packedCrs
+          ? position =>
+              this.state.preproject
+                ? viewport.projectPosition(position, {sourceCrs: this.state.packedCrs!})
+                : this.projectPosition(position, {viewport, autoOffset: false})
+          : undefined,
         positionFormat: props.positionFormat,
-        wrapLongitude: props.wrapLongitude,
-        // TODO - move the flag out of the viewport
-        resolution: this.context.viewport.resolution,
+        // Longitude cutting assumes geographic input and cannot run on preprojected coordinates.
+        wrapLongitude:
+          props.wrapLongitude &&
+          !this.state.preproject &&
+          this.state.sourceCrs?.signature === 'WGS84',
+        resolution: subdivisionStep,
+        projectionTolerance: props._projectionTolerance,
+        projectionToleranceScale: projectionToleranceScale ?? undefined,
         fp64: this.use64bitPositions(),
-        dataChanged: changeFlags.dataChanged,
-        full3d: props._full3d
+        dataChanged: projectionChanged || refinementChanged ? undefined : changeFlags.dataChanged,
+        // A geocentric target needs a polygon plane selected from XYZ, even for flat source data.
+        full3d: props._full3d || geocentric,
+        geocentric
       });
 
       this.setState({
+        subdivisionStep,
         numInstances: polygonTesselator.instanceCount,
         startIndices: polygonTesselator.vertexStarts
       });
 
-      if (!changeFlags.dataChanged) {
+      if (!changeFlags.dataChanged || projectionChanged || refinementChanged) {
+        // Projection changes affect all triangles, even alongside a partial data update.
         // Base `layer.updateState` only invalidates all attributes on data change
         // Cover the rest of the scenarios here
         this.getAttributeManager()!.invalidateAll();
@@ -377,24 +454,44 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
 
     if (filled) {
       const shaders = this.getShaders('top');
-      shaders.defines.NON_INSTANCED_MODEL = 1;
-      const bufferLayout = this.getAttributeManager()!.getBufferLayouts({isInstanced: false});
+      shaders.defines = {...shaders.defines, NON_INSTANCED_MODEL: 1};
+      let bufferLayout = this.getAttributeManager()!.getBufferLayouts({isInstanced: false});
+      if (this.context.device.type === 'webgpu') {
+        // Indices are bound separately, and the top model does not bind side-only attributes.
+        bufferLayout = bufferLayout.filter(
+          layout =>
+            layout.name !== 'indices' &&
+            layout.name !== 'vertexValid' &&
+            layout.name !== 'instanceVertexValid' &&
+            layout.name !== 'nextVertexPositions'
+        );
+      }
 
-      topModel = new Model(this.context.device, {
+      topModel = new GPUVectorModel(this.context.device, {
         ...shaders,
         id: `${id}-top`,
         topology: 'triangle-list',
         bufferLayout,
         isIndexed: true,
+        // The attribute manager can supply layouts for the instanced side models.
+        isInstanced: false,
         userData: {
-          excludeAttributes: {instanceVertexValid: true}
+          excludeAttributes: {
+            vertexValid: true,
+            instanceVertexValid: true,
+            nextVertexPositions: true
+          }
         }
       });
     }
     if (extruded) {
-      const bufferLayout = this.getAttributeManager()!.getBufferLayouts({isInstanced: true});
+      let bufferLayout = this.getAttributeManager()!.getBufferLayouts({isInstanced: true});
+      if (this.context.device.type === 'webgpu') {
+        // Indices are owned by the top model; WebGPU vertex layouts cannot include index buffers.
+        bufferLayout = bufferLayout.filter(layout => layout.name !== 'indices');
+      }
 
-      sideModel = new Model(this.context.device, {
+      sideModel = new GPUVectorModel(this.context.device, {
         ...this.getShaders('side'),
         id: `${id}-side`,
         bufferLayout,
@@ -414,7 +511,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
         }
       });
 
-      wireframeModel = new Model(this.context.device, {
+      wireframeModel = new GPUVectorModel(this.context.device, {
         ...this.getShaders('side'),
         id: `${id}-wireframe`,
         bufferLayout,
@@ -456,6 +553,31 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
   }
 
   protected calculateVertexValid(attribute) {
-    attribute.value = this.state.polygonTesselator.get('vertexValid');
+    const binaryVertexValid = (this.props.data as any).attributes?.instanceVertexValid?.value;
+    const vertexValid =
+      this.context.device.type === 'webgpu' && binaryVertexValid
+        ? binaryVertexValid
+        : this.state.polygonTesselator.get('vertexValid');
+    attribute.value =
+      this.context.device.type === 'webgpu' && vertexValid
+        ? Float32Array.from(vertexValid)
+        : vertexValid;
   }
+}
+
+function transformRefinedElevation(this: SolidPolygonLayer, value) {
+  if (this.props._projectionTolerance && typeof value !== 'number') {
+    throw new Error('Projection refinement requires per-object elevations');
+  }
+  return value;
+}
+
+function transformRefinedColor(this: SolidPolygonLayer, value) {
+  if (this.props._projectionTolerance && (typeof value?.[0] === 'object' || value?.length > 4)) {
+    throw new Error('Projection refinement requires per-object colors');
+  }
+  // RGB attributes must not treat a single RGBA color as packed vertex data.
+  return this.props._projectionTolerance && this.props.colorFormat === 'RGB' && value?.length === 4
+    ? value.slice(0, 3)
+    : value;
 }

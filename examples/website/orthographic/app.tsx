@@ -9,14 +9,15 @@ import {OrthographicView, FilterContext} from '@deck.gl/core';
 import {TextLayer, PathLayer} from '@deck.gl/layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {DeckGL} from '@deck.gl/react';
-import {Matrix4} from '@math.gl/core';
+import type {Device} from '@luma.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import {scaleLinear} from 'd3-scale';
 import {minIndex, maxIndex} from 'd3-array';
 import {sortData} from './sort-data';
 import {ScrollbarWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
-import type {MeshAttributes} from '@loaders.gl/schema';
+import type {MeshAttributes} from '@loaders.gl/core/schema';
 import type {Color, Position, OrthographicViewState, PickingInfo} from '@deck.gl/core';
 
 // Data source
@@ -103,9 +104,11 @@ function layerFilter({viewport, layer}: FilterContext) {
 }
 
 export default function App({
+  device,
   data,
   groupBy = 'Country'
 }: {
+  device?: Device;
   data?: Station[];
   groupBy?: 'Country' | 'Latitude';
 }) {
@@ -114,12 +117,11 @@ export default function App({
   const contentBounds = useMemo(() => {
     if (!plots.length) return null;
 
-    const padding = CHART_WIDTH;
     return [
-      [-padding, -padding],
+      [0, 0],
       [
-        Math.min(plots.length, ROW_SIZE) * (CHART_WIDTH + SPACING) + padding,
-        Math.ceil(plots.length / ROW_SIZE) * (CHART_HEIGHT + SPACING) + padding
+        Math.min(plots.length, ROW_SIZE) * (CHART_WIDTH + SPACING),
+        Math.ceil(plots.length / ROW_SIZE) * (CHART_HEIGHT + SPACING)
       ]
     ];
   }, [plots.length]);
@@ -220,10 +222,13 @@ export default function App({
 
   return (
     <DeckGL
+      device={device}
       views={new OrthographicView()}
       initialViewState={initialViewState}
       controller={{
-        maxBounds: contentBounds
+        maxBounds: contentBounds,
+        maxBoundsPadding: {left: '10%', top: '10%', right: '10%', bottom: '10%'},
+        rubberBand: true
       }}
       layers={layers}
       layerFilter={layerFilter}
@@ -232,14 +237,12 @@ export default function App({
         new ScrollbarWidget({
           id: 'horizontal',
           placement: 'bottom-right',
-          orientation: 'horizontal',
-          contentBounds
+          orientation: 'horizontal'
         }),
         new ScrollbarWidget({
           id: 'vertical',
           placement: 'bottom-right',
-          orientation: 'vertical',
-          contentBounds
+          orientation: 'vertical'
         })
       ]}
     />

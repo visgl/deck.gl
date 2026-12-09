@@ -2,18 +2,52 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {NumericArray} from '@math.gl/core';
-import {AccessorFunction, DefaultProps} from '@deck.gl/core';
+import type {ArrowAccessorFunction} from '@deck.gl/core';
+import type {NumericArray} from '@math.gl/core/matrix';
+import {createIterable} from '@deck.gl/core';
+import type {AccessorFunction, Attribute, DefaultProps} from '@deck.gl/core';
 import {PathLayer, PathLayerProps} from '@deck.gl/layers';
 
 import {tripsUniforms, TripsProps} from './trips-layer-uniforms';
+import {packTripTimestamps, tripsShaderPluginWGSL} from './trips-layer.wgsl';
 
 const defaultProps: DefaultProps<TripsLayerProps> = {
   fadeTrail: true,
   trailLength: {type: 'number', value: 120, min: 0},
   currentTime: {type: 'number', value: 0, min: 0},
-  getTimestamps: {type: 'accessor', value: (d: any) => d.timestamps}
+  getTimestamps: {type: 'accessor', arrow: 'row', value: (d: any) => d.timestamps}
 };
+
+const tripsShaderInjectionsGLSL = {
+  'glsl:vs:#decl': `\
+in float instanceTimestamps;
+in float instanceNextTimestamps;
+out float vTime;
+`,
+  // Timestamp of the vertex
+  'glsl:vs:#main-end': `\
+#ifdef DASH_ENABLED
+// Camera clipping shortens the visible geometry, but trip time still follows the original segment.
+float tripsPathProgress = vDashSegment.x / vDashSegment.y;
+#else
+float tripsPathProgress = vPathPosition.y / vPathLength;
+#endif
+vTime = instanceTimestamps + (instanceNextTimestamps - instanceTimestamps) * tripsPathProgress;
+`,
+  'glsl:fs:#decl': `\
+in float vTime;
+`,
+  // Drop segments only after PathLayer evaluates analytic-coverage derivatives, then
+  // fade the color (currentTime - 100%, end of trail - 0%).
+  'glsl:fs:DECKGL_FILTER_COLOR': `\
+if(vTime > trips.currentTime || (trips.fadeTrail && (vTime < trips.currentTime - trips.trailLength))) {
+  discard;
+}
+if(trips.fadeTrail) {
+  color.a *= 1.0 - (trips.currentTime - vTime) / trips.trailLength;
+}
+`
+} as const;
 
 /** All properties supported by TripsLayer. */
 export type TripsLayerProps<DataT = unknown> = _TripsLayerProps<DataT> & PathLayerProps<DataT>;
@@ -38,7 +72,7 @@ type _TripsLayerProps<DataT = unknown> = {
   /**
    * Timestamp accessor.
    */
-  getTimestamps?: AccessorFunction<DataT, NumericArray>;
+  getTimestamps?: ArrowAccessorFunction<DataT, NumericArray>;
 };
 
 /** Render animated paths that represent vehicle trips. */
@@ -51,33 +85,11 @@ export default class TripsLayer<DataT = any, ExtraProps extends {} = {}> extends
 
   getShaders() {
     const shaders = super.getShaders();
-    shaders.inject = {
-      'vs:#decl': `\
-in float instanceTimestamps;
-in float instanceNextTimestamps;
-out float vTime;
-`,
-      // Timestamp of the vertex
-      'vs:#main-end': `\
-vTime = instanceTimestamps + (instanceNextTimestamps - instanceTimestamps) * vPathPosition.y / vPathLength;
-`,
-      'fs:#decl': `\
-in float vTime;
-`,
-      // Drop the segments outside of the time window
-      'fs:#main-start': `\
-if(vTime > trips.currentTime || (trips.fadeTrail && (vTime < trips.currentTime - trips.trailLength))) {
-  discard;
-}
-`,
-      // Fade the color (currentTime - 100%, end of trail - 0%)
-      'fs:DECKGL_FILTER_COLOR': `\
-if(trips.fadeTrail) {
-  color.a *= 1.0 - (trips.currentTime - vTime) / trips.trailLength;
-}
-`
-    };
-    shaders.modules = [...shaders.modules, tripsUniforms];
+    const plugin =
+      this.context.device.type === 'webgpu'
+        ? tripsShaderPluginWGSL
+        : {name: 'trips', module: tripsUniforms, injections: tripsShaderInjectionsGLSL};
+    shaders.plugins = [...(shaders.plugins || []), plugin];
     return shaders;
   }
 
@@ -86,19 +98,63 @@ if(trips.fadeTrail) {
 
     const attributeManager = this.getAttributeManager();
     attributeManager!.addInstanced({
-      timestamps: {
-        size: 1,
-        accessor: 'getTimestamps',
-        shaderAttributes: {
-          instanceTimestamps: {
-            vertexOffset: 0
-          },
-          instanceNextTimestamps: {
-            vertexOffset: 1
+      ...(this.context.device.type === 'webgpu'
+        ? {
+            instanceTimestamps: {
+              size: 2,
+              accessor: 'getTimestamps',
+              // eslint-disable-next-line @typescript-eslint/unbound-method
+              update: this.calculateWebGPUTimestamps,
+              bufferGroup: 'path-instance-data'
+            }
           }
-        }
-      }
+        : {
+            timestamps: {
+              size: 1,
+              accessor: 'getTimestamps',
+              shaderAttributes: {
+                instanceTimestamps: {
+                  vertexOffset: 0
+                },
+                instanceNextTimestamps: {
+                  vertexOffset: 1
+                }
+              }
+            }
+          })
     });
+  }
+
+  /** Materialize timestamps in the same per-path instance layout as the path tessellator. */
+  protected calculateWebGPUTimestamps(
+    attribute: Attribute,
+    {data, props}: {data: TripsLayerProps<DataT>['data']; props: TripsLayerProps<DataT>}
+  ): void {
+    const {pathTesselator} = this.state;
+    const {instanceCount, vertexStarts} = pathTesselator;
+    const packedTimestamps = new Float32Array(instanceCount * 2);
+    const {iterable, objectInfo} = createIterable(data);
+
+    for (const object of iterable) {
+      objectInfo.index++;
+
+      const vertexStart = vertexStarts[objectInfo.index];
+      const vertexEnd = vertexStarts[objectInfo.index + 1] ?? instanceCount;
+
+      if (vertexEnd <= vertexStart) {
+        continue;
+      }
+
+      const timestamps =
+        (props.getTimestamps as AccessorFunction<DataT, NumericArray>)?.(object, objectInfo) ?? [];
+      packedTimestamps.set(
+        packTripTimestamps(timestamps, vertexEnd - vertexStart, props._pathType === 'loop'),
+        vertexStart * 2
+      );
+    }
+
+    attribute.startIndices = vertexStarts;
+    attribute.value = packedTimestamps;
   }
 
   draw(params) {

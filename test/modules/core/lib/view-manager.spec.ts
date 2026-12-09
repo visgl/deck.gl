@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
-import {MapView} from '@deck.gl/core';
+import {test, expect, vi} from 'vitest';
+import {MapView, log} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
-import {equals} from '@math.gl/core';
+import {equals} from '@math.gl/core/matrix';
+import {EventManager} from 'mjolnir.js';
+import type {CanvasContext} from '@luma.gl/core';
 
 test('ViewManager#constructor', () => {
   const viewManager = new ViewManager({
@@ -169,6 +171,123 @@ test('ViewManager#controllers', () => {
   ).toBeFalsy();
 });
 
+test('ViewManager#duplicate view ids', () => {
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  const proto = ViewManager.prototype as unknown as {_createController: (...args) => any};
+  const createController = proto._createController;
+  const controllers: {controller: any; finalized: boolean}[] = [];
+  proto._createController = function (...args) {
+    const controller = createController.apply(this, args);
+    const record = {controller, finalized: false};
+    const finalize = controller.finalize.bind(controller);
+    controller.finalize = () => {
+      record.finalized = true;
+      finalize();
+    };
+    controllers.push(record);
+    return controller;
+  };
+
+  try {
+    const makeViews = () => [
+      new MapView({id: 'main', controller: true, width: '50%'}),
+      new MapView({id: 'main', controller: true, x: '50%', width: '50%'})
+    ];
+    const viewManager = new ViewManager({
+      views: makeViews(),
+      viewState: {longitude: -122, latitude: 38, zoom: 12},
+      width: 200,
+      height: 100
+    });
+
+    expect(warn).toHaveBeenCalledWith('Multiple views with same id main');
+    expect(viewManager.getViewports(), 'both views are drawn').toHaveLength(2);
+    expect(controllers, 'only the first view gets a controller').toHaveLength(1);
+    expect(viewManager.controllers.main.props.x, 'the controller belongs to the first view').toBe(
+      0
+    );
+
+    warn.mockClear();
+    viewManager.setProps({viewState: {longitude: -121, latitude: 38, zoom: 12}});
+    expect(warn, 'view state changes do not warn again').not.toHaveBeenCalled();
+
+    viewManager.setProps({views: makeViews(), width: 300, height: 100});
+    expect(controllers, 'the controller is reused').toHaveLength(1);
+    expect(warn, 'unchanged views do not warn again').not.toHaveBeenCalled();
+
+    // The same view instance passed twice is drawn twice but controlled once
+    const view = new MapView({id: 'shared', controller: true});
+    viewManager.setProps({
+      views: [view, view],
+      viewState: {longitude: -122, latitude: 38, zoom: 12}
+    });
+    expect(viewManager.getViewports()).toHaveLength(2);
+    expect(
+      controllers.filter(record => !record.finalized),
+      'one live controller'
+    ).toHaveLength(1);
+
+    viewManager.finalize();
+    expect(
+      controllers.every(record => record.finalized),
+      'every controller is finalized'
+    ).toBeTruthy();
+  } finally {
+    proto._createController = createController;
+    warn.mockRestore();
+  }
+});
+
+test('ViewManager#controller without a matching view state', () => {
+  // A deck created with `controller: true`, a per-view `initialViewState` and no `views` (a
+  // widget will provide them) starts out with a default view whose state cannot be resolved
+  const viewState = {
+    a: {longitude: -122, latitude: 38, zoom: 12},
+    b: {longitude: -73, latitude: 40, zoom: 6}
+  };
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'default-view', controller: true})],
+    viewState,
+    width: 100,
+    height: 100
+  });
+  expect(viewManager.controllers['default-view'], 'no controller without a view state').toBeFalsy();
+  expect(viewManager.getViewports(), 'viewport is still built').toHaveLength(1);
+
+  // The controller is created once a view state for the view arrives
+  viewManager.setProps({
+    viewState: {...viewState, 'default-view': {longitude: 0, latitude: 0, zoom: 1}}
+  });
+  expect(
+    viewManager.controllers['default-view'],
+    'controller created with late view state'
+  ).toBeTruthy();
+  viewManager.setProps({viewState});
+
+  viewManager.setProps({
+    views: [new MapView({id: 'a', controller: true}), new MapView({id: 'b', controller: true})]
+  });
+  expect(viewManager.controllers.a, 'controller a is constructed').toBeTruthy();
+  expect(viewManager.controllers.b, 'controller b is constructed').toBeTruthy();
+
+  // A view that fully defines its own view state does not need an entry in the keyed map
+  viewManager.setProps({
+    views: [
+      new MapView({
+        id: 'own-state',
+        controller: true,
+        viewState: {longitude: 0, latitude: 0, zoom: 3}
+      })
+    ]
+  });
+  expect(
+    viewManager.controllers['own-state'],
+    'view-owned state keeps its controller'
+  ).toBeTruthy();
+
+  viewManager.finalize();
+});
+
 test('ViewManager#update view props', () => {
   let viewStateChangedEvent;
 
@@ -215,7 +334,258 @@ test('ViewManager#update view props', () => {
   viewManager.finalize();
 });
 
+test('ViewManager#view state changes leave out controller options the app did not supply', () => {
+  /** The last change a controller reported. */
+  let change;
+  /** The app's controlled view state. */
+  let viewState: Record<string, any> = {longitude: -74, latitude: 40.7, zoom: 12};
+
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'main', controller: true})],
+    onViewStateChange: evt => (change = evt),
+    viewState,
+    width: 100,
+    height: 100
+  });
+
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(change.viewState.zoom, 'the wheel zooms in').toBeGreaterThan(12);
+  for (const key of ['maxBounds', 'maxBoundsPadding', 'rubberBand']) {
+    expect(key in change.viewState, `${key} is not in the view state`).toBe(false);
+    expect(key in change.oldViewState, `${key} is not in the old view state`).toBe(false);
+  }
+
+  // An app saves the view state as JSON, restores it, and moves the camera
+  viewState = {
+    ...JSON.parse(JSON.stringify(change.viewState)),
+    longitude: 30,
+    latitude: 10,
+    zoom: 4
+  };
+  viewManager.setProps({viewState});
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(
+    equals(change.viewState.longitude, 30) && equals(change.viewState.latitude, 10),
+    'the restored view state keeps the center the app set'
+  ).toBeTruthy();
+
+  viewManager.finalize();
+});
+
+test('ViewManager#view state changes keep controller options from the view state', () => {
+  /** The last change a controller reported. */
+  let change;
+  /** Bounds the app keeps in its view state. */
+  const maxBounds = [
+    [-75, 40],
+    [-73, 41]
+  ];
+
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'main', controller: true})],
+    onViewStateChange: evt => (change = evt),
+    viewState: {longitude: -74, latitude: 40.7, zoom: 12, maxBounds},
+    width: 100,
+    height: 100
+  });
+
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(change.viewState.maxBounds, 'maxBounds from the view state is kept').toEqual(maxBounds);
+  expect('rubberBand' in change.viewState, 'rubberBand is not in the view state').toBe(false);
+
+  viewManager.finalize();
+});
+
+test('ViewManager#view state changes leave out options from the controller prop', () => {
+  /** The last change a controller reported. */
+  let change;
+
+  const viewManager = new ViewManager({
+    views: [
+      new MapView({
+        id: 'main',
+        controller: {
+          maxBounds: [
+            [-75, 40],
+            [-73, 41]
+          ],
+          rubberBand: true
+        }
+      })
+    ],
+    onViewStateChange: evt => (change = evt),
+    viewState: {longitude: -74, latitude: 40.7, zoom: 12},
+    width: 100,
+    height: 100
+  });
+
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(change.viewState.zoom, 'the wheel zooms in').toBeGreaterThan(12);
+  expect('maxBounds' in change.viewState, 'maxBounds is not in the view state').toBe(false);
+  expect('rubberBand' in change.viewState, 'rubberBand is not in the view state').toBe(false);
+
+  viewManager.finalize();
+});
+
+test('ViewManager#routes controllers by canvas event manager', () => {
+  const defaultEventManager = new EventManager(document.createElement('div'));
+  const leftEventManager = new EventManager(document.createElement('div'));
+  const rightEventManager = new EventManager(document.createElement('div'));
+  const replacementRightEventManager = new EventManager(document.createElement('div'));
+  const leftView = new MapView({id: 'left', canvasId: 'left-canvas', controller: true});
+  const rightView = new MapView({id: 'right', canvasId: 'right-canvas', controller: true});
+
+  const viewManager = new ViewManager({
+    views: [leftView, rightView],
+    viewState: {
+      left: {longitude: -122, latitude: 38, zoom: 10},
+      right: {longitude: -74, latitude: 40.7, zoom: 11}
+    },
+    width: 100,
+    height: 100,
+    eventManager: defaultEventManager,
+    eventManagers: {
+      'left-canvas': leftEventManager,
+      'right-canvas': rightEventManager
+    }
+  });
+
+  expect(viewManager.getCanvasId('left')).toBe('left-canvas');
+  expect(viewManager.getCanvasId('right')).toBe('right-canvas');
+  expect(viewManager.getCanvasId(new MapView({id: 'default'}))).toBe('default-canvas');
+  expect((viewManager.controllers.left as any).eventManager).toBe(leftEventManager);
+  expect((viewManager.controllers.right as any).eventManager).toBe(rightEventManager);
+
+  const originalLeftController = viewManager.controllers.left;
+  const originalRightController = viewManager.controllers.right;
+  viewManager.setProps({
+    eventManagers: {
+      'left-canvas': leftEventManager,
+      'right-canvas': rightEventManager
+    }
+  });
+
+  expect(viewManager.controllers.left).toBe(originalLeftController);
+  expect(viewManager.controllers.right).toBe(originalRightController);
+
+  viewManager.setProps({
+    eventManagers: {
+      'left-canvas': leftEventManager,
+      'right-canvas': replacementRightEventManager
+    }
+  });
+
+  expect(viewManager.controllers.right).not.toBe(originalRightController);
+  expect((viewManager.controllers.left as any).eventManager).toBe(leftEventManager);
+  expect((viewManager.controllers.right as any).eventManager).toBe(replacementRightEventManager);
+
+  const leftController = viewManager.controllers.left;
+  const rightController = viewManager.controllers.right;
+  viewManager.setProps({
+    views: [new MapView({id: 'left', canvasId: 'right-canvas', controller: true}), rightView]
+  });
+
+  expect(viewManager.getCanvasId('left')).toBe('right-canvas');
+  expect(viewManager.controllers.left).not.toBe(leftController);
+  expect((viewManager.controllers.left as any).eventManager).toBe(replacementRightEventManager);
+  expect(viewManager.controllers.right).toBe(rightController);
+
+  viewManager.finalize();
+  defaultEventManager.destroy();
+  leftEventManager.destroy();
+  rightEventManager.destroy();
+  replacementRightEventManager.destroy();
+});
+
 /* eslint-disable max-statements */
+test('ViewManager#layouts and filters views by canvas', () => {
+  const leftEventManager = new EventManager(document.createElement('div'));
+  const rightEventManager = new EventManager(document.createElement('div'));
+  const leftView = new MapView({id: 'left', canvasId: 'left-canvas'});
+  const rightView = new MapView({id: 'right', canvasId: 'right-canvas'});
+  const canvasSizes: Record<string, [number, number]> = {
+    'left-canvas': [200, 100],
+    'right-canvas': [120, 180]
+  };
+  const canvasContexts = Object.fromEntries(
+    Object.keys(canvasSizes).map(canvasId => [
+      canvasId,
+      {id: canvasId, getCSSSize: () => canvasSizes[canvasId]} as CanvasContext
+    ])
+  );
+
+  const viewManager = new ViewManager({
+    views: [leftView, rightView],
+    viewState: {
+      left: {longitude: -122, latitude: 38, zoom: 10},
+      right: {longitude: -74, latitude: 40.7, zoom: 11}
+    },
+    width: 1,
+    height: 1,
+    getCanvasContext: viewId =>
+      canvasContexts[viewId === 'right' ? 'right-canvas' : 'left-canvas'] || null,
+    eventManager: leftEventManager,
+    eventManagers: {
+      'left-canvas': leftEventManager,
+      'right-canvas': rightEventManager
+    }
+  });
+
+  expect(viewManager.getViewport('left')?.width).toBe(200);
+  expect(viewManager.getViewport('right')?.height).toBe(180);
+  expect(viewManager.getViewports({x: 1, y: 1, canvasId: 'left-canvas'})).toEqual([
+    viewManager.getViewport('left')
+  ]);
+  expect(viewManager.getViewports({canvasId: 'left-canvas'})).toEqual([
+    viewManager.getViewport('left')
+  ]);
+  expect(viewManager.getViewports({canvasId: 'right-canvas'})).toEqual([
+    viewManager.getViewport('right')
+  ]);
+  expect(viewManager.getViewports({canvasId: 'unknown-canvas'})).toEqual([]);
+  expect(viewManager.getViewports({x: 1, y: 1, canvasId: 'unknown-canvas'})).toEqual([]);
+
+  const viewports = viewManager.getViewports();
+  viewManager.setProps({});
+  expect(viewManager.getViewports(), 'unchanged canvas dimensions preserve viewports').toBe(
+    viewports
+  );
+
+  canvasSizes['left-canvas'] = [240, 140];
+  viewManager.setNeedsUpdate('Canvas resized');
+  viewManager.setProps({});
+  expect(viewManager.getViewport('left')?.width, 'updated dimensions rebuild the viewport').toBe(
+    240
+  );
+
+  viewManager.finalize();
+  leftEventManager.destroy();
+  rightEventManager.destroy();
+});
+
+test('ViewManager#uses the first canvas for views without an explicit canvas id', () => {
+  const eventManager = new EventManager(document.createElement('div'));
+  const canvasContext = {
+    id: 'first-canvas',
+    getCSSSize: () => [160, 90]
+  } as CanvasContext;
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'main'})],
+    viewState: {longitude: -122, latitude: 38, zoom: 10},
+    width: 1,
+    height: 1,
+    getCanvasContext: () => canvasContext,
+    eventManager
+  });
+
+  expect(viewManager.getCanvasId('main')).toBe('first-canvas');
+  expect(viewManager.getViewport('main')?.width).toBe(160);
+  expect(viewManager.getViewports({x: 1, y: 1, canvasId: 'first-canvas'})).toHaveLength(1);
+
+  viewManager.finalize();
+  eventManager.destroy();
+});
+
 test('ViewManager#zero-size', () => {
   const mainView = new MapView({id: 'main', controller: true});
 
@@ -250,3 +620,85 @@ function mockControllerEvent(type, x, y, details) {
     }
   };
 }
+
+test.each(['synchronous', 'asynchronous'] as const)(
+  'ViewManager reports %s initialization errors and continues initializing other views',
+  async failureType => {
+    const error = new Error('View initialization failed');
+    const onError = vi.fn();
+    const initializeOtherView = vi.fn();
+    class FailingView extends MapView {
+      initialize() {
+        if (failureType === 'synchronous') throw error;
+        return Promise.reject(error);
+      }
+      makeViewport() {
+        return null;
+      }
+    }
+    class OtherView extends MapView {
+      initialize() {
+        initializeOtherView();
+      }
+    }
+    const manager = new ViewManager({
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 1},
+      onError
+    });
+    try {
+      expect(() =>
+        manager.setProps({views: [new FailingView({id: 'failing'}), new OtherView({id: 'other'})]})
+      ).not.toThrow();
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+      expect(initializeOtherView).toHaveBeenCalledTimes(1);
+      expect(manager.getViewports().map(viewport => viewport.id)).toEqual(['other']);
+    } finally {
+      manager.finalize();
+    }
+  }
+);
+
+test.each(['synchronous', 'asynchronous'] as const)(
+  'ViewManager replaces a view after %s failure even when the retry is synchronous',
+  async failureType => {
+    const error = new Error('View initialization failed');
+    const onError = vi.fn();
+    let attempts = 0;
+    class RetryingView extends MapView {
+      #ready = false;
+      initialize() {
+        if (++attempts === 1) {
+          if (failureType === 'synchronous') throw error;
+          return Promise.reject(error);
+        }
+        this.#ready = true;
+      }
+      makeViewport(options: Parameters<MapView['makeViewport']>[0]) {
+        return this.#ready ? super.makeViewport(options) : null;
+      }
+    }
+    const view = new RetryingView({id: 'retry'});
+    const manager = new ViewManager({
+      views: [view],
+      onError,
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 1}
+    });
+    try {
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+      expect(manager.getViewports()).toHaveLength(0);
+      manager.setProps({views: [view]});
+      expect(attempts).toBe(1);
+      const replacement = view.clone({});
+      manager.setProps({views: [replacement]});
+      expect(attempts).toBe(2);
+      expect(manager.views[0]).toBe(replacement);
+      expect(manager.getViewports()).toHaveLength(1);
+    } finally {
+      manager.finalize();
+    }
+  }
+);
