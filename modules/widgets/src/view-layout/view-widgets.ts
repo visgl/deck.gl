@@ -149,7 +149,6 @@ export class LabelWidget extends Widget<LabelWidgetProps> {
   onRenderHTML(rootElement: HTMLElement): void {
     rootElement.innerHTML = '';
     applyOverlayRootStyle(rootElement);
-    rootElement.style.border = '1px solid rgba(15, 23, 42, 0.28)';
 
     const label = document.createElement('div');
     label.textContent = this.props.label || this.props.viewId;
@@ -209,7 +208,6 @@ export class HeaderWidget extends Widget<HeaderWidgetProps> {
   onRenderHTML(rootElement: HTMLElement): void {
     rootElement.innerHTML = '';
     applyOverlayRootStyle(rootElement);
-    rootElement.style.border = '1px solid rgba(15, 23, 42, 0.28)';
 
     const header = document.createElement('button');
     header.type = 'button';
@@ -348,17 +346,7 @@ function applyOverlayRootStyle(rootElement: HTMLElement): void {
 }
 
 function applyLabelStyle(label: HTMLElement, offset: [number, number]): void {
-  Object.assign(label.style, {
-    margin: '6px',
-    padding: '2px 6px',
-    display: 'inline-block',
-    borderRadius: '4px',
-    background: 'rgba(15, 23, 42, 0.72)',
-    color: 'white',
-    fontSize: '11px',
-    lineHeight: '16px',
-    transform: `translate(${offset[0]}px, ${offset[1]}px)`
-  });
+  label.style.transform = `translate(${offset[0]}px, ${offset[1]}px)`;
 }
 
 function applyHeaderStyle(
@@ -366,27 +354,7 @@ function applyHeaderStyle(
   draggable: boolean,
   resizeHandlePosition: ResizeHandlePosition | null
 ): void {
-  Object.assign(header.style, {
-    position: 'absolute',
-    top: '0',
-    left: '0',
-    right: '0',
-    height: '22px',
-    border: '0',
-    padding: '0 8px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    background: 'rgba(15, 23, 42, 0.72)',
-    color: 'white',
-    fontFamily: 'monospace',
-    fontSize: '11px',
-    fontWeight: '700',
-    lineHeight: '22px',
-    cursor: draggable ? 'grab' : 'default',
-    pointerEvents: draggable ? 'auto' : 'none',
-    userSelect: 'none'
-  });
+  header.classList.toggle('is-draggable', draggable);
   if (resizeHandlePosition?.endsWith('left')) {
     header.style.paddingLeft = '28px';
   } else if (resizeHandlePosition?.endsWith('right')) {
@@ -396,29 +364,20 @@ function applyHeaderStyle(
 
 function applyResizeHandleStyle(handle: HTMLButtonElement, position: ResizeHandlePosition): void {
   const placement = RESIZE_HANDLE_PLACEMENTS[position];
-  const isInHeader = position.startsWith('top');
+  handle.classList.toggle('is-in-header', position.startsWith('top'));
   Object.assign(handle.style, {
     position: 'absolute',
     top: placement.top,
     right: placement.right,
     bottom: placement.bottom,
     left: placement.left,
-    width: '22px',
-    height: '22px',
-    border: '0',
-    padding: '0',
-    display: 'flex',
     alignItems: placement.alignItems,
     justifyContent: placement.justifyContent,
     borderTopLeftRadius: placement.borderTopLeftRadius,
     borderTopRightRadius: placement.borderTopRightRadius,
     borderBottomLeftRadius: placement.borderBottomLeftRadius,
     borderBottomRightRadius: placement.borderBottomRightRadius,
-    background: isInHeader ? 'transparent' : 'rgba(15, 23, 42, 0.08)',
-    color: isInHeader ? 'rgba(248, 250, 252, 0.92)' : 'rgba(15, 23, 42, 0.72)',
-    cursor: placement.cursor,
-    pointerEvents: 'auto',
-    boxShadow: 'none'
+    cursor: placement.cursor
   });
 }
 
@@ -427,13 +386,8 @@ function applyResizeHandleState(
   position: ResizeHandlePosition,
   active: boolean
 ): void {
-  if (position.startsWith('top')) {
-    handle.style.background = 'transparent';
-    handle.style.color = active ? 'white' : 'rgba(248, 250, 252, 0.92)';
-    return;
-  }
-  handle.style.background = active ? 'rgba(15, 23, 42, 0.16)' : 'rgba(15, 23, 42, 0.08)';
-  handle.style.color = 'rgba(15, 23, 42, 0.72)';
+  handle.classList.toggle('is-in-header', position.startsWith('top'));
+  handle.classList.toggle('is-active', active);
 }
 
 function getRelativeBounds(

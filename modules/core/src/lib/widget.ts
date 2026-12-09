@@ -11,6 +11,7 @@ import type {WidgetManager, WidgetPlacement} from './widget-manager';
 import type {ViewOrViews} from './view-manager';
 import {deepEqual} from '../utils/deep-equal';
 import {applyStyles, removeStyles} from '../utils/apply-styles';
+import {createPropsWithDefaultId} from '../utils/props-with-default-id';
 
 export type WidgetProps = {
   id?: string;
@@ -19,10 +20,12 @@ export type WidgetProps = {
   /** Additional CSS class. */
   className?: string;
   /**
-   * The container that this widget is being attached to. Default to `viewId`.
-   * If set to `'root'`, the widget is placed relative to the whole deck.gl canvas.
-   * If set to a valid view id, the widget is placed relative to that view.
-   * If set to a HTMLElement, `placement` is ignored and the widget is appended into the given element.
+   * Selects the DOM container used for this widget. Defaults to `viewId`.
+   * Deck-managed containers stay under one shared widget root. If set to `'root'`, the
+   * widget is placed relative to that root. If set to a valid view id, the widget is placed
+   * relative to that view, including its presentation-canvas offset in multi-canvas mode.
+   * If set to an HTMLElement, `placement` is ignored and the widget is appended into the
+   * given element.
    */
   _container?: string | HTMLDivElement | null;
 };
@@ -43,8 +46,10 @@ export abstract class Widget<
   /** Widget props, with defaults applied */
   props: Required<PropsT>;
   /**
-   * The view id that this widget controls. Default `null`.
-   * If assigned, this widget will only respond to events occurred inside the specific view that matches this id.
+   * The view id that this widget controls and is positioned relative to. Default `null`.
+   * If assigned, this widget only responds to events inside the matching view. In multi-canvas
+   * mode, the view's `canvasId` determines the positioning offset, but the widget DOM remains
+   * under the shared widget root.
    */
   viewId?: string | null = null;
 
@@ -59,11 +64,14 @@ export abstract class Widget<
   rootElement?: HTMLDivElement | null;
 
   constructor(props: PropsT) {
-    this.props = {
-      // @ts-expect-error `defaultProps` may not exist on constructor
-      ...(this.constructor.defaultProps as Required<PropsT>),
-      ...props
-    };
+    // @ts-expect-error `defaultProps` may not exist on constructor
+    const {id, ...defaultProps} = this.constructor.defaultProps as Required<PropsT>;
+    // A falsy id means the class default, as for views. Read only an own `id`: props from another
+    // widget keep their default on the prototype, and copying it would make it look app-supplied.
+    const ownId = props && Object.prototype.hasOwnProperty.call(props, 'id') ? props.id : undefined;
+    this.props = createPropsWithDefaultId<Required<PropsT>>(id, defaultProps, props, {
+      id: ownId || undefined
+    });
     // @ts-expect-error TODO(ib) - why is id considered optional even though we use Required<>
     this.id = this.props.id;
   }
@@ -86,6 +94,10 @@ export abstract class Widget<
     }
 
     Object.assign(this.props, props);
+    if (!this.props.id) {
+      // As in the constructor, a falsy id falls back to the default on the prototype
+      delete (this.props as {id?: string}).id;
+    }
 
     // Update the HTML to match the new props
     this.updateHTML();
@@ -167,7 +179,12 @@ export abstract class Widget<
   /** Called when the containing view is changed */
   onViewportChange(viewport: Viewport): void {}
   /** Called when the containing view is redrawn */
-  onRedraw(params: {viewports: Viewport[]; layers: Layer[]}): void {}
+  onRedraw(params: {
+    viewports: Viewport[];
+    layers: Layer[];
+    /** Drawable layers that passed the screen filters in each viewport. */
+    renderedLayers?: ReadonlyMap<Viewport, ReadonlySet<Layer>>;
+  }): void {}
   /** Called when a hover event occurs */
   onHover(info: PickingInfo, event: MjolnirPointerEvent): void {}
   /** Called when a click event occurs */

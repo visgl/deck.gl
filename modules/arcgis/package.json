@@ -3,7 +3,7 @@
   "description": "Use deck.gl as a custom ArcGIS API for JavaScript layer",
   "license": "MIT",
   "type": "module",
-  "version": "9.3.0-beta.2",
+  "version": "10.0.0-alpha.3",
   "publishConfig": {
     "access": "public"
   },
@@ -17,6 +17,10 @@
     "type": "git",
     "url": "https://github.com/visgl/deck.gl.git"
   },
+  "bugs": {
+    "url": "https://github.com/visgl/deck.gl/issues"
+  },
+  "homepage": "https://deck.gl",
   "main": "dist/index.cjs",
   "module": "dist/index.js",
   "exports": {
@@ -39,14 +43,13 @@
     "esri-loader": "^3.7.0"
   },
   "peerDependencies": {
-    "@arcgis/core": "^4.0.0",
-    "@deck.gl/core": "~9.3.0-beta.2",
-    "@luma.gl/core": "~9.3.3",
-    "@luma.gl/engine": "~9.3.3",
-    "@luma.gl/webgl": "~9.3.3"
+    "@arcgis/core": "^4.0.0 || ^5.2.12",
+    "@deck.gl/core": "~10.0.0-alpha",
+    "@luma.gl/core": "^10.0.2",
+    "@luma.gl/engine": "^10.0.2"
   },
   "devDependencies": {
-    "@arcgis/core": "^4.21.0"
+    "@arcgis/core": "5.2.12"
   },
   "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"
 }

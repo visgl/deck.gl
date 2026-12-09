@@ -4,7 +4,7 @@ import {
   WebMercatorViewport,
   OrthographicViewport,
   OrbitViewport,
-  _GlobeViewport as GlobeViewport,
+  GlobeViewport,
   FirstPersonViewport
 } from '@deck.gl/core';
 
@@ -90,4 +90,19 @@ test('Viewport#recreate', () => {
     const clone = new ViewportType({...viewport});
     expect(viewport.equals(clone), String(viewport.id)).toBeTruthy();
   }
+});
+
+test('OrthographicViewport axis zoom overrides scalar zoom', () => {
+  const viewport = new OrthographicViewport({
+    width: 100,
+    height: 100,
+    target: [0, 0],
+    zoom: 0,
+    zoomX: 1,
+    zoomY: 1
+  });
+
+  const projected = viewport.project([10, 10]);
+  expect(projected[0], 'zoomX overrides scalar zoom').toBeCloseTo(70);
+  expect(projected[1], 'zoomY overrides scalar zoom').toBeCloseTo(70);
 });

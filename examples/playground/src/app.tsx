@@ -2,89 +2,94 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {Component, Fragment} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import styled, {createGlobalStyle} from 'styled-components';
 import AutoSizer from 'react-virtualized-auto-sizer';
-import {Map} from 'react-map-gl/maplibre';
 import DeckWithMapLibre from './deck-with-maplibre';
 import DeckWithGoogleMaps from './deck-with-google-maps';
 
-import {FlyToInterpolator, View} from '@deck.gl/core';
+import {FlyToInterpolator} from '@deck.gl/core';
 import {JSONConverter, JSONConfiguration, _shallowEqualObjects} from '@deck.gl/json';
-import {buildViewsFromViewLayout, type ViewLayout} from '@deck.gl/widgets';
 import JSON_CONVERTER_CONFIGURATION from './configuration';
 
-import Editor from '@monaco-editor/react';
+import Editor, {type Monaco} from '@monaco-editor/react';
 
 import JSON_TEMPLATES from '../json-examples';
 
 const INITIAL_TEMPLATE = Object.keys(JSON_TEMPLATES)[0];
 
+const GlobalStyle = createGlobalStyle`
+  body {
+    margin: 0;
+    font-family: sans-serif;
+    overflow: hidden;
+  }
+
+  #app {
+    width: 100vw;
+    height: 100vh;
+  }
+`;
+
+const AppLayout = styled.div`
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+`;
+
+const LeftPane = styled.div`
+  flex: 0 1 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+`;
+
+const TemplateSelect = styled.select`
+  flex: 0 0 34px;
+  padding: 5px 35px 5px 5px;
+  font-size: 16px;
+  border: 1px solid #ccc;
+  appearance: none;
+`;
+
+const EditorPane = styled.div`
+  flex: 0 1 100%;
+`;
+
+const RightPane = styled.div`
+  flex: 0 1 60%;
+  position: relative;
+`;
+
 // Set your mapbox token here
 const GOOGLE_MAPS_TOKEN = process.env.GoogleMapsAPIKey; // eslint-disable-line
-const VIEW_LAYOUT_TYPES = new Set(['row', 'column', 'overlay', 'spacer']);
+const EDITOR_PATH = 'file:///deck-playground.json';
 
-/** JSON-facing layout node accepted by the playground `viewLayout` prop. */
-type JsonViewLayout = {
-  /** Playground-only discriminator that maps to `ViewLayout.type`. */
-  layout: 'row' | 'column' | 'overlay' | 'spacer';
-  /** Ordered child layout nodes or converted deck.gl views. */
-  children?: JsonViewLayoutChild[];
-  /** Additional layout props forwarded to `buildViewsFromViewLayout`. */
-  [key: string]: unknown;
-};
-
-/** JSON-facing child accepted by a playground `viewLayout` node. */
-type JsonViewLayoutChild = JsonViewLayout | View | null | false | undefined;
-
-/** Deck props produced by the playground JSON converter. */
-type PlaygroundDeckProps = Record<string, any> & {
-  /** Optional JSON-facing view layout tree. */
-  viewLayout?: JsonViewLayout;
-  /** Concrete views passed to DeckGL after view layout compilation. */
-  views?: View[];
-};
-
-/**
- * Checks whether a value is a JSON-facing layout node instead of a converted deck.gl view.
- *
- * @param value - Candidate child from a converted playground JSON `viewLayout`.
- * @returns `true` when the value is a playground layout node.
- */
-function isJsonViewLayout(value: unknown): value is JsonViewLayout {
-  return Boolean(
-    value &&
-      typeof value === 'object' &&
-      !(value instanceof View) &&
-      'layout' in value &&
-      VIEW_LAYOUT_TYPES.has(String(value.layout))
-  );
+function configureJsonSchema(monaco: Monaco, schemaUri: string, schema: unknown) {
+  monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
+    validate: true,
+    schemas: [
+      {
+        uri: schemaUri,
+        fileMatch: [EDITOR_PATH],
+        schema
+      }
+    ]
+  });
 }
 
-/**
- * Converts the playground JSON `layout` discriminator to the widget API's `type` discriminator.
- *
- * @param item - Playground JSON layout node after `@@type` view leaves have been converted.
- * @returns `ViewLayout` accepted by `buildViewsFromViewLayout`.
- */
-function normalizeViewLayout(item: JsonViewLayout): ViewLayout {
-  const {layout, children, ...props} = item;
-  return {
-    ...props,
-    type: layout,
-    children: children?.map(child => (isJsonViewLayout(child) ? normalizeViewLayout(child) : child))
-  } as ViewLayout;
-}
-
-function isFunctionObject(value) {
+function isFunctionObject(value: any): boolean {
   return typeof value === 'object' && '@@function' in value;
 }
 
-function addUpdateTriggersForAccessors(json) {
+function addUpdateTriggersForAccessors(json: any) {
   if (!json || !json.layers) return;
 
   for (const layer of json.layers) {
-    const updateTriggers = {};
+    const updateTriggers: Record<string, any> = {};
     for (const [key, value] of Object.entries(layer)) {
       if ((key.startsWith('get') && typeof value === 'string') || isFunctionObject(value)) {
         // it's an accessor and it's a string
@@ -98,159 +103,137 @@ function addUpdateTriggersForAccessors(json) {
   }
 }
 
-export default class App extends Component {
-  jsonConverter: JSONConverter;
-
-  state = {
-    // editor
-    text: '',
-    // deck.gl JSON Props
-    jsonProps: {} as Record<string, unknown>,
-    initialViewState: null as Record<string, any> | null
-  };
-
-  constructor(props) {
-    super(props);
-
-    // Configure and create the JSON converter instance
-    const configuration = new JSONConfiguration(JSON_CONVERTER_CONFIGURATION);
-    this.jsonConverter = new JSONConverter({configuration});
+function getUpdatedViewState(json: any, previousViewState: any) {
+  const initialViewState = json.initialViewState || json.viewState;
+  if (!initialViewState) {
+    return previousViewState;
   }
 
-  componentDidMount() {
-    this._setTemplate(INITIAL_TEMPLATE);
+  const updateViewState =
+    !previousViewState || !_shallowEqualObjects(initialViewState, previousViewState);
+
+  if (!updateViewState) {
+    return previousViewState;
+  }
+
+  return {
+    ...initialViewState,
+    // Tells deck.gl to animate the camera move to the new tileset
+    transitionDuration: 4000,
+    transitionInterpolator: new FlyToInterpolator()
+  };
+}
+
+export type AppProps = {
+  schemaUrl?: string;
+};
+
+export default function App({schemaUrl = '/schema.generated.json'}: AppProps) {
+  const [text, setText] = useState('');
+  const [jsonProps, setJsonProps] = useState<any>({});
+  const [initialViewState, setInitialViewState] = useState<Record<string, any> | null>(null);
+  const [schema, setSchema] = useState<unknown>(null);
+  const [schemaReady, setSchemaReady] = useState(false);
+  const jsonConverterRef = useRef<JSONConverter>(null);
+  const schemaUriRef = useRef('');
+
+  if (!jsonConverterRef.current) {
+    const configuration = new JSONConfiguration(JSON_CONVERTER_CONFIGURATION);
+    jsonConverterRef.current = new JSONConverter({configuration});
+  }
+
+  function setEditorText(json: any) {
+    // Pretty print JSON with tab size 2
+    const nextText = typeof json !== 'string' ? JSON.stringify(json, null, 2) : json;
+    setText(nextText);
+  }
+
+  function setJSON(json: any) {
+    addUpdateTriggersForAccessors(json);
+    const nextJsonProps = jsonConverterRef.current!.convert(json);
+    setInitialViewState(previousViewState => getUpdatedViewState(nextJsonProps, previousViewState));
+    setJsonProps(nextJsonProps);
   }
 
   // Updates deck.gl JSON props
   // Called on init, when template is changed, or user types
-  _setTemplate(value) {
+  function setTemplate(value: string) {
     const json = JSON_TEMPLATES[value];
     if (json) {
       // Triggers an editor change, which updates the JSON
-      this._setEditorText(json);
-      this._setJSON(json);
+      setEditorText(json);
+      setJSON(json);
     }
   }
 
-  _setJSON(json) {
-    addUpdateTriggersForAccessors(json);
-    const jsonProps = this.jsonConverter.convert(json);
-    this._updateViewState(jsonProps);
-    this.setState({jsonProps});
-  }
-
-  // Handle `json.initialViewState`
-  // If we receive new JSON we need to decide if we should update current view state
-  // Current heuristic is to compare with last `initialViewState` and only update if changed
-  _updateViewState(json) {
-    const initialViewState = json.initialViewState || json.viewState;
-    if (initialViewState) {
-      const updateViewState =
-        !this.state.initialViewState ||
-        !_shallowEqualObjects(initialViewState, this.state.initialViewState);
-
-      if (updateViewState) {
-        this.setState({
-          initialViewState: {
-            ...initialViewState,
-            // Tells deck.gl to animate the camera move to the new tileset
-            transitionDuration: 4000,
-            transitionInterpolator: new FlyToInterpolator()
-          }
-        });
-      }
-    }
-    return json;
-  }
-
-  // Updates pretty printed text in editor.
-  // Called on init, when template is changed, or user types
-  _setEditorText(json) {
-    // Pretty print JSON with tab size 2
-    const text = typeof json !== 'string' ? JSON.stringify(json, null, 2) : json;
-    // console.log('setting text', text)
-    this.setState({
-      text
-    });
-  }
-
-  _onTemplateChange(event) {
+  function onTemplateChange(event: React.ChangeEvent<HTMLSelectElement>) {
     const value = event && event.target && event.target.value;
-    this._setTemplate(value);
+    setTemplate(value);
   }
 
-  _onEditorChange(value) {
-    const text = value;
+  function onEditorChange(value: string | undefined) {
+    const nextText = value;
     let json = null;
     // Parse JSON, while capturing and ignoring exceptions
     try {
-      json = text && JSON.parse(text);
+      json = nextText && JSON.parse(nextText);
     } catch (error) {
       // ignore error, user is editing and not yet correct JSON
     }
-    this._setEditorText(text);
-    this._setJSON(json);
+    setEditorText(nextText);
+    setJSON(json);
   }
 
-  _renderJsonSelector() {
-    return (
-      <select name="JSON templates" onChange={event => this._onTemplateChange(event)}>
-        {Object.entries(JSON_TEMPLATES).map(([key]) => (
-          <option key={key} value={key}>
-            {key}
-          </option>
-        ))}
-      </select>
-    );
-  }
-
-  /**
-   * Builds the props that should be passed to DeckGL for the current pane size.
-   *
-   * @param width - Current deck pane width in CSS pixels.
-   * @param height - Current deck pane height in CSS pixels.
-   * @returns Converted JSON props with playground `viewLayout` compiled to concrete `views`.
-   */
-  _getDeckProps(width: number, height: number): PlaygroundDeckProps {
-    const {viewLayout, ...deckProps} = this.state.jsonProps as PlaygroundDeckProps;
-    if (isJsonViewLayout(viewLayout)) {
-      try {
-        const compiled = buildViewsFromViewLayout({
-          layout: normalizeViewLayout(viewLayout),
-          width,
-          height
-        });
-        deckProps.views = compiled.views;
-      } catch {
-        deckProps.views = [];
-      }
+  function onEditorWillMount(monaco: Monaco) {
+    if (schema) {
+      configureJsonSchema(monaco, schemaUriRef.current, schema);
     }
-    return deckProps;
   }
 
-  /**
-   * Renders the active playground deck implementation inside the measured right pane.
-   *
-   * @param width - Current deck pane width in CSS pixels.
-   * @param height - Current deck pane height in CSS pixels.
-   * @returns React element for the selected map integration.
-   */
-  _renderDeck(width: number, height: number): React.ReactNode {
-    const {initialViewState} = this.state;
-    const jsonProps = this._getDeckProps(width, height);
+  useEffect(() => {
+    setTemplate(INITIAL_TEMPLATE);
+  }, []);
 
-    if (jsonProps.google === true) {
-      return (
-        <DeckWithGoogleMaps
-          initialViewState={initialViewState}
-          id="json-deck"
-          {...jsonProps}
-          googleMapsToken={GOOGLE_MAPS_TOKEN}
-        />
-      );
-    }
+  useEffect(() => {
+    let cancelled = false;
+    const schemaUri = new URL(schemaUrl, window.location.href).toString();
+    schemaUriRef.current = schemaUri;
 
-    return (
+    fetch(schemaUrl)
+      .then(response => {
+        if (!response.ok) {
+          throw new Error(`Failed to load schema from ${schemaUrl}: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then(nextSchema => {
+        if (!cancelled) {
+          setSchema(nextSchema);
+          setSchemaReady(true);
+        }
+      })
+      .catch(error => {
+        // eslint-disable-next-line no-console
+        console.error(error);
+        if (!cancelled) {
+          setSchemaReady(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [schemaUrl]);
+
+  const deckMap =
+    jsonProps.google === true ? (
+      <DeckWithGoogleMaps
+        initialViewState={initialViewState}
+        id="json-deck"
+        {...jsonProps}
+        googleMapsToken={GOOGLE_MAPS_TOKEN}
+      />
+    ) : (
       <DeckWithMapLibre
         id="json-deck"
         {...jsonProps}
@@ -258,41 +241,49 @@ export default class App extends Component {
         Map={Map}
       />
     );
-  }
 
-  render() {
-    return (
-      <Fragment>
+  return (
+    <>
+      <GlobalStyle />
+      <AppLayout>
         {/* Left Pane: Monaco Editor and Template Selector */}
-        <div id="left-pane">
-          {this._renderJsonSelector()}
+        <LeftPane>
+          <TemplateSelect name="JSON templates" onChange={onTemplateChange}>
+            {Object.entries(JSON_TEMPLATES).map(([key]) => (
+              <option key={key} value={key}>
+                {key}
+              </option>
+            ))}
+          </TemplateSelect>
 
-          <div id="editor">
+          <EditorPane>
             <AutoSizer>
-              {({width, height}) => (
-                <Editor
-                  width={`${width}px`}
-                  height={`${height}px`}
-                  defaultLanguage="json"
-                  theme="light"
-                  value={this.state.text}
-                  onChange={value => this._onEditorChange(value)}
-                  options={{scrollBeyondLastLine: false}}
-                />
-              )}
+              {({width, height}) =>
+                schemaReady && (
+                  <Editor
+                    width={`${width}px`}
+                    height={`${height}px`}
+                    defaultLanguage="json"
+                    path={EDITOR_PATH}
+                    beforeMount={onEditorWillMount}
+                    theme="light"
+                    value={text}
+                    onChange={value => onEditorChange(value)}
+                    options={{scrollBeyondLastLine: false}}
+                  />
+                )
+              }
             </AutoSizer>
-          </div>
-        </div>
+          </EditorPane>
+        </LeftPane>
 
         {/* Right Pane: DeckGL */}
-        <div id="right-pane">
-          <AutoSizer>{({width, height}) => this._renderDeck(width, height)}</AutoSizer>
-        </div>
-      </Fragment>
-    );
-  }
+        <RightPane>{deckMap}</RightPane>
+      </AppLayout>
+    </>
+  );
 }
 
-export function renderToDOM(container) {
+export function renderToDOM(container: HTMLElement) {
   createRoot(container).render(<App />);
 }

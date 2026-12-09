@@ -69,11 +69,13 @@ widgets = [
     pdk.Widget("InfoWidget", mode="hover", getTooltip="@@=object && object.properties && object.properties.name"),
 ]
 
+# Keep the standalone renderer so configured widgets remain available.
 deck = pdk.Deck(
+    map_style="https://tiles.openfreemap.org/styles/dark",
     layers=[countries_layer, airports_layer],
     initial_view_state=view_state,
     widgets=widgets,
-    tooltip={"text": "{properties.name} ({properties.abbrev})\n{properties.type}"},
+    tooltip=False,
 )
 
 deck.to_html("widgets.html")

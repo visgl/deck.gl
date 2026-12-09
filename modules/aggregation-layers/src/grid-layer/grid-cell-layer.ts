@@ -7,6 +7,7 @@ import {UpdateParameters, Color} from '@deck.gl/core';
 import {ColumnLayer} from '@deck.gl/layers';
 import {CubeGeometry} from '@luma.gl/engine';
 import {createColorRangeTexture, updateColorRangeTexture} from '../common/utils/color-utils';
+import source from './grid-cell-layer.wgsl';
 import vs from './grid-cell-layer-vertex.glsl';
 import {GridProps, gridUniforms} from './grid-layer-uniforms';
 import type {ScaleType} from '../common/types';
@@ -26,7 +27,11 @@ type GridCellLayerProps = {
 
 export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
   null,
-  ExtraPropsT & Required<GridCellLayerProps>
+  ExtraPropsT &
+    Required<GridCellLayerProps> & {
+      /** Whether plain-array palette entries are normalized. */
+      normalizedColorRange?: boolean;
+    }
 > {
   static layerName = 'GridCellLayer';
 
@@ -37,7 +42,7 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
   getShaders() {
     const shaders = super.getShaders();
     shaders.modules.push(gridUniforms);
-    return {...shaders, vs};
+    return {...shaders, source, vs};
   }
 
   initializeState() {
@@ -75,12 +80,16 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
     const {props, oldProps} = params;
     const model = this.state.fillModel!;
 
-    if (oldProps.colorRange !== props.colorRange) {
+    if (
+      oldProps.colorRange !== props.colorRange ||
+      oldProps.normalizedColorRange !== props.normalizedColorRange
+    ) {
       this.state.colorTexture?.destroy();
       this.state.colorTexture = createColorRangeTexture(
         this.context.device,
         props.colorRange,
-        props.colorScaleType
+        props.colorScaleType,
+        props.normalizedColorRange
       );
       const gridProps: Partial<GridProps> = {colorRange: this.state.colorTexture};
       model.shaderInputs.setProps({grid: gridProps});
@@ -97,7 +106,7 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
 
   protected _updateGeometry() {
     const geometry = new CubeGeometry();
-    this.state.fillModel!.setGeometry(geometry);
+    this._setFillGeometry(geometry);
   }
 
   draw({uniforms}) {

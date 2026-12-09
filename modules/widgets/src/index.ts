@@ -77,6 +77,7 @@ export type {DeckWidgetTheme} from './themes';
 // Experimental preact components
 export {ButtonGroup as _ButtonGroup, type ButtonGroupProps} from './lib/components/button-group';
 export {IconButton as _IconButton, type IconButtonProps} from './lib/components/icon-button';
+export {Tooltip as _Tooltip, type TooltipProps} from './lib/components/tooltip';
 export {
   DropdownMenu as _DropdownMenu,
   type DropdownMenuProps,
@@ -98,3 +99,10 @@ export {
   CoordinatesGeocoder as _CoordinatesGeocoder,
   CurrentLocationGeocoder as _CurrentLocationGeocoder
 } from './lib/geocode/geocoders';
+
+export {
+  _LegendWidget,
+  _LegendWidget as _ColorScaleWidget,
+  type ColorScaleWidgetProps,
+  type ColorScaleWidgetProps as LegendWidgetProps
+} from './color-scale-widget';

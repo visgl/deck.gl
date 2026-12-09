@@ -8,7 +8,7 @@ import TabItem from '@theme/TabItem';
 
 <ZoomWidgetDemo />
 
-This widget controls the zoom level of a deck.gl view. Click '+' to zoom in by 1, click '-' to zoom out by 1. Supports controlling Map and Globe views.
+This widget controls the zoom level of a deck.gl view. Click '+' to zoom in or '-' to zoom out by the configured `zoomStep`. Supports controlling Map and Globe views.
 
 <Tabs groupId="language">
   <TabItem value="js" label="JavaScript">
@@ -57,7 +57,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import {DeckGL, ZoomWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ZoomWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -81,7 +82,8 @@ function App() {
 
 ```tsx
 import React, {useState, useCallback} from 'react';
-import {DeckGL, ZoomWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ZoomWidget} from '@deck.gl/react/widgets';
 import type {MapViewState} from '@deck.gl/core';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -133,17 +135,37 @@ Widget button orientation. Valid options are `vertical` or `horizontal`.
 Which axes to apply zoom to. One of 'X', 'Y' or 'all'.
 Only effective if the current view is an [OrthographicView](../core/orthographic-view.md).
 
+#### `zoomStep` (number, optional) {#zoomstep}
+
+<img src="https://img.shields.io/badge/from-v9.4-green.svg?style=flat-square" alt="from v9.4" />
+
+* Default: `1`
+
+Zoom level delta applied by each button click.
+
 #### `zoomInLabel` (string, optional) {#zoominlabel}
 
 * Default: `'Zoom In'`
 
 Tooltip message displayed while hovering a mouse over the zoom in button.
 
+#### `zoomInTooltip` (string | HTMLElement | false, optional) {#zoomintooltip}
+
+* Default: value of `zoomInLabel`
+
+Custom tooltip content for the zoom in button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
+
 #### `zoomOutLabel` (string, optional) {#zoomoutlabel}
 
 * Default: `'Zoom Out'`
 
 Tooltip message displayed while hovering a mouse over the zoom out button.
+
+#### `zoomOutTooltip` (string | HTMLElement | false, optional) {#zoomouttooltip}
+
+* Default: value of `zoomOutLabel`
+
+Custom tooltip content for the zoom out button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `transitionDuration` (number, optional) {#transitionduration}
 
