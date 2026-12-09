@@ -55,15 +55,30 @@ function getImportAdvice(type: unknown): string | null {
 }
 
 /**
- * Lists the children React would render from `node`: arrays and other iterables hold children,
+ * Whether `node` is a collection of children that can be read more than once, such as an array
+ * or a `Set`. An iterator, such as `map.values()` or a generator, is its own iterator: reading
+ * it here would leave nothing for React to render, so it is left alone.
+ * @param node A `children` value, or an entry of one.
+ */
+function isReadableCollection(node: unknown): node is Iterable<unknown> {
+  if (!node || typeof node !== 'object' || isValidElement(node)) {
+    return false;
+  }
+  /** The method that creates the collection's iterator, if it has one. */
+  const createIterator = (node as Partial<Iterable<unknown>>)[Symbol.iterator];
+  return typeof createIterator === 'function' && createIterator.call(node) !== node;
+}
+
+/**
+ * Lists the children React would render from `node`: arrays and other collections hold children,
  * as they do for React, and anything else is one child.
  * @param node A `children` value, or an entry of one.
  * @param into The list to add to.
  * @returns `into`.
  */
 function flattenChildren(node: unknown, into: unknown[] = []): unknown[] {
-  if (node && typeof node === 'object' && Symbol.iterator in node && !isValidElement(node)) {
-    for (const child of node as Iterable<unknown>) {
+  if (isReadableCollection(node)) {
+    for (const child of node) {
       flattenChildren(child, into);
     }
   } else {

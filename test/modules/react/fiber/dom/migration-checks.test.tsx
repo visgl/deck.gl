@@ -56,6 +56,13 @@ describe('deck.gl 9 usage', () => {
     );
   });
 
+  it('leaves a one-shot iterator of children for React to read', () => {
+    const layers = new Map([['a', createElement(ScatterplotLayer, {key: 'a', id: 'a'})]]);
+    const children = layers.values();
+    expect(() => checkDeck9Usage({}, children as unknown as React.ReactNode)).not.toThrow();
+    expect([...children], 'still holds its children').toHaveLength(1);
+  });
+
   it('accepts components, fragments and empty children', () => {
     const children = [createElement(ScatterplotLayer, {id: 'points', key: 'points'}), null, false];
     expect(() => checkDeck9Usage({}, children)).not.toThrow();
