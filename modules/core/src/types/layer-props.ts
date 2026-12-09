@@ -216,6 +216,12 @@ export type LayerProps = {
    */
   visible?: boolean;
   /**
+   * Whether the layer can cast shadows when a shadow effect is active. Default true.
+   * When set on a composite layer, sublayers created with getSubLayerProps inherit it unless
+   * they override it.
+   */
+  shadowEnabled?: boolean;
+  /**
    * If the layer can be picked on pointer events. Default false.
    * Set to '3d' to enable depth picking for 3D coordinates.
    */

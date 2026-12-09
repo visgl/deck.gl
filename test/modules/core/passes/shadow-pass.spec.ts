@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 
-import {LayerManager, MapView, PolygonLayer, SimpleMeshLayer} from 'deck.gl';
+import {CompositeLayer, LayerManager, MapView, PolygonLayer, SimpleMeshLayer} from 'deck.gl';
 import ShadowPass from '@deck.gl/core/passes/shadow-pass';
 import {CubeGeometry} from '@luma.gl/engine';
 import * as FIXTURES from 'deck.gl-test/data';
@@ -124,4 +124,86 @@ test('ShadowPass#getLayerParameters', () => {
   expect(parameters.depthBias, `ShadowPass draws without polygon offset`).toBe(0);
   expect(parameters.blend, `ShadowPass disables blending`).toBe(false);
   shadowPass.delete();
+});
+
+webglTest('ShadowPass#render respects inherited and overridden composite shadowEnabled', () => {
+  /** Creates the drawable caster using ordinary sublayer prop forwarding. */
+  class MeshComposite extends CompositeLayer {
+    static layerName = 'MeshComposite';
+
+    renderLayers() {
+      return new SimpleMeshLayer(this.getSubLayerProps({id: 'mesh'}), {
+        data: [0],
+        mesh: new CubeGeometry(),
+        getPosition: [0, 0, 0]
+      });
+    }
+  }
+
+  /** Nests a second composite so the setting must reach the drawable descendant. */
+  class NestedMeshComposite extends CompositeLayer {
+    static layerName = 'NestedMeshComposite';
+
+    renderLayers() {
+      return new MeshComposite(this.getSubLayerProps({id: 'group'}));
+    }
+  }
+
+  const viewport = new MapView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  const shadowPass = new ShadowPass(device, {pixelRatio: 1.0});
+  function renderShadows() {
+    shadowPass.render({
+      viewports: [viewport],
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      deviceRect: {x: 0, y: 0, width: 100, height: 100},
+      pixelRatio: 1
+    });
+  }
+
+  try {
+    const disabled = new NestedMeshComposite({id: 'disabled', shadowEnabled: false});
+    const implicit = new NestedMeshComposite({id: 'implicit'});
+    const override = new NestedMeshComposite({
+      id: 'override',
+      shadowEnabled: false,
+      _subLayerProps: {group: {shadowEnabled: true}}
+    });
+    layerManager.setLayers([disabled, implicit, override]);
+    const layers = layerManager.getLayers();
+    const disabledDraw = vi.spyOn(
+      layers.find(layer => layer.id === 'disabled-group-mesh')!,
+      'draw'
+    );
+    const implicitDraw = vi.spyOn(
+      layers.find(layer => layer.id === 'implicit-group-mesh')!,
+      'draw'
+    );
+    const overrideDraw = vi.spyOn(
+      layers.find(layer => layer.id === 'override-group-mesh')!,
+      'draw'
+    );
+    renderShadows();
+
+    expect(implicitDraw).toHaveBeenCalledTimes(1);
+    expect(overrideDraw).toHaveBeenCalledTimes(1);
+    expect(disabledDraw).not.toHaveBeenCalled();
+
+    layerManager.setLayers([disabled.clone({shadowEnabled: true}), implicit, override]);
+    const enabledDraw = vi.spyOn(
+      layerManager.getLayers().find(layer => layer.id === 'disabled-group-mesh')!,
+      'draw'
+    );
+    renderShadows();
+    expect(enabledDraw).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.restoreAllMocks();
+    shadowPass.delete();
+    layerManager.finalize();
+  }
 });

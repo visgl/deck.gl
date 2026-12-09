@@ -113,7 +113,7 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-`DirectionalLight` and `SunLight` have an experimental option `_shadow`. If enabled, geometries rendered by layers will cast shadows on each other. A layer can opt-out by setting a prop `shadowEnabled: false`.
+`DirectionalLight` and `SunLight` have an experimental option `_shadow`. If enabled, geometries rendered by layers will cast shadows on each other. Set `shadowEnabled: false` to stop a layer from casting shadows without preventing it from receiving them. Sublayers created with `getSubLayerProps` inherit this setting unless they override it.
 
 ### Material Settings
 
