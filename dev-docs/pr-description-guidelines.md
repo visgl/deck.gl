@@ -13,11 +13,14 @@ The PR template has three parts. Keep the headings as they are (`####` level) an
 
 * **Issue reference** - The first line links the issue or PR this change relates to. Use `Closes #123` if the PR fully resolves the issue and `For #123` if it only partially resolves it. Other common forms are `Follow up of #123` and `Requires https://github.com/visgl/luma.gl/pull/456`.
   If there is no issue, remove the line. Do not leave `Closes #` without a number.
-* **Background** (optional) - One to three sentences on what is wrong or missing today and how this PR addresses it. If the linked issue already explains this, remove the section.
+* **Background** (optional) - One to three sentences on the use case: what an app or user can't do today, or what goes wrong for them, and how this PR changes that. If the linked issue already explains this, remove the section.
 * **Change List** - A list of the changes in this PR, one bullet per module, class, API or artifact.
 
 Optional additions:
 
+* **Usage** - If the PR adds or changes a public API, show it in a short code snippet under a
+  `#### Usage` heading, before the Change List. A few lines that call the API the way an app
+  would are enough.
 * **Screenshot or GIF** - If the change is visual, add a before/after image next to the text that describes the change, with a short caption on what to look for.
 * **TODO** - If some work is intentionally left for a follow up PR, list it under a `#### TODO` heading.
 * **Questions** - Open design questions for the reviewers, e.g. under `#### Questions`.
@@ -37,6 +40,10 @@ Most good descriptions are between 300 and 900 characters. The length should dep
 
 ### Background
 
+* Start from the use case: who needs the change and what they are trying to do. Reviewers judge
+  a fix or an API by the need it serves, not only by whether it is correct. From #10105: "It is a
+  common requirement in apps to constrain the viewport to a bounding box, and prevent user from
+  zooming/panning outside of the area where data is available."
 * Describe the current behavior first, then the problem it causes. From #4645: "Currently the
   `TileLayer` sends requests for every tile it sees, regardless of if it's currently outside the
   viewport. This is inefficient and causes an inordinate number of requests."
@@ -46,6 +53,13 @@ Most good descriptions are between 300 and 900 characters. The length should dep
   not help the reviewer.
 * If the reasoning is long, e.g. a performance analysis or a comparison of alternatives, it is fine
   to add a subheading such as `#### Performance` or `#### Cause`. Keep it at the `####` level.
+
+### Usage
+
+* Show the new or changed API as an app would call it, in a few lines. Leave out imports and
+  setup the reader can infer.
+* Use the same snippet as the documentation where there is one.
+* One snippet is usually enough. Add a second only when the API has two distinct forms.
 
 ### Change List
 
@@ -381,6 +395,7 @@ When drafting a PR description for a contributor, follow the guidelines above. I
 * Use the headings from the PR template as they are. Do not add `Summary`, `Test plan`,
   `Validation`, `Impact`, `Goal` or `Motivation` sections. Testing goes in the Change List or in
   one sentence at the end.
+* For a new or changed public API, add a `#### Usage` section with a short snippet.
 * Keep the description under 900 characters unless the cause or the design is genuinely hard to
   explain.
 * Do not add footers, emoji, links to tool sessions, `Co-Authored-By` lines, or a table of files.
