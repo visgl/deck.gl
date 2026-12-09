@@ -23,12 +23,13 @@ import {
   ROW_ACCESSOR_COLUMNS_SYMBOL
 } from '../lifecycle/constants';
 import {count} from '../utils/count';
+import {getShaderModuleDependencies} from '@luma.gl/shaders/api';
 import log from '../utils/log';
 import debug from '../debug/index';
 import assert from '../utils/assert';
 import memoize from '../utils/memoize';
 import {deepEqual} from '../utils/deep-equal';
-import {mergeShaders, convertLegacyInjections} from '../utils/shader';
+import {mergeShaders} from '../utils/shader';
 import {projectPosition} from '../shaderlib/project/project-functions';
 import typedArrayManager from '../utils/typed-array-manager';
 import pickingModule, {
@@ -808,7 +809,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     for (const extension of extensions) {
       shaders = mergeShaders(shaders, extension.getShaders.call(this, extension));
     }
-    return {...convertLegacyInjections(shaders), shaderAssembler: this.context.shaderAssembler};
+    for (const shaderModule of getShaderModuleDependencies(shaders.modules || [])) {
+      if ('inject' in shaderModule) {
+        log.warn(
+          `Shader module "${shaderModule.name}" uses the removed "inject" field. Move its injections to a ShaderPlugin.`
+        )();
+      }
+    }
+    return {...shaders, shaderAssembler: this.context.shaderAssembler};
   }
 
   /** Controls if updateState should be called. By default returns true if any prop has changed */

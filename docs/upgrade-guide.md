@@ -95,7 +95,7 @@ For language-specific custom models, spread `this.getShaders(...)` into model op
 or pass `shaderAssembler: this.context.shaderAssembler`. Without deck's assembler,
 shader modules can throw `Unknown shader injection target vs:DECKGL_FILTER_GL_POSITION`.
 
-Shader injections move from `inject` on modules or model options into native
+The `inject` field on shader modules is removed. Move module injections into native
 `ShaderPlugin` descriptors passed in `plugins`. Keep reusable shader source, uniforms,
 and dependencies in a `ShaderModule`; attach it as the plugin's `module` when it also
 contributes injections. Preserve inherited plugins when extending a layer:
@@ -110,13 +110,6 @@ return {
   }]
 };
 ```
-
-`Layer.getShaders` converts a remaining `inject` field on a shader module to a GLSL-only plugin
-and logs a deprecation warning. luma.gl does not assemble this field. It also converts the
-named targets (`vs:NAME`, `fs:NAME`, `#decl`, `#main-start`, `#main-end`) of an `inject` field
-on its result, for each layer and extension, so that `{injection, order}` entries keep their
-order. Other keys of that field stay in `inject`. Models constructed outside `Layer.getShaders`
-do not get this conversion.
 
 Register `ShaderInjectionTarget` descriptors with `addShaderInjectionTarget`, using
 `{name, stage, glsl: {parameters}, wgsl: {parameters}}` instead of signature strings.
