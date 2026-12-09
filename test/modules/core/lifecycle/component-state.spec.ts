@@ -333,12 +333,17 @@ webglTest('ComponentState#async props with transform', async () => {
   expect(component.props.image, 'Null image is transformed to null').toBeNull();
   expect(image.destroyed, 'Last texture is deleted when the image becomes null').toBeTruthy();
 
+  component = makeComponent({data, image: testImage});
+  image = component.props.image;
   const nullImageAsync = Promise.resolve(null);
   component = makeComponent({data, image: nullImageAsync});
   await nullImageAsync;
   await delay(0);
   expect(component.props.image, 'Async null image is transformed to null').toBeNull();
+  expect(image.destroyed, 'Last texture is deleted when the async image becomes null').toBeTruthy();
 
+  component = makeComponent({data, image: testImage});
+  image = component.props.image;
   state.finalize();
   expect(image.destroyed, 'Texture is deleted on finalization').toBeTruthy();
 });
