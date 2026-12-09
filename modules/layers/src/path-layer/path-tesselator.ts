@@ -49,6 +49,7 @@ export default class PathTesselator extends Tesselator<
   /** Clear WebGL neighbor padding at the current logical end, which can move on reuse. */
   protected override _rebuildGeometry(dataRange?: {startRow: number; endRow?: number}): void {
     super._rebuildGeometry(dataRange);
+    /** First element after the packed XYZ positions. */
     const positionEnd = this.instanceCount * 3;
     this.attributes.positions?.fill(0, positionEnd, positionEnd + POSITION_PADDING);
   }
