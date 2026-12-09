@@ -328,6 +328,17 @@ webglTest('ComponentState#async props with transform', async () => {
   data = component.props.data;
   expect(Array.isArray(data), 'loaders.gl table object is properly transformed').toBeTruthy();
 
+  // A null image, for example from a tile that failed to load, must not throw (#9751)
+  component = makeComponent({data, image: null});
+  expect(component.props.image, 'Null image is transformed to null').toBeNull();
+  expect(image.destroyed, 'Last texture is deleted when the image becomes null').toBeTruthy();
+
+  const nullImageAsync = Promise.resolve(null);
+  component = makeComponent({data, image: nullImageAsync});
+  await nullImageAsync;
+  await delay(0);
+  expect(component.props.image, 'Async null image is transformed to null').toBeNull();
+
   state.finalize();
   expect(image.destroyed, 'Texture is deleted on finalization').toBeTruthy();
 });
