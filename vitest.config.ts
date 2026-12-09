@@ -237,7 +237,10 @@ const projects = [
           testTimeout: 30000,
           typecheck: {
             enabled: true,
-            include: ['test/modules/react/fiber/**/*.test-d.{ts,tsx}'],
+            include: [
+              'test/modules/react/fiber/**/*.test-d.{ts,tsx}',
+              'test/modules/layers/**/*.test-d.ts'
+            ],
             tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },
           sequence: {groupOrder: 1}
