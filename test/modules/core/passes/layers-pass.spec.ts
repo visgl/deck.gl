@@ -389,8 +389,8 @@ test('LayersPass#WebGL models keep their own parameters under Deck, view and lay
   const layer = new TestLayer({id: 'model', pickable: true, parameters: {cullMode: 'none'}});
   vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
   const drawnParameters: Record<string, unknown>[] = [];
-  vi.spyOn(layer, 'draw').mockImplementation(({renderPass}) => {
-    model.draw(renderPass, {});
+  vi.spyOn(layer, 'draw').mockImplementation(({renderPass, modelDrawOptions}) => {
+    model.draw(renderPass, modelDrawOptions);
   });
 
   const viewport = new MapView({id: 'A'}).makeViewport({

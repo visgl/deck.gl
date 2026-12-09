@@ -46,7 +46,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   if (simpleMesh.composeModelMatrix > 0.5) {
     DECKGL_FILTER_SIZE(&meshPosition, geometry);
-    geometry.normal = project_normal(instanceModelMatrix * attributes.normals);
+    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     geometry.worldPosition += meshPosition;
     let projected = project_position_to_clipspace_and_commonspace(
       attributes.instancePositions + meshPosition,
@@ -64,7 +64,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
       meshPosition
     );
     geometry.position = projected.commonPosition;
-    geometry.normal = project_normal(instanceModelMatrix * attributes.normals);
+    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     varyings.position = projected.clipPosition;
   }
 

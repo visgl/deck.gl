@@ -451,11 +451,16 @@ export default class LayersPass extends Pass {
         layer.context.renderPass = renderPass;
 
         try {
+          const {blendConstant, ...pipelineParameters} = layerParameters as Parameters &
+            Pick<RenderPassParameters, 'blendConstant'>;
+          const webgpu = layer.context.device.type === 'webgpu';
           layer._drawLayer({
             renderPass,
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
-            parameters: layerParameters
+            parameters: layerParameters,
+            pipelineParameters: webgpu ? pipelineParameters : undefined,
+            renderPassParameters: webgpu && blendConstant ? {blendConstant} : undefined
           });
         } catch (err) {
           layer.raiseError(err as Error, `drawing ${layer} to ${pass}`);

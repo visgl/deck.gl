@@ -6,7 +6,7 @@ import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '
 import type {Viewport, MapViewState, Layer} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type MapboxLayerGroup from './mapbox-layer-group';
-import type {CameraOptions, LayerOverlayProps, Map} from './types';
+import type {CameraOptions, MapboxLayerProps, Map} from './types';
 import {getLayerGroupId} from './resolve-layer-groups';
 
 import {clamp} from '@math.gl/core/matrix';
@@ -200,7 +200,7 @@ export function drawLayerGroup(
         return false;
       }
 
-      const layer = params.layer as Layer<LayerOverlayProps>;
+      const layer = params.layer as Layer<MapboxLayerProps>;
       if (layer.props.beforeId === group.beforeId && layer.props.slot === group.slot) {
         return true;
       }
@@ -371,7 +371,7 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
 
 function afterRender(deck: Deck, map: Map): void {
   // Draw non-Mapbox layers (layers that don't have a corresponding MapboxLayerGroup on the map)
-  const deckLayers = flatten(deck.props.layers, Boolean) as Layer<LayerOverlayProps>[];
+  const deckLayers = flatten(deck.props.layers, Boolean) as Layer<MapboxLayerProps>[];
   const hasNonMapboxLayers = deckLayers.some(
     layer => layer && !map.getLayer(getLayerGroupId(layer))
   );
@@ -395,7 +395,7 @@ function afterRender(deck: Deck, map: Map): void {
       layerFilter: params =>
         (!deck.props.layerFilter || deck.props.layerFilter(params)) &&
         (params.viewport.id !== MAPBOX_VIEW_ID ||
-          !map.getLayer(getLayerGroupId(params.layer as Layer<LayerOverlayProps>))),
+          !map.getLayer(getLayerGroupId(params.layer as Layer<MapboxLayerProps>))),
       clearCanvas: false
     });
   } else {

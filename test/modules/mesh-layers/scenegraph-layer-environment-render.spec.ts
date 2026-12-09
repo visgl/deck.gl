@@ -6,11 +6,19 @@
 // The environment is red on one side and blue on the other side, so its rotation changes the
 // color of the reflections. The checks use ratios, not golden images.
 import {test, expect} from 'vitest';
-import {Deck, OrbitView} from '@deck.gl/core';
-import {ScenegraphLayer, type ScenegraphLayerProps} from '@deck.gl/mesh-layers';
+import {
+  AmbientLight,
+  Deck,
+  DirectionalLight,
+  LightingEffect,
+  OrbitView,
+  type Layer
+} from '@deck.gl/core';
+import {ScenegraphLayer, SimpleMeshLayer, type ScenegraphLayerProps} from '@deck.gl/mesh-layers';
 import {device as webglDevice} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Buffer, Texture, type Device, type Framebuffer} from '@luma.gl/core';
+import {Geometry} from '@luma.gl/engine';
 import {createPrefilteredEnvironment} from '@luma.gl/engine/lighting';
 import {parse} from '@loaders.gl/core';
 import {GLTFLoader} from '@loaders.gl/scene/gltf';
@@ -18,8 +26,11 @@ import {GLTFLoader} from '@loaders.gl/scene/gltf';
 /** Width and height of the square render target, in pixels. */
 const SIZE = 64;
 
-/** A glTF document with one UV sphere of radius 1 and a smooth, fully metallic material. */
-function createSphereGLTF(): ArrayBuffer {
+/** Scale along the three object-space axes. */
+type Scale = [number, number, number];
+
+/** Builds sphere positions and inverse-transpose normals for a baked scale. */
+function createSphereGeometry(scale: Scale) {
   const rings = 24;
   const segments = 48;
   const positions: number[] = [];
@@ -42,21 +53,31 @@ function createSphereGLTF(): ArrayBuffer {
       indices.push(a, b, a + 1, b, b + 1, a + 1);
     }
   }
-  const positionBytes = new Float32Array(positions);
-  const indexBytes = new Uint16Array(indices);
+  return {
+    positionBytes: Float32Array.from(positions, (value, index) => value * scale[index % 3]),
+    normalBytes: Float32Array.from(positions, (value, index) => value / scale[index % 3]),
+    indexBytes: new Uint16Array(indices)
+  };
+}
+
+/** Builds a smooth metallic glTF sphere with optional baked and node scaling. */
+function createSphereGLTF(
+  bakedScale: Scale = [1, 1, 1],
+  nodeScale: Scale = [1, 1, 1]
+): ArrayBuffer {
+  const {positionBytes, normalBytes, indexBytes} = createSphereGeometry(bakedScale);
   const binary = new Uint8Array(positionBytes.byteLength * 2 + indexBytes.byteLength);
   binary.set(new Uint8Array(positionBytes.buffer), 0);
-  // The normals of a unit sphere are its positions.
-  binary.set(new Uint8Array(positionBytes.buffer), positionBytes.byteLength);
+  binary.set(new Uint8Array(normalBytes.buffer), positionBytes.byteLength);
   binary.set(new Uint8Array(indexBytes.buffer), positionBytes.byteLength * 2);
   const base64 = btoa(String.fromCharCode(...binary));
 
-  const vertexCount = positions.length / 3;
+  const vertexCount = positionBytes.length / 3;
   const gltf = {
     asset: {version: '2.0'},
     scene: 0,
     scenes: [{nodes: [0]}],
-    nodes: [{mesh: 0}],
+    nodes: [{mesh: 0, scale: nodeScale}],
     meshes: [{primitives: [{attributes: {POSITION: 0, NORMAL: 1}, indices: 2, material: 0}]}],
     materials: [
       {
@@ -91,11 +112,11 @@ function createSphereGLTF(): ArrayBuffer {
         componentType: 5126,
         count: vertexCount,
         type: 'VEC3',
-        min: [-1, -1, -1],
-        max: [1, 1, 1]
+        min: bakedScale.map(scale => -scale),
+        max: bakedScale
       },
       {bufferView: 1, componentType: 5126, count: vertexCount, type: 'VEC3'},
-      {bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR'}
+      {bufferView: 2, componentType: 5123, count: indexBytes.length, type: 'SCALAR'}
     ]
   };
   return new TextEncoder().encode(JSON.stringify(gltf)).buffer as ArrayBuffer;
@@ -180,11 +201,34 @@ async function readPixels(device: Device, texture: Texture): Promise<Uint8Array>
   }
 }
 
-/** Renders the sphere with an environment prop into a framebuffer and measures its pixels. */
-async function render(
+/** Renders the scenegraph sphere with the supplied environment and instance scale. */
+function render(
   device: Device,
   scenegraph: unknown,
-  environment: ScenegraphLayerProps['_imageBasedLightingEnvironment']
+  environment: ScenegraphLayerProps['_imageBasedLightingEnvironment'],
+  getScale: Scale = [1, 1, 1]
+): Promise<Measure> {
+  return renderLayer(
+    device,
+    new ScenegraphLayer({
+      id: 'sphere',
+      data: [0],
+      coordinateSystem: 'cartesian',
+      scenegraph: scenegraph as any,
+      getPosition: [0, 0, 0],
+      getScale,
+      sizeScale: 1,
+      _lighting: 'pbr',
+      _imageBasedLightingEnvironment: environment
+    })
+  );
+}
+
+/** Renders a layer into a readback framebuffer until its output stabilizes. */
+async function renderLayer(
+  device: Device,
+  layer: Layer,
+  effects?: LightingEffect[]
 ): Promise<Measure> {
   // The color texture needs COPY_SRC for the read on WebGPU.
   const texture = device.createTexture({
@@ -213,18 +257,8 @@ async function render(
     _framebuffer: framebuffer,
     views: new OrbitView({id: 'orbit', orbitAxis: 'Y'}),
     viewState: {target: [0, 0, 0], zoom: 4.6, rotationOrbit: 0, rotationX: 0},
-    layers: [
-      new ScenegraphLayer({
-        id: 'sphere',
-        data: [{position: [0, 0, 0]}],
-        coordinateSystem: 'cartesian',
-        scenegraph: scenegraph as any,
-        getPosition: d => d.position,
-        sizeScale: 1,
-        _lighting: 'pbr',
-        _imageBasedLightingEnvironment: environment
-      })
-    ],
+    layers: [layer],
+    effects,
     onError: error => {
       throw error;
     },
@@ -242,7 +276,7 @@ async function render(
       await nextFrame();
       await new Promise(resolve => setTimeout(resolve, 20));
       const layer = (deck as any).layerManager?.getLayers()[0];
-      if (!layer?.isLoaded || !layer.state.models?.length) {
+      if (!layer?.isLoaded || !layer.getModels().length) {
         continue;
       }
       const current = measure(await readPixels(device, texture));
@@ -308,4 +342,75 @@ for (const backend of ['webgl', 'webgpu'] as const) {
       environment.destroy();
     }
   });
+}
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test('ScenegraphLayer#normals match baked nonuniform transforms on ' + backend, async ({
+    skip
+  }) => {
+    const device = backend === 'webgl' ? webglDevice : await getWebGPUTestDevice();
+    if (!device) {
+      skip();
+      return;
+    }
+
+    const nodeScale: Scale = [0.7, 0.8, 1];
+    const instanceScale: Scale = [1.4, 0.7, 1];
+    const combinedScale = nodeScale.map((value, index) => value * instanceScale[index]) as Scale;
+    const environment = createEnvironment(device);
+    try {
+      const sceneOptions = {...environment.textures};
+      const stretched = await parse(createSphereGLTF([1, 1, 1], nodeScale), GLTFLoader);
+      const baked = await parse(createSphereGLTF(combinedScale), GLTFLoader);
+      const actual = await render(device, stretched, sceneOptions, instanceScale);
+      const expected = await render(device, baked, sceneOptions);
+      expect(actual.pixels).toBeGreaterThan(SIZE * SIZE * 0.15);
+      expect(getTintChange(actual, expected)).toBeLessThan(2);
+    } finally {
+      environment.destroy();
+    }
+  }, 30000);
+
+  test('SimpleMeshLayer#normals match baked nonuniform transforms on ' + backend, async ({
+    skip
+  }) => {
+    const device = backend === 'webgl' ? webglDevice : await getWebGPUTestDevice();
+    if (!device) {
+      skip();
+      return;
+    }
+    const scale: Scale = [0.98, 0.56, 1];
+    const lighting = new LightingEffect({
+      ambient: new AmbientLight({intensity: 0.1}),
+      key: new DirectionalLight({color: [255, 0, 0], direction: [-1, -1, -1], intensity: 0.7})
+    });
+    const renderSimpleMesh = (bakedScale: Scale, getScale: Scale) => {
+      const {positionBytes, normalBytes, indexBytes} = createSphereGeometry(bakedScale);
+      return renderLayer(
+        device,
+        new SimpleMeshLayer({
+          id: 'sphere',
+          data: [0],
+          coordinateSystem: 'cartesian',
+          mesh: new Geometry({
+            topology: 'triangle-list',
+            attributes: {
+              POSITION: {size: 3, value: positionBytes},
+              NORMAL: {size: 3, value: normalBytes}
+            },
+            indices: indexBytes
+          }),
+          getPosition: [0, 0, 0],
+          getScale,
+          getColor: [180, 180, 180, 255],
+          material: {ambient: 0.2, diffuse: 0.6, specularColor: [0, 0, 0]}
+        }),
+        [lighting]
+      );
+    };
+    const actual = await renderSimpleMesh([1, 1, 1], scale);
+    const expected = await renderSimpleMesh(scale, [1, 1, 1]);
+    expect(actual.pixels).toBeGreaterThan(SIZE * SIZE * 0.15);
+    expect(getTintChange(actual, expected)).toBeLessThan(2);
+  }, 30000);
 }
