@@ -78,6 +78,7 @@ test('HeightMapBuilder#diffing', async () => {
     'Height map needs update (bounds changed)'
   ).toBeTruthy();
   expect(heightMap.bounds, 'Cartesian bounds').toEqual([128, 192, 256, 256]);
+  expect(heightMap.terrainBounds, 'Terrain bounds').toEqual([128, 192, 256, 256]);
   expect(heightMap.renderViewport, 'renderViewport is populated').toBeTruthy();
 
   expect(
@@ -90,12 +91,17 @@ test('HeightMapBuilder#diffing', async () => {
     height: 300,
     longitude: -50,
     latitude: 0,
-    zoom: 1
+    zoom: 4
   });
   expect(
     heightMap.shouldUpdate({layers: [terrainLayer], viewport}),
     'Height map needs update (viewport changed)'
   ).toBeTruthy();
+  expect(heightMap.terrainBounds, 'Terrain bounds remain full layer extent').toEqual([
+    128, 192, 256, 256
+  ]);
+  expect(heightMap.bounds![0], 'Height map bounds clip to padded viewport').toBeGreaterThan(128);
+  expect(heightMap.bounds![2], 'Height map bounds clip to padded viewport').toBeLessThan(256);
 
   heightMap.delete();
   lifecycle.finalize();
@@ -126,6 +132,7 @@ test('HeightMapBuilder#diffing#globe', async () => {
     'Height map needs update'
   ).toBeTruthy();
   expect(heightMap.bounds, 'Mercator bounds').toEqual([128, 192, 256, 256]);
+  expect(heightMap.terrainBounds, 'Mercator terrain bounds').toEqual([128, 192, 256, 256]);
   expect(heightMap.renderViewport instanceof WebMercatorViewport, 'Render viewport').toBeTruthy();
 
   heightMap.delete();

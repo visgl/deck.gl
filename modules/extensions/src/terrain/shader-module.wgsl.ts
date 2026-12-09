@@ -13,6 +13,7 @@ struct TerrainUniforms {
   mode: f32,
   isPickingCover: f32,
   bounds: vec4<f32>,
+  terrainBounds: vec4<f32>,
   heightRange: vec2<f32>,
 };
 @group(0) @binding(auto) var<uniform> terrain: TerrainUniforms;
@@ -56,9 +57,16 @@ fn terrain_sample_height(uv: vec2<f32>) -> f32 {
 }
 
 fn terrain_get_height(commonPosition: vec3<f32>) -> f32 {
-  // Positions outside the height map use its nearest edge instead of sea level.
-  let uv = (commonPosition.xy - terrain.bounds.xy) / terrain.bounds.zw;
-  return terrain_sample_height(clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)));
+  // Anchors inside the terrain bounds clamp to the nearest height map edge; anchors outside stay at sea level.
+  if (
+    all(terrain.terrainBounds.xy < terrain.terrainBounds.zw) &&
+    all(commonPosition.xy >= terrain.terrainBounds.xy) &&
+    all(commonPosition.xy <= terrain.terrainBounds.zw)
+  ) {
+    let uv = (commonPosition.xy - terrain.bounds.xy) / terrain.bounds.zw;
+    return terrain_sample_height(clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)));
+  }
+  return 0.0;
 }
 `;
 

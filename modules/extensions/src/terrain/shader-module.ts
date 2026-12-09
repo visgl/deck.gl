@@ -27,6 +27,8 @@ export type TerrainModuleProps = {
   isPickingCover?: boolean;
   heightMap: Texture | null;
   heightMapBounds?: Bounds | null;
+  /** Union of terrain layers' bounds, used to limit height-map clamping to the terrain extent. */
+  terrainBounds?: Bounds | null;
   heightMapRange?: [number, number];
   dummyHeightMap: Texture;
   terrainCover?: TerrainCover | null;
@@ -40,6 +42,7 @@ type TerrainModuleUniforms = {
   /** Numeric flag enabled only while writing encoded object IDs to a cover. */
   isPickingCover: number;
   bounds: [number, number, number, number];
+  terrainBounds: [number, number, number, number];
   heightRange: [number, number];
 };
 
@@ -62,6 +65,7 @@ layout(std140) uniform terrainUniforms {
   float mode;
   float isPickingCover;
   vec4 bounds;
+  vec4 terrainBounds;
   vec2 heightRange;
 } terrain;
 
@@ -120,7 +124,9 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
       // height map if case USE_HEIGHT_MAP, terrain cover if USE_COVER, otherwise empty
       let sampler: Texture = dummyHeightMap;
       // height map bounds if case USE_HEIGHT_MAP, terrain cover bounds if USE_COVER, otherwise null
-      let bounds: number[] | null = null;
+      let bounds: Bounds | null = null;
+      // union of terrain layers' bounds in USE_HEIGHT_MAP, otherwise null
+      let terrainBounds: Bounds | null = null;
       if (drawToTerrainHeightMap) {
         mode = TERRAIN_MODE.WRITE_HEIGHT_MAP;
         bounds = heightMapBounds!;
@@ -128,6 +134,8 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
         mode = TERRAIN_MODE.USE_HEIGHT_MAP;
         sampler = heightMap;
         bounds = heightMapBounds!;
+        terrainBounds =
+          opts.terrainBounds === undefined ? (heightMapBounds ?? null) : opts.terrainBounds;
       } else if (terrainCover) {
         // This is a terrain layer
         const fbo = opts.isPicking
@@ -161,6 +169,15 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
               bounds[2] - bounds[0],
               bounds[3] - bounds[1]
             ]
+          : [0, 0, 0, 0],
+        // Convert terrain bounds to common space, as [minX, minY, maxX, maxY]
+        terrainBounds: terrainBounds
+          ? [
+              terrainBounds[0] - commonOrigin[0],
+              terrainBounds[1] - commonOrigin[1],
+              terrainBounds[2] - commonOrigin[0],
+              terrainBounds[3] - commonOrigin[1]
+            ]
           : [0, 0, 0, 0]
       };
     }
@@ -172,13 +189,15 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
       isPickingCover: Number(Boolean(opts.isPickingCover)),
       heightRange: opts.heightMapRange || [0, 1],
       terrain_map: opts.dummyHeightMap,
-      bounds: [0, 0, 0, 0]
+      bounds: [0, 0, 0, 0],
+      terrainBounds: [0, 0, 0, 0]
     };
   },
   uniformTypes: {
     mode: 'f32',
     isPickingCover: 'f32',
     bounds: 'vec4<f32>',
+    terrainBounds: 'vec4<f32>',
     heightRange: 'vec2<f32>'
   }
 } as const satisfies ShaderModule<TerrainModuleProps, TerrainModuleUniforms, TerrainModuleBindings>;
@@ -222,19 +241,25 @@ if (terrain.mode == TERRAIN_MODE_USE_HEIGHT_MAP) {
   vec2 anchorMercPos = (project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)
     ? terrain_globe_to_mercator(anchorCommon)
     : anchorCommon.xy;
-  // The height map covers only part of the terrain near the viewport.
-  // Anchors outside it use the nearest edge instead of staying at sea level.
-  vec2 texCoords = clamp((anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw, 0.0, 1.0);
-  float terrainZ = texture(terrain_map, texCoords).r;
-  if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
-    // Height map is written in Mercator common space (units = TILE_SIZE / EARTH_CIRCUMFERENCE / cos(lat))
-    // Convert to globe radial units (units = GLOBE_RADIUS / EARTH_RADIUS)
-    terrainZ *= terrain_globe_latitude_scale(anchorCommon) * PI;
-    geometry.position.xyz += normalize(geometry.position.xyz) * terrainZ;
-  } else {
-    geometry.position.z += terrainZ;
+  // The height map may cover only part of the terrain near the viewport.
+  // Anchors inside the terrain bounds clamp to its nearest edge; anchors outside stay at sea level.
+  if (
+    all(lessThan(terrain.terrainBounds.xy, terrain.terrainBounds.zw)) &&
+    all(greaterThanEqual(anchorMercPos, terrain.terrainBounds.xy)) &&
+    all(lessThanEqual(anchorMercPos, terrain.terrainBounds.zw))
+  ) {
+    vec2 texCoords = clamp((anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw, 0.0, 1.0);
+    float terrainZ = texture(terrain_map, texCoords).r;
+    if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
+      // Height map is written in Mercator common space (units = TILE_SIZE / EARTH_CIRCUMFERENCE / cos(lat))
+      // Convert to globe radial units (units = GLOBE_RADIUS / EARTH_RADIUS)
+      terrainZ *= terrain_globe_latitude_scale(anchorCommon) * PI;
+      geometry.position.xyz += normalize(geometry.position.xyz) * terrainZ;
+    } else {
+      geometry.position.z += terrainZ;
+    }
+    position = project_common_position_to_clipspace(geometry.position);
   }
-  position = project_common_position_to_clipspace(geometry.position);
 }
     `,
     'glsl:fs:#main-start': /* glsl */ `

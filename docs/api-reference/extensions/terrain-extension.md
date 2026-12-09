@@ -115,6 +115,13 @@ How data should be fitted to the terrain surface. If not specified, will be auto
 
 ## Limitations
 
+In `terrainDrawMode: 'offset'`, the height map covers only the terrain within the padded viewport.
+Anchors inside the terrain layers' bounds but outside the height map clamp to the nearest height
+map edge, while anchors outside the terrain layers' bounds stay at elevation `0`. When the terrain
+is larger than the padded viewport, the height map bounds move with the camera, so an off-screen
+vertex picks up a different edge height after each pan and the visible part of a long segment can
+tilt slightly while panning.
+
 When using `terrainDrawMode: 'offset'` on WebGPU, a custom layer with `operation: 'terrain'` must
 return three-dimensional bounds from `getBounds()`. Return `[[minX, minY, minZ], [maxX, maxY, maxZ]]`
 in the terrain layer's coordinate system and include the full elevation range of the surface.
