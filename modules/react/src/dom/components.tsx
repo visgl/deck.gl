@@ -29,6 +29,7 @@ import {createElement, useCallback, useEffect, useMemo, useRef, useState} from '
 import type {CSSProperties, RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {createDeckConnection, DeckConnectionContext} from './deck-connection';
+import {checkDeck9Usage} from './migration-checks';
 
 type CanvasSource = string | HTMLCanvasElement;
 
@@ -169,6 +170,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       Instance,
       MapT
     > & {map?: MapT | null};
+    checkDeck9Usage(rootProps, children);
     // With `attach`, `map` is the host map and never reaches deck.gl. Without it, `map` is an
     // ordinary prop that the overlay may declare and read itself.
     let map: MapT | null | undefined;
