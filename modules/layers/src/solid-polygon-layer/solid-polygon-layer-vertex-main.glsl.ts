@@ -39,6 +39,7 @@ void calculatePosition(PolygonProps props) {
   }
   gl_Position = project_position_to_clipspace(pos, pos64Low, vec3(0.), geometry.position);
 
+  // The position hook reads the normal for shadow casting, so set it first.
   if (solidPolygon.extruded) {
   #ifdef IS_SIDE_VERTEX
     normal = project_offset_normal(normal);

@@ -113,7 +113,7 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-Set `castShadows: true` on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other. Up to four lights can cast shadows at once. A layer with `shadowEnabled: false` receives shadows but does not cast them. Shadows work on WebGL2 and WebGPU.
+Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other. Up to four lights can cast shadows at once. A layer with `shadowEnabled: false` receives shadows but does not cast them. Shadows work on WebGL2 and WebGPU.
 
 ### Material Settings
 

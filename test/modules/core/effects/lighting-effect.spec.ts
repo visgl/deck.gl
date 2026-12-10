@@ -296,6 +296,49 @@ test('LightingEffect#preRender follows castShadows changes made after setProps',
   layerManager.finalize();
 });
 
+test('LightingEffect#preRender sets up shadows when the first light starts casting', () => {
+  const light = makeDirectionalLight(false);
+  const lightingEffect = new LightingEffect({light});
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([makePolygonLayer()]);
+  const effectContext = makeMockContext(device, layerManager);
+  lightingEffect.setup(effectContext);
+  layerManager.updateLayers();
+  const preRender = () =>
+    lightingEffect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      viewports: [testViewport],
+      pixelRatio: 1
+    });
+
+  light.castShadows = true;
+  preRender();
+  expect(lightingEffect.shadowRenderer, 'renderer is created').toBeTruthy();
+  expect(layerManager.needsUpdate(), 'layers are rebuilt with the shadow module').toBeTruthy();
+  expect(lightingEffect.shadowFrame, 'this frame draws no shadow maps').toBeFalsy();
+
+  layerManager.updateLayers();
+  preRender();
+  expect(lightingEffect.shadowFrame, 'the next frame draws shadow maps').toBeTruthy();
+
+  for (const [pass, receives] of [
+    ['screen', true],
+    ['terrain-cover-1', true],
+    ['terrain-cover-picking-1', false],
+    ['mask', false],
+    ['collision-filter', false]
+  ] as const) {
+    const {shadow} = lightingEffect.getShaderModuleProps(layerManager.getLayers()[0], {}, pass);
+    expect(shadow, pass).toBe(
+      receives ? lightingEffect.shadowFrame.shadow : lightingEffect.emptyShadowProps
+    );
+  }
+
+  lightingEffect.cleanup(effectContext);
+  layerManager.finalize();
+});
+
 // Independently specified WGS84 lights must share the rendered geometry's reference.
 test.each(['meter-offsets', 'lnglat-offsets'])(
   'PointLight retains the %s layer reference',

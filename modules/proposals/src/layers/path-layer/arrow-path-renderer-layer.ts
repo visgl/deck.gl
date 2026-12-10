@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {
@@ -30,7 +31,7 @@ import {
   type TypedArray
 } from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
-import {GPUConstant, GPUVector, type GPUVectorFormat} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, type GPUVectorFormat} from '@luma.gl/graph/api';
 import {PathAttributeModel, PathStorageModel} from '@luma.gl/engine/models';
 import {
   DataType,
@@ -565,10 +566,11 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
     return (this.state as ArrowPathLayerState | undefined)?.batches.map(batch => batch.model) ?? [];
   }
 
-  override draw({renderPass, context}: Parameters<Layer<ArrowPathLayerProps>['draw']>[0]): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, context} = opts;
     for (const {model} of this.getLayerState().batches) {
       if (model.device.type === 'webgpu') setDeckArrowViewport(model, context.viewport);
-      model.draw(renderPass);
+      model.draw(renderPass, opts.modelDrawOptions);
     }
   }
 

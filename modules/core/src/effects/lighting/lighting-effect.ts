@@ -59,6 +59,17 @@ type ShadowFrame = {
   viewport: Viewport;
 };
 
+/**
+ * Whether layers drawn in `pass` show shadows: the screen pass, and terrain covers, whose color
+ * is draped onto the terrain.
+ */
+function isShadowReceivingPass(pass: string): boolean {
+  return (
+    pass === 'screen' ||
+    (pass.startsWith('terrain-cover-') && !pass.startsWith('terrain-cover-picking-'))
+  );
+}
+
 /** Manages ambient, point and directional lights, and the shadows of directional lights. */
 export default class LightingEffect implements Effect {
   id = 'lighting-effect';
@@ -163,6 +174,13 @@ export default class LightingEffect implements Effect {
   }
 
   preRender(options: PreRenderOptions) {
+    if (!this.shadow && this.context && this.directionalLights.some(light => light.castShadows)) {
+      // A light started casting without `setProps`. Adding the shader plugin rebuilds layers on
+      // the next update, which also redraws. This frame's layers cannot cast or receive yet.
+      this.shadow = true;
+      this.setup(this.context);
+      return;
+    }
     if (!this.shadow || options.isPicking || !this.shadowRenderer) return;
     this.shadowFrame = undefined;
 
@@ -175,9 +193,9 @@ export default class LightingEffect implements Effect {
 
     const {device} = this.shadowRenderer;
     const castingLights = this._getCastingLights();
-    // While any light casts, lights can start or stop casting without `setProps`. The renderer
-    // rebuilds its maps only when the count changes. Turning on the first casting light still
-    // needs `setProps`, which adds the shadow shader plugin to layers.
+    // Lights can start or stop casting without `setProps`. The renderer rebuilds its maps only
+    // when the count changes. Shadow resources stay after the last light stops, since this
+    // frame's layers still bind them; `setProps` releases them.
     this.shadowRenderer.setProps({directionalLightCapacity: castingLights.length});
     const normalBias = getShadowNormalBias(viewport);
     const directionalLights = castingLights.map(light => {
@@ -223,7 +241,9 @@ export default class LightingEffect implements Effect {
       lights: this._getLights(layer)
     };
     // @ts-expect-error material is not a Layer prop
-    const materialProps = layer.props.material;
+    const material = layer.props.material;
+    // luma.gl uses lit defaults unless the material explicitly sets unlit.
+    const materialProps = material === false || material === null ? {unlit: true} : material;
 
     return {
       ...shadowProps,
@@ -246,9 +266,12 @@ export default class LightingEffect implements Effect {
     this.shadowFrame = undefined;
   }
 
-  /** Returns shadow module props: this frame's maps on screen and neutral maps elsewhere. */
+  /**
+   * Returns shadow module props: this frame's maps in passes whose color is shown, and neutral
+   * maps in picking, mask and collision passes.
+   */
   private _getShadowModuleProps(pass: string) {
-    const frame = pass.startsWith('picking') ? undefined : this.shadowFrame;
+    const frame = isShadowReceivingPass(pass) ? this.shadowFrame : undefined;
     return {
       shadow: frame?.shadow ?? this.emptyShadowProps,
       deckShadowMap: {

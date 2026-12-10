@@ -3,10 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import type {Buffer, Device, Texture} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {
   Layer,
   LayerContext,
+  type LayerDrawOptions,
   type UpdateParameters,
   color,
   project32,
@@ -92,7 +93,7 @@ export default class TriangleLayer extends Layer<_TriangleLayerProps> {
     return model;
   }
 
-  draw(): void {
+  draw(opts?: LayerDrawOptions): void {
     const {model} = this.state;
     const {
       aggregationMode,
@@ -114,6 +115,6 @@ export default class TriangleLayer extends Layer<_TriangleLayerProps> {
       weightsTexture
     };
     model.shaderInputs.setProps({triangle: triangleProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, opts?.modelDrawOptions);
   }
 }
