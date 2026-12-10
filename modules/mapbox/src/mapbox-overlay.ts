@@ -9,14 +9,13 @@ import {
   getDeckInstance,
   removeDeckInstance,
   getDefaultParameters,
-  getProjection,
   moveMapToViewState,
   MAPBOX_VIEW_ID
 } from './deck-utils';
 
 import type {Map, IControl, MapMouseEvent, ControlPosition} from './types';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
-import type {DeckProps, LayersList, Viewport} from '@deck.gl/core';
+import type {DeckProps, LayersList, View, Viewport} from '@deck.gl/core';
 
 import {resolveLayerGroups} from './resolve-layer-groups';
 
@@ -181,6 +180,8 @@ export default class MapboxOverlay implements IControl {
     });
 
     map.on('styledata', this._handleStyleChange);
+    // maplibre-gl's `setProjection` changes the projection without a `styledata` event
+    map.on('projectiontransition', this._updateViews);
     this._resolveLayers(map, this._deck, [], this._props.layers);
 
     return document.createElement('div');
@@ -233,6 +234,7 @@ export default class MapboxOverlay implements IControl {
 
   private _onRemoveInterleaved(map: Map): void {
     map.off('styledata', this._handleStyleChange);
+    map.off('projectiontransition', this._updateViews);
     this._resolveLayers(map, this._deck, this._props.layers, []);
     removeDeckInstance(map);
   }
@@ -300,12 +302,12 @@ export default class MapboxOverlay implements IControl {
 
   private _handleStyleChange = () => {
     this._resolveLayers(this._map, this._deck, this._props.layers, this._props.layers);
-    if (!this._map) return;
+    this._updateViews();
+  };
 
-    // getProjection() returns undefined before style is loaded
-    const projection = getProjection(this._map);
-    if (projection) {
-      // Update views to match new projection (MapView vs GlobeView)
+  /** Matches the map view to the map's projection (MapView vs GlobeView) */
+  private _updateViews = () => {
+    if (this._map) {
       this._deck?.setProps({views: this._getViews(this._map)});
     }
   };
@@ -324,14 +326,16 @@ export default class MapboxOverlay implements IControl {
     if (!this._props.views) {
       return getDefaultView(map);
     }
-    // Check if custom views already include a 'mapbox' view
     const views = Array.isArray(this._props.views) ? this._props.views : [this._props.views];
-    const hasMapboxView = views.some((v: any) => v.id === MAPBOX_VIEW_ID);
-    if (hasMapboxView) {
-      return this._props.views;
+    const mapViewIndex = views.findIndex((v: any) => v.id === MAPBOX_VIEW_ID);
+    if (mapViewIndex < 0) {
+      // Add default 'mapbox' view to custom views for consistency with interleaved mode
+      return [getDefaultView(map), ...views];
     }
-    // Add default 'mapbox' view to custom views for consistency with interleaved mode
-    return [getDefaultView(map), ...views];
+    // The app's 'mapbox' view follows the map between Mercator and globe
+    const result: View[] = views.slice();
+    result[mapViewIndex] = getDefaultView(map, views[mapViewIndex]);
+    return result;
   }
 
   private _updateViewState = () => {

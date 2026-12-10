@@ -17,10 +17,12 @@ import {
 } from '@deck.gl/mapbox/deck-utils';
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
 import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
+import type {Viewport} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 import {nullAdapter} from '@luma.gl/core/test-utils';
 
 import MockMapboxMap from './mapbox-gl-mock/map';
+import {Event} from './mapbox-gl-mock/evented';
 import {DEFAULT_PARAMETERS, approxDeepEqual} from './fixtures';
 
 const webglTest = device.type === 'webgl' ? test : test.skip;
@@ -919,6 +921,104 @@ for (const {projection, ExpectedView} of PROJECTION_TEST_CASES) {
 
     expect(overlay._deck, 'Deck instance is created').toBeTruthy();
     await renderPromise;
+  });
+}
+
+for (const interleaved of [false, true]) {
+  const mode = interleaved ? 'interleaved' : 'overlaid';
+  // Interleaved mode draws into the map's WebGL context
+  const modeTest = interleaved ? webglTest : test;
+  modeTest(`MapboxOverlay#${mode} subdivides layers on a globe`, async () => {
+    const map = new MockMapboxMap({
+      center: {lng: -122.45, lat: 37.78},
+      zoom: 3,
+      projection: 'globe'
+    });
+    let drawViewport: Viewport | undefined;
+    const overlay = new MapboxOverlay({
+      ...(interleaved ? {interleaved} : {device}),
+      layers: [
+        new TestScatterplotLayer({
+          id: 'points',
+          onAfterRedraw: ({viewport}) => {
+            drawViewport = viewport;
+          }
+        })
+      ]
+    });
+
+    map.addControl(overlay);
+    await vi.waitUntil(() => drawViewport);
+    expect(drawViewport!.id, 'layer draws in the map view').toBe('mapbox');
+    // Without subdivision, paths and polygons cut straight chords under the map's globe surface
+    expect(drawViewport!.resolution, 'subdivides every 10 degrees, as in 9.4').toBe(36);
+
+    map.removeControl(overlay);
+  });
+}
+
+for (const interleaved of [false, true]) {
+  const mode = interleaved ? 'interleaved' : 'overlaid';
+  const modeTest = interleaved ? webglTest : test;
+  modeTest(`MapboxOverlay#${mode} custom mapbox view follows the map projection`, () => {
+    const TEST_CASES = [
+      {
+        title: 'MapView',
+        mapView: new MapView({id: 'mapbox', clear: true}),
+        // A custom view without a resolution subdivides like the default view
+        globeResolution: 36,
+        mercatorResolution: undefined
+      },
+      {
+        title: 'GlobeView with resolution',
+        mapView: new GlobeView({id: 'mapbox', clear: true, resolution: 72}),
+        globeResolution: 72,
+        mercatorResolution: 72
+      }
+    ];
+
+    for (const {title, mapView, globeResolution, mercatorResolution} of TEST_CASES) {
+      const map = new MockMapboxMap({
+        center: {lng: -122.45, lat: 37.78},
+        zoom: 3,
+        projection: 'mercator'
+      });
+      const minimap = new MapView({id: 'minimap', x: '75%', y: '75%', width: '25%', height: '25%'});
+      const overlay = new MapboxOverlay({
+        ...(interleaved ? {interleaved} : {device}),
+        views: [mapView, minimap]
+      });
+      map.addControl(overlay);
+
+      for (const projection of ['mercator', 'globe', 'mercator']) {
+        map.projection = {type: projection};
+        if (interleaved) {
+          // maplibre-gl's setProjection
+          map.fire(new Event('projectiontransition'));
+        } else {
+          map._render();
+        }
+
+        const [view, otherView] = overlay._deck.props.views;
+        const message = `${title} on ${projection}`;
+        expect(view.id, message).toBe('mapbox');
+        expect(view instanceof (projection === 'globe' ? GlobeView : MapView), message).toBe(true);
+        expect(view.props.clear, `${message} keeps its props`).toBe(true);
+        expect(view.props.resolution, `${message} resolution`).toBe(
+          projection === 'globe' ? globeResolution : mercatorResolution
+        );
+        expect(
+          view.props.parameters?.cullMode,
+          `${message} culls back faces only on the globe`
+        ).toBe(projection === 'globe' ? 'back' : undefined);
+        if (view.constructor === mapView.constructor) {
+          expect(view, `${message} is the app's view`).toBe(mapView);
+        }
+        expect(otherView, `${message} keeps the other view`).toBe(minimap);
+      }
+
+      map.removeControl(overlay);
+    }
   });
 }
 

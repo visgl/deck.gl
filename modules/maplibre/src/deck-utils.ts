@@ -11,13 +11,26 @@ import {
 } from './compatibility';
 import {getMapLibreLayerGroupId} from './layer-utils';
 
-import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
+import type {
+  DeckProps,
+  GlobeViewProps,
+  Layer,
+  MapViewProps,
+  MapViewState,
+  View,
+  Viewport
+} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type {JumpToOptions, Map as MapLibreMap} from 'maplibre-gl';
 import type MapLibreLayerGroup from './layer-group';
 import type {MapLibreLayerProps} from './layer-utils';
 
 export const MAPLIBRE_VIEW_ID = 'maplibre';
+/**
+ * Subdivisions around the earth of the globe view: 10° steps, as `GlobeView` did by default in
+ * 9.4. Without them, paths, polygons and bitmaps sag below MapLibre's globe surface.
+ */
+const GLOBE_RESOLUTION = 36;
 
 /** A deck.gl view state with the transition props a widget or app may pass. */
 type MapViewStateChange = Partial<MapViewState> & {
@@ -107,10 +120,32 @@ export function getMapLibreDefaultParameters(_map: MapLibreMap, interleaved: boo
     : {};
 }
 
-export function getMapLibreDefaultView(map: MapLibreMap): GlobeView | MapView {
-  return getMapLibreProjection(map) === 'globe'
-    ? new GlobeView({id: MAPLIBRE_VIEW_ID})
-    : new MapView({id: MAPLIBRE_VIEW_ID});
+/**
+ * Returns the view that draws in the map's projection.
+ * @param map The map
+ * @param view The app's view with the map view's id, if any. Its props, such as `resolution`,
+ * are kept when the map switches between Mercator and globe.
+ */
+export function getMapLibreDefaultView(map: MapLibreMap, view?: View): GlobeView | MapView {
+  const props: GlobeViewProps & MapViewProps = {
+    ...(view?.props as GlobeViewProps & MapViewProps),
+    id: MAPLIBRE_VIEW_ID
+  };
+  if (getMapLibreProjection(map) === 'globe') {
+    if (view instanceof GlobeView && props.resolution !== undefined) {
+      return view;
+    }
+    return new GlobeView({...props, resolution: props.resolution ?? GLOBE_RESOLUTION});
+  }
+  if (view instanceof MapView) {
+    return view;
+  }
+  if (props.parameters?.cullMode === 'back') {
+    // Drop the back-face culling that GlobeView adds to its parameters
+    const {cullMode, ...parameters} = props.parameters;
+    props.parameters = parameters;
+  }
+  return new MapView(props);
 }
 
 export function getMapLibreViewState(map: MapLibreMap): MapViewState & {

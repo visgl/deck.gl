@@ -98,7 +98,7 @@ new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', befo
 - MapLibre GL JS v4.5.1, v5, and v6 are supported.
 - Interleaved mode only works when WebGL2 is available.
 - Camera target elevation is synchronized. deck.gl layers are not draped over MapLibre terrain.
-- Mercator is supported. Globe integration uses deck.gl's experimental [`GlobeView`](../core/globe-view.md). With default back-face culling, `TextLayer` and non-billboard `IconLayer` do not render. Disabling culling makes them visible, but non-billboard icons render rotated 180°.
+- Mercator and globe projections are supported. On a globe, layers draw with [`GlobeView`](../core/globe-view.md) in 10° steps, so paths, polygons and bitmaps follow the map's surface. A view with the id `'maplibre'` in `views` keeps its props, such as `resolution`, when the map switches projection. See [`GlobeView` limitations](../core/globe-view.md#limitations).
 - Non-default vertical field of view and camera roll are not synchronized.
 - One interleaved overlay may be attached to a map.
 
