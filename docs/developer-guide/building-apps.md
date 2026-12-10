@@ -23,6 +23,7 @@ Although the packages are designed to work with the widest range of use cases, i
 - Some older bundlers may not support the latest syntax featuers (e.g. Webpack 4 does not recognize optional chaining). You need to use a Babel plugin  and tell it to include `node_modules` with `@babel/preset-ev`.
 - Frameworks such as `Next.js` and `Gatsby` leverage Server Side Rendering to improve page loading performance. For projects that do not use `type: "module"` in their package.json, SSR may fail with an error message `Error: require() of ES Module 'xxx'`. This is because some of deck.gl's upstream dependencies, such as `d3`, have opted to become ESM-only and no longer support `require()`. See [possible solutions](https://github.com/visgl/deck.gl/issues/7735).
 - Although enormous efforts have been put into converting the deck.gl and its upstream libraries' code base into TypeScript, some part of the legacy code paths may not meet strict type requirements, such as `noImplicitAny` and `strictNullChecks`. You may need to set `skipLibCheck: true` in your project's `tsconfig` to unblock compilation.
+- deck.gl's types need TypeScript 5.3 or later. Before TypeScript 6.0, `skipLibCheck: true` is required: the type files of math.gl, loaders.gl and luma.gl reference the `es2025.float16` library, which TypeScript 6.0 added, and use generic typed arrays such as `Float32Array<ArrayBuffer>`, which TypeScript 5.7 added.
 
 
 ## Bundle Size

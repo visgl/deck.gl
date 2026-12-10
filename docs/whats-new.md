@@ -36,7 +36,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 ### Projections
 
-- **Non Web Mercator projections**  —  [`CustomProjectionView`](./api-reference/core/custom-projection-view.md) renders longitude/latitude data in a planar projection specified by an EPSG code or PROJ string.
+- **Non Web Mercator projections**  —  [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) 🧪 renders longitude/latitude data in a planar projection specified by an EPSG code or PROJ string.
 - [**Source data CRS**](./developer-guide/coordinate-systems.md#positions) is preserved during loading and projected automatically
 - **Curved geometry** — Set [`resolution`](./api-reference/core/view.md#resolution) to subdivide paths, polygons, and bitmaps so they follow the projection’s curves.
 
@@ -77,7 +77,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
 
-- [`TextLayer`](./api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.
+- [`TextLayer`](./api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/engine/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.
 
 ### Tile Layers
 

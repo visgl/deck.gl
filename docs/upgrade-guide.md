@@ -147,11 +147,11 @@ constructed outside that method must pass `plugins: [pickingPlugin]` from
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
 
-`RenderPassParameters.colorMask` is removed in alpha.10. Set `colorMask` on layer
+`RenderPassParameters.colorMask` is removed. Set `colorMask` on layer
 or model pipeline parameters instead. `LayersPassRenderOptions.colorMask` still
 applies to layer draws and preserves masked WebGL attachment clears.
 
-`RenderPass.withParameters` is removed in alpha.11. For custom render-pass state
+`RenderPass.withParameters` is removed. For custom render-pass state
 overrides, save `renderPass.getParameters()`, apply overrides with `setParameters`,
 and restore the saved parameters in a `finally` block. Deck.gl handles this for
 layer and extension draws.
