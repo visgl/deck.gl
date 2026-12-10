@@ -196,11 +196,22 @@ describe('v10 react codemod', () => {
     expect(output).toContain('<DeckHtml>');
   });
 
-  it('leaves a local variable or type that has the name DeckGLRef', () => {
+  it('renames DeckGLRef only where it is the imported type', () => {
     const {output} = run('react', '18-ref-shadow.tsx');
     expect(output).toContain('React.useRef<Deck>(null)');
-    expect(output).toContain("const DeckGLRef = 'a label';\n  return DeckGLRef.length;");
+    // A variable of the same name does not hide the type, and is not the type
+    expect(output).toContain('export function describe(ref: Deck) {');
+    expect(output).toContain("const DeckGLRef = 'a label';\n  const deck: Deck = ref;");
+    expect(output).toContain('return deck ? DeckGLRef.length : 0;');
+    // A type the function declares itself does hide it
     expect(output).toContain('type DeckGLRef = {title: string};\n  const card: DeckGLRef =');
+    expect(output).toContain('export type {Deck as DeckGLRef};');
+  });
+
+  it('follows a ref through `!`, `as` and useCallback, and reports one it cannot follow', () => {
+    const {output, reports} = run('react', '22-wrapped-ref-values.tsx');
+    expect(output).not.toContain('.deck.');
+    expect(reports).toEqual([expect.stringMatching(/:27 The codemod could not tell which ref/)]);
   });
 
   it('imports Deck when DeckGLRef was imported under the name Deck', () => {

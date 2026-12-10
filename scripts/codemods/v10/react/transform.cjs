@@ -146,25 +146,21 @@ function transform(file, api) {
     });
   }
   /**
-   * Whether a function or block around `path` declares `name` itself: as a parameter, a variable,
-   * a function, a class, a type alias or an interface. Such a name hides an import of the file.
+   * Whether a block around `path` declares a type called `name`: a type alias, an interface or
+   * a class. Such a type hides an imported type of the file. A variable of that name does not,
+   * since TypeScript keeps types and values apart.
    */
-  const isShadowed = (path, name) => {
-    /** Whether a statement of a block declares `name`. */
-    const declares = statement =>
-      statement.type === 'VariableDeclaration'
-        ? statement.declarations.some(d => d.id.type === 'Identifier' && d.id.name === name)
-        : /^(Function|Class|TSTypeAlias|TSInterface)Declaration$/.test(statement.type) &&
-          Boolean(statement.id) &&
-          statement.id.name === name;
+  const isTypeShadowed = (path, name) => {
     for (let parent = path.parent; parent; parent = parent.parent) {
       const {node} = parent;
-      if (node.type === 'BlockStatement' && node.body.some(declares)) {
-        return true;
-      }
       if (
-        /Function/.test(node.type) &&
-        (node.params || []).some(param => param.type === 'Identifier' && param.name === name)
+        node.type === 'BlockStatement' &&
+        node.body.some(
+          statement =>
+            /^(Class|TSTypeAlias|TSInterface)Declaration$/.test(statement.type) &&
+            Boolean(statement.id) &&
+            statement.id.name === name
+        )
       ) {
         return true;
       }
@@ -289,12 +285,31 @@ function transform(file, api) {
           const name =
             local !== 'DeckGLRef' ? local : importsDeck ? 'Deck' : freeName('Deck', 'DeckInstance');
           if (local === 'DeckGLRef') {
-            root.find(j.Identifier, {name: 'DeckGLRef'}).forEach(p => {
-              // Leave a variable or a type that a function declares under the same name
-              if (!isShadowed(p, 'DeckGLRef')) {
+            // `DeckGLRef` is a type, so only its uses as a type are the import. A variable of
+            // the same name is something else, and so is a type a function declares itself.
+            root
+              .find(j.Identifier, {name: 'DeckGLRef'})
+              .filter(
+                p =>
+                  /^TS(TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments)$/.test(
+                    p.parent.node.type
+                  ) && !isTypeShadowed(p, 'DeckGLRef')
+              )
+              .forEach(p => {
                 p.node.name = name;
-              }
-            });
+              });
+            // `export type {DeckGLRef}` keeps exporting that name
+            root
+              .find(j.ExportSpecifier)
+              .filter(p => !p.parent.node.source && p.node.local.name === 'DeckGLRef')
+              .forEach(p => {
+                p.replace(
+                  j.exportSpecifier.from({
+                    local: j.identifier(name),
+                    exported: j.identifier(p.node.exported.name)
+                  })
+                );
+              });
           }
           // A file that already imports `Deck` keeps that one binding
           if (!(name === 'Deck' && importsDeck)) {
@@ -442,6 +457,25 @@ function transform(file, api) {
         });
     } else if (expression.type === 'Identifier' || /MemberExpression$/.test(expression.type)) {
       addRef(expression, owner);
+    } else if (
+      /^(TSNonNull|TSAs|TSSatisfies|Parenthesized)Expression$|^TSTypeAssertion$/.test(
+        expression.type
+      )
+    ) {
+      // `ref={deckRef!}`, `ref={deckRef as any}`
+      addRefExpressions(expression.expression, owner);
+    } else if (
+      expression.type === 'CallExpression' &&
+      /^(React\.)?useCallback$/.test(j(expression.callee).toSource()) &&
+      expression.arguments[0]
+    ) {
+      // `ref={useCallback(instance => { deckRef.current = instance; }, [])}`
+      addRefExpressions(expression.arguments[0], owner);
+    } else {
+      report(
+        expression,
+        'The codemod could not tell which ref this DeckGL ref sets. The ref is now the Deck instance; replace ref.current.deck with ref.current where the ref is read.'
+      );
     }
   };
   /** Whether the expression at `path` is one of the recorded refs, in the class it was found in. */

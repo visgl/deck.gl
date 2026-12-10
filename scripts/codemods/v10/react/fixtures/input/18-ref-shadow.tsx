@@ -7,10 +7,11 @@ export function App() {
   return <DeckGL ref={ref} layers={[]} />;
 }
 
-export function describe() {
-  // A local with the same name as the imported type
+export function describe(ref: DeckGLRef) {
+  // A variable with the same name as the imported type, which does not hide the type
   const DeckGLRef = 'a label';
-  return DeckGLRef.length;
+  const deck: DeckGLRef = ref;
+  return deck ? DeckGLRef.length : 0;
 }
 
 export function Card() {
@@ -18,3 +19,5 @@ export function Card() {
   const card: DeckGLRef = {title: 'card'};
   return card.title;
 }
+
+export type {DeckGLRef};
