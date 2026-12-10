@@ -68,6 +68,10 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [`GlobeView`](./api-reference/core/globe-view.md), [`GlobeViewport`](./api-reference/core/globe-viewport.md) and [`GlobeController`](./api-reference/core/globe-controller.md) are now officially supported and no longer experimental.
 
+### Interaction
+
+- [`getCursor`](./api-reference/core/deck.md#getcursor) receives `shiftKey`, `ctrlKey`, `altKey` and `metaKey`, so the cursor can reflect modifier-key interactions such as Shift + drag selection.
+
 ### Extensions
 
 - [MaskExtension](./api-reference/extensions/mask-extension.md) now supports [GlobeView](./api-reference/core/globe-view.md).
