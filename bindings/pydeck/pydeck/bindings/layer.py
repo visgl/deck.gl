@@ -31,8 +31,14 @@ def _to_js_item(item):
         return str(item)
 
 
+# Accessor props whose names do not start with "get", e.g. highlight_color=[255, "object.v", 0]
+_OTHER_ACCESSOR_NAMES = {"highlight_color", "highlightColor"}
+
+
 def _is_accessor_name(name):
-    """True for accessor props, e.g. get_fill_color or getFillColor."""
+    """True for accessor props, e.g. get_fill_color, getFillColor or highlight_color."""
+    if name in _OTHER_ACCESSOR_NAMES:
+        return True
     return name.startswith("get_") or (name.startswith("get") and name[3:4].isupper())
 
 
