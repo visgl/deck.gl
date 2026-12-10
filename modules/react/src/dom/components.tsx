@@ -183,6 +183,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
     // creates a new root and tooltip, and changing the host map removes the overlay's tooltip,
     // so any content still showing is unmounted.
+    /** Whether this is a map root that has no map now, so nothing can be hovered. */
+    const isDetached = Boolean(attach) && !map;
     const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
       getTooltip?: (info: {object?: unknown}) => unknown;
       canvas?: unknown;
@@ -190,9 +192,13 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     /** A new object whenever the tooltip that shows the content is replaced or removed. */
     const tooltipOwner = useMemo(() => ({}), [canvasProp, map]);
     /** The app's `getTooltip`, wrapped so that it can return React content. */
-    const getTooltip = useReactTooltip(appGetTooltip, tooltipOwner);
+    // A detached root gets no callback. An overlay that keeps its `Deck` then hides the tooltip,
+    // and a new callback from this render can't show the last hover again before the detach.
+    const getTooltip = useReactTooltip(isDetached ? undefined : appGetTooltip, tooltipOwner);
     if (getTooltip) {
       deckglProps = {...deckglProps, getTooltip};
+    } else if (isDetached && appGetTooltip) {
+      deckglProps = {...deckglProps, getTooltip: null};
     }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {

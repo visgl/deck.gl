@@ -390,4 +390,49 @@ describe('React tooltip content on a map root', () => {
     expect(content, 'released with the overlay').toEqual(['mount', 'unmount']);
     app.unmount();
   });
+
+  it('stays unmounted when the callback changes as the root is detached', async () => {
+    const {CustomDeckGL, events, overlays} = createFakeRoot();
+    const map = new FakeMap('a', events);
+    /** Mounts and unmounts of the tooltip's content. */
+    const content: string[] = [];
+    /** Tooltip content with an effect, such as a subscription an app would hold. */
+    function Tip() {
+      useEffect(() => {
+        content.push('mount');
+        return () => {
+          content.push('unmount');
+        };
+      }, []);
+      return <b>tip</b>;
+    }
+    /** The props a map root takes here, with the tooltip callback the fake overlay stores. */
+    const Root = CustomDeckGL as unknown as React.FC<{map: FakeMap | null; getTooltip: unknown}>;
+    /** The callback the overlay holds now: from its last `setProps`, or else from its creation. */
+    const getOverlayTooltip = () => {
+      type TooltipProps = {getTooltip?: ((info: object) => unknown) | null};
+      const updates = overlays[0].setProps.mock.calls.map(([props]) => props as TooltipProps);
+      const latest = updates.filter(props => 'getTooltip' in props).pop();
+      return (latest ?? (overlays[0].props as TooltipProps)).getTooltip;
+    };
+
+    const app = render(<Root map={map} getTooltip={() => <Tip />} />);
+    await flush();
+    await act(async () => {
+      getOverlayTooltip()?.({object: {}});
+    });
+    await flush();
+    expect(content, 'shown on hover').toEqual(['mount']);
+
+    // An inline callback is new on each render. Deck calls a new callback with the last hover.
+    app.rerender(<Root map={null} getTooltip={() => <Tip />} />);
+    await flush();
+    expect(getOverlayTooltip(), 'the detached overlay has no callback').toBeNull();
+    expect(content, 'released with the overlay').toEqual(['mount', 'unmount']);
+
+    app.rerender(<Root map={map} getTooltip={() => <Tip />} />);
+    await flush();
+    expect(getOverlayTooltip(), 'the callback returns with the map').toBeTypeOf('function');
+    app.unmount();
+  });
 });
