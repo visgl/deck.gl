@@ -263,7 +263,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     isTiled?: boolean;
     /** Single mesh or its load promise for a view without a custom projection. */
     terrain?: MeshAttributes | Promise<MeshAttributes> | null;
-    /** Latest single-mesh request for a custom projection. */
+    /** Pending single-mesh request for a custom projection. Null once the request settles. */
     projectedTerrainRequest?: Promise<ProjectedTerrain | null> | null;
     /** Most recent single mesh loaded for the current custom projection. */
     projectedTerrain?: ProjectedTerrain | null;
@@ -328,7 +328,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     }
   }
 
-  /** Publishes the mesh and its origin together when the current load succeeds. */
+  /** Clears the current request when it settles and publishes the mesh and origin on success. */
   private async resolveProjectedTerrain(request: Promise<ProjectedTerrain | null>): Promise<void> {
     try {
       const projectedTerrain = await request;
@@ -339,6 +339,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     } catch (error) {
       const layer = this.getCurrentLayer() as this | null;
       if (layer?.state.projectedTerrainRequest === request) {
+        layer.setState({projectedTerrainRequest: null});
         const meshLayer = layer.getSubLayers()[0] ?? layer;
         meshLayer.raiseError(error as Error, `loading mesh of ${meshLayer}`);
       }
@@ -590,10 +591,15 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       return null;
     }
 
+    const {crs, terrain, projectedTerrain, projectedTerrainRequest} = this.state;
+    // A settled load without a mesh has no sublayer to draw.
+    if (crs && projectedTerrainRequest === null && !projectedTerrain) {
+      return null;
+    }
+
     const SubLayerClass = this.getSubLayerClass('mesh', SimpleMeshLayer);
     // `_subLayerProps.mesh` overrides are looked up by the id 'mesh'.
     const meshProps = this.getSubLayerProps({id: 'mesh'});
-    const {crs, terrain, projectedTerrain} = this.state;
     return new SubLayerClass(meshProps, {
       // A new sublayer for each CRS drops the model of the previous CRS.
       id: crs ? `${meshProps.id}-${crs}` : meshProps.id,

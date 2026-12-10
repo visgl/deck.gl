@@ -234,6 +234,7 @@ test.each(['resolves', 'rejects'])(
         const [failed] = nextLayer.getSubLayers() as SimpleMeshLayer[];
         expect(failed.props.mesh).toBe(mesh);
         expect(failed.props.coordinateOrigin).toEqual(coordinateOrigin);
+        expect(nextLayer.isLoaded).toBe(true);
       } else {
         await expect
           .poll(() => {
@@ -254,6 +255,37 @@ test.each(['resolves', 'rejects'])(
     }
   }
 );
+
+test('TerrainLayer#CustomProjectionView settles when the first mesh load fails', async () => {
+  let rejectLoad!: (error: Error) => void;
+  const loadError = new Error('initial terrain failed');
+  const layer = new TerrainLayer({
+    elevationData: 'terrain.png',
+    bounds: [-10, -10, 10, 10],
+    fetch: () =>
+      new Promise((_resolve, reject) => {
+        rejectLoad = reject;
+      })
+  });
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport});
+  const onError = vi.fn();
+  manager.setProps({onError});
+  try {
+    manager.setLayers([layer]);
+    expect(layer.isLoaded).toBe(false);
+    const [pending] = layer.getSubLayers();
+
+    rejectLoad(loadError);
+    await expect.poll(() => onError.mock.calls.length).toBe(1);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({cause: loadError}), pending);
+    manager.updateLayers();
+    expect(layer.isLoaded).toBe(true);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
 
 /** Starts loading a single terrain tile through the layer manager. */
 function startTiledTerrain(viewport: Viewport) {
