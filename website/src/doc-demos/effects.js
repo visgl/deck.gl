@@ -335,8 +335,8 @@ const SPHERE = new SphereGeometry({radius: 20, nlat: 100, nlong: 100});
 
 /** Orange point light, just above the gap between the spheres. */
 const POINT_LIGHT_1 = {color: [255, 128, 0], position: [0, 0, 30]};
-/** Blue point light, above and behind the right sphere. */
-const POINT_LIGHT_2 = {color: [0, 128, 255], position: [50, 50, 50]};
+/** Blue point light, in front of and above the right sphere. */
+const POINT_LIGHT_2 = {color: [0, 128, 255], position: [20, -20, 30]};
 
 /** Camera of the lighting demo, looking down on the spheres. */
 const LIGHTING_VIEW_STATE = {target: [0, 0, 0], rotationX: 30, rotationOrbit: 0, zoom: 2.3};
@@ -421,7 +421,7 @@ const lightingEffect = new LightingEffect({
   ambientLight: new AmbientLight({intensity: ${settings.ambientLight}}),
   directionalLight: new DirectionalLight({direction: [0, 0, -1], intensity: ${settings.directionalLight}}),
   pointLight1: new PointLight({color: [255, 128, 0], position: [0, 0, 30], intensity: ${settings.pointLight1}}),
-  pointLight2: new PointLight({color: [0, 128, 255], position: [50, 50, 50], intensity: ${settings.pointLight2}}),
+  pointLight2: new PointLight({color: [0, 128, 255], position: [20, -20, 30], intensity: ${settings.pointLight2}}),
   // Moves with the camera
   cameraLight: new CameraLight({intensity: ${settings.cameraLight}})
 });
