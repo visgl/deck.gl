@@ -44,7 +44,7 @@ const DIRECTIONAL_LIGHT_SHADOW = new DirectionalLight({
   color: [255, 255, 255],
   intensity: 3.0,
   direction: [-3, -1, -9],
-  castShadows: true
+  _shadow: true
 });
 
 const GLOBAL_LIGHTING = new LightingEffect({
