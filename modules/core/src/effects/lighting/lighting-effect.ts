@@ -227,7 +227,9 @@ export default class LightingEffect implements Effect {
       lights: this._getLights(layer)
     };
     // @ts-expect-error material is not a Layer prop
-    const materialProps = layer.props.material;
+    const material = layer.props.material;
+    // luma.gl uses lit defaults unless the material explicitly sets unlit.
+    const materialProps = material === false || material === null ? {unlit: true} : material;
 
     return {
       ...shadowProps,

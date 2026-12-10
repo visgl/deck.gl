@@ -7,10 +7,11 @@ import {useState, useMemo, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map, type MapRef} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
-import {Html} from '@deck.gl/react';
+import {Html, createLayerComponent} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
 import {ScatterplotLayer, PathLayer} from '@deck.gl/react/layers';
-import {MVTLayer, H3HexagonLayer} from '@deck.gl/react/geo-layers';
+import {MVT2DLayer as DeckMVT2DLayer} from '@deck.gl/proposals/layers';
+import {H3HexagonLayer} from '@deck.gl/react/geo-layers';
 import type {Device} from '@luma.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 import {scaleLinear} from 'd3-scale';
@@ -42,6 +43,9 @@ const MINIMAP_HTML_STYLE = {boxShadow: '0 0 8px 2px rgba(0,0,0,0.15)'};
 
 /** Fills the `<Html>` element, which has the minimap view's size. */
 const MINIMAP_MAP_SIZE = {width: '100%', height: '100%'};
+
+/** Renders the radio service contours as a React vector tile layer. */
+const MVT2DLayer = createLayerComponent(DeckMVT2DLayer);
 
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
@@ -208,8 +212,9 @@ export default function App({
           </Html>
         )}
         {stations.length > 0 && (
-          <MVTLayer<ServiceContour>
+          <MVT2DLayer
             id="service-contours"
+            viewIds={['maplibre']}
             data={DATA_URL.CONTOURS}
             maxZoom={8}
             onTileError={() => {}}
@@ -221,7 +226,7 @@ export default function App({
             opacity={0.2}
             lineWidthMinPixels={2}
             getLineColor={f => {
-              const {type, frequency} = stationMap[f.properties.callSign];
+              const {type, frequency} = stationMap[(f.properties as ServiceContour).callSign];
               return type === 'AM' ? amColorScale(frequency) : fmColorScale(frequency);
             }}
             getFillColor={[255, 255, 255, 0]}

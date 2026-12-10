@@ -5,26 +5,33 @@
 Experimental. Components inside [`DeckGL`](deckgl.md) can read its views and `Deck` with these hooks. They work on the standalone root and on the [map roots](deckgl.md#map-root-properties), and throw outside `DeckGL`.
 
 ```tsx
-import {useDeck, useProjection, useViewState} from '@deck.gl/react';
+import {useAfterRender, useDeck, useProjection, useViewState} from '@deck.gl/react';
 ```
 
 ## `useViewState` {#useviewstate}
 
 ```tsx
 useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null
+useViewState<ViewStateT = MapViewState, SelectedT>(
+  select: (viewState: ViewStateT) => SelectedT,
+  viewId?: string
+): SelectedT | null
 ```
 
 Returns a view's view state and re-renders the component when the camera changes. The view state matches the frame deck.gl last drew. It includes the view's own [`viewState`](../core/view.md#viewstate) overrides and its [`padding`](../core/view.md#padding). On a map root, it is the map's camera.
 
+* `select` (function, optional) - Derives a value from the view state. The hook then returns that value, and re-renders the component only when it changes, compared with `Object.is`.
 * `viewId` (string, optional) - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
 
 Returns `null` until deck.gl has rendered the view. For a view other than `MapView`, pass its view state type, such as `useViewState<OrbitViewState>('orbit')`.
 
+Without `select`, the component renders on every frame in which the camera moves. Pass `select` when the component needs a value that changes less often, such as a zoom threshold:
+
 ```tsx
 function Labels({data}) {
-  const viewState = useViewState();
-  // Show labels only when zoomed in
-  return <TextLayer id="labels" data={data} visible={(viewState?.zoom ?? 0) > 10} />;
+  // Renders when the camera crosses zoom 10, not on every camera change
+  const zoomedIn = useViewState(viewState => viewState.zoom > 10);
+  return <TextLayer id="labels" data={data} visible={Boolean(zoomedIn)} />;
 }
 
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -32,7 +39,11 @@ function Labels({data}) {
 </DeckGL>;
 ```
 
+A `select` that returns a new object or array on each call renders on every camera change. Return a number, string or boolean.
+
 An [`<Html>` function child](html.md#children) receives the same view state.
+
+To write a value that changes on every frame to the DOM, use [`useAfterRender`](#useafterrender), which does not render the component.
 
 ## `useProjection` {#useprojection}
 
@@ -71,6 +82,42 @@ function Route({path}: {path: [number, number][]}) {
 ```
 
 To pin one element to a position, use [`<Html position>`](html.md#position). It moves with the camera without a React render.
+
+## `useAfterRender` {#useafterrender}
+
+```tsx
+useAfterRender<ViewStateT = MapViewState>(
+  callback: (frame: {viewport: Viewport; viewState: ViewStateT}) => void,
+  viewId?: string
+): void
+```
+
+Calls `callback` after each frame deck.gl draws, before the browser shows it, without rendering the component. Use it to write to the DOM or a ref at frame rate.
+
+* `callback` (function) - Receives the view's [`Viewport`](../core/viewport.md) and view state in the frame deck.gl just drew. The latest function is used, so it needs no dependency list.
+* `viewId` (string, optional) - The view's id. Default: the enclosing [`<Html>`](html.md)'s `viewId`, then the first view.
+
+The callback is not called before deck.gl first draws the view. It is also called once when the component mounts, or `viewId` changes, after a frame has been drawn. deck.gl draws only when something changed, so the callback does not run on an idle screen.
+
+```tsx
+function Coordinates() {
+  const ref = useRef<HTMLDivElement>(null);
+  useAfterRender(({viewState}) => {
+    if (ref.current) {
+      ref.current.textContent = `${viewState.longitude.toFixed(4)}, ${viewState.latitude.toFixed(4)}`;
+    }
+  });
+  return <div ref={ref} />;
+}
+
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <Html>
+    <Coordinates />
+  </Html>
+</DeckGL>;
+```
+
+Do not call `setState` in the callback. For a value React renders, use [`useViewState`](#useviewstate) with `select`.
 
 ## `useDeck` {#usedeck}
 

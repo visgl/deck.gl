@@ -187,7 +187,7 @@ test('Compute metadata discards stale readbacks and handles empty input', async 
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
   const {Buffer} = await import('@luma.gl/core');
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const {WebGPUGridAggregator} = await import(
     '../../../../modules/aggregation-layers/src/grid-layer/webgpu-grid-aggregator'
   );
@@ -507,7 +507,7 @@ test('ScreenGrid clips borrowed positions and weights without calling their acce
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
   const {Buffer} = await import('@luma.gl/core');
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const {ClipExtension} = await import('@deck.gl/extensions');
   const buffer = device.createBuffer({
     data: new Float32Array([99, 99, 99, 99, 0, 0, 0, 2, 20, 20, 0, 3]),
@@ -593,7 +593,7 @@ for (const brushingTarget of ['source', 'custom'] as const) {
     if (!device) return skip();
     const {LayerManager} = await import('@deck.gl/core');
     const {Buffer} = await import('@luma.gl/core');
-    const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+    const {GPUVector} = await import('@luma.gl/graph/api');
     const {BrushingExtension} = await import('@deck.gl/extensions');
     const viewport = new OrthographicView().makeViewport({
       width: 100,
@@ -689,7 +689,7 @@ for (const LayerClass of [ScreenGridLayer, GridLayer, HexagonLayer, ContourLayer
     if (!device) return skip();
     const {LayerManager} = await import('@deck.gl/core');
     const {Buffer} = await import('@luma.gl/core');
-    const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+    const {GPUVector} = await import('@luma.gl/graph/api');
     const viewport = new OrthographicView().makeViewport({
       width: 100,
       height: 100,

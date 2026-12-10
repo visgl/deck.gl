@@ -6,17 +6,20 @@
 import React, {useState, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
 import {OrthographicView} from '@deck.gl/react/core';
-import {TileLayer} from '@deck.gl/react/geo-layers';
+import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
 import type {Device} from '@luma.gl/core';
 import {BitmapLayer} from '@deck.gl/layers';
 import {load} from '@loaders.gl/core';
 import {clamp} from '@math.gl/core/matrix';
 
 import type {OrthographicViewState} from '@deck.gl/core';
-import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
+
+/** Renders the Deep Zoom image tile layer as a React component. */
+const Tile2DLayer = createLayerComponent(DeckTile2DLayer);
 
 const INITIAL_VIEW_STATE: OrthographicViewState = {
   target: [13000, 13000, 0],
@@ -26,7 +29,7 @@ const INITIAL_VIEW_STATE: OrthographicViewState = {
 const ROOT_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/image-tiles/moon.image';
 
-function getTooltip({tile, bitmap}: TileLayerPickingInfo<ImageBitmap, BitmapLayerPickingInfo>) {
+function getTooltip({tile, bitmap}: Tile2DLayerPickingInfo<ImageBitmap, BitmapLayerPickingInfo>) {
   if (tile && bitmap) {
     const {x, y, z} = tile.index;
     return `\
@@ -87,7 +90,8 @@ export default function App({
     >
       <OrthographicView id="ortho" />
       {dimensions && (
-        <TileLayer<ImageBitmap>
+        <Tile2DLayer<ImageBitmap>
+          data={null}
           pickable={autoHighlight}
           tileSize={dimensions.tileSize}
           autoHighlight={autoHighlight}

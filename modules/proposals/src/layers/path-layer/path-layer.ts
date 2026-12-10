@@ -17,10 +17,11 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import {Buffer, type RenderPass, type ShaderLayout} from '@luma.gl/core';
-import type {GPUVector, VertexList} from '@luma.gl/graph/gpu-data';
+import {Buffer, type ShaderLayout} from '@luma.gl/core';
+import type {GPUVector, VertexList} from '@luma.gl/graph/api';
 import {PathStorageModel} from '@luma.gl/engine/models';
 import {
   getGPUVectorPickingProvenance,
@@ -276,7 +277,8 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
+    const {renderPass} = opts;
     const {model, temporalBuffer} = this.state as StoragePathLayerState;
     if (!model || !temporalBuffer) return;
     const values = new ArrayBuffer(16);
@@ -303,7 +305,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
       }
     });
     temporalBuffer.write(new Uint8Array(values));
-    model.draw(renderPass);
+    model.draw(renderPass, opts.modelDrawOptions);
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
