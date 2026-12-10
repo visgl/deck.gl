@@ -4,10 +4,11 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {AmbientLight, PointLight, LightingEffect} from '@deck.gl/core';
-import {HexagonLayer} from '@deck.gl/aggregation-layers';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {AmbientLight, PointLight} from '@deck.gl/core';
+import {LightingEffect} from '@deck.gl/react/core';
+import {HexagonLayer} from '@deck.gl/react/aggregation-layers';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 import {isArrowTable} from '@math.gl/core/arrow';
 
@@ -35,14 +36,10 @@ const pointLight2 = new PointLight({
   position: [-3.807751, 54.104682, 8000]
 });
 
-const lightingEffect = new LightingEffect({ambientLight, pointLight1, pointLight2});
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -1.415727,
   latitude: 52.232395,
   zoom: 6.6,
-  minZoom: 5,
-  maxZoom: 15,
   pitch: 40.5,
   bearing: -27
 };
@@ -90,54 +87,57 @@ export default function App({
   device?: Device;
   onDataLoad?: (count: number) => void;
 }) {
+  const [map, setMap] = useState<MapRef | null>(null);
   const [hasData, setHasData] = useState(false);
-  const layers = [
-    new HexagonLayer<DataPoint>({
-      id: 'heatmap',
-      gpuAggregation: true,
-      colorRange,
-      coverage,
-      // Sample row (lng,lat): -0.198465,51.505538
-      data: DATA_URL,
-      loaders: [CSVLoader],
-      query: 'SELECT lng, lat WHERE lng IS NOT NULL AND lat IS NOT NULL',
-      elevationRange: [0, 3000],
-      elevationScale: hasData ? 50 : 0,
-      onDataLoad: table => {
-        if (isArrowTable(table)) {
-          setHasData(true);
-          onDataLoad?.(table.numRows);
-        }
-      },
-      extruded: true,
-      getPosition: {sql: 'ARRAY[lng, lat]'},
-      pickable: true,
-      radius,
-      upperPercentile,
-      material: {
-        ambient: 0.64,
-        diffuse: 0.6,
-        shininess: 32,
-        specularColor: [51, 51, 51]
-      },
-
-      transitions: {
-        elevationScale: 3000
-      }
-    })
-  ];
-
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
-      effects={[lightingEffect]}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={15}
+      minZoom={5}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <LightingEffect
+          ambientLight={ambientLight}
+          pointLight1={pointLight1}
+          pointLight2={pointLight2}
+        />
+        <HexagonLayer<DataPoint>
+          id="heatmap"
+          gpuAggregation={true}
+          colorRange={colorRange}
+          coverage={coverage}
+          // Sample row (lng,lat): -0.198465,51.505538
+          data={DATA_URL}
+          loaders={[CSVLoader]}
+          query="SELECT lng, lat WHERE lng IS NOT NULL AND lat IS NOT NULL"
+          elevationRange={[0, 3000]}
+          elevationScale={hasData ? 50 : 0}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              setHasData(true);
+              onDataLoad?.(table.numRows);
+            }
+          }}
+          extruded={true}
+          getPosition={{sql: 'ARRAY[lng, lat]'}}
+          pickable={true}
+          radius={radius}
+          upperPercentile={upperPercentile}
+          material={{
+            ambient: 0.64,
+            diffuse: 0.6,
+            shininess: 32,
+            specularColor: [51, 51, 51]
+          }}
+          transitions={{
+            elevationScale: 3000
+          }}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

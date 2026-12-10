@@ -7,6 +7,7 @@ import {
   type DefaultProps,
   type GetPickingInfoParams,
   type Layer,
+  type LayerContext,
   type LayerProps,
   type PickingInfo,
   type Unit,
@@ -18,10 +19,7 @@ import {DataType, Table, type RecordBatch} from 'apache-arrow';
 import type {Feature, Geometry} from 'geojson';
 import {ArrowScatterplotLayer, type ArrowScatterplotLayerProps} from './arrow-scatterplot-layer';
 import {ArrowPathLayer, type ArrowPathLayerProps} from './arrow-path-layer';
-import {
-  ArrowSolidPolygonLayer,
-  type ArrowSolidPolygonLayerProps
-} from './arrow-solid-polygon-layer';
+import {ArrowPolygonLayer, type ArrowPolygonLayerProps} from './arrow-polygon-layer';
 
 import {
   makeGeoArrowFeatures,
@@ -49,9 +47,7 @@ export type GeoArrowLayerProps = Omit<LayerProps, 'data'> &
     /** Point radius column or constant. */
     getRadius?: ArrowScatterplotLayerProps['getRadius'];
     /** Point fill or polygon fill color. */
-    getFillColor?:
-      | ArrowScatterplotLayerProps['getFillColor']
-      | ArrowSolidPolygonLayerProps['getFillColor'];
+    getFillColor?: ArrowScatterplotLayerProps['getFillColor'] | ArrowPolygonLayerProps['color'];
     /** Linestring color. */
     colors?: ArrowPathLayerProps['colors'];
     /** Linestring width. */
@@ -71,7 +67,7 @@ export type GeoArrowLayerProps = Omit<LayerProps, 'data'> &
     /** Maximum line width in pixels. */
     widthMaxPixels?: number;
     /** Optional pre-tessellated polygon interpretation. */
-    tessellated?: ArrowSolidPolygonLayerProps['tessellated'];
+    tessellated?: ArrowPolygonLayerProps['tessellated'];
     /** GPU model selection forwarded to the selected native renderer. */
     model?: ArrowPathLayerProps['model'];
   };
@@ -96,6 +92,11 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
     /** Decoded geometry for formats handled by the GeoJSON renderer. */
     features?: Feature<Geometry, GeoArrowFeatureProperties>[] | null;
   };
+
+  /** Whether this layer requires storage models and native geometry. */
+  protected get requiresStorage(): boolean {
+    return false;
+  }
 
   /** Rebuilds decoded features only when the geometry input changes. */
   override updateState(params: UpdateParameters<this>): void {
@@ -141,6 +142,16 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
     ].includes(geometry.geometryType);
     /** Prepared renderer input stays columnar when the selected renderer supports it. */
     const useNative = native && !this.usesGeoJsonRenderer(props, geometry.geometryType);
+    if (this.requiresStorage && !useNative) {
+      this.setState({geometry: null, features: null, renderData: null});
+      this.raiseError(
+        new Error(
+          `StorageGeoArrowLayer cannot render ${geometry.geometryType} with the supplied options. It supports native points, lines, and flat polygons without extensions.`
+        ),
+        'preparing storage geometry'
+      );
+      return;
+    }
     /** Native children need the computed geometry alongside the original style columns. */
     const nativeData =
       useNative && computedGeometry
@@ -183,9 +194,10 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
       colors,
       widths,
       tessellated,
-      model,
+      model: requestedModel,
       ...layerProps
     } = this.props;
+    const model = this.requiresStorage ? 'storage' : requestedModel;
     /** Geometry prepared for the current input. */
     const {geometry, features, renderData: data} = this.state;
     if (!data || !geometry) {
@@ -251,15 +263,15 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
         } as ArrowPathLayerProps);
       case 'geoarrow.polygon':
       case 'geoarrow.multipolygon':
-        return new ArrowSolidPolygonLayer({
+        return new ArrowPolygonLayer({
           ...layerProps,
           ...this.getSubLayerProps({id: 'polygons'}),
           data,
-          getPolygon: geometry.columnName,
-          getFillColor: getFillColor as ArrowSolidPolygonLayerProps['getFillColor'],
+          polygons: geometry.columnName,
+          color: getFillColor as ArrowPolygonLayerProps['color'],
           tessellated,
           model
-        } as ArrowSolidPolygonLayerProps);
+        } as ArrowPolygonLayerProps);
     }
     return null;
   }
@@ -303,5 +315,37 @@ export class GeoArrowLayer extends CompositeLayer<GeoArrowLayerProps> {
   private getSourceData(): Table | RecordBatch | null {
     const {data} = this.props;
     return data && typeof data === 'object' && 'schema' in data ? data : null;
+  }
+}
+
+/** GeoArrow props for native WebGPU storage rendering. */
+export type StorageGeoArrowLayerProps = Omit<GeoArrowLayerProps, 'model' | 'geometryType'> & {
+  /** Explicit native geometry encoding when the Arrow field lacks extension metadata. */
+  geometryType?:
+    | 'geoarrow.point'
+    | 'geoarrow.linestring'
+    | 'geoarrow.polygon'
+    | 'geoarrow.multipolygon';
+};
+
+/** Renders native GeoArrow with WebGPU, storage-backed paths and fills, and source-row picking. */
+export class StorageGeoArrowLayer extends GeoArrowLayer {
+  static override layerName = 'StorageGeoArrowLayer';
+
+  constructor(...props: StorageGeoArrowLayerProps[]) {
+    super(...props);
+  }
+
+  /** Requires native geometry and selects the storage rendering models. */
+  protected override get requiresStorage(): boolean {
+    return true;
+  }
+
+  /** Checks the rendering device before preparing geometry. */
+  override initializeState(context: LayerContext): void {
+    if (context.device.type !== 'webgpu') {
+      throw new Error('StorageGeoArrowLayer requires WebGPU');
+    }
+    super.initializeState(context);
   }
 }

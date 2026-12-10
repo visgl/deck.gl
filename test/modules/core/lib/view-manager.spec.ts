@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {MapView} from '@deck.gl/core';
+import {MapView, log} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import {equals} from '@math.gl/core/matrix';
 import {EventManager} from 'mjolnir.js';
@@ -171,6 +171,73 @@ test('ViewManager#controllers', () => {
   ).toBeFalsy();
 });
 
+test('ViewManager#duplicate view ids', () => {
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  const proto = ViewManager.prototype as unknown as {_createController: (...args) => any};
+  const createController = proto._createController;
+  const controllers: {controller: any; finalized: boolean}[] = [];
+  proto._createController = function (...args) {
+    const controller = createController.apply(this, args);
+    const record = {controller, finalized: false};
+    const finalize = controller.finalize.bind(controller);
+    controller.finalize = () => {
+      record.finalized = true;
+      finalize();
+    };
+    controllers.push(record);
+    return controller;
+  };
+
+  try {
+    const makeViews = () => [
+      new MapView({id: 'main', controller: true, width: '50%'}),
+      new MapView({id: 'main', controller: true, x: '50%', width: '50%'})
+    ];
+    const viewManager = new ViewManager({
+      views: makeViews(),
+      viewState: {longitude: -122, latitude: 38, zoom: 12},
+      width: 200,
+      height: 100
+    });
+
+    expect(warn).toHaveBeenCalledWith('Multiple views with same id main');
+    expect(viewManager.getViewports(), 'both views are drawn').toHaveLength(2);
+    expect(controllers, 'only the first view gets a controller').toHaveLength(1);
+    expect(viewManager.controllers.main.props.x, 'the controller belongs to the first view').toBe(
+      0
+    );
+
+    warn.mockClear();
+    viewManager.setProps({viewState: {longitude: -121, latitude: 38, zoom: 12}});
+    expect(warn, 'view state changes do not warn again').not.toHaveBeenCalled();
+
+    viewManager.setProps({views: makeViews(), width: 300, height: 100});
+    expect(controllers, 'the controller is reused').toHaveLength(1);
+    expect(warn, 'unchanged views do not warn again').not.toHaveBeenCalled();
+
+    // The same view instance passed twice is drawn twice but controlled once
+    const view = new MapView({id: 'shared', controller: true});
+    viewManager.setProps({
+      views: [view, view],
+      viewState: {longitude: -122, latitude: 38, zoom: 12}
+    });
+    expect(viewManager.getViewports()).toHaveLength(2);
+    expect(
+      controllers.filter(record => !record.finalized),
+      'one live controller'
+    ).toHaveLength(1);
+
+    viewManager.finalize();
+    expect(
+      controllers.every(record => record.finalized),
+      'every controller is finalized'
+    ).toBeTruthy();
+  } finally {
+    proto._createController = createController;
+    warn.mockRestore();
+  }
+});
+
 test('ViewManager#controller without a matching view state', () => {
   // A deck created with `controller: true`, a per-view `initialViewState` and no `views` (a
   // widget will provide them) starts out with a default view whose state cannot be resolved
@@ -263,6 +330,99 @@ test('ViewManager#update view props', () => {
     equals(viewStateChangedEvent.viewState.longitude, -122),
     'Map center is calculated correctly'
   ).toBeTruthy();
+
+  viewManager.finalize();
+});
+
+test('ViewManager#view state changes leave out controller options the app did not supply', () => {
+  /** The last change a controller reported. */
+  let change;
+  /** The app's controlled view state. */
+  let viewState: Record<string, any> = {longitude: -74, latitude: 40.7, zoom: 12};
+
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'main', controller: true})],
+    onViewStateChange: evt => (change = evt),
+    viewState,
+    width: 100,
+    height: 100
+  });
+
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(change.viewState.zoom, 'the wheel zooms in').toBeGreaterThan(12);
+  for (const key of ['maxBounds', 'maxBoundsPadding', 'rubberBand']) {
+    expect(key in change.viewState, `${key} is not in the view state`).toBe(false);
+    expect(key in change.oldViewState, `${key} is not in the old view state`).toBe(false);
+  }
+
+  // An app saves the view state as JSON, restores it, and moves the camera
+  viewState = {
+    ...JSON.parse(JSON.stringify(change.viewState)),
+    longitude: 30,
+    latitude: 10,
+    zoom: 4
+  };
+  viewManager.setProps({viewState});
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(
+    equals(change.viewState.longitude, 30) && equals(change.viewState.latitude, 10),
+    'the restored view state keeps the center the app set'
+  ).toBeTruthy();
+
+  viewManager.finalize();
+});
+
+test('ViewManager#view state changes keep controller options from the view state', () => {
+  /** The last change a controller reported. */
+  let change;
+  /** Bounds the app keeps in its view state. */
+  const maxBounds = [
+    [-75, 40],
+    [-73, 41]
+  ];
+
+  const viewManager = new ViewManager({
+    views: [new MapView({id: 'main', controller: true})],
+    onViewStateChange: evt => (change = evt),
+    viewState: {longitude: -74, latitude: 40.7, zoom: 12, maxBounds},
+    width: 100,
+    height: 100
+  });
+
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(change.viewState.maxBounds, 'maxBounds from the view state is kept').toEqual(maxBounds);
+  expect('rubberBand' in change.viewState, 'rubberBand is not in the view state').toBe(false);
+
+  viewManager.finalize();
+});
+
+test('ViewManager#view state changes leave out options from the controller prop', () => {
+  /** The last change a controller reported. */
+  let change;
+
+  const viewManager = new ViewManager({
+    views: [
+      new MapView({
+        id: 'main',
+        controller: {
+          maxBounds: [
+            [-75, 40],
+            [-73, 41]
+          ],
+          rubberBand: true
+        }
+      })
+    ],
+    onViewStateChange: evt => (change = evt),
+    viewState: {longitude: -74, latitude: 40.7, zoom: 12},
+    width: 100,
+    height: 100
+  });
+
+  viewManager.controllers.main.handleEvent(mockControllerEvent('wheel', 50, 50, {delta: 10}));
+  expect(change.viewState.zoom, 'the wheel zooms in').toBeGreaterThan(12);
+  expect('maxBounds' in change.viewState, 'maxBounds is not in the view state').toBe(false);
+  expect('rubberBand' in change.viewState, 'rubberBand is not in the view state').toBe(false);
 
   viewManager.finalize();
 });

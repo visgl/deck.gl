@@ -420,7 +420,7 @@ Remarks:
 
 #### `getTooltip` (Function) {#gettooltip}
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
@@ -433,6 +433,7 @@ Returns one of the following:
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  + `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 
@@ -611,18 +612,20 @@ Receives arguments:
 
 Called just before the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onAfterRender` (Function) {#onafterrender}
 
 Called right after the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onError` (Function) {#onerror}
@@ -734,6 +737,27 @@ Parameters:
 Returns:
 
 * An array of [Viewport](./viewport.md) instances.
+
+#### `_getTransitionTarget` {#_gettransitiontarget}
+
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](../proposals/tile-2d-layer.md#tile-options) does with `_preloadTransitionTarget`.
+
+```js
+deck._getTransitionTarget(viewId)
+```
+
+Parameters:
+
+* `viewId` (string) - id of a view with a controller.
+
+Returns:
+
+* `null` if the view has no controller or no transition runs. Otherwise an object with these fields:
+  + `viewState` (object) - the view state at the end of the transition, in the same form as the view states that `onViewStateChange` receives during it.
+  + `viewport` ([Viewport](./viewport.md)) - the viewport of the view at the end of the transition.
+  + `remainingTime` (number) - milliseconds of timeline time until the transition ends.
+
+A transition stops when the user interacts with the view, or when a new view state starts a new transition. The returned target then changes or becomes `null`. Transitions that a base map runs (for example in the interleaved mode of a map integration) are not visible here.
 
 #### `setProps` {#setprops}
 
