@@ -36,9 +36,7 @@ const COPYRIGHT_LICENSE_STYLE: React.CSSProperties = {
   bottom: 0,
   backgroundColor: 'hsla(0,0%,100%,.5)',
   padding: '0 5px',
-  font: '12px/20px Helvetica Neue,Arial,Helvetica,sans-serif',
-  // <Html> lets input through to the canvas; the link takes clicks
-  pointerEvents: 'auto'
+  font: '12px/20px Helvetica Neue,Arial,Helvetica,sans-serif'
 };
 
 const LINK_STYLE: React.CSSProperties = {
