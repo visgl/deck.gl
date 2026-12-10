@@ -55,7 +55,7 @@ These apply to `DeckGL` from `@deck.gl/react/mapbox`, `@deck.gl/react/maplibre` 
 
 * Default: `null`
 
-The map to add the overlay to: a Mapbox or MapLibre `Map`, a React Map GL `MapRef`, or a `google.maps.Map`. `DeckGL` adds each overlay it creates to the map, and removes it when `map` changes or becomes `null` and on unmount. Keep the map in React state so `DeckGL` sees it change. Without `map`, attach the instance from `onDeckChange` yourself, as [Attach the overlay to the host map](../../developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) shows.
+The map to add the overlay to: a Mapbox or MapLibre `Map`, a React Map GL `MapRef`, or a `google.maps.Map`. `DeckGL` adds each overlay it creates to the map, and removes it when `map` changes or becomes `null` and on unmount. Keep the map in React state so `DeckGL` sees it change. A root that has been given a `map` is attached only through `map` from then on: with `map` set back to `null`, its tooltip is off. Without `map`, attach the instance from `onDeckChange` yourself, as [Attach the overlay to the host map](../../developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) shows.
 
 #### `interleaved` (boolean, optional) {#interleaved}
 

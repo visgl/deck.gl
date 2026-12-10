@@ -94,7 +94,7 @@ export default function App({device}: {device?: Device}) {
         material={false}
       />
       {/* Clicks pass through to the canvas, which toggles playback */}
-      <Html>
+      <Html pointerEvents="none">
         {!isPlaying && (
           <div style={PLAY_BUTTON_STYLE}>
             <img src="https://deck.gl/images/play.png" width={150} />

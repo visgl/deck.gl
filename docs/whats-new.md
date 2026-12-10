@@ -47,6 +47,10 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 - [**Color scales**](./api-reference/core/layer.md#sql-accessor-inputs) — Map Arrow values to colors with SQL.
 - [`_LegendWidget`](./api-reference/widgets/color-scale-widget.md) 🧪 displays legends for SQL color scales on visible layers.
 
+### ArcGIS
+
+The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.x starting with 5.2.12, alongside 4.x.
+
 ### React
 
 The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, widgets and effects are React elements.
@@ -55,7 +59,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - **Map integrations** 🚧 — Use dedicated React entry points for [Mapbox](./developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](./developer-guide/react/base-maps/using-with-maplibre.md), and [Google Maps](./developer-guide/react/base-maps/using-with-google-maps.md).
 - **Migration** — The previous React API stays available from [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). See the [upgrade guide](./upgrade-guide.md#deckglreact).
 - [**React widget UI**](./developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
-- [**View hooks**](./api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](./api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](./api-reference/react/hooks.md#usedeck).
+- [**View hooks**](./api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](./api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](./api-reference/react/hooks.md#usedeck). [`useAfterRender`](./api-reference/react/hooks.md#useafterrender) runs a callback after each frame without a React render.
 - [**`<Html>`**](./api-reference/react/html.md) 🧪 — Renders HTML inside `DeckGL`: over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame. A [function child](./api-reference/react/html.md#children) gets the view's view state, to control a base map under the canvas.
 - **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, the built-in widgets' tooltip props, and `PopupWidget`'s `content` and `marker` take React content, rendered with the app's context.
 
@@ -64,6 +68,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation` to keep below-ellipsoid terrain and 3D Tiles visible in top-down views. Below-ellipsoid camera targets also extend the automatic far plane.
 
 - [`GlobeView`](./api-reference/core/globe-view.md), [`GlobeViewport`](./api-reference/core/globe-viewport.md) and [`GlobeController`](./api-reference/core/globe-controller.md) are now officially supported and no longer experimental.
+
+- `GlobeView` lights `'meter-offsets'` meshes and point clouds, including [`Tile3DLayer`](./api-reference/geo-layers/tile-3d-layer.md) glTF and point-cloud tiles, in the east, north and up of their coordinate origin instead of as if at the north pole.
 
 ### Extensions
 
@@ -82,7 +88,9 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 
-- [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
+- [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) and `Tile2DLayer` accept an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
+
+- [`Tile2DLayer`](./api-reference/proposals/tile-2d-layer.md#tile-options) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
 
 ### Aggregation Layers
 
