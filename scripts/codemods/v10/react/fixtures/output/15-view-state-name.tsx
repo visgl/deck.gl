@@ -6,7 +6,7 @@ export function App({layers, viewState}) {
   return (
     <DeckGL layers={layers} viewState={viewState}>
       <Html behind>
-        {deckViewState => <Map mapStyle={viewState.mapStyle} {...deckViewState} interactive={false} />}
+        {deckViewState => <Map {...deckViewState} mapStyle={viewState.mapStyle} interactive={false} />}
       </Html>
     </DeckGL>
   );

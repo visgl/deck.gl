@@ -8,14 +8,15 @@ export function App({layers, viewState, mapProps}) {
       <DeckGL viewState={viewState} layers={layers}>
 <Html behind>
           {viewState => <Map
-            mapStyle="https://example.com/style.json"
             {...viewState}
+            maxZoom={12}
+            mapStyle="https://example.com/style.json"
             interactive={false} />}
         </Html>
 </DeckGL>
       <DeckGL initialViewState={{longitude: 0, latitude: 0, zoom: 2}} layers={layers}>
 <Html behind>
-          {viewState => <Map {...mapProps} {...viewState} interactive={false} />}
+          {viewState => <Map {...viewState} {...mapProps} interactive={false} />}
         </Html>
 </DeckGL>
     </>

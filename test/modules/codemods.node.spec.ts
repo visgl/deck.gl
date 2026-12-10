@@ -172,10 +172,12 @@ describe('v10 react codemod', () => {
 
   it("drops the map's camera props, which deck.gl 9 replaced, and reports spread props", () => {
     const {output, reports} = run('react', '26-map-camera-props.tsx');
-    expect(output).toMatch(/\{viewState => <Map\s+mapStyle="[^"]+"\s+\{\.\.\.viewState\}/);
+    expect(output).toMatch(
+      /\{viewState => <Map\s+\{\.\.\.viewState\}\s+maxZoom=\{12\}\s+mapStyle=/
+    );
     expect(output).not.toContain('zoom={3}');
     expect(output).not.toContain('viewState={viewState} zoom');
-    expect(output).toContain('<Map {...mapProps} {...viewState} interactive={false} />');
+    expect(output).toContain('<Map {...viewState} {...mapProps} interactive={false} />');
     expect(reports).toEqual([expect.stringMatching(/:12 <Map> spreads props/)]);
   });
 
@@ -201,7 +203,7 @@ describe('v10 react codemod', () => {
 
   it("names the function child's parameter so it does not hide the app's viewState", () => {
     expect(run('react', '15-view-state-name.tsx').output).toContain(
-      '{deckViewState => <Map mapStyle={viewState.mapStyle} {...deckViewState}'
+      '{deckViewState => <Map {...deckViewState} mapStyle={viewState.mapStyle}'
     );
   });
 

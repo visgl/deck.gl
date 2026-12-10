@@ -572,7 +572,7 @@ function transform(file, api) {
           if (attributes.some(a => a.type !== 'JSXAttribute')) {
             report(
               child,
-              `<${nameOf(child)}> spreads props. If they hold a viewState prop, remove it: the map now takes its camera from <${htmlName}>, and viewState would override it.`
+              `<${nameOf(child)}> spreads props. If they hold camera props, such as viewState or longitude, remove those: the map now takes its camera from <${htmlName}>, and they would override it.`
             );
           }
           child.openingElement.attributes = attributes;
@@ -586,11 +586,11 @@ function transform(file, api) {
           const parameter = j(child).find(j.Identifier, {name: 'viewState'}).size()
             ? 'deckViewState'
             : 'viewState';
-          // The view state after the map's props, so the camera from `<Html>` wins over a camera
-          // prop in a spread, as deck.gl 9's did. It holds camera props only.
+          // The view state first, so the map's own options win. An app's view state can hold
+          // more than the camera, such as `maxZoom`, and must not replace what the map sets.
           child.openingElement.attributes = [
-            ...attributes,
             j.jsxSpreadAttribute(j.identifier(parameter)),
+            ...attributes,
             ...(hasInteractive
               ? []
               : [
