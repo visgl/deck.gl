@@ -1,0 +1,359 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import CodeBlock from '@theme/CodeBlock';
+import {useColorMode} from '@docusaurus/theme-common';
+
+import {DeckGL} from '@deck.gl/react';
+import {
+  LightingEffect,
+  AmbientLight,
+  DirectionalLight,
+  _SunLight as SunLight
+} from '@deck.gl/core';
+import {ColumnLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {CubeGeometry} from '@luma.gl/engine';
+import {ResetViewWidget, DarkGlassTheme, LightGlassTheme} from '@deck.gl/widgets';
+
+/** Size of the demo canvas. */
+const DEMO_STYLE = {position: 'relative', width: '100%', height: '50vh', minHeight: 360};
+
+/** Layout of the row of controls under the canvas. */
+const CONTROLS_STYLE = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '8px 32px',
+  padding: '12px 0',
+  fontSize: 13
+};
+
+/** Layout of one labelled control. */
+const ROW_STYLE = {display: 'inline-flex', alignItems: 'center', gap: 8};
+
+/** Media query for visitors who asked for less motion; the sun does not move on its own. */
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/** The scene is drawn in meters around this point, in San Francisco. */
+const ORIGIN = [-122.42, 37.77];
+/** San Francisco is 7 hours behind UTC in June. */
+const UTC_OFFSET_HOURS = -7;
+
+/** Shared props of the layers, which draw in meters around {@link ORIGIN}. */
+const LAYER_PROPS = {coordinateSystem: 'meter-offsets', coordinateOrigin: ORIGIN};
+
+/** Camera that the demo starts from, looking north-northwest over the scene. */
+const INITIAL_VIEW_STATE = {
+  longitude: ORIGIN[0],
+  latitude: ORIGIN[1],
+  zoom: 15.6,
+  pitch: 50,
+  bearing: -20,
+  maxPitch: 80
+};
+
+/** Half the width of the square ground, in meters. */
+const GROUND_SIZE = 300;
+/** Ground square that receives the shadows. */
+const GROUND = [
+  [-GROUND_SIZE, -GROUND_SIZE],
+  [GROUND_SIZE, -GROUND_SIZE],
+  [GROUND_SIZE, GROUND_SIZE],
+  [-GROUND_SIZE, GROUND_SIZE]
+];
+
+/** A 5x5 grid of pillars with heights from 20 to 120 meters. */
+const PILLARS = Array.from({length: 25}, (_, i) => {
+  const x = ((i % 5) - 2) * 90;
+  const y = (Math.floor(i / 5) - 2) * 90;
+  // A fixed pattern of heights, so the scene is the same on every visit
+  const height = 20 + ((i * 37) % 100);
+  return {position: [x, y], height};
+});
+
+/** Mesh of the floating cube. */
+const CUBE = new CubeGeometry();
+
+/** Default shadow tint alpha of `LightingEffect`. */
+const DEFAULT_SHADOW_ALPHA = Math.round((200 / 255) * 100) / 100;
+
+/**
+ * Returns the timestamp of `hour` local time in San Francisco on 20 June 2024.
+ * @param hour Hour of the day, with fractions for minutes
+ */
+function getTimestamp(hour) {
+  return Date.UTC(2024, 5, 20) + (hour - UTC_OFFSET_HOURS) * 3600 * 1000;
+}
+
+/**
+ * Formats a fractional hour as `hh:mm`.
+ * @param hour Hour of the day, with fractions for minutes
+ */
+function formatHour(hour) {
+  const hours = Math.floor(hour);
+  const minutes = Math.round((hour - hours) * 60);
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+/**
+ * Returns the lights of the demo.
+ * @param settings Current control values
+ */
+function getLights({hour, warmCasts, coolCasts}) {
+  return {
+    ambient: new AmbientLight({intensity: 0.6}),
+    sun: new SunLight({timestamp: getTimestamp(hour), intensity: 1, castShadows: true}),
+    warm: new DirectionalLight({
+      color: [255, 190, 130],
+      intensity: 0.4,
+      direction: [-1, -1, -1],
+      castShadows: warmCasts
+    }),
+    cool: new DirectionalLight({
+      color: [130, 170, 255],
+      intensity: 0.4,
+      direction: [1, -1, -0.8],
+      castShadows: coolCasts
+    })
+  };
+}
+
+/**
+ * Returns the code shown under the demo for the current control values.
+ * @param settings Current control values
+ */
+function getShadowCode({hour, warmCasts, coolCasts, shadowAlpha, cubeShadowEnabled}) {
+  const time = new Date(getTimestamp(hour));
+  const utcDate = [time.getUTCDate(), time.getUTCHours(), time.getUTCMinutes()].join(', ');
+  return `import {
+  LightingEffect,
+  AmbientLight,
+  DirectionalLight,
+  _SunLight as SunLight
+} from '@deck.gl/core';
+import {ColumnLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {CubeGeometry} from '@luma.gl/engine';
+
+const lightingEffect = new LightingEffect({
+  ambient: new AmbientLight({intensity: 0.6}),
+  // ${formatHour(hour)} in San Francisco
+  sun: new SunLight({timestamp: Date.UTC(2024, 5, ${utcDate}), castShadows: true}),
+  warm: new DirectionalLight({
+    color: [255, 190, 130],
+    intensity: 0.4,
+    direction: [-1, -1, -1],
+    castShadows: ${warmCasts}
+  }),
+  cool: new DirectionalLight({
+    color: [130, 170, 255],
+    intensity: 0.4,
+    direction: [1, -1, -0.8],
+    castShadows: ${coolCasts}
+  })
+});
+// A field, not a constructor option
+lightingEffect.shadowColor = [0, 0, 0, ${shadowAlpha}];
+
+const layerProps = {coordinateSystem: 'meter-offsets', coordinateOrigin: [-122.42, 37.77]};
+
+const deckProps = {
+  effects: [lightingEffect],
+  layers: [
+    // Receives shadows. With shadowEnabled: false it does not cast them.
+    new SolidPolygonLayer({
+      ...layerProps,
+      id: 'ground',
+      data: [[[-300, -300], [300, -300], [300, 300], [-300, 300]]],
+      getPolygon: d => d,
+      getFillColor: [230, 230, 230],
+      shadowEnabled: false
+    }),
+    new ColumnLayer({
+      ...layerProps,
+      id: 'pillars',
+      data: pillars, // [{position: [x, y], height}] in meters
+      getPosition: d => d.position,
+      getElevation: d => d.height,
+      radius: 18,
+      extruded: true,
+      getFillColor: [80, 140, 220]
+    }),
+    new SimpleMeshLayer({
+      ...layerProps,
+      id: 'cube',
+      data: [0],
+      mesh: new CubeGeometry(),
+      sizeScale: 25,
+      getPosition: d => [60, -60, 160],
+      getColor: [230, 80, 60],
+      shadowEnabled: ${cubeShadowEnabled}
+    })
+  ]
+};`;
+}
+
+/**
+ * Lights and shadows on a small scene, with the sun moving through a summer day.
+ * Each change of a control builds a new `LightingEffect` with new lights.
+ */
+export function ShadowDemo() {
+  const {colorMode} = useColorMode();
+  const [hour, setHour] = useState(16);
+  const [animate, setAnimate] = useState(false);
+  const [warmCasts, setWarmCasts] = useState(false);
+  const [coolCasts, setCoolCasts] = useState(false);
+  const [shadowAlpha, setShadowAlpha] = useState(DEFAULT_SHADOW_ALPHA);
+  const [cubeShadowEnabled, setCubeShadowEnabled] = useState(true);
+
+  // The sun moves on its own unless the visitor asked for less motion
+  useEffect(() => {
+    setAnimate(!window.matchMedia(REDUCED_MOTION).matches);
+  }, []);
+
+  useEffect(() => {
+    if (!animate) {
+      return undefined;
+    }
+    // Six minutes of sun every 50 ms, from 06:00 to 20:00
+    const timer = setInterval(() => {
+      setHour(value => (value >= 20 ? 6 : Math.round((value + 0.1) * 10) / 10));
+    }, 50);
+    return () => clearInterval(timer);
+  }, [animate]);
+
+  // Deck keeps the first LightingEffect it receives and copies the lights of later ones into it
+  // with setProps. shadowColor is a field, so it must be set on that first instance.
+  const firstEffect = useRef(null);
+  const lightingEffect = useMemo(() => {
+    const effect = new LightingEffect(getLights({hour, warmCasts, coolCasts}));
+    firstEffect.current ??= effect;
+    for (const target of [effect, firstEffect.current]) {
+      target.shadowColor = [0, 0, 0, shadowAlpha];
+    }
+    return effect;
+  }, [hour, warmCasts, coolCasts, shadowAlpha]);
+
+  const isDark = colorMode === 'dark';
+  const layers = [
+    new SolidPolygonLayer({
+      ...LAYER_PROPS,
+      id: 'ground',
+      data: [GROUND],
+      getPolygon: d => d,
+      getFillColor: isDark ? [150, 150, 150] : [230, 230, 230],
+      shadowEnabled: false,
+      updateTriggers: {getFillColor: isDark}
+    }),
+    new ColumnLayer({
+      ...LAYER_PROPS,
+      id: 'pillars',
+      data: PILLARS,
+      getPosition: d => d.position,
+      getElevation: d => d.height,
+      radius: 18,
+      extruded: true,
+      getFillColor: [80, 140, 220]
+    }),
+    new SimpleMeshLayer({
+      ...LAYER_PROPS,
+      id: 'cube',
+      data: [0],
+      mesh: CUBE,
+      sizeScale: 25,
+      getPosition: () => [60, -60, 160],
+      getColor: [230, 80, 60],
+      shadowEnabled: cubeShadowEnabled
+    })
+  ];
+
+  return (
+    <>
+      <div style={DEMO_STYLE}>
+        <DeckGL
+          initialViewState={INITIAL_VIEW_STATE}
+          controller
+          effects={[lightingEffect]}
+          layers={layers}
+          widgets={[new ResetViewWidget()]}
+          style={isDark ? DarkGlassTheme : LightGlassTheme}
+        />
+      </div>
+      <div style={CONTROLS_STYLE}>
+        <Control label="SunLight hour">
+          <Slider
+            value={hour}
+            min={6}
+            max={20}
+            step={0.1}
+            format={formatHour}
+            onChange={value => {
+              setAnimate(false);
+              setHour(value);
+            }}
+          />
+        </Control>
+        <Control label="Animate sun">
+          <input type="checkbox" checked={animate} onChange={e => setAnimate(e.target.checked)} />
+        </Control>
+        <Control label="Warm light castShadows">
+          <input
+            type="checkbox"
+            checked={warmCasts}
+            onChange={e => setWarmCasts(e.target.checked)}
+          />
+        </Control>
+        <Control label="Cool light castShadows">
+          <input
+            type="checkbox"
+            checked={coolCasts}
+            onChange={e => setCoolCasts(e.target.checked)}
+          />
+        </Control>
+        <Control label="shadowColor alpha">
+          <Slider value={shadowAlpha} min={0} max={1} step={0.01} onChange={setShadowAlpha} />
+        </Control>
+        <Control label="Cube shadowEnabled">
+          <input
+            type="checkbox"
+            checked={cubeShadowEnabled}
+            onChange={e => setCubeShadowEnabled(e.target.checked)}
+          />
+        </Control>
+      </div>
+      <CodeBlock language="js">
+        {getShadowCode({hour, warmCasts, coolCasts, shadowAlpha, cubeShadowEnabled})}
+      </CodeBlock>
+    </>
+  );
+}
+
+/** A control with a label in front of it. */
+function Control({label, children}) {
+  return (
+    <label style={ROW_STYLE}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** A range input followed by its value. */
+function Slider({value, min, max, step, format = String, onChange}) {
+  return (
+    <span style={ROW_STYLE}>
+      <input
+        type="range"
+        style={{width: 120}}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={e => onChange(Number(e.target.value))}
+      />
+      <span style={{minWidth: 36}}>{format(value)}</span>
+    </span>
+  );
+}
