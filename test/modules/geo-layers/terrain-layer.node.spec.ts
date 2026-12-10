@@ -11,6 +11,7 @@ import {
   type Viewport
 } from '@deck.gl/core';
 import {TerrainLayer, Tile2DHeader, TileLayer} from '@deck.gl/geo-layers';
+import type {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import type {MeshAttributes} from '@loaders.gl/core/schema';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {tileToBoundingBox} from '../../../modules/geo-layers/src/tileset-2d';
@@ -157,16 +158,102 @@ test('TerrainLayer#CustomProjectionView keeps the mesh when only the view resolu
       typeof layer.updateState
     >[0]);
     return {
-      terrain: layer.state.terrain,
+      request: layer.state.projectedTerrainRequest,
       id: (layer.renderLayers() as {id: string}).id
     };
   };
   layer.state = {isTiled: false};
   const before = update(viewport);
   const after = update(fineViewport);
-  expect(after.terrain).toBe(before.terrain);
+  expect(before.request).toBeInstanceOf(Promise);
+  expect(after.request).toBe(before.request);
   expect(after.id).toBe(before.id);
 });
+
+test.each(['resolves', 'rejects'])(
+  'TerrainLayer#CustomProjectionView keeps the original mesh origin until a bounds reload %s',
+  async outcome => {
+    /** Creates a mesh from three corners of the requested bounds. */
+    const makeMesh = ([west, south, east, north]: [number, number, number, number]) => ({
+      attributes: {
+        POSITION: {
+          size: 3,
+          value: new Float32Array([west, south, 0, east, south, 0, east, north, 0])
+        },
+        TEXCOORD_0: {size: 2, value: new Float32Array([0, 0, 1, 0, 1, 1])}
+      },
+      indices: {size: 1, value: new Uint32Array([0, 1, 2])}
+    });
+    const bounds: [number, number, number, number] = [-10, -10, 10, 10];
+    const nextBounds: typeof bounds = [20, -10, 40, 10];
+    const fetch = vi.fn(async () => makeMesh(bounds));
+    const onError = vi.fn();
+    const layer = new TerrainLayer({elevationData: 'terrain.png', bounds, fetch});
+    const device = new NullDevice({});
+    const manager = new LayerManager(device, {viewport});
+    manager.setProps({onError});
+    try {
+      manager.setLayers([layer]);
+      await expect
+        .poll(() => {
+          manager.updateLayers();
+          return layer.isLoaded;
+        })
+        .toBe(true);
+      const [original] = layer.getSubLayers() as SimpleMeshLayer[];
+      const {mesh, coordinateOrigin} = original.props;
+      expect(mesh).toBeTruthy();
+
+      let finishReload!: () => void;
+      const loadError = new Error('replacement terrain failed');
+      fetch.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            finishReload = () => {
+              if (outcome === 'resolves') {
+                resolve(makeMesh(nextBounds));
+              } else {
+                reject(loadError);
+              }
+            };
+          })
+      );
+      const nextLayer: TerrainLayer = layer.clone({bounds: nextBounds});
+      manager.setLayers([nextLayer]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(nextLayer.isLoaded).toBe(false);
+      const [pending] = nextLayer.getSubLayers() as SimpleMeshLayer[];
+      expect(pending.props.mesh).toBe(mesh);
+      expect(pending.props.coordinateOrigin).toEqual(coordinateOrigin);
+
+      finishReload();
+      if (outcome === 'rejects') {
+        await expect.poll(() => onError.mock.calls.length).toBe(1);
+        expect(onError).toHaveBeenCalledWith(expect.objectContaining({cause: loadError}), pending);
+        manager.updateLayers();
+        const [failed] = nextLayer.getSubLayers() as SimpleMeshLayer[];
+        expect(failed.props.mesh).toBe(mesh);
+        expect(failed.props.coordinateOrigin).toEqual(coordinateOrigin);
+      } else {
+        await expect
+          .poll(() => {
+            manager.updateLayers();
+            return nextLayer.isLoaded;
+          })
+          .toBe(true);
+        const [loaded] = nextLayer.getSubLayers() as SimpleMeshLayer[];
+        expect(loaded.props.mesh).not.toBe(mesh);
+        const converter = viewport.crs!.converter.WGS84;
+        const [x, y] = converter.from(converter.normalize([30, 0, 0]));
+        expect(loaded.props.coordinateOrigin).toEqual([Math.round(x), Math.round(y), 0]);
+        expect(onError).not.toHaveBeenCalled();
+      }
+    } finally {
+      manager.finalize();
+      device.destroy();
+    }
+  }
+);
 
 /** Starts loading a single terrain tile through the layer manager. */
 function startTiledTerrain(viewport: Viewport) {

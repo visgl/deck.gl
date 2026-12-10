@@ -206,6 +206,14 @@ type TerrainMesh = {
   attributes: MeshAttributes;
 };
 
+/** A single mesh and the CRS origin from which its vertices are offset. */
+type ProjectedTerrain = {
+  /** Mesh with positions relative to the origin. */
+  mesh: MeshAttributes;
+  /** Origin in the CRS of the mesh. */
+  origin: [number, number, number];
+};
+
 /** All properties supported by TerrainLayer */
 export type TerrainLayerProps = _TerrainLayerProps &
   TileLayerProps<MeshAndTexture> &
@@ -250,21 +258,36 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
   static defaultProps = defaultProps;
   static layerName = 'TerrainLayer';
 
+  /** Terrain data and load state. */
   state!: {
     isTiled?: boolean;
-    terrain?: MeshAttributes;
+    /** Single mesh or its load promise for a view without a custom projection. */
+    terrain?: MeshAttributes | Promise<MeshAttributes> | null;
+    /** Latest single-mesh request for a custom projection. */
+    projectedTerrainRequest?: Promise<ProjectedTerrain | null> | null;
+    /** Most recent single mesh loaded for the current custom projection. */
+    projectedTerrain?: ProjectedTerrain | null;
     /** The CRS of the custom projection that the mesh is in */
     crs?: string | null;
     zRange?: ZRange | null;
   };
 
+  /** Returns true when the terrain and its sublayers are loaded. */
+  override get isLoaded(): boolean {
+    return !this.state?.projectedTerrainRequest && super.isLoaded;
+  }
+
+  /** Reloads a single mesh when its inputs or CRS change. */
   updateState({props, oldProps}: UpdateParameters<this>): void {
     const elevationDataChanged = props.elevationData !== oldProps.elevationData;
     if (elevationDataChanged) {
       const {elevationData} = props;
       const isTiled =
         elevationData && (Array.isArray(elevationData) || isTileSetURL(elevationData));
-      this.setState({isTiled});
+      this.setState({
+        isTiled,
+        ...(isTiled && {projectedTerrain: null, projectedTerrainRequest: null})
+      });
     }
 
     // Reloading for single terrain mesh
@@ -280,21 +303,45 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     const crs = viewport instanceof CustomProjectionViewport ? viewport.crs.signature : null;
     if (!this.state.isTiled && (shouldReload || crs !== (this.state.crs ?? null))) {
       // When state.isTiled, elevationData cannot be an array
-      let terrain = this.loadTerrain(props as TerrainLoadProps);
+      const terrain = this.loadTerrain(props as TerrainLoadProps);
       if (viewport instanceof CustomProjectionViewport && terrain) {
-        // The mesh positions are WGS84 longitudes and latitudes
         const origin = getMeshOrigin(viewport, props.bounds);
-        terrain = terrain.then(
-          mesh => mesh && convertMeshToCRS(mesh, viewport, lngLat => lngLat, origin)
+        const projectedTerrainRequest = terrain.then(mesh =>
+          mesh ? {mesh: convertMeshToCRS(mesh, viewport, lngLat => lngLat, origin), origin} : null
         );
+        this.setState({
+          crs,
+          terrain: null,
+          projectedTerrain: crs === this.state.crs ? this.state.projectedTerrain : null,
+          projectedTerrainRequest
+        });
+        void this.resolveProjectedTerrain(projectedTerrainRequest);
+      } else {
+        this.setState({terrain, crs, projectedTerrain: null, projectedTerrainRequest: null});
       }
-      this.setState({terrain, crs});
     }
 
     // TODO - remove in v9
     // @ts-ignore
     if (props.workerUrl) {
       log.removed('workerUrl', 'loadOptions.terrain.workerUrl')();
+    }
+  }
+
+  /** Publishes the mesh and its origin together when the current load succeeds. */
+  private async resolveProjectedTerrain(request: Promise<ProjectedTerrain | null>): Promise<void> {
+    try {
+      const projectedTerrain = await request;
+      const layer = this.getCurrentLayer() as this | null;
+      if (layer?.state.projectedTerrainRequest === request) {
+        layer.setState({projectedTerrain, projectedTerrainRequest: null});
+      }
+    } catch (error) {
+      const layer = this.getCurrentLayer() as this | null;
+      if (layer?.state.projectedTerrainRequest === request) {
+        const meshLayer = layer.getSubLayers()[0] ?? layer;
+        meshLayer.raiseError(error as Error, `loading mesh of ${meshLayer}`);
+      }
     }
   }
 
@@ -470,6 +517,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       : color;
   }
 
+  /** Renders the terrain as a single mesh or as tiled meshes. */
   renderLayers(): Layer | null | LayersList {
     const {
       material,
@@ -545,19 +593,19 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     const SubLayerClass = this.getSubLayerClass('mesh', SimpleMeshLayer);
     // `_subLayerProps.mesh` overrides are looked up by the id 'mesh'.
     const meshProps = this.getSubLayerProps({id: 'mesh'});
+    const {crs, terrain, projectedTerrain} = this.state;
     return new SubLayerClass(meshProps, {
-      // A new sublayer for each CRS: an async mesh prop keeps its last value while the
-      // next one loads, and the mesh of the old CRS must not draw at the new origin.
-      id: this.state.crs ? `${meshProps.id}-${this.state.crs}` : meshProps.id,
+      // A new sublayer for each CRS drops the model of the previous CRS.
+      id: crs ? `${meshProps.id}-${crs}` : meshProps.id,
       data: DUMMY_DATA,
-      mesh: this.state.terrain,
+      mesh: crs ? (projectedTerrain?.mesh ?? null) : terrain,
       texture,
       _instanced: false,
       // The mesh of a custom projection is in its CRS
       ...(viewport instanceof CustomProjectionViewport &&
-        this.state.crs && {
+        crs && {
           coordinateSystem: 'cartesian',
-          coordinateOrigin: getMeshOrigin(viewport, this.props.bounds)
+          coordinateOrigin: projectedTerrain?.origin ?? [0, 0, 0]
         }),
       getPosition: d => [0, 0, 0],
       getColor: this.getTerrainColor(),
