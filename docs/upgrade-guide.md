@@ -103,8 +103,7 @@ Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
 Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations.
 WebGPU evaluator operations use `/gpu-simple-graph/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
-`@luma.gl/core/test-utils`. The Arrow integration is now published,
-so website builds no longer require a pinned luma.gl source checkout.
+`@luma.gl/core/test-utils`.
 
 Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. For glTF
 loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release
