@@ -23,7 +23,6 @@ import {
   ROW_ACCESSOR_COLUMNS_SYMBOL
 } from '../lifecycle/constants';
 import {count} from '../utils/count';
-import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 import log from '../utils/log';
 import debug from '../debug/index';
 import assert from '../utils/assert';
@@ -82,39 +81,6 @@ const areViewportsEqual = memoize(
 );
 
 let pickingColorCache = new Uint8ClampedArray(0);
-
-/** Rejects legacy injections on shader modules and their dependencies. */
-function validateShaderModuleInjections(
-  modules: readonly ShaderModule[],
-  plugins: readonly ShaderPlugin[]
-): void {
-  const shaderModules = new Set(modules);
-  for (const plugin of plugins) {
-    if (plugin.module) {
-      shaderModules.add(plugin.module);
-    }
-  }
-
-  let moduleNames: Set<string> | undefined;
-  // Set iteration also visits dependencies added during the loop.
-  for (const shaderModule of shaderModules) {
-    if ('inject' in shaderModule) {
-      (moduleNames ??= new Set()).add(shaderModule.name);
-    }
-    if (shaderModule.dependencies) {
-      for (const dependency of shaderModule.dependencies) {
-        shaderModules.add(dependency);
-      }
-    }
-  }
-  if (moduleNames) {
-    const modulesWithInjections = Array.from(moduleNames, name => `"${name}"`).join(', ');
-    const moduleLabel = moduleNames.size === 1 ? 'module' : 'modules';
-    throw new Error(
-      `Move injections from the removed "inject" field on shader ${moduleLabel} ${modulesWithInjections} to ShaderPlugin descriptors (see the deck.gl v10 upgrade guide, "Shader injections").`
-    );
-  }
-}
 
 function getPickingAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
   return attributes.rowIndexes || attributes.pickingColors || attributes.instancePickingColors;
@@ -828,7 +794,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /**
    * Returns shader options and the deck.gl assembler used by layer models.
    * Supply a subset of extensions when assembling a dedicated render pass.
-   * @throws If a shader module uses the removed `inject` field.
    */
   getShaders(shaders: any, extensions = this.props.extensions): any {
     // Preprojection capability is stable for the lifetime of a layer instance.
@@ -853,7 +818,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     for (const extension of extensions) {
       shaders = mergeShaders(shaders, extension.getShaders.call(this, extension));
     }
-    validateShaderModuleInjections(shaders.modules, shaders.plugins);
     return {...shaders, shaderAssembler: this.context.shaderAssembler};
   }
 

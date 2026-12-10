@@ -110,8 +110,6 @@ Replace `delete()` with `destroy()` on GPU resources such as textures and frameb
 loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release
 its shared geometry and materials.
 
-#### Shader injections
-
 `ShaderAssembler.getDefaultShaderAssembler()` is removed. Import `getShaderAssembler`
 from `@deck.gl/core` and call `getShaderAssembler('glsl')` or `getShaderAssembler('wgsl')`
 to register shared modules and injection targets. Deck installs its GLSL assembler as the default
@@ -120,10 +118,14 @@ For language-specific custom models, spread `this.getShaders(...)` into model op
 or pass `shaderAssembler: this.context.shaderAssembler`. Without deck's assembler,
 shader modules can throw `Unknown shader injection target vs:DECKGL_FILTER_GL_POSITION`.
 
-Deck.gl 10 throws an error naming any shader module that still uses the removed `inject`
-field. Move injections from shader modules or model options into `ShaderPlugin` descriptors
-passed in `plugins`. Keep reusable shader source, uniforms, and dependencies in the shader
-module and attach it as the plugin's `module`.
+#### Shader injections
+
+deck.gl 10 throws an error naming any shader module that still uses the removed `inject`
+field when the layer's model is created. This includes modules supplied by the layer, its
+extensions, or shader plugins, as well as their transitive dependencies. Move injections
+from shader modules or model options into `ShaderPlugin` descriptors passed in `plugins`.
+Keep reusable shader source, uniforms, and dependencies in the shader module and attach it
+as the plugin's `module`.
 
 In deck.gl 9, a custom WebGL layer could add a module with an `inject` field.
 
