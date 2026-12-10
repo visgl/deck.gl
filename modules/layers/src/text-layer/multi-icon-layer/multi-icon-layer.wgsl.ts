@@ -210,8 +210,8 @@ fn vertexMain(inp: Attributes) -> Varyings {
 
   anchorPosScreen = vec2<f32>(anchorPosScreen.x + 1.0, 1.0 - anchorPosScreen.y) / 2.0 *
     project.viewportSize / project.devicePixelRatio;
-  var xy = project_size_vec2(inp.instanceClipRect.xy) * project.scale;
-  var wh = project_size_vec2(inp.instanceClipRect.zw) * project.scale;
+  var xy = project_meter_size_to_pixel_vec2(inp.instanceClipRect.xy);
+  var wh = project_meter_size_to_pixel_vec2(inp.instanceClipRect.zw);
 
   if (text.flipY > 0.5) {
     xy.y = -xy.y - wh.y;
