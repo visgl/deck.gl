@@ -354,7 +354,7 @@ For first-time deck.gl developers, it is helpful to read the following pages bef
 #### mapbox
 
 - [MapboxOverlay](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md): MapboxOverlay is an implementation of Mapbox GL JS's IControl API. When adding a MapboxOverlay control to an mapbox map, deck.gl layers are rendered in synchronization with the base map layers. This control supports both overlaid and interleaved rendering modes.
-- [@deck.gl/mapbox](https://deck.gl/next/docs/api-reference/mapbox/overview.md): This module integrates deck.gl into the Mapbox GL JS API-compatible ecosystem.
+- [@deck.gl/mapbox](https://deck.gl/next/docs/api-reference/mapbox/overview.md): This module integrates deck.gl with Mapbox GL JS. For MapLibre GL JS, use @deck.gl/maplibre.
 
 #### maplibre
 

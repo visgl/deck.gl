@@ -30,6 +30,40 @@
 </DeckGL>
 ```
 
+### @deck.gl/mapbox[​](#deckglmapbox "Direct link to @deck.gl/mapbox")
+
+`MapboxOverlay` no longer supports MapLibre GL JS, and throws when it is added to a MapLibre map. Use `MapLibreOverlay` from [`@deck.gl/maplibre`](https://deck.gl/next/docs/api-reference/maplibre/overview.md), which takes the same props. If you pass your own `views`, the view that follows the map has the id `'maplibre'`, where `MapboxOverlay` uses `'mapbox'`:
+
+```
+// Before
+
+import {MapboxOverlay} from '@deck.gl/mapbox';
+
+map.addControl(new MapboxOverlay({interleaved: true, layers}));
+
+
+
+// After
+
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+
+map.addControl(new MapLibreOverlay({interleaved: true, layers}));
+```
+
+```
+// Before
+
+views: [new MapView({id: 'mapbox'}), minimapView]
+
+
+
+// After
+
+views: [new MapView({id: 'maplibre'}), minimapView]
+```
+
+Apps that use Mapbox GL JS are not affected.
+
 ### `deck.gl` package[​](#deckgl-package "Direct link to deckgl-package")
 
 `DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
@@ -501,7 +535,7 @@ new Deck({
 
 `zoom: [number, number]` will continue to work for the rest of v9.x if `zoomX` and `zoomY` are undefined. However, if you mutate `zoom` in the `onViewStateChange` callback, the change will not be picked up because `OrthographicController` always returns `zoomX` and `zoomY` which override `zoom`.
 
-### @deck.gl/mapbox[​](#deckglmapbox "Direct link to @deck.gl/mapbox")
+### @deck.gl/mapbox[​](#deckglmapbox-1 "Direct link to @deck.gl/mapbox")
 
 * The experimental `_renderLayersInGroups` prop has been removed from `MapboxOverlay`. In interleaved mode, layers are now always rendered in groups by `beforeId` or `slot`, enabling cross-layer extension handling (e.g. MaskExtension, CollisionFilterExtension) by default. If you were using `_renderLayersInGroups: true`, simply remove the prop.
 * Note: extensions that require shared rendering context (MaskExtension, CollisionFilterExtension) only work between layers in the same group. Ensure affected layers share the same `beforeId` or `slot` value.
@@ -885,7 +919,7 @@ While the 9.0 release of deck.gl does not yet support WebGPU, our goal is to ena
 * When providing [binary data attributes](https://deck.gl/next/docs/api-reference/core/layer.md#data), `type` is now a WebGPU-style [string format](https://luma.gl/docs/api-guide/gpu/gpu-attributes#vertexformat) instead of a GL constant.
 * GPU resources should no longer be created by directly instantiating classes. For example, instead of `new Buffer(gl)` use `device.createBuffer()`, instead of `new Texture()` use `device.createTexture()`. See [Device methods](https://luma.gl/docs/api-reference/core/device#methods).
 
-### @deck.gl/mapbox[​](#deckglmapbox-1 "Direct link to @deck.gl/mapbox")
+### @deck.gl/mapbox[​](#deckglmapbox-2 "Direct link to @deck.gl/mapbox")
 
 `MapboxLayer` has been removed. Use `MapboxOverlay` instead.
 
