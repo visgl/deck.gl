@@ -8,7 +8,8 @@ import {
   ShadowMapEffect,
   AmbientLight,
   DirectionalLight,
-  GlobeView
+  GlobeView,
+  _SunLight as SunLight
 } from '@deck.gl/core';
 import {zoomBlurEffect, vignetteEffect} from '@luma.gl/engine/effects';
 import {hexagons, points} from 'deck.gl-test/data';
@@ -69,6 +70,63 @@ const shadowTileLayers = Array.from({length: 8}, (_, i) => {
   });
 });
 
+/** Ground plane and a floating box in meter offsets, for the shadow cases. */
+function makeShadowBoxScene(groundProps = {}) {
+  return [
+    new SimpleMeshLayer({
+      id: 'ground',
+      data: [0],
+      mesh: groundPlane,
+      sizeScale: 300,
+      coordinateSystem: 'meter-offsets',
+      coordinateOrigin: [-122.4, 37.74, 0],
+      getPosition: d => [0, 0, 0],
+      getColor: [200, 200, 200],
+      ...groundProps
+    }),
+    new SimpleMeshLayer({
+      id: 'box',
+      data: [0],
+      mesh: cube,
+      sizeScale: 30,
+      coordinateSystem: 'meter-offsets',
+      coordinateOrigin: [-122.4, 37.74, 0],
+      getPosition: d => [0, 0, 80],
+      getColor: [230, 80, 60]
+    })
+  ];
+}
+
+/** View of {@link makeShadowBoxScene}. */
+const SHADOW_BOX_VIEW_STATE = {
+  latitude: 37.74,
+  longitude: -122.4,
+  zoom: 16,
+  pitch: 45,
+  bearing: 20
+};
+
+/** Red light from one side, green light from the other. Only the green light casts shadows. */
+const redLight = new DirectionalLight({color: [255, 0, 0], direction: [-1, 0.5, -1]});
+const greenLight = new DirectionalLight({
+  color: [0, 255, 0],
+  direction: [1, -0.5, -1],
+  castShadows: true
+});
+
+/** Half-degree ground tiles over California, for the globe shadow case. */
+const GLOBE_GROUND_TILES: number[][][] = [];
+for (let lng = -126; lng < -114; lng += 0.5) {
+  for (let lat = 33; lat < 41; lat += 0.5) {
+    GLOBE_GROUND_TILES.push([
+      [lng, lat],
+      [lng + 0.5, lat],
+      [lng + 0.5, lat + 0.5],
+      [lng, lat + 0.5]
+    ]);
+  }
+}
+
 // Whole-globe mask case: a lng/lat quad over North America masking a 10-degree point grid
 const WORLD_MASK_POLYGON = [
   [-130, 25],
@@ -98,7 +156,7 @@ const testCases = [
           color: [255, 255, 255],
           intensity: 1.0,
           direction: [-10, 2, -15],
-          _shadow: true
+          castShadows: true
         })
       })
     ],
@@ -150,7 +208,7 @@ const testCases = [
           color: [255, 255, 255],
           intensity: 1.0,
           direction: [1, -0.5, -1],
-          _shadow: true
+          castShadows: true
         })
       })
     ],
@@ -197,7 +255,7 @@ const testCases = [
           color: [255, 255, 255],
           intensity: 1.0,
           direction: [1, -0.5, -1],
-          _shadow: true
+          castShadows: true
         })
       })
     ],
@@ -241,7 +299,7 @@ const testCases = [
           color: [255, 255, 255],
           intensity: 1.0,
           direction: [1, -1, -0.6],
-          _shadow: true
+          castShadows: true
         })
       })
     ],
@@ -284,6 +342,90 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/shadow-effect-high-pitch.png'
+  },
+  // Two lights in both orders. Only the green light casts, so its shadow keeps its direction.
+  // Golden: one shadow on the ground, pointing away from the green light. Both orders match.
+  // The tint also darkens the red light and the ambient term inside the shadow (RFC question 3).
+  ...[
+    {name: 'shadow-effect-two-lights', lights: {redLight, greenLight}},
+    {name: 'shadow-effect-two-lights-swapped', lights: {greenLight, redLight}}
+  ].map(({name, lights}) => ({
+    name,
+    effects: [new LightingEffect({ambientLight: new AmbientLight({intensity: 0.5}), ...lights})],
+    viewState: SHADOW_BOX_VIEW_STATE,
+    layers: makeShadowBoxScene({shadowEnabled: false}),
+    goldenImage: './test/render/golden-images/shadow-effect-two-lights.png'
+  })),
+  {
+    // Padding moves the projection center off the canvas center.
+    // Golden: the box and its shadow sit right of center; the shadow is not clipped.
+    name: 'shadow-effect-off-center',
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        dirLight: new DirectionalLight({direction: [1, -0.5, -1], castShadows: true})
+      })
+    ],
+    viewState: {...SHADOW_BOX_VIEW_STATE, padding: {left: 400, top: 0, right: 0, bottom: 0}},
+    layers: makeShadowBoxScene({shadowEnabled: false}),
+    goldenImage: './test/render/golden-images/shadow-effect-off-center.png'
+  },
+  {
+    // Evening sun over California at a globe zoom, below the switch to Web Mercator.
+    // Golden: each pillar casts a long shadow toward the east-southeast, starting at its base.
+    name: 'shadow-effect-sunlight-globe',
+    views: [new GlobeView()],
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        sunLight: new SunLight({timestamp: Date.UTC(2021, 5, 20, 2), castShadows: true})
+      })
+    ],
+    viewState: {latitude: 37, longitude: -120, zoom: 6, pitch: 0, bearing: 0},
+    layers: [
+      new SolidPolygonLayer({
+        // Small tiles follow the globe surface; one large quad would cut below it.
+        id: 'ground',
+        data: GLOBE_GROUND_TILES,
+        shadowEnabled: false,
+        getPolygon: f => f,
+        getFillColor: [200, 200, 200]
+      }),
+      new ColumnLayer({
+        id: 'pillars',
+        data: [
+          [-122, 38],
+          [-120, 37],
+          [-118, 36]
+        ],
+        radius: 20000,
+        extruded: true,
+        getPosition: d => d,
+        getFillColor: [48, 128, 255, 255],
+        getElevation: 100000
+      })
+    ],
+    // The dithered edges of long penumbras differ slightly between backends.
+    imageDiffOptions: {threshold: 0.97},
+    goldenImage: './test/render/golden-images/shadow-effect-sunlight-globe.png'
+  },
+  {
+    // Meter offsets in GlobeView, where common positions are absolute. The light is the
+    // other box cases' [1, -0.5, -1] in east-north-up, turned into globe space at the origin.
+    // Golden: a red box floats over a gray ground and casts one soft shadow down and to its right.
+    name: 'shadow-effect-globe-meter-offsets',
+    views: [new GlobeView()],
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        dirLight: new DirectionalLight({direction: [-0.13, -1.1, -1.01], castShadows: true})
+      })
+    ],
+    viewState: {...SHADOW_BOX_VIEW_STATE, zoom: 10, pitch: 30},
+    layers: makeShadowBoxScene({shadowEnabled: false, sizeScale: 20000}).map(layer =>
+      layer.id === 'box' ? layer.clone({sizeScale: 2000, getPosition: d => [0, 0, 5000]}) : layer
+    ),
+    goldenImage: './test/render/golden-images/shadow-effect-globe-meter-offsets.png'
   },
   // Mask polygons per fragment and points by their anchor in map/globe views.
   // Golden: green polygons and blue circles appear inside (or outside) the red mask.
@@ -427,6 +569,19 @@ describe.each([
 describe('webgpu', () => {
   runRenderTestSuite(
     (testCases as TestCase[]).filter(testCase => testCase.name.startsWith('mask-effect')),
+    'webgpu'
+  );
+});
+
+// Golden: LightingEffect shadows on WebGPU match the WebGL images.
+describe('webgpu', () => {
+  runRenderTestSuite(
+    (testCases as TestCase[]).filter(
+      testCase =>
+        testCase.name.startsWith('shadow-effect') &&
+        // WebGPU lights SimpleMeshLayer in globe meter offsets darker, with or without shadows.
+        testCase.name !== 'shadow-effect-globe-meter-offsets'
+    ),
     'webgpu'
   );
 });
