@@ -3,7 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import {_CustomProjectionViewport as CustomProjectionViewport, type Viewport} from '@deck.gl/core';
-import {clipGeographicPolygon, clipGeographicPolyline} from '@math.gl/geospatial/geographic-cuts';
+import {
+  clipGeographicPolygon,
+  clipGeographicPolyline,
+  GeographicSeamError
+} from '@math.gl/geospatial/geographic-cuts';
 import type {NumericArray} from '@math.gl/core/matrix';
 import type {
   GeographicClipOptions,
@@ -137,7 +141,6 @@ function hasPoleClosure(positions: NumericArray, size: number): boolean {
  * A step of exactly ±360° stays a full turn, as for the ±180° corners of a pole-closed ring.
  */
 function unrollShortestLongitudes(positions: NumericArray, size: number): NumericArray {
-  if (windsOnce(positions, size)) return positions; // An unrolled ring would not close.
   const unrolled = Array.from(positions);
   for (let i = size; i < unrolled.length; i += size) {
     const supplied = positions[i] - positions[i - size];
@@ -154,6 +157,30 @@ function unrollShortestLongitudes(positions: NumericArray, size: number): Numeri
   }
   if (isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
   return unrolled;
+}
+
+/** Split supplied edges into steps below 180° so shortest mode keeps their direction and span. */
+function splitLongLongitudeEdges(positions: ArrayLike<number>, size: number): number[] {
+  const split: number[] = [];
+  for (let i = 0; i < positions.length; i += size) {
+    const next = (i + size) % positions.length;
+    const span = Math.abs(positions[next] - positions[i]);
+    const segmentCount = Math.floor(span / 180) + 1;
+    // A valid supplied ring spans at most one turn and needs at most three segments per edge.
+    if (segmentCount > 3) {
+      throw new GeographicSeamError('topology', 'Ring exceeds a single longitude chart');
+    }
+    for (let axis = 0; axis < size; axis++) split.push(positions[i + axis]);
+    for (let segment = 1; segment < segmentCount; segment++) {
+      const fraction = segment / segmentCount;
+      for (let axis = 0; axis < size; axis++) {
+        const a = positions[i + axis];
+        const b = positions[next + axis];
+        split.push(a + (b - a) * fraction);
+      }
+    }
+  }
+  return split;
 }
 
 /** Supply explicit pole metadata only for a ring with one full longitude turn. */
@@ -192,15 +219,24 @@ export function clipPolygon(
     ringPositions.push(positions.slice(start, end));
     start = end;
   }
-  // The clipper takes one longitude mode for all rings. With a pole-closed ring, use the supplied
-  // longitudes, and unroll the shortest steps of each other ring so that they stay short.
   const poleClosed = ringPositions.map(ring => hasPoleClosure(ring, size));
   const hasClosure = poleClosed.some(Boolean);
-  const rings = ringPositions.map((ring, i) => {
-    if (!hasClosure) return getClipRing(ring, size, clip);
-    return {positions: poleClosed[i] ? ring : unrollShortestLongitudes(ring, size)};
+  const rings = ringPositions.map<GeographicPolygonRing>((ring, i) => {
+    if (poleClosed[i]) return {positions: ring};
+    const clipRing = getClipRing(ring, size, clip);
+    if (hasClosure && !clipRing.pole) clipRing.positions = unrollShortestLongitudes(ring, size);
+    return clipRing;
   });
-  const options = getClipOptions(clip, size, hasClosure ? 'supplied' : 'shortest');
+
+  // Once-winding rings need shortest mode. Split the supplied edges of other rings so the
+  // clipper can keep those spans in the same mode, including any full-turn pole edge.
+  const useSuppliedLongitudes = hasClosure && !rings.some(ring => ring.pole);
+  if (hasClosure && !useSuppliedLongitudes) {
+    for (const ring of rings) {
+      if (!ring.pole) ring.positions = splitLongLongitudeEdges(ring.positions, size);
+    }
+  }
+  const options = getClipOptions(clip, size, useSuppliedLongitudes ? 'supplied' : 'shortest');
 
   return clipGeographicPolygon(rings, options).map(component => {
     const packedPositions: number[] = [];

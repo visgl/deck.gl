@@ -310,9 +310,9 @@ Pass an object to override either value. Omitted values come from the view when 
 
 * `seamLongitude` is the right edge of the 360° longitude chart in degrees. The fallback is `180`.
 * `latitudeRange` is the inclusive `[south, north]` band in degrees. The fallback is `[-90, 90]`.
-* `enclosedPole` must be `'north'` or `'south'` for a ring that winds once around a pole without pole vertices, and the ring must have monotone longitude winding.
+* Set `enclosedPole` to `'north'` or `'south'` if any ring winds once around a pole without pole vertices. That ring must have monotone longitude winding.
 
-Some data, for example Natural Earth, closes a ring that winds once around a pole with an edge along the pole (two vertices at ±90° latitude). Such a polygon is clipped as a flat polygon in its supplied longitudes. It needs no `enclosedPole`. A ring with a pole edge from -180° to 180° is also flat.
+Some data, such as Natural Earth, closes a once-winding ring with an edge at latitude -90° or 90°. The clipper uses the supplied longitude intervals for that ring. It also uses them for a ring with a pole edge from -180° to 180°.
 
 Outlines follow the retained source edges.
 

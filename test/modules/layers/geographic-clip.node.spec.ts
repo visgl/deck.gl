@@ -622,6 +622,27 @@ test('keeps a short antimeridian hole inside a polar rectangle on the short inte
   expect(area).toBeCloseTo(360 * 30 - 20 * 5, 8);
 });
 
+test.each([180, 150])(
+  'closes a once-winding hole at the pole inside a pole-closed outer ring at seam %d',
+  seamLongitude => {
+    const outer = [-180, -60, -180, -90, 180, -90, 180, -60, -180, -60];
+    const hole = [-120, -80, 0, -84, 120, -80, -120, -80];
+    const polygons = clipPolygon([...outer, ...hole], [outer.length], 2, {
+      clip: {enclosedPole: 'south', seamLongitude}
+    });
+    // The fill ends at the hole boundary. The 4° dip adds 480 square degrees.
+    expect(getClippedArea(polygons)).toBeCloseTo(360 * 20 + (240 * 4) / 2, 8);
+  }
+);
+
+test('requires enclosedPole for a once-winding hole inside a pole-closed outer ring', () => {
+  const outer = [-180, -60, -180, -90, 180, -90, 180, -60, -180, -60];
+  const hole = [-120, -80, 0, -84, 120, -80, -120, -80];
+  expect(() => clipPolygon([...outer, ...hole], [outer.length], 2, {clip: {}})).toThrow(
+    '_geographicClip requires enclosedPole for a ring that encloses a pole'
+  );
+});
+
 test('keeps the full-turn edges of a latitude band hole inside a polar rectangle', () => {
   // Like the ±180° corners of the outer ring, the ±180° corners of the hole make full-turn edges.
   const outer = [-180, -50, -180, -90, 180, -90, 180, -50, -180, -50];

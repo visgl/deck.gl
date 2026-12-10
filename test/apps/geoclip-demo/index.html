@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Geographic clip demo</title>
+<style>body{margin:0;font:13px system-ui;background:#fff}#bar{position:fixed;top:0;left:0;right:0;z-index:2;padding:6px 10px;background:#f2f4f6;border-bottom:1px solid #ccc;display:flex;gap:16px;align-items:center}
+.pane{position:absolute;top:36px;bottom:0;width:50%}.pane .lab{position:absolute;top:6px;left:8px;z-index:1;background:#fffc;padding:2px 6px;font-weight:600}#l{left:0;border-right:1px solid #999}#r{left:50%}</style></head>
+<body><div id="bar"><label>Case <select id="case"><option value="eqearth">Equal Earth, antimeridian</option><option value="polar">EPSG:3031 polar, resolution 10</option></select></label><span>Left: master behaviour (<code>_geographicClip: null</code>). Right: <code>_geographicClip</code> on.</span></div>
+<div class="pane" id="l"><div class="lab">clip off (master)</div></div><div class="pane" id="r"><div class="lab">clip on (#11272)</div></div>
+<script type="module" src="./app.ts"></script></body></html>
