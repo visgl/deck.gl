@@ -867,7 +867,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl/json@workspace:modules/json"
   dependencies:
-    "@math.gl/sql": "npm:^5.0.5"
+    "@math.gl/sql": "npm:^5.0.6"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
   languageName: unknown
@@ -2898,7 +2898,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/sql@npm:5.0.6, @math.gl/sql@npm:^5.0.5, @math.gl/sql@npm:^5.0.6":
+"@math.gl/sql@npm:5.0.6, @math.gl/sql@npm:^5.0.6":
   version: 5.0.6
   resolution: "@math.gl/sql@npm:5.0.6"
   dependencies:

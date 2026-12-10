@@ -42,7 +42,7 @@
     "prepublishOnly": "npm run build-bundle && npm run build-bundle -- --env=dev"
   },
   "dependencies": {
-    "@math.gl/sql": "^5.0.5"
+    "@math.gl/sql": "^5.0.6"
   },
   "peerDependencies": {
     "@deck.gl/core": "~10.0.0-alpha"
