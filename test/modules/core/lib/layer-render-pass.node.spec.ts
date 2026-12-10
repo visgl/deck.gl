@@ -137,6 +137,62 @@ test('Layer composes WebGPU depth state and depth bias from the model, under the
   expect(onError).not.toHaveBeenCalled();
 });
 
+test('Layer keeps the layer offset for the depth bias components a WebGPU model leaves unset', () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn();
+  manager.setProps({onError});
+  const renderPass = device.beginRenderPass({});
+  const drawnParameters: RenderPipelineParameters[] = [];
+  const makeModel = (parameters: RenderPipelineParameters) => ({
+    device: {type: 'webgpu'},
+    topology: 'triangle-list',
+    parameters,
+    shaderInputs: {setProps() {}},
+    draw(_pass: RenderPass, options?: ModelDrawOptions) {
+      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
+      return true;
+    },
+    destroy() {}
+  });
+  // Models whose owner set one component of the depth bias each.
+  const slopeOnly = makeModel({depthBiasSlopeScale: -1});
+  const constantOnly = makeModel({depthBias: -8});
+  const clampOnly = makeModel({depthBiasClamp: 0.5});
+  const layer = new TestLayer({getPolygonOffset: () => [1, 100]});
+  vi.spyOn(layer, 'getModels').mockReturnValue([
+    slopeOnly,
+    constantOnly,
+    clampOnly
+  ] as unknown as GPUVectorModel[]);
+  try {
+    manager.setLayers([layer]);
+    layer._drawLayer({
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters: {colorMask: 0xf},
+      pipelineParameters: {colorMask: 0xf}
+    });
+    expect(
+      drawnParameters.map(({depthBias, depthBiasSlopeScale, depthBiasClamp}) => ({
+        depthBias,
+        depthBiasSlopeScale,
+        depthBiasClamp
+      }))
+    ).toEqual([
+      {depthBias: 100, depthBiasSlopeScale: -1, depthBiasClamp: undefined},
+      {depthBias: -8, depthBiasSlopeScale: 1, depthBiasClamp: undefined},
+      {depthBias: 100, depthBiasSlopeScale: 1, depthBiasClamp: 0.5}
+    ]);
+  } finally {
+    manager.finalize();
+    renderPass.end();
+    device.destroy();
+  }
+  expect(onError).not.toHaveBeenCalled();
+});
+
 test('Layer composes WebGPU model parameters from the model, not from the previous pass', () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});

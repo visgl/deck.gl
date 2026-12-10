@@ -1614,10 +1614,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       pipelineParameters
     }: Pick<LayerDrawOptions, 'modelDrawOptions' | 'pipelineParameters'> = {}
   ): ModelDrawOptions | undefined {
+    // Check the draw options first: a draw without them has nothing to place under the model's
+    // parameters, whatever the model is.
     if (
-      model.device.type !== 'webgpu' ||
       !modelDrawOptions?.pipelineParameters ||
-      !pipelineParameters
+      !pipelineParameters ||
+      model.device.type !== 'webgpu'
     ) {
       return modelDrawOptions;
     }
@@ -1628,26 +1630,22 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       pipelineParameters.depthWriteEnabled === undefined;
     const preserveDepthCompare =
       authored.depthCompare !== undefined && pipelineParameters.depthCompare === undefined;
-    const hasAuthoredBias =
-      authored.depthBias !== undefined ||
-      authored.depthBiasSlopeScale !== undefined ||
-      authored.depthBiasClamp !== undefined;
+    // Each bias component is kept on its own. A model that sets only a slope scale still gets
+    // the layer's constant offset, which separates coplanar layers.
     const preserveBias =
-      hasAuthoredBias &&
-      (pipelineParameters.depthBias === undefined ||
-        pipelineParameters.depthBiasSlopeScale === undefined);
-    if (!preserveDepthWrite && !preserveDepthCompare && !preserveBias) {
+      authored.depthBias !== undefined && pipelineParameters.depthBias === undefined;
+    const preserveBiasSlopeScale =
+      authored.depthBiasSlopeScale !== undefined &&
+      pipelineParameters.depthBiasSlopeScale === undefined;
+    if (!preserveDepthWrite && !preserveDepthCompare && !preserveBias && !preserveBiasSlopeScale) {
       return modelDrawOptions;
     }
 
     const overrides = {...modelDrawOptions.pipelineParameters};
     if (preserveDepthWrite) delete overrides.depthWriteEnabled;
     if (preserveDepthCompare) delete overrides.depthCompare;
-    if (preserveBias) {
-      if (pipelineParameters.depthBias === undefined) delete overrides.depthBias;
-      if (pipelineParameters.depthBiasSlopeScale === undefined)
-        delete overrides.depthBiasSlopeScale;
-    }
+    if (preserveBias) delete overrides.depthBias;
+    if (preserveBiasSlopeScale) delete overrides.depthBiasSlopeScale;
     return {...modelDrawOptions, pipelineParameters: overrides};
   }
 

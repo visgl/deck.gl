@@ -38,7 +38,7 @@ const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   blendAlphaDstFactor: 'one-minus-src-alpha'
 };
 
-// Picking keeps a depth buffer for the nearest hit even when a material disables screen depth writes.
+/** Picking keeps a depth buffer for the nearest hit even when a material disables screen depth writes. */
 const WEBGPU_PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {
   depthWriteEnabled: true,
   depthCompare: 'less-equal'
