@@ -3,10 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test} from 'vitest';
-import {GlobeView, GlobeViewport} from '@deck.gl/core';
+import {Deck, GlobeView, GlobeViewport} from '@deck.gl/core';
 import {BitmapLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {TileLayer} from '@deck.gl/geo-layers';
 import {ClipExtension} from '@deck.gl/extensions';
+import {Buffer, Texture, type Framebuffer} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {vec4} from '@math.gl/core/matrix';
 import {
   AbsoluteGlobeView,
@@ -44,6 +46,86 @@ test('camera-relative GlobeView: points at zoom 19 land on their float64 project
   });
   const mean = absoluteErrors.reduce((a, b) => a + b, 0) / absoluteErrors.length;
   expect(mean).toBeGreaterThan(1);
+});
+
+/** Reads tightly packed RGBA pixels in the bottom-up row order used by measureErrors. */
+async function readWebGPUPixels(texture: Texture): Promise<Uint8Array> {
+  const {bytesPerRow, byteLength} = texture.computeMemoryLayout();
+  const buffer = texture.device.createBuffer({
+    byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  try {
+    texture.readBuffer({}, buffer);
+    const bytes = await buffer.readAsync();
+    const rowLength = WIDTH * 4;
+    const pixels = new Uint8Array(rowLength * HEIGHT);
+    // WebGPU returns padded rows from the top of the framebuffer.
+    for (let row = 0; row < HEIGHT; row++) {
+      const start = row * bytesPerRow;
+      pixels.set(bytes.subarray(start, start + rowLength), (HEIGHT - 1 - row) * rowLength);
+    }
+    return pixels;
+  } finally {
+    buffer.destroy();
+  }
+}
+
+test('camera-relative GlobeView: points at zoom 19 land on their float64 projection on WebGPU', async ({
+  skip
+}) => {
+  const device = await getWebGPUTestDevice();
+  if (!device) return skip('No WebGPU test device available');
+
+  const canvasContext = device.getDefaultCanvasContext();
+  const canvas = canvasContext.htmlCanvas!;
+  const previousStyle = canvas.style.cssText;
+  const {useDevicePixels} = canvasContext.props;
+  const colorTexture = device.createTexture({
+    format: 'rgba8unorm',
+    width: WIDTH,
+    height: HEIGHT,
+    usage: Texture.RENDER | Texture.COPY_SRC
+  });
+  let framebuffer: Framebuffer | undefined;
+  let deck: Deck<GlobeView> | undefined;
+  try {
+    framebuffer = device.createFramebuffer({
+      width: WIDTH,
+      height: HEIGHT,
+      colorAttachments: [colorTexture],
+      depthStencilAttachment: 'depth24plus'
+    });
+    deck = new Deck({
+      device,
+      width: WIDTH,
+      height: HEIGHT,
+      useDevicePixels: false,
+      _framebuffer: framebuffer,
+      views: new GlobeView({_cameraRelative: true}),
+      viewState: VIEW_STATE
+    });
+    // The shared device's canvas observes Deck's CSS resize asynchronously.
+    await expect.poll(() => [deck?.width, deck?.height]).toEqual([WIDTH, HEIGHT]);
+    const viewport = deck.getViewports()[0] as GlobeViewport;
+    expect(viewport).toBeInstanceOf(GlobeViewport);
+    const positions = samplePositions(viewport);
+
+    for (const billboard of [false, true]) {
+      await renderFrame(deck, {layers: [scatterplot(positions, {billboard})]});
+      const errors = measureErrors(await readWebGPUPixels(colorTexture), viewport, positions);
+      expect(
+        Math.max(...errors),
+        `WebGPU point errors (px), billboard=${billboard}: ${errors}`
+      ).toBeLessThan(TOLERANCE);
+    }
+  } finally {
+    deck?.finalize();
+    framebuffer?.destroy();
+    colorTexture.destroy();
+    canvas.style.cssText = previousStyle;
+    canvasContext.setProps({useDevicePixels});
+  }
 });
 
 /**
