@@ -9,7 +9,7 @@ import {getGeographicBounds, getGroundPositions, getOSMTileIndices} from './tile
 import {Bounds, GeoBoundingBox, TileBoundingBox, TileIndex, ZRange} from './types';
 
 const TILE_SIZE = 512;
-// Common units per meter of Web Mercator at the equator
+/** Web Mercator common units per meter at the equator. */
 const WEB_MERCATOR_UNITS_PER_METER = TILE_SIZE / 40075016.6855;
 const DEFAULT_EXTENT: Bounds = [-Infinity, -Infinity, Infinity, Infinity];
 

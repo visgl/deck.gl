@@ -114,6 +114,7 @@ export default class ClipExtension extends LayerExtension {
   }
 }
 
+/** Zero-filled polygon uniform for rectangle clipping. */
 const EMPTY_POLYGON: ClipModuleProps['polygon'] = Array.from(
   {length: CLIP_POLYGON_SIZE / 2},
   () => [0, 0, 0, 0]
@@ -144,15 +145,24 @@ function getProjectedOutline(
   bounds: Readonly<[number, number, number, number]>,
   tolerance: number
 ): OutlineVertex[] {
+  /** Projects a source position to flat common space. */
   const getVertex = (position: number[]): OutlineVertex => ({
     position,
     common: projectToFlatCommon(layer, position)
   });
+  /** Finds the midpoint in source coordinates and projects it. */
   const getMidpoint = (a: OutlineVertex, b: OutlineVertex): OutlineVertex =>
     getVertex(a.position.map((value, i) => (value + b.position[i]) / 2));
-  /** The points of a segment that getProjectedOutline measures to find the error */
-  type Segment = {quarter: OutlineVertex; midpoint: OutlineVertex; threeQuarter: OutlineVertex};
-  // A quarter point is the midpoint of a half. A half uses it again as its midpoint.
+  /** Interior sample vertices for measuring a segment's projection error. */
+  type Segment = {
+    /** Vertex one quarter of the way along the segment. */
+    quarter: OutlineVertex;
+    /** Vertex halfway along the segment. */
+    midpoint: OutlineVertex;
+    /** Vertex three quarters of the way along the segment. */
+    threeQuarter: OutlineVertex;
+  };
+  /** Samples a segment. When a segment splits, its quarter points become the new midpoints. */
   const getSegment = (
     a: OutlineVertex,
     b: OutlineVertex,
@@ -162,6 +172,7 @@ function getProjectedOutline(
     midpoint,
     threeQuarter: getMidpoint(midpoint, b)
   });
+  /** Measures the largest distance from the projected samples to the chord. */
   const getError = (a: OutlineVertex, b: OutlineVertex, segment: Segment): number =>
     Math.max(
       getDistanceToLine(segment.quarter.common, a.common, b.common),
