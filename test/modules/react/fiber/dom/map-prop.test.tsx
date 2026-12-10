@@ -411,7 +411,9 @@ describe('React tooltip content on a map root', () => {
     /** The callback the overlay holds now: from its last `setProps`, or else from its creation. */
     const getOverlayTooltip = () => {
       type TooltipProps = {getTooltip?: ((info: object) => unknown) | null};
-      const updates = overlays[0].setProps.mock.calls.map(([props]) => props as TooltipProps);
+      const updates = vi
+        .mocked(overlays[0].setProps)
+        .mock.calls.map(([props]) => props as TooltipProps);
       const latest = updates.filter(props => 'getTooltip' in props).pop();
       return (latest ?? (overlays[0].props as TooltipProps)).getTooltip;
     };
@@ -433,6 +435,19 @@ describe('React tooltip content on a map root', () => {
     app.rerender(<Root map={map} getTooltip={() => <Tip />} />);
     await flush();
     expect(getOverlayTooltip(), 'the callback returns with the map').toBeTypeOf('function');
+    app.unmount();
+  });
+
+  it('keeps the callback on a root that the app attaches itself', async () => {
+    const {CustomDeckGL, overlays} = createFakeRoot();
+    /** A map root used without `map`: the app adds the overlay to its map from `onDeckChange`. */
+    const Root = CustomDeckGL as unknown as React.FC<{getTooltip: unknown}>;
+    const app = render(<Root getTooltip={() => 'tip'} />);
+    await flush();
+    expect(
+      (overlays[0].props as {getTooltip?: unknown}).getTooltip,
+      'the overlay has the callback'
+    ).toBeTypeOf('function');
     app.unmount();
   });
 });
