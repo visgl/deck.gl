@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {
@@ -26,14 +27,13 @@ import {
   type TypedArray
 } from '@luma.gl/core';
 import {ShaderInputs, type Model} from '@luma.gl/engine';
-import type {GPUTextData} from '@luma.gl/engine/text';
+import type {GPUTextData} from '@luma.gl/engine/text/2d';
 import {
   makeTextGlyphAlphaGlsl,
   supportsGpuTextExpansion,
   type TextGlyphAlphaShaderSettings
-} from '@luma.gl/engine/text-experimental';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
-import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/gpu-tables';
+} from '@luma.gl/engine/text/experimental';
+import {GPUVector, type GPURecordBatchSourceInfo} from '@luma.gl/graph/api';
 import {Vector} from 'apache-arrow';
 import {
   deckArrowViewport,
@@ -459,7 +459,8 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({renderPass, context}: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, context} = opts;
     const renderer = this.getRendererOrNull();
     if (!renderer) {
       return;
@@ -490,15 +491,16 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
         }
       } as never);
     }
-    this.drawTextRenderer(renderer, renderPass);
+    this.drawTextRenderer(renderer, renderPass, opts);
   }
 
   /** Draw hook for WebGPU-only example layers that replace the normal instance draw. */
   protected drawTextRenderer(
     renderer: ArrowTextRenderer,
-    renderPass: Parameters<Layer<ArrowTextLayerProps>['draw']>[0]['renderPass']
+    renderPass: LayerDrawOptions['renderPass'],
+    opts?: LayerDrawOptions
   ): void {
-    renderer.draw(renderPass);
+    renderer.model.draw(renderPass, opts?.modelDrawOptions);
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {

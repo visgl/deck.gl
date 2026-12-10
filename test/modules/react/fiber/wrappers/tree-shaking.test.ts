@@ -17,7 +17,19 @@ const SOURCE_ALIASES = Object.fromEntries(
 );
 
 // Everything a deck.gl app already ships, so the sizes count only the layer module and the wrappers.
-const EXTERNAL = ['react', 'react/*', '@deck.gl/core', '@luma.gl/*', '@loaders.gl/*', '@math.gl/*'];
+// `react-dom` is a peer dependency, and `DeckGL` imports the same reconciler entry that widget
+// wrappers with React content use.
+const EXTERNAL = [
+  'react',
+  'react/*',
+  'react-dom',
+  'react-dom/*',
+  '../reconciler/index',
+  '@deck.gl/core',
+  '@luma.gl/*',
+  '@loaders.gl/*',
+  '@math.gl/*'
+];
 
 /** Bundles and minifies `source` the way an app's production build would. */
 async function bundle(source: string): Promise<string> {
