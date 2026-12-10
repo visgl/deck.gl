@@ -181,8 +181,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       deckglProps = overlayProps;
     }
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
-    // creates a new root and tooltip, and changing the host map removes the overlay's tooltip,
-    // so any content still showing is unmounted.
+    // creates a new root and tooltip, and taking the overlay off its map removes the overlay's
+    // tooltip, so any content still showing is unmounted.
     /**
      * Whether this root has been given a map. An app can also attach the overlay itself, from
      * `onDeckChange`, and never pass `map`, so only a root that had a map is detached without one.
@@ -197,8 +197,14 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       getTooltip?: (info: {object?: unknown}) => unknown;
       canvas?: unknown;
     };
+    /**
+     * How many times the overlay has been taken off a map. The effect that detaches it counts,
+     * so the content is released after the detach. Released before it, in the render that
+     * changes `map`, a new `getTooltip` from that render would show the last hover again.
+     */
+    const [detachCount, setDetachCount] = useState(0);
     /** A new object whenever the tooltip that shows the content is replaced or removed. */
-    const tooltipOwner = useMemo(() => ({}), [canvasProp, map]);
+    const tooltipOwner = useMemo(() => ({}), [canvasProp, detachCount]);
     /** The app's `getTooltip`, wrapped so that it can return React content. */
     // A detached root gets no callback. An overlay that keeps its `Deck` then hides the tooltip,
     // and a new callback from this render can't show the last hover again before the detach.
@@ -347,6 +353,10 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         return;
       }
       detachOverlay();
+      if (current) {
+        // The overlay left a map, and its tooltip with it: release the tooltip's React content
+        setDetachCount(count => count + 1);
+      }
       if (attach && map && instance) {
         attached.current = {map, overlay: instance, detach: attach(map, instance)};
       }
