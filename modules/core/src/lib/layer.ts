@@ -52,7 +52,7 @@ import type {Loader} from '@loaders.gl/core/loader-utils';
 import type {CoordinateSystem} from './constants';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import type Attribute from './attribute/attribute';
-import type {Model, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
+import type {Model, ModelDrawOptions, GPUVectorModel as LumaGPUVectorModel} from '@luma.gl/engine';
 import type {PickingInfo, GetPickingInfoParams} from './picking/pick-info';
 import type Viewport from '../viewports/viewport';
 import type {NumericArray} from '../types/types';
@@ -60,7 +60,7 @@ import type {DefaultProps} from '../lifecycle/prop-types';
 import type {LayerData, LayerProps} from '../types/layer-props';
 import type {LayerContext} from './layer-manager';
 import type {AttributeOptions, BinaryAttribute} from './attribute/attribute';
-import {RenderPass} from '@luma.gl/core';
+import type {RenderPass, RenderPassParameters, RenderPipelineParameters} from '@luma.gl/core';
 import type {PickingProps} from '../shaderlib/picking/picking';
 
 const TRACE_CHANGE_FLAG = 'layer.changeFlag';
@@ -134,7 +134,7 @@ const defaultProps: DefaultProps<LayerProps> = {
     ) => {
       const {resourceManager} = layer.context;
       loadOptions = loadOptions || layer.getLoadOptions();
-      loaders = loaders || layer.props.loaders;
+      loaders = loaders || layer._getLoadersForProp(propName);
       if (signal) {
         loadOptions = {
           ...loadOptions,
@@ -224,12 +224,22 @@ export type UpdateParameters<LayerT extends Layer> = {
   changeFlags: ChangeFlags;
 };
 
-type DrawOptions = {
+/** Values passed to a layer’s draw callback for the active render pass. */
+export type LayerDrawOptions = {
+  /** Active render pass for the layer and its models. */
   renderPass: RenderPass;
+  /** Shader module props supplied by the current pass. */
   shaderModuleProps: any;
+  /** Uniform values supplied by the current pass. */
   uniforms: any;
+  /** Combined deck, view, layer and pass parameters. */
   parameters: any;
+  /** Rendering context for the active viewport. */
   context: LayerContext;
+  /** Options to pass directly to luma.gl Model.draw(). */
+  modelDrawOptions?: ModelDrawOptions;
+  /** Dynamic render-pass state scoped to the extension and layer callbacks. */
+  renderPassParameters?: RenderPassParameters;
 };
 
 type SharedLayerState = {
@@ -473,6 +483,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     (When reacting to an async event, this layer may no longer be the latest) */
   getCurrentLayer(): Layer<PropsT> | null {
     return this.internalState && this.internalState.layer;
+  }
+
+  /** @internal Selects loaders for a URL-valued async prop. */
+  _getLoadersForProp(_propName: string): Loader[] {
+    return this.props.loaders ?? [];
   }
 
   /** Returns the default parse options for async props */
@@ -747,9 +762,20 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
             request.pending = false;
             layer.setNeedsUpdate();
             layer.raiseError(error, 'evaluating SQL accessors');
+            layer.setChangeFlags({dataChanged: 'SQL accessor evaluation failed'});
           }
         }
       );
+  }
+
+  /** Returns whether the caller supplied a SQL expression for this accessor. */
+  protected hasAccessorQuery(name: string): boolean {
+    return Boolean(this.props[ACCESSOR_QUERIES_SYMBOL]?.[name]);
+  }
+
+  /** Returns the current row-aligned SQL accessor results with their Arrow field metadata. */
+  protected getAccessorQueryTable() {
+    return this.internalState?.accessorQueries?.table;
   }
 
   /**
@@ -864,9 +890,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   // If state has a model, draw it with supplied uniforms
-  draw(opts: DrawOptions) {
+  draw(opts: LayerDrawOptions) {
     for (const model of this.getModels()) {
-      model.draw(opts.renderPass);
+      model.draw(opts.renderPass, opts.modelDrawOptions);
     }
   }
 
@@ -1583,12 +1609,16 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     renderPass,
     shaderModuleProps = null,
     uniforms = {},
-    parameters = {}
+    parameters = {},
+    pipelineParameters,
+    renderPassParameters
   }: {
     renderPass: RenderPass;
     shaderModuleProps: any;
     uniforms: any;
     parameters: LumaParameters;
+    pipelineParameters?: RenderPipelineParameters;
+    renderPassParameters?: RenderPassParameters;
   }): void {
     // SQL accessors can defer the first update that creates the layer models.
     if (this.props[ACCESSOR_QUERIES_SYMBOL] && !this.internalState?.propsInTransition) {
@@ -1618,13 +1648,41 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         context.device.setParametersWebGL({polygonOffset: offsets});
       }
 
-      const webGPUDrawParameters =
-        context.device instanceof WebGLDevice ? null : splitWebGPUDrawParameters(parameters);
-
-      applyModelParameters(this.getModels(), parameters, webGPUDrawParameters, offsets);
+      const opts: LayerDrawOptions = {
+        renderPass,
+        shaderModuleProps,
+        uniforms,
+        parameters,
+        context,
+        modelDrawOptions: pipelineParameters && {
+          pipelineParameters: {
+            depthBias: Math.round(offsets[1]),
+            depthBiasSlopeScale: offsets[0],
+            ...pipelineParameters
+          }
+        },
+        renderPassParameters
+      };
+      const webgl = context.device instanceof WebGLDevice;
+      const draw = () => {
+        const previousParameters =
+          !webgl || renderPassParameters ? renderPass.getParameters() : undefined;
+        try {
+          if (renderPassParameters) renderPass.setParameters(renderPassParameters);
+          for (const extension of this.props.extensions) {
+            extension.draw.call(this, opts, extension);
+          }
+          this.draw(opts);
+        } finally {
+          if (previousParameters) renderPass.setParameters(previousParameters);
+        }
+      };
 
       // Call subclass lifecycle method
-      if (context.device instanceof WebGLDevice) {
+      if (webgl) {
+        for (const model of this.getModels()) {
+          model.setParameters(parameters);
+        }
         const {colorMask, ...webGLParameters} = parameters;
         if (typeof colorMask === 'number') {
           Object.assign(webGLParameters, {
@@ -1638,30 +1696,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         } else if (colorMask) {
           Object.assign(webGLParameters, {colorMask});
         }
-        context.device.withParametersWebGL(webGLParameters, () => {
-          const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
-
-          // extensions
-          for (const extension of this.props.extensions) {
-            extension.draw.call(this, opts, extension);
-          }
-
-          this.draw(opts);
-        });
+        context.device.withParametersWebGL(webGLParameters, draw);
       } else {
-        const previousParameters = renderPass.getParameters();
-        try {
-          renderPass.setParameters(webGPUDrawParameters?.renderPassParameters || {});
-          const opts: DrawOptions = {renderPass, shaderModuleProps, uniforms, parameters, context};
-
-          for (const extension of this.props.extensions) {
-            extension.draw.call(this, opts, extension);
-          }
-
-          this.draw(opts);
-        } finally {
-          renderPass.setParameters(previousParameters);
-        }
+        draw();
       }
     } finally {
       this.props = currentProps;
@@ -1946,45 +1983,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 }
 
-function splitWebGPUDrawParameters(parameters: LumaParameters): {
-  pipelineParameters: LumaParameters;
-  renderPassParameters?: {blendConstant: [number, number, number, number]};
-} {
-  const {blendConstant, ...pipelineParameters} = parameters as LumaParameters & {
-    blendConstant?: [number, number, number, number];
-  };
-
-  return blendConstant
-    ? {
-        pipelineParameters,
-        renderPassParameters: {blendConstant}
-      }
-    : {pipelineParameters};
-}
-
-function applyModelParameters(
-  models: LumaGPUVectorModel[],
-  parameters: LumaParameters,
-  webGPUDrawParameters: ReturnType<typeof splitWebGPUDrawParameters> | null,
-  polygonOffset: number[]
-): void {
-  for (const model of models) {
-    if (model.device.type === 'webgpu') {
-      // TODO(ibgreen): model.setParameters currently wipes parameters. Semantics TBD.
-      model.setParameters({
-        ...model.parameters,
-        // WebGPU depth bias, like WebGL polygon offset, applies only to triangles.
-        ...(model.topology.startsWith('triangle') && {
-          depthBias: Math.round(polygonOffset[1]),
-          depthBiasSlopeScale: polygonOffset[0]
-        }),
-        ...webGPUDrawParameters?.pipelineParameters
-      });
-    } else {
-      model.setParameters(parameters);
-    }
-  }
-}
 // Resolve the current layer at invocation: layer instances are replaced while attributes survive.
 function transformPosition(this: Layer, input: number[]): [number, number, number] {
   const position: [number, number, number] = [input[0], input[1], input[2] ?? 0];

@@ -198,11 +198,14 @@ const pickingModule: ShaderModule = {
         useByteColors
       );
     }
-    const disabledPickingIndices = props.disabledPickingIndices || [];
-    uniforms.disabledPickingIndexCount = disabledPickingIndices.length;
-    uniforms.disabledPickingIndices0 = packDisabledPickingIndices(disabledPickingIndices, 0);
-    uniforms.disabledPickingIndices1 = packDisabledPickingIndices(disabledPickingIndices, 4);
-    uniforms.disabledPickingIndices2 = packDisabledPickingIndices(disabledPickingIndices, 8);
+    // Batch updates can set only batchIndex. Keep the pass's disabled IDs in that case.
+    if (props.disabledPickingIndices || props.isActive !== undefined) {
+      const disabledPickingIndices = props.disabledPickingIndices || [];
+      uniforms.disabledPickingIndexCount = disabledPickingIndices.length;
+      uniforms.disabledPickingIndices0 = packDisabledPickingIndices(disabledPickingIndices, 0);
+      uniforms.disabledPickingIndices1 = packDisabledPickingIndices(disabledPickingIndices, 4);
+      uniforms.disabledPickingIndices2 = packDisabledPickingIndices(disabledPickingIndices, 8);
+    }
     return uniforms;
   }
 };

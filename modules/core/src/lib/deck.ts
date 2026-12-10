@@ -29,7 +29,8 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
+import {attachWebGLContext, getDeviceAdapters} from './device-adapters';
+import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
 import type {
@@ -58,6 +59,7 @@ import type Viewport from '../viewports/viewport';
 import type {EventManagerOptions, MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {TypedArrayManagerOptions} from '../utils/typed-array-manager';
 import type {ViewStateChangeParameters, InteractionState} from '../controllers/controller';
+import type {TransitionTarget} from '../controllers/transition-manager';
 import type {PickingInfo} from './picking/pick-info';
 import type {PickByPointOptions, PickByRectOptions} from './deck-picker';
 import type {LayersList} from './layer-manager';
@@ -243,9 +245,9 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard. */
   onInteractionStateChange?: (state: InteractionState) => void;
   /** Called just before the canvas rerenders. */
-  onBeforeRender?: (context: {device: Device; gl: WebGL2RenderingContext}) => void;
+  onBeforeRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
   /** Called right after the canvas rerenders. */
-  onAfterRender?: (context: {device: Device; gl: WebGL2RenderingContext}) => void;
+  onAfterRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
   /** Called once after gl context and all Deck components are created. */
   onLoad?: () => void;
   /** Called if deck.gl encounters an error.
@@ -422,6 +424,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     getEventRoot: canvas => this._getEventRoot(canvas)
   });
   private _ownedCanvas: HTMLCanvasElement | null = null;
+  /** Whether the owned canvas is waiting for its first positive measured layout. */
+  private _ownedCanvasNeedsSize = false;
   /** Device wrapper created by Deck, including in-flight initialization. */
   private _createdDevice: CreatedDevice | null = null;
   /** The canvas this Deck renders to, counted so its context isn't released while in use. */
@@ -481,11 +485,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         log.error('WebGL1 context not supported.')();
       }
       this._useCanvas(props.gl.canvas);
-      deviceOrPromise = webgl2Adapter.attach(props.gl, {
+      deviceOrPromise = attachWebGLContext(props.gl, {
         // Enable shader and pipeline caching for attached devices (matches _createDevice defaults)
         // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
         _cacheShaders: true,
         _cachePipelines: true,
+        _reuseDevices: true,
         ...props.deviceProps,
         debug: getDeviceDebug(props)
       });
@@ -505,7 +510,24 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       typedArrayManager.setOptions(props._typedArrayManagerProps);
     }
 
-    this.animationLoop.start();
+    /** Captures the original loop so deferred startup can detect finalization or replacement. */
+    const animationLoop = this.animationLoop;
+    if (deviceOrPromise instanceof Promise) {
+      deviceOrPromise.then(
+        () => {
+          if (this.animationLoop === animationLoop) {
+            animationLoop.start();
+          }
+        },
+        error => {
+          if (this.animationLoop === animationLoop) {
+            props.onError?.(error);
+          }
+        }
+      );
+    } else {
+      animationLoop.start();
+    }
   }
 
   /** Stop rendering and dispose all resources */
@@ -543,6 +565,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     this.widgetManager?.finalize();
     this.widgetManager = null;
+    this.tooltip = null;
 
     this._canvasManager.finalize();
     if (this._isMultiCanvasMode()) {
@@ -584,6 +607,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Merge with existing props
     assert(!('_canvases' in props) || Array.isArray(props._canvases) === this._isMultiCanvasMode());
+    /** Whether these props replace `getTooltip`. */
+    const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     Object.assign(this.props, props);
     this._validateCanvasConfiguration(this.props);
     this._validateInternalPickingMode();
@@ -594,6 +619,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Update CSS size of canvas
     this._setCanvasSize(this.props);
+    if (
+      this._canvasContext &&
+      this.props.gl &&
+      this.canvas &&
+      !this.canvas.isConnected &&
+      ('width' in props || 'height' in props)
+    ) {
+      this._updateCanvasSize();
+    }
 
     // We need to overwrite CSS style width and height with actual, numeric values
     const resolvedProps: Required<DeckProps> & {
@@ -656,6 +690,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this.widgetManager!.setProps(resolvedProps);
     }
 
+    if (getTooltipChanged) {
+      // Update the tooltip that is showing now. Otherwise it keeps the old content until the
+      // next hover. This runs last, so the tooltip sees any new views from these props.
+      this.tooltip?.refresh();
+    }
+
     this.stats.get('setProps Time').timeEnd();
   }
 
@@ -708,6 +748,19 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (!this.layerManager) {
       // Not yet initialized
       return;
+    }
+    const canvas = this._ownedCanvas;
+    if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
+      const canvasContext = this._canvasContext;
+      if (!canvasContext?.isInitialized || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) {
+        return;
+      }
+      // A positive live layout can appear before the resize observer updates luma’s size.
+      const [width, height] = canvasContext.getCSSSize();
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      this._ownedCanvasNeedsSize = false;
     }
     // Check if we need to redraw
     let redrawReason = this.needsRedraw({clearRedrawFlags: true});
@@ -914,6 +967,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       unproject3D: true,
       canvasId: viewId ? this.viewManager?.getCanvasId(viewId) : undefined
     });
+  }
+
+  /** Experimental
+   * Returns the destination of the active view state transition of a view, or null.
+   * Layers can use it to load data for the end viewport while the transition runs.
+   */
+  _getTransitionTarget(viewId: string): (TransitionTarget & {viewport: Viewport}) | null {
+    return this.viewManager?.getTransitionTarget(viewId) ?? null;
   }
 
   /** Experimental
@@ -1214,11 +1275,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       const parent = props.parent || document.body;
       parent.appendChild(canvas);
       this._ownedCanvas = canvas;
+      this._ownedCanvasNeedsSize =
+        typeof props.width !== 'number' || typeof props.height !== 'number';
     } else {
       this._ownedCanvas = null;
     }
 
     Object.assign(canvas.style, props.style);
+    if (canvas === this._ownedCanvas) {
+      this._setCanvasSize(this.props, canvas);
+    }
 
     return canvas;
   }
@@ -1353,8 +1419,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /** Updates canvas width and/or height, if provided as props. */
-  private _setCanvasSize(props: Required<DeckProps<ViewsT>>): void {
-    if (this._isMultiCanvasMode() || !this.canvas) {
+  private _setCanvasSize(
+    props: Required<DeckProps<ViewsT>>,
+    canvas: HTMLCanvasElement | null = this.canvas
+  ): void {
+    if (this._isMultiCanvasMode() || !canvas) {
       return;
     }
 
@@ -1362,13 +1431,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Set size ONLY if props are being provided, otherwise let canvas be layouted freely
     if (width || width === 0) {
       const cssWidth = Number.isFinite(width) ? `${width}px` : (width as string);
-      this.canvas.style.width = cssWidth;
+      canvas.style.width = cssWidth;
     }
     if (height || height === 0) {
       const cssHeight = Number.isFinite(height) ? `${height}px` : (height as string);
       // Note: position==='absolute' required for height 100% to work
-      this.canvas.style.position = props.style?.position || 'absolute';
-      this.canvas.style.height = cssHeight;
+      canvas.style.position = props.style?.position || 'absolute';
+      canvas.style.height = cssHeight;
     }
   }
 
@@ -1423,11 +1492,21 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
     const {canvas} = this;
-    const [newWidth, newHeight] = canvasContext
+    let [newWidth, newHeight] = canvasContext
       ? // The canvas context owns the authoritative CSS size after resize/DPR observation.
         canvasContext.getCSSSize()
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
+
+    // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
+    if (this.props.gl && canvas && !canvas.isConnected) {
+      if (typeof this.props.width === 'number') {
+        newWidth = this.props.width;
+      }
+      if (typeof this.props.height === 'number') {
+        newHeight = this.props.height;
+      }
+    }
 
     if (newWidth !== this.width || newHeight !== this.height) {
       // @ts-expect-error private assign to read-only property
@@ -1535,22 +1614,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const canvasContextProps =
       typeof canvasContextUserProps === 'object' ? canvasContextUserProps : undefined;
 
-    // In deck.gl v9, Deck always bundles and adds a webgl2Adapter.
-    // This behavior is expected to change in deck.gl v10 to support WebGPU only builds.
     const deviceProps = {
       _cacheShaders: true,
       _cachePipelines: true,
       ...props.deviceProps,
-      adapters: [...(props.deviceProps?.adapters ?? [])],
+      adapters: getDeviceAdapters(props.deviceProps?.adapters),
       debug: getDeviceDebug(props)
-    };
-    if (!deviceProps.adapters.includes(webgl2Adapter)) {
-      deviceProps.adapters.push(webgl2Adapter);
-    }
-
-    const defaultCanvasProps: CanvasContextProps = {
-      // we must use 'premultiplied' canvas for webgpu to enable transparency and match shaders
-      alphaMode: this.props.deviceProps?.type === 'webgpu' ? 'premultiplied' : undefined
     };
 
     const canvas = this._createDeviceCanvas(props);
@@ -1575,7 +1644,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       ...deviceProps,
       // In deck.gl v10 we may emphasize multi canvas support and unwind this prop wrapping
       createCanvasContext: {
-        ...defaultCanvasProps,
+        // Match the premultiplied colors produced by the WebGPU shaders.
+        alphaMode: deviceType === 'webgpu' ? 'premultiplied' : undefined,
         ...canvasContextProps,
         canvas,
         useDevicePixels: this.props.useDevicePixels,
@@ -1822,7 +1892,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       deck: this,
       parentElement: widgetParent
     });
-    this.widgetManager.addDefault(new TooltipWidget());
+    this.tooltip = new TooltipWidget();
+    this.widgetManager.addDefault(this.tooltip);
 
     this.setProps({});
 

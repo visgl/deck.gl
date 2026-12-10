@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {LayerDrawOptions} from '@deck.gl/core';
+import {JSONLoader} from '@loaders.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -29,7 +31,7 @@ import vs from './icon-layer-vertex.glsl';
 import fs from './icon-layer-fragment.glsl';
 import {getShaderWGSL} from './icon-layer.wgsl';
 import IconManager from './icon-manager';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 
 import type {
   LayerProps,
@@ -247,6 +249,11 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     iconDefinitionsDirty?: boolean;
     iconManager: IconManager;
   };
+
+  /** Loads atlas metadata as a JSON object independently of the data loaders. */
+  override _getLoadersForProp(propName: string) {
+    return propName === 'iconMapping' ? [JSONLoader] : super._getLoadersForProp(propName);
+  }
 
   getShaders() {
     const useRowIndexes = Boolean((this.props.data as any)?.attributes?.rowIndexes);
@@ -518,12 +525,12 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     this.state.iconManager.finalize();
   }
 
-  draw({uniforms}): void {
-    this._drawModel(this.state.arrowModel ?? this.state.model!);
+  draw(opts): void {
+    this._drawModel(this.state.arrowModel ?? this.state.model!, opts);
   }
 
   /** Draw one icon model with the current atlas and layer props. */
-  protected _drawModel(model: ArrowModel): void {
+  protected _drawModel(model: ArrowModel, opts?: LayerDrawOptions): void {
     const {sizeScale, sizeBasis, sizeMinPixels, sizeMaxPixels, sizeUnits, billboard, alphaCutoff} =
       this.props;
     const {iconManager} = this.state;
@@ -544,14 +551,15 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
       model.shaderInputs.setProps({icon: iconProps});
       if (this.state.columns) {
-        this.state.columns.draw(model, this.context.renderPass, offset => {
-          model.setInstanceCount(
-            Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-          );
-          model.shaderInputs.setProps({icon: {rowIndexOffset: offset}});
-        });
+        this.state.columns.draw(
+          model,
+          this.context.renderPass,
+          offset => model.shaderInputs.setProps({icon: {rowIndexOffset: offset}}),
+          opts?.modelDrawOptions,
+          this.getNumInstances()
+        );
       } else {
-        model.draw(this.context.renderPass);
+        model.draw(this.context.renderPass, opts?.modelDrawOptions);
       }
     }
   }

@@ -8,7 +8,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
-import {Device} from '@luma.gl/core';
+import {Device, luma} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
@@ -75,6 +75,34 @@ function finalizeOwnedDeck(deck: Deck): void {
   ownedDevice?.destroy();
 }
 
+test.each(['resolves', 'rejects'])('Deck#finalize before device creation %s', async outcome => {
+  const pendingDevice = createDeferred<Device>();
+  const createDevice = vi.spyOn(luma, 'createDevice').mockReturnValueOnce(pendingDevice.promise);
+  const onLoad = vi.fn();
+  const onError = vi.fn();
+  const deck = new Deck({width: 1, height: 1, onLoad, onError});
+  createDevice.mockRestore();
+  const animationLoop = deck['animationLoop']!;
+  const start = vi.spyOn(animationLoop, 'start');
+  try {
+    deck.finalize();
+
+    if (outcome === 'resolves') {
+      pendingDevice.resolve(device);
+    } else {
+      pendingDevice.reject(new Error('Device creation failed'));
+    }
+    await sleep(0);
+
+    expect(start).not.toHaveBeenCalled();
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    animationLoop.stop();
+    start.mockRestore();
+  }
+});
+
 const webglTest = device.type === 'webgl' ? test : test.skip;
 
 webglTest('Deck#creates an explicitly requested WebGL device', async () => {
@@ -94,18 +122,26 @@ webglTest('Deck#creates an explicitly requested WebGL device', async () => {
   }
 });
 
-test('Deck#creates an explicitly requested WebGPU device with premultiplied alpha', async context => {
+test.for([
+  {type: 'webgpu', expected: 'premultiplied'},
+  {type: 'best-available', expected: 'premultiplied'},
+  {type: 'best-available', alphaMode: 'opaque', expected: 'opaque'}
+] as const)('Deck#$type selects WebGPU with $expected canvas alpha', async (options, context) => {
   if (!(await getWebGPUTestDevice())) return context.skip();
   const deck = new Deck({
     width: 1,
     height: 1,
-    deviceProps: {type: 'webgpu', adapters: [webgpuAdapter]},
+    deviceProps: {
+      type: options.type,
+      adapters: [webgpuAdapter],
+      createCanvasContext: 'alphaMode' in options ? {alphaMode: options.alphaMode} : {}
+    },
     initialViewState: {longitude: 0, latitude: 0, zoom: 0}
   });
   try {
     await waitForRender(deck);
     expect(deck.device?.type).toBe('webgpu');
-    expect(deck.device?.getDefaultCanvasContext().props.alphaMode).toBe('premultiplied');
+    expect(deck.device?.getDefaultCanvasContext().props.alphaMode).toBe(options.expected);
   } finally {
     const ownedDevice = deck.device;
     deck.finalize();
@@ -186,6 +222,8 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
       expect(onWebGLInitialized).toHaveBeenCalledExactlyOnceWith(gl);
+      deck.setProps({width: 64, height: 32});
+      expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
     } finally {
       deck.finalize();
     }

@@ -7,7 +7,7 @@ Converts a JSON description of a deck.gl visualization into properties that can 
 Requirements on the JSON description:
 
 * Expected to contain at minimum "layers" and "initialViewState" fields.
-* The JSON for each layer should be formatted as in described in JSONLayer.
+* Each layer is an object with an `@@type` field naming its layer class, as described in the [Conversion Reference](./conversion-reference.md#classes-and-using-type).
 
 
 ## Usage

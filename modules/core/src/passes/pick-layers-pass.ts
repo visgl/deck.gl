@@ -3,7 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import LayersPass, {LayersPassRenderOptions, RenderStats, Rect} from './layers-pass';
-import type {Framebuffer, Parameters, RenderPipelineParameters} from '@luma.gl/core';
+import type {
+  Framebuffer,
+  Parameters,
+  RenderPassParameters,
+  RenderPipelineParameters
+} from '@luma.gl/core';
 import log from '../utils/log';
 
 import type {Effect} from '../lib/effect';
@@ -159,12 +164,6 @@ export default class PickLayersPass extends LayersPass {
       // Encode pickable layers that include 'draw' operation (including 'terrain+draw')
       Object.assign(pickParameters, PICKING_BLENDING);
       pickParameters.blend = true;
-      if (this.device.type === 'webgpu') {
-        // WebGPU uses render-pass dynamic state for constant blending.
-        pickParameters.blendConstant = encodeColor(this._colorEncoderState, layer, viewport);
-      } else {
-        pickParameters.blendColor = encodeColor(this._colorEncoderState, layer, viewport);
-      }
       if (operation.includes('terrain') && layer.state?._hasPickingCover) {
         // For terrain+draw layers with a valid cover FBO, the terrain shader outputs the
         // cover FBO pixel which already has correctly encoded alpha from the cover encoder.
@@ -186,6 +185,18 @@ export default class PickLayersPass extends LayersPass {
     }
 
     return pickParameters;
+  }
+
+  /** Supplies the encoded layer index as dynamic blend state on both backends. */
+  protected override getLayerRenderPassParameters(
+    layer: Layer,
+    viewport: Viewport
+  ): RenderPassParameters | undefined {
+    const {pickable, operation} = layer.props;
+    if (this._colorEncoderState && pickable && operation.includes('draw')) {
+      return {blendConstant: encodeColor(this._colorEncoderState, layer, viewport)};
+    }
+    return undefined;
   }
 
   protected _resetColorEncoder(pickZ: boolean) {
@@ -210,7 +221,7 @@ function encodeColor(
   },
   layer: Layer,
   viewport: Viewport
-): number[] {
+): [number, number, number, number] {
   const {byLayer, byAlpha} = encoded;
   let a;
 
