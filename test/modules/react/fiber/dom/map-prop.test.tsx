@@ -5,18 +5,30 @@
 // Uses the real reconciler, so each overlay is created and finalized as it is in an app.
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {act, render} from '@testing-library/react';
-import {StrictMode} from 'react';
+import {StrictMode, useEffect} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {attachControl, type ControlHost} from '@deck.gl/react/dom/attach-control';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 
-type FakeOverlayProps = {interleaved?: boolean; pickingRadius?: number};
+/** A `getTooltip` as an overlay holds it. */
+type TooltipCallback = ((info: object) => unknown) | null | undefined;
+type FakeOverlayProps = {
+  interleaved?: boolean;
+  pickingRadius?: number;
+  getTooltip?: TooltipCallback;
+};
 type FakeOverlay = {
   index: number;
   props: FakeOverlayProps;
   map: FakeMap | null;
   finalize: () => void;
   setProps: (props: FakeOverlayProps) => void;
+  /** Hovers an object, as deck.gl does: calls `getTooltip` and remembers the hover. */
+  hover: (info: object) => void;
+  /** Forgets the hover. A hover does not outlive the map it was made on. */
+  clearHover: () => void;
+  /** The `getTooltip` the overlay holds now. */
+  getTooltip: () => TooltipCallback;
 };
 
 /** A map that records control changes as `add:<map>:<overlay>` and `remove:<map>:<overlay>`. */
@@ -35,6 +47,8 @@ class FakeMap implements ControlHost {
     this.events.push(`remove:${this.name}:${(control as FakeOverlay).index}`);
     this.controls.delete(control);
     (control as FakeOverlay).map = null;
+    // A control that is not one of this file's fake overlays has no hover
+    (control as FakeOverlay).clearHover?.();
   }
   hasControl(control: unknown) {
     return this.controls.has(control);
@@ -45,6 +59,9 @@ function createFakeRoot() {
   const events: string[] = [];
   const overlays: FakeOverlay[] = [];
   const createExternalOverlay = vi.fn((props: FakeOverlayProps) => {
+    /** The tooltip callback in use, and the last hover. */
+    let getTooltip = props.getTooltip;
+    let lastHover: object | null = null;
     const overlay: FakeOverlay = {
       index: overlays.length,
       props,
@@ -54,7 +71,26 @@ function createFakeRoot() {
         events.push(`finalize:${overlay.index}`);
         overlay.map?.removeControl(overlay);
       }),
-      setProps: vi.fn()
+      // Like `Deck.setProps`: a new `getTooltip` is called with the last hover, so the tooltip
+      // that is showing updates without waiting for the next hover.
+      setProps: vi.fn((next: FakeOverlayProps) => {
+        if ('getTooltip' in next && next.getTooltip !== getTooltip) {
+          getTooltip = next.getTooltip;
+          if (lastHover && getTooltip) {
+            getTooltip(lastHover);
+          } else {
+            lastHover = null;
+          }
+        }
+      }),
+      hover(info) {
+        lastHover = info;
+        getTooltip?.(info);
+      },
+      clearHover() {
+        lastHover = null;
+      },
+      getTooltip: () => getTooltip
     };
     overlays.push(overlay);
     events.push(`create:${overlay.index}`);
@@ -89,7 +125,8 @@ describe('the map prop', () => {
     await flush();
 
     expect(map.hasControl(overlays[0])).toBe(true);
-    expect(overlays[0].setProps).toHaveBeenCalledWith(expect.objectContaining({layers: [LAYER]}));
+    // The overlay starts with the committed JSX layers.
+    expect(overlays[0].props).toEqual(expect.objectContaining({layers: [LAYER]}));
 
     unmount();
     expect(map.controls.size).toBe(0);
@@ -351,5 +388,97 @@ describe('attachControl', () => {
     map.removeControl(overlay);
     detach();
     expect(events).toEqual(['add:a:0', 'remove:a:0']);
+  });
+});
+
+describe('React tooltip content on a map root', () => {
+  /** Mounts a map root whose tooltip content records when it mounts and unmounts. */
+  function setup() {
+    const {CustomDeckGL, events, overlays} = createFakeRoot();
+    /** Mounts and unmounts of the tooltip's content. */
+    const content: string[] = [];
+    /** Tooltip content with an effect, such as a subscription an app would hold. */
+    function Tip() {
+      useEffect(() => {
+        content.push('mount');
+        return () => {
+          content.push('unmount');
+        };
+      }, []);
+      return <b>tip</b>;
+    }
+    /** The props a map root takes here, with the tooltip callback the fake overlay stores. */
+    const Root = CustomDeckGL as unknown as React.FC<{map?: FakeMap | null; getTooltip: unknown}>;
+    /** Hovers an object on the overlay, as deck.gl does. */
+    const hover = async () => {
+      await act(async () => overlays[0].hover({object: {}}));
+      await flush();
+    };
+    return {Root, Tip, content, events, overlays, hover};
+  }
+
+  it('unmounts when the root is detached from its map', async () => {
+    const {Root, Tip, content, events, hover} = setup();
+    const map = new FakeMap('a', events);
+    const getTooltip = () => <Tip />;
+    const app = render(<Root map={map} getTooltip={getTooltip} />);
+    await flush();
+    await hover();
+    expect(content, 'shown on hover').toEqual(['mount']);
+
+    app.rerender(<Root map={null} getTooltip={getTooltip} />);
+    await flush();
+    expect(content, 'released with the overlay').toEqual(['mount', 'unmount']);
+    app.unmount();
+  });
+
+  // An inline callback is new on each render, and deck.gl calls a new callback with the last
+  // hover. That must not mount the content again as the overlay leaves its map.
+  it('stays unmounted when the callback changes as the root is detached', async () => {
+    const {Root, Tip, content, events, overlays, hover} = setup();
+    const map = new FakeMap('a', events);
+    const app = render(<Root map={map} getTooltip={() => <Tip />} />);
+    await flush();
+    await hover();
+    expect(content, 'shown on hover').toEqual(['mount']);
+
+    app.rerender(<Root map={null} getTooltip={() => <Tip />} />);
+    await flush();
+    expect(overlays[0].getTooltip(), 'the detached overlay has no callback').toBeNull();
+    expect(content, 'released with the overlay').toEqual(['mount', 'unmount']);
+
+    app.rerender(<Root map={map} getTooltip={() => <Tip />} />);
+    await flush();
+    expect(overlays[0].getTooltip(), 'the callback returns with the map').toBeTypeOf('function');
+    expect(content, 'and nothing mounts without a hover').toEqual(['mount', 'unmount']);
+    app.unmount();
+  });
+
+  it('unmounts when the root moves to another map, with a callback that changes', async () => {
+    const {Root, Tip, content, events, hover} = setup();
+    const a = new FakeMap('a', events);
+    const b = new FakeMap('b', events);
+    const app = render(<Root map={a} getTooltip={() => <Tip />} />);
+    await flush();
+    await hover();
+    expect(content, 'shown on hover').toEqual(['mount']);
+
+    app.rerender(<Root map={b} getTooltip={() => <Tip />} />);
+    await flush();
+    expect(events, 'moved').toContain('add:b:0');
+    expect(content, 'released when the overlay left map a').toEqual(['mount', 'unmount']);
+
+    await hover();
+    expect(content, 'shown again on a hover on map b').toEqual(['mount', 'unmount', 'mount']);
+    app.unmount();
+  });
+
+  it('keeps the callback on a root that the app attaches itself', async () => {
+    const {Root, overlays} = setup();
+    /** A map root used without `map`: the app adds the overlay to its map from `onDeckChange`. */
+    const app = render(<Root getTooltip={() => 'tip'} />);
+    await flush();
+    expect(overlays[0].getTooltip(), 'the overlay has the callback').toBeTypeOf('function');
+    app.unmount();
   });
 });

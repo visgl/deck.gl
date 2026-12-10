@@ -124,7 +124,7 @@ To add a new basemap example:
 
 This browser extracts the core layer configurations from the get-started examples into reusable functions:
 
-- Layer configs in `src/layers.ts` match those in `examples/get-started/*/app.js`
+- Layer configs in `src/layers.ts` match those in `examples/get-started/pure-js/*/app.ts`
 - Constants in `src/constants.ts` are shared across all examples
 - Example configurations in `src/examples/index.ts` use the same initial view states
 
