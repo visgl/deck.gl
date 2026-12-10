@@ -116,7 +116,9 @@ describe('v10 react codemod', () => {
     const {output, reports} = run('react', '07-unknown-children.tsx');
     // A custom or community layer is not HTML
     expect(output).toMatch(/<DeckGL>\s+<MyLayer id="mine"/);
-    expect(output).toMatch(/<Html>\s+<div className="title">Title<\/div>\s+text\s+<\/Html>/);
+    expect(output).toMatch(
+      /<Html pointerEvents="none">\s+<div className="title">Title<\/div>\s+text\s+<\/Html>/
+    );
     expect(reports.map(report => report.replace(/ is a .*$/, ''))).toEqual([
       '07-unknown-children.tsx:13 <MyLayer>',
       '07-unknown-children.tsx:14 <EditableGeoJsonLayer>',
@@ -168,11 +170,15 @@ describe('v10 react codemod', () => {
     expect(output).toContain('this.props.deckRef.current?.redraw()');
   });
 
-  it('reports HTML that takes input, which <Html> does not pass input to', () => {
-    expect(run('react', '14-interactive-html.tsx').reports).toEqual([
-      expect.stringMatching(/:7 HTML that takes input moved into <Html>/)
-    ]);
-    expect(run('react', '03-html-children.tsx').reports.join()).not.toContain('takes input');
+  it('passes input through <Html> only where nothing in it can take input', () => {
+    // A title can't take input, so a pan still starts on it, as in deck.gl 9
+    expect(run('react', '03-html-children.tsx').output).toContain('<Html pointerEvents="none">');
+    // A button takes input
+    const {output, reports} = run('react', '14-interactive-html.tsx');
+    expect(output).toContain('<Html>\n        <button onClick={onReset}>Reset</button>');
+    expect(reports).toEqual([]);
+    // A component inside the HTML may take input: the codemod can't see what it renders
+    expect(run('react', '17-taken-names.tsx').output).toContain('<DeckHtml>\n');
   });
 
   it("names the function child's parameter so it does not hide the app's viewState", () => {

@@ -8,7 +8,7 @@ export function App({data}) {
         {({viewState}) => <span>{viewState.zoom}</span>}
       </MapView>
       <ScatterplotLayer id="points" data={data} />
-      <Html>
+      <Html pointerEvents="none">
         <div className="title">Title</div>
       </Html>
     </DeckGL>

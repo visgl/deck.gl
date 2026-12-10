@@ -14,7 +14,8 @@
  * - layer, view and widget classes used as JSX are imported from the `@deck.gl/react` subpaths
  * - widget components imported from `@deck.gl/react` are imported from `@deck.gl/react/widgets`
  * - a react-map-gl map that is a child of `DeckGL` moves into `<Html behind>`
- * - HTML elements and text that are children of `DeckGL` move into `<Html>`
+ * - HTML elements and text that are children of `DeckGL` move into `<Html>`, with
+ *   `pointerEvents="none"` when nothing in them can take input, so a pan still starts on them
  * - `ref.current.deck` becomes `ref.current`, and `DeckGLRef` becomes `Deck` where TypeScript's
  *   checker resolves the name to the import
  * - a file without `DeckGL` gets the import and type changes too
@@ -23,8 +24,7 @@
  * It reports what it leaves for you, with the file and line: function children, expressions and
  * components it does not know among `DeckGL`'s children, maps inside a view, classes used both
  * as JSX and with `new`, classes from `deck.gl` used as JSX, removed exports, and HTML that
- * takes input, which needs `pointer-events: auto` inside `<Html>`, and callback refs that store
- * something other than their argument.
+ * and callback refs that store something other than their argument.
  *
  * Running it again on its own output changes nothing.
  *
@@ -377,17 +377,28 @@ function transform(file, api) {
       addImport(rootSource, 'Html', {local: htmlName});
     }
   };
-  /** HTML elements that take input, which `<Html>` does not pass to its content by default. */
+  /**
+   * The JSX attribute `pointerEvents="none"`. It is parsed from source, so it prints with the
+   * double quotes JSX attributes are written with, whatever quote the output uses for strings.
+   */
+  const pointerEventsNone = () =>
+    j('<a pointerEvents="none" />').find(j.JSXAttribute).get().node;
+  /** HTML elements that take pointer input. */
   const INPUT_ELEMENTS = new Set(['a', 'button', 'input', 'select', 'textarea', 'label']);
-  /** Whether a JSX node holds an element that takes input, or an event handler prop. */
-  const takesInput = node =>
+  /**
+   * Whether a JSX node may take pointer input: it holds an element that does, an event handler
+   * prop, or a component, whose content the codemod can't see.
+   */
+  const mayTakeInput = node =>
     j(node)
       .find(j.JSXOpeningElement)
       .filter(
         p =>
-          (p.node.name.type === 'JSXIdentifier' && INPUT_ELEMENTS.has(p.node.name.name)) ||
+          p.node.name.type !== 'JSXIdentifier' ||
+          !/^[a-z]/.test(p.node.name.name) ||
+          INPUT_ELEMENTS.has(p.node.name.name) ||
           p.node.attributes.some(
-            a => a.type === 'JSXAttribute' && /^on[A-Z]/.test(String(a.name.name))
+            a => a.type !== 'JSXAttribute' || /^on[A-Z]/.test(String(a.name.name))
           )
       )
       .size() > 0;
@@ -617,14 +628,12 @@ function transform(file, api) {
       }
       if (html.length) {
         const body = html.flatMap(node => [newline(), node]);
-        // `<Html>` covers the canvas and passes pointer input through to it
-        if (html.some(takesInput)) {
-          report(
-            html.find(takesInput),
-            `HTML that takes input moved into <${htmlName}>, which does not pass pointer input to its content. Set the CSS pointer-events: auto on each interactive element.`
-          );
-        }
-        children.push(jsx(htmlName, [], [...body, newline()]));
+        // Content in `<Html>` takes pointer input, which then does not reach deck.gl. In deck.gl
+        // 9 a pan could start on an HTML child, so content that can't take input passes it on.
+        const attributes = html.some(mayTakeInput)
+          ? []
+          : [pointerEventsNone()];
+        children.push(jsx(htmlName, attributes, [...body, newline()]));
         importHtml();
         changed = true;
       }

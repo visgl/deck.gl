@@ -17,7 +17,7 @@ export function App({data}) {
       <>
         <span>fragment</span>
       </>
-      <Html>
+      <Html pointerEvents="none">
         <div className="title">Title</div>
         text
       </Html>

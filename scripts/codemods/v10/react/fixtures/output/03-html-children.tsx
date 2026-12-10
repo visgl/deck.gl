@@ -6,7 +6,7 @@ export function App({layers, title}) {
   return (
     <DeckGL layers={layers}>
       <Legend />
-      <Html>
+      <Html pointerEvents="none">
         <div className="title">{title}</div>
       </Html>
     </DeckGL>
