@@ -2,12 +2,7 @@
 
 Create a directional light source which emits from a specific direction.A directional light can be considered "infinitely" far away (like the Sun) and does not attenuate with distance. At most 5 directional lights can be supported.
 
-<div align="center">
-  <div>
-    <img src="https://raw.github.com/visgl/deck.gl-data/master/images/whats-new/directional-light.gif" />
-    <p><i>Two spheres with directional light</i></p>
-  </div>
-</div>
+![A red box floats over a ground lit by a red and a green directional light. Both lights cast shadows, so the box has two half-strength shadows, one on each side.](/images/shadows/two-casting-lights.png)
 
 ## Usage
 
@@ -52,7 +47,7 @@ Strength of the light.
 
 #### `castShadows` (boolean, optional) {#castshadows}
 
-Whether the light casts shadows when it is part of a [`LightingEffect`](./lighting-effect.md#shadows). Up to 4 lights can cast shadows at once, on WebGPU and WebGL2.
+Whether the light casts shadows when it is part of a [`LightingEffect`](./lighting-effect.md#shadows). Up to 4 lights can cast shadows at once, on WebGPU and WebGL2. See the [Shadows](../../developer-guide/shadows.md) guide.
 
 * Default: `false`
 

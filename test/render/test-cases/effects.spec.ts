@@ -127,6 +127,22 @@ for (let lng = -126; lng < -114; lng += 0.5) {
   }
 }
 
+/** Five-degree ground tiles over the whole globe, for the wide globe shadow case. */
+const WORLD_GROUND_TILES: number[][][] = [];
+for (let lng = -180; lng < 180; lng += 5) {
+  for (let lat = -85; lat < 85; lat += 5) {
+    WORLD_GROUND_TILES.push([
+      [lng, lat],
+      [lng + 5, lat],
+      [lng + 5, lat + 5],
+      [lng, lat + 5]
+    ]);
+  }
+}
+
+/** A 3x3 grid of pillar positions over North America. */
+const NORTH_AMERICA_PILLARS = [-115, -100, -85].flatMap(lng => [32, 42, 52].map(lat => [lng, lat]));
+
 // Whole-globe mask case: a lng/lat quad over North America masking a 10-degree point grid
 const WORLD_MASK_POLYGON = [
   [-130, 25],
@@ -356,6 +372,98 @@ const testCases = [
     layers: makeShadowBoxScene({shadowEnabled: false}),
     goldenImage: './test/render/golden-images/shadow-effect-two-lights.png'
   })),
+  {
+    // Both lights cast. Each casting light contributes half of the occlusion.
+    // Golden: two half-strength shadows, one on each side of the box, on an olive ground.
+    name: 'shadow-effect-two-casting-lights',
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 0.5}),
+        redLight: new DirectionalLight({
+          color: [255, 0, 0],
+          direction: [-1, 0.5, -1],
+          castShadows: true
+        }),
+        greenLight
+      })
+    ],
+    viewState: SHADOW_BOX_VIEW_STATE,
+    layers: makeShadowBoxScene({shadowEnabled: false}),
+    goldenImage: './test/render/golden-images/shadow-effect-two-casting-lights.png'
+  },
+  {
+    // Hexagon columns over San Francisco at 18:30 local time on 20 June.
+    // Golden: long shadows reach east-southeast from each column across the ground.
+    name: 'shadow-effect-sunlight-city',
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        sunLight: new SunLight({timestamp: Date.UTC(2021, 5, 21, 1, 30), castShadows: true})
+      })
+    ],
+    viewState: {latitude: 37.755, longitude: -122.425, zoom: 12.6, pitch: 50, bearing: -30},
+    layers: [
+      new SolidPolygonLayer({
+        id: 'ground',
+        data: [
+          [
+            [-122.56, 37.68],
+            [-122.32, 37.68],
+            [-122.32, 37.84],
+            [-122.56, 37.84]
+          ]
+        ],
+        shadowEnabled: false,
+        getPolygon: f => f,
+        getFillColor: [220, 220, 220]
+      }),
+      new ColumnLayer({
+        id: 'hexagons',
+        data: hexagons,
+        diskResolution: 6,
+        radius: 300,
+        coverage: 0.6,
+        extruded: true,
+        getPosition: h => h.centroid,
+        getFillColor: h => [255, 200 - Math.sqrt(h.value) * 160, 80],
+        getElevation: h => Math.sqrt(h.value) * 1200
+      })
+    ],
+    goldenImage: './test/render/golden-images/shadow-effect-sunlight-city.png'
+  },
+  {
+    // Nine 600 km pillars over North America on a whole-globe ground, sun at 22:00 UTC.
+    // Golden: each pillar casts a soft shadow toward the east, starting at its base.
+    name: 'shadow-effect-sunlight-globe-wide',
+    views: [new GlobeView()],
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 0.4}),
+        sunLight: new SunLight({timestamp: Date.UTC(2021, 5, 19, 22), castShadows: true})
+      })
+    ],
+    viewState: {latitude: 40, longitude: -95, zoom: 2.6, pitch: 0, bearing: 0},
+    layers: [
+      new SolidPolygonLayer({
+        id: 'ground',
+        data: WORLD_GROUND_TILES,
+        shadowEnabled: false,
+        getPolygon: f => f,
+        getFillColor: [200, 200, 200]
+      }),
+      new ColumnLayer({
+        id: 'pillars',
+        data: NORTH_AMERICA_PILLARS,
+        radius: 120000,
+        extruded: true,
+        getPosition: d => d,
+        getFillColor: [48, 128, 255, 255],
+        getElevation: 600000
+      })
+    ],
+    imageDiffOptions: {threshold: 0.97},
+    goldenImage: './test/render/golden-images/shadow-effect-sunlight-globe-wide.png'
+  },
   {
     // Padding moves the projection center off the canvas center.
     // Golden: the box and its shadow sit right of center; the shadow is not clipped.
