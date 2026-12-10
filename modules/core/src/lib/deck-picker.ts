@@ -1081,8 +1081,9 @@ export default class DeckPicker {
     if (pickedLayer && !isDraped) {
       return [pickedLayer];
     }
-    // For draped layers or when no layer was picked, use terrain layers for depth
-    return pickableLayers.filter(l => l.props.operation.includes('terrain'));
+    const terrainLayers = pickableLayers.filter(l => l.props.operation.includes('terrain'));
+    // A draped layer skips its own draw while terrain is drawn, and draws flat when it is not
+    return pickedLayer ? [...terrainLayers, pickedLayer] : terrainLayers;
   }
 
   /**
