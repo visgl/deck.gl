@@ -181,13 +181,16 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       deckglProps = overlayProps;
     }
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
-    // creates a new root and tooltip, so any content still showing is unmounted.
+    // creates a new root and tooltip, and changing the host map removes the overlay's tooltip,
+    // so any content still showing is unmounted.
     const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
       getTooltip?: (info: {object?: unknown}) => unknown;
       canvas?: unknown;
     };
+    /** A new object whenever the tooltip that shows the content is replaced or removed. */
+    const tooltipOwner = useMemo(() => ({}), [canvasProp, map]);
     /** The app's `getTooltip`, wrapped so that it can return React content. */
-    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
+    const getTooltip = useReactTooltip(appGetTooltip, tooltipOwner);
     if (getTooltip) {
       deckglProps = {...deckglProps, getTooltip};
     }

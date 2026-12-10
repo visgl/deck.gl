@@ -5,7 +5,7 @@
 // Uses the real reconciler, so each overlay is created and finalized as it is in an app.
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {act, render} from '@testing-library/react';
-import {StrictMode} from 'react';
+import {StrictMode, useEffect} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {attachControl, type ControlHost} from '@deck.gl/react/dom/attach-control';
 import {createDeckGL} from '@deck.gl/react/dom/components';
@@ -352,5 +352,42 @@ describe('attachControl', () => {
     map.removeControl(overlay);
     detach();
     expect(events).toEqual(['add:a:0', 'remove:a:0']);
+  });
+});
+
+describe('React tooltip content on a map root', () => {
+  it('unmounts when the root is detached from its map', async () => {
+    const {CustomDeckGL, events, overlays} = createFakeRoot();
+    const map = new FakeMap('a', events);
+    /** Mounts and unmounts of the tooltip's content. */
+    const content: string[] = [];
+    /** Tooltip content with an effect, such as a subscription an app would hold. */
+    function Tip() {
+      useEffect(() => {
+        content.push('mount');
+        return () => {
+          content.push('unmount');
+        };
+      }, []);
+      return <b>tip</b>;
+    }
+    const getTooltip = () => <Tip />;
+    /** The props a map root takes here, with the tooltip callback the fake overlay stores. */
+    const Root = CustomDeckGL as unknown as React.FC<{map: FakeMap | null; getTooltip: unknown}>;
+
+    const app = render(<Root map={map} getTooltip={getTooltip} />);
+    await flush();
+    /** The wrapped callback the overlay received, called as deck.gl does on hover. */
+    const hover = (overlays[0].props as {getTooltip: (info: object) => unknown}).getTooltip;
+    await act(async () => {
+      hover({object: {}});
+    });
+    await flush();
+    expect(content, 'shown on hover').toEqual(['mount']);
+
+    app.rerender(<Root map={null} getTooltip={getTooltip} />);
+    await flush();
+    expect(content, 'released with the overlay').toEqual(['mount', 'unmount']);
+    app.unmount();
   });
 });
