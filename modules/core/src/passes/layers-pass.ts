@@ -75,6 +75,7 @@ export type DrawLayerParameters = {
   layerRenderIndex: number;
   shaderModuleProps: any;
   layerParameters: Parameters;
+  renderPassParameters?: RenderPassParameters;
 };
 
 export type FilterContext = {
@@ -212,6 +213,38 @@ export default class LayersPass extends Pass {
     }
   }
 
+  /** Draws a viewport into a pass opened and managed by a caller. */
+  protected _drawIntoPass(
+    renderPass: RenderPass,
+    viewport: Viewport,
+    options: LayersPassRenderOptions
+  ): void {
+    const {
+      layers,
+      shaderModuleProps = {},
+      canvasContext = this.device.canvasContext!,
+      target
+    } = options;
+    this._activatedLayers.clear();
+    this._lastRenderIndex = -1;
+    options.onViewportActive?.(viewport);
+    const drawLayerParams = this._getDrawLayerParams(viewport, options);
+    this._drawLayersInViewport(
+      renderPass,
+      {
+        layers,
+        shaderModuleProps,
+        canvasContext,
+        target,
+        viewport,
+        pass: options.pass || 'unknown',
+        normalizedColors: options.normalizedColors
+      },
+      drawLayerParams,
+      target ? [0, 0, target.width, target.height] : undefined
+    );
+  }
+
   // When a viewport contains multiple subviewports (e.g. repeated web mercator map),
   // this is only done once for the parent viewport
   /* Resolve the parameters needed to draw each layer */
@@ -281,6 +314,7 @@ export default class LayersPass extends Pass {
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
         };
+        layerParam.renderPassParameters = this.getLayerRenderPassParameters(layer, viewport);
         if (colorMask !== undefined) {
           layerParam.layerParameters.colorMask = colorMask;
         }
@@ -318,14 +352,17 @@ export default class LayersPass extends Pass {
       isPicking?: boolean;
       normalizedColors?: boolean;
     },
-    drawLayerParams: DrawLayerParameters[]
+    drawLayerParams: DrawLayerParameters[],
+    renderViewport?: [number, number, number, number]
   ): RenderStats {
-    const glViewport = getGLViewport(this.device, {
-      canvasContext,
-      shaderModuleProps: globalModuleParameters,
-      target,
-      viewport
-    });
+    const glViewport =
+      renderViewport ??
+      getGLViewport(this.device, {
+        canvasContext,
+        shaderModuleProps: globalModuleParameters,
+        target,
+        viewport
+      });
 
     if (view) {
       const {clear, clearColor, clearDepth, clearStencil} = view.props;
@@ -399,7 +436,8 @@ export default class LayersPass extends Pass {
         renderStatus.compositeCount++;
       }
       if (layer.isDrawable && drawLayerParameters.shouldDrawLayer) {
-        const {layerRenderIndex, shaderModuleProps, layerParameters} = drawLayerParameters;
+        const {layerRenderIndex, shaderModuleProps, layerParameters, renderPassParameters} =
+          drawLayerParameters;
         // Draw the layer
         renderStatus.visibleCount++;
 
@@ -420,7 +458,10 @@ export default class LayersPass extends Pass {
             renderPass,
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
-            parameters: layerParameters
+            parameters: layerParameters,
+            pipelineParameters:
+              layer.context.device.type === 'webgpu' ? layerParameters : undefined,
+            renderPassParameters
           });
         } catch (err) {
           layer.raiseError(err as Error, `drawing ${layer} to ${pass}`);
@@ -447,6 +488,14 @@ export default class LayersPass extends Pass {
 
   protected getLayerParameters(layer: Layer, layerIndex: number, viewport: Viewport): Parameters {
     return layer.props.parameters;
+  }
+
+  /** Returns dynamic render-pass state for the layer in this viewport. */
+  protected getLayerRenderPassParameters(
+    _layer: Layer,
+    _viewport: Viewport
+  ): RenderPassParameters | undefined {
+    return undefined;
   }
 
   /* Private */
@@ -529,7 +578,7 @@ export default class LayersPass extends Pass {
       for (const effect of effects) {
         mergeModuleParameters(
           shaderModuleProps,
-          effect.getShaderModuleProps?.(layer, shaderModuleProps)
+          effect.getShaderModuleProps?.(layer, shaderModuleProps, pass)
         );
       }
     }

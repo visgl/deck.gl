@@ -11,7 +11,7 @@ to luma.gl models.
 
 ## GPUVector-first core family
 
-Arc, Column, GridCell, Icon, Line, PointCloud, and Scatterplot follow a two-level contract:
+Icon and Scatterplot follow a two-level contract:
 
 1. `@deck.gl/proposals/layers` renders aligned, batched, caller-owned GPUVectors.
 2. This package resolves Arrow columns, uploads adapter-owned GPUVectors, and releases them when the
@@ -78,6 +78,34 @@ These Arrow layers intentionally accept only Arrow sources. Classic JavaScript a
 attributes belong in sibling adapters rather than alternate code paths here. A future unified
 deck.gl public layer may select those adapters internally while retaining the familiar layer names.
 
+## StorageGeoArrowLayer
+
+Use `StorageGeoArrowLayer` on WebGPU to render native GeoArrow points, linestrings,
+polygons, and multipolygons from an Arrow table or record batch. Lines and polygon
+fills use storage-buffer models. Points use GPUVector vertex attributes and
+upload XY coordinates as Float32. Picking returns the original Arrow row across
+record batches. Polygon rings are tessellated during preparation.
+
+Polygon fills use deck.gl projection and support pitched and rotated
+`MapView` cameras. Linestrings still require an orthographic view because their
+stroke shader transforms positions and widths using viewport target and zoom.
+
+```ts
+import {StorageGeoArrowLayer} from '@deck.gl/proposals/layers';
+
+new StorageGeoArrowLayer({
+  id: 'storage-boundaries',
+  data: arrowTable,
+  getGeometry: 'geometry',
+  getFillColor: [93, 138, 82, 255],
+  pickable: true
+});
+```
+
+Polygon rendering supports flat fills. The layer reports an error for inputs that
+require another renderer, including encoded geometry, polygon outlines
+and extrusion, and layer extensions.
+
 ## When to use graph layers
 
 Use the graph adapters when a deck.gl application already owns GPU-resident relationship data and
@@ -90,23 +118,23 @@ adapts existing GPU results to real deck.gl layers; it does not replace the unde
 
 ## Graph effects and layers
 
-`GPUGraphDeckEffect` composes topology, vertex degree, PageRank, weak components, deterministic
+The graph explorer example’s local `GraphExplorerEffect` composes topology, vertex degree, PageRank, weak components, deterministic
 communities, neighborhood search, and progressive force layout inside deck.gl's existing frame.
 Deck owns queue submission; the effect retains original source and target edge partitions,
 including empty batches, without staging or reading graph data back to the CPU.
 
 ```ts
 import {GPUGraphEdgeLayer, GPUGraphNodeLayer} from '@deck.gl/proposals/layers';
-import {GPUGraphDeckEffect, type GPUGraphDeckDataset} from '@deck.gl/proposals/effects';
+import {GraphExplorerEffect, type GraphExplorerDataset} from './graph-explorer-effect';
 
-const dataset: GPUGraphDeckDataset = {
+const dataset: GraphExplorerDataset = {
   vertexCount,
   sourceChunks,
   targetChunks,
   positions,
   velocities
 };
-const effect = new GPUGraphDeckEffect(device, dataset);
+const effect = new GraphExplorerEffect(device, dataset);
 ```
 
 `GPUGraphNodeLayer` consumes the exact progressive position allocation alongside resident community,
@@ -122,7 +150,7 @@ keeps all 1,048,576 source vertices and 2,097,343 directed edges resident while 
 vertex and bounding visible edges to 65,536.
 
 ```ts
-const sampledEffect = new GPUGraphDeckEffect(device, dataset, {
+const sampledEffect = new GraphExplorerEffect(device, dataset, {
   layoutMode: 'sampled',
   addSampledLayoutToGraph: addApplicationOwnedSampledLayout
 });
@@ -133,8 +161,7 @@ the supplied graph and existing layout; it does not transfer ownership or add an
 dependency to this package. Omitting the optional configuration retains the regular exact-layout
 constructor shown above.
 
-The graph algorithms remain in `@luma.gl/graph/gpu-graph-algorithms`; only this existing private adapter
-package depends on deck.gl. Its diagnostics report actual resident populations, visible edge
+The graph explorer uses algorithms from `@luma.gl/graph/gpu-graph-algorithms`. Its diagnostics report resident populations, visible edge
 detail, CPU encoding, and frame cadence without inventing GPU timings or claiming convergence for
 a fixed iteration budget.
 

@@ -10,12 +10,13 @@ import {
   removeDeckInstance,
   getDefaultParameters,
   getProjection,
+  moveMapToViewState,
   MAPBOX_VIEW_ID
 } from './deck-utils';
 
 import type {Map, IControl, MapMouseEvent, ControlPosition} from './types';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
-import type {DeckProps, LayersList} from '@deck.gl/core';
+import type {DeckProps, LayersList, Viewport} from '@deck.gl/core';
 
 import {resolveLayerGroups} from './resolve-layer-groups';
 
@@ -43,9 +44,17 @@ export type MapboxOverlayProps = Omit<
  */
 export default class MapboxOverlay implements IControl {
   private _props: MapboxOverlayProps;
+  /**
+   * The Deck that draws the layers. Private on purpose: the overlay owns its props, and keeps
+   * them in sync with the map's camera, canvas and lifecycle, so a public Deck would be a second
+   * way to set props that bypasses the overlay. Expose what callers need by forwarding read-only
+   * Deck methods, as the picking methods, `getCanvas` and `getViewports` do.
+   */
   private _deck?: Deck<any>;
   private _map?: Map;
   private _container?: HTMLDivElement;
+  /** Empty control-slot placeholder; the canvas is mounted separately in `_container`. */
+  private _controlContainer?: HTMLDivElement;
   private _interleaved: boolean;
   private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
 
@@ -78,6 +87,7 @@ export default class MapboxOverlay implements IControl {
     if (this._deck && this._map) {
       this._deck.setProps({
         ...this._props,
+        onViewStateChange: this._onViewStateChange,
         views: this._getViews(this._map),
         parameters: {
           ...getDefaultParameters(this._map, this._interleaved),
@@ -109,6 +119,7 @@ export default class MapboxOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
+      onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
         ...this._props.deviceProps,
@@ -136,7 +147,18 @@ export default class MapboxOverlay implements IControl {
     map.on('dblclick', this._handleMouseEvent);
 
     this._updateContainerSize();
-    return container;
+    // Directly after the map's canvas, so deck.gl draws above the map and below everything the
+    // map adds later: markers, popups and controls. A canvas inside a control corner would cover
+    // them, so the requested control slot gets an empty element. A later overlay goes after the
+    // earlier ones, so it still draws on top of them.
+    container.dataset.deckOverlaid = '';
+    let previous: Element = map.getCanvas();
+    while ((previous.nextElementSibling as HTMLElement | null)?.dataset.deckOverlaid === '') {
+      previous = previous.nextElementSibling!;
+    }
+    previous.after(container);
+    this._controlContainer = document.createElement('div');
+    return this._controlContainer;
   }
 
   private _onAddInterleaved(map: Map): HTMLDivElement {
@@ -151,6 +173,7 @@ export default class MapboxOverlay implements IControl {
       map,
       deck: new Deck({
         ...this._props,
+        onViewStateChange: this._onViewStateChange,
         views: this._getViews(map),
         gl,
         parameters: {...getDefaultParameters(map, true), ...this._props.parameters}
@@ -204,6 +227,8 @@ export default class MapboxOverlay implements IControl {
     // Mapbox leaves removing the element to the control. A canvas that Deck does not own, such
     // as the `device` prop's, would otherwise stay in this container and stop resizing with the map.
     this._container?.remove();
+    this._controlContainer?.remove();
+    this._controlContainer = undefined;
   }
 
   private _onRemoveInterleaved(map: Map): void {
@@ -211,6 +236,19 @@ export default class MapboxOverlay implements IControl {
     this._resolveLayers(map, this._deck, this._props.layers, []);
     removeDeckInstance(map);
   }
+
+  /**
+   * Moves the map when deck.gl is asked to change the map view's camera, as navigation widgets
+   * do. The map owns the camera, so deck.gl's own view state would be overwritten on the next
+   * map render. The app's `onViewStateChange` runs first and can change the view state.
+   */
+  private _onViewStateChange: NonNullable<DeckProps['onViewStateChange']> = params => {
+    const viewState = this._props.onViewStateChange?.(params) || params.viewState;
+    if (this._map && params.viewId === MAPBOX_VIEW_ID) {
+      moveMapToViewState(this._map, viewState as Parameters<typeof moveMapToViewState>[1]);
+    }
+    return viewState;
+  };
 
   getDefaultPosition(): ControlPosition {
     return 'top-left';
@@ -241,6 +279,15 @@ export default class MapboxOverlay implements IControl {
     if (this._map) {
       this._map.removeControl(this);
     }
+  }
+
+  /**
+   * Forwards `Deck.getViewports`: the viewports of the last render, such as the map's view.
+   * @param rect Optional rectangle, to return only the viewports under it.
+   * @returns The viewports, or an empty list before the overlay has drawn.
+   */
+  getViewports(rect?: Parameters<Deck['getViewports']>[0]): Viewport[] {
+    return this._deck?.isInitialized ? this._deck.getViewports(rect) : [];
   }
 
   /** If interleaved: true, returns base map's canvas, otherwise forwards the Deck.getCanvas method. */
