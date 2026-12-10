@@ -384,7 +384,8 @@ type SpyOptions = Pick<TestLayerOptions<Layer>, 'createSpy' | 'resetSpy'>;
 /** Throw before any layer is created if spies are requested without the functions to make them */
 function validateSpyOptions<LayerT extends Layer>(opts: TestLayerOptions<LayerT>): void {
   const {spies = [], testCases = [], createSpy, resetSpy} = opts;
-  const usesSpies = spies.length > 0 || testCases.some(testCase => testCase.spies?.length);
+  // A test case's own `spies` replaces the top-level list, as in runLayerTestUpdate
+  const usesSpies = testCases.some(testCase => (testCase.spies || spies).length > 0);
   if (usesSpies && !(createSpy && resetSpy)) {
     throw new Error(
       'testLayer: pass createSpy and resetSpy to use spies, or import from @deck.gl/test-utils/vitest'

@@ -168,6 +168,28 @@ test('testLayer from the root entry requires spy functions when spies are used',
   ).toThrow(/createSpy and resetSpy/);
 });
 
+test('testLayer from the root entry requires resetSpy along with createSpy', () => {
+  expect(() =>
+    testLayer({
+      Layer: SpiedLayer,
+      draw: false,
+      createSpy: (obj, method) => vi.spyOn(obj, method as never),
+      testCases: [{title: 'initialize', props: {}, spies: ['initializeState']}]
+    })
+  ).toThrow(/createSpy and resetSpy/);
+});
+
+test('testLayer from the root entry allows top-level spies that every test case clears', () => {
+  let updated = false;
+  testLayer({
+    Layer: SpiedLayer,
+    draw: false,
+    spies: ['initializeState'],
+    testCases: [{title: 'initialize', props: {}, spies: [], onAfterUpdate: () => (updated = true)}]
+  });
+  expect(updated).toBe(true);
+});
+
 test('testLayer from the root entry uses the given spy functions', () => {
   const restored: string[] = [];
   let called = false;
