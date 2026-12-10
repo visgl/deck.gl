@@ -20,6 +20,7 @@ import {
 import {GeoJsonLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {getLayerUniforms, testLayer, device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Matrix4} from '@math.gl/core/matrix';
 import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
 
@@ -333,6 +334,62 @@ const POLAR_CLIP_TEST_CASES = [
     viewState: {center: [-45, 75, 0] as [number, number, number], zoom: 3}
   }
 ];
+
+test.for([
+  {mode: 'instance', clipByInstance: true},
+  {mode: 'geometry', clipByInstance: false}
+])('ClipExtension#WebGPU CustomProjectionView clips by $mode', async ({clipByInstance}, {skip}) => {
+  if (!(await getWebGPUTestDevice())) return skip();
+
+  const {clipBounds, viewState} = POLAR_CLIP_TEST_CASES[1];
+  const inside = [-45, 77];
+  // This point lies beyond the north arc and inside the projected bounding box.
+  const outside = [-45, 82];
+  const view = new CustomProjectionView({crs: NORTH_POLAR_STEREOGRAPHIC});
+  await view.initialize();
+  const layer = new ScatterplotLayer({
+    data: [inside, outside],
+    getPosition: position => position,
+    getRadius: 4,
+    radiusUnits: 'pixels',
+    pickable: true,
+    clipBounds,
+    clipByInstance,
+    extensions: [new ClipExtension()]
+  });
+  const errors: Error[] = [];
+  const deck = new Deck({
+    deviceProps: {type: 'webgpu', adapters: [webgpuAdapter]},
+    width: 256,
+    height: 256,
+    useDevicePixels: false,
+    views: view,
+    initialViewState: viewState,
+    layers: [layer],
+    onError: error => errors.push(error)
+  });
+  try {
+    await new Promise<void>(resolve => {
+      deck.setProps({onAfterRender: () => resolve()});
+    });
+    expect(errors).toEqual([]);
+    const viewport = deck.getViewports()[0];
+    const [insideX, insideY] = viewport.project(inside);
+    const [outsideX, outsideY] = viewport.project(outside);
+    expect(
+      (await deck.pickObjectAsync({x: insideX, y: insideY, radius: 0}))?.object,
+      'The point inside the polygon is pickable'
+    ).toBe(inside);
+    expect(
+      (await deck.pickObjectAsync({x: outsideX, y: outsideY, radius: 0}))?.object,
+      'The point beyond the north arc is clipped'
+    ).toBeUndefined();
+    expect(getLayerUniforms(layer, 'clip').polygonSize).toBeGreaterThan(4);
+    expect(errors).toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
 
 /** Positions inside and outside the clip bounds, near the corners and the middles of the edges */
 function getClipTestPositions([west, south, east, north]: number[]): {
