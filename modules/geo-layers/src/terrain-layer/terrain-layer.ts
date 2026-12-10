@@ -7,7 +7,6 @@ import {
   CompositeLayer,
   CompositeLayerProps,
   DefaultProps,
-  _CustomProjectionViewport as CustomProjectionViewport,
   GlobeViewport,
   Layer,
   LayersList,
@@ -17,7 +16,6 @@ import {
   UpdateParameters
 } from '@deck.gl/core';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import {lngLatToWorld, worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import type {MeshAttributes} from '@loaders.gl/core/schema';
 import {TerrainWorkerLoader} from '@loaders.gl/raster/terrain';
 import TileLayer, {TileLayerProps} from '../tile-layer/tile-layer';
@@ -37,9 +35,6 @@ const TILE_OVERLAP_PIXELS = 1;
 const MIN_TERRAIN_MESH_MAX_ERROR = 1;
 const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
-
-/** Web Mercator world width in common units. */
-const WEB_MERCATOR_WORLD_SIZE = 512;
 
 /** Byte RGB used for terrain with no texture or application color. */
 const DEFAULT_TERRAIN_COLOR: Color = [255, 255, 255];
@@ -105,76 +100,6 @@ function getOverlappedBounds(bounds: Bounds, tileSize: number, clampLngLat: bool
   ];
 }
 
-/**
- * Returns the origin of a mesh in the CRS of a custom projection: the center of its WGS84 bounds,
- * in whole CRS units. The mesh positions are offsets from this origin. Its height is 0, so the
- * heights of the mesh stay absolute.
- */
-function getMeshOrigin(
-  viewport: CustomProjectionViewport,
-  bounds: Bounds | null
-): [number, number, number] {
-  if (!bounds) {
-    return [0, 0, 0];
-  }
-  const converter = viewport.crs.converter.WGS84;
-  const [west, south, east, north] = bounds;
-  const [x, y] = converter.from(converter.normalize([(west + east) / 2, (south + north) / 2, 0]));
-  return [Math.round(x), Math.round(y), 0];
-}
-
-/**
- * Converts the positions of a mesh to the CRS of a custom projection. `toLngLat` converts the
- * horizontal mesh coordinates to WGS84. The sublayer draws the result with
- * `coordinateSystem: 'cartesian'`, because the view does not convert the vertices of a mesh.
- * The positions are offsets from `origin`: the GPU receives positions in float32, which cannot
- * keep the precision of large CRS coordinates.
- */
-function convertMeshToCRS(
-  mesh: MeshAttributes,
-  viewport: CustomProjectionViewport,
-  toLngLat: (xy: number[]) => number[],
-  origin: number[]
-): MeshAttributes {
-  // The loader returns a mesh with a header and attributes, not the attributes alone
-  const {header, attributes} = mesh as unknown as TerrainMesh;
-  const converter = viewport.crs.converter.WGS84;
-  const name = attributes.POSITION ? 'POSITION' : 'positions';
-  const source = attributes[name].value;
-  const positions = new Float32Array(source.length);
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < source.length; i += 3) {
-    const [lng, lat] = toLngLat([source[i], source[i + 1]]);
-    const position = converter.from(converter.normalize([lng, lat, source[i + 2]]));
-    for (let axis = 0; axis < 3; axis++) {
-      const value = (position[axis] ?? 0) - origin[axis];
-      positions[i + axis] = value;
-      min[axis] = Math.min(min[axis], value);
-      max[axis] = Math.max(max[axis], value);
-    }
-  }
-  const convertedAttributes: MeshAttributes = {
-    ...attributes,
-    [name]: {...attributes[name], value: positions}
-  };
-  // Let SimpleMeshLayer derive normals from the projected positions.
-  delete convertedAttributes.NORMAL;
-  delete convertedAttributes.normals;
-  const result: TerrainMesh = {
-    ...mesh,
-    header: {...header, boundingBox: [min, max]},
-    attributes: convertedAttributes
-  };
-  return result as unknown as MeshAttributes;
-}
-
-/** Returns the WGS84 bounds of a tile of a geospatial view */
-function getTileBounds({bbox}: {bbox: TileBoundingBox}): Bounds {
-  const {west, south, east, north} = bbox as GeoBoundingBox;
-  return [west, south, east, north];
-}
-
 function getEffectiveMeshMaxError(meshMaxError: number): number {
   if (!Number.isFinite(meshMaxError) || meshMaxError <= 0) {
     return MIN_TERRAIN_MESH_MAX_ERROR;
@@ -197,13 +122,6 @@ type MeshWithBoundingBox = MeshAttributes & {
   header?: {
     boundingBox?: MeshBoundingBox;
   };
-};
-/** Mesh that the terrain loader returns: a header with a bounding box, and the attributes. */
-type TerrainMesh = {
-  header?: {
-    boundingBox?: MeshBoundingBox;
-  };
-  attributes: MeshAttributes;
 };
 
 /** All properties supported by TerrainLayer */
@@ -253,8 +171,6 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
   state!: {
     isTiled?: boolean;
     terrain?: MeshAttributes;
-    /** The CRS of the custom projection that the mesh is in */
-    crs?: string | null;
     zRange?: ZRange | null;
   };
 
@@ -274,21 +190,10 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       props.elevationDecoder !== oldProps.elevationDecoder ||
       props.bounds !== oldProps.bounds;
 
-    // In a custom projection, the mesh is in the CRS of the view: see convertMeshToCRS.
-    // Key on the CRS only: the view resolution does not change the mesh or its origin.
-    const {viewport} = this.context;
-    const crs = viewport instanceof CustomProjectionViewport ? viewport.crs.signature : null;
-    if (!this.state.isTiled && (shouldReload || crs !== (this.state.crs ?? null))) {
+    if (!this.state.isTiled && shouldReload) {
       // When state.isTiled, elevationData cannot be an array
-      let terrain = this.loadTerrain(props as TerrainLoadProps);
-      if (viewport instanceof CustomProjectionViewport && terrain) {
-        // The mesh positions are WGS84 longitudes and latitudes
-        const origin = getMeshOrigin(viewport, props.bounds);
-        terrain = terrain.then(
-          mesh => mesh && convertMeshToCRS(mesh, viewport, lngLat => lngLat, origin)
-        );
-      }
-      this.setState({terrain, crs});
+      const terrain = this.loadTerrain(props as TerrainLoadProps);
+      this.setState({terrain});
     }
 
     // TODO - remove in v9
@@ -334,13 +239,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     const {signal} = tile;
     let bottomLeft = [0, 0] as [number, number];
     let topRight = [0, 0] as [number, number];
-    const isCustomProjection = viewport instanceof CustomProjectionViewport;
-    if (isCustomProjection) {
-      // Build the mesh on the Web Mercator grid of the tile images, then convert its vertices
-      const bbox = tile.bbox as GeoBoundingBox;
-      bottomLeft = lngLatToWorld([bbox.west, bbox.south]) as [number, number];
-      topRight = lngLatToWorld([bbox.east, bbox.north]) as [number, number];
-    } else if (viewport.isGeospatial) {
+    if (viewport.isGeospatial) {
       const bbox = tile.bbox as GeoBoundingBox;
       bottomLeft = viewport.projectFlat([bbox.west, bbox.south]);
       topRight = viewport.projectFlat([bbox.east, bbox.north]);
@@ -355,25 +254,14 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       this.props.tileSize,
       viewport instanceof GlobeViewport
     );
-    if (isCustomProjection) {
-      // Keep overlap vertices from wrapping across the antimeridian during reprojection.
-      overlappedBounds[0] = Math.max(overlappedBounds[0], 0);
-      overlappedBounds[2] = Math.min(overlappedBounds[2], WEB_MERCATOR_WORLD_SIZE);
-    }
 
-    let terrain = this.loadTerrain({
+    const terrain = this.loadTerrain({
       elevationData: dataUrl,
       bounds: overlappedBounds,
       elevationDecoder,
       meshMaxError,
       signal
     });
-    if (isCustomProjection && terrain) {
-      const origin = getMeshOrigin(viewport, getTileBounds(tile));
-      terrain = terrain.then(
-        mesh => mesh && convertMeshToCRS(mesh, viewport, worldToLngLat, origin)
-      );
-    }
     const surface = textureUrl
       ? // If surface image fails to load, the tile should still be displayed
         fetch(textureUrl, {propName: 'texture', layer: this, loaders: [], signal}).catch(_ => null)
@@ -404,7 +292,6 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     // Bounds are baked with projectFlat. In GlobeView projectFlat is identity,
     // so tiled terrain meshes are in lng/lat degrees instead of common-space
     // web-mercator units.
-    // In a custom projection, the meshes are in the CRS of the view: see convertMeshToCRS
     const isGlobe = viewport instanceof GlobeViewport;
     const boundingBox = (mesh as MeshWithBoundingBox | null)?.header?.boundingBox;
     const hasLngLatBounds =
@@ -421,9 +308,6 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       texture,
       _instanced: false,
       coordinateSystem,
-      ...(viewport instanceof CustomProjectionViewport && {
-        coordinateOrigin: getMeshOrigin(viewport, getTileBounds(props.tile))
-      }),
       getPosition: d => [0, 0, 0],
       getColor: this.getTerrainColor(),
       wireframe,
@@ -438,18 +322,13 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     }
 
     const {zRange} = this.state;
-    // TileLayer takes zRange in meters. The meshes of a custom projection are in its CRS, whose
-    // height unit can differ: see convertMeshToCRS
-    const {viewport} = this.context;
-    const metersPerUnit =
-      viewport instanceof CustomProjectionViewport ? (viewport.crs.zUnit.metersPerUnit ?? 1) : 1;
     const ranges = tiles
       .map(tile => tile.content)
       .filter(Boolean)
       .map(arr => {
         // @ts-ignore
         const bounds = arr[0].header.boundingBox;
-        return bounds.map(bound => bound[2] * metersPerUnit);
+        return bounds.map(bound => bound[2]);
       });
     if (ranges.length === 0) {
       return;
@@ -493,18 +372,11 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       zoomOffset
     } = this.props;
 
-    const {viewport} = this.context;
     if (this.state.isTiled) {
-      const tileProps = this.getSubLayerProps({id: 'tiles'});
       return new TileLayer<MeshAndTexture>(
-        {
-          ...tileProps,
-          // Drop meshes in the old CRS while the new tiles load.
-          id:
-            viewport instanceof CustomProjectionViewport
-              ? `${tileProps.id}-${viewport.crs.signature}`
-              : tileProps.id
-        },
+        this.getSubLayerProps({
+          id: 'tiles'
+        }),
         {
           getTileData: this.getTiledTerrainData.bind(this),
           renderSubLayers: this.renderSubLayers.bind(this),
@@ -515,7 +387,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
               texture: urlTemplateToUpdateTrigger(texture),
               meshMaxError,
               elevationDecoder,
-              projectionMode: viewport.projectionMode,
+              projectionMode: this.context.viewport.projectionMode,
               zoomOffset
             }
           },
@@ -543,27 +415,21 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     }
 
     const SubLayerClass = this.getSubLayerClass('mesh', SimpleMeshLayer);
-    // `_subLayerProps.mesh` overrides are looked up by the id 'mesh'.
-    const meshProps = this.getSubLayerProps({id: 'mesh'});
-    return new SubLayerClass(meshProps, {
-      // A new sublayer for each CRS: an async mesh prop keeps its last value while the
-      // next one loads, and the mesh of the old CRS must not draw at the new origin.
-      id: this.state.crs ? `${meshProps.id}-${this.state.crs}` : meshProps.id,
-      data: DUMMY_DATA,
-      mesh: this.state.terrain,
-      texture,
-      _instanced: false,
-      // The mesh of a custom projection is in its CRS
-      ...(viewport instanceof CustomProjectionViewport &&
-        this.state.crs && {
-          coordinateSystem: 'cartesian',
-          coordinateOrigin: getMeshOrigin(viewport, this.props.bounds)
-        }),
-      getPosition: d => [0, 0, 0],
-      getColor: this.getTerrainColor(),
-      material,
-      wireframe
-    });
+    return new SubLayerClass(
+      this.getSubLayerProps({
+        id: 'mesh'
+      }),
+      {
+        data: DUMMY_DATA,
+        mesh: this.state.terrain,
+        texture,
+        _instanced: false,
+        getPosition: d => [0, 0, 0],
+        getColor: this.getTerrainColor(),
+        material,
+        wireframe
+      }
+    );
   }
 }
 
