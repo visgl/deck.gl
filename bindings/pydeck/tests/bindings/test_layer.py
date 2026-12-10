@@ -155,6 +155,20 @@ def test_mixed_list_on_non_accessor_prop_stays_an_array():
     assert layer_json["filterCategories"] == [0, "office"]
 
 
+def test_mixed_list_highlight_color_is_an_expression():
+    test_layer = Layer(
+        "ScatterplotLayer",
+        data=df,
+        pickable=True,
+        auto_highlight=True,
+        highlight_color=[255, "object.intensity", 0, 160],
+    )
+
+    layer_json = json.loads(Deck(test_layer).to_json())["layers"][0]
+
+    assert layer_json["highlightColor"] == "@@=[255, object.intensity, 0, 160]"
+
+
 def test_list_accessor_writes_none_and_bools_as_js():
     test_layer = Layer(
         "ScatterplotLayer",
