@@ -208,6 +208,12 @@ describe('v10 react codemod', () => {
     expect(output).toContain('export type {Deck as DeckGLRef};');
   });
 
+  it('renames DeckGLRef in a default export and an interface that extends it', () => {
+    const {output} = run('react', '23-default-type-export.tsx');
+    expect(output).toContain('export interface Handle extends Deck {');
+    expect(output).toContain('export default Deck;');
+  });
+
   it('follows a ref through `!`, `as` and useCallback, and reports one it cannot follow', () => {
     const {output, reports} = run('react', '22-wrapped-ref-values.tsx');
     expect(output).not.toContain('.deck.');

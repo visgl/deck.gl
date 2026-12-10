@@ -291,7 +291,8 @@ function transform(file, api) {
               .find(j.Identifier, {name: 'DeckGLRef'})
               .filter(
                 p =>
-                  /^TS(TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments)$/.test(
+                  // A type position, or `export default DeckGLRef`
+                  /^(TS(TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments|ClassImplements|InterfaceHeritage)|ExportDefaultDeclaration)$/.test(
                     p.parent.node.type
                   ) && !isTypeShadowed(p, 'DeckGLRef')
               )
