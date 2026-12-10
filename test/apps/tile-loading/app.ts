@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, FlyToInterpolator, MapView} from '@deck.gl/core';
+import {Deck, FlyToInterpolator, MapView, WebMercatorViewport} from '@deck.gl/core';
 import type {MapViewState} from '@deck.gl/core';
 import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {Tile2DLayer} from '@deck.gl/proposals/layers';
@@ -53,7 +53,18 @@ const ZOOM_COLORS: [number, number, number][] = [
 /** Live counters for the current flight. */
 const counters = {requests: 0, aborted: 0, inFlight: 0};
 /** State of the run in progress. */
-let run: {stopTime: number | null; loadTime: number | null; longestFrame: number} | null = null;
+let run: {
+  /** When the camera stopped, or null during the flight. */
+  stopTime: number | null;
+  /** When every destination tile had loaded, or null while some are missing. */
+  loadTime: number | null;
+  /** Longest gap between animation frames up to the frame that follows the camera stop. */
+  longestFrame: number;
+  /** The settings the run started with, which its tiles and its result row both use. */
+  settings: ReturnType<typeof readSettings>;
+  /** Ids of the tiles that cover the destination, as `z/x/y`. */
+  destinationTileIds: string[];
+} | null = null;
 /** Increments for every run, so that each run gets a new layer and a cold cache. */
 let runId = 0;
 /** Completed runs, newest first. */
@@ -97,9 +108,14 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** Stands in for a tile server: answers after the configured latency with synthetic content. */
-async function getTileData({index, bbox, signal}: TileLoadProps): Promise<TileContent> {
-  const {latency, pointsPerTile} = readSettings();
+/**
+ * Stands in for a tile server: answers after the run's latency with synthetic content. It takes
+ * the settings of its run, so a control changed while tiles load does not mix into the run.
+ */
+async function getTileData(
+  {index, bbox, signal}: TileLoadProps,
+  {latency, pointsPerTile}: ReturnType<typeof readSettings>
+): Promise<TileContent> {
   const {west, south, east, north} = bbox as {
     west: number;
     south: number;
@@ -159,12 +175,12 @@ function renderTile(props: {id: string; data: TileContent}) {
 }
 
 /** Records a run once both the camera stop and the full load of the destination are known. */
-function finishRunIfDone(settings: ReturnType<typeof readSettings>): void {
+function finishRunIfDone(): void {
   if (!run || run.stopTime === null || run.loadTime === null) {
     return;
   }
   results.unshift({
-    settings: describeSettings(settings),
+    settings: describeSettings(run.settings),
     requests: counters.requests,
     aborted: counters.aborted,
     fullDetailAfterStop: Math.round(run.loadTime - run.stopTime),
@@ -175,9 +191,49 @@ function finishRunIfDone(settings: ReturnType<typeof readSettings>): void {
 }
 
 /**
- * `Tile2DLayer` that exposes its live instance, so the frame loop can read `isLoaded`.
- * `onViewportLoad` can't time the arrival: with preloading, the destination is already loaded on
- * a frame before the camera stops, and the callback doesn't fire again for an unchanged view.
+ * Lists the tiles that cover the destination at its zoom, as `z/x/y`. The run compares them with
+ * the tileset's cache, so it knows when the destination has loaded whatever the camera shows.
+ */
+function getDestinationTileIds(): string[] {
+  /** The viewport the camera stops at. */
+  const viewport = new WebMercatorViewport({
+    ...END_VIEW_STATE,
+    width: deck.width,
+    height: deck.height
+  });
+  const [west, south, east, north] = viewport.getBounds();
+  const z = Math.round(END_VIEW_STATE.zoom);
+  const scale = 2 ** z;
+  /** Tile column of a longitude. */
+  const column = (longitude: number) => Math.floor(((longitude + 180) / 360) * scale);
+  /** Tile row of a latitude. */
+  const row = (latitude: number) =>
+    Math.floor(((1 - Math.asinh(Math.tan((latitude * Math.PI) / 180)) / Math.PI) / 2) * scale);
+  const ids: string[] = [];
+  for (let x = column(west); x <= column(east); x++) {
+    for (let y = row(north); y <= row(south); y++) {
+      ids.push(`${z}/${x}/${y}`);
+    }
+  }
+  return ids;
+}
+
+/** Whether every destination tile of the run is in the tileset's cache and loaded. */
+function isDestinationLoaded(): boolean {
+  /** The tiles the tileset holds, by `z/x/y`. */
+  const loaded = new Set<string>();
+  for (const tile of liveLayer?.state?.tileset?.tiles ?? []) {
+    if (tile.isLoaded) {
+      loaded.add(`${tile.index.z}/${tile.index.x}/${tile.index.y}`);
+    }
+  }
+  return Boolean(run?.destinationTileIds.every(id => loaded.has(id)));
+}
+
+/**
+ * `Tile2DLayer` that exposes its live instance, so the frame loop can read its tileset.
+ * `onViewportLoad` and `isLoaded` can't time the arrival: they describe the view the camera shows,
+ * and with preloading the destination can finish loading while the flight still shows other tiles.
  */
 class TimedTile2DLayer extends Tile2DLayer<TileContent> {
   static layerName = 'TimedTile2DLayer';
@@ -192,31 +248,12 @@ class TimedTile2DLayer extends Tile2DLayer<TileContent> {
 /** The tile layer instance that rendered last. */
 let liveLayer: TimedTile2DLayer | null = null;
 
-/** Time at which the layer last became fully loaded, or null while tiles are missing. */
-let loadedSince: number | null = null;
-
-/** Tracks the load state of the layer, and completes the run once the destination has loaded. */
-function onLoadStateChange(isLoaded: boolean): void {
-  if (!isLoaded) {
-    loadedSince = null;
-    return;
-  }
-  loadedSince ??= performance.now();
-  if (run && run.stopTime !== null && run.loadTime === null) {
-    run.loadTime = loadedSince;
-    finishRunIfDone(lastSettings);
-  }
-}
-
-/** Settings of the run in progress. */
-let lastSettings = readSettings();
-
 /** Builds the tile layer for a run with the current settings. */
 function createLayer(settings: ReturnType<typeof readSettings>, onViewportLoad: () => void) {
   return new TimedTile2DLayer({
     id: `tiles-${runId}`,
     data: 'synthetic://{z}/{x}/{y}',
-    getTileData,
+    getTileData: (tile: TileLoadProps) => getTileData(tile, settings),
     renderSubLayers: renderTile as any,
     maxRequests: settings.maxRequests,
     maxZoom: 16,
@@ -238,10 +275,8 @@ const deck = new Deck({
 /** Starts a run: a cold cache at the start view, then a fly-to once the start view has loaded. */
 function startRun(): void {
   const settings = readSettings();
-  lastSettings = settings;
   runId++;
   run = null;
-  loadedSince = null;
   let flying = false;
   const fly = () => {
     if (flying) {
@@ -250,7 +285,13 @@ function startRun(): void {
     flying = true;
     counters.requests = 0;
     counters.aborted = 0;
-    run = {stopTime: null, loadTime: null, longestFrame: 0};
+    run = {
+      stopTime: null,
+      loadTime: null,
+      longestFrame: 0,
+      settings,
+      destinationTileIds: getDestinationTileIds()
+    };
     deck.setProps({
       initialViewState: {
         ...END_VIEW_STATE,
@@ -259,17 +300,16 @@ function startRun(): void {
         onTransitionEnd: () => {
           if (run) {
             run.stopTime = performance.now();
-            if (loadedSince !== null) {
-              run.loadTime = loadedSince;
-            }
-            finishRunIfDone(settings);
+            finishRunIfDone();
           }
         }
       }
     });
   };
   deck.setProps({
-    initialViewState: {...START_VIEW_STATE},
+    // Deck ignores an `initialViewState` equal to the last one. `transitionDuration` makes this
+    // differ from the constructor's, so the camera returns to the start after a pan or zoom.
+    initialViewState: {...START_VIEW_STATE, transitionDuration: 0},
     layers: [createLayer(settings, fly)]
   });
 }
@@ -286,17 +326,22 @@ function renderResults(): void {
     .join('');
 }
 
-/** Updates the live counters and tracks the longest frame of the run in progress. */
+/** Updates the live counters, and tracks the longest frame and the destination of the run. */
 function trackFrames(): void {
   let lastTime = performance.now();
   const onFrame = (time: number) => {
-    if (run && run.stopTime === null) {
-      run.longestFrame = Math.max(run.longestFrame, time - lastTime);
+    if (run) {
+      // Count the frame that crosses the camera stop too: creating the arrival's tiles can
+      // block it, and the stop is recorded before this callback sees it.
+      if (run.stopTime === null || lastTime < run.stopTime) {
+        run.longestFrame = Math.max(run.longestFrame, time - lastTime);
+      }
+      if (run.loadTime === null && isDestinationLoaded()) {
+        run.loadTime = performance.now();
+        finishRunIfDone();
+      }
     }
     lastTime = time;
-    if (liveLayer) {
-      onLoadStateChange(liveLayer.isLoaded);
-    }
     (document.getElementById('live') as HTMLElement).textContent =
       `requests ${counters.requests} · in flight ${counters.inFlight} · aborted ${counters.aborted}`;
     requestAnimationFrame(onFrame);

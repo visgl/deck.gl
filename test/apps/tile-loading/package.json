@@ -1,6 +1,5 @@
 {
   "scripts": {
-    "start": "vite --open",
     "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
   },
   "dependencies": {
