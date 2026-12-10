@@ -386,19 +386,58 @@ function transform(file, api) {
       )
       .size() > 0;
 
-  /** Source text of each expression that may be the ref passed to a `DeckGL` element. */
-  const refExpressions = new Set();
-  /** Records the refs in a `ref` value: both sides of `a ?? b`, `a || b` and `c ? a : b`. */
-  const addRefExpressions = expression => {
-    if (expression.type === 'LogicalExpression') {
-      addRefExpressions(expression.left);
-      addRefExpressions(expression.right);
-    } else if (expression.type === 'ConditionalExpression') {
-      addRefExpressions(expression.consequent);
-      addRefExpressions(expression.alternate);
-    } else if (expression.type === 'Identifier' || /MemberExpression$/.test(expression.type)) {
-      refExpressions.add(j(expression).toSource());
+  /** The class a path is inside, or null. `this` means a different object in each class. */
+  const classOf = path => {
+    for (let parent = path.parent; parent; parent = parent.parent) {
+      if (/^Class(Declaration|Expression)$/.test(parent.node.type)) {
+        return parent.node;
+      }
     }
+    return null;
+  };
+  /**
+   * Source text of each expression that may be the ref passed to a `DeckGL` element, with the
+   * classes it was found in. `this.deckRef` in another class is another ref.
+   */
+  const refExpressions = new Map();
+  /** Records one ref expression, found in `owner`. */
+  const addRef = (expression, owner) => {
+    const text = j(expression).toSource();
+    refExpressions.set(text, (refExpressions.get(text) || new Set()).add(owner));
+  };
+  /**
+   * Records the refs in a `ref` value: both sides of `a ?? b`, `a || b` and `c ? a : b`, and what
+   * a callback ref assigns to, as in `instance => { deckRef.current = instance; }`.
+   */
+  const addRefExpressions = (expression, owner) => {
+    if (expression.type === 'LogicalExpression') {
+      addRefExpressions(expression.left, owner);
+      addRefExpressions(expression.right, owner);
+    } else if (expression.type === 'ConditionalExpression') {
+      addRefExpressions(expression.consequent, owner);
+      addRefExpressions(expression.alternate, owner);
+    } else if (/Function/.test(expression.type)) {
+      j(expression)
+        .find(j.AssignmentExpression)
+        .filter(
+          p =>
+            /MemberExpression$/.test(p.node.left.type) &&
+            !p.node.left.computed &&
+            p.node.left.property.name === 'current'
+        )
+        .forEach(p => addRef(p.node.left.object, owner));
+    } else if (expression.type === 'Identifier' || /MemberExpression$/.test(expression.type)) {
+      addRef(expression, owner);
+    }
+  };
+  /** Whether the expression at `path` is one of the recorded refs, in the class it was found in. */
+  const isRef = path => {
+    const owners = refExpressions.get(j(path.node).toSource());
+    if (!owners) {
+      return false;
+    }
+    // Only `this` depends on the class; a variable or a prop is matched by its text
+    return j(path).find(j.ThisExpression).size() === 0 || owners.has(classOf(path));
   };
 
   root
@@ -417,7 +456,7 @@ function transform(file, api) {
         const value = attribute.value;
         if (attribute.name.name === 'ref' && value && value.type === 'JSXExpressionContainer') {
           // `ref={deckRef}`, `ref={this.deckRef}`, `ref={props.ref ?? deckRef}`
-          addRefExpressions(value.expression);
+          addRefExpressions(value.expression, classOf(path));
         }
         return attribute.name.name !== 'ContextProvider';
       });
@@ -569,7 +608,7 @@ function transform(file, api) {
           /MemberExpression$/.test(object.type) &&
           object.property.type === 'Identifier' &&
           object.property.name === 'current' &&
-          refExpressions.has(j(object.object).toSource())
+          isRef(path.get('object', 'object'))
         );
       })
       .forEach(path => {

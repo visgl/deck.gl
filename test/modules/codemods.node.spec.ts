@@ -209,6 +209,19 @@ describe('v10 react codemod', () => {
     );
   });
 
+  it('removes `.deck` for a callback ref, and only in the class that passes the ref', () => {
+    const {output} = run('react', '20-callback-and-class-refs.tsx');
+    expect(output).toContain('const redraw = () => deckRef.current.redraw();');
+    expect(
+      output.match(/this\.deckRef\.current\.redraw\(\)/g),
+      'the class with DeckGL'
+    ).toHaveLength(1);
+    expect(
+      output.match(/this\.deckRef\.current\.deck\.redraw\(\)/g),
+      'the other class'
+    ).toHaveLength(1);
+  });
+
   it('reports nothing about a map that is already inside <Html>', () => {
     const transform = require(path.join(CODEMODS, 'react', 'transform.cjs'));
     /** Reports from running the codemod on its own output for a map child. */
