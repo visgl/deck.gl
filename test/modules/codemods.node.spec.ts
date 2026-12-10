@@ -155,6 +155,47 @@ describe('v10 react codemod', () => {
     );
   });
 
+  it('moves imports and types in a file that does not import DeckGL', () => {
+    const {output, reports} = run('react', '12-no-root.tsx');
+    expect(output).toContain("import {ZoomWidget} from '@deck.gl/react/widgets';");
+    expect(output).toContain('React.RefObject<Deck>');
+    expect(reports).toEqual([expect.stringMatching(/:2 useWidget is removed/)]);
+  });
+
+  it('removes `.deck` from a ref on `this` or on props', () => {
+    const {output} = run('react', '13-object-refs.tsx');
+    expect(output).not.toContain('.deck.');
+    expect(output).toContain('this.props.deckRef.current?.redraw()');
+  });
+
+  it('reports HTML that takes input, which <Html> does not pass input to', () => {
+    expect(run('react', '14-interactive-html.tsx').reports).toEqual([
+      expect.stringMatching(/:7 HTML that takes input moved into <Html>/)
+    ]);
+    expect(run('react', '03-html-children.tsx').reports.join()).not.toContain('takes input');
+  });
+
+  it("names the function child's parameter so it does not hide the app's viewState", () => {
+    expect(run('react', '15-view-state-name.tsx').output).toContain(
+      '{deckViewState => <Map {...deckViewState} mapStyle={viewState.mapStyle}'
+    );
+  });
+
+  it('adds a named import beside a namespace import, not into it', () => {
+    const {output, reports} = run('react', '16-namespace-import.tsx');
+    expect(output).toContain("import * as components from '@deck.gl/react/layers';");
+    expect(output).toContain("import {ScatterplotLayer} from '@deck.gl/react/layers';");
+    expect(reports, 'a namespace of components needs no change').toEqual([]);
+  });
+
+  it('uses other names when the file already has its own Html and Deck', () => {
+    const {output} = run('react', '17-taken-names.tsx');
+    expect(output).toContain("import {DeckGL, Html as DeckHtml} from '@deck.gl/react';");
+    expect(output).toContain("import type {Deck as DeckInstance} from '@deck.gl/core';");
+    expect(output).toContain('React.useRef<DeckInstance>(null)');
+    expect(output).toContain('<DeckHtml>');
+  });
+
   it('leaves a file that does not import DeckGL alone', () => {
     expect(run('react', '05-unrelated.tsx')).toEqual({output: undefined, reports: []});
   });

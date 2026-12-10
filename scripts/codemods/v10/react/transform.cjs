@@ -16,11 +16,13 @@
  * - a react-map-gl map that is a child of `DeckGL` moves into `<Html behind>`
  * - HTML elements and text that are children of `DeckGL` move into `<Html>`
  * - `ref.current.deck` becomes `ref.current`, and `DeckGLRef` becomes `Deck`
+ * - a file without `DeckGL` gets the import and type changes too
  * - the `ContextProvider` prop is removed
  *
  * It reports what it leaves for you, with the file and line: function children, expressions and
  * components it does not know among `DeckGL`'s children, maps inside a view, classes used both
- * as JSX and with `new`, classes from `deck.gl` used as JSX, and removed exports.
+ * as JSX and with `new`, classes from `deck.gl` used as JSX, removed exports, and HTML that
+ * takes input, which needs `pointer-events: auto` inside `<Html>`.
  *
  * Running it again on its own output changes nothing.
  *
@@ -126,9 +128,26 @@ function transform(file, api) {
         return specifier;
       });
     });
-  if (rootNames.size === 0) {
-    return changed ? root.toSource({quote: 'single', objectCurlySpacing: false}) : undefined;
+
+  /** Names of the classes, functions, variables and types the file declares itself. */
+  const declared = new Set();
+  for (const type of [
+    j.VariableDeclarator,
+    j.FunctionDeclaration,
+    j.ClassDeclaration,
+    j.TSTypeAliasDeclaration,
+    j.TSInterfaceDeclaration
+  ]) {
+    root.find(type).forEach(path => {
+      if (path.node.id && path.node.id.type === 'Identifier') {
+        declared.add(path.node.id.name);
+      }
+    });
   }
+  /** Whether the file already uses `name` for an import or a declaration of its own. */
+  const isTaken = name => bindings.has(name) || declared.has(name);
+  /** `name`, or `fallback` when the file already uses `name` for something else. */
+  const freeName = (name, fallback) => (isTaken(name) ? fallback : name);
 
   /**
    * Adds `name` to the import from `source`, creating the import after the last one if needed.
@@ -142,7 +161,11 @@ function transform(file, api) {
     const existing = root
       .find(j.ImportDeclaration)
       .filter(
-        path => path.node.source.value === source && type === (path.node.importKind === 'type')
+        path =>
+          path.node.source.value === source &&
+          type === (path.node.importKind === 'type') &&
+          // `import * as ns, {name}` is not valid, so a namespace import gets its own declaration
+          !(path.node.specifiers || []).some(s => s.type === 'ImportNamespaceSpecifier')
       );
     if (existing.size()) {
       const node = existing.get().node;
@@ -226,16 +249,25 @@ function transform(file, api) {
         const imported = specifier.type === 'ImportSpecifier' ? specifier.imported.name : null;
         const local = specifier.local.name;
         if (imported === 'DeckGLRef') {
-          // Under its own name the type is renamed; under an alias the alias now names `Deck`
+          /** The `Deck` class the file already imports, which the type can reuse. */
+          const deckBinding = bindings.get('Deck');
+          const importsDeck =
+            deckBinding &&
+            deckBinding.imported === 'Deck' &&
+            /^(@deck\.gl\/core|deck\.gl)$/.test(deckBinding.source);
+          /**
+           * The name the file uses for the type from here on. An alias keeps its name. `DeckGLRef`
+           * becomes `Deck`, or `DeckInstance` when the file uses `Deck` for something else.
+           */
+          const name =
+            local !== 'DeckGLRef' ? local : importsDeck ? 'Deck' : freeName('Deck', 'DeckInstance');
           if (local === 'DeckGLRef') {
             root.find(j.Identifier, {name: 'DeckGLRef'}).forEach(p => {
-              p.node.name = 'Deck';
+              p.node.name = name;
             });
           }
-          /** The name the file uses for the type from here on. */
-          const name = local === 'DeckGLRef' ? 'Deck' : local;
           // A file that already imports `Deck` keeps that one binding
-          if (!(name === 'Deck' && bindings.has('Deck'))) {
+          if (!(name === 'Deck' && importsDeck)) {
             addImport('@deck.gl/core', 'Deck', {type: true, local: name});
           }
           changed = true;
@@ -298,9 +330,47 @@ function transform(file, api) {
       children
     );
   const newline = () => j.jsxText('\n');
+  /** The file's import of `Html`, if it has one from a deck.gl package. */
+  const htmlBinding = [...bindings].find(
+    ([, binding]) => binding.imported === 'Html' && ROOT_SOURCES.has(binding.source)
+  );
+  /** The name `Html` is used under: `DeckHtml` when the file uses `Html` for something else. */
+  const htmlName = htmlBinding ? htmlBinding[0] : freeName('Html', 'DeckHtml');
+  /** Imports `Html` under {@link htmlName}, unless the file already does. */
+  const importHtml = () => {
+    if (!htmlBinding) {
+      addImport(rootSource, 'Html', {local: htmlName});
+    }
+  };
+  /** HTML elements that take input, which `<Html>` does not pass to its content by default. */
+  const INPUT_ELEMENTS = new Set(['a', 'button', 'input', 'select', 'textarea', 'label']);
+  /** Whether a JSX node holds an element that takes input, or an event handler prop. */
+  const takesInput = node =>
+    j(node)
+      .find(j.JSXOpeningElement)
+      .filter(
+        p =>
+          (p.node.name.type === 'JSXIdentifier' && INPUT_ELEMENTS.has(p.node.name.name)) ||
+          p.node.attributes.some(
+            a => a.type === 'JSXAttribute' && /^on[A-Z]/.test(String(a.name.name))
+          )
+      )
+      .size() > 0;
 
-  /** Names of refs passed to a `DeckGL` element. */
-  const refNames = new Set();
+  /** Source text of each expression that may be the ref passed to a `DeckGL` element. */
+  const refExpressions = new Set();
+  /** Records the refs in a `ref` value: both sides of `a ?? b`, `a || b` and `c ? a : b`. */
+  const addRefExpressions = expression => {
+    if (expression.type === 'LogicalExpression') {
+      addRefExpressions(expression.left);
+      addRefExpressions(expression.right);
+    } else if (expression.type === 'ConditionalExpression') {
+      addRefExpressions(expression.consequent);
+      addRefExpressions(expression.alternate);
+    } else if (expression.type === 'Identifier' || /MemberExpression$/.test(expression.type)) {
+      refExpressions.add(j(expression).toSource());
+    }
+  };
 
   root
     .find(j.JSXElement)
@@ -317,21 +387,8 @@ function transform(file, api) {
         }
         const value = attribute.value;
         if (attribute.name.name === 'ref' && value && value.type === 'JSXExpressionContainer') {
-          // Every name in the expression may be the ref: `ref={props.ref ?? deckRef}`
-          if (value.expression.type === 'Identifier') {
-            refNames.add(value.expression.name);
-          }
-          j(value)
-            .find(j.Identifier)
-            .filter(p => {
-              const parent = p.parent.node;
-              const isProperty =
-                /MemberExpression$/.test(parent.type) &&
-                parent.property === p.node &&
-                !parent.computed;
-              return !isProperty;
-            })
-            .forEach(p => refNames.add(p.node.name));
+          // `ref={deckRef}`, `ref={this.deckRef}`, `ref={props.ref ?? deckRef}`
+          addRefExpressions(value.expression);
         }
         return attribute.name.name !== 'ContextProvider';
       });
@@ -368,9 +425,16 @@ function transform(file, api) {
           const hasInteractive = attributes.some(
             a => a.type === 'JSXAttribute' && a.name.name === 'interactive'
           );
+          /**
+           * The function child's parameter. Another name when the map already reads a
+           * `viewState` of the app's, which the parameter would hide.
+           */
+          const parameter = j(child).find(j.Identifier, {name: 'viewState'}).size()
+            ? 'deckViewState'
+            : 'viewState';
           // The view state first, so the map's own props still win
           child.openingElement.attributes = [
-            j.jsxSpreadAttribute(j.identifier('viewState')),
+            j.jsxSpreadAttribute(j.identifier(parameter)),
             ...attributes,
             ...(hasInteractive
               ? []
@@ -381,19 +445,25 @@ function transform(file, api) {
                   )
                 ])
           ];
-          const render = j.arrowFunctionExpression([j.identifier('viewState')], child);
+          const render = j.arrowFunctionExpression([j.identifier(parameter)], child);
           children.push(
             jsx(
-              'Html',
+              htmlName,
               [j.jsxAttribute(j.jsxIdentifier('behind'))],
               [newline(), j.jsxExpressionContainer(render), newline()]
             )
           );
-          addImport(rootSource, 'Html');
+          importHtml();
           changed = true;
         } else if (child.type === 'JSXElement' && isDeckElement(child)) {
           children.push(child);
-          if (child.openingElement.name.type === 'JSXMemberExpression') {
+          /** Where the element's name is imported from. */
+          const {source} = bindings.get(rootIdentifier(child.openingElement.name));
+          // A namespace of `@deck.gl/react` components needs no change
+          if (
+            child.openingElement.name.type === 'JSXMemberExpression' &&
+            !source.startsWith('@deck.gl/react')
+          ) {
             report(
               child,
               `<${nameOf(child)}> is a deck.gl class used through a namespace import. Import its component by name from the matching '@deck.gl/react' subpath.`
@@ -409,14 +479,14 @@ function transform(file, api) {
               )
             );
           // `<Html>` takes a function child; a view does not
-          if (nameOf(child) !== 'Html') {
+          if (nameOf(child) !== htmlName) {
             j(child)
               .find(j.JSXExpressionContainer)
               .filter(
                 p =>
                   /Function/.test(p.node.expression.type) &&
                   p.parent.node.type === 'JSXElement' &&
-                  nameOf(p.parent.node) !== 'Html'
+                  nameOf(p.parent.node) !== htmlName
               )
               .forEach(p =>
                 report(
@@ -438,8 +508,15 @@ function transform(file, api) {
       }
       if (html.length) {
         const body = html.flatMap(node => [newline(), node]);
-        children.push(jsx('Html', [], [...body, newline()]));
-        addImport(rootSource, 'Html');
+        // `<Html>` covers the canvas and passes pointer input through to it
+        if (html.some(takesInput)) {
+          report(
+            html.find(takesInput),
+            `HTML that takes input moved into <${htmlName}>, which does not pass pointer input to its content. Set the CSS pointer-events: auto on each interactive element.`
+          );
+        }
+        children.push(jsx(htmlName, [], [...body, newline()]));
+        importHtml();
         changed = true;
       }
       path.node.children = children.length
@@ -460,8 +537,7 @@ function transform(file, api) {
           /MemberExpression$/.test(object.type) &&
           object.property.type === 'Identifier' &&
           object.property.name === 'current' &&
-          object.object.type === 'Identifier' &&
-          refNames.has(object.object.name)
+          refExpressions.has(j(object.object).toSource())
         );
       })
       .forEach(path => {

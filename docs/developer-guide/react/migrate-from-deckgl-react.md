@@ -138,6 +138,15 @@ function child of `<Html>` receives the view state of its view, like the `viewSt
 </DeckGL>
 ```
 
+`<Html>` covers its view and lets pointer input through to the canvas, so its content gets no
+clicks by default. Give each interactive element the CSS `pointer-events: auto`:
+
+```tsx
+<Html>
+  <button style={{pointerEvents: 'auto'}} onClick={onReset}>Reset</button>
+</Html>
+```
+
 To pin content to a position, which needed `viewport.project` in a function child, use the
 `position` prop. It moves with the camera without a React render:
 
