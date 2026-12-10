@@ -443,6 +443,65 @@ test('LayersPass#WebGL models keep their own parameters under Deck, view and lay
   pickingFBO.destroy();
 });
 
+test('PickLayersPass writes depth for a WebGL model that turns depth writes off', () => {
+  /** Parameters of each draw: the model's own, under the ones the pass supplies. */
+  const drawnParameters: Record<string, unknown>[] = [];
+  // Stands in for the WebGL model of a blended glTF material, which luma.gl turns depth writes
+  // off for.
+  const model = {
+    device: {type: 'webgl'},
+    topology: 'triangle-list',
+    parameters: {depthWriteEnabled: false},
+    shaderInputs: {setProps() {}},
+    draw(_pass, {pipelineParameters}) {
+      drawnParameters.push({...this.parameters, ...pipelineParameters});
+      return true;
+    },
+    destroy() {}
+  };
+  const layer = new TestLayer({id: 'model', pickable: true});
+  vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
+  vi.spyOn(layer, 'draw').mockImplementation(({renderPass, modelDrawOptions}) => {
+    model.draw(renderPass, modelDrawOptions);
+  });
+  const viewport = new MapView({id: 'A'}).makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  /** Deck parameters, which each render below reads. */
+  const deckProps: {parameters: Record<string, unknown>} = {parameters: {}};
+  const layerManager = new LayerManager(device, {viewport, deck: {props: deckProps} as any});
+  layerManager.setLayers([layer]);
+  const renderOptions = {
+    viewports: [viewport],
+    views: {A: new MapView({id: 'A'})},
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    onError: err => expect(err).toBeFalsy()
+  };
+  const pickingFBO = device.createFramebuffer({colorAttachments: ['rgba8unorm']});
+  pickingFBO.resize({width: 100, height: 100});
+  const pick = () =>
+    new PickLayersPass(device).render({
+      ...renderOptions,
+      pickingFBO,
+      deviceRect: {x: 0, y: 0, width: 100, height: 100}
+    });
+
+  new DrawLayersPass(device).render(renderOptions);
+  pick();
+  deckProps.parameters = {depthWriteEnabled: false};
+  pick();
+
+  expect(drawnParameters, 'drawn in each pass').toHaveLength(3);
+  expect(drawnParameters[0].depthWriteEnabled, 'the screen keeps the model setting').toBe(false);
+  expect(drawnParameters[1].depthWriteEnabled, 'picking writes depth').toBe(true);
+  expect(drawnParameters[2].depthWriteEnabled, 'Deck parameters still win').toBe(false);
+  layerManager.finalize();
+  pickingFBO.destroy();
+});
+
 test('PickLayersPass scopes the encoded WebGL blend constant to each layer', ({skip}) => {
   if (device.type !== 'webgl') {
     skip();

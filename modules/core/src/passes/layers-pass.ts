@@ -40,6 +40,13 @@ const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   blendAlphaDstFactor: 'one-minus-src-alpha'
 };
 
+/**
+ * Picking writes depth so that the nearest object wins, even where a model turns depth writes
+ * off for the screen, as a blended glTF material does. Deck, view and layer parameters can
+ * still turn them off.
+ */
+const PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {depthWriteEnabled: true};
+
 export type LayersPassRenderOptions = {
   /** @deprecated TODO v9 recommend we rename this to framebuffer to minimize confusion */
   target?: Framebuffer | null;
@@ -310,6 +317,7 @@ export default class LayersPass extends Pass {
           layer.context.device.type === 'webgpu' ? WEBGPU_DEFAULT_DRAW_PARAMETERS : null;
         layerParam.layerParameters = {
           ...defaultParams,
+          ...(isPicking && PICKING_DEPTH_PARAMETERS),
           ...layer.context.deck?.props.parameters,
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
