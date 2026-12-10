@@ -23,6 +23,14 @@ class ProjectedTileset extends Tileset2D {
   }
 }
 
+/** Geospatial viewport for the projected and OSM tile tests. */
+const geospatialViewport = new WebMercatorViewport({
+  width: 200,
+  height: 100,
+  longitude: -27,
+  latitude: 38,
+  zoom: 5
+});
 const cullRect = {x: 99, y: 49, width: 3, height: 3};
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
@@ -44,15 +52,8 @@ async function getVisibleTiles(tileset: Tileset2D, viewport: any) {
 }
 
 test('Tileset2D#isTileVisible keeps projected tile boxes in a geospatial viewport', async () => {
-  const viewport = new WebMercatorViewport({
-    width: 200,
-    height: 100,
-    longitude: -27,
-    latitude: 38,
-    zoom: 5
-  });
   const tileset = new ProjectedTileset({getTileData: async () => []});
-  const {view, tiles} = await getVisibleTiles(tileset, viewport);
+  const {view, tiles} = await getVisibleTiles(tileset, geospatialViewport);
   for (const tile of tiles) {
     // The cull bounds are degrees and the box is meters: they cannot be compared.
     expect(tileset.isTileVisible(tile, cullRect)).toBe(true);
@@ -68,4 +69,19 @@ test('Tileset2D#isTileVisible still culls non-geographic boxes in a non-geospati
   expect(results).toContain(true);
   expect(results).toContain(false);
   expect(tiles.map(tile => view.isTileVisible(tile, cullRect))).toEqual(results);
+});
+
+test('Tileset2D#isTileVisible still culls OSM tiles in a geospatial viewport', async () => {
+  // Select tiles at a higher zoom so that some fall outside the cull rectangle.
+  const tileset = new Tileset2D({getTileData: async () => [], zoomOffset: 2});
+  const {view, tiles} = await getVisibleTiles(tileset, geospatialViewport);
+  expect(tiles.length).toBeGreaterThan(1);
+
+  const centerTileId = '54-49-7';
+  expect(tiles.filter(tile => tileset.isTileVisible(tile, cullRect)).map(tile => tile.id)).toEqual([
+    centerTileId
+  ]);
+  expect(tiles.filter(tile => view.isTileVisible(tile, cullRect)).map(tile => tile.id)).toEqual([
+    centerTileId
+  ]);
 });
