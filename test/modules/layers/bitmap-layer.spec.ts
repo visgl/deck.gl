@@ -352,7 +352,6 @@ function getMaxBitmapError(
   const preproject = layer.state.preproject!;
   const projectSource = (u: number, v: number) =>
     preproject([left + u * (right - left), bottom + v * (top - bottom), 0]);
-  const scale = viewport.getDistanceScales(projectSource(0.5, 0.5)).metersPerUnit;
   const common = Array.from({length: packed.length / 3}, (_, i) =>
     viewport.projectPosition([packed[i * 3], packed[i * 3 + 1], packed[i * 3 + 2]])
   );
@@ -369,6 +368,9 @@ function getMaxBitmapError(
           0
         );
         const exact = viewport.projectPosition(projectSource(u, v));
+        const anchor =
+          viewport instanceof WebMercatorViewport ? viewport.unprojectFlat(exact) : undefined;
+        const scale = viewport.getDistanceScales(anchor).metersPerUnit;
         const error = exact.map((value, axis) => {
           const interpolated = vertices.reduce(
             (sum, index, j) => sum + weights[j] * common[index][axis],

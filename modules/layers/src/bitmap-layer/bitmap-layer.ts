@@ -8,6 +8,8 @@ import {
   color as colorModule,
   project32,
   picking,
+  GlobeViewport,
+  WebMercatorViewport,
   CoordinateSystem,
   _deepEqual as deepEqual,
   LayerProps,
@@ -23,9 +25,9 @@ import {GPUVectorModel} from '@luma.gl/engine';
 import {BitmapLayerMesh, hasBitmapMesh, type BitmapMeshProps} from './bitmap-layer-mesh';
 import type {SamplerProps, Texture} from '@luma.gl/core';
 import {normalizeByteColor3, normalizeByteColor4} from '@luma.gl/shaders';
-import {lngLatToWorld} from '@math.gl/geospatial/web-mercator';
+import {lngLatToWorld, unitsPerMeter} from '@math.gl/geospatial/web-mercator';
 
-import createMesh, {interpolateQuad} from './create-mesh';
+import createMesh from './create-mesh';
 import {getMetersPerUnit} from '../utils';
 
 import {bitmapUniforms, BitmapProps} from './bitmap-layer-uniforms';
@@ -85,7 +87,7 @@ type _BitmapLayerProps = BitmapMeshProps & {
   bounds?: BitmapBoundingBox;
 
   /** Sampled mesh error in meters for a preprojecting viewport. Zero disables refinement.
-   * MapView and GlobeView measure in common space using the scale at the bitmap center.
+   * MapView uses the local meter scale at each sample. GlobeView uses its fixed meter scale.
    * Preserves bilinear bounds-to-UV mapping and refines the existing resolution grid.
    * Requires finite geometry away from projection seams.
    * If refinement exceeds the vertex or triangle limit, the layer retries with a larger tolerance.
@@ -450,21 +452,39 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
     if (linearScale) {
       return createMesh(normalizedBounds, resolution, {transform, tolerance, scale: linearScale});
     }
-    if (tolerance <= 0 || packedCrs?.coordinateFrame !== 'geographic') {
+    const {viewport} = this.context;
+    if (
+      tolerance <= 0 ||
+      packedCrs?.coordinateFrame !== 'geographic' ||
+      !(viewport instanceof WebMercatorViewport || viewport instanceof GlobeViewport)
+    ) {
       throw new Error('_projectionTolerance requires projected coordinates with linear units');
     }
 
-    const {viewport} = this.context;
-    const center = interpolateQuad(normalizedBounds, 0.5, 0.5);
-    const centerLngLat = transform([center[0], center[1], center[2] ?? 0]);
-    // GlobeViewport uses a fixed sphere and scale. By default, WebMercatorViewport projects
-    // each point independently and samples scale at the bitmap center. Neither metric changes
-    // on pan or zoom. Mercator's deprecated legacyMeterSizes uses camera latitude for altitude.
+    if (viewport instanceof WebMercatorViewport) {
+      return createMesh(normalizedBounds, resolution, {
+        transform,
+        measure: viewport.projectPosition,
+        tolerance,
+        checkAntimeridian: true,
+        errorMetric: ({exact, interpolated}) => {
+          // Invert the projected sample so the scale follows the rendered latitude clamp.
+          const [, latitude] = viewport.unprojectFlat([exact[0], exact[1]]);
+          return (
+            Math.hypot(
+              exact[0] - interpolated[0],
+              exact[1] - interpolated[1],
+              exact[2] - interpolated[2]
+            ) / unitsPerMeter(latitude)
+          );
+        }
+      });
+    }
     return createMesh(normalizedBounds, resolution, {
       transform,
       measure: viewport.projectPosition,
       tolerance,
-      scale: viewport.getDistanceScales(centerLngLat).metersPerUnit
+      scale: viewport.getDistanceScales().metersPerUnit
     });
   }
 
