@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>deck.gl tile loading during transitions</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          13px system-ui,
+          sans-serif;
+        background: #111;
+        color: #eee;
+      }
+      #map {
+        position: absolute;
+        inset: 0;
+      }
+      #panel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        width: 360px;
+        padding: 12px;
+        background: rgba(20, 20, 20, 0.9);
+        border-radius: 6px;
+      }
+      #panel label {
+        display: block;
+        margin: 4px 0;
+      }
+      #panel code {
+        color: #9cf;
+      }
+      table {
+        width: 100%;
+        margin-top: 8px;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 2px 4px;
+        text-align: right;
+        border-bottom: 1px solid #333;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="panel">
+      <label><input id="coverage" type="checkbox" /> <code>lodStrategy: 'coverage'</code></label>
+      <label><input id="pacing" type="checkbox" /> <code>_maxNewTilesPerFrame: 2</code></label>
+      <label><input id="preload" type="checkbox" /> <code>_preloadTransitionTarget</code></label>
+      <label>
+        Latency
+        <select id="latency">
+          <option>0</option>
+          <option>200</option>
+          <option selected>400</option>
+          <option>800</option>
+        </select>
+        ms · <code>maxRequests</code>
+        <select id="max-requests">
+          <option selected>2</option>
+          <option>6</option>
+        </select>
+      </label>
+      <label>
+        Points per tile
+        <select id="points">
+          <option selected>0</option>
+          <option>5000</option>
+          <option>20000</option>
+        </select>
+      </label>
+      <button id="run">Run fly-to</button>
+      <button id="clear">Clear results</button>
+      <div id="live"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Settings</th>
+            <th>Req</th>
+            <th>Abort</th>
+            <th>Stop → full (ms)</th>
+            <th>Max frame (ms)</th>
+          </tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>
