@@ -119,7 +119,7 @@ fn interpolateGreatCircle(
     return vec3<f32>(longitudeLatitude, z);
   }
   let z = paraboloid(
-    angularDistance * EARTH_RADIUS,
+    angularDistance * project.globeRadiusMeters,
     source.z,
     targetPosition.z,
     ratio,

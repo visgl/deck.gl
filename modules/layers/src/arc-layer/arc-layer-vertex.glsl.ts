@@ -108,7 +108,7 @@ vec3 interpolateGreatCircle(vec3 source, vec3 target, vec3 source3D, vec3 target
 
   float z = arc.absoluteHeight
     ? mix(source.z, target.z, t) + 4.0 * t * (1.0 - t) * instanceHeights
-    : paraboloid(angularDist * EARTH_RADIUS, source.z, target.z, t);
+    : paraboloid(angularDist * project.globeRadiusMeters, source.z, target.z, t);
 
   return vec3(lngLat, z);
 }
