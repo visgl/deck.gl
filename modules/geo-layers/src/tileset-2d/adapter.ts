@@ -48,13 +48,25 @@ export type Tileset2DAdapter<ViewStateT> = {
     context: Tileset2DTileContext<ViewStateT>,
     index: TileIndex
   ) => TileBoundingBox;
-  /** Returns the unique cache key for a tile index. */
+  /**
+   * Returns the unique cache key for a tile index.
+   * @experimental
+   */
   getTileId?: (index: TileIndex) => string;
-  /** Returns the source zoom level for a tile index. */
+  /**
+   * Returns the source zoom level for a tile index.
+   * @experimental
+   */
   getTileZoom?: (index: TileIndex) => number;
-  /** Returns a parent index at a strictly lower source zoom, or null if the tile has no parent. */
+  /**
+   * Returns a parent index at a lower source zoom. Returns `null` if the tile has no parent.
+   * @experimental
+   */
   getParentIndex?: (index: TileIndex) => TileIndex | null;
-  /** Returns additional tile metadata to merge after the bounding box. */
+  /**
+   * Returns additional tile metadata to merge after the bounding box.
+   * @experimental
+   */
   getTileMetadata?: (
     context: Tileset2DTileContext<ViewStateT>,
     index: TileIndex
@@ -65,6 +77,7 @@ export type Tileset2DAdapter<ViewStateT> = {
    * deck.gl does not cull with it. Use `getTileCullBoundingBox` for culling.
    * Longitudes may be normalized to [-180, 180] or continuous. deck.gl unwraps the ring across
    * the antimeridian and falls back to bounding-box behavior for rings that encircle a pole.
+   * @experimental
    */
   getTileOutline?: (
     context: Tileset2DTileContext<ViewStateT>,
@@ -82,6 +95,7 @@ export type Tileset2DAdapter<ViewStateT> = {
    * custom projections, do not cull with it yet, because their pick footprints have no
    * conservative geographic bound. These views also do not cull a tile that has this box with
    * `getTileBoundingBox`.
+   * @experimental
    */
   getTileCullBoundingBox?: (
     context: Tileset2DTileContext<ViewStateT>,

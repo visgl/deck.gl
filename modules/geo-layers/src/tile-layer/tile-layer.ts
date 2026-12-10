@@ -48,7 +48,7 @@ const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileCol
 
 const defaultProps: DefaultProps<TileLayerProps> = {
   TilesetClass: Tileset2D,
-  adapter: {type: 'object', optional: true, value: null, compare: false},
+  _adapter: {type: 'object', optional: true, value: null, compare: false},
   data: {type: 'data', value: []},
   dataComparator: urlType.equal,
   renderSubLayers: {type: 'function', value: renderGeoJsonTile},
@@ -87,12 +87,12 @@ type _TileLayerProps<DataT> = {
    */
   TilesetClass?: typeof Tileset2D;
   /**
-   * Optional tile traversal adapter, passed to the tileset, for example for a tile grid in
-   * another CRS. A new adapter creates a new tileset. When `null`, an adapter that a custom
-   * `TilesetClass` sets is kept.
+   * Adapter for tile selection and bounds. A new adapter creates a new tileset.
+   * When `null`, the tileset keeps the adapter that a custom `TilesetClass` sets.
+   * @experimental
    * @default null
    */
-  adapter?: Tileset2DAdapter<Viewport> | null;
+  _adapter?: Tileset2DAdapter<Viewport> | null;
   /**
    * Renders one or an array of Layer instances. The default GeoJsonLayer renderer forwards
    * color accessors using the Deck color convention.
@@ -280,12 +280,12 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   /**
-   * Create or update the tileset. A new `adapter` starts a new tileset, because tile ids and
-   * bounds can change. Changed tile data reloads all tiles.
+   * Creates or updates the tileset. A new `_adapter` can change tile IDs and bounds.
+   * Changed tile data reloads all tiles.
    */
   updateState({props, oldProps, changeFlags}: UpdateParameters<this>) {
     let {tileset} = this.state;
-    if (tileset && props.adapter !== oldProps.adapter) {
+    if (tileset && props._adapter !== oldProps._adapter) {
       // A new adapter can change tile ids and bounds, so start with a new cache.
       tileset.finalize();
       tileset = null;
@@ -331,6 +331,7 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   _getTilesetOptions(): Tileset2DProps {
     const {
+      _adapter,
       tileSize,
       maxCacheSize,
       maxCacheByteSize,
@@ -347,8 +348,8 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     } = this.props;
 
     return {
-      // Pass the adapter only when it is set, so that a custom TilesetClass can set its own.
-      ...(this.props.adapter ? {adapter: this.props.adapter} : {}),
+      // Omit the option when null so a custom TilesetClass can set its own adapter.
+      ...(_adapter ? {adapter: _adapter} : {}),
       maxCacheSize,
       maxCacheByteSize,
       maxZoom,

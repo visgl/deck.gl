@@ -405,7 +405,7 @@ function sleep(ms) {
   });
 }
 
-test('TileLayer#adapter', async () => {
+test('TileLayer#_adapter', async () => {
   const testViewport = new WebMercatorViewport({width: 400, height: 400, zoom: 2});
   /** Adapter that selects one fixed tile, so each adapter gives a different tile id. */
   const makeAdapter = (x: number) => ({
@@ -424,9 +424,9 @@ test('TileLayer#adapter', async () => {
   let onViewportLoadCount = 0;
   const testCases = [
     {
-      title: 'adapter prop',
+      title: '_adapter prop',
       props: {
-        adapter: adapterA,
+        _adapter: adapterA,
         getTileData: () => null,
         onViewportLoad: () => {
           onViewportLoadCount++;
@@ -439,8 +439,8 @@ test('TileLayer#adapter', async () => {
       }
     },
     {
-      title: 'new adapter',
-      updateProps: {adapter: adapterB},
+      title: 'new _adapter',
+      updateProps: {_adapter: adapterB},
       onBeforeUpdate: () => {
         onViewportLoadCount = 0;
       },
@@ -453,11 +453,11 @@ test('TileLayer#adapter', async () => {
       }
     },
     {
-      title: 'null adapter keeps an adapter set by TilesetClass',
+      title: 'null _adapter keeps an adapter set by TilesetClass',
       props: {
         id: 'tile-layer-injected',
         TilesetClass: InjectingTileset,
-        adapter: null,
+        _adapter: null,
         getTileData: () => null
       },
       onAfterUpdate: ({layer}) => {
