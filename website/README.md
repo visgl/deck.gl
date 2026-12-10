@@ -13,3 +13,10 @@ selects embedded demos from `examples-v10/proposals/` and `examples-v10/gpu-grap
 
 The homepage, Playground, Pydeck, and scripting gallery use `examples/`.
 Run `yarn test-website` from the repository root to validate both catalogs.
+
+## Homepage taxi map
+
+Keep the opening captures in `static/images/home/` aligned with the camera in
+`src/components/home/taxi-scene.js`. The [fixture notes](static/data/home/README.md) describe the data
+used by both map views. To check the homepage, run `yarn test-website` and exercise the opening,
+view switch, pause control, and WebGL fallback under `/next/`.

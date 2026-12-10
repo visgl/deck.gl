@@ -3,140 +3,97 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {Home} from '../components';
+import Link from '@docusaurus/Link';
+import {PageMetadata} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import styled from 'styled-components';
 import Layout from '@theme/Layout';
+import HeroMap from '../components/home/hero-map';
+import styles from './index.module.css';
 
-import HeroExample from '../examples/home-demo';
+const description =
+  'Build interactive maps, globes, and 3D visualizations with deck.gl, an open-source GPU framework for large datasets.';
 
-const FeatureImage = styled.div`
-  position: absolute;
-  height: 100%;
-  width: 50%;
-  top: 0;
-  right: 0;
-  z-index: -1;
-  border-top: solid 200px transparent;
-  background-image: url(${props => props.src});
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: right top;
-
-  @media screen and (max-width: 768px) {
-    display: none;
-  }
-`;
-
-const TextContainer = styled.div`
-  max-width: 800px;
-  padding: 64px 112px;
-  width: 70%;
-  font-size: 14px;
-
-  h2 {
-    font: bold 32px/48px;
-    margin: 24px 0 16px;
-    position: relative;
-  }
-  h3 {
-    font: bold 16px/24px;
-    margin: 16px 0 0;
-    position: relative;
-  }
-  h3 > img {
-    position: absolute;
-    top: -4px;
-    width: 36px;
-    left: -48px;
-  }
-  hr {
-    border: none;
-    background: #e1e8f0;
-    height: 1px;
-    margin: 24px 0 0;
-    width: 32px;
-    height: 2px;
-  }
-  @media screen and (max-width: 768px) {
-    max-width: 100%;
-    width: 100%;
-    padding: 48px 48px 48px 80px;
-  }
-`;
-
-const EventBanner = styled.div`
-  position: sticky;
-  width: 100%;
-  top: var(--ifm-navbar-height);
-  background: #a01000;
-  padding: 12px;
-  color: #fff !important;
-`;
-
-export default function IndexPage() {
-  const baseUrl = useBaseUrl('/');
+/** Introduces deck.gl over the interactive taxi map. */
+function Hero() {
+  const previewUrl = useBaseUrl('/examples-v10');
+  const quickstartUrl = useBaseUrl('/docs/get-started/getting-started');
+  const examplesUrl = useBaseUrl('/examples');
 
   return (
-    <Layout title="Home" description="deck.gl">
-      <EventBanner >
-        Open Visualization Collaborators Summit 2026: September 9-10 @ Zurich
-        <a href="https://deck.gl/events/zurich-summit-2026/"> sign up</a>
-      </EventBanner>
-      <Home HeroExample={HeroExample}>
-        <div style={{position: 'relative'}}>
-          <FeatureImage src={`${baseUrl}images/maps.jpg`} />
-          <TextContainer>
-            <h2>
-              deck.gl is a GPU-powered framework for visual exploratory data analysis of large
-              datasets.
-            </h2>
-            <hr className="short" />
-
-            <h3>
-              <img src={`${baseUrl}images/icon-layers.svg`} />A Layered Approach to Data
-              Visualization
-            </h3>
-            <p>
-              deck.gl allows complex visualizations to be constructed by composing existing layers,
-              and makes it easy to package and share new visualizations as reusable layers. We
-              already offer a{' '}
-              <a href={`${baseUrl}docs/api-reference/layers`}>catalog of proven layers</a> and we
-              have many more in the works.
-            </p>
-
-            <h3>
-              <img src={`${baseUrl}images/icon-high-precision.svg`} />
-              High-Precision Computations in the GPU
-            </h3>
-            <p>
-              By emulating 64 bit floating point computations in the GPU, deck.gl renders datasets
-              with unparalleled accuracy and performance.
-            </p>
-
-            <h3>
-              <img src={`${baseUrl}images/icon-react.svg`} />
-              React Friendly
-            </h3>
-            <p>
-              deck.gl APIs are designed to reflect the reactive programming paradigm. Whether using
-              Vanilla JS or the React interface, it can handle efficient WebGL2/WebGPU rendering under heavy
-              data load.
-            </p>
-
-            <h3>
-              <img src={`${baseUrl}images/icon-basemap.webp`} />
-              Integration with Base Map Providers
-            </h3>
-            <p>
-              While deck.gl works standalone without a base map, it plays nicely with your favorite
-              base map libraries such as Google Maps, Mapbox, ArcGIS, MapLibre, and more. Where the base map
-              library permits, deck.gl may interleave with 3D map layers to create seamless
-              visualizations.
-            </p>
-          </TextContainer>
+    <section className={styles.hero} aria-labelledby="home-title">
+      <div className={styles.heroCopy}>
+        <a className={styles.previewLink} href={previewUrl}>
+          deck.gl v10 preview <span aria-hidden="true">→</span>
+        </a>
+        <h1 id="home-title">
+          Make big data <span>explorable.</span>
+        </h1>
+        <p>{description}</p>
+        <div className={styles.actions}>
+          <a className={styles.primaryButton} href={quickstartUrl}>
+            Get started <span aria-hidden="true">→</span>
+          </a>
+          <a className={styles.secondaryButton} href={examplesUrl}>
+            Explore examples
+          </a>
         </div>
-      </Home>
+      </div>
+      <HeroMap />
+    </section>
+  );
+}
+
+/** Summarizes the framework's core capabilities using the site's standard columns. */
+function Features() {
+  return (
+    <section className={`container ${styles.features}`} aria-labelledby="features-title">
+      <h2 id="features-title">Built for exploratory analysis</h2>
+      <div className="row">
+        <div className="col col--6">
+          <h3>Composable layers</h3>
+          <p>
+            Build visualizations from a{' '}
+            <Link to="/docs/api-reference/layers">catalog of layers</Link>, or package and share
+            your own layers.
+          </p>
+        </div>
+        <div className="col col--6">
+          <h3>High-precision GPU rendering</h3>
+          <p>
+            Emulated 64-bit floating-point calculations keep large geospatial datasets accurate,
+            even at street-level zoom.
+          </p>
+        </div>
+        <div className="col col--6">
+          <h3>JavaScript and React</h3>
+          <p>
+            Use deck.gl from vanilla JavaScript or{' '}
+            <Link to="/docs/get-started/using-with-react">React</Link>, with rendering on WebGL2 or
+            WebGPU.
+          </p>
+        </div>
+        <div className="col col--6">
+          <h3>Basemap integration</h3>
+          <p>
+            Run deck.gl on its own or{' '}
+            <Link to="/docs/get-started/using-with-map">pair it with a basemap</Link> from Google
+            Maps, Mapbox, ArcGIS, or MapLibre.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Renders the landing map and framework overview. */
+export default function IndexPage() {
+  return (
+    <Layout title="GPU-powered maps and data visualization" description={description}>
+      <PageMetadata image="/images/header-bg.jpg" />
+      <main>
+        <Hero />
+        <Features />
+      </main>
     </Layout>
   );
 }
