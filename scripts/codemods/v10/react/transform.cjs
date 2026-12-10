@@ -455,6 +455,9 @@ function transform(file, api) {
           );
           importHtml();
           changed = true;
+        } else if (child.type === 'JSXElement' && nameOf(child) === htmlName && htmlBinding) {
+          // Already migrated: `<Html>` holds HTML, a map or a function child as it is
+          children.push(child);
         } else if (child.type === 'JSXElement' && isDeckElement(child)) {
           children.push(child);
           /** Where the element's name is imported from. */

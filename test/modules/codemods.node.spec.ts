@@ -196,6 +196,21 @@ describe('v10 react codemod', () => {
     expect(output).toContain('<DeckHtml>');
   });
 
+  it('reports nothing about a map that is already inside <Html>', () => {
+    const transform = require(path.join(CODEMODS, 'react', 'transform.cjs'));
+    /** Reports from running the codemod on its own output for a map child. */
+    const reports: string[] = [];
+    transform(
+      {path: '01-map-child.tsx', source: run('react', '01-map-child.tsx').output},
+      {
+        jscodeshift: jscodeshift.withParser('tsx'),
+        report: (message: string) => reports.push(message)
+      },
+      {}
+    );
+    expect(reports).toEqual([]);
+  });
+
   it('leaves a file that does not import DeckGL alone', () => {
     expect(run('react', '05-unrelated.tsx')).toEqual({output: undefined, reports: []});
   });
