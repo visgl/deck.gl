@@ -4,13 +4,13 @@
 
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react/legacy';
+import {DeckGL, Html} from '@deck.gl/react';
 import type {Device} from '@luma.gl/core';
-import {FirstPersonView} from '@deck.gl/core';
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {FirstPersonView} from '@deck.gl/react/core';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
 import {SphereGeometry} from '@luma.gl/engine';
 
-import type {FirstPersonViewState} from '@deck.gl/core';
+import type {FirstPersonView as DeckFirstPersonView, FirstPersonViewState} from '@deck.gl/core';
 
 // Video created by the NASA Jet Propulsion Laboratory, Public domain, via Wikimedia Commons
 // Source: https://commons.wikimedia.org/wiki/File:NASA_VR-360_Astronaut_Training-_Space_Walk.webm
@@ -62,18 +62,6 @@ export default function App({device}: {device?: Device}) {
     return () => videoEl && videoEl.pause();
   }, []);
 
-  const layer = new SimpleMeshLayer({
-    id: 'video-sphere',
-    data: [0],
-    coordinateSystem: 'meter-offsets',
-    texture: video,
-    mesh: sphere,
-    getPosition: _ => [0, 0, 0],
-    getOrientation: [0, 0, -90],
-    getScale: [1, 1, -1],
-    material: false
-  });
-
   const togglePlay = () => {
     if (isPlaying) {
       video.pause();
@@ -85,20 +73,34 @@ export default function App({device}: {device?: Device}) {
   };
 
   return (
-    <DeckGL
+    // The view comes from a child, so name its type for initialViewState
+    <DeckGL<DeckFirstPersonView>
       device={device}
-      views={new FirstPersonView()}
       initialViewState={INITIAL_VIEW_STATE}
       controller={{scrollZoom: false, doubleClickZoom: false}}
-      layers={[layer]}
       onClick={togglePlay}
       _animate={true}
     >
-      {!isPlaying && (
-        <div style={PLAY_BUTTON_STYLE}>
-          <img src="https://deck.gl/images/play.png" width={150} />
-        </div>
-      )}
+      <FirstPersonView />
+      <SimpleMeshLayer
+        id="video-sphere"
+        data={[0]}
+        coordinateSystem="meter-offsets"
+        texture={video}
+        mesh={sphere}
+        getPosition={_ => [0, 0, 0]}
+        getOrientation={[0, 0, -90]}
+        getScale={[1, 1, -1]}
+        material={false}
+      />
+      {/* Clicks pass through to the canvas, which toggles playback */}
+      <Html pointerEvents="none">
+        {!isPlaying && (
+          <div style={PLAY_BUTTON_STYLE}>
+            <img src="https://deck.gl/images/play.png" width={150} />
+          </div>
+        )}
+      </Html>
     </DeckGL>
   );
 }

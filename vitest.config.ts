@@ -76,8 +76,6 @@ const excludedTests = [
   // Mask tests were commented out on master (luma.gl v9 uniforms API change)
   'test/modules/extensions/mask/mask.spec.ts',
   'test/modules/extensions/mask/mask-pass.spec.ts',
-  // Commented out on master - Transform not exported from @luma.gl/engine
-  'test/modules/layers/path-layer/path-layer-vertex.spec.ts',
   // Commented out on master - collision-filter extension test
   'test/modules/extensions/collision-filter/collision-filter.spec.ts'
 ];
@@ -129,13 +127,6 @@ const aliases = {
 // Linked private luma.gl peers must share resource classes and Arrow types with deck.gl.
 const linkedPeerDedupe = ['@luma.gl/core', '@luma.gl/engine', '@luma.gl/graph', '@luma.gl/shaders', 'apache-arrow'];
 
-// Browser aliases - redirect @deck.gl/test-utils to vitest entry for backwards compatibility
-// until all tests are migrated to import from @deck.gl/test-utils/vitest explicitly
-const browserAliases = {
-  ...aliases,
-  '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src/vitest.ts')
-};
-
 // Shared coverage configuration
 const coverageConfig: TestUserConfig["coverage"] = {
   provider: 'v8' as const,
@@ -160,7 +151,7 @@ const optimizeDepsConfig = {
     '@luma.gl/shaders',
     '@luma.gl/engine/effects',
     '@luma.gl/engine/lighting',
-    '@luma.gl/graph/gpu-graph',
+    '@luma.gl/graph/api',
     'maplibre-gl-v4',
     'maplibre-gl-v5',
     // loaders.gl dependencies
@@ -240,8 +231,11 @@ const projects = [
           testTimeout: 30000,
           typecheck: {
             enabled: true,
-            include: ['test/modules/react/fiber/**/*.test-d.{ts,tsx}'],
-            tsconfig: './test/modules/react/fiber/tsconfig.json'
+            include: [
+              'test/modules/react/fiber/**/*.test-d.{ts,tsx}',
+              'test/modules/layers/**/*.test-d.ts'
+            ],
+            tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },
           sequence: {groupOrder: 1}
         }
@@ -262,27 +256,12 @@ const projects = [
         }
       },
 
-      // Tape compatibility project - verifies the legacy @deck.gl/test-utils entry point
-      {
-        extends: true,
-        resolve: {alias: aliases},
-        test: {
-          name: 'tape-compat',
-          environment: 'node',
-          include: ['test/smoke/**/*.tape.spec.js'],
-          globals: false,
-          testTimeout: 30000,
-          setupFiles: ['./test/setup/vitest-node-setup.ts'],
-          sequence: {groupOrder: 0}
-        }
-      },
-
       // Headless project - unit tests in headless browser
       // Used by test-headless and test-ci
       {
         extends: true,
         define: {...renderTestDefine},
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -325,7 +304,7 @@ const projects = [
       // Used by test-browser
       {
         extends: true,
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -357,7 +336,7 @@ const projects = [
       {
         extends: true,
         define: renderTestDefine,
-        resolve: {alias: browserAliases},
+        resolve: {alias: aliases},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,

@@ -6,6 +6,7 @@
 
 import {Activity, useEffect, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
+import type {MapViewState} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckConnection} from './deck-connection';
 // Through the reconciler entry, so the CommonJS bundles share one copy
@@ -15,15 +16,23 @@ import {
   _useRethrowContentError as useRethrowContentError,
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
-import {HtmlViewContext, findViewport, useDeckConnection} from './viewport-hooks';
+import {HtmlViewContext, findViewport, useDeckConnection, useViewState} from './viewport-hooks';
 
-/** Props of `<Html>`. */
-export type HtmlProps = {
-  /** React content. Renders in its own root, with the context of the tree around `<Html>`. */
-  children?: ReactNode;
+/**
+ * Props of `<Html>`.
+ * @typeParam ViewStateT The view state type of `viewId`'s view, which a render function child
+ * receives. Default: `MapViewState`.
+ */
+export type HtmlProps<ViewStateT = MapViewState> = {
   /**
-   * Places the element in this view's area. Default: over the whole canvas. The viewport hooks
-   * inside `<Html>` use this view too.
+   * React content. Renders in its own root, with the context of the tree around `<Html>`. A
+   * function receives the view state of the view, as `useViewState` returns it, and renders again
+   * when the camera changes. It renders once deck.gl has drawn the view.
+   */
+  children?: ReactNode | ((viewState: ViewStateT) => ReactNode);
+  /**
+   * Places the element in this view's area. Default: over the whole canvas. The view hooks inside
+   * `<Html>` use this view too.
    */
   viewId?: string;
   /**
@@ -40,8 +49,9 @@ export type HtmlProps = {
    */
   behind?: boolean;
   /**
-   * CSS `pointer-events` of the element. Default `'none'`, so the canvas keeps getting input. Give
-   * interactive content `pointer-events: auto`, as widgets do.
+   * CSS `pointer-events` of the content. Default `'auto'`, so buttons and links work. The element
+   * itself, which covers its view, never takes input: the canvas gets it everywhere but on the
+   * content. Set `'none'` for content that should not block the canvas, such as a label.
    */
   pointerEvents?: CSSProperties['pointerEvents'];
   /** Class name of the element. */
@@ -62,24 +72,98 @@ function isHtmlHost(element: Element): boolean {
 }
 
 /**
+ * What placement last did to an `<Html>`'s element, so a frame only touches the DOM for what
+ * changed. Each `<Html>` owns one.
+ * @internal Exported for tests.
+ */
+export type Placed = {
+  /** The canvas the element was last ordered beside. */
+  canvas: HTMLCanvasElement | null;
+  /** Whether it was ordered before the canvas. */
+  behind: boolean;
+  /** The inline styles placement last wrote. */
+  left: string;
+  top: string;
+  width: string;
+  height: string;
+  transform: string;
+};
+
+/** A style value no placement writes, so the next placement writes that style. */
+const UNSET = '\0';
+
+/**
+ * Creates the state of an element that has not been placed.
+ * @returns The state.
+ * @internal Exported for tests.
+ */
+export function createPlaced(): Placed {
+  return {
+    canvas: null,
+    behind: false,
+    left: UNSET,
+    top: UNSET,
+    width: UNSET,
+    height: UNSET,
+    transform: UNSET
+  };
+}
+
+/**
+ * Makes the next placement write every style again. `<Html>` calls it after it applies the
+ * `style` prop, which may have set one of the styles placement owns.
+ * @param placed The element's last placement.
+ */
+function forgetPlacedStyles(placed: Placed): void {
+  placed.left = placed.top = placed.width = placed.height = placed.transform = UNSET;
+}
+
+/**
+ * Writes the styles that changed since the last placement.
+ * @param element The element to style.
+ * @param placed The element's last placement, updated in place.
+ * @param next The styles the element should have.
+ */
+function writePlacedStyles(
+  element: HTMLElement,
+  placed: Placed,
+  next: Pick<Placed, 'left' | 'top' | 'width' | 'height' | 'transform'>
+): void {
+  const style = element.style;
+  for (const key of ['left', 'top', 'width', 'height', 'transform'] as const) {
+    if (placed[key] !== next[key]) {
+      style[key] = placed[key] = next[key];
+    }
+  }
+}
+
+/**
  * Puts the element beside the canvas its view draws into, and sizes and moves it there.
  * @param element The element `<Html>` renders into.
  * @param connection The connection of the enclosing `DeckGL`.
  * @param placement Where to put the element.
+ * @param placed What the last call did to the element, updated in place. Default: nothing, so
+ * the element is ordered and every style is written.
  * @returns Whether the element could be placed. It can't before deck.gl first draws the view.
  * @internal Exported for tests.
  */
 export function placeElement(
   element: HTMLElement,
   connection: DeckConnection,
-  placement: Placement
+  placement: Placement,
+  placed: Placed = createPlaced()
 ): boolean {
   const canvas = connection.getCanvas(placement.viewId);
   const container = canvas?.parentElement;
   if (!canvas || !container) {
     return false;
   }
-  if (placement.behind) {
+  /** Whether the element should be before the canvas. */
+  const behind = Boolean(placement.behind);
+  if (placed.canvas === canvas && placed.behind === behind && element.parentElement === container) {
+    // Already ordered beside this canvas. Nothing else moves the element, and checking its
+    // order again on every frame walks its siblings, which is slow with many `<Html>` elements.
+  } else if (behind) {
     // Placed when only other `<Html>` elements lie between it and the canvas. Checking for the
     // canvas right after it would move each of two `behind` elements on every frame.
     let next = element.parentElement === container ? element.nextElementSibling : null;
@@ -103,24 +187,26 @@ export function placeElement(
     }
     anchor.after(element);
   }
+  placed.canvas = canvas;
+  placed.behind = behind;
 
-  // An external canvas can be offset in its parent
-  const offsetX = canvas.offsetParent === container ? canvas.offsetLeft : 0;
-  const offsetY = canvas.offsetParent === container ? canvas.offsetTop : 0;
+  /** The canvas's offset and size, read once per frame for every `<Html>` beside it. */
+  const {offsetX, offsetY, width, height} = connection.getCanvasBox(canvas);
   const {viewId, position, center} = placement;
-  const style = element.style;
   if (position) {
     const viewport = findViewport(connection, viewId);
     if (!viewport) {
       return false;
     }
     const [x, y] = viewport.project(position);
-    style.left = `${offsetX}px`;
-    style.top = `${offsetY}px`;
-    style.width = '';
-    style.height = '';
     const centering = center ? ' translate(-50%, -50%)' : '';
-    style.transform = `translate3d(${viewport.x + x}px, ${viewport.y + y}px, 0)${centering}`;
+    writePlacedStyles(element, placed, {
+      left: `${offsetX}px`,
+      top: `${offsetY}px`,
+      width: '',
+      height: '',
+      transform: `translate3d(${viewport.x + x}px, ${viewport.y + y}px, 0)${centering}`
+    });
     return true;
   }
   if (viewId) {
@@ -128,19 +214,33 @@ export function placeElement(
     if (!viewport) {
       return false;
     }
-    style.left = `${offsetX + viewport.x}px`;
-    style.top = `${offsetY + viewport.y}px`;
-    style.width = `${viewport.width}px`;
-    style.height = `${viewport.height}px`;
+    writePlacedStyles(element, placed, {
+      left: `${offsetX + viewport.x}px`,
+      top: `${offsetY + viewport.y}px`,
+      width: `${viewport.width}px`,
+      height: `${viewport.height}px`,
+      transform: ''
+    });
   } else {
     // Over the canvas, which may not fill its parent
-    style.left = `${offsetX}px`;
-    style.top = `${offsetY}px`;
-    style.width = `${canvas.offsetWidth}px`;
-    style.height = `${canvas.offsetHeight}px`;
+    writePlacedStyles(element, placed, {
+      left: `${offsetX}px`,
+      top: `${offsetY}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+      transform: ''
+    });
   }
-  style.transform = '';
   return true;
+}
+
+/**
+ * Calls an `<Html>` render function with the view state of its view, inside the content's root.
+ * @param props.render The render function.
+ */
+function ViewStateChildren<ViewStateT>({render}: {render: (viewState: ViewStateT) => ReactNode}) {
+  const viewState = useViewState<ViewStateT>();
+  return viewState ? render(viewState) : null;
 }
 
 /**
@@ -149,16 +249,16 @@ export function placeElement(
  * the context of the tree around `<Html>`. The element is placed after each frame deck.gl draws,
  * so it moves with the camera in the same frame. Experimental.
  */
-export function Html({
+export function Html<ViewStateT = MapViewState>({
   children,
   viewId,
   position,
   center,
   behind,
-  pointerEvents = 'none',
+  pointerEvents = 'auto',
   className,
   style
-}: HtmlProps): null {
+}: HtmlProps<ViewStateT>): null {
   const connection = useDeckConnection('Html');
   const Bridge = useOptionalContextBridge();
   const onContentError = useRethrowContentError();
@@ -171,8 +271,24 @@ export function Html({
     host.setAttribute(HTML_HOST_ATTRIBUTE, '');
     return host;
   });
+  /**
+   * The element inside {@link element} that the children render into. It has no box of its own
+   * (`display: contents`), so the children lay out in the element, and it carries the content's
+   * `pointer-events`, which they inherit.
+   */
+  const [contentElement] = useState<HTMLDivElement | null>(() => {
+    if (!element) {
+      return null;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'contents';
+    element.append(wrapper);
+    return wrapper;
+  });
   /** The latest placement props, for placing after a frame. */
   const placement = useRef<Placement>({viewId, position, center, behind});
+  /** What placement last did to the element. */
+  const placedState = useRef<Placed>(createPlaced());
   /** The mounted children. */
   const mounted = useRef<MountedReactContent | null>(null);
   /** The styles last applied from `style`, so removed keys can be cleared. */
@@ -189,8 +305,8 @@ export function Html({
     const tree = <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>;
     if (mounted.current) {
       mounted.current.update(tree);
-    } else if (element) {
-      mounted.current = mountReactContent(element, tree, Bridge, onContentError);
+    } else if (contentElement) {
+      mounted.current = mountReactContent(contentElement, tree, Bridge, onContentError);
     }
   };
 
@@ -203,8 +319,11 @@ export function Html({
     if (!element) {
       return;
     }
-    const placed = revealed.current && placeElement(element, connection, placement.current);
-    element.hidden = !placed;
+    const placed =
+      revealed.current && placeElement(element, connection, placement.current, placedState.current);
+    if (element.hidden === placed) {
+      element.hidden = !placed;
+    }
     if (placed !== shown.current) {
       shown.current = placed;
       renderContent();
@@ -223,7 +342,12 @@ export function Html({
       }
     }
     appliedStyle.current = {...style};
-    Object.assign(element.style, style, {position: 'absolute', pointerEvents});
+    // The element covers its view, so it lets input through to the canvas. Its content takes it.
+    Object.assign(element.style, style, {position: 'absolute', pointerEvents: 'none'});
+    if (contentElement) {
+      contentElement.style.pointerEvents = pointerEvents ?? '';
+    }
+    forgetPlacedStyles(placedState.current);
     // Place now too: a prop that moves the element applies without waiting for a frame
     place();
   });
@@ -247,7 +371,9 @@ export function Html({
 
   useIsomorphicLayoutEffect(() => {
     content.current = (
-      <HtmlViewContext.Provider value={viewId}>{children}</HtmlViewContext.Provider>
+      <HtmlViewContext.Provider value={viewId}>
+        {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+      </HtmlViewContext.Provider>
     );
     renderContent();
   });

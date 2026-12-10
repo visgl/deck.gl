@@ -3,9 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 import {Buffer, type Device, type BufferLayout, type VertexFormat} from '@luma.gl/core';
-import {DynamicBuffer} from '@luma.gl/core/dynamic';
+import {DynamicBuffer} from '@luma.gl/graph/api';
 import type {GPUVectorModel} from '@luma.gl/engine';
-import {GPUVector, GPUConstant} from '@luma.gl/graph/gpu-data';
+import {GPUVector, GPUConstant} from '@luma.gl/graph/api';
 import type {BitmapMappingProps} from './bitmap-layer-mapping';
 import type {BitmapBoundingBox} from './bitmap-layer';
 import type {ColumnSource} from '@deck.gl/core/arrow';

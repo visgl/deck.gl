@@ -20,9 +20,10 @@ describe('native entrypoint export matrix', () => {
       'createLayerComponent',
       'createViewComponent',
       'createWidgetComponent',
+      'useAfterRender',
       'useDeck',
-      'useViewport',
-      'useViewportListener'
+      'useProjection',
+      'useViewState'
     ]);
     expect(dom).not.toHaveProperty('Deckgl');
   });

@@ -524,7 +524,7 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
           : this.decodeTransparentColor(transparentColor)
       };
       model.shaderInputs.setProps({bitmap: bitmapProps});
-      model.draw(this.context.renderPass);
+      model.draw(this.context.renderPass, opts.modelDrawOptions);
     }
   }
 

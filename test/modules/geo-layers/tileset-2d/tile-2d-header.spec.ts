@@ -45,7 +45,7 @@ test('Tile2DHeader#Cancel request if not selected', async () => {
   let onTileLoadCalled = 0;
   let onTileErrorCalled = 0;
 
-  const requestScheduler = new RequestScheduler({throttleRequests: true, maxRequests: 1});
+  const requestScheduler = new RequestScheduler({throttleRequests: true, maxConcurrency: 1});
   const opts = {
     requestScheduler,
     getRequestPriority,
@@ -73,7 +73,7 @@ test('Tile2DHeader#Cancel request if not selected', async () => {
 
 test('Tile2DHeader#request priority', async () => {
   const requestOrder: string[] = [];
-  const requestScheduler = new RequestScheduler({throttleRequests: true, maxRequests: 1});
+  const requestScheduler = new RequestScheduler({throttleRequests: true, maxConcurrency: 1});
   const opts = {
     requestScheduler,
     getRequestPriority: tile => (tile.id === 'preferred' ? 0 : 10),
@@ -101,7 +101,7 @@ test('Tile2DHeader#request priority', async () => {
 });
 
 test('Tile2DHeader#abort', async () => {
-  const requestScheduler = new RequestScheduler({throttleRequests: true, maxRequests: 1});
+  const requestScheduler = new RequestScheduler({throttleRequests: true, maxConcurrency: 1});
   let onTileLoadCalled = false;
   let onTileErrorCalled = false;
 
@@ -125,7 +125,7 @@ test('Tile2DHeader#abort', async () => {
 });
 
 test('Tile2DHeader#reload', async () => {
-  const requestScheduler = new RequestScheduler({throttleRequests: true, maxRequests: 2});
+  const requestScheduler = new RequestScheduler({throttleRequests: true, maxConcurrency: 2});
   const getTileData = (result, delay) =>
     new Promise(resolve => {
       /* global setTimeout */

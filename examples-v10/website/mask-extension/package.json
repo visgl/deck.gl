@@ -9,15 +9,14 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/tables": "^5.0.3",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@mui/material": "^9.6.0",
+    "@loaders.gl/tables": "^5.0.5",
     "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "deck.gl": "^10.0.0-alpha.2",
-    "@deck.gl/react": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -25,6 +24,9 @@
   },
   "devDependencies": {
     "typescript": "^4.6.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: Copyright (c) vis.gl contributors
 
+import type {LayerDrawOptions} from '@deck.gl/core';
 import {ArrowTextLayer, type ArrowTextLayerProps} from '@deck.gl/proposals/layers';
 import type {ArrowTextRenderer} from '@luma.gl/engine/arrow';
 import {Buffer, type RenderPass} from '@luma.gl/core';
-import {Model} from '@luma.gl/engine';
-import {DrawCommandBuffer} from '@luma.gl/graph/gpu-core';
-import type {TextStorageModel} from '@luma.gl/engine/text-experimental';
+import {DrawCommandBuffer} from '@luma.gl/graph/api';
+import type {TextStorageModel} from '@luma.gl/engine/text/experimental';
 
 export type GPUCulledTextDraw = {
   selectedGlyphRecords: Buffer;
@@ -59,14 +59,16 @@ export class GPUCulledArrowTextLayer extends ArrowTextLayer {
     };
   }
 
-  protected override drawTextRenderer(renderer: ArrowTextRenderer, renderPass: RenderPass): void {
-    if (!this.culledDraw || renderer.resolvedModel !== 'storage-row-indexed') return;
+  protected override drawTextRenderer(
+    renderer: ArrowTextRenderer,
+    renderPass: RenderPass,
+    opts?: LayerDrawOptions
+  ): void {
+    const {culledDraw} = this;
+    if (!culledDraw || renderer.resolvedModel !== 'storage-row-indexed') return;
     const model = renderer.model;
-    model.setAttributes({compactGlyphVertexData: this.culledDraw.selectedGlyphRecords});
-    model.setInstanceCount(0);
-    if (Model.prototype.draw.call(model, renderPass)) {
-      this.culledDraw.drawCommands.draw(renderPass, 0);
-    }
+    model.setAttributes({compactGlyphVertexData: culledDraw.selectedGlyphRecords});
+    model.drawIndirect(renderPass, culledDraw.drawCommands.buffer, 0, opts?.modelDrawOptions);
   }
 }
 
