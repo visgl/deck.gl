@@ -2,10 +2,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {beforeAll, expect, test} from 'vitest';
-import {_CustomProjectionView as CustomProjectionView, type Viewport} from '@deck.gl/core';
-import {TerrainLayer, Tile2DHeader} from '@deck.gl/geo-layers';
+import {beforeAll, expect, test, vi} from 'vitest';
+import {
+  _CustomProjectionView as CustomProjectionView,
+  GlobeView,
+  LayerManager,
+  MapView,
+  type Viewport
+} from '@deck.gl/core';
+import {TerrainLayer, Tile2DHeader, TileLayer} from '@deck.gl/geo-layers';
 import type {MeshAttributes} from '@loaders.gl/core/schema';
+import {NullDevice} from '@luma.gl/core/test-utils';
 import {tileToBoundingBox} from '../../../modules/geo-layers/src/tileset-2d';
 
 /** Source tile zoom shared by the fixtures. */
@@ -159,4 +166,120 @@ test('TerrainLayer#CustomProjectionView keeps the mesh when only the view resolu
   const after = update(fineViewport);
   expect(after.terrain).toBe(before.terrain);
   expect(after.id).toBe(before.id);
+});
+
+/** Starts loading a single terrain tile through the layer manager. */
+function startTiledTerrain(viewport: Viewport) {
+  const fetch = vi.fn(async () => ({
+    header: {
+      boundingBox: [
+        [256, 256, 0],
+        [260, 260, 0]
+      ]
+    },
+    attributes: {
+      POSITION: {
+        size: 3,
+        value: new Float32Array([256, 256, 0, 260, 256, 0, 260, 260, 0, 256, 260, 0])
+      },
+      TEXCOORD_0
+    },
+    indices: {size: 1, value: new Uint32Array([0, 1, 2, 0, 2, 3])}
+  }));
+  const layer = new TerrainLayer({elevationData: 'terrain/{z}/{x}/{y}.png', maxZoom: 0, fetch});
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: (error: Error) => {
+      throw error;
+    }
+  });
+  manager.setLayers([layer]);
+  return {device, fetch, layer, manager};
+}
+
+/** Updates layers until the selected terrain tile has a mesh sublayer. */
+async function waitForTerrainTile(manager: LayerManager, layer: TerrainLayer): Promise<TileLayer> {
+  await expect
+    .poll(() => {
+      manager.updateLayers();
+      const tileLayer = layer.getSubLayers()[0];
+      return layer.isLoaded && tileLayer instanceof TileLayer && tileLayer.getSubLayers().length;
+    })
+    .toBe(1);
+  return layer.getSubLayers()[0] as TileLayer;
+}
+
+test.each([
+  {name: 'MapView', ViewClass: MapView},
+  {name: 'GlobeView', ViewClass: GlobeView},
+  {name: 'CustomProjectionView', ViewClass: CustomProjectionView}
+])('TerrainLayer keeps loaded tiles when only $name resolution changes', async ({ViewClass}) => {
+  const viewProps = {id: 'terrain-view', crs: '+proj=eqearth +datum=WGS84 +units=m'};
+  const view = new ViewClass(viewProps);
+  await view.initialize();
+  const fineView = new ViewClass({...viewProps, resolution: 64});
+  await fineView.initialize();
+  const viewportOptions = {
+    width: 400,
+    height: 300,
+    viewState: {
+      center: [0, 0, 0] as [number, number, number],
+      longitude: 0,
+      latitude: 0,
+      zoom: TILE_ZOOM
+    }
+  };
+  const coarseViewport = view.makeViewport(viewportOptions)!;
+  const fineViewport = fineView.makeViewport(viewportOptions)!;
+  expect(fineViewport.projectionSignature).not.toBe(coarseViewport.projectionSignature);
+
+  const {device, fetch, layer, manager} = startTiledTerrain(coarseViewport);
+  try {
+    const tileset = (await waitForTerrainTile(manager, layer)).state.tileset!;
+    const content = tileset.selectedTiles![0].content;
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    manager.setViewports([fineViewport], [fineView]);
+    manager.updateLayers();
+
+    const fineTileset = (await waitForTerrainTile(manager, layer)).state.tileset;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fineTileset).toBe(tileset);
+    expect(tileset.selectedTiles![0].content).toBe(content);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('TerrainLayer drops old tiled meshes while tiles for a new CRS load', async () => {
+  const view = new CustomProjectionView({crs: '+proj=eqearth +lon_0=10 +datum=WGS84 +units=m'});
+  await view.initialize();
+  const nextViewport = view.makeViewport({
+    width: 400,
+    height: 300,
+    viewState: {center: [0, 0, 0], zoom: TILE_ZOOM}
+  })!;
+  expect(nextViewport.crs.signature).not.toBe(viewport.crs?.signature);
+
+  const {device, fetch, layer, manager} = startTiledTerrain(viewport);
+  try {
+    const originalTileLayer = await waitForTerrainTile(manager, layer);
+    const originalTileset = originalTileLayer.state.tileset!;
+    fetch.mockImplementationOnce(() => new Promise(() => {}));
+
+    manager.setViewports([nextViewport], [view]);
+    manager.updateLayers();
+
+    expect(manager.getLayers().filter(sublayer => !sublayer.isComposite)).toHaveLength(0);
+    const nextTileLayer = layer.getSubLayers()[0] as TileLayer;
+    expect(nextTileLayer.id).not.toBe(originalTileLayer.id);
+    expect(originalTileset.tiles).toHaveLength(0);
+    await expect.poll(() => fetch.mock.calls.length).toBe(2);
+    expect(layer.isLoaded).toBe(false);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
 });

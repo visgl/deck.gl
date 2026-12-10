@@ -493,11 +493,18 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       zoomOffset
     } = this.props;
 
+    const {viewport} = this.context;
     if (this.state.isTiled) {
+      const tileProps = this.getSubLayerProps({id: 'tiles'});
       return new TileLayer<MeshAndTexture>(
-        this.getSubLayerProps({
-          id: 'tiles'
-        }),
+        {
+          ...tileProps,
+          // Drop meshes in the old CRS while the new tiles load.
+          id:
+            viewport instanceof CustomProjectionViewport
+              ? `${tileProps.id}-${viewport.crs.signature}`
+              : tileProps.id
+        },
         {
           getTileData: this.getTiledTerrainData.bind(this),
           renderSubLayers: this.renderSubLayers.bind(this),
@@ -508,11 +515,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
               texture: urlTemplateToUpdateTrigger(texture),
               meshMaxError,
               elevationDecoder,
-              projectionMode: this.context.viewport.projectionMode,
-              // The meshes of a custom projection are in its CRS
-              crs: this.context.viewport.crs
-                ? this.context.viewport.projectionSignature
-                : undefined,
+              projectionMode: viewport.projectionMode,
               zoomOffset
             }
           },
@@ -540,7 +543,6 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
     }
 
     const SubLayerClass = this.getSubLayerClass('mesh', SimpleMeshLayer);
-    const {viewport} = this.context;
     // `_subLayerProps.mesh` overrides are looked up by the id 'mesh'.
     const meshProps = this.getSubLayerProps({id: 'mesh'});
     return new SubLayerClass(meshProps, {

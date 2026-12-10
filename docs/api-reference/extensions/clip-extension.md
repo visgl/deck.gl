@@ -64,7 +64,7 @@ Supported format: `[left, bottom, right, top]`
 
 To clip across the antimeridian, use a `left` more than 180° greater than `right`, e.g. `[170, -20, -170, 20]`. Other reversed edges are re-ordered. Crossing regions 180° or wider, and clipping with `clipByInstance: true`, need two layers.
 
-In a [CustomProjectionView](../core/custom-projection-view.md), the bounds are in the layer's source coordinates. The projection can rotate the bounds and bend their edges, so the layer clips to a polygon of up to 64 projected positions on the outline of the bounds. The layer halves the edges until the polygon is within half a pixel of the projected outline at the view center. Each half of a tile edge is an edge of a child tile, so tiles of different levels have the same vertices on a shared edge. If a tile needs more than 64 positions, its outline can be more than half a pixel from the outline of a neighbor tile.
+In a [CustomProjectionView](../core/custom-projection-view.md), the bounds are in the layer's source coordinates, and the layer clips to their projected outline, which can be rotated and curved. The outline has at most 64 vertices, so a strongly curved tile edge can be more than half a pixel from the edge of its neighbor.
 
 #### `clipByInstance` (boolean, optional) {#clipbyinstance}
 
