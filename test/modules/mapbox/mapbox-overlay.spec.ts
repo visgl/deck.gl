@@ -18,6 +18,7 @@ import {
 import MapboxLayerGroup from '@deck.gl/mapbox/mapbox-layer-group';
 import {FlyToInterpolator, GlobeView, MapView} from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
+import {nullAdapter} from '@luma.gl/core/test-utils';
 
 import MockMapboxMap from './mapbox-gl-mock/map';
 import {DEFAULT_PARAMETERS, approxDeepEqual} from './fixtures';
@@ -69,6 +70,92 @@ test('MapboxOverlay#overlaid passes pixelSizeSource css-dpr', () => {
   ).toBe('css-dpr');
 
   map.removeControl(overlay);
+});
+
+test('MapboxOverlay#overlaid first frame is drawn at the map size', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  Object.assign(mapContainer.style, {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '400px',
+    height: '300px'
+  });
+  document.body.appendChild(mapContainer);
+
+  const frameSizes: [number, number][] = [];
+  const overlay = new MapboxOverlay({
+    // Does not need a GL context
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: [],
+    // The map redraws the overlay from its own render event, as soon as Deck is ready
+    onLoad: () => map.fire({type: 'render'}),
+    onAfterRender: () => {
+      const canvasContext = overlay._deck.device.getDefaultCanvasContext();
+      frameSizes.push(canvasContext.getDrawingBufferSize());
+    }
+  });
+
+  map.addControl(overlay);
+
+  try {
+    await vi.waitFor(() => expect(frameSizes.length).toBeGreaterThan(0));
+
+    expect(frameSizes[0], 'Not drawn at the default 300x150 canvas size').toEqual([400, 300]);
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
+});
+
+test('MapboxOverlay#overlaid first frame after a late insert is drawn at the map size', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  Object.assign(mapContainer.style, {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '400px',
+    height: '300px'
+  });
+
+  const frameSizes: [number, number][] = [];
+  const overlay = new MapboxOverlay({
+    // Does not need a GL context
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: [],
+    onAfterRender: () => {
+      const canvasContext = overlay._deck.device.getDefaultCanvasContext();
+      frameSizes.push(canvasContext.getDrawingBufferSize());
+    }
+  });
+
+  map.addControl(overlay);
+  try {
+    // The overlay is mounted to the map, but the map itself has no layout yet.
+    await vi.waitFor(() => expect(overlay._deck?.isInitialized).toBe(true));
+    map.fire({type: 'render'});
+    expect(frameSizes).toEqual([]);
+
+    document.body.appendChild(mapContainer);
+    map.fire({type: 'resize'});
+    map.fire({type: 'render'});
+    await vi.waitFor(() => expect(frameSizes.length).toBeGreaterThan(0));
+
+    expect(frameSizes[0], 'Not drawn at the default 300x150 canvas size').toEqual([400, 300]);
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
 });
 
 test('MapboxOverlay#overlaid removes its container', () => {

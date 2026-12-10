@@ -123,7 +123,7 @@ describe('GPUVector deck layers', () => {
       return true;
     });
     layer.state = {
-      model: {drawBatches, setBindings},
+      model: {device: {type: 'webgpu'}, parameters: {}, drawBatches, setBindings},
       styleBuffer: {
         write,
         byteLength: 512,
@@ -131,9 +131,15 @@ describe('GPUVector deck layers', () => {
       }
     } as never;
 
-    layer.draw({renderPass: {} as RenderPass});
+    const renderPass = {} as RenderPass;
+    const modelDrawOptions = {pipelineParameters: {depthWriteEnabled: false}};
+    layer.draw({renderPass, modelDrawOptions});
 
-    expect(drawBatches).toHaveBeenCalledOnce();
+    expect(drawBatches).toHaveBeenCalledExactlyOnceWith(
+      renderPass,
+      expect.anything(),
+      modelDrawOptions
+    );
     expect(drawBatches.mock.calls[0]![1].vectors).toEqual({positions, radii});
     expect(bindings.map(binding => binding.offset)).toEqual([0, 256]);
     expect(bindings.map(binding => binding.size)).toEqual([48, 48]);
@@ -166,7 +172,7 @@ function makeChunkedVector<FormatT extends GPUVectorFormat>(
         length,
         byteStride: bytesPerRow,
         rowByteLength: bytesPerRow,
-        ownsBuffer: false
+        bufferOwnership: 'borrow'
       })
   );
   return new GPUVector({type: 'data', name, format, data, ownsData: false});
