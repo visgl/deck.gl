@@ -155,3 +155,25 @@ Use the compatibility `TileLayer` for existing subclasses that depend on its int
 ## Picking
 
 Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, matching `TileLayerPickingInfo`.
+
+## Shared terrain
+
+The experimental `Terrain2DLayer` draws height fields from a loaders.gl `TerrainSource`
+in orthographic Cartesian views. The provider's horizontal grid coordinates must
+use the same Cartesian units as the view. Each layer creates its own drawable
+meshes, while one `Tileset2D` shares tile requests and decoded height fields across
+all consumers. The application owns the shared tileset and finalizes it after
+removing its consumers.
+
+```ts
+import {Tileset2D} from '@deck.gl/geo-layers';
+import {Terrain2DLayer} from '@deck.gl/proposals/layers';
+import type {TerrainSourceTile} from '@loaders.gl/tiles/terrain';
+
+// terrainSource is a TerrainSource configured for the application's height-grid provider.
+const tileset = new Tileset2D<TerrainSourceTile>({tileSource: terrainSource});
+const layers = [
+  new Terrain2DLayer({id: 'terrain-left', data: tileset, viewIds: ['left']}),
+  new Terrain2DLayer({id: 'terrain-right', data: tileset, viewIds: ['right']})
+];
+```

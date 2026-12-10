@@ -66,3 +66,4 @@ export {Tile2DLayer} from './tile-2d-layer/index';
 export type {Tile2DLayerPickingInfo, Tile2DLayerProps} from './tile-2d-layer/index';
 export {MVT2DLayer} from './mvt-2d-layer/mvt-2d-layer';
 export type {MVT2DData, MVT2DLayerProps} from './mvt-2d-layer/mvt-2d-layer';
+export {Terrain2DLayer, type Terrain2DLayerProps} from './terrain-2d-layer/terrain-2d-layer';
