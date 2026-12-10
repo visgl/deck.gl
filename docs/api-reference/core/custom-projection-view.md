@@ -25,6 +25,7 @@ The view resolves its CRS descriptor asynchronously using `projectionEngine.getC
 
 - `TileLayer` uses the WGS84 bounds of the visible ground to select Web Mercator (OSM) tiles. It uses the ground resolution at the view center to choose the tile level. Each tile has a `bbox` in WGS84. A sublayer such as `BitmapLayer` can use these bounds to draw the tile in the view's projection.
 - `MVTLayer` selects Web Mercator tiles the same way as `TileLayer`. It clips features to the projected outline of each tile. See [ClipExtension](../extensions/clip-extension.md#clipbounds).
+- `TerrainLayer` builds each tile mesh on the Web Mercator grid of its images. It converts the mesh vertices to the view CRS on the CPU. If you use a single mesh, give its `bounds` in WGS84 longitude and latitude.
 
 ## Constructor
 
@@ -93,7 +94,6 @@ Limitations:
 
 - Tiled layers do not support tile matrix sets defined in the view CRS.
 - With `resolution: 0`, `MVTLayer` draws straight feature edges between vertices. This can leave gaps along curved tile edges.
-- `TerrainLayer` is not supported.
 - `Tile3DLayer`, `WMSLayer` and layers built on them are not supported. The loaders.gl `Tileset3D` traversal makes a top-down copy of the viewport without the CRS of the view, so it cannot select tiles.
 - `BitmapLayer` approximates the projection with a triangle mesh. A positive `resolution` creates an interior grid in the source CRS and projects every grid vertex; higher values improve the approximation at a higher processing cost. [`_projectionTolerance`](../layers/bitmap-layer.md#_projectiontolerance) adds adaptive refinement. Image coordinates are linearly interpolated within each triangle. Subdivision cannot correct an image's pixel-to-coordinate mapping when it differs from the declared source CRS.
 - Great-circle paths are not supported by `GreatCircleLayer` or `ArcLayer` with `greatCircle: true`. They fall back to ordinary arcs between projected endpoints, as with `greatCircle: false`. To preserve a great-circle path, sample it in geographic coordinates and render the samples with `PathLayer`.
