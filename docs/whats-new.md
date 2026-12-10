@@ -46,6 +46,10 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 - [**Color scales**](./api-reference/core/layer.md#sql-accessor-inputs) — Map Arrow values to colors with SQL.
 - [`_LegendWidget`](./api-reference/widgets/color-scale-widget.md) 🧪 displays legends for SQL color scales on visible layers.
 
+### ArcGIS
+
+The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.x starting with 5.2.12, alongside 4.x.
+
 ### React
 
 The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, widgets and effects are React elements.
@@ -54,7 +58,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - **Map integrations** 🚧 — Use dedicated React entry points for [Mapbox](./developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](./developer-guide/react/base-maps/using-with-maplibre.md), and [Google Maps](./developer-guide/react/base-maps/using-with-google-maps.md).
 - **Migration** — The previous React API stays available from [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). See the [upgrade guide](./upgrade-guide.md#deckglreact).
 - [**React widget UI**](./developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
-- [**View hooks**](./api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](./api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](./api-reference/react/hooks.md#usedeck).
+- [**View hooks**](./api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](./api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](./api-reference/react/hooks.md#usedeck). [`useAfterRender`](./api-reference/react/hooks.md#useafterrender) runs a callback after each frame without a React render.
 - [**`<Html>`**](./api-reference/react/html.md) 🧪 — Renders HTML inside `DeckGL`: over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame. A [function child](./api-reference/react/html.md#children) gets the view's view state, to control a base map under the canvas.
 - **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, the built-in widgets' tooltip props, and `PopupWidget`'s `content` and `marker` take React content, rendered with the app's context.
 

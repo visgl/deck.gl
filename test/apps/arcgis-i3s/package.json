@@ -9,6 +9,6 @@
     "@loaders.gl/tiles-3d": "^5.0.5"
   },
   "devDependencies": {
-    "vite": "^7.3.1"
+    "vite": "^8.4.2"
   }
 }

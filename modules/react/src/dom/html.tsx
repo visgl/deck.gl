@@ -71,24 +71,98 @@ function isHtmlHost(element: Element): boolean {
 }
 
 /**
+ * What placement last did to an `<Html>`'s element, so a frame only touches the DOM for what
+ * changed. Each `<Html>` owns one.
+ * @internal Exported for tests.
+ */
+export type Placed = {
+  /** The canvas the element was last ordered beside. */
+  canvas: HTMLCanvasElement | null;
+  /** Whether it was ordered before the canvas. */
+  behind: boolean;
+  /** The inline styles placement last wrote. */
+  left: string;
+  top: string;
+  width: string;
+  height: string;
+  transform: string;
+};
+
+/** A style value no placement writes, so the next placement writes that style. */
+const UNSET = '\0';
+
+/**
+ * Creates the state of an element that has not been placed.
+ * @returns The state.
+ * @internal Exported for tests.
+ */
+export function createPlaced(): Placed {
+  return {
+    canvas: null,
+    behind: false,
+    left: UNSET,
+    top: UNSET,
+    width: UNSET,
+    height: UNSET,
+    transform: UNSET
+  };
+}
+
+/**
+ * Makes the next placement write every style again. `<Html>` calls it after it applies the
+ * `style` prop, which may have set one of the styles placement owns.
+ * @param placed The element's last placement.
+ */
+function forgetPlacedStyles(placed: Placed): void {
+  placed.left = placed.top = placed.width = placed.height = placed.transform = UNSET;
+}
+
+/**
+ * Writes the styles that changed since the last placement.
+ * @param element The element to style.
+ * @param placed The element's last placement, updated in place.
+ * @param next The styles the element should have.
+ */
+function writePlacedStyles(
+  element: HTMLElement,
+  placed: Placed,
+  next: Pick<Placed, 'left' | 'top' | 'width' | 'height' | 'transform'>
+): void {
+  const style = element.style;
+  for (const key of ['left', 'top', 'width', 'height', 'transform'] as const) {
+    if (placed[key] !== next[key]) {
+      style[key] = placed[key] = next[key];
+    }
+  }
+}
+
+/**
  * Puts the element beside the canvas its view draws into, and sizes and moves it there.
  * @param element The element `<Html>` renders into.
  * @param connection The connection of the enclosing `DeckGL`.
  * @param placement Where to put the element.
+ * @param placed What the last call did to the element, updated in place. Default: nothing, so
+ * the element is ordered and every style is written.
  * @returns Whether the element could be placed. It can't before deck.gl first draws the view.
  * @internal Exported for tests.
  */
 export function placeElement(
   element: HTMLElement,
   connection: DeckConnection,
-  placement: Placement
+  placement: Placement,
+  placed: Placed = createPlaced()
 ): boolean {
   const canvas = connection.getCanvas(placement.viewId);
   const container = canvas?.parentElement;
   if (!canvas || !container) {
     return false;
   }
-  if (placement.behind) {
+  /** Whether the element should be before the canvas. */
+  const behind = Boolean(placement.behind);
+  if (placed.canvas === canvas && placed.behind === behind && element.parentElement === container) {
+    // Already ordered beside this canvas. Nothing else moves the element, and checking its
+    // order again on every frame walks its siblings, which is slow with many `<Html>` elements.
+  } else if (behind) {
     // Placed when only other `<Html>` elements lie between it and the canvas. Checking for the
     // canvas right after it would move each of two `behind` elements on every frame.
     let next = element.parentElement === container ? element.nextElementSibling : null;
@@ -112,24 +186,26 @@ export function placeElement(
     }
     anchor.after(element);
   }
+  placed.canvas = canvas;
+  placed.behind = behind;
 
-  // An external canvas can be offset in its parent
-  const offsetX = canvas.offsetParent === container ? canvas.offsetLeft : 0;
-  const offsetY = canvas.offsetParent === container ? canvas.offsetTop : 0;
+  /** The canvas's offset and size, read once per frame for every `<Html>` beside it. */
+  const {offsetX, offsetY, width, height} = connection.getCanvasBox(canvas);
   const {viewId, position, center} = placement;
-  const style = element.style;
   if (position) {
     const viewport = findViewport(connection, viewId);
     if (!viewport) {
       return false;
     }
     const [x, y] = viewport.project(position);
-    style.left = `${offsetX}px`;
-    style.top = `${offsetY}px`;
-    style.width = '';
-    style.height = '';
     const centering = center ? ' translate(-50%, -50%)' : '';
-    style.transform = `translate3d(${viewport.x + x}px, ${viewport.y + y}px, 0)${centering}`;
+    writePlacedStyles(element, placed, {
+      left: `${offsetX}px`,
+      top: `${offsetY}px`,
+      width: '',
+      height: '',
+      transform: `translate3d(${viewport.x + x}px, ${viewport.y + y}px, 0)${centering}`
+    });
     return true;
   }
   if (viewId) {
@@ -137,18 +213,23 @@ export function placeElement(
     if (!viewport) {
       return false;
     }
-    style.left = `${offsetX + viewport.x}px`;
-    style.top = `${offsetY + viewport.y}px`;
-    style.width = `${viewport.width}px`;
-    style.height = `${viewport.height}px`;
+    writePlacedStyles(element, placed, {
+      left: `${offsetX + viewport.x}px`,
+      top: `${offsetY + viewport.y}px`,
+      width: `${viewport.width}px`,
+      height: `${viewport.height}px`,
+      transform: ''
+    });
   } else {
     // Over the canvas, which may not fill its parent
-    style.left = `${offsetX}px`;
-    style.top = `${offsetY}px`;
-    style.width = `${canvas.offsetWidth}px`;
-    style.height = `${canvas.offsetHeight}px`;
+    writePlacedStyles(element, placed, {
+      left: `${offsetX}px`,
+      top: `${offsetY}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+      transform: ''
+    });
   }
-  style.transform = '';
   return true;
 }
 
@@ -191,6 +272,8 @@ export function Html<ViewStateT = MapViewState>({
   });
   /** The latest placement props, for placing after a frame. */
   const placement = useRef<Placement>({viewId, position, center, behind});
+  /** What placement last did to the element. */
+  const placedState = useRef<Placed>(createPlaced());
   /** The mounted children. */
   const mounted = useRef<MountedReactContent | null>(null);
   /** The styles last applied from `style`, so removed keys can be cleared. */
@@ -221,8 +304,11 @@ export function Html<ViewStateT = MapViewState>({
     if (!element) {
       return;
     }
-    const placed = revealed.current && placeElement(element, connection, placement.current);
-    element.hidden = !placed;
+    const placed =
+      revealed.current && placeElement(element, connection, placement.current, placedState.current);
+    if (element.hidden === placed) {
+      element.hidden = !placed;
+    }
     if (placed !== shown.current) {
       shown.current = placed;
       renderContent();
@@ -242,6 +328,7 @@ export function Html<ViewStateT = MapViewState>({
     }
     appliedStyle.current = {...style};
     Object.assign(element.style, style, {position: 'absolute', pointerEvents});
+    forgetPlacedStyles(placedState.current);
     // Place now too: a prop that moves the element applies without waiting for a frame
     place();
   });

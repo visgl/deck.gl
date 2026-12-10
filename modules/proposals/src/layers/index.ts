@@ -26,9 +26,11 @@ export {
 } from './arrow-trips-layer';
 export {
   GeoArrowLayer,
+  StorageGeoArrowLayer,
   resolveGeoArrowGeometry,
   type GeoArrowLayerGeometryType,
-  type GeoArrowLayerProps
+  type GeoArrowLayerProps,
+  type StorageGeoArrowLayerProps
 } from './geoarrow-layer';
 export {
   ArrowPolygonLayer,

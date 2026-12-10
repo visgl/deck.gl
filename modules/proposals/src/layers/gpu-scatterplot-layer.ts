@@ -60,11 +60,6 @@ struct VertexOutput {
   @location(2) @interpolate(flat) pickingColor: vec3<f32>,
 };
 
-fn encodePickingColor(rowIndex: u32) -> vec3<f32> {
-  let value = rowIndex + 1u;
-  return vec3<f32>(f32(value % 256u), f32((value / 256u) % 256u), f32((value / 65536u) % 256u)) / 255.0;
-}
-
 fn getCorner(vertexIndex: u32) -> vec2<f32> {
   let corners = array<vec2<f32>, 6>(
     vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0),
@@ -82,7 +77,7 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> {
 ) -> VertexOutput {
   let corner = getCorner(vertexIndex);
   let radius = clamp(select(scatterStyle.radius, radii, scatterStyle.useRadii != 0u) * scatterStyle.radiusScale, scatterStyle.radiusMinPixels, scatterStyle.radiusMaxPixels);
-  let pickingColor = encodePickingColor(instanceIndex + scatterStyle.rowIndexOffset);
+  let pickingColor = picking_getPickingColorFromIndex(instanceIndex + scatterStyle.rowIndexOffset);
   geometry.worldPosition = vec3<f32>(positions, 0.0);
   geometry.pickingColor = pickingColor;
   var clipPosition = project_position_to_clipspace(vec3<f32>(positions, 0.0), vec3<f32>(0.0), vec3<f32>(0.0));
@@ -98,7 +93,12 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> {
 @fragment fn fragmentMain(input: VertexOutput) -> @location(0) vec4<f32> {
   let radiusSquared = dot(input.corner, input.corner);
   if (radiusSquared > 1.0) { discard; }
-  if (picking.isActive > 0.5) { return vec4<f32>(input.pickingColor, 1.0); }
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(input.pickingColor)) {
+      discard;
+    }
+    return vec4<f32>(input.pickingColor, 1.0);
+  }
   let coverage = 1.0 - smoothstep(0.81, 1.0, radiusSquared);
   return vec4<f32>(input.color.rgb, input.color.a * layer.opacity * coverage);
 }`;
@@ -143,6 +143,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
       id: `${this.id}-model`,
       topology: 'triangle-list',
       isInstanced: true,
+      inferDrawCount: 'instance',
       vertexCount: 6,
       instanceCount: 0,
       attributes: {
