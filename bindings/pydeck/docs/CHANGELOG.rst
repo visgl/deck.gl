@@ -6,8 +6,8 @@ Releases and associated GitHub PRs for pydeck are documented here.
 0.9 Releases
 ------------
 
-0.9.4 - TBD
-^^^^^^^^^^^
+0.9.4 - Dec 2026
+^^^^^^^^^^^^^^^^
 - Update to deck.gl v9.4
 - Add typed layer extensions through ``pydeck.Extension`` (#10447)
 - Register the canonical ``GlobeView`` type name in the Jupyter widget (#10451)
