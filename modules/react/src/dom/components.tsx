@@ -183,8 +183,10 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
     // creates a new root and tooltip, and changing the host map removes the overlay's tooltip,
     // so any content still showing is unmounted.
-    // An app can also attach the overlay itself, from `onDeckChange`, and never pass `map`.
-    // Only a root that has been given a map is detached when it has none.
+    /**
+     * Whether this root has been given a map. An app can also attach the overlay itself, from
+     * `onDeckChange`, and never pass `map`, so only a root that had a map is detached without one.
+     */
     const [hasManagedMap, setHasManagedMap] = useState(Boolean(map));
     if (map && !hasManagedMap) {
       setHasManagedMap(true);
