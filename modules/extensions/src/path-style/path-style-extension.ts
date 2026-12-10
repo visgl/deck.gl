@@ -7,6 +7,7 @@ import {
   LayerExtension,
   WebMercatorViewport,
   createIterable,
+  log,
   project,
   _deepEqual as deepEqual
 } from '@deck.gl/core';
@@ -77,7 +78,8 @@ export type PathStyleExtensionProps<DataT = any> = {
    */
   getDashArray?: Accessor<DataT, Readonly<[number, number]>>;
   /**
-   * Experimental. Cumulative distance in metres along the original source path, one per vertex.
+   * Experimental. Supply one cumulative distance in meters per path vertex.
+   * @default null
    */
   _getDashSourceDistances?: Accessor<DataT, NumericArray>;
   /**
@@ -145,6 +147,22 @@ export type PathStyleExtensionOptions = {
 type ResolvedPathStyleExtensionOptions = Required<PathStyleExtensionOptions>;
 
 type LayerType = 'path' | 'scatterplot' | 'textBackground';
+
+/** PathLayer tessellation data used to measure dash distances. */
+type PathDashTessellation = {
+  /** Index of the first tessellated vertex in each row. */
+  vertexStarts: number[];
+  /** Number of tessellated vertices. */
+  instanceCount: number;
+  /** Whether the tessellator normalizes paths. */
+  normalize: boolean;
+  /** Whether the tessellator packs positions for WebGPU. */
+  opts?: {isWebGPU?: boolean};
+  /** Reads packed tessellated positions. */
+  get(name: 'positions'): TypedArray | null;
+  /** Lists rendered segment indices in path order. */
+  getPathSegmentIndices(row: number): number[];
+};
 
 const PATH_STYLE_ATTRIBUTES = ['instanceDashArrays', 'instanceDashOffsets', 'instanceOffsets'];
 
@@ -409,7 +427,7 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       if (
         layerType === 'path' &&
         extension.opts.dashMode === 'path' &&
-        !extension.opts._dashSourceDistance &&
+        (!extension.opts._dashSourceDistance || this.state.hasRenderedDashFallback) &&
         dashMetricsProjectionPropsChanged(params)
       ) {
         this.getAttributeManager()?.invalidate('instanceDashOffsets');
@@ -431,10 +449,8 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
   }
 
   /**
-   * Fills `instanceDashOffsets` from `_getDashSourceDistances` in source-distance mode. For each
-   * segment, it writes the source distance at the segment start, the source distance at the row
-   * end, and the source length of the segment, all in metres. Each row must supply one distance
-   * per tessellated vertex, otherwise this method throws.
+   * Writes the segment start, row end, and segment length in source meters.
+   * Uses rendered dash metrics if the source distances do not match the tessellated row.
    */
   private calculateSourceDashMetrics(
     this: Layer<PathStyleExtensionProps>,
@@ -442,11 +458,7 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
     {startRow, endRow}: {startRow: number; endRow: number}
   ): void {
     const {data, _getDashSourceDistances: getDistances} = this.props;
-    const pathTesselator = this.state.pathTesselator as {
-      vertexStarts: NumericArray;
-      instanceCount: number;
-      getPathSegmentIndices(row: number): number[];
-    };
+    const pathTesselator = this.state.pathTesselator as PathDashTessellation;
     const {vertexStarts, instanceCount} = pathTesselator;
     const {
       startIndices,
@@ -458,24 +470,30 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       length: number;
     };
     const binaryAttribute = attributes?._getDashSourceDistances;
-    const binaryDistances = ArrayBuffer.isView(binaryAttribute)
+    const binaryValue = ArrayBuffer.isView(binaryAttribute)
       ? binaryAttribute
       : binaryAttribute?.value;
-    if (binaryAttribute && (!ArrayBuffer.isView(binaryDistances) || !startIndices)) {
-      throw new Error(
-        'PathStyleExtension: binary source distances require a typed array and startIndices.'
-      );
-    }
+    const binaryDistances = ArrayBuffer.isView(binaryValue) ? binaryValue : undefined;
 
     const {iterable, objectInfo} = createIterable(data, startRow, endRow);
     const output = attribute.value as Float32Array;
     const {size} = attribute;
+    let writeRenderedDashMetrics:
+      | ReturnType<typeof PathStyleExtension.createRenderedDashMetricsWriter>
+      | undefined;
+    // A partial update can leave fallback rows outside its range.
+    if (startRow === 0 && endRow >= vertexStarts.length - 1) {
+      this.state.hasRenderedDashFallback = false;
+    }
     attribute.startIndices = vertexStarts;
     for (const object of iterable) {
       const row = ++objectInfo.index;
       const rowStart = vertexStarts[row];
       const rowEnd = vertexStarts[row + 1] ?? instanceCount;
       const vertexCount = rowEnd - rowStart;
+      if (vertexCount === 0) {
+        continue;
+      }
       let distances: NumericArray | undefined;
       if (binaryDistances && startIndices) {
         const start = startIndices[row];
@@ -488,17 +506,31 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
         ) {
           distances = binaryDistances.subarray(start, end);
         }
-      } else {
+      } else if (!binaryAttribute) {
         distances =
           typeof getDistances === 'function' ? getDistances(object, objectInfo) : getDistances;
       }
 
       const segments = pathTesselator.getPathSegmentIndices(row);
       if (distances?.length !== vertexCount || segments.length !== Math.max(0, vertexCount - 1)) {
-        throw new Error(
-          `PathStyleExtension: _getDashSourceDistances must match the tessellated path vertices in row ${row} without splitting or loop padding ` +
-            `(${distances?.length ?? 0} distances, ${vertexCount} vertices).`
-        );
+        if (writeRenderedDashMetrics === undefined) {
+          log.warn('PathStyleExtension: source distances skipped')();
+          writeRenderedDashMetrics = PathStyleExtension.createRenderedDashMetricsWriter(
+            this,
+            attribute
+          );
+        }
+        if (writeRenderedDashMetrics) {
+          this.state.hasRenderedDashFallback = true;
+          writeRenderedDashMetrics(rowStart, rowEnd, segments);
+        } else {
+          // GPU-only positions can only measure each rendered segment.
+          output.fill(0, rowStart * size, rowEnd * size);
+          for (const segmentIndex of segments) {
+            output[segmentIndex * size + 2] = -2;
+          }
+        }
+        continue;
       }
 
       output.fill(0, rowStart * size, rowEnd * size);
@@ -509,20 +541,20 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
         const segmentStart = distances[vertexIndex];
         output[outputIndex] = segmentStart;
         output[outputIndex + 1] = pathEnd;
-        output[outputIndex + 2] = distances[vertexIndex + 1] - segmentStart;
+        output[outputIndex + 2] = Math.max(0, distances[vertexIndex + 1] - segmentStart);
       }
     }
   }
 
+  /** Writes ordinary path dash metrics over the updated rows. */
   private calculateDashMetrics(
     this: Layer<PathStyleExtensionProps>,
     attribute: Attribute,
     {startRow, endRow}: {startRow: number; endRow: number}
   ): void {
-    const pathTesselator = (this.state as any).pathTesselator;
-    const vertexStarts = pathTesselator?.vertexStarts as number[] | undefined;
-    const instanceCount = pathTesselator?.instanceCount as number | undefined;
-    const packedPositions = pathTesselator?.get('positions');
+    const pathTesselator = this.state.pathTesselator as PathDashTessellation | undefined;
+    const vertexStarts = pathTesselator?.vertexStarts;
+    const instanceCount = pathTesselator?.instanceCount;
 
     if (
       !vertexStarts ||
@@ -532,45 +564,68 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       throw new Error('PathStyleExtension requires PathLayer tessellation data for path dashes.');
     }
 
-    const binaryPath = (this.props.data as any)?.attributes?.getPath;
-    const binaryValue = ArrayBuffer.isView(binaryPath) ? binaryPath : binaryPath?.value;
-    const hasReadableBinaryPath = ArrayBuffer.isView(binaryValue);
-    // With `_pathType`, WebGL binds binary positions directly and the tesselator's allocated
-    // positions array is only a zero-filled placeholder. WebGPU materializes packed neighboring
-    // positions when the binary source is CPU-readable; GPU-only sources are rejected below.
-    const usePackedPositions =
-      packedPositions && (!binaryPath || pathTesselator.normalize || pathTesselator.opts?.isWebGPU);
-    if ((binaryPath && !hasReadableBinaryPath) || (!usePackedPositions && !hasReadableBinaryPath)) {
+    const writeRenderedDashMetrics = PathStyleExtension.createRenderedDashMetricsWriter(
+      this,
+      attribute
+    );
+    if (!writeRenderedDashMetrics) {
       throw new Error(
         'PathStyleExtension cannot calculate whole-path dash metrics from GPU-only getPath data; ' +
           'supply data.attributes.instanceDashOffsets.'
       );
     }
 
-    const output = attribute.value as Float32Array;
-    const metricSize = attribute.size;
+    attribute.startIndices = vertexStarts;
     const firstRow = Math.max(0, startRow);
     const lastRow = Math.min(endRow, vertexStarts.length - 1);
+    for (let row = firstRow; row < lastRow; row++) {
+      const rowStart = vertexStarts[row];
+      const rowEnd = Math.min(vertexStarts[row + 1] ?? instanceCount, instanceCount);
+      writeRenderedDashMetrics(rowStart, rowEnd, pathTesselator.getPathSegmentIndices(row));
+    }
+  }
+
+  /** Creates a writer for common-space dash metrics when positions are readable on the CPU. */
+  private static createRenderedDashMetricsWriter(
+    layer: Layer<PathStyleExtensionProps>,
+    attribute: Attribute
+  ): ((rowStart: number, rowEnd: number, segments: number[]) => void) | null {
+    const pathTesselator = layer.state.pathTesselator as PathDashTessellation;
+    const packedPositions = pathTesselator.get('positions');
+    const binaryPath = (layer.props.data as any)?.attributes?.getPath;
+    const binaryValue = ArrayBuffer.isView(binaryPath) ? binaryPath : binaryPath?.value;
+    const hasReadableBinaryPath = ArrayBuffer.isView(binaryValue);
+    // With `_pathType`, WebGL binds binary positions directly and the tesselator's allocated
+    // positions array is only a zero-filled placeholder. WebGPU materializes packed neighboring
+    // positions when the binary source is CPU-readable.
+    const usePackedPositions =
+      packedPositions && (!binaryPath || pathTesselator.normalize || pathTesselator.opts?.isWebGPU);
+    if ((binaryPath && !hasReadableBinaryPath) || (!usePackedPositions && !hasReadableBinaryPath)) {
+      return null;
+    }
+
+    const output = attribute.value as Float32Array;
+    const metricSize = attribute.size;
 
     let binarySize = 3;
     let binaryStride = 3;
     let binaryOffset = 0;
     if (!usePackedPositions) {
       const bytesPerElement = (binaryValue as any).BYTES_PER_ELEMENT;
-      binarySize = binaryPath?.size || (this.props.positionFormat === 'XY' ? 2 : 3);
+      binarySize = binaryPath?.size || (layer.props.positionFormat === 'XY' ? 2 : 3);
       binaryStride = binaryPath?.stride ? binaryPath.stride / bytesPerElement : binarySize;
       binaryOffset = binaryPath?.offset ? binaryPath.offset / bytesPerElement : 0;
     }
 
     const sourcePosition = new Array(3);
     const projectUniforms = project.getUniforms({
-      viewport: this.context.viewport,
-      modelMatrix: this.props.modelMatrix,
-      coordinateSystem: this.props.coordinateSystem,
-      sourceCrs: this.internalState!.sourceCrs,
-      coordinateOrigin: this.props.coordinateOrigin,
+      viewport: layer.context.viewport,
+      modelMatrix: layer.props.modelMatrix,
+      coordinateSystem: layer.props.coordinateSystem,
+      sourceCrs: layer.internalState!.sourceCrs,
+      coordinateOrigin: layer.props.coordinateOrigin,
       // PathLayer normalizes/cuts wrapped paths on the CPU; its shader never wraps again.
-      autoWrapLongitude: this.wrapLongitude
+      autoWrapLongitude: layer.wrapLongitude
     }) as ProjectUniforms;
     const readPosition = (vertexIndex: number): number[] => {
       if (usePackedPositions) {
@@ -586,14 +641,8 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
       return sourcePosition;
     };
 
-    attribute.startIndices = vertexStarts;
-    for (let row = firstRow; row < lastRow; row++) {
-      const rowStart = vertexStarts[row];
-      const rowEnd = Math.min(vertexStarts[row + 1] ?? instanceCount, instanceCount);
+    return (rowStart, rowEnd, validSegments) => {
       output.fill(0, rowStart * metricSize, rowEnd * metricSize);
-
-      const validSegments = pathTesselator.getPathSegmentIndices(row);
-
       let phase = 0;
       let previousSegment = -2;
       let previousEnd: [number, number, number] | null = null;
@@ -604,9 +653,9 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
         const start =
           segmentIndex === previousSegment + 1 && previousEnd
             ? previousEnd
-            : projectRenderedPathPosition(this, readPosition(segmentIndex), projectUniforms);
+            : projectRenderedPathPosition(layer, readPosition(segmentIndex), projectUniforms);
         const end = projectRenderedPathPosition(
-          this,
+          layer,
           readPosition(segmentIndex + 1),
           projectUniforms
         );
@@ -615,12 +664,14 @@ export default class PathStyleExtension extends LayerExtension<ResolvedPathStyle
         previousEnd = end;
       }
 
-      if (metricSize > 1) {
-        for (let vertexIndex = rowStart; vertexIndex < rowEnd; vertexIndex++) {
-          output[vertexIndex * metricSize + 1] = phase;
+      for (let vertexIndex = rowStart; vertexIndex < rowEnd; vertexIndex++) {
+        const outputIndex = vertexIndex * metricSize;
+        output[outputIndex + 1] = phase;
+        if (metricSize === 3) {
+          output[outputIndex + 2] = -1;
         }
       }
-    }
+    };
   }
 
   /**

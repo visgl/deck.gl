@@ -1694,6 +1694,9 @@ test('PathStyleExtension#source distances drive object metrics and shader varian
       ]
     ]) {
       if (enabled) {
+        expect(shader).toContain('instanceDashOffsets.z < 0.0');
+        expect(shader).toContain('instanceDashOffsets.z == -2.0');
+        expect(shader).toContain('instanceDashOffsets.xy * project.scale');
         expect(shader).toContain(sourceScale);
         expect(shader).toContain(patternScale);
         expect(shader).not.toContain(renderedLength);
@@ -1797,49 +1800,6 @@ test.each(['typed array', 'value object', 'metrics override'])(
     });
   }
 );
-
-test.each([
-  {
-    path: [
-      [0, 0],
-      [1, 0],
-      [2, 0]
-    ],
-    distances: [0, 1],
-    counts: '2 distances, 3 vertices'
-  },
-  {
-    path: [
-      [0, 0],
-      [1, 0],
-      [2, 0],
-      [0, 0]
-    ],
-    distances: [0, 1, 2, 4],
-    counts: '4 distances, 6 vertices'
-  }
-])('PathStyleExtension#rejects mismatched source distance counts ($counts)', row => {
-  const errors: Error[] = [];
-  testLayer({
-    Layer: PathLayer,
-    testCases: [
-      {
-        props: {
-          data: [row],
-          getPath: object => object.path,
-          _getDashSourceDistances: object => object.distances,
-          positionFormat: 'XY',
-          coordinateSystem: 'cartesian',
-          extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
-        }
-      }
-    ],
-    onError: error => errors.push(error)
-  });
-  expect(errors.map(error => error.message).join('\n')).toMatch(
-    new RegExp(`_getDashSourceDistances.*row 0.*${row.counts}`)
-  );
-});
 
 test('PathStyleExtension#dash phase supports partial path updates', () => {
   const initialData = [
@@ -1956,6 +1916,27 @@ test('PathStyleExtension#dash phase validates GPU-only paths', () => {
       onError: error => explicitMetricsErrors.push(error)
     });
     expect(explicitMetricsErrors, 'explicit metrics are the zero-copy escape hatch').toEqual([]);
+
+    testLayer({
+      Layer: PathLayer,
+      testCases: [
+        {
+          props: {
+            data: createData(),
+            _pathType: 'open',
+            positionFormat: 'XY',
+            coordinateSystem: 'cartesian',
+            _getDashSourceDistances: [0, 1],
+            extensions: [new PathStyleExtension({dashMode: 'path', _dashSourceDistance: true})]
+          },
+          onAfterUpdate: ({layer}) => {
+            const {value} = layer.getAttributeManager().getAttributes().instanceDashOffsets;
+            expect(Array.from(value.slice(0, 9))).toEqual([0, 0, -2, 0, 0, -2, 0, 0, 0]);
+          }
+        }
+      ],
+      onError: error => expect(error, error?.message).toBeFalsy()
+    });
   } finally {
     pathBuffer.destroy();
   }

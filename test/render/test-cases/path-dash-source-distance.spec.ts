@@ -19,12 +19,12 @@ type Point = [longitude: number, latitude: number];
 /** Equirectangular projection, which cuts paths at the antimeridian. */
 const PROJECTION = '+proj=eqc +lon_0=0 +R=6378137 +units=m';
 
-/** Mean Earth radius in metres. */
+/** Mean Earth radius in meters. */
 const EARTH_RADIUS = 6371008.8;
 /** Converts degrees to radians. */
 const RADIANS_PER_DEGREE = Math.PI / 180;
 
-/** Great-circle distance between two positions, in metres (haversine formula). */
+/** Calculates great-circle distance in meters with the haversine formula. */
 function sphericalDistance([lngA, latA]: Point, [lngB, latB]: Point): number {
   const haversine =
     Math.sin(((latB - latA) * RADIANS_PER_DEGREE) / 2) ** 2 +
@@ -35,8 +35,8 @@ function sphericalDistance([lngA, latA]: Point, [lngB, latB]: Point): number {
 }
 
 /**
- * Two rows that the antimeridian cut splits from one path along `latitude`: 150° E to 180° and
- * 180° to 150° W. Their source distances continue across the cut, in metres from the path start.
+ * Splits a path along `latitude` into two rows at the antimeridian.
+ * Measures source distances in meters from the start of the original path.
  */
 function createCutPath(latitude: number) {
   let distance = 0;

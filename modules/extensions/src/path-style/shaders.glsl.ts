@@ -9,7 +9,7 @@
  *
  * 1. **Common space** — the private metric updater accumulates distance over normalized
  *    PathTessellator geometry, and `instanceDashOffsets` carries it to the shader. In source
- *    distance mode the attribute instead carries source distances in metres. The public
+ *    distance mode the attribute can also carry source distances in meters. The public
  *    scalar `getDashOffsets` helper remains available for compatibility but does not back the
  *    managed attribute.
  * 2. **Screen pixels** — the common basis for reconciling flat and billboard extrusion.
@@ -28,7 +28,7 @@ export type Defines = {
    * Continue dash phase across the complete path.
    */
   DASH_MODE_PATH?: boolean;
-  /** Use source distances in metres for whole-path dash phase and segment length. */
+  /** Use source distances in meters for whole-path dash phase and segment length. */
   DASH_SOURCE_DISTANCE?: boolean;
   /**
    * Set whenever the dash shaders are injected. It guards PathLayer's additional arclength
@@ -94,17 +94,25 @@ pathStyle_dashArray = instanceDashArrays * (dashUnitPixels / dashWidthPixels);
 
 #ifdef DASH_MODE_PATH
 #ifdef DASH_SOURCE_DISTANCE
-vec3 sourceDistances = instanceDashOffsets * (project_size_to_pixel(1.0) / dashWidthPixels);
-vec2 dashOffsetAndLength = sourceDistances.xy;
-// Keep vDashSegment in rendered half-widths, because the rounded cap test compares it with
-// vPathPosition.x. Scale the source pattern to the rendered length of this segment instead.
-if (vDashSegment.y > 0.0 && sourceDistances.z > 0.0) {
-  float renderedPerSource = vDashSegment.y / sourceDistances.z;
-  pathStyle_dashArray *= renderedPerSource;
-  dashOffsetAndLength *= renderedPerSource;
-} else if (vDashSegment.y > 0.0) {
-  // A segment with no source length keeps the dash phase of its start.
-  vDashSegment.x = 0.0;
+vec2 dashOffsetAndLength;
+if (instanceDashOffsets.z == -2.0) {
+  // GPU-only fallback uses each segment's rendered length.
+  dashOffsetAndLength = vec2(0.0, vDashSegment.y);
+} else if (instanceDashOffsets.z < 0.0) {
+  // Use the row's rendered distances in common space.
+  dashOffsetAndLength = (instanceDashOffsets.xy * project.scale) / dashWidthPixels;
+} else {
+  vec3 sourceDistances = instanceDashOffsets * (project_size_to_pixel(1.0) / dashWidthPixels);
+  dashOffsetAndLength = sourceDistances.xy;
+  // Keep vDashSegment in rendered half-widths so it matches vPathPosition.x at rounded caps.
+  if (vDashSegment.y > 0.0 && sourceDistances.z > 0.0) {
+    float renderedPerSource = vDashSegment.y / sourceDistances.z;
+    pathStyle_dashArray *= renderedPerSource;
+    dashOffsetAndLength *= renderedPerSource;
+  } else if (vDashSegment.y > 0.0) {
+    // A segment with no source length keeps the dash phase of its start.
+    vDashSegment.x = 0.0;
+  }
 }
 #else
 // instanceDashOffsets accumulates common-space distance on the CPU. Convert it to pixels, then

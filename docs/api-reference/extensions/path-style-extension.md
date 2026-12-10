@@ -59,13 +59,11 @@ The dash pattern to draw each path with: `[dashSize, gapSize]`, measured in [`da
 * If a function is provided, it is called on each path to retrieve its dash pattern. Return `[0, 0]` to draw a solid line.
 * If not specified, all paths are drawn as solid lines.
 
-#### `_getDashSourceDistances` ([Accessor&lt;NumericArray&gt;](../../developer-guide/using-layers.md#accessors)) {#_getdashsourcedistances}
+#### `_getDashSourceDistances` ([Accessor&lt;NumericArray&gt;](../../developer-guide/using-layers.md#accessors), optional) {#_getdashsourcedistances}
 
-**Experimental.** With `_dashSourceDistance` enabled, supply one cumulative distance in metres along the original source path per path vertex. Use the same cumulative distance at both sides of a projection cut to preserve dash phase. For binary data, provide the distances in `data.attributes._getDashSourceDistances`, aligned with `data.startIndices`.
+* Default: `null`
 
-Source distances use the `'meters'` scale. Set `dashUnits: 'meters'` to specify dash and gap spacing in source metres. With other `dashUnits`, the dash spacing does not use this scale. In Web Mercator and custom projections, the metre scale changes from vertex to vertex, so the dash phase can jump at each vertex. With `dashJustified` enabled, each row fits the pattern to its own end distance, so justified dashes can lose continuity across cuts. A distance count that differs from the tessellated vertex count for a row throws an error. Supply rows that already account for projection cuts and require no further splitting, subdivision, or loop padding.
-
-The GPU stores source distances as 32-bit floats. A distance `d` is stored with an error of up to `d × 2⁻²⁴`: about 6 cm at 1,000 km and 0.6 m at 10,000 km. The segment before a cut ends at its rounded start distance plus its stored length, and the segment after the cut starts at the rounded distance of the cut. These two values can be different, so the dash phase can jump at the cut by up to that error. For example, the distances `2²⁴` and `2²⁴ + 1` store the same value. The jump is small when the dash period is long compared with this error. The phase is exact across a cut only when the distances of the two segments that meet at the cut are exact in 32 bits.
+**Experimental.** With `_dashSourceDistance` and `dashUnits: 'meters'`, supply cumulative distances in meters along the original path and use the same distance on both sides of a cut. For binary data, align `data.attributes._getDashSourceDistances` with `data.startIndices`.
 
 #### `dashUnits` (string, optional) {#dashunits}
 
@@ -145,6 +143,10 @@ Three differences cause most surprises:
 * `getDashArray` takes a single dash and gap. Dash-dot patterns are not supported.
 * `ScatterplotLayer` and `TextLayer` support `getDashArray` and `dashGapPickable` only.
 * WebGL2 guarantees 16 vertex attributes and `PathLayer` already uses 13. A dash pattern, `'path'` mode, and an offset use one each, so enabling all three leaves no room for another extension that adds attributes.
+* `_getDashSourceDistances` requires one distance per tessellated vertex. A count mismatch, a split, or loop padding makes deck.gl warn and use rendered distances for that row. GPU-only paths fall back to segment dashes.
+* With source distances, `dashJustified` fits the pattern to each row separately. The phase can jump at a cut.
+* With source distances, `dashUnits` other than `'meters'` can cause phase jumps at vertices where the projection scale changes.
+* The GPU stores source distances as 32-bit floats. Rounding can cause a dash phase jump at a cut, especially for long source paths with short dash periods.
 
 ## Source
 

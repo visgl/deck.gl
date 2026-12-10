@@ -197,6 +197,8 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     pathTesselator: PathTesselator;
     subdivisionStep?: number;
     pathProjectionScale: PathProjectionScale;
+    /** The dash attribute uses rendered distances for at least one row. */
+    hasRenderedDashFallback?: boolean;
   } & Layer['state'];
 
   getShaders() {
@@ -224,10 +226,9 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   private getPathProjectionScale(viewport: Viewport): PathProjectionScale {
     const coordinateSystem = this.props.coordinateSystem;
-    // Only rendered-length dash metrics (size 2) depend on the projection scale. Source-distance
-    // metrics (size 3) come from an accessor, so a pan or zoom must not recompute them.
+    // Rendered dash distances depend on projection scale. Source distances come from the accessor.
     const dashMetrics = this.getAttributeManager()?.getAttributes().instanceDashOffsets;
-    if (dashMetrics?.size !== 2) {
+    if (!dashMetrics || (dashMetrics.size !== 2 && !this.state.hasRenderedDashFallback)) {
       return null;
     }
 
