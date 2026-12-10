@@ -612,18 +612,20 @@ Receives arguments:
 
 Called just before the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onAfterRender` (Function) {#onafterrender}
 
 Called right after the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onError` (Function) {#onerror}
@@ -738,7 +740,7 @@ Returns:
 
 #### `_getTransitionTarget` {#_gettransitiontarget}
 
-Experimental. Get the destination of the active view state transition of a view.
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](../proposals/tile-2d-layer.md#tile-options) does with `_preloadTransitionTarget`.
 
 ```js
 deck._getTransitionTarget(viewId)
@@ -751,7 +753,7 @@ Parameters:
 Returns:
 
 * `null` if the view has no controller or no transition runs. Otherwise an object with these fields:
-  + `viewState` (object) - the view state at the end of the transition, normalized like the view states that the transition emits.
+  + `viewState` (object) - the view state at the end of the transition, in the same form as the view states that `onViewStateChange` receives during it.
   + `viewport` ([Viewport](./viewport.md)) - the viewport of the view at the end of the transition.
   + `remainingTime` (number) - milliseconds of timeline time until the transition ends.
 

@@ -20,6 +20,7 @@ describe('native entrypoint export matrix', () => {
       'createLayerComponent',
       'createViewComponent',
       'createWidgetComponent',
+      'useAfterRender',
       'useDeck',
       'useProjection',
       'useViewState'
