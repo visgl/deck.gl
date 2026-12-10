@@ -132,20 +132,16 @@ function child of `<Html>` receives the view state of its view, like the `viewSt
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
   <MapView id="minimap" x="75%" width="25%" height="25%" />
-  <Html viewId="minimap">
+  <Html viewId="minimap" pointerEvents="none">
     {viewState => <span className="label">Zoom {viewState.zoom.toFixed(1)}</span>}
   </Html>
 </DeckGL>
 ```
 
-`<Html>` covers its view and lets pointer input through to the canvas, so its content gets no
-clicks by default. Give each interactive element the CSS `pointer-events: auto`:
-
-```tsx
-<Html>
-  <button style={{pointerEvents: 'auto'}} onClick={onReset}>Reset</button>
-</Html>
-```
+Content in `<Html>` takes pointer input, so buttons and links work. That input no longer reaches
+deck.gl, as it did in `@deck.gl/react` 9: a pan or zoom does not start on the content, and the
+hover ends when the pointer moves onto it. Set `pointerEvents="none"` on content that only shows
+something, such as a label or a marker.
 
 To pin content to a position, which needed `viewport.project` in a function child, use the
 `position` prop. It moves with the camera without a React render:
@@ -161,7 +157,7 @@ To pin content to a position, which needed `viewport.project` in a function chil
 
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-  <Html position={[-122.45, 37.78]}>
+  <Html position={[-122.45, 37.78]} pointerEvents="none">
     <div className="marker" />
   </Html>
 </DeckGL>

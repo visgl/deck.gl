@@ -20,8 +20,9 @@ export default class Map extends Evented {
     this.options = options;
     this.version = options.version;
     this.style = new Style(options.style);
+    // The shape Mapbox GL JS returns from getProjection()
     this.projection = {
-      type: options.projection || 'mercator'
+      name: options.projection || 'mercator'
     };
     this._controls = [];
     this.transform = new Transform(options);

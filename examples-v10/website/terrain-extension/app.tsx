@@ -178,9 +178,7 @@ export default function App({
             bottom: 0,
             right: 0,
             background: 'white',
-            padding: '2px 6px',
-            // <Html> lets input through to the canvas; the links take clicks
-            pointerEvents: 'auto'
+            padding: '2px 6px'
           }}
         >
           <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
