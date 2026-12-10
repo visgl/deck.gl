@@ -1,3 +1,5 @@
+import {ShadowDemo} from '@site/src/doc-demos/effects';
+
 # Using Effects
 
 Effects are part of the render pipeline that affect the visuall of all layers. Deck.gl by default uses a `LightingEffect` to render its 3D geometries. Other effects can be found in `core` and `extensions` modules. Applications may also implement the `Effect` interface to create custom effects.
@@ -8,15 +10,7 @@ The effect system is part of deck.gl's highly extensible architecture. It allows
 
 A lighting effect is a visual approximation of environment illumination based on simplified models to make rendering appear more realistic.
 
-<div style={{position:'relative',height:450}}></div>
-<div style={{position:'absolute',transform:'translateY(-450px)',paddingLeft:'inherit',paddingRight:'inherit',left:0,right:0}}>
-  <iframe height="450" width="100%" scrolling="no" title="deck.gl LightingEffect Demo" src="https://codepen.io/vis-gl/embed/ZZwrZz/?height=450&theme-id=light&default-tab=result" frameborder="no" allowtransparency="true" allowfullscreen="true">
-    See the Pen <a href='https://codepen.io/vis-gl/pen/ZZwrZz/'>deck.gl LightingEffect Demo</a> by vis.gl
-    (<a href='https://codepen.io/vis-gl'>@vis-gl</a>) on <a href='https://codepen.io'>CodePen</a>.
-  </iframe>
-</div>
-
-*Interactive demo of LightingEffect*
+<ShadowDemo />
 
 ### Light Settings
 
@@ -113,7 +107,7 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other. Up to four lights can cast shadows at once. A layer with `shadowEnabled: false` receives shadows but does not cast them. Shadows work on WebGL2 and WebGPU.
+Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other, on WebGL2 and WebGPU. Shadows need a layer to fall on, since base maps do not receive them. See the [Shadows](./shadows.md) guide.
 
 ### Material Settings
 

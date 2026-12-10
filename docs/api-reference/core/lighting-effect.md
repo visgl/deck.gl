@@ -1,14 +1,10 @@
+import {ShadowDemo} from '@site/src/doc-demos/effects';
+
 # LightingEffect
 
 The `LightingEffect` applies ambient, point and directional lighting to layers which support material property.
 
-<div style={{position:'relative',height:450}}></div>
-<div style={{position:'absolute',transform:'translateY(-450px)',paddingLeft:'inherit',paddingRight:'inherit',left:0,right:0}}>
-  <iframe height="450" width="100%" scrolling="no" title="deck.gl LightingEffect Demo" src="https://codepen.io/vis-gl/embed/ZZwrZz/?height=450&theme-id=light&default-tab=result" frameborder="no" allowtransparency="true" allowfullscreen="true">
-    See the Pen <a href='https://codepen.io/vis-gl/pen/ZZwrZz/'>deck.gl LightingEffect Demo</a> by vis.gl
-    (<a href='https://codepen.io/vis-gl'>@vis-gl</a>) on <a href='https://codepen.io'>CodePen</a>.
-  </iframe>
-</div>
+<ShadowDemo />
 
 ## Constructor
 
@@ -49,7 +45,9 @@ Array of [PointLight](./point-light.md) source which emits from a point in all d
 
 ## Shadows
 
-Set [`castShadows`](./directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to render soft, cascaded shadows for it with luma.gl's `ShadowMapRenderer`, on WebGPU and WebGL2.
+Set [`castShadows`](./directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to render soft, cascaded shadows for it with luma.gl's `ShadowMapRenderer`, on WebGPU and WebGL2. See the [Shadows](../../developer-guide/shadows.md) guide.
+
+![Hexagon columns over San Francisco at 18:30 on 20 June. Each column casts a long, soft shadow toward the east-southeast across a light gray ground.](/images/shadows/sunlight-city.png)
 
 ```js
 new LightingEffect({

@@ -44,9 +44,11 @@ Strength of the light.
 
 #### `castShadows` (boolean, optional) {#castshadows}
 
-Whether the sun casts shadows when it is part of a [`LightingEffect`](./lighting-effect.md#shadows). Shadows follow the sun direction for the current view, including on `GlobeView`.
+Whether the sun casts shadows when it is part of a [`LightingEffect`](./lighting-effect.md#shadows). Shadows follow the sun direction for the current view, including on `GlobeView`. See the [Shadows](../../developer-guide/shadows.md) guide.
 
 * Default: `false`
+
+![Three blue pillars over California on a GlobeView in the evening. Each casts a long, soft shadow toward the east-southeast, starting at its base.](/images/shadows/sunlight-globe.png)
 
 #### `_shadow` (boolean, optional) {#_shadow}
 
