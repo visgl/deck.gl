@@ -233,46 +233,30 @@ const TEST_CASES: JupyterWidgetTestCase[] = [
   }
 ];
 
-/**
- * Applies a test case's JSON to the widget's deck, creating the deck on the first call, and
- * resolves once the case's layers have loaded and drawn.
- */
-function renderJson(
-  deck: Deck | null,
-  container: HTMLDivElement,
-  testCase: JupyterWidgetTestCase
-): Promise<Deck> {
+/** Resolves once the deck has drawn the test case's layers, all loaded. */
+function waitForRender(deck: Deck, testCase: JupyterWidgetTestCase): Promise<void> {
   return new Promise((resolve, reject) => {
     const timeoutId = setTimeout(
       () => reject(new Error(`${testCase.name}: render timeout`)),
       60000
     );
 
-    const onAfterRender = () => {
-      // @ts-expect-error Accessing protected layerManager
-      const layerManager = deck!.layerManager;
-      const layers = deck!.props.layers as {isLoaded: boolean}[];
-      // Layers from a custom library are left out until the library loads
-      if (
-        layers.length === testCase.json.layers.length &&
-        layers.every(layer => layer.isLoaded) &&
-        !layerManager?.needsUpdate()
-      ) {
-        clearTimeout(timeoutId);
-        resolve(deck!);
+    deck.setProps({
+      onAfterRender: () => {
+        // @ts-expect-error Accessing protected layerManager
+        const layerManager = deck.layerManager;
+        const layers = deck.props.layers as {isLoaded: boolean}[];
+        // Layers from a custom library are left out until the library loads
+        if (
+          layers.length === testCase.json.layers.length &&
+          layers.every(layer => layer.isLoaded) &&
+          !layerManager?.needsUpdate()
+        ) {
+          clearTimeout(timeoutId);
+          resolve();
+        }
       }
-    };
-
-    if (deck) {
-      updateDeck(testCase.json, deck);
-    } else {
-      deck = createDeck({
-        container,
-        jsonInput: testCase.json,
-        customLibraries: CUSTOM_LIBRARIES
-      }) as unknown as Deck;
-    }
-    deck.setProps({onAfterRender});
+    });
   });
 }
 
@@ -300,7 +284,17 @@ describe('jupyter-widget', () => {
   for (const testCase of TEST_CASES) {
     // The cases share one deck, as a notebook cell does across updates
     test(testCase.name, async () => {
-      deck = await renderJson(deck, container, testCase);
+      if (deck) {
+        updateDeck(testCase.json, deck);
+      } else {
+        // Stored before waiting, so that afterAll finalizes it even if the render times out
+        deck = createDeck({
+          container,
+          jsonInput: testCase.json,
+          customLibraries: CUSTOM_LIBRARIES
+        }) as unknown as Deck;
+      }
+      await waitForRender(deck, testCase);
       await captureAndDiffScreenshot(testCase, {deck});
     });
   }
