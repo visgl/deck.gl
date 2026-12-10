@@ -16,7 +16,9 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 * [**Post-processing effects**](https://deck.gl/next/docs/api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
 
-* [**Shadows**](https://deck.gl/next/docs/api-reference/core/lighting-effect.md#shadows) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`.
+* [**Shadows**](https://deck.gl/next/docs/developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
+
+  ![Nine tall pillars over North America on a GlobeView at 22:00 UTC. Each casts a soft shadow toward the east, longer where the sun is lower.](/next/assets/images/sunlight-globe-wide-7c90902ee2f49c2f17b133f7abcc9811.png)
 
 * [**WebGPU**](https://deck.gl/next/docs/developer-guide/webgpu.md) 🚧 — WebGPU is now the default renderer with full feature support.
 

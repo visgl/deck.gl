@@ -50,9 +50,11 @@ Strength of the light.
 
 #### `castShadows` (boolean, optional)[​](#castshadows "Direct link to castshadows")
 
-Whether the sun casts shadows when it is part of a [`LightingEffect`](https://deck.gl/next/docs/api-reference/core/lighting-effect.md#shadows). Shadows follow the sun direction for the current view, including on `GlobeView`.
+Whether the sun casts shadows when it is part of a [`LightingEffect`](https://deck.gl/next/docs/api-reference/core/lighting-effect.md#shadows). Shadows follow the sun direction for the current view, including on `GlobeView`. See the [Shadows](https://deck.gl/next/docs/developer-guide/shadows.md) guide.
 
 * Default: `false`
+
+![Three blue pillars over California on a GlobeView in the evening. Each casts a long, soft shadow toward the east-southeast, starting at its base.](/next/assets/images/sunlight-globe-6f59cede8cb8cf2e22cea58b5e9edd56.png)
 
 #### `_shadow` (boolean, optional)[​](#_shadow "Direct link to _shadow")
 
