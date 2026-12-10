@@ -108,6 +108,41 @@ const VIEWS: Record<string, {props: TestDeckProps; halfSize: number}> = {
   }
 };
 
+test('depthPicking#custom layer uses the vertex depth fallback', async () => {
+  /** Uses the standard vertex hooks and calls the picking filter directly. */
+  class CustomPolygonLayer extends SolidPolygonLayer<ReturnType<typeof getQuad>> {
+    /** Replaces the fragment shader with a direct call to the picking filter. */
+    getShaders(type: 'top' | 'side') {
+      return {
+        ...super.getShaders(type),
+        fs: /* glsl */ `\
+#version 300 es
+precision highp float;
+in vec4 vColor;
+out vec4 fragColor;
+void main() {
+  fragColor = picking_filterPickingColor(vColor);
+}
+`
+      };
+    }
+  }
+
+  // An overhead view gives all vertices the same depth.
+  const props = {
+    ...VIEWS.MapView.props,
+    viewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 12}
+  };
+  const layer = new CustomPolygonLayer({
+    id: 'custom-polygon',
+    data: [getQuad(VIEWS.MapView.halfSize)],
+    getPolygon: polygon => polygon,
+    pickable: true
+  });
+  const maxError = await measureAltitudeError(props, layer, POLYGON_ALTITUDE);
+  expect(maxError, 'picked altitude is within 2 m of the polygon').toBeLessThan(2);
+});
+
 // A filled circle whose wide dashed stroke covers most of it. The stroke gaps take the fill
 // color through a second picking filter call in PathStyleExtension.
 function makeDashedCircleLayer(halfSize: number) {

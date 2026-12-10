@@ -219,6 +219,14 @@ export const pickingPlugin: ShaderPlugin = {
   injections: [
     {
       stage: 'vertex',
+      target: 'DECKGL_FILTER_GL_POSITION',
+      glsl: /* glsl */ `
+  // Supply fallback depth for fragment shaders that use picking_filterPickingColor.
+  picking_setPickingAttribute(position.z / position.w);
+`
+    },
+    {
+      stage: 'vertex',
       target: 'DECKGL_FILTER_COLOR',
       glsl: `
   picking_setPickingColor(geometry.pickingColor);
