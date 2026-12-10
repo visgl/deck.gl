@@ -424,6 +424,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     getEventRoot: canvas => this._getEventRoot(canvas)
   });
   private _ownedCanvas: HTMLCanvasElement | null = null;
+  /** Whether the owned canvas is waiting for its first positive measured layout. */
+  private _ownedCanvasNeedsSize = false;
   /** Device wrapper created by Deck, including in-flight initialization. */
   private _createdDevice: CreatedDevice | null = null;
   /** The canvas this Deck renders to, counted so its context isn't released while in use. */
@@ -746,6 +748,19 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (!this.layerManager) {
       // Not yet initialized
       return;
+    }
+    const canvas = this._ownedCanvas;
+    if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
+      const canvasContext = this._canvasContext;
+      if (!canvasContext?.isInitialized || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) {
+        return;
+      }
+      // A positive live layout can appear before the resize observer updates luma’s size.
+      const [width, height] = canvasContext.getCSSSize();
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      this._ownedCanvasNeedsSize = false;
     }
     // Check if we need to redraw
     let redrawReason = this.needsRedraw({clearRedrawFlags: true});
@@ -1260,11 +1275,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       const parent = props.parent || document.body;
       parent.appendChild(canvas);
       this._ownedCanvas = canvas;
+      this._ownedCanvasNeedsSize =
+        typeof props.width !== 'number' || typeof props.height !== 'number';
     } else {
       this._ownedCanvas = null;
     }
 
     Object.assign(canvas.style, props.style);
+    if (canvas === this._ownedCanvas) {
+      this._setCanvasSize(this.props, canvas);
+    }
 
     return canvas;
   }
@@ -1399,8 +1419,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /** Updates canvas width and/or height, if provided as props. */
-  private _setCanvasSize(props: Required<DeckProps<ViewsT>>): void {
-    if (this._isMultiCanvasMode() || !this.canvas) {
+  private _setCanvasSize(
+    props: Required<DeckProps<ViewsT>>,
+    canvas: HTMLCanvasElement | null = this.canvas
+  ): void {
+    if (this._isMultiCanvasMode() || !canvas) {
       return;
     }
 
@@ -1408,13 +1431,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Set size ONLY if props are being provided, otherwise let canvas be layouted freely
     if (width || width === 0) {
       const cssWidth = Number.isFinite(width) ? `${width}px` : (width as string);
-      this.canvas.style.width = cssWidth;
+      canvas.style.width = cssWidth;
     }
     if (height || height === 0) {
       const cssHeight = Number.isFinite(height) ? `${height}px` : (height as string);
       // Note: position==='absolute' required for height 100% to work
-      this.canvas.style.position = props.style?.position || 'absolute';
-      this.canvas.style.height = cssHeight;
+      canvas.style.position = props.style?.position || 'absolute';
+      canvas.style.height = cssHeight;
     }
   }
 

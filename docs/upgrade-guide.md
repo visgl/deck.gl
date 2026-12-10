@@ -26,6 +26,30 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 </DeckGL>
 ```
 
+### @deck.gl/mapbox
+
+`MapboxOverlay` no longer supports MapLibre GL JS, and throws when it is added to a MapLibre map. Use `MapLibreOverlay` from [`@deck.gl/maplibre`](./api-reference/maplibre/overview.md), which takes the same props. If you pass your own `views`, the view that follows the map has the id `'maplibre'`, where `MapboxOverlay` uses `'mapbox'`:
+
+```ts
+// Before
+import {MapboxOverlay} from '@deck.gl/mapbox';
+map.addControl(new MapboxOverlay({interleaved: true, layers}));
+
+// After
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+map.addControl(new MapLibreOverlay({interleaved: true, layers}));
+```
+
+```ts
+// Before
+views: [new MapView({id: 'mapbox'}), minimapView]
+
+// After
+views: [new MapView({id: 'maplibre'}), minimapView]
+```
+
+Apps that use Mapbox GL JS are not affected.
+
 ### `deck.gl` package
 
 `DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
@@ -57,9 +81,32 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
+### Custom WebGPU layer draws
+
+If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline parameters
+to each model. The inherited `Layer.draw()` already forwards them.
+
+```typescript
+import type {LayerDrawOptions} from '@deck.gl/core';
+
+draw(options: LayerDrawOptions) {
+  const {model} = this.state;
+  model.draw(options.renderPass, options.modelDrawOptions);
+}
+```
+
+The draw options include the layer polygon offset. luma.gl applies depth bias to
+WebGPU triangle pipelines and ignores it for points and lines. GPU vector and
+table models also accept these options in `drawBatches()`, and WebGPU indirect
+draws accept them in `drawIndirect()`.
+
+Dynamic `renderPassParameters` are already active during the layer and extension
+callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to
+an individual model.
+
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.2`.
+Update direct luma.gl dependencies to `^10.0.3`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -278,6 +325,49 @@ A few props behaved differently with `undefined`. To keep that behavior, pass th
 | `touchAction` | `'none'` | The `touch-action` value you want, such as `'manipulation'` |
 
 `null` is unchanged. Props without a default are also unchanged.
+
+### @deck.gl/test-utils
+
+This applies if you call `testLayer` or `testLayerAsync` from `@deck.gl/test-utils` with `spies` and without `createSpy` or `resetSpy`. Tape and probe.gl support is removed, so those spies were made or reset with probe.gl's `makeSpy` and `restore()`, which are no longer the defaults; `@probe.gl/test-utils` is no longer a peer dependency. With Vitest, import from `@deck.gl/test-utils/vitest`, which creates spies with `vi.spyOn()`. With another framework, pass both `createSpy` and `resetSpy`; `resetSpy` is now required too, including when you already pass `createSpy: makeSpy`:
+
+```ts
+// Before
+import test from 'tape-promise/tape';
+import {testLayer} from '@deck.gl/test-utils';
+
+test('MyLayer', t => {
+  testLayer({
+    Layer: MyLayer,
+    testCases: [
+      {
+        props: {data},
+        spies: ['updateState'],
+        onAfterUpdate: ({spies}) => t.ok(spies.updateState.called, 'updateState called')
+      }
+    ]
+  });
+  t.end();
+});
+
+// After
+import {test, expect} from 'vitest';
+import {testLayer} from '@deck.gl/test-utils/vitest';
+
+test('MyLayer', () => {
+  testLayer({
+    Layer: MyLayer,
+    testCases: [
+      {
+        props: {data},
+        spies: ['updateState'],
+        onAfterUpdate: ({spies}) => expect(spies.updateState).toHaveBeenCalled()
+      }
+    ]
+  });
+});
+```
+
+The `Spy` type no longer has probe.gl's `restore`, `calls` and `called` fields. Use `mock.calls` or your framework's matchers.
 
 ## Upgrading to v9.4
 
@@ -1111,7 +1201,7 @@ See [View class](./api-reference/core/view.md) documentation for details.
 - Non-breaking Change: The `_JSONConverter` class has been renamed to `JSONConverter` (deprecated alias still available).
 - Non-breaking Change: The `_JSONConverter.convertJson()` method has been renamed to `JSONConverter.convert()`  (deprecated stub still available).
 - Breaking Change: The `_JSONConverter` no longer automatically injects deck.gl `View` classes and enumerations. If required need to import and add these to your `JSONConfiguration`.
-- Removed: The `JSONLayer` is no longer included in this module. The code for this layer has been moved to an example in `/test/apps/json-layer`, and would need to be copied into applications to be used.
+- Removed: The `JSONLayer` is no longer included in this module. The code for this layer has been moved to an example in [`/test/apps/json-layer`](https://github.com/visgl/deck.gl/tree/7.3-release/test/apps/json-layer), and would need to be copied into applications to be used.
 
 
 ## Upgrading from deck.gl v7.1 to v7.2

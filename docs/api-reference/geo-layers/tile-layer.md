@@ -324,12 +324,12 @@ When called, the function receives an array of [Tile](#tile) instances represent
 
 #### `lodStrategy` (string, optional) {#lodstrategy}
 
-Whether the layer prefetches lower resolution tiles that cover the viewport while sharper tiles load, for example during camera transitions.
+Whether the layer also loads lower resolution tiles to show while the tiles in view load.
 
-* `'none'`: Only request the tiles in the current viewport.
-* `'coverage'`: Also request the parent of each tile in the viewport and its ancestor at `minZoom`. In a `GlobeView`, that ancestor is at zoom 6, with a fallback at zoom 4. These tiles are requested after the tiles in view, their requests are not aborted while they are needed, and they are evicted from the cache after other unused tiles. With `refinementStrategy: 'best-available'`, a pending tile shows its nearest loaded ancestor, with loaded descendants drawn on top.
+* `'none'`: Load only the tiles in view.
+* `'coverage'`: Also load the parent of each tile in view and its ancestor at `minZoom`, which is the single world tile at the default `minZoom`. In a `GlobeView`, the coarsest ancestors are at zoom 6 and 4. These tiles load after the tiles in view and stay in the cache longer than other tiles.
 
-Use `'coverage'` when the camera moves often and visual continuity matters more than the number of requests. It is designed for geospatial views, where tiles follow a power-of-2 hierarchy.
+Use `'coverage'` when the camera moves quickly, as in fly-to transitions, and blank areas matter more than extra requests. With the default `refinementStrategy: 'best-available'`, a pending tile shows a loaded ancestor until it loads.
 
 - Default: `'none'`
 
@@ -392,9 +392,11 @@ Affects both rendering and tile fetching to produce a transformed tile layer.  N
 
 #### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
 
-- Default: no limit
+Experimental. Limits how many loaded tiles get sublayers in one frame. Creating sublayers builds attributes and uploads them to the GPU, so many tiles loading at once can drop frames, for example the coverage tiles of [`lodStrategy`](#lodstrategy).
 
-Maximum number of loaded tiles that get sublayers per frame. Creating sublayers generates their attributes and uploads them to the GPU, so many tiles loading at once can stall a frame. Visible tiles are always created right away and count toward the limit. Hidden tiles, such as those prefetched by [`lodStrategy`](#lodstrategy), are created on later frames in request order. At least one hidden tile is created per frame, even when visible tiles use up the limit.
+Visible tiles are always created right away and count toward the limit. Hidden tiles wait for later frames, highest request priority first, with at least one created per frame.
+
+- Default: no limit
 
 ### Callbacks
 
