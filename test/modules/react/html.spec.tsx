@@ -96,10 +96,24 @@ test('Html#renders beside the canvas with context from above DeckGL', async () =
   const button = () => document.querySelector<HTMLButtonElement>('#counter-x');
   await vi.waitUntil(() => button()?.textContent === 'x:app:0', {timeout: 5000});
 
-  const element = button()!.parentElement!;
+  const element = button()!.closest<HTMLElement>('[data-deck-html]')!;
   const canvas = app.container.querySelector('canvas')!;
   expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
-  expect(element.style.pointerEvents, 'lets input through').toBe('none');
+  expect(element.style.pointerEvents, 'the element lets input through').toBe('none');
+  expect(getComputedStyle(button()!).pointerEvents, 'the content takes input').toBe('auto');
+  // The element covers the canvas, but only the content is hit
+  // The content is hidden until deck.gl has drawn the view
+  await vi.waitUntil(() => button()!.offsetWidth > 0, {timeout: 5000});
+  const box = button()!.getBoundingClientRect();
+  const canvasBox = canvas.getBoundingClientRect();
+  expect(
+    document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+    'a click on the content reaches it'
+  ).toBe(button());
+  expect(
+    document.elementFromPoint(canvasBox.right - 5, canvasBox.bottom - 5),
+    'a click beside the content reaches the canvas'
+  ).toBe(canvas);
   expect(element.style.width, "the canvas's width").toBe(`${canvas.offsetWidth}px`);
 
   act(() => button()!.click());
@@ -152,7 +166,7 @@ test('Html#places by viewId, position and behind', async () => {
       });
     const canvas = app.container.querySelector('canvas')!;
 
-    const mini = document.querySelector('#in-mini')!.parentElement!;
+    const mini = document.querySelector('#in-mini')!.closest<HTMLElement>('[data-deck-html]')!;
     expect([mini.style.left, mini.style.top, mini.style.width, mini.style.height]).toEqual([
       '100px',
       '20px',
@@ -163,13 +177,13 @@ test('Html#places by viewId, position and behind', async () => {
 
     // The view's center projects to the middle of the 200 x 200 main view. A first frame can
     // still be at the canvas's default size, and placement follows on the next render.
-    const pinned = document.querySelector('#pinned')!.parentElement!;
+    const pinned = document.querySelector('#pinned')!.closest<HTMLElement>('[data-deck-html]')!;
     await vi.waitUntil(
       () => pinned.style.transform === 'translate3d(100px, 100px, 0px) translate(-50%, -50%)',
       {timeout: 5000}
     );
 
-    const behind = document.querySelector('#behind')!.parentElement!;
+    const behind = document.querySelector('#behind')!.closest<HTMLElement>('[data-deck-html]')!;
     expect(behind.nextElementSibling, 'before the canvas').toBe(canvas);
     expect(behind.style.zIndex, 'no stacking context, so map controls can rise above').toBe('');
   } finally {
@@ -201,8 +215,8 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
     });
   const canvas = app.container.querySelector('canvas')!;
   const container = canvas.parentElement!;
-  const host = button()!.parentElement!;
-  const first = document.querySelector('#first')!.parentElement!;
+  const host = button()!.closest<HTMLElement>('[data-deck-html]')!;
+  const first = document.querySelector('#first')!.closest<HTMLElement>('[data-deck-html]')!;
   const order = () =>
     [...container.children].indexOf(host) - [...container.children].indexOf(canvas);
 
@@ -216,7 +230,7 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
 
   act(() => app.root.render(<App behind={false} deckProps={watch.deckProps} />));
   await vi.waitUntil(() => order() > 0, {timeout: 5000});
-  expect(button()!.parentElement, 'the same host').toBe(host);
+  expect(button()!.closest('[data-deck-html]'), 'the same host').toBe(host);
   expect(button()!.textContent, 'its state survives').toBe('toggle:none:1');
 
   // Later frames leave hosts that are already after the canvas in place
@@ -260,8 +274,8 @@ test('Html#leaves placed behind elements in place across frames, keeping focus',
       {timeout: 5000}
     );
     const canvas = app.container.querySelector('canvas')!;
-    const a = document.querySelector('#behind-a')!.parentElement!;
-    const b = document.querySelector('#behind-b')!.parentElement!;
+    const a = document.querySelector('#behind-a')!.closest<HTMLElement>('[data-deck-html]')!;
+    const b = document.querySelector('#behind-b')!.closest<HTMLElement>('[data-deck-html]')!;
     expect(a.nextElementSibling, 'tree order').toBe(b);
     expect(b.nextElementSibling, 'both before the canvas').toBe(canvas);
 
@@ -306,8 +320,8 @@ test('Html#keeps tree order for elements mounted in one commit, and clears remov
       }
     );
     const canvas = app.container.querySelector('canvas')!;
-    const a = document.querySelector('#order-a')!.parentElement!;
-    const b = document.querySelector('#order-b')!.parentElement!;
+    const a = document.querySelector('#order-a')!.closest<HTMLElement>('[data-deck-html]')!;
+    const b = document.querySelector('#order-b')!.closest<HTMLElement>('[data-deck-html]')!;
     expect(canvas.nextElementSibling, 'first element right after the canvas').toBe(a);
     expect(a.nextElementSibling, 'then the second').toBe(b);
     expect(a.style.background).toBe('red');
@@ -401,7 +415,7 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     render();
     const button = () => document.querySelector<HTMLButtonElement>('#counter-suspended');
     await vi.waitUntil(() => button(), {timeout: 5000});
-    const host = button()!.parentElement!;
+    const host = button()!.closest<HTMLElement>('[data-deck-html]')!;
     await vi.waitUntil(() => !host.hidden, {timeout: 5000});
     act(() => button()!.click());
     await vi.waitUntil(() => button()?.textContent === 'suspended:none:1');
@@ -417,7 +431,7 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
       await pending;
     });
     await vi.waitUntil(() => !host.hidden, {timeout: 3000});
-    expect(button()!.parentElement, 'the same element').toBe(host);
+    expect(button()!.closest('[data-deck-html]'), 'the same element').toBe(host);
     expect(button()!.textContent, 'its state survives').toBe('suspended:none:1');
     await vi.waitUntil(() => layout.length === 3, {timeout: 3000});
     expect(layout, "the content's effects run again on reveal, with a laid-out box").toEqual([
