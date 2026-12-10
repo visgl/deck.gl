@@ -39,10 +39,11 @@ type _WMSLayerProps = {
   serviceType?: 'wms' | 'auto';
   layers?: string[];
   /**
-   * CRS to request from the image service. A matching custom view CRS uses native bounds.
+   * CRS to request from the image service.
+   * If an explicit `srs` matches the custom view CRS, the layer uses native bounds.
    * For a custom view defined without a CRS identifier, set this to the server's identifier
-   * for the view CRS to request native bounds. In a custom view, EPSG:4326 uses approximate
-   * placement and an explicit EPSG:3857 falls back to EPSG:4326 with a warning.
+   * for the view CRS to request native bounds. EPSG:3857 requires a matching view identifier.
+   * In a custom view, EPSG:4326 uses approximate placement.
    * In a custom view, `'auto'` requests the view CRS only when every requested layer advertises
    * it in the capabilities, directly or through a parent layer. Otherwise it requests EPSG:4326,
    * including while capabilities are unavailable. In MapView, `'auto'` requests EPSG:3857.
@@ -350,7 +351,7 @@ export class WMSLayer<ExtraPropsT extends {} = {}> extends CompositeLayer<
       if (srs === 'EPSG:4326') {
         return {srs, native: false};
       }
-      if (srs !== 'EPSG:3857' && (!hasIdentifier || matchesViewCrs(srs))) {
+      if (matchesViewCrs(srs) || (!hasIdentifier && srs !== 'EPSG:3857')) {
         return {srs, native: true};
       }
       if (!this.state.srsMismatchWarned) {
