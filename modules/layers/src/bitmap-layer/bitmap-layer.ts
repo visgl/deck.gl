@@ -87,7 +87,10 @@ type _BitmapLayerProps = BitmapMeshProps & {
   /** Sampled mesh error in meters for a preprojecting viewport. Zero disables refinement.
    * MapView and GlobeView measure in common space using the scale at the bitmap center.
    * Preserves bilinear bounds-to-UV mapping and refines the existing resolution grid.
-   * Requires finite geometry away from projection seams. Throws if refinement limits are exhausted.
+   * Requires finite geometry away from projection seams.
+   * If refinement exceeds the vertex or triangle limit, the layer retries with a larger tolerance.
+   * The layer logs a warning if it uses a larger tolerance.
+   * Throws if the retries run out or any other refinement error occurs.
    * @experimental
    * @default 0
    */

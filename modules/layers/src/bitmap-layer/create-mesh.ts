@@ -143,7 +143,14 @@ function createProjectedMesh(
     try {
       refined = subdivide(effectiveTolerance);
     } catch (error) {
-      if (!(error instanceof RangeError) || attempt >= MAX_TOLERANCE_RETRIES) throw error;
+      if (
+        !(error instanceof RangeError) ||
+        (error.message !== 'Triangle mesh subdivision exceeded maxVertices' &&
+          error.message !== 'Triangle mesh subdivision exceeded maxTriangles') ||
+        attempt >= MAX_TOLERANCE_RETRIES
+      ) {
+        throw error;
+      }
       effectiveTolerance *= 4;
     }
   }

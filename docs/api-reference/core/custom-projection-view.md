@@ -82,7 +82,10 @@ Limitations:
 - Error is sampled, so the tolerance is an estimate.
 - Paths and polygons refine ring edges only; interiors and extruded sides are not refined.
 - Split geometry at projection seams first. Invalid samples throw.
-- Refinement throws when it reaches math.gl's vertex limits.
+- `BitmapLayer` retries with a larger tolerance when refinement exceeds math.gl's vertex or
+  triangle limit. It logs a warning if it uses a larger tolerance. It throws if the retries run
+  out or any other refinement error occurs.
+- Paths and polygons throw when refinement exceeds math.gl's vertex limits.
 
 ## Limitations
 
