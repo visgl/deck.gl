@@ -20,7 +20,7 @@ import {
 } from '@deck.gl/core';
 import {Geometry} from '@luma.gl/engine';
 import type {Model} from '@luma.gl/engine';
-import PathTesselator from './path-tesselator';
+import PathTesselator, {PATH_POSITION_PADDING} from './path-tesselator';
 import {getMetersPerUnit} from '../utils';
 
 import vs from './path-layer-vertex.glsl';
@@ -318,6 +318,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
               size: 3,
               // Start filling buffer from 1 vertex in
               vertexOffset: 1,
+              endPadding: PATH_POSITION_PADDING,
               type: 'float64',
               fp64: this.use64bitPositions(),
               transition: ATTRIBUTE_TRANSITION,
@@ -531,7 +532,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     }
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       jointRounded,
       capRounded,
@@ -555,7 +556,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       widthMaxPixels
     };
     model.shaderInputs.setProps({path: pathProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 
   protected _getModel(): Model {

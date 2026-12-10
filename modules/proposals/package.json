@@ -52,16 +52,16 @@
     "@deck.gl/extensions": "10.0.0-alpha.3",
     "@deck.gl/geo-layers": "10.0.0-alpha.3",
     "@deck.gl/layers": "10.0.0-alpha.3",
-    "@loaders.gl/core": "^5.0.3",
-    "@loaders.gl/tiles": "^5.0.3",
-    "@luma.gl/anari": "^10.0.0",
-    "@luma.gl/core": "^10.0.0",
-    "@luma.gl/engine": "^10.0.0",
-    "@luma.gl/graph": "^10.0.0",
-    "@luma.gl/shaders": "^10.0.0",
-    "@math.gl/core": "^5.0.5",
-    "@math.gl/earth": "^5.0.5",
-    "@math.gl/geospatial": "^5.0.5"
+    "@loaders.gl/core": "^5.0.5",
+    "@loaders.gl/tiles": "^5.0.5",
+    "@luma.gl/anari": "^10.0.3",
+    "@luma.gl/core": "^10.0.3",
+    "@luma.gl/engine": "^10.0.3",
+    "@luma.gl/graph": "^10.0.3",
+    "@luma.gl/shaders": "^10.0.3",
+    "@math.gl/core": "^5.0.6",
+    "@math.gl/earth": "^5.0.6",
+    "@math.gl/geospatial": "^5.0.6"
   },
   "peerDependencies": {
     "apache-arrow": ">=17.0.0"

@@ -302,7 +302,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
     }
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {extruded, filled, wireframe, elevationScale} = this.props;
     const {topModel, sideModel, wireframeModel, polygonTesselator} = this.state;
     // A fully clipped polygon would give the side and wireframe models a negative instance count.
@@ -318,19 +318,19 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
     if (wireframeModel && wireframe) {
       wireframeModel.setInstanceCount(polygonTesselator.instanceCount - 1);
       wireframeModel.shaderInputs.setProps({solidPolygon: {...renderUniforms, isWireframe: true}});
-      wireframeModel.draw(this.context.renderPass);
+      wireframeModel.draw(this.context.renderPass, opts.modelDrawOptions);
     }
 
     if (sideModel && filled) {
       sideModel.setInstanceCount(polygonTesselator.instanceCount - 1);
       sideModel.shaderInputs.setProps({solidPolygon: renderUniforms});
-      sideModel.draw(this.context.renderPass);
+      sideModel.draw(this.context.renderPass, opts.modelDrawOptions);
     }
 
     if (topModel && filled) {
       topModel.setVertexCount(polygonTesselator.vertexCount);
       topModel.shaderInputs.setProps({solidPolygon: renderUniforms});
-      topModel.draw(this.context.renderPass);
+      topModel.draw(this.context.renderPass, opts.modelDrawOptions);
     }
   }
 

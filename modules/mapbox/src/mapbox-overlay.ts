@@ -53,6 +53,8 @@ export default class MapboxOverlay implements IControl {
   private _deck?: Deck<any>;
   private _map?: Map;
   private _container?: HTMLDivElement;
+  /** Empty control-slot placeholder; the canvas is mounted separately in `_container`. */
+  private _controlContainer?: HTMLDivElement;
   private _interleaved: boolean;
   private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
 
@@ -145,7 +147,18 @@ export default class MapboxOverlay implements IControl {
     map.on('dblclick', this._handleMouseEvent);
 
     this._updateContainerSize();
-    return container;
+    // Directly after the map's canvas, so deck.gl draws above the map and below everything the
+    // map adds later: markers, popups and controls. A canvas inside a control corner would cover
+    // them, so the requested control slot gets an empty element. A later overlay goes after the
+    // earlier ones, so it still draws on top of them.
+    container.dataset.deckOverlaid = '';
+    let previous: Element = map.getCanvas();
+    while ((previous.nextElementSibling as HTMLElement | null)?.dataset.deckOverlaid === '') {
+      previous = previous.nextElementSibling!;
+    }
+    previous.after(container);
+    this._controlContainer = document.createElement('div');
+    return this._controlContainer;
   }
 
   private _onAddInterleaved(map: Map): HTMLDivElement {
@@ -214,6 +227,8 @@ export default class MapboxOverlay implements IControl {
     // Mapbox leaves removing the element to the control. A canvas that Deck does not own, such
     // as the `device` prop's, would otherwise stay in this container and stop resizing with the map.
     this._container?.remove();
+    this._controlContainer?.remove();
+    this._controlContainer = undefined;
   }
 
   private _onRemoveInterleaved(map: Map): void {

@@ -5,7 +5,7 @@
 import {test, expect, vi} from 'vitest';
 import {Buffer} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {ReadbackAggregator, GridLayer} from '@deck.gl/aggregation-layers';
 import {OrthographicView} from '@deck.gl/core';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
