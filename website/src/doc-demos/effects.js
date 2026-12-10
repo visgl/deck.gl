@@ -376,11 +376,11 @@ const MATERIAL_SLIDERS = [
 ];
 
 /**
- * Converts a `#rrggbb` color to normalized RGB, rounded to two decimals.
+ * Converts a `#rrggbb` color to RGB bytes, the units of `material.specularColor`.
  * @param hex Color from a color input
  */
-function hexToNormalizedRGB(hex) {
-  return [1, 3, 5].map(i => Math.round((parseInt(hex.slice(i, i + 2), 16) / 255) * 100) / 100);
+function hexToRGB(hex) {
+  return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 }
 
 /**
@@ -405,7 +405,7 @@ function getDemoLights(settings) {
  * @param settings Current control values
  */
 function getLightingCode(settings) {
-  const specularColor = hexToNormalizedRGB(settings.specularColor).join(', ');
+  const specularColor = hexToRGB(settings.specularColor).join(', ');
   return `import {
   LightingEffect,
   AmbientLight,
@@ -465,7 +465,7 @@ export function LightingDemo() {
       ambient: settings.ambient,
       diffuse: settings.diffuse,
       shininess: settings.shininess,
-      specularColor: hexToNormalizedRGB(settings.specularColor)
+      specularColor: hexToRGB(settings.specularColor)
     }),
     [settings]
   );
