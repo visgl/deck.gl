@@ -11,11 +11,14 @@ import {
   LightingEffect,
   AmbientLight,
   DirectionalLight,
+  PointLight,
+  OrbitView,
+  _CameraLight as CameraLight,
   _SunLight as SunLight
 } from '@deck.gl/core';
-import {ColumnLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {ColumnLayer, PointCloudLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import {CubeGeometry} from '@luma.gl/engine';
+import {CubeGeometry, SphereGeometry} from '@luma.gl/engine';
 import {ResetViewWidget, DarkGlassTheme, LightGlassTheme} from '@deck.gl/widgets';
 
 /** Size of the demo canvas. */
@@ -326,6 +329,221 @@ export function ShadowDemo() {
       <CodeBlock language="js">
         {getShadowCode({hour, warmCasts, coolCasts, shadowAlpha, cubeShadowEnabled})}
       </CodeBlock>
+    </>
+  );
+}
+
+/* Lighting and material demo */
+
+/** Two spheres side by side, in world units around the orbit target. */
+const SPHERES = [{position: [-25, 0, 0]}, {position: [25, 0, 0]}];
+
+/** Mesh of the spheres. */
+const SPHERE = new SphereGeometry({radius: 20, nlat: 100, nlong: 100});
+
+/** Orange point light, just above the gap between the spheres. */
+const POINT_LIGHT_1 = {color: [255, 128, 0], position: [0, 0, 30]};
+/** Blue point light, above and behind the right sphere. */
+const POINT_LIGHT_2 = {color: [0, 128, 255], position: [50, 50, 50]};
+
+/** Camera of the lighting demo, looking down on the spheres. */
+const LIGHTING_VIEW_STATE = {target: [0, 0, 0], rotationX: 30, rotationOrbit: 0, zoom: 2.3};
+
+/** Orbit camera with a narrower field of view than the default. */
+const LIGHTING_VIEWS = [new OrbitView({fov: 50})];
+
+/** Initial light intensities, and the default material of lit layers. */
+const DEFAULT_LIGHTING = {
+  ambientLight: 1,
+  directionalLight: 1,
+  pointLight1: 1,
+  pointLight2: 0,
+  cameraLight: 0,
+  ambient: 0.35,
+  diffuse: 0.6,
+  shininess: 32,
+  specularColor: '#262626'
+};
+
+/** Light sliders of the lighting demo: setting key, minimum, maximum and step. */
+const LIGHT_SLIDERS = [
+  ['ambientLight', 0, 1, 0.1],
+  ['directionalLight', 0, 1, 0.1],
+  ['pointLight1', 0, 1, 0.1],
+  ['pointLight2', 0, 1, 0.1],
+  ['cameraLight', 0, 1, 0.1]
+];
+/** Material sliders of the lighting demo: setting key, minimum, maximum and step. */
+const MATERIAL_SLIDERS = [
+  ['ambient', 0, 1, 0.05],
+  ['diffuse', 0, 1, 0.05],
+  ['shininess', 1, 200, 1]
+];
+
+/**
+ * Converts a `#rrggbb` color to normalized RGB, rounded to two decimals.
+ * @param hex Color from a color input
+ */
+function hexToNormalizedRGB(hex) {
+  return [1, 3, 5].map(i => Math.round((parseInt(hex.slice(i, i + 2), 16) / 255) * 100) / 100);
+}
+
+/**
+ * Returns the lights of the lighting demo.
+ * @param settings Current control values
+ */
+function getDemoLights(settings) {
+  return {
+    ambientLight: new AmbientLight({intensity: settings.ambientLight}),
+    directionalLight: new DirectionalLight({
+      direction: [0, 0, -1],
+      intensity: settings.directionalLight
+    }),
+    pointLight1: new PointLight({...POINT_LIGHT_1, intensity: settings.pointLight1}),
+    pointLight2: new PointLight({...POINT_LIGHT_2, intensity: settings.pointLight2}),
+    cameraLight: new CameraLight({intensity: settings.cameraLight})
+  };
+}
+
+/**
+ * Returns the code shown under the lighting demo for the current control values.
+ * @param settings Current control values
+ */
+function getLightingCode(settings) {
+  const specularColor = hexToNormalizedRGB(settings.specularColor).join(', ');
+  return `import {
+  LightingEffect,
+  AmbientLight,
+  DirectionalLight,
+  PointLight,
+  OrbitView,
+  _CameraLight as CameraLight
+} from '@deck.gl/core';
+import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {SphereGeometry} from '@luma.gl/engine';
+
+const lightingEffect = new LightingEffect({
+  ambientLight: new AmbientLight({intensity: ${settings.ambientLight}}),
+  directionalLight: new DirectionalLight({direction: [0, 0, -1], intensity: ${settings.directionalLight}}),
+  pointLight1: new PointLight({color: [255, 128, 0], position: [0, 0, 30], intensity: ${settings.pointLight1}}),
+  pointLight2: new PointLight({color: [0, 128, 255], position: [50, 50, 50], intensity: ${settings.pointLight2}}),
+  // Moves with the camera
+  cameraLight: new CameraLight({intensity: ${settings.cameraLight}})
+});
+
+const deckProps = {
+  views: [new OrbitView({fov: 50})],
+  initialViewState: {target: [0, 0, 0], rotationX: 30, zoom: 2.3},
+  effects: [lightingEffect],
+  layers: [
+    new SimpleMeshLayer({
+      id: 'spheres',
+      coordinateSystem: 'cartesian',
+      data: [{position: [-25, 0, 0]}, {position: [25, 0, 0]}],
+      mesh: new SphereGeometry({radius: 20, nlat: 100, nlong: 100}),
+      getPosition: d => d.position,
+      getColor: [200, 200, 200],
+      material: {
+        ambient: ${settings.ambient},
+        diffuse: ${settings.diffuse},
+        shininess: ${settings.shininess},
+        specularColor: [${specularColor}]
+      }
+    })
+  ]
+};`;
+}
+
+/**
+ * Two gray spheres lit by ambient, directional, point and camera lights, with sliders for each
+ * light's intensity and for the spheres' material.
+ * Each change of a control builds a new `LightingEffect` with new lights.
+ */
+export function LightingDemo() {
+  const {colorMode} = useColorMode();
+  const [settings, setSettings] = useState(DEFAULT_LIGHTING);
+  const setSetting = (key, value) => setSettings(current => ({...current, [key]: value}));
+
+  const lightingEffect = useMemo(() => new LightingEffect(getDemoLights(settings)), [settings]);
+  const material = useMemo(
+    () => ({
+      ambient: settings.ambient,
+      diffuse: settings.diffuse,
+      shininess: settings.shininess,
+      specularColor: hexToNormalizedRGB(settings.specularColor)
+    }),
+    [settings]
+  );
+
+  const layers = [
+    new PointCloudLayer({
+      // Markers at the point lights. Unlit, so they show the light color.
+      id: 'point-lights',
+      coordinateSystem: 'cartesian',
+      data: [POINT_LIGHT_1, POINT_LIGHT_2],
+      getPosition: d => d.position,
+      getColor: d => d.color,
+      pointSize: 5,
+      material: false
+    }),
+    new SimpleMeshLayer({
+      id: 'spheres',
+      coordinateSystem: 'cartesian',
+      data: SPHERES,
+      mesh: SPHERE,
+      getPosition: d => d.position,
+      getColor: [200, 200, 200],
+      material
+    })
+  ];
+
+  return (
+    <>
+      <div style={DEMO_STYLE}>
+        <DeckGL
+          views={LIGHTING_VIEWS}
+          initialViewState={LIGHTING_VIEW_STATE}
+          controller
+          effects={[lightingEffect]}
+          layers={layers}
+          widgets={[new ResetViewWidget()]}
+          style={colorMode === 'dark' ? DarkGlassTheme : LightGlassTheme}
+        />
+      </div>
+      <div style={CONTROLS_STYLE}>
+        {LIGHT_SLIDERS.map(([key, min, max, step]) => (
+          <Control key={key} label={key}>
+            <Slider
+              value={settings[key]}
+              min={min}
+              max={max}
+              step={step}
+              onChange={value => setSetting(key, value)}
+            />
+          </Control>
+        ))}
+      </div>
+      <div style={CONTROLS_STYLE}>
+        {MATERIAL_SLIDERS.map(([key, min, max, step]) => (
+          <Control key={key} label={`material.${key}`}>
+            <Slider
+              value={settings[key]}
+              min={min}
+              max={max}
+              step={step}
+              onChange={value => setSetting(key, value)}
+            />
+          </Control>
+        ))}
+        <Control label="material.specularColor">
+          <input
+            type="color"
+            value={settings.specularColor}
+            onChange={e => setSetting('specularColor', e.target.value)}
+          />
+        </Control>
+      </div>
+      <CodeBlock language="js">{getLightingCode(settings)}</CodeBlock>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import {ShadowDemo} from '@site/src/doc-demos/effects';
+import {LightingDemo, ShadowDemo} from '@site/src/doc-demos/effects';
 
 # Using Effects
 
@@ -10,7 +10,7 @@ The effect system is part of deck.gl's highly extensible architecture. It allows
 
 A lighting effect is a visual approximation of environment illumination based on simplified models to make rendering appear more realistic.
 
-<ShadowDemo />
+<LightingDemo />
 
 ### Light Settings
 
@@ -108,6 +108,8 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 #### Shadows
 
 Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other, on WebGL2 and WebGPU. Shadows need a layer to fall on, since base maps do not receive them. See the [Shadows](./shadows.md) guide.
+
+<ShadowDemo />
 
 ### Material Settings
 

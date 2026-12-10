@@ -1,10 +1,10 @@
-import {ShadowDemo} from '@site/src/doc-demos/effects';
+import {LightingDemo, ShadowDemo} from '@site/src/doc-demos/effects';
 
 # LightingEffect
 
 The `LightingEffect` applies ambient, point and directional lighting to layers which support material property.
 
-<ShadowDemo />
+<LightingDemo />
 
 ## Constructor
 
@@ -47,7 +47,7 @@ Array of [PointLight](./point-light.md) source which emits from a point in all d
 
 Set [`castShadows`](./directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to render soft, cascaded shadows for it with luma.gl's `ShadowMapRenderer`, on WebGPU and WebGL2. See the [Shadows](../../developer-guide/shadows.md) guide.
 
-![Hexagon columns over San Francisco at 18:30 on 20 June. Each column casts a long, soft shadow toward the east-southeast across a light gray ground.](/images/shadows/sunlight-city.png)
+<ShadowDemo />
 
 ```js
 new LightingEffect({
