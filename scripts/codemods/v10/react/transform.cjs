@@ -15,7 +15,8 @@
  * - widget components imported from `@deck.gl/react` are imported from `@deck.gl/react/widgets`
  * - a react-map-gl map that is a child of `DeckGL` moves into `<Html behind>`
  * - HTML elements and text that are children of `DeckGL` move into `<Html>`
- * - `ref.current.deck` becomes `ref.current`, and `DeckGLRef` becomes `Deck`
+ * - `ref.current.deck` becomes `ref.current`, and `DeckGLRef` becomes `Deck` where TypeScript's
+ *   checker resolves the name to the import
  * - a file without `DeckGL` gets the import and type changes too
  * - the `ContextProvider` prop is removed
  *
@@ -29,6 +30,8 @@
  *
  * See docs/developer-guide/react/migrate-from-deckgl-react.md.
  */
+
+const {findImportReferences} = require('../lib/import-references.cjs');
 
 /** Packages that export the `DeckGL` root in deck.gl 9. */
 const ROOT_SOURCES = new Set(['@deck.gl/react', 'deck.gl']);
@@ -145,28 +148,6 @@ function transform(file, api) {
       }
     });
   }
-  /**
-   * Whether a block around `path` declares a type called `name`: a type alias, an interface or
-   * a class. Such a type hides an imported type of the file. A variable of that name does not,
-   * since TypeScript keeps types and values apart.
-   */
-  const isTypeShadowed = (path, name) => {
-    for (let parent = path.parent; parent; parent = parent.parent) {
-      const {node} = parent;
-      if (
-        node.type === 'BlockStatement' &&
-        node.body.some(
-          statement =>
-            /^(Class|TSTypeAlias|TSInterface)Declaration$/.test(statement.type) &&
-            Boolean(statement.id) &&
-            statement.id.name === name
-        )
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
   /** Whether the file already uses `name` for an import or a declaration of its own. */
   const isTaken = name => bindings.has(name) || declared.has(name);
   /** `name`, or `fallback` when the file already uses `name` for something else. */
@@ -285,35 +266,39 @@ function transform(file, api) {
           const name =
             local !== 'DeckGLRef' ? local : importsDeck ? 'Deck' : freeName('Deck', 'DeckInstance');
           if (local === 'DeckGLRef') {
-            // `DeckGLRef` is a type, so only its uses as a type are the import. A variable of
-            // the same name is something else, and so is a type a function declares itself.
+            // TypeScript's checker says which `DeckGLRef` identifiers are this import. A function
+            // can declare its own `DeckGLRef`, and a variable can share the type's name.
+            const uses = findImportReferences(file.source, 'DeckGLRef', source =>
+              ROOT_SOURCES.has(source)
+            );
+            if (!uses) {
+              report(
+                specifier,
+                "DeckGLRef is left as it is: the codemod needs the typescript package to rename it. Install typescript, or replace DeckGLRef with Deck from '@deck.gl/core'."
+              );
+              kept.push(specifier);
+              continue;
+            }
             root
               .find(j.Identifier, {name: 'DeckGLRef'})
-              .filter(
-                p =>
-                  // A type position, or `export default DeckGLRef`. Not `typeof DeckGLRef`,
-                  // which names a value
-                  /^(TS(TypeReference|QualifiedName|ExpressionWithTypeArguments|ClassImplements|InterfaceHeritage)|ExportDefaultDeclaration)$/.test(
-                    p.parent.node.type
-                  ) && !isTypeShadowed(p, 'DeckGLRef')
-              )
+              .filter(p => uses.references.has(p.node.start))
               .forEach(p => {
                 p.node.name = name;
               });
             // `export type {DeckGLRef}` keeps exporting that name
             root
               .find(j.ExportSpecifier)
-              .filter(p => !p.parent.node.source && p.node.local.name === 'DeckGLRef')
+              .filter(p => uses.exports.has(p.node.local.start))
               .forEach(p => {
                 /** The new specifier, which stays a type export in `export {type DeckGLRef}`. */
-                const specifier = j.exportSpecifier.from({
+                const renamed = j.exportSpecifier.from({
                   local: j.identifier(name),
                   exported: j.identifier(p.node.exported.name)
                 });
                 if (p.node.exportKind) {
-                  specifier.exportKind = p.node.exportKind;
+                  renamed.exportKind = p.node.exportKind;
                 }
-                p.replace(specifier);
+                p.replace(renamed);
               });
           }
           // A file that already imports `Deck` keeps that one binding

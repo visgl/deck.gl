@@ -221,6 +221,32 @@ describe('v10 react codemod', () => {
     expect(output).toContain('export type Handle = Deck;');
   });
 
+  it('resolves DeckGLRef as the compiler does, in scopes a syntax check would miss', () => {
+    const {output} = run('react', '25-ref-type-scopes.tsx');
+    // The import's uses are renamed
+    expect(output).toContain('{DeckGLRef}: {DeckGLRef: string}, ref: Deck)');
+    expect(output).toContain('export function fromLoop(refs: Deck[]) {');
+    expect(output).toContain('export function fromCatch(run: () => Deck) {');
+    expect(output).toContain('Record<string, Deck> & {DeckGLRef?: Deck}');
+    // A destructured parameter, a loop variable, a catch binding, a type parameter, a key and a
+    // property of the same name are not
+    expect(output).toContain('for (const DeckGLRef of refs) {');
+    expect(output).toContain('} catch (DeckGLRef) {\n    return DeckGLRef;');
+    expect(output).toContain('fromGeneric<DeckGLRef extends string>(value: DeckGLRef): DeckGLRef');
+    expect(output).toContain("export const labels = {DeckGLRef: 'ref'};");
+    expect(output).toContain('export const label = labels.DeckGLRef;');
+  });
+
+  it('finds the references to an import, and none for another module', () => {
+    const {findImportReferences} = require(path.join(CODEMODS, 'lib/import-references.cjs'));
+    const source = "import type {Ref} from 'a';\nexport type {Ref};\nlet ref: Ref;\n";
+    const found = findImportReferences(source, 'Ref', (name: string) => name === 'a');
+    expect([...found.references]).toEqual([source.lastIndexOf('Ref')]);
+    expect([...found.exports]).toEqual([source.indexOf('Ref', source.indexOf('export'))]);
+    const other = findImportReferences(source, 'Ref', (name: string) => name === 'b');
+    expect(other.references.size + other.exports.size).toBe(0);
+  });
+
   it('follows a ref through `!`, `as` and useCallback, and reports one it cannot follow', () => {
     const {output, reports} = run('react', '22-wrapped-ref-values.tsx');
     expect(output).not.toContain('.deck.');
