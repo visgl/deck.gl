@@ -10,7 +10,7 @@ import {describe} from 'vitest';
 import {runPersistentRenderTestSuite} from '../render-test-suite';
 import type {TestCase} from '../deck-test-utils';
 
-import {AmbientLight, DirectionalLight, LightingEffect, OrbitView} from '@deck.gl/core';
+import {AmbientLight, DirectionalLight, GlobeView, LightingEffect, OrbitView} from '@deck.gl/core';
 import {SphereGeometry} from '@luma.gl/engine';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
 import {Matrix4} from '@math.gl/core/matrix';
@@ -265,6 +265,39 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/scenegraph-layer-double-sided.png'
+  },
+  // A sphere in meter offsets on the globe, seen from straight above and lit straight down along
+  // local up at the origin, in globe common space.
+  // Golden: a blue sphere whose highlight and lit side are centered, not shifted to one side.
+  {
+    name: 'scenegraph-layer-globe-meter-offsets-local-up',
+    views: [new GlobeView()],
+    viewState: {latitude: 37.74, longitude: -122.4, zoom: 11, pitch: 0, bearing: 0},
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 0.2}),
+        light: new DirectionalLight({direction: [0.668, -0.424, -0.612], intensity: 3})
+      })
+    ],
+    layers: [
+      new ScenegraphLayer({
+        id: 'scenegraph-layer-globe-meter-offsets-local-up',
+        data: [{position: [0, 0, 3000]}],
+        scenegraph: makeGLTF(new SphereGeometry({nlat: 32, nlong: 64}), {
+          pbrMetallicRoughness: {
+            baseColorFactor: [0.2, 0.4, 0.8, 1],
+            metallicFactor: 0,
+            roughnessFactor: 0.4
+          }
+        }),
+        sizeScale: 3000,
+        coordinateSystem: 'meter-offsets',
+        coordinateOrigin: [-122.4, 37.74, 0],
+        getPosition: d => d.position,
+        _lighting: 'pbr'
+      })
+    ],
+    goldenImage: './test/render/golden-images/scenegraph-layer-globe-meter-offsets-local-up.png'
   }
 ];
 
