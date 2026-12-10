@@ -59,6 +59,16 @@ const UMBRELLA_REACT_EXPORTS = new Set(['DeckGL', 'Html']);
 /** Packages whose default or `Map` export is a react-map-gl map. */
 const MAP_SOURCE = /^(react-map-gl(\/.*)?|@vis\.gl\/react-(maplibre|mapbox))$/;
 
+/** The camera props of a react-map-gl map, which deck.gl 9 set on a map child of `DeckGL`. */
+const MAP_CAMERA_PROPS = new Set([
+  'viewState',
+  'longitude',
+  'latitude',
+  'zoom',
+  'pitch',
+  'bearing'
+]);
+
 /** The imported names that are a map component. */
 const MAP_NAMES = new Set(['default', 'Map', 'StaticMap']);
 
@@ -174,7 +184,11 @@ function transform(file, api) {
     if (existing.size()) {
       const node = existing.get().node;
       const has = node.specifiers.some(
-        s => s.type === 'ImportSpecifier' && s.imported.name === name && s.local.name === local
+        s =>
+          s.type === 'ImportSpecifier' &&
+          s.imported.name === name &&
+          // A specifier this transform added has no `local` when it equals the imported name
+          (s.local || s.imported).name === local
       );
       if (!has) {
         node.specifiers.push(specifier());
@@ -387,7 +401,8 @@ function transform(file, api) {
   const INPUT_ELEMENTS = new Set(['a', 'button', 'input', 'select', 'textarea', 'label']);
   /**
    * Whether a JSX node may take pointer input: it holds an element that does, an event handler
-   * prop, or a component, whose content the codemod can't see.
+   * prop, or content the codemod can't see, which is a component or an expression among the
+   * children, such as `{children}` or `{renderControls()}`.
    */
   const mayTakeInput = node =>
     j(node)
@@ -399,6 +414,17 @@ function transform(file, api) {
           INPUT_ELEMENTS.has(p.node.name.name) ||
           p.node.attributes.some(
             a => a.type !== 'JSXAttribute' || /^on[A-Z]/.test(String(a.name.name))
+          )
+      )
+      .size() > 0 ||
+    j(node)
+      .find(j.JSXExpressionContainer)
+      .filter(
+        p =>
+          // A child, not a prop's value. Text written as a literal can't take input.
+          /^JSX(Element|Fragment)$/.test(p.parent.node.type) &&
+          !/^(JSXEmptyExpression|Literal|StringLiteral|NumericLiteral|TemplateLiteral)$/.test(
+            p.node.expression.type
           )
       )
       .size() > 0;
@@ -538,7 +564,18 @@ function transform(file, api) {
             );
           }
         } else if (child.type === 'JSXElement' && isMapElement(child)) {
-          const attributes = child.openingElement.attributes;
+          // deck.gl 9 replaced the map's camera props with its own on each update. Drop them, so
+          // they can't override the view state from `<Html>` and hold the map at an old camera.
+          const attributes = child.openingElement.attributes.filter(
+            a => !(a.type === 'JSXAttribute' && MAP_CAMERA_PROPS.has(String(a.name.name)))
+          );
+          if (attributes.some(a => a.type !== 'JSXAttribute')) {
+            report(
+              child,
+              `<${nameOf(child)}> spreads props. If they hold a viewState prop, remove it: the map now takes its camera from <${htmlName}>, and viewState would override it.`
+            );
+          }
+          child.openingElement.attributes = attributes;
           const hasInteractive = attributes.some(
             a => a.type === 'JSXAttribute' && a.name.name === 'interactive'
           );
@@ -549,10 +586,11 @@ function transform(file, api) {
           const parameter = j(child).find(j.Identifier, {name: 'viewState'}).size()
             ? 'deckViewState'
             : 'viewState';
-          // The view state first, so the map's own props still win
+          // The view state after the map's props, so the camera from `<Html>` wins over a camera
+          // prop in a spread, as deck.gl 9's did. It holds camera props only.
           child.openingElement.attributes = [
-            j.jsxSpreadAttribute(j.identifier(parameter)),
             ...attributes,
+            j.jsxSpreadAttribute(j.identifier(parameter)),
             ...(hasInteractive
               ? []
               : [

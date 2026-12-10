@@ -9,8 +9,8 @@ export function App({data}) {
     <DeckGL initialViewState={{longitude: 0, latitude: 0, zoom: 2}} controller layers={layers}>
       <Html behind>
         {viewState => <Map
-          {...viewState}
           mapStyle="https://example.com/style.json"
+          {...viewState}
           interactive={false} />}
       </Html>
     </DeckGL>

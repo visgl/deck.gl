@@ -170,9 +170,27 @@ describe('v10 react codemod', () => {
     expect(output).toContain('this.props.deckRef.current?.redraw()');
   });
 
+  it("drops the map's camera props, which deck.gl 9 replaced, and reports spread props", () => {
+    const {output, reports} = run('react', '26-map-camera-props.tsx');
+    expect(output).toMatch(/\{viewState => <Map\s+mapStyle="[^"]+"\s+\{\.\.\.viewState\}/);
+    expect(output).not.toContain('zoom={3}');
+    expect(output).not.toContain('viewState={viewState} zoom');
+    expect(output).toContain('<Map {...mapProps} {...viewState} interactive={false} />');
+    expect(reports).toEqual([expect.stringMatching(/:12 <Map> spreads props/)]);
+  });
+
+  it('adds Html once to a file with two DeckGL elements', () => {
+    const {output} = run('react', '27-html-expressions.tsx');
+    expect(output).toContain("import {DeckGL, Html} from '@deck.gl/react';");
+  });
+
   it('passes input through <Html> only where nothing in it can take input', () => {
-    // A title can't take input, so a pan still starts on it, as in deck.gl 9
-    expect(run('react', '03-html-children.tsx').output).toContain('<Html pointerEvents="none">');
+    // Static text can't take input, so a pan still starts on it, as in deck.gl 9
+    const expressions = run('react', '27-html-expressions.tsx').output;
+    expect(expressions).toContain('<Html pointerEvents="none">\n        <div className="label">');
+    // An expression among the children may render a control
+    expect(expressions).toContain('<Html>\n        <div className="panel">{children}</div>');
+    expect(run('react', '03-html-children.tsx').output).toContain('<Html>\n');
     // A button takes input
     const {output, reports} = run('react', '14-interactive-html.tsx');
     expect(output).toContain('<Html>\n        <button onClick={onReset}>Reset</button>');
@@ -183,7 +201,7 @@ describe('v10 react codemod', () => {
 
   it("names the function child's parameter so it does not hide the app's viewState", () => {
     expect(run('react', '15-view-state-name.tsx').output).toContain(
-      '{deckViewState => <Map {...deckViewState} mapStyle={viewState.mapStyle}'
+      '{deckViewState => <Map mapStyle={viewState.mapStyle} {...deckViewState}'
     );
   });
 
