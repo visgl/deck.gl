@@ -144,6 +144,32 @@ function transform(file, api) {
       }
     });
   }
+  /**
+   * Whether a function or block around `path` declares `name` itself: as a parameter, a variable,
+   * a function, a class, a type alias or an interface. Such a name hides an import of the file.
+   */
+  const isShadowed = (path, name) => {
+    /** Whether a statement of a block declares `name`. */
+    const declares = statement =>
+      statement.type === 'VariableDeclaration'
+        ? statement.declarations.some(d => d.id.type === 'Identifier' && d.id.name === name)
+        : /^(Function|Class|TSTypeAlias|TSInterface)Declaration$/.test(statement.type) &&
+          Boolean(statement.id) &&
+          statement.id.name === name;
+    for (let parent = path.parent; parent; parent = parent.parent) {
+      const {node} = parent;
+      if (node.type === 'BlockStatement' && node.body.some(declares)) {
+        return true;
+      }
+      if (
+        /Function/.test(node.type) &&
+        (node.params || []).some(param => param.type === 'Identifier' && param.name === name)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
   /** Whether the file already uses `name` for an import or a declaration of its own. */
   const isTaken = name => bindings.has(name) || declared.has(name);
   /** `name`, or `fallback` when the file already uses `name` for something else. */
@@ -263,7 +289,10 @@ function transform(file, api) {
             local !== 'DeckGLRef' ? local : importsDeck ? 'Deck' : freeName('Deck', 'DeckInstance');
           if (local === 'DeckGLRef') {
             root.find(j.Identifier, {name: 'DeckGLRef'}).forEach(p => {
-              p.node.name = name;
+              // Leave a variable or a type that a function declares under the same name
+              if (!isShadowed(p, 'DeckGLRef')) {
+                p.node.name = name;
+              }
             });
           }
           // A file that already imports `Deck` keeps that one binding

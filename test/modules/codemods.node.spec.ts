@@ -196,6 +196,19 @@ describe('v10 react codemod', () => {
     expect(output).toContain('<DeckHtml>');
   });
 
+  it('leaves a local variable or type that has the name DeckGLRef', () => {
+    const {output} = run('react', '18-ref-shadow.tsx');
+    expect(output).toContain('React.useRef<Deck>(null)');
+    expect(output).toContain("const DeckGLRef = 'a label';\n  return DeckGLRef.length;");
+    expect(output).toContain('type DeckGLRef = {title: string};\n  const card: DeckGLRef =');
+  });
+
+  it('imports Deck when DeckGLRef was imported under the name Deck', () => {
+    expect(run('react', '19-ref-as-deck.tsx').output).toContain(
+      "import type {Deck} from '@deck.gl/core';"
+    );
+  });
+
   it('reports nothing about a map that is already inside <Html>', () => {
     const transform = require(path.join(CODEMODS, 'react', 'transform.cjs'));
     /** Reports from running the codemod on its own output for a map child. */
