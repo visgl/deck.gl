@@ -23,11 +23,11 @@ import {osmTile2lngLat} from './utils';
 const TILE_SIZE = 512;
 // number of world copies to check
 const MAX_MAPS = 3;
-// number of intervals on each screen axis, to sample the ground that a custom projection shows
+/** Number of intervals per screen axis for ground samples. */
 const VIEW_SAMPLES = 8;
-// number of intervals on each axis, to sample the area of use of a CRS
+/** Number of intervals per axis for samples in the CRS area of use. */
 const AREA_SAMPLES = 16;
-// tolerance in degrees, to detect a position that a CRS moved into its area of use
+/** Tolerance in degrees for detecting a position that the CRS moved. */
 const EPSILON = 1e-9;
 // for calculating bounding volume of a tile in a non-web-mercator viewport
 const REF_POINTS_5 = [
@@ -48,8 +48,7 @@ const REF_POINTS_11 = REF_POINTS_9.concat([
   [0.75, 0.5]
 ]); // 2 additional points on equator for top tile
 
-// for calculating bounding volume of a tile in a custom projection, where tile edges are curves:
-// the corners and the points at each quarter of the edges, in order around the tile
+/** Corners and quarter points in order around the tile. */
 const EDGE_POINTS = [
   [0, 0],
   [0.25, 0],
@@ -68,18 +67,20 @@ const EDGE_POINTS = [
   [0, 0.5],
   [0, 0.25]
 ];
+/** Edge samples and the center for a tile with curved edges. */
 const CURVED_REF_POINTS = EDGE_POINTS.concat([[0.5, 0.5]]);
+/** Samples for the world tile with two more points on the equator. */
 const CURVED_REF_POINTS_TOP = CURVED_REF_POINTS.concat([
   [0.25, 0.5],
   [0.75, 0.5]
 ]);
 
-// largest deviation of an edge from a chord, relative to the chord, that the margin of
-// the bounding volume of a tile in a custom projection can enclose
+/** Maximum edge deviation that the margin can enclose, as a fraction of the chord length. */
 const MAX_EDGE_DEVIATION = 0.25;
-// for a tile that a custom projection can draw only in part: the tile has no reliable bounds
+/** Marks a tile whose valid samples give no reliable bounding volume. */
 const PARTIAL_BOUNDING_VOLUME = new AxisAlignedBoundingBox();
 
+/** A tile in the OSM quadtree. */
 class OSMNode {
   x: number;
   y: number;
@@ -111,10 +112,12 @@ class OSMNode {
     return this._children;
   }
 
+  /** Checks tile visibility and selects this tile or visits its children. */
   // eslint-disable-next-line complexity
   update(params: {
     viewport: Viewport;
     project: ((xyz: number[]) => number[]) | null;
+    /** Enables horizon culling for a globe viewport. */
     isGlobe: boolean;
     cullingVolume: CullingVolume;
     elevationBounds: ZRange;
@@ -251,6 +254,11 @@ class OSMNode {
     );
   }
 
+  /**
+   * Returns the tile's bounding volume. Returns `null` if no sample projects.
+   * Returns {@link PARTIAL_BOUNDING_VOLUME} if the samples give unreliable bounds.
+   * @param curvedEdges - Use extra samples and a margin for curved tile edges.
+   */
   getBoundingVolume(
     zRange: ZRange,
     worldOffset: number,
@@ -369,6 +377,7 @@ function makeTileBoundingBox(positions: number[][], stride: number): OrientedBou
   );
 }
 
+/** Returns true if all coordinates in the position are finite. */
 function isFinitePosition(position: number[]): boolean {
   return position.every(Number.isFinite);
 }
@@ -403,8 +412,19 @@ function projectInAreaOfUse(viewport: _CustomProjectionViewport, position: numbe
     : [NaN, NaN, NaN];
 }
 
-type ScreenRect = {x: number; y: number; width: number; height: number};
+/** A rectangle in viewport pixels. */
+type ScreenRect = {
+  /** Left edge from the viewport origin. */
+  x: number;
+  /** Top edge from the viewport origin. */
+  y: number;
+  /** Rectangle width in pixels. */
+  width: number;
+  /** Rectangle height in pixels. */
+  height: number;
+};
 
+/** Stores WGS84 samples of the area of use for each CRS. */
 const areaPositionsCache = new WeakMap<object, number[][]>();
 
 /**
@@ -571,6 +591,10 @@ export function getGeographicBounds(
     : [[minLng, minLat, maxLng, maxLat]];
 }
 
+/**
+ * Returns the OSM tile indices that the viewport needs at or below the maximum zoom.
+ * @param extent - Limits selection to this WGS84 bounding box.
+ */
 // eslint-disable-next-line complexity
 export function getOSMTileIndices(
   viewport: Viewport,
@@ -608,7 +632,7 @@ export function getOSMTileIndices(
       ? maxZ
       : 0;
 
-  // Map bounds to OSM position
+  /** Converts WGS84 bounds to OSM world coordinates. */
   const toWorldBounds = ([minLng, minLat, maxLng, maxLat]: Bounds): Bounds => {
     const topLeft = lngLatToWorld([minLng, maxLat]);
     const bottomRight = lngLatToWorld([maxLng, minLat]);
