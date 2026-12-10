@@ -20,6 +20,9 @@ const defaultProps = {
 
 export type ClipExtensionProps = {
   /** Rectangular bounds to be used for clipping the rendered region, in `[left, bottom, right, top]`.
+   * In a custom projection, the extension drops outline vertices with non-finite coordinates.
+   * If fewer than three vertices remain, the extension clips to their bounding rectangle.
+   * If dropping vertices leaves no rectangle with positive area, the extension skips clipping.
    * @default [0, 0, 1, 1]
    */
   clipBounds?: Readonly<[number, number, number, number]>;
@@ -36,7 +39,7 @@ export type ClipModuleProps = {
   polygon: Readonly<[number, number, number, number]>[];
   /** Width of one world copy in flat common space; 0 disables wrapping */
   worldWidth: number;
-  /** Number of vertices in `polygon`; 0 clips to `bounds` */
+  /** Number of vertices in `polygon`. Use 0 to clip to `bounds` or -1 to skip clipping. */
   polygonSize: number;
 };
 
@@ -219,18 +222,31 @@ function getDistanceToLine(point: number[], a: number[], b: number[]): number {
   return Math.abs((point[0] - a[0]) * dy - (point[1] - a[1]) * dx) / length;
 }
 
-/** Sets the polygon, or only its bounding box if a vertex is not finite */
+/** Packs the finite outline vertices and sets their bounding rectangle. */
 function setPolygon(clipProps: ClipModuleProps, outline: number[][]): void {
-  const xs = outline.map(position => position[0]);
-  const ys = outline.map(position => position[1]);
-  clipProps.bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  if (clipProps.bounds.every(Number.isFinite)) {
+  const finiteOutline = outline.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  if (finiteOutline.length === 0) {
+    clipProps.bounds = [0, 0, 0, 0];
+    clipProps.polygonSize = -1;
+    return;
+  }
+
+  const xs = finiteOutline.map(position => position[0]);
+  const ys = finiteOutline.map(position => position[1]);
+  const bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+  clipProps.bounds = bounds;
+  if (
+    finiteOutline.length < outline.length &&
+    (bounds[0] === bounds[2] || bounds[1] === bounds[3])
+  ) {
+    clipProps.polygonSize = -1;
+  } else if (finiteOutline.length >= 3) {
     clipProps.polygon = EMPTY_POLYGON.map((_, i) => [
       xs[2 * i] ?? 0,
       ys[2 * i] ?? 0,
       xs[2 * i + 1] ?? 0,
       ys[2 * i + 1] ?? 0
     ]);
-    clipProps.polygonSize = outline.length;
+    clipProps.polygonSize = finiteOutline.length;
   }
 }
