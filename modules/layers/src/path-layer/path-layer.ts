@@ -42,7 +42,7 @@ import type {
 } from '@deck.gl/core';
 import type {PathGeometry} from './path';
 import type {GeographicClip} from '../utils/geographic-clip';
-import {assertGeographicClipInput} from '../utils/geographic-clip';
+import {assertGeographicClipInput, resolveGeographicClip} from '../utils/geographic-clip';
 
 type _PathLayerProps<DataT> = {
   data: LayerDataSource<DataT>;
@@ -54,11 +54,12 @@ type _PathLayerProps<DataT> = {
    * @default 0
    */
   _projectionTolerance?: number;
-  /** Clip CPU-preprojected WGS84 paths at the specified seam and latitude band.
+  /** Clip CPU-preprojected WGS84 paths. Use true for the view's seam and latitude band.
+   * Pass an object to override these values.
    * @experimental
    * @default null
    */
-  _geographicClip?: GeographicClip | null;
+  _geographicClip?: true | GeographicClip | null;
   /** Avoid grid splitting when a closed polygon outline is adaptively refined. @internal */
   _projectionNoCut?: boolean;
   /** The units of the line width, one of `'meters'`, `'common'`, and `'pixels'`
@@ -414,9 +415,12 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     const getPathChanged =
       changeFlags.updateTriggersChanged &&
       (changeFlags.updateTriggersChanged.all || changeFlags.updateTriggersChanged.getPath);
+    const {pathTesselator} = this.state;
     const geographicSource = this.state.sourceCrs?.signature === 'WGS84';
-    const canGeographicClip = this.state.preproject && geographicSource;
-    const geographicClip = canGeographicClip ? props._geographicClip : undefined;
+    const geographicClip =
+      this.state.preproject && geographicSource
+        ? resolveGeographicClip(props._geographicClip, viewport)
+        : undefined;
     const geometryConfigurationChanged =
       changeFlags.projectionChanged ||
       (this.state.preproject &&
@@ -424,7 +428,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
           !deepEqual(props.coordinateOrigin, oldProps.coordinateOrigin, 1))) ||
       getPathChanged ||
       props._projectionTolerance !== oldProps._projectionTolerance ||
-      (canGeographicClip && !deepEqual(geographicClip, oldProps._geographicClip, 2)) ||
+      !deepEqual(geographicClip, pathTesselator.opts.geographicClip, 2) ||
       props._projectionNoCut !== oldProps._projectionNoCut ||
       props._pathType !== oldProps._pathType ||
       props.positionFormat !== oldProps.positionFormat ||
@@ -433,7 +437,6 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     const geometryChanged = changeFlags.dataChanged || geometryConfigurationChanged;
 
     if (geometryChanged) {
-      const {pathTesselator} = this.state;
       const buffers = (props.data as any).attributes || {};
       const projectionToleranceScale = getMetersPerUnit(this.state.packedCrs);
       if (

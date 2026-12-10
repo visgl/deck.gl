@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {_CustomProjectionViewport as CustomProjectionViewport, type Viewport} from '@deck.gl/core';
 import {clipGeographicPolygon, clipGeographicPolyline} from '@math.gl/geospatial/geographic-cuts';
 import type {NumericArray} from '@math.gl/core/matrix';
 import type {
@@ -12,13 +13,37 @@ import type {FlatComplexPolygonGeometry} from '../solid-polygon-layer/polygon';
 
 /** Source-space clipping for CPU-preprojected WGS84 geometry. */
 export type GeographicClip = {
-  /** Right edge of the longitude chart in degrees. @default 180 */
+  /** Right edge of the longitude chart in degrees. Defaults to the CRS seam or 180. */
   seamLongitude?: number;
-  /** Inclusive latitude band in degrees. @default [-90, 90] */
+  /** Inclusive latitude band in degrees. Defaults to the CRS latitude band or [-90, 90]. */
   latitudeRange?: [number, number];
   /** Pole enclosed by a once-winding ring with monotone longitude and no pole vertices. */
   enclosedPole?: 'north' | 'south';
 };
+
+/** Resolve source-space clipping options from the target CRS and any layer overrides. */
+export function resolveGeographicClip(
+  clip: true | GeographicClip | null | undefined,
+  viewport: Viewport
+): GeographicClip | undefined {
+  if (!clip) return undefined;
+
+  const crs = viewport instanceof CustomProjectionViewport ? viewport.crs : undefined;
+  const longitudeOrigin = Number(crs?.parameters.lon_0 ?? 0);
+  const seamLongitude =
+    crs && !('over' in crs.parameters) && Number.isFinite(longitudeOrigin)
+      ? longitudeOrigin + 180
+      : undefined;
+  if (clip === true && seamLongitude === undefined) return undefined;
+
+  const areaOfUse = crs?.areaOfUse;
+  const overrides = clip === true ? {} : clip;
+  return {
+    seamLongitude: overrides.seamLongitude ?? seamLongitude,
+    latitudeRange: overrides.latitudeRange ?? (areaOfUse && [areaOfUse[1], areaOfUse[3]]),
+    enclosedPole: overrides.enclosedPole
+  };
+}
 
 /**
  * Throws for inputs that geographic clipping cannot handle yet.

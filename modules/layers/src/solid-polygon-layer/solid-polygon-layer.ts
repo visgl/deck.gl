@@ -38,7 +38,7 @@ import type {
 } from '@deck.gl/core';
 import type {PolygonGeometry} from './polygon';
 import type {GeographicClip} from '../utils/geographic-clip';
-import {assertGeographicClipInput} from '../utils/geographic-clip';
+import {assertGeographicClipInput, resolveGeographicClip} from '../utils/geographic-clip';
 
 type _SolidPolygonLayerProps<DataT> = {
   data: LayerDataSource<DataT>;
@@ -50,11 +50,12 @@ type _SolidPolygonLayerProps<DataT> = {
    * @default 0
    */
   _projectionTolerance?: number;
-  /** Clip CPU-preprojected WGS84 polygons at the specified seam and latitude band.
+  /** Clip CPU-preprojected WGS84 polygons. Use true for the view's seam and latitude band.
+   * Pass an object to override these values.
    * @experimental
    * @default null
    */
-  _geographicClip?: GeographicClip | null;
+  _geographicClip?: true | GeographicClip | null;
   /** Whether to fill the polygons
    * @default true
    */
@@ -370,6 +371,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
 
   protected updateGeometry({props, oldProps, changeFlags}: UpdateParameters<this>) {
     const {viewport} = this.context;
+    const {polygonTesselator} = this.state;
     const subdivisionStep = this.getSubdivisionStep();
     const geocentric = Boolean(
       this.state.packedCrs && viewport.crs?.coordinateFrame === 'geocentric'
@@ -384,15 +386,16 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
       props._projectionTolerance !== oldProps._projectionTolerance ||
       (props._projectionTolerance > 0 && props._normalize !== oldProps._normalize);
     const geographicSource = this.state.sourceCrs?.signature === 'WGS84';
-    const canGeographicClip = this.state.preproject && geographicSource;
-    const geographicClip = canGeographicClip ? props._geographicClip : undefined;
+    const geographicClip =
+      this.state.preproject && geographicSource
+        ? resolveGeographicClip(props._geographicClip, viewport)
+        : undefined;
     const geographicClipChanged =
-      canGeographicClip &&
-      (!deepEqual(geographicClip, oldProps._geographicClip, 2) ||
-        (geographicClip &&
-          (props._normalize !== oldProps._normalize ||
-            props._windingOrder !== oldProps._windingOrder ||
-            props.positionFormat !== oldProps.positionFormat)));
+      !deepEqual(geographicClip, polygonTesselator.opts.geographicClip, 2) ||
+      (geographicClip &&
+        (props._normalize !== oldProps._normalize ||
+          props._windingOrder !== oldProps._windingOrder ||
+          props.positionFormat !== oldProps.positionFormat));
     const geometryConfigurationChanged =
       refinementChanged || geographicClipChanged || projectionChanged;
     const geometryChanged =
@@ -404,7 +407,6 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
     // When the geometry config  or the data is changed,
     // tessellator needs to be invoked
     if (geometryChanged) {
-      const {polygonTesselator} = this.state;
       const buffers = (props.data as any).attributes || {};
       const projectionToleranceScale = getMetersPerUnit(this.state.packedCrs);
       if (

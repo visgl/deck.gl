@@ -251,17 +251,24 @@ When normalization is disabled, paths must be specified in the format of flat ar
 
 Maximum sampled edge error in meters with a preprojecting viewport. Zero disables refinement. Requires `_pathType: null`, CPU-readable paths and per-object width and color. See [Adaptive refinement](../core/custom-projection-view.md#adaptive-refinement).
 
-#### `_geographicClip` (object, optional) {#_geographicclip}
+#### `_geographicClip` (`true` | object, optional) {#_geographicclip}
 
-* Default `null`
+* Default: `null`
 
 > Experimental
 
-Clips CPU-preprojected WGS84 paths in [`_CustomProjectionView`](../core/custom-projection-view.md). Edges follow the shortest longitude interval. Pass an empty object to clip with the defaults.
+Clips CPU-preprojected WGS84 paths. Edges follow the shortest longitude interval.
 
-* `seamLongitude` is the right edge of the 360° longitude chart in degrees. Defaults to `180`.
-* `latitudeRange` is the inclusive `[south, north]` band in degrees. Defaults to `[-90, 90]`.
-* `enclosedPole` is used by polygon fills. Paths are clipped as lines, including loop paths.
+Set this prop to `true` to use the seam and latitude band of [`_CustomProjectionView`](../core/custom-projection-view.md). The seam is 180° east of the CRS central meridian (`lon_0`, which defaults to 0°). The latitude band comes from the CRS area of use, when available. The `true` setting has no effect in other views or when the CRS disables wrapping with `+over`.
+
+Pass an object to override either value. Omitted values come from the view when available.
+
+* `seamLongitude` is the right edge of the 360° longitude chart in degrees. The fallback is `180`.
+* `latitudeRange` is the inclusive `[south, north]` band in degrees. The fallback is `[-90, 90]`.
+
+Polygon fills use `enclosedPole`. Path clipping treats loops as lines.
+
+When clipping is active, the layer throws if you supply `modelMatrix`, a nonzero `coordinateOrigin` offset, or any binary attribute other than positions (`getPath`).
 
 #### `getPath` ([Accessor&lt;PathGeometry&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getpath}
 

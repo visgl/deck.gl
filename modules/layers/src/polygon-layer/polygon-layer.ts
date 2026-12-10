@@ -204,11 +204,12 @@ type _PolygonLayerProps<DataT = unknown> = {
    * @default 0
    */
   _projectionTolerance?: number;
-  /** Clip CPU-preprojected WGS84 fills and outlines at the specified seam and latitude band.
+  /** Clip CPU-preprojected WGS84 fills and outlines.
+   * Use true for the view's seam and latitude band. Pass an object to override these values.
    * @experimental
    * @default null
    */
-  _geographicClip?: GeographicClip | null;
+  _geographicClip?: true | GeographicClip | null;
 
   /**
    * Specifies the winding order of rings in the polygon data.

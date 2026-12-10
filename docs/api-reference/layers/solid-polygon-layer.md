@@ -258,21 +258,27 @@ Remarks:
 
 Maximum sampled boundary error in meters with a preprojecting viewport. Zero disables refinement. Requires `_normalize: true`, CPU-readable polygons and per-object fill colors, line colors and elevations. Interiors and extruded sides are not refined. See [Adaptive refinement](../core/custom-projection-view.md#adaptive-refinement).
 
-#### `_geographicClip` (object, optional) {#_geographicclip}
+#### `_geographicClip` (`true` | object, optional) {#_geographicclip}
 
-* Default `null`
+* Default: `null`
 
 > Experimental
 
-Clips CPU-preprojected WGS84 polygons in [`_CustomProjectionView`](../core/custom-projection-view.md). By default, edges follow the shortest longitude interval. Pass an empty object to clip with the defaults.
+Clips CPU-preprojected WGS84 polygons. By default, edges follow the shortest longitude interval.
 
-* `seamLongitude` is the right edge of the 360° longitude chart in degrees. Defaults to `180`.
-* `latitudeRange` is the inclusive `[south, north]` band in degrees. Defaults to `[-90, 90]`.
+Set this prop to `true` to use the seam and latitude band of [`_CustomProjectionView`](../core/custom-projection-view.md). The seam is 180° east of the CRS central meridian (`lon_0`, which defaults to 0°). The latitude band comes from the CRS area of use, when available. The `true` setting has no effect in other views or when the CRS disables wrapping with `+over`.
+
+Pass an object to override either value. Omitted values come from the view when available.
+
+* `seamLongitude` is the right edge of the 360° longitude chart in degrees. The fallback is `180`.
+* `latitudeRange` is the inclusive `[south, north]` band in degrees. The fallback is `[-90, 90]`.
 * `enclosedPole` must be `'north'` or `'south'` for a ring that winds once around a pole without pole vertices, and the ring must have monotone longitude winding.
 
 Some data, for example Natural Earth, closes a ring that winds once around a pole with an edge along the pole (two vertices at ±90° latitude). Such a polygon is clipped as a flat polygon in its supplied longitudes. It needs no `enclosedPole`. A ring with a pole edge from -180° to 180° is also flat.
 
 Generated clipping edges close the fill and are hidden from extruded sides and wireframes.
+
+When clipping is active, the layer throws if you supply `modelMatrix`, a nonzero `coordinateOrigin` offset, or any binary attribute other than positions (`getPolygon`).
 
 #### `getPolygon` ([Accessor&lt;PolygonGeometry&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getpolygon}
 

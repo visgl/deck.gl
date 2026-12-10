@@ -346,6 +346,116 @@ test('PolygonLayer clips both sublayers and reuses geometry for equal options', 
   }
 });
 
+test('re-clips polygon fills and outlines when the view seam changes', async () => {
+  const shiftedView = new CustomProjectionView({crs: '+proj=eqearth +lon_0=-30 +datum=WGS84'});
+  const defaultView = new CustomProjectionView({crs: '+proj=eqearth +datum=WGS84'});
+  await Promise.all([shiftedView.initialize(), defaultView.initialize()]);
+  const viewportOptions = {
+    width: 800,
+    height: 450,
+    viewState: {center: [0, 0, 0] as [number, number, number], zoom: 0}
+  };
+  const viewport = shiftedView.makeViewport(viewportOptions)!;
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: error => {
+      throw error;
+    }
+  });
+  const layer = new PolygonLayer({
+    data: [
+      {
+        polygon: [
+          [140, 10],
+          [160, 10],
+          [160, 30],
+          [140, 30]
+        ]
+      }
+    ],
+    positionFormat: 'XY',
+    _geographicClip: true
+  });
+  try {
+    manager.setLayers([layer]);
+    const fill = layer.getSubLayers().find(child => child instanceof SolidPolygonLayer)!;
+    const stroke = layer.getSubLayers().find(child => child instanceof PathLayer)!;
+    expect(fill.getNumInstances(), 'fill split at 150°').toBe(10);
+    expect(stroke.getNumInstances(), 'outline split at 150°').toBe(8);
+
+    manager.setViewports([defaultView.makeViewport(viewportOptions)!], [defaultView]);
+    manager.updateLayers();
+    expect(fill.getNumInstances(), 'fill stays whole at 180°').toBe(5);
+    expect(stroke.getNumInstances(), 'outline stays whole at 180°').toBe(7);
+
+    const overridden = layer.clone({
+      _geographicClip: {seamLongitude: 150, latitudeRange: [15, 25]}
+    });
+    manager.setLayers([overridden]);
+    const overriddenFill = overridden
+      .getSubLayers()
+      .find(child => child instanceof SolidPolygonLayer)!;
+    const overriddenStroke = overridden.getSubLayers().find(child => child instanceof PathLayer)!;
+    expect(overriddenFill.getNumInstances()).toBe(10);
+    expect(overriddenStroke.getNumInstances()).toBe(4);
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('uses the latitude band from the CRS area of use', async () => {
+  const view = new CustomProjectionView({
+    crs: {
+      type: 'ProjectedCRS',
+      name: 'Equal Earth test extent',
+      base_crs: {
+        type: 'GeographicCRS',
+        name: 'WGS 84',
+        datum: {
+          name: 'World Geodetic System 1984',
+          ellipsoid: {semi_major_axis: 6378137, inverse_flattening: 298.257223563}
+        }
+      },
+      conversion: {method: {name: 'Equal Earth'}, parameters: []},
+      bbox: {west_longitude: -180, south_latitude: -10, east_longitude: 180, north_latitude: 10}
+    }
+  });
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: 800,
+    height: 450,
+    viewState: {center: [0, 0, 0], zoom: 0}
+  })!;
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: error => {
+      throw error;
+    }
+  });
+  const layer = new PathLayer({
+    data: [
+      {
+        path: [
+          [0, 20],
+          [10, 20]
+        ]
+      }
+    ],
+    positionFormat: 'XY',
+    _geographicClip: true
+  });
+  try {
+    manager.setLayers([layer]);
+    expect(layer.getNumInstances()).toBe(0);
+
+    const overridden = layer.clone({_geographicClip: {latitudeRange: [-10, 30]}});
+    manager.setLayers([overridden]);
+    expect(overridden.getNumInstances()).toBe(2);
+  } finally {
+    manager.finalize();
+  }
+});
+
 test.each([
   {name: 'north at the antimeridian', startLatitude: 10, endLatitude: 30, seamLongitude: undefined},
   {

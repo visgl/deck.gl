@@ -77,6 +77,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Layers
 
+- [`PathLayer`](./api-reference/layers/path-layer.md#_geographicclip), [`PolygonLayer`](./api-reference/layers/polygon-layer.md#_geographicclip), and [`SolidPolygonLayer`](./api-reference/layers/solid-polygon-layer.md#_geographicclip) accept an experimental `_geographicClip` prop. Set it to `true` to clip WGS84 geometry using the custom view's seam and latitude band.
+
 - [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
 
 - [`TextLayer`](./api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.
