@@ -16,6 +16,8 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 * [**Post-processing effects**](https://deck.gl/next/docs/api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
 
+* [**Shadows**](https://deck.gl/next/docs/api-reference/core/lighting-effect.md#shadows) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`.
+
 * [**WebGPU**](https://deck.gl/next/docs/developer-guide/webgpu.md) 🚧 — WebGPU is now the default renderer with full feature support.
 
 * [**Arc height**](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.

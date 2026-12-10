@@ -27,12 +27,36 @@ new SunLight({
 The constructor for the `SunLight` class. Use this to create a new `SunLight`.
 
 ```
-const sunLight = new SunLight({timestamp, color, intensity});
+const sunLight = new SunLight({timestamp, color, intensity, castShadows});
 ```
 
-* `timestamp` - (number) - Unix timestamp in milliseconds.
-* `color` - (number\[3]) RGB color of sun light source, default value is `[255, 255, 255]`. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](https://deck.gl/next/docs/api-reference/core/deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
-* `intensity` - (number) Strength of sun light source, default value is `1.0`.
+## Options[​](#options "Direct link to Options")
+
+#### `timestamp` (number | Date)[​](#timestamp "Direct link to timestamp")
+
+The time at which to position the sun, as a `Date` or a Unix timestamp in milliseconds.
+
+#### `color` (number\[3], optional)[​](#color "Direct link to color")
+
+RGB color of the light. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](https://deck.gl/next/docs/api-reference/core/deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
+
+* Default: `[255, 255, 255]`
+
+#### `intensity` (number, optional)[​](#intensity "Direct link to intensity")
+
+Strength of the light.
+
+* Default: `1.0`
+
+#### `castShadows` (boolean, optional)[​](#castshadows "Direct link to castshadows")
+
+Whether the sun casts shadows when it is part of a [`LightingEffect`](https://deck.gl/next/docs/api-reference/core/lighting-effect.md#shadows). Shadows follow the sun direction for the current view, including on `GlobeView`.
+
+* Default: `false`
+
+#### `_shadow` (boolean, optional)[​](#_shadow "Direct link to _shadow")
+
+Deprecated alias of `castShadows`. Removed in v11.
 
 ## Source[​](#source "Direct link to Source")
 

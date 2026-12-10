@@ -29,13 +29,38 @@ const directionalLight= new DirectionalLight({
 The constructor for the `DirectionalLight` class. Use this to create a new `DirectionalLight`.
 
 ```
-const directionalLight = new DirectionalLight({color, intensity, direction});
+const directionalLight = new DirectionalLight({color, intensity, direction, castShadows});
 ```
 
-* `color` - (number\[3],) RGB color of directional light source, default value is `[255, 255, 255]`. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](https://deck.gl/next/docs/api-reference/core/deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
-* `intensity` - (number) Strength of directional light source, default value is `1.0`.
-* `direction` - (number\[3]) 3D vector specifies the direction the light comes from, default value is `[0, 0, -1]`.
-* `_shadow` - (boolean, optional) Enable experimental shadow effect, default value is `false`.
+## Options[​](#options "Direct link to Options")
+
+#### `color` (number\[3], optional)[​](#color "Direct link to color")
+
+RGB color of the light. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](https://deck.gl/next/docs/api-reference/core/deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
+
+* Default: `[255, 255, 255]`
+
+#### `intensity` (number, optional)[​](#intensity "Direct link to intensity")
+
+Strength of the light.
+
+* Default: `1.0`
+
+#### `direction` (number\[3], optional)[​](#direction "Direct link to direction")
+
+3D vector of the direction the light travels, in common space.
+
+* Default: `[0, 0, -1]`
+
+#### `castShadows` (boolean, optional)[​](#castshadows "Direct link to castshadows")
+
+Whether the light casts shadows when it is part of a [`LightingEffect`](https://deck.gl/next/docs/api-reference/core/lighting-effect.md#shadows). Up to 4 lights can cast shadows at once, on WebGPU and WebGL2.
+
+* Default: `false`
+
+#### `_shadow` (boolean, optional)[​](#_shadow "Direct link to _shadow")
+
+Deprecated alias of `castShadows`. Removed in v11.
 
 ## Source[​](#source "Direct link to Source")
 
