@@ -6,80 +6,84 @@ The [@deck.gl/test-utils](https://deck.gl/next/docs/api-reference/test-utils/ove
 
 ## Unit Tests for deck.gl Layers[​](#unit-tests-for-deckgl-layers "Direct link to Unit Tests for deck.gl Layers")
 
-Lifecycle test functions are designed to allow for integration with different unit test frameworks. Some of the details depend on the test framework you are using. deck.gl itself uses `tape` so the tests in the deck.gl repository contain extensive examples of `tape` integration, but it should also be straightforward to integrate with other unit testing frameworks.
+Lifecycle test functions are designed to allow for integration with different unit test frameworks. deck.gl itself uses [Vitest](https://vitest.dev), and `@deck.gl/test-utils/vitest` provides entry points that create spies with `vi.spyOn()`. To use another framework, import from `@deck.gl/test-utils` and pass `createSpy` and `resetSpy` (see [testLayer](https://deck.gl/next/docs/api-reference/test-utils/test-layer.md)).
 
 ### Example[​](#example "Direct link to Example")
 
 Using [testLayer](https://deck.gl/next/docs/api-reference/test-utils/test-layer.md) util to instantiate a layer and test a series of prop updates:
 
 ```
-import test from 'tape-promise/tape';
+import {test, expect} from 'vitest';
 
-import {testLayer} from '@deck.gl/test-utils';
+import {testLayer} from '@deck.gl/test-utils/vitest';
 
 import {GeoJsonLayer} from '@deck.gl/layers';
 
 
 
-test('GeoJsonLayer#tests', t => {
+test('GeoJsonLayer#tests', () => {
 
-  testLayer({Layer: GeoJsonLayer, testCases: [
+  testLayer({
 
-    // Test case 1
+    Layer: GeoJsonLayer,
 
-    {
+    testCases: [
 
-      props: {data: []}
+      // Test case 1
 
-    },
+      {
 
-    // Test case 2
-
-    {
-
-      props: {
-
-        data: SAMPLE_GEOJSON
+        props: {data: []}
 
       },
 
-      assert({layer, oldState}) {
+      // Test case 2
 
-        t.ok(layer.state.features !== oldState.features, 'should update features');
+      {
 
-        t.is(subLayers.length, 2, 'should render 2 subLayers');
+        props: {
 
-      }
+          data: SAMPLE_GEOJSON
 
-    },
+        },
 
-    // Test case 3
+        onAfterUpdate({layer, oldState, subLayers}) {
 
-    {
+          expect(layer.state.features).not.toBe(oldState.features);
 
-      updateProps: {
+          expect(subLayers.length).toBe(2);
 
-        // will be merged with the previous props
-
-        lineWidthScale: 3
+        }
 
       },
 
-      assert({subLayers}) {
+      // Test case 3
 
-        const pathLayer = subLayers.find(layer => layer.id.endsWith('linestrings'));
+      {
 
-        t.is(pathLayer.props.widthScale, 3, 'widthScale is passed to sub layer');
+        updateProps: {
+
+          // will be merged with the previous props
+
+          lineWidthScale: 3
+
+        },
+
+        onAfterUpdate({subLayers}) {
+
+          const pathLayer = subLayers.find(layer => layer.id.endsWith('linestrings'));
+
+          expect(pathLayer.props.widthScale).toBe(3);
+
+        }
 
       }
 
-    }
+    ],
 
-  ]});
+    onError: err => expect(err).toBeFalsy()
 
-
-
-  t.end();
+  });
 
 });
 ```
@@ -87,17 +91,15 @@ test('GeoJsonLayer#tests', t => {
 The [generateLayerTests](https://deck.gl/next/docs/api-reference/test-utils/generate-layer-tests.md) utility automatically generates a series of test cases for `testLayers` based on the layer class' default props. It is useful for checking the conformance of a layer class:
 
 ```
-import test from 'tape-promise/tape';
+import {test, expect} from 'vitest';
 
-import {testLayer, generateLayerTests} from '@deck.gl/test-utils';
+import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 
 import {GeoJsonLayer} from '@deck.gl/layers';
 
 
 
-test('GeoJsonLayer#tests', t => {
-
-  
+test('GeoJsonLayer#tests', () => {
 
   const testCases = generateLayerTests({
 
@@ -109,23 +111,13 @@ test('GeoJsonLayer#tests', t => {
 
     },
 
-    assert: ({layer, subLayers}) => {
-
-      t.ok(layer.state.features, 'should update features');
-
-      t.is(subLayers.length, layer.props.stroked ? 2 : 1, 'correct number of sublayers');
-
-    }
+    assert: (condition, comment) => expect(condition, comment).toBeTruthy()
 
   });
 
 
 
-  testLayer({Layer: GeoJsonLayer, testCases});
-
-
-
-  t.end();
+  testLayer({Layer: GeoJsonLayer, testCases, onError: err => expect(err).toBeFalsy()});
 
 });
 ```
