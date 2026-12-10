@@ -302,6 +302,49 @@ A few props behaved differently with `undefined`. To keep that behavior, pass th
 
 `null` is unchanged. Props without a default are also unchanged.
 
+### @deck.gl/test-utils
+
+This applies if you call `testLayer` or `testLayerAsync` from `@deck.gl/test-utils` with `spies` and without `createSpy` or `resetSpy`. Tape and probe.gl support is removed, so those spies were made or reset with probe.gl's `makeSpy` and `restore()`, which are no longer the defaults; `@probe.gl/test-utils` is no longer a peer dependency. With Vitest, import from `@deck.gl/test-utils/vitest`, which creates spies with `vi.spyOn()`. With another framework, pass both `createSpy` and `resetSpy`; `resetSpy` is now required too, including when you already pass `createSpy: makeSpy`:
+
+```ts
+// Before
+import test from 'tape-promise/tape';
+import {testLayer} from '@deck.gl/test-utils';
+
+test('MyLayer', t => {
+  testLayer({
+    Layer: MyLayer,
+    testCases: [
+      {
+        props: {data},
+        spies: ['updateState'],
+        onAfterUpdate: ({spies}) => t.ok(spies.updateState.called, 'updateState called')
+      }
+    ]
+  });
+  t.end();
+});
+
+// After
+import {test, expect} from 'vitest';
+import {testLayer} from '@deck.gl/test-utils/vitest';
+
+test('MyLayer', () => {
+  testLayer({
+    Layer: MyLayer,
+    testCases: [
+      {
+        props: {data},
+        spies: ['updateState'],
+        onAfterUpdate: ({spies}) => expect(spies.updateState).toHaveBeenCalled()
+      }
+    ]
+  });
+});
+```
+
+The `Spy` type no longer has probe.gl's `restore`, `calls` and `called` fields. Use `mock.calls` or your framework's matchers.
+
 ## Upgrading to v9.4
 
 ### GlobeView meter offsets
@@ -1134,7 +1177,7 @@ See [View class](./api-reference/core/view.md) documentation for details.
 - Non-breaking Change: The `_JSONConverter` class has been renamed to `JSONConverter` (deprecated alias still available).
 - Non-breaking Change: The `_JSONConverter.convertJson()` method has been renamed to `JSONConverter.convert()`  (deprecated stub still available).
 - Breaking Change: The `_JSONConverter` no longer automatically injects deck.gl `View` classes and enumerations. If required need to import and add these to your `JSONConfiguration`.
-- Removed: The `JSONLayer` is no longer included in this module. The code for this layer has been moved to an example in `/test/apps/json-layer`, and would need to be copied into applications to be used.
+- Removed: The `JSONLayer` is no longer included in this module. The code for this layer has been moved to an example in [`/test/apps/json-layer`](https://github.com/visgl/deck.gl/tree/7.3-release/test/apps/json-layer), and would need to be copied into applications to be used.
 
 
 ## Upgrading from deck.gl v7.1 to v7.2
