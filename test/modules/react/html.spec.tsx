@@ -101,7 +101,7 @@ test('Html#renders beside the canvas with context from above DeckGL', async () =
   expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
   expect(element.style.pointerEvents, 'the element lets input through').toBe('none');
   expect(getComputedStyle(button()!).pointerEvents, 'the content takes input').toBe('auto');
-  // The element covers the canvas, but only the content is hit
+  // The element covers the canvas, but only the content is hit.
   // The content is hidden until deck.gl has drawn the view
   await vi.waitUntil(() => button()!.offsetWidth > 0, {timeout: 5000});
   const box = button()!.getBoundingClientRect();
@@ -123,6 +123,35 @@ test('Html#renders beside the canvas with context from above DeckGL', async () =
 
   await cleanup(app);
   await vi.waitUntil(() => !document.querySelector('#counter-x'));
+});
+
+test('Html#pointerEvents="none" lets input on the content through to the canvas', async () => {
+  function App({pointerEvents}: {pointerEvents?: 'none'}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        <Html pointerEvents={pointerEvents}>
+          <div id="overlay" style={{width: '100%', height: '100%'}} />
+        </Html>
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App />);
+  const overlay = () => document.querySelector<HTMLElement>('#overlay');
+  // The content is hidden until deck.gl has drawn the view
+  await vi.waitUntil(() => overlay() && overlay()!.offsetWidth > 0, {timeout: 5000});
+  const canvas = app.container.querySelector('canvas')!;
+  const box = canvas.getBoundingClientRect();
+  /** The element a click at the canvas's center reaches. */
+  const hit = () => document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  expect(hit(), 'content that fills the view takes the input by default').toBe(overlay());
+
+  act(() => app.root.render(<App pointerEvents="none" />));
+  expect(getComputedStyle(overlay()!).pointerEvents, 'the content follows the prop').toBe('none');
+  expect(hit(), 'the canvas gets the input').toBe(canvas);
+
+  act(() => app.root.render(<App />));
+  expect(hit(), 'and the content takes it again without the prop').toBe(overlay());
+  await cleanup(app);
 });
 
 test('Html#places by viewId, position and behind', async () => {

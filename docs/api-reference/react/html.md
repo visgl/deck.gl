@@ -78,7 +78,7 @@ Set it to `'none'` for content that should not block the canvas, such as a label
 
 #### `className` (string, optional) {#classname}
 
-Class name of the element.
+Class name of the element. The content renders inside one more element within it, so a child selector such as `.overlay > .label` does not match the content; use a descendant selector.
 
 #### `style` (object, optional) {#style}
 
