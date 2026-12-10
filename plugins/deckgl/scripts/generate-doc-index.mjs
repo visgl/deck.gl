@@ -148,7 +148,6 @@ const lines = [
 /** Mutable counters collected while walking the TOC tree. */
 const stats = {count: 0};
 renderNodes(toc, lines, 0, stats);
-lines.push('');
 
 mkdirSync(path.dirname(OUTPUT_PATH), {recursive: true});
 writeFileSync(OUTPUT_PATH, `${lines.join('\n')}\n`);
