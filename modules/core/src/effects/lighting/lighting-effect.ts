@@ -7,7 +7,7 @@ import {Texture} from '@luma.gl/core';
 import {AmbientLight, DEFAULT_AMBIENT_LIGHT_COLOR} from './ambient-light';
 import {DirectionalLight, DEFAULT_DIRECTIONAL_LIGHT_COLOR} from './directional-light';
 import {PointLight, DEFAULT_POINT_LIGHT_COLOR} from './point-light';
-import {Matrix4, Vector3} from '@math.gl/core';
+import {Matrix4, Vector3} from '@math.gl/core/matrix';
 import ShadowPass from '../../passes/shadow-pass';
 import {shadowPlugin} from '../../shaderlib/shadow/shadow';
 
@@ -150,7 +150,9 @@ export default class LightingEffect implements Effect {
       lights: this._getLights(layer)
     };
     // @ts-expect-error material is not a Layer prop
-    const materialProps = layer.props.material;
+    const material = layer.props.material;
+    // luma.gl uses lit defaults unless the material explicitly sets unlit.
+    const materialProps = material === false || material === null ? {unlit: true} : material;
 
     return {
       shadow: shadowProps,

@@ -8,7 +8,7 @@ import {test, expect, vi} from 'vitest';
 import {GoogleMapsOverlay} from '@deck.gl/google-maps';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {device, gl} from '@deck.gl/test-utils/vitest';
-import {equals} from '@math.gl/core';
+import {equals} from '@math.gl/core/matrix';
 
 import * as mapsApi from './mock-maps-api';
 
@@ -436,6 +436,64 @@ function finalizeOverlay(overlay: GoogleMapsOverlay): void {
   }
 }
 
+test('GoogleMapsOverlay#getViewports and getCanvas forward to the Deck on a raster map', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.RASTER
+  });
+  const overlay = new GoogleMapsOverlay({device, layers: []});
+  expect(overlay.getViewports(), 'before setMap').toEqual([]);
+  expect(overlay.getCanvas(), 'before setMap').toBeNull();
+
+  overlay.setMap(map);
+  map.emit({type: 'renderingtype_changed'});
+  const deck = overlay._deck;
+  expect(overlay.getCanvas(), "the Deck's canvas").toBe(deck.getCanvas());
+  await expect.poll(() => deck.isInitialized).toBe(true);
+  expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+
+  overlay.finalize();
+  expect(overlay.getViewports(), 'after finalize').toEqual([]);
+  expect(overlay.getCanvas(), 'after finalize').toBeNull();
+});
+
+test('GoogleMapsOverlay#getViewports and getCanvas forward to the Deck of an interleaved vector map', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  // Defer the mock's synchronous callbacks so the vector map's context can be supplied
+  const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+    map._overlays.add(mapOverlay);
+  });
+  const overlay = new GoogleMapsOverlay({interleaved: true, layers: []});
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    expect(overlay.getViewports(), 'waits for the shared context').toEqual([]);
+    expect(overlay.getCanvas(), 'waits for the shared context').toBeNull();
+
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay._deck;
+    expect(overlay.getCanvas(), "the Deck's canvas").toBe(deck.getCanvas());
+    await expect.poll(() => deck.isInitialized).toBe(true);
+    expect(overlay.getViewports(), "the Deck's viewports").toEqual(deck.getViewports());
+  } finally {
+    addOverlaySpy.mockRestore();
+    finalizeOverlay(overlay);
+  }
+  expect(overlay.getViewports(), 'after finalize').toEqual([]);
+});
+
 for (const positioningFirst of [true, false]) {
   test(`GoogleMapsOverlay#interleaved context (positioning first:${positioningFirst})`, async () => {
     const map = new mapsApi.Map({
@@ -647,6 +705,97 @@ test('GoogleMapsOverlay#style', () => {
   }
 
   overlay.finalize();
+});
+
+for (const renderingType of ['RASTER', 'VECTOR']) {
+  test(`GoogleMapsOverlay moves the map when deck.gl changes the view state (${renderingType})`, () => {
+    const map = new mapsApi.Map({
+      width: 1,
+      height: 1,
+      longitude: 0,
+      latitude: 0,
+      zoom: 1,
+      renderingType: mapsApi.RenderingType[renderingType]
+    });
+    map.moveCamera = vi.fn();
+    const onViewStateChange = vi.fn(() => undefined);
+    const overlay = new GoogleMapsOverlay({
+      device,
+      interleaved: false,
+      layers: [],
+      onViewStateChange
+    });
+
+    overlay.setMap(map);
+    map.emit({type: 'renderingtype_changed'});
+    const changeViewState = () =>
+      overlay._deck.props.onViewStateChange({
+        viewId: 'MapView',
+        viewState: {longitude: 1, latitude: 2, zoom: 3, bearing: 10, pitch: 20},
+        interactionState: {}
+      });
+
+    // As a widget such as ZoomWidget does; deck.gl zoom is Google Maps zoom minus one
+    changeViewState();
+    expect(onViewStateChange).toHaveBeenCalledTimes(1);
+    expect(map.moveCamera).toHaveBeenCalledWith({
+      center: {lat: 2, lng: 1},
+      zoom: 4,
+      heading: 10,
+      tilt: 20
+    });
+
+    // A callback from setProps runs inside the overlay's handler, and its return value wins
+    overlay.setProps({onViewStateChange: ({viewState}) => ({...viewState, zoom: 5})});
+    changeViewState();
+    expect(map.moveCamera).toHaveBeenLastCalledWith(expect.objectContaining({zoom: 6}));
+
+    overlay.finalize();
+  });
+}
+
+test('GoogleMapsOverlay moves an interleaved vector map when a widget changes the view state', async () => {
+  const map = new mapsApi.Map({
+    width: 1,
+    height: 1,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  map.moveCamera = vi.fn();
+  // Defer the mock's synchronous callbacks so the vector map's context can be supplied
+  const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+    map._overlays.add(mapOverlay);
+  });
+  const onViewStateChange = vi.fn(() => undefined);
+  // The default mode: deck.gl is created in onContextRestored with Google's context
+  const overlay = new GoogleMapsOverlay({layers: [], onViewStateChange});
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay._deck;
+    await expect.poll(() => deck.isInitialized).toBe(true);
+
+    // Widgets call Deck#_onViewStateChange, which calls the overlay's handler
+    deck._onViewStateChange({
+      viewId: 'MapView',
+      viewState: {longitude: 1, latitude: 2, zoom: 3, bearing: 10, pitch: 20},
+      interactionState: {}
+    });
+    expect(onViewStateChange).toHaveBeenCalledTimes(1);
+    expect(map.moveCamera).toHaveBeenCalledWith({
+      center: {lat: 2, lng: 1},
+      zoom: 4,
+      heading: 10,
+      tilt: 20
+    });
+  } finally {
+    addOverlaySpy.mockRestore();
+    overlay.finalize();
+  }
 });
 
 function drawPickTest(renderingType) {

@@ -4,9 +4,12 @@
 
 // deck.gl, MIT license
 import type {ResolvedScale} from '@math.gl/core/color';
-import type {CRSDescriptor} from '@math.gl/geospatial/projection/core';
+import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
 import {compareLoaderOptions} from '@loaders.gl/core';
-import ComponentState from '../lifecycle/component-state';
+import ComponentState, {type StreamProcessor} from '../lifecycle/component-state';
+import type {ArrowStreamProcessor} from '../arrow/arrow-stream-processor';
+import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
+import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 
 import Layer from './layer';
 import type {Table, Vector} from 'apache-arrow';
@@ -162,6 +165,72 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     const changed = !compareLoaderOptions(this.dataRequest, request);
     this.dataRequest = request;
     return changed;
+  }
+
+  /** Unwraps loader results before a layer sees its resolved data. */
+  protected override _normalizeAsyncValue(propName: string, value: unknown): unknown {
+    return propName === 'data' ? unwrapLoaderArrowResult(value) : value;
+  }
+
+  /** Accumulates row or Arrow chunks using the layer's current load options. */
+  protected override _createStreamProcessor(
+    propName: string,
+    isCurrent: () => boolean
+  ): StreamProcessor {
+    if (propName !== 'data') {
+      return super._createStreamProcessor(propName, isCurrent);
+    }
+    let data: any[] = [];
+    let count = 0;
+    let kind: 'rows' | 'arrow' | undefined;
+    let arrowStream: ArrowStreamProcessor | undefined;
+
+    return chunk => {
+      if (chunk?.batchType === 'metadata' || chunk?.shape === 'metadata') {
+        return null;
+      }
+      const {dataTransform, _dataLoadOptions = 'auto'} = this.layer!.props;
+      const arrow = unwrapLoaderArrowResult(chunk);
+      if (isArrowTable(arrow)) {
+        if (kind === 'rows') {
+          throw new Error('Cannot mix Arrow and row chunks');
+        }
+        kind = 'arrow';
+        const snapshot = _dataLoadOptions === 'snapshots';
+        if (arrowStream) {
+          return {value: arrowStream(arrow, snapshot, dataTransform)};
+        }
+        return import('../arrow/arrow-stream-processor').then(({createArrowStreamProcessor}) => {
+          if (!isCurrent()) {
+            return null;
+          }
+          arrowStream = createArrowStreamProcessor();
+          return {value: arrowStream(arrow, snapshot, dataTransform)};
+        });
+      }
+      if (_dataLoadOptions === 'snapshots') {
+        throw new Error('snapshots requires Arrow chunks');
+      }
+      if (kind === 'arrow') {
+        throw new Error('Cannot mix Arrow and row chunks');
+      }
+      kind = 'rows';
+      const rows =
+        (chunk?.shape === 'object-row-table' ||
+          chunk?.shape === 'array-row-table' ||
+          chunk?.shape === 'unknown') &&
+        Array.isArray(chunk.data)
+          ? chunk.data
+          : chunk;
+      data = dataTransform ? dataTransform(rows, data) : data.concat(rows);
+      // Used by the default _dataDiff function.
+      Object.defineProperty(data, '__diff', {
+        enumerable: false,
+        value: [{startRow: count, endRow: data.length}]
+      });
+      count = data.length;
+      return {value: data};
+    };
   }
 
   protected _onProgress(propName: string, value: unknown) {

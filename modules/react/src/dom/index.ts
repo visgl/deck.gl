@@ -4,6 +4,10 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 export {createDeckGL, DeckGL} from './components';
+export {useAfterRender, useDeck, useProjection, useViewState} from './viewport-hooks';
+export type {Frame, Projection} from './viewport-hooks';
+export {Html} from './html';
+export type {HtmlProps} from './html';
 /**
  * Re-export public types from the package root.
  *
@@ -19,3 +23,4 @@ export {
   createViewComponent,
   createWidgetComponent
 } from '../wrappers/factories';
+export type {MapLayerProps, WidgetComponentOptions} from '../wrappers/factories';

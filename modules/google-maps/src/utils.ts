@@ -4,7 +4,7 @@
 
 /* global google, document */
 import {Deck, MapView} from '@deck.gl/core';
-import {Matrix4, Vector2} from '@math.gl/core';
+import {Matrix4, Vector2} from '@math.gl/core/matrix';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 export const POSITIONING_CONTAINER_ID = 'deck-gl-google-maps-container';
 
@@ -122,6 +122,33 @@ export function destroyDeckInstance(deck: Deck) {
   deck.finalize();
   // Deck does not remove a canvas it does not own, such as the `device` prop's
   deck.props.parent?.remove();
+}
+
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * Google Maps has no general camera animation, so transitions jump, as its own zoom buttons do
+ * on vector maps. deck.gl's zoom is one less than Google Maps' zoom.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(
+  map: google.maps.Map,
+  viewState: {
+    longitude?: number;
+    latitude?: number;
+    zoom?: number;
+    bearing?: number;
+    pitch?: number;
+  }
+): void {
+  const {longitude, latitude, zoom, bearing, pitch} = viewState;
+  map.moveCamera({
+    ...(longitude !== undefined &&
+      latitude !== undefined && {center: {lat: latitude, lng: longitude}}),
+    ...(zoom !== undefined && {zoom: zoom + 1}),
+    ...(bearing !== undefined && {heading: bearing}),
+    ...(pitch !== undefined && {tilt: pitch})
+  });
 }
 
 /* eslint-disable max-statements */

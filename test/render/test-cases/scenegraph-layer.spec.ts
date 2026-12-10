@@ -10,8 +10,10 @@ import {describe} from 'vitest';
 import {runPersistentRenderTestSuite} from '../render-test-suite';
 import type {TestCase} from '../deck-test-utils';
 
+import {AmbientLight, DirectionalLight, LightingEffect, OrbitView} from '@deck.gl/core';
+import {SphereGeometry} from '@luma.gl/engine';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import {registerLoaders} from '@loaders.gl/core';
 import {GLTFLoader} from '@loaders.gl/scene/gltf';
 
@@ -19,6 +21,54 @@ import {GLTFLoader} from '@loaders.gl/scene/gltf';
 registerLoaders(GLTFLoader);
 
 import {meshSampleData} from 'deck.gl-test/data';
+
+/** Indexed triangles with `POSITION` and `NORMAL` attributes, such as a luma.gl `Geometry`. */
+type TriangleMesh = {
+  attributes: Record<string, {value?: ArrayLike<number> & ArrayBufferView} | undefined>;
+  indices?: {value?: Uint16Array | Uint32Array};
+};
+
+/** Returns a loaded glTF, as `GLTFLoader` would, with one node drawing `mesh` with `material`. */
+function makeGLTF(mesh: TriangleMesh, material: Record<string, unknown>) {
+  const positions = mesh.attributes.POSITION!.value!;
+  const normals = mesh.attributes.NORMAL!.value!;
+  const indices = mesh.indices!.value!;
+  const arrays = [positions, normals, indices];
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i++) {
+    min[i % 3] = Math.min(min[i % 3], positions[i]);
+    max[i % 3] = Math.max(max[i % 3], positions[i]);
+  }
+  return {
+    json: {
+      asset: {version: '2.0'},
+      scene: 0,
+      scenes: [{nodes: [0]}],
+      nodes: [{mesh: 0}],
+      meshes: [{primitives: [{attributes: {POSITION: 0, NORMAL: 1}, indices: 2, material: 0}]}],
+      materials: [material],
+      buffers: arrays.map(({byteLength}) => ({byteLength})),
+      bufferViews: arrays.map(({byteLength}, buffer) => ({buffer, byteLength})),
+      accessors: [
+        {bufferView: 0, componentType: 5126, count: positions.length / 3, type: 'VEC3', min, max},
+        {bufferView: 1, componentType: 5126, count: normals.length / 3, type: 'VEC3'},
+        {
+          bufferView: 2,
+          componentType: indices instanceof Uint32Array ? 5125 : 5123,
+          count: indices.length,
+          type: 'SCALAR'
+        }
+      ]
+    },
+    buffers: arrays.map(({buffer, byteOffset, byteLength}) => ({
+      arrayBuffer: buffer,
+      byteOffset,
+      byteLength
+    })),
+    images: []
+  };
+}
 
 const testCases = [
   // Golden: Animated boxes at frame 1 with directional PBR lighting.
@@ -117,6 +167,37 @@ const testCases = [
     ],
     goldenImage: './test/render/golden-images/scenegraph-layer-frame-3.png'
   },
+  // A glossy sphere under a light from the upper left, in an orbit view whose target, and so the
+  // projection origin, is away from the world origin.
+  // Golden: a blue sphere with one highlight on its upper left, toward the light.
+  {
+    name: 'scenegraph-layer-pbr-offset-origin',
+    views: [new OrbitView({orbitAxis: 'Y'})],
+    viewState: {target: [100, 0, 0], rotationX: 0, rotationOrbit: 0, zoom: 7.6},
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 0.2}),
+        light: new DirectionalLight({direction: [1, -1, -1], intensity: 3})
+      })
+    ],
+    layers: [
+      new ScenegraphLayer({
+        id: 'scenegraph-layer-pbr-offset-origin',
+        data: [{position: [100, 0, 0]}],
+        scenegraph: makeGLTF(new SphereGeometry({nlat: 32, nlong: 64}), {
+          pbrMetallicRoughness: {
+            baseColorFactor: [0.2, 0.4, 0.8, 1],
+            metallicFactor: 0,
+            roughnessFactor: 0.4
+          }
+        }),
+        coordinateSystem: 'cartesian',
+        getPosition: d => d.position,
+        _lighting: 'pbr'
+      })
+    ],
+    goldenImage: './test/render/golden-images/scenegraph-layer-pbr-offset-origin.png'
+  },
   // Golden: Rotated duck models with flat or directional PBR lighting.
   ...['flat', 'pbr'].map(lighting => ({
     name: `scenegraph-layer-duck-${lighting}`,
@@ -142,7 +223,49 @@ const testCases = [
       })
     ],
     goldenImage: `./test/render/golden-images/scenegraph-layer-duck-${lighting}.png`
-  }))
+  })),
+  // Two squares of a double-sided material under a light from above. The right one is turned
+  // over, so its back face is up.
+  // Golden: two grey squares, lit alike.
+  {
+    name: 'scenegraph-layer-double-sided',
+    views: [new OrbitView({orbitAxis: 'Y'})],
+    viewState: {target: [0, 0, 0], rotationX: 45, rotationOrbit: 0, zoom: 6.5},
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 0.2}),
+        light: new DirectionalLight({direction: [0, -1, 0], intensity: 3})
+      })
+    ],
+    layers: [
+      new ScenegraphLayer({
+        id: 'scenegraph-layer-double-sided',
+        data: [
+          {position: [-1.5, 0, 0], orientation: [0, 0, 0]},
+          {position: [1.5, 0, 0], orientation: [0, 0, 180]}
+        ],
+        scenegraph: makeGLTF(
+          {
+            // A 2 by 2 square in the XZ plane, facing +Y
+            attributes: {
+              POSITION: {value: new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1])},
+              NORMAL: {value: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0])}
+            },
+            indices: {value: new Uint16Array([0, 1, 2, 0, 2, 3])}
+          },
+          {
+            doubleSided: true,
+            pbrMetallicRoughness: {baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0}
+          }
+        ),
+        coordinateSystem: 'cartesian',
+        getPosition: d => d.position,
+        getOrientation: d => d.orientation,
+        _lighting: 'pbr'
+      })
+    ],
+    goldenImage: './test/render/golden-images/scenegraph-layer-double-sided.png'
+  }
 ];
 
 describe.each(['webgl', 'webgpu'] as const)('%s', deviceType => {

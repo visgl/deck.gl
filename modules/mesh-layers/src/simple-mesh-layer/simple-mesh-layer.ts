@@ -22,6 +22,7 @@ import {
   phongMaterial
 } from '@deck.gl/core';
 import {SamplerProps, Texture} from '@luma.gl/core';
+import {normalTransform} from '@luma.gl/shaders/modules';
 import {
   type Model,
   Geometry,
@@ -53,7 +54,7 @@ import {
   prepareMeshColumnTransforms,
   TRANSFORM_ACCESSORS
 } from '../utils/mesh-columns';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 import type {MeshAttribute, MeshAttributes} from '@loaders.gl/core/schema';
 import type {Geometry as GeometryType} from '@luma.gl/engine';
 import {getMeshBoundingBox} from '@loaders.gl/core/schema';
@@ -130,6 +131,14 @@ type Mesh =
     }
   | MeshAttributes;
 
+/** Keeps caller-provided GPU geometry reusable across layer model lifetimes. */
+function borrowMesh(mesh: GPUVectorGeometry): GPUVectorGeometry {
+  if (mesh.owner === undefined) {
+    mesh.transferOwnershipTo(null);
+  }
+  return mesh;
+}
+
 /** Rejects GPU meshes that would need multiple geometry bindings per draw. */
 function validateMeshChunks(mesh: GPUVectorGeometry): void {
   if (
@@ -160,6 +169,7 @@ type _SimpleMeshLayerProps<DataT> = {
   positions?: GPUVector | null;
   /** @experimental GPU-resident column. */
   colors?: GPUVector | null;
+  /** Geometry to instance. The caller retains ownership of a supplied GPUVectorGeometry. */
   mesh: string | Mesh | Promise<Mesh> | null;
   texture?: string | TextureSource | Promise<TextureSource>;
   /** Customize the [texture parameters](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texParameter). */
@@ -281,7 +291,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
       fs,
       source,
       defines: {TERRAIN_COVER_BEFORE_LIGHTING: true},
-      modules: [project32, color, phongMaterial, picking, simpleMeshUniforms]
+      modules: [project32, color, phongMaterial, picking, normalTransform, simpleMeshUniforms]
     });
   }
 
@@ -480,7 +490,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     if (!mesh) return;
     const geometry =
       mesh instanceof GPUVectorGeometry
-        ? mesh
+        ? borrowMesh(mesh)
         : makeGPUVectorGeometry(this.context.device, getGeometry(mesh));
     if (geometry !== mesh) this.state.ownedArrowGeometry = geometry;
     this.state.hasNormals = hasMeshNormals(mesh);
@@ -563,10 +573,10 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     this.state.columns?.destroy();
     this.state.ownedArrowGeometry?.destroy();
 
-    this.state.emptyTexture.delete();
+    this.state.emptyTexture.destroy();
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {columns} = this.state;
     const model = this.state.arrowModel ?? this.state.model;
     if (!model) {
@@ -590,14 +600,15 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     };
     model.shaderInputs.setProps({simpleMesh: simpleMeshProps});
     if (columns) {
-      columns.draw(model, renderPass, rowIndexOffset => {
-        model.setInstanceCount(
-          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - rowIndexOffset))
-        );
-        model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}});
-      });
+      columns.draw(
+        model,
+        renderPass,
+        rowIndexOffset => model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}}),
+        opts.modelDrawOptions,
+        this.getNumInstances()
+      );
     } else {
-      model.draw(renderPass);
+      model.draw(renderPass, opts.modelDrawOptions);
     }
   }
 
@@ -614,7 +625,7 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
       ...this.getShaders(),
       id: this.props.id,
       bufferLayout: this.getAttributeManager()!.getBufferLayouts(),
-      geometry: mesh instanceof GPUVectorGeometry ? mesh : getGeometry(mesh),
+      geometry: mesh instanceof GPUVectorGeometry ? borrowMesh(mesh) : getGeometry(mesh),
       isInstanced: true
     });
 

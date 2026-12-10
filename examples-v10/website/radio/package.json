@@ -4,28 +4,32 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "start": "vite --open",
+    "start": "vite --config ../../vite.config.local.mjs --open",
     "start-local": "vite --config ../../vite.config.local.mjs",
-    "build": "vite build"
+    "build": "vite build --config ../../vite.config.local.mjs"
   },
   "dependencies": {
-    "@loaders.gl/tables": "5.0.0-rc.1",
-    "@material-ui/core": "^4.11.3",
-    "@material-ui/lab": "^4.0.0-alpha.57",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@loaders.gl/tables": "^5.0.5",
+    "@math.gl/core": "^5.0.6",
+    "@mui/material": "^9.6.0",
     "@types/d3-scale": "^4.0.0",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
-    "d3-scale": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "apache-arrow": "^21.2.0",
-    "deck.gl": "^9.0.0",
+    "d3-scale": "^4.0.0",
+    "deck.gl": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "react-map-gl": "^8.0.0",
-    "@math.gl/core": "5.0.0-rc.2"
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-map-gl": "^8.0.0"
   },
   "devDependencies": {
     "typescript": "^4.6.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

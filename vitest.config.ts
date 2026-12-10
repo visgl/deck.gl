@@ -60,10 +60,10 @@ const rootDir = import.meta.dirname;
 // These prototypes require locally linked, unpublished luma.gl peers.
 const includePrivateModules = process.env.DECK_GL_PRIVATE_MODULES === 'true';
 const privateNodeTests = includePrivateModules
-  ? ['modules/proposals/test/effects/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts']
+  ? ['examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts']
   : [];
 const privateBrowserTests = includePrivateModules
-  ? ['modules/proposals/test/effects/**/*.spec.ts', 'modules/proposals/test/layers/**/*.spec.ts']
+  ? ['examples-v10/gpu-graph/graph-explorer/test/**/*.spec.ts', 'modules/proposals/test/layers/**/*.spec.ts']
   : [];
 
 // Tests that were commented out or never imported in the original test suite
@@ -76,8 +76,6 @@ const excludedTests = [
   // Mask tests were commented out on master (luma.gl v9 uniforms API change)
   'test/modules/extensions/mask/mask.spec.ts',
   'test/modules/extensions/mask/mask-pass.spec.ts',
-  // Commented out on master - Transform not exported from @luma.gl/engine
-  'test/modules/layers/path-layer/path-layer-vertex.spec.ts',
   // Commented out on master - collision-filter extension test
   'test/modules/extensions/collision-filter/collision-filter.spec.ts'
 ];
@@ -89,9 +87,8 @@ const aliases = {
   '@deck.gl/proposals/layers/polygon-layer': resolve(rootDir, 'modules/proposals/src/layers/polygon-layer/polygon-layer.ts'),
   '@deck.gl/proposals/layers/solid-polygon-layer': resolve(rootDir, 'modules/proposals/src/layers/solid-polygon-layer/solid-polygon-layer.ts'),
   '@deck.gl/proposals/layers/text-layer': resolve(rootDir, 'modules/proposals/src/layers/text-layer/text-layer.ts'),
-  '@deck.gl/proposals/effects/query': resolve(rootDir, 'modules/proposals/src/effects/query'),
+  '@deck.gl/proposals/layers/filtered-scatterplot-layer/geographic-point-query-effect': resolve(rootDir, 'modules/proposals/src/layers/filtered-scatterplot-layer/geographic-point-query-effect'),
   '@deck.gl/proposals/layers': resolve(rootDir, 'modules/proposals/src/layers'),
-  '@deck.gl/proposals/effects': resolve(rootDir, 'modules/proposals/src/effects'),
   // Explicit vitest entry point (must come before @deck.gl/test-utils)
   '@deck.gl/test-utils/vitest': resolve(rootDir, 'modules/test-utils/src/vitest.ts'),
   '@deck.gl/aggregation-layers': resolve(rootDir, 'modules/aggregation-layers/src'),
@@ -110,6 +107,16 @@ const aliases = {
   '@deck.gl/maplibre': resolve(rootDir, 'modules/maplibre/src'),
   '@deck.gl/mesh-layers': resolve(rootDir, 'modules/mesh-layers/src'),
   '@deck.gl/react/legacy': resolve(rootDir, 'modules/react/src/legacy'),
+  // Subpath exports of @deck.gl/react, which do not mirror the src layout
+  '@deck.gl/react/mapbox': resolve(rootDir, 'modules/react/src/dom/mapbox.tsx'),
+  '@deck.gl/react/maplibre': resolve(rootDir, 'modules/react/src/dom/maplibre.tsx'),
+  '@deck.gl/react/google-maps': resolve(rootDir, 'modules/react/src/dom/google-maps.tsx'),
+  '@deck.gl/react/core': resolve(rootDir, 'modules/react/src/wrappers/core.ts'),
+  '@deck.gl/react/layers': resolve(rootDir, 'modules/react/src/wrappers/layers.ts'),
+  '@deck.gl/react/geo-layers': resolve(rootDir, 'modules/react/src/wrappers/geo-layers.ts'),
+  '@deck.gl/react/aggregation-layers': resolve(rootDir, 'modules/react/src/wrappers/aggregation-layers.ts'),
+  '@deck.gl/react/mesh-layers': resolve(rootDir, 'modules/react/src/wrappers/mesh-layers.ts'),
+  '@deck.gl/react/widgets': resolve(rootDir, 'modules/react/src/wrappers/widgets.ts'),
   '@deck.gl/react': resolve(rootDir, 'modules/react/src'),
   '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src'),
   '@deck.gl/widgets': resolve(rootDir, 'modules/widgets/src'),
@@ -119,13 +126,6 @@ const aliases = {
 
 // Linked private luma.gl peers must share resource classes and Arrow types with deck.gl.
 const linkedPeerDedupe = ['@luma.gl/core', '@luma.gl/engine', '@luma.gl/graph', '@luma.gl/shaders', 'apache-arrow'];
-
-// Browser aliases - redirect @deck.gl/test-utils to vitest entry for backwards compatibility
-// until all tests are migrated to import from @deck.gl/test-utils/vitest explicitly
-const browserAliases = {
-  ...aliases,
-  '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src/vitest.ts')
-};
 
 // Shared coverage configuration
 const coverageConfig: TestUserConfig["coverage"] = {
@@ -150,11 +150,12 @@ const optimizeDepsConfig = {
     '@luma.gl/core/webgl',
     '@luma.gl/shaders',
     '@luma.gl/engine/effects',
-    '@luma.gl/graph/gpu-graph',
+    '@luma.gl/engine/lighting',
+    '@luma.gl/graph/api',
     'maplibre-gl-v4',
     'maplibre-gl-v5',
     // loaders.gl dependencies
-    '@loaders.gl/core/scan',
+    '@loaders.gl/core/query',
     '@math.gl/sql/arrow',
     '@math.gl/sql/parser',
     '@loaders.gl/core/polyfills',
@@ -230,8 +231,11 @@ const projects = [
           testTimeout: 30000,
           typecheck: {
             enabled: true,
-            include: ['test/modules/react/fiber/**/*.test-d.{ts,tsx}'],
-            tsconfig: './test/modules/react/fiber/tsconfig.json'
+            include: [
+              'test/modules/react/fiber/**/*.test-d.{ts,tsx}',
+              'test/modules/layers/**/*.test-d.ts'
+            ],
+            tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },
           sequence: {groupOrder: 1}
         }
@@ -252,27 +256,12 @@ const projects = [
         }
       },
 
-      // Tape compatibility project - verifies the legacy @deck.gl/test-utils entry point
-      {
-        extends: true,
-        resolve: {alias: aliases},
-        test: {
-          name: 'tape-compat',
-          environment: 'node',
-          include: ['test/smoke/**/*.tape.spec.js'],
-          globals: false,
-          testTimeout: 30000,
-          setupFiles: ['./test/setup/vitest-node-setup.ts'],
-          sequence: {groupOrder: 0}
-        }
-      },
-
       // Headless project - unit tests in headless browser
       // Used by test-headless and test-ci
       {
         extends: true,
         define: {...renderTestDefine},
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -286,13 +275,8 @@ const projects = [
           exclude: [
             ...excludedTests,
             'test/modules/**/*.node.spec.ts',
-            'modules/proposals/test/effects/**/*.node.spec.ts',
-            'modules/proposals/test/layers/**/*.node.spec.ts',
-            // Temporarily excluded until #11221 merges: finalized Decks don't release their WebGL
-            // context yet, and the renderer's specs push the shared page past Chromium's context
-            // limit, which loses the test device for every later file. They still run in the
-            // `browser` project.
-            'test/modules/react/fiber/**/*.spec.{ts,tsx}'
+            'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts',
+            'modules/proposals/test/layers/**/*.node.spec.ts'
           ],
           globals: false,
           testTimeout: 30000,
@@ -320,14 +304,14 @@ const projects = [
       // Used by test-browser
       {
         extends: true,
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
         test: {
           name: 'browser',
           include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
-          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'modules/proposals/test/effects/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
+          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
           globals: false,
           testTimeout: 30000,
           isolate: false,
@@ -352,7 +336,7 @@ const projects = [
       {
         extends: true,
         define: renderTestDefine,
-        resolve: {alias: browserAliases},
+        resolve: {alias: aliases},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
