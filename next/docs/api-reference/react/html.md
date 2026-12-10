@@ -96,11 +96,13 @@ Puts the element before the canvas, so deck.gl draws over it. Use it for a base 
 
 #### `pointerEvents` (string, optional)[​](#pointerevents "Direct link to pointerevents")
 
-CSS `pointer-events` of the element. Default: `'none'`, so the canvas keeps getting input. Set it to `'auto'` for interactive content.
+CSS `pointer-events` of the content. Default: `'auto'`, so buttons, links and inputs work. The element itself covers its view and never takes input, so the canvas gets input everywhere but on the content.
+
+Set it to `'none'` for content that should not block the canvas, such as a label over a pickable layer.
 
 #### `className` (string, optional)[​](#classname "Direct link to classname")
 
-Class name of the element.
+Class name of the element. The content renders inside one more element within it, so a child selector such as `.overlay > .label` does not match the content; use a descendant selector.
 
 #### `style` (object, optional)[​](#style "Direct link to style")
 
