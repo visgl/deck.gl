@@ -87,7 +87,9 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 * [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 
-* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
+* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) and `Tile2DLayer` accept an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
+
+* [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/proposals/tile-2d-layer.md#tile-options) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](https://deck.gl/next/docs/api-reference/core/deck.md#_gettransitiontarget).
 
 ### Aggregation Layers[​](#aggregation-layers "Direct link to Aggregation Layers")
 

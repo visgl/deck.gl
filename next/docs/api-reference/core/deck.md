@@ -835,7 +835,7 @@ Returns:
 
 #### `_getTransitionTarget`[​](#_gettransitiontarget "Direct link to _gettransitiontarget")
 
-Experimental. Get the destination of the active view state transition of a view.
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/proposals/tile-2d-layer.md#tile-options) does with `_preloadTransitionTarget`.
 
 ```
 deck._getTransitionTarget(viewId)
@@ -851,7 +851,7 @@ Returns:
 
   <!-- -->
 
-  * `viewState` (object) - the view state at the end of the transition, normalized like the view states that the transition emits.
+  * `viewState` (object) - the view state at the end of the transition, in the same form as the view states that `onViewStateChange` receives during it.
   * `viewport` ([Viewport](https://deck.gl/next/docs/api-reference/core/viewport.md)) - the viewport of the view at the end of the transition.
   * `remainingTime` (number) - milliseconds of timeline time until the transition ends.
 
