@@ -322,4 +322,3 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 - `docs/api-reference/widgets/splitter-widget.md` — [docs](https://deck.gl/docs/api-reference/widgets/splitter-widget) · [markdown](https://deck.gl/docs/api-reference/widgets/splitter-widget.md)
 - `docs/api-reference/widgets/stats-widget.md` — [docs](https://deck.gl/docs/api-reference/widgets/stats-widget) · [markdown](https://deck.gl/docs/api-reference/widgets/stats-widget.md)
 - `docs/api-reference/widgets/timeline-widget.md` — [docs](https://deck.gl/docs/api-reference/widgets/timeline-widget) · [markdown](https://deck.gl/docs/api-reference/widgets/timeline-widget.md)
-
