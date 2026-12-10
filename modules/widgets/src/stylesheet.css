@@ -850,3 +850,59 @@
 .deck-color-scale-breaks > span:last-child {
   transform: translateX(-100%);
 }
+
+/* View layout widgets */
+.view-layout-label-widget,
+.view-layout-header-widget {
+  border: 1px solid var(--button-stroke, rgba(255, 255, 255, 0.3));
+}
+
+.view-layout-label,
+.view-layout-header {
+  color: var(--button-icon-idle, #222);
+  background: var(--button-background, #fff);
+  font: inherit;
+}
+
+.view-layout-label {
+  display: inline-block;
+  margin: var(--widget-margin, 12px);
+  padding: 2px 6px;
+  border-radius: var(--button-corner-radius, 8px);
+}
+
+.view-layout-header {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: var(--button-size, 28px);
+  border: 0;
+  padding: 0 8px;
+  text-align: left;
+  pointer-events: none;
+  user-select: none;
+}
+
+.view-layout-header.is-draggable {
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.view-layout-resize-handle {
+  position: absolute;
+  display: flex;
+  width: var(--button-size, 28px);
+  height: var(--button-size, 28px);
+  padding: 0;
+  border: 0;
+  background: var(--button-background, #fff);
+  color: var(--button-icon-idle, #222);
+  pointer-events: auto;
+}
+
+.view-layout-resize-handle.is-in-header {
+  background: transparent;
+}
+
+.view-layout-resize-handle.is-active {
+  color: var(--button-icon-hover, var(--button-icon-idle, #222));
+}

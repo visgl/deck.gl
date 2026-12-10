@@ -76,7 +76,7 @@ const sidebars = {
     {
       type: 'category',
       label: 'Views',
-      items: [withStatus('multi-view', 'started'), withStatus('globe-view', 'started'), 'plot', 'orthographic-view']
+      items: [withStatus('multi-view', 'started'), 'view-layout', withStatus('globe-view', 'started'), 'plot', 'orthographic-view']
     },
     {
       type: 'category',

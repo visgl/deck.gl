@@ -33,6 +33,10 @@ registerLoaders([
   DracoLoader
 ]);
 
+function layerIdStartsWithViewportId() {
+  return ({layer, viewport}) => layer.id.startsWith(viewport.id + '-');
+}
+
 export default {
   // Classes that should be instantiatable by JSON converter
   classes: Object.assign(
@@ -51,7 +55,13 @@ export default {
   ),
 
   // Functions that should be executed by JSON converter
-  functions: {...CARTO_SOURCES, colorBins, colorCategories, colorContinuous},
+  functions: {
+    layerIdStartsWithViewportId,
+    ...CARTO_SOURCES,
+    colorBins,
+    colorCategories,
+    colorContinuous
+  },
 
   // Enumerations that should be available to JSON parser
   // Will be resolved as `<enum-name>.<enum-value>`

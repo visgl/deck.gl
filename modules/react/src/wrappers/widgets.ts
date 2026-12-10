@@ -11,8 +11,10 @@ import {
   FullscreenWidget as DeckFullscreenWidget,
   _GeocoderWidget as DeckGeocoderWidget,
   GimbalWidget as DeckGimbalWidget,
+  _HeaderWidget as DeckHeaderWidget,
   IconWidget as DeckIconWidget,
   InfoWidget as DeckInfoWidget,
+  _LabelWidget as DeckLabelWidget,
   LoadingWidget as DeckLoadingWidget,
   PopupWidget as DeckPopupWidget,
   ResetViewWidget as DeckResetViewWidget,
@@ -34,8 +36,10 @@ import type {
   FullscreenWidgetProps,
   GeocoderWidgetProps,
   GimbalWidgetProps,
+  HeaderWidgetProps,
   IconWidgetProps,
   InfoWidgetProps,
+  LabelWidgetProps,
   LoadingWidgetProps,
   PopupWidgetProps,
   ResetViewWidgetProps,
@@ -276,3 +280,13 @@ export function ZoomWidget(
 }
 
 export {_LegendWidget as _ColorScaleWidget};
+
+/** Renders `_HeaderWidget` from `@deck.gl/widgets`. */
+export function _HeaderWidget(props: HeaderWidgetProps): ReactElement {
+  return renderWidget(new DeckHeaderWidget(props));
+}
+
+/** Renders `_LabelWidget` from `@deck.gl/widgets`. */
+export function _LabelWidget(props: LabelWidgetProps): ReactElement {
+  return renderWidget(new DeckLabelWidget(props));
+}

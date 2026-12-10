@@ -9,7 +9,8 @@ import AutoSizer from 'react-virtualized-auto-sizer';
 import DeckWithMapLibre from './deck-with-maplibre';
 import DeckWithGoogleMaps from './deck-with-google-maps';
 
-import {FlyToInterpolator} from '@deck.gl/core';
+import {FlyToInterpolator, View} from '@deck.gl/core';
+import {buildViewsFromViewLayout, type ViewLayout} from '@deck.gl/widgets';
 import {JSONConverter, JSONConfiguration, _shallowEqualObjects} from '@deck.gl/json';
 import JSON_CONVERTER_CONFIGURATION from './configuration';
 
@@ -66,6 +67,60 @@ const RightPane = styled.div`
 
 // Set your mapbox token here
 const GOOGLE_MAPS_TOKEN = process.env.GoogleMapsAPIKey; // eslint-disable-line
+const VIEW_LAYOUT_TYPES = new Set(['row', 'column', 'overlay', 'spacer']);
+
+/** JSON-facing layout node accepted by the playground `viewLayout` prop. */
+type JsonViewLayout = {
+  /** Playground-only discriminator that maps to `ViewLayout.type`. */
+  layout: 'row' | 'column' | 'overlay' | 'spacer';
+  /** Ordered child layout nodes or converted deck.gl views. */
+  children?: JsonViewLayoutChild[];
+  /** Additional layout props forwarded to `buildViewsFromViewLayout`. */
+  [key: string]: unknown;
+};
+
+/** JSON-facing child accepted by a playground `viewLayout` node. */
+type JsonViewLayoutChild = JsonViewLayout | View | null | false | undefined;
+
+/** Deck props produced by the playground JSON converter. */
+type PlaygroundDeckProps = Record<string, any> & {
+  /** Optional JSON-facing view layout tree. */
+  viewLayout?: JsonViewLayout;
+  /** Concrete views passed to DeckGL after view layout compilation. */
+  views?: View[];
+};
+
+/**
+ * Checks whether a value is a JSON-facing layout node instead of a converted deck.gl view.
+ *
+ * @param value - Candidate child from a converted playground JSON `viewLayout`.
+ * @returns `true` when the value is a playground layout node.
+ */
+function isJsonViewLayout(value: unknown): value is JsonViewLayout {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      !(value instanceof View) &&
+      'layout' in value &&
+      VIEW_LAYOUT_TYPES.has(String(value.layout))
+  );
+}
+
+/**
+ * Converts the playground JSON `layout` discriminator to the widget API's `type` discriminator.
+ *
+ * @param item - Playground JSON layout node after `@@type` view leaves have been converted.
+ * @returns `ViewLayout` accepted by `buildViewsFromViewLayout`.
+ */
+function normalizeViewLayout(item: JsonViewLayout): ViewLayout {
+  const {layout, children, ...props} = item;
+  return {
+    ...props,
+    type: layout,
+    children: children?.map(child => (isJsonViewLayout(child) ? normalizeViewLayout(child) : child))
+  } as ViewLayout;
+}
+
 const EDITOR_PATH = 'file:///deck-playground.json';
 
 function configureJsonSchema(monaco: Monaco, schemaUri: string, schema: unknown) {
@@ -225,17 +280,38 @@ export default function App({schemaUrl = '/schema.generated.json'}: AppProps) {
     };
   }, [schemaUrl]);
 
-  const deckMap =
-    jsonProps.google === true ? (
+  function renderDeck(width: number, height: number) {
+    const {viewLayout, ...props} = jsonProps as PlaygroundDeckProps;
+    let {views} = props;
+    if (isJsonViewLayout(viewLayout)) {
+      try {
+        views = buildViewsFromViewLayout({
+          layout: normalizeViewLayout(viewLayout),
+          width,
+          height
+        }).views;
+      } catch {
+        // Keep the editor responsive while the user is editing an invalid layout.
+        views = [];
+      }
+    }
+    return props.google === true ? (
       <DeckWithGoogleMaps
         initialViewState={initialViewState}
         id="json-deck"
-        {...jsonProps}
+        {...props}
+        views={views}
         googleMapsToken={GOOGLE_MAPS_TOKEN}
       />
     ) : (
-      <DeckWithMapLibre id="json-deck" {...jsonProps} initialViewState={initialViewState} />
+      <DeckWithMapLibre
+        id="json-deck"
+        {...props}
+        views={views}
+        initialViewState={initialViewState}
+      />
     );
+  }
 
   return (
     <>
@@ -273,7 +349,9 @@ export default function App({schemaUrl = '/schema.generated.json'}: AppProps) {
         </LeftPane>
 
         {/* Right Pane: DeckGL */}
-        <RightPane>{deckMap}</RightPane>
+        <RightPane>
+          <AutoSizer>{({width, height}) => renderDeck(width, height)}</AutoSizer>
+        </RightPane>
       </AppLayout>
     </>
   );

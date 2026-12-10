@@ -16,6 +16,7 @@ import tile3DNY from './3d-tiles-new-york.json';
 import carto from './carto.json';
 import usMap from './us-map.json';
 import dotText from './dot-text.json';
+import viewLayout from './view-layout.json';
 
 export default {
   // WEBSITE EXAMPLES AS JSON PAYLOADS
@@ -31,6 +32,7 @@ export default {
   'website/3D Tiles (Tile3DLayer, Cairo/vricon)': tile3DCairo,
   'website/3D Tiles (Tile3DLayer, New York)': tile3DNY,
   'website/CARTO VectorTileLayer': carto,
+  'website/View layout': viewLayout,
   // GET STARTED EXAMPLES AS JSON PAYLOADS
   'get-started/US map (GeoJsonLayer)': usMap,
   'get-started/Dot Text (Scatterplot/TextLayer)': dotText
