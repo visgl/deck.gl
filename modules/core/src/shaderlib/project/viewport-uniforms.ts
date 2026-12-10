@@ -198,8 +198,8 @@ export function getOffsetOrigin(
     }
 
     case PROJECTION_MODE.GLOBE: {
-      // @ts-expect-error cameraRelative is defined on GlobeViewport
-      if (!viewport.cameraRelative) {
+      // @ts-expect-error _cameraRelative is defined on GlobeViewport
+      if (!viewport._cameraRelative) {
         offsetMode = false;
         geospatialOrigin = null;
         break;

@@ -141,12 +141,12 @@ test('GlobeView keeps the Web Mercator switch above zoom 12 unless the flag is s
   expect(view.getViewportType({...VIEW_STATE, zoom: 15})).toBe(GlobeViewport);
   const viewport = view.makeViewport({width: WIDTH, height: HEIGHT, viewState: VIEW_STATE});
   expect(viewport).toBeInstanceOf(GlobeViewport);
-  expect((viewport as GlobeViewport).cameraRelative).toBe(true);
+  expect((viewport as GlobeViewport)._cameraRelative).toBe(true);
 });
 
 test('flag off: globe uniforms stay absolute', () => {
   const viewport = makeViewport();
-  expect(viewport.cameraRelative).toBe(false);
+  expect(viewport._cameraRelative).toBe(false);
   const uniforms = getUniformsFromViewport({viewport, coordinateSystem: 'lnglat'});
   expect(uniforms.globeRelative).toBe(0);
   expect(uniforms.center).toEqual([0, 0, 0, 0]);

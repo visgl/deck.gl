@@ -105,8 +105,11 @@ export default class GlobeViewport extends Viewport {
   bearing: number;
   pitch: number;
   fovy: number;
-  /** Positions are camera-relative in the shaders. See `GlobeViewportOptions._cameraRelative`. */
-  cameraRelative: boolean;
+  /**
+   * Experimental. Positions are camera-relative in the shaders.
+   * See `GlobeViewportOptions._cameraRelative`.
+   */
+  _cameraRelative: boolean;
 
   constructor(opts: GlobeViewportOptions = {}) {
     const {
@@ -193,7 +196,7 @@ export default class GlobeViewport extends Viewport {
     this.bearing = bearing;
     this.pitch = pitch;
     this.fovy = fovy;
-    this.cameraRelative = Boolean(opts._cameraRelative);
+    this._cameraRelative = Boolean(opts._cameraRelative);
   }
 
   protected _getCenter(options: GlobeViewportOptions, position: number[]): number[] {
