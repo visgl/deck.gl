@@ -227,17 +227,21 @@ export function ShadowDemo() {
     return () => clearInterval(timer);
   }, [animate]);
 
-  // Deck keeps the first LightingEffect it receives and copies the lights of later ones into it
-  // with setProps. shadowColor is a field, so it must be set on that first instance.
-  const firstEffect = useRef(null);
+  // Deck keeps the LightingEffect it has when its device is ready, just before onLoad, and copies
+  // the lights of later ones into it with setProps. shadowColor is a field, so it must also be set
+  // on that instance.
+  const latestEffect = useRef(null);
+  const deckEffect = useRef(null);
   const lightingEffect = useMemo(() => {
     const effect = new LightingEffect(getLights({hour, warmCasts, coolCasts}));
-    firstEffect.current ??= effect;
-    for (const target of [effect, firstEffect.current]) {
-      target.shadowColor = [0, 0, 0, shadowAlpha];
+    for (const target of [effect, deckEffect.current]) {
+      if (target) {
+        target.shadowColor = [0, 0, 0, shadowAlpha];
+      }
     }
     return effect;
   }, [hour, warmCasts, coolCasts, shadowAlpha]);
+  latestEffect.current = lightingEffect;
 
   const isDark = colorMode === 'dark';
   const layers = [
@@ -280,6 +284,9 @@ export function ShadowDemo() {
           controller
           effects={[lightingEffect]}
           layers={layers}
+          onLoad={() => {
+            deckEffect.current = latestEffect.current;
+          }}
           widgets={[new ResetViewWidget()]}
           style={isDark ? DarkGlassTheme : LightGlassTheme}
         />

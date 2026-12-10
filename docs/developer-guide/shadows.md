@@ -74,7 +74,7 @@ lightingEffect.shadowColor = [0, 0, 64 / 255, 0.5];
 
 The tint applies to the final color, so inside a shadow it also darkens the other lights and the ambient light.
 
-When it receives a new `LightingEffect` with the same `id`, a `Deck` keeps the effect it has and takes only the new effect's lights. To change `shadowColor` later, set it on the effect you passed first and call [`deck.redraw()`](../api-reference/core/deck.md#redraw).
+When it receives a new `LightingEffect` with the same `id`, a `Deck` keeps the effect it has and takes only the new effect's lights. To change `shadowColor` later, set it on the effect you passed first and call [`deck.redraw('shadowColor')`](../api-reference/core/deck.md#redraw). Without a reason, `redraw` only draws if something else changed.
 
 [`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) takes its `shadowColor` as a constructor option instead, with a default of `[0, 0, 0, 0.6]`.
 
