@@ -291,8 +291,9 @@ function transform(file, api) {
               .find(j.Identifier, {name: 'DeckGLRef'})
               .filter(
                 p =>
-                  // A type position, or `export default DeckGLRef`
-                  /^(TS(TypeReference|QualifiedName|TypeQuery|ExpressionWithTypeArguments|ClassImplements|InterfaceHeritage)|ExportDefaultDeclaration)$/.test(
+                  // A type position, or `export default DeckGLRef`. Not `typeof DeckGLRef`,
+                  // which names a value
+                  /^(TS(TypeReference|QualifiedName|ExpressionWithTypeArguments|ClassImplements|InterfaceHeritage)|ExportDefaultDeclaration)$/.test(
                     p.parent.node.type
                   ) && !isTypeShadowed(p, 'DeckGLRef')
               )
@@ -304,12 +305,15 @@ function transform(file, api) {
               .find(j.ExportSpecifier)
               .filter(p => !p.parent.node.source && p.node.local.name === 'DeckGLRef')
               .forEach(p => {
-                p.replace(
-                  j.exportSpecifier.from({
-                    local: j.identifier(name),
-                    exported: j.identifier(p.node.exported.name)
-                  })
-                );
+                /** The new specifier, which stays a type export in `export {type DeckGLRef}`. */
+                const specifier = j.exportSpecifier.from({
+                  local: j.identifier(name),
+                  exported: j.identifier(p.node.exported.name)
+                });
+                if (p.node.exportKind) {
+                  specifier.exportKind = p.node.exportKind;
+                }
+                p.replace(specifier);
               });
           }
           // A file that already imports `Deck` keeps that one binding

@@ -214,6 +214,13 @@ describe('v10 react codemod', () => {
     expect(output).toContain('export default Deck;');
   });
 
+  it('keeps `export {type}` a type export, and leaves `typeof` of a value alone', () => {
+    const {output} = run('react', '24-type-export-and-typeof.tsx');
+    expect(output).toContain('export {type Deck as DeckGLRef};');
+    expect(output).toContain('const copy: typeof DeckGLRef = {label: DeckGLRef.label};');
+    expect(output).toContain('export type Handle = Deck;');
+  });
+
   it('follows a ref through `!`, `as` and useCallback, and reports one it cannot follow', () => {
     const {output, reports} = run('react', '22-wrapped-ref-values.tsx');
     expect(output).not.toContain('.deck.');
