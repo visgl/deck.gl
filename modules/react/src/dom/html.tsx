@@ -49,8 +49,9 @@ export type HtmlProps<ViewStateT = MapViewState> = {
    */
   behind?: boolean;
   /**
-   * CSS `pointer-events` of the element. Default `'none'`, so the canvas keeps getting input. Give
-   * interactive content `pointer-events: auto`, as widgets do.
+   * CSS `pointer-events` of the content. Default `'auto'`, so buttons and links work. The element
+   * itself, which covers its view, never takes input: the canvas gets it everywhere but on the
+   * content. Set `'none'` for content that should not block the canvas, such as a label.
    */
   pointerEvents?: CSSProperties['pointerEvents'];
   /** Class name of the element. */
@@ -254,7 +255,7 @@ export function Html<ViewStateT = MapViewState>({
   position,
   center,
   behind,
-  pointerEvents = 'none',
+  pointerEvents = 'auto',
   className,
   style
 }: HtmlProps<ViewStateT>): null {
@@ -269,6 +270,20 @@ export function Html<ViewStateT = MapViewState>({
     const host = document.createElement('div');
     host.setAttribute(HTML_HOST_ATTRIBUTE, '');
     return host;
+  });
+  /**
+   * The element inside {@link element} that the children render into. It has no box of its own
+   * (`display: contents`), so the children lay out in the element, and it carries the content's
+   * `pointer-events`, which they inherit.
+   */
+  const [contentElement] = useState<HTMLDivElement | null>(() => {
+    if (!element) {
+      return null;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'contents';
+    element.append(wrapper);
+    return wrapper;
   });
   /** The latest placement props, for placing after a frame. */
   const placement = useRef<Placement>({viewId, position, center, behind});
@@ -290,8 +305,8 @@ export function Html<ViewStateT = MapViewState>({
     const tree = <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>;
     if (mounted.current) {
       mounted.current.update(tree);
-    } else if (element) {
-      mounted.current = mountReactContent(element, tree, Bridge, onContentError);
+    } else if (contentElement) {
+      mounted.current = mountReactContent(contentElement, tree, Bridge, onContentError);
     }
   };
 
@@ -327,7 +342,11 @@ export function Html<ViewStateT = MapViewState>({
       }
     }
     appliedStyle.current = {...style};
-    Object.assign(element.style, style, {position: 'absolute', pointerEvents});
+    // The element covers its view, so it lets input through to the canvas. Its content takes it.
+    Object.assign(element.style, style, {position: 'absolute', pointerEvents: 'none'});
+    if (contentElement) {
+      contentElement.style.pointerEvents = pointerEvents ?? '';
+    }
     forgetPlacedStyles(placedState.current);
     // Place now too: a prop that moves the element applies without waiting for a frame
     place();
