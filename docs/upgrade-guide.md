@@ -38,6 +38,9 @@ Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/
 
 `DirectionalLight` and `SunLight` take [`castShadows`](./api-reference/core/directional-light.md#castshadows) in place of `_shadow`. `_shadow` remains as a deprecated alias and will be removed in v11. `LightingEffect` now renders shadows with luma.gl's `ShadowMapRenderer`, so they have soft edges and also work on WebGPU. The `shadow` shader module and `shadowPlugin` exports are no longer used by `LightingEffect` and are deprecated.
 
+- Only lights with `castShadows` cast. Before, `_shadow: true` on one directional light made every directional light of the effect cast, each at a share of the shadow's strength. Set `castShadows` on each light that should cast.
+- Remove `shadowPlugin` and the `shadow` module from custom layers and models. `LightingEffect` adds shadows to every layer, and a model that also has `shadowPlugin` fails with a shader module name collision while a light casts shadows.
+
 ### GlobeView
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
@@ -145,8 +148,8 @@ Use explicit `ShaderInjection` arrays for ordered injections and
 language-qualified keys for GLSL-only plugins. `Layer.getShaders` still installs
 picking injections when its `modules` includes deck's `picking` module. Custom models
 constructed outside that method must pass `plugins: [pickingPlugin]` from
-`@deck.gl/core` to install the picking module and its injections. Similarly, use
-`shadowPlugin` instead of adding `shadow` alone to a custom model.
+`@deck.gl/core` to install the picking module and its injections. `shadowPlugin` and
+the `shadow` module are deprecated; see [Shadows](#shadows).
 
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.

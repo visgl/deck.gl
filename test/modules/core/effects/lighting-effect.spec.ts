@@ -266,6 +266,33 @@ test('LightingEffect#preRender renders shadow maps and resets the caster state',
   expect(lightingEffect.shadowFrame, 'cleanup releases the frame').toBeFalsy();
 });
 
+test('LightingEffect#preRender follows castShadows set on a light after setup', () => {
+  const second = new DirectionalLight({direction: [-10, -20, -30]});
+  const lightingEffect = new LightingEffect({first: makeDirectionalLight(true), second});
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([makePolygonLayer()]);
+  const effectContext = makeMockContext(device, layerManager);
+  lightingEffect.setup(effectContext);
+  layerManager.updateLayers();
+  const preRender = () =>
+    lightingEffect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      viewports: [testViewport],
+      pixelRatio: 1
+    });
+
+  preRender();
+  expect(lightingEffect.shadowRenderer.props.directionalLightCapacity, 'one light casts').toBe(1);
+
+  second.castShadows = true;
+  expect(preRender, 'the renderer makes room for the second light').not.toThrow();
+  expect(lightingEffect.shadowRenderer.props.directionalLightCapacity, 'two lights cast').toBe(2);
+
+  lightingEffect.cleanup(effectContext);
+  layerManager.finalize();
+});
+
 // Independently specified WGS84 lights must share the rendered geometry's reference.
 test.each(['meter-offsets', 'lnglat-offsets'])(
   'PointLight retains the %s layer reference',

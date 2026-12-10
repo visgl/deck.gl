@@ -184,7 +184,11 @@ export default class LightingEffect implements Effect {
 
     const {device} = this.shadowRenderer;
     const normalBias = getShadowNormalBias(viewport);
-    const directionalLights = this._getCastingLights().map(({light}) => {
+    const castingLights = this._getCastingLights();
+    // A light's `castShadows` can change between frames without `setProps`. The renderer
+    // rebuilds its maps only when the count changes.
+    this.shadowRenderer.setProps({directionalLightCapacity: castingLights.length});
+    const directionalLights = castingLights.map(({light}) => {
       // Shadow lights point from the light toward the scene.
       const [x, y, z] = light.getProjectedDirection(viewport);
       return {

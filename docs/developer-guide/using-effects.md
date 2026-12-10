@@ -113,7 +113,7 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-`DirectionalLight` and `SunLight` have an experimental option `_shadow`. If enabled, geometries rendered by layers will cast shadows on each other. A layer can opt-out by setting a prop `shadowEnabled: false`.
+`DirectionalLight` and `SunLight` have a [`castShadows`](../api-reference/core/directional-light.md#castshadows) option. If enabled, geometries rendered by layers will cast shadows on each other. A layer can opt-out by setting a prop `shadowEnabled: false`.
 
 ### Material Settings
 

@@ -108,6 +108,9 @@ if (deckShadowMap.caster != 0) {
 
 /** GLSL port of {@link CASTER_WGSL}. */
 const CASTER_GLSL = /* glsl */ `
+// GLSL leaves an unwritten varying undefined. Zero means no common-space position.
+deckShadowMap_position = vec4(0.0);
+deckShadowMap_normal = vec3(0.0);
 if (geometry.position.w != 0.0 && deckShadowMap.unitsPerMeter > 0.0) {
   vec3 centeredPosition = geometry.position.xyz + (project.commonOrigin - deckShadowMap.commonOrigin);
   deckShadowMap_position = vec4(centeredPosition / deckShadowMap.unitsPerMeter, 1.0);
