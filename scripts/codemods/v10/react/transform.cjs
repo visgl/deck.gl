@@ -22,7 +22,8 @@
  * It reports what it leaves for you, with the file and line: function children, expressions and
  * components it does not know among `DeckGL`'s children, maps inside a view, classes used both
  * as JSX and with `new`, classes from `deck.gl` used as JSX, removed exports, and HTML that
- * takes input, which needs `pointer-events: auto` inside `<Html>`.
+ * takes input, which needs `pointer-events: auto` inside `<Html>`, and callback refs that store
+ * something other than their argument.
  *
  * Running it again on its own output changes nothing.
  *
@@ -417,6 +418,8 @@ function transform(file, api) {
       addRefExpressions(expression.consequent, owner);
       addRefExpressions(expression.alternate, owner);
     } else if (/Function/.test(expression.type)) {
+      /** The callback's parameter, which is the `Deck` instance. */
+      const [instance] = expression.params;
       j(expression)
         .find(j.AssignmentExpression)
         .filter(
@@ -425,7 +428,18 @@ function transform(file, api) {
             !p.node.left.computed &&
             p.node.left.property.name === 'current'
         )
-        .forEach(p => addRef(p.node.left.object, owner));
+        .forEach(p => {
+          const {right} = p.node;
+          if (instance && right.type === 'Identifier' && right.name === instance.name) {
+            addRef(p.node.left.object, owner);
+          } else {
+            // `ref.current = {deck: instance}` keeps a shape of the app's own
+            report(
+              p.node,
+              `A callback ref of DeckGL stores something other than its argument in ${j(p.node.left).toSource()}. The argument is now the Deck instance, not an object with a deck field; check the reads of this ref.`
+            );
+          }
+        });
     } else if (expression.type === 'Identifier' || /MemberExpression$/.test(expression.type)) {
       addRef(expression, owner);
     }

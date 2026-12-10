@@ -222,6 +222,12 @@ describe('v10 react codemod', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps `.deck` and reports a callback ref that stores a shape of its own', () => {
+    const {output, reports} = run('react', '21-wrapped-callback-ref.tsx');
+    expect(output).toContain('wrapperRef.current.deck.pickObject({x, y})');
+    expect(reports).toEqual([expect.stringMatching(/:10 A callback ref of DeckGL stores/)]);
+  });
+
   it('reports nothing about a map that is already inside <Html>', () => {
     const transform = require(path.join(CODEMODS, 'react', 'transform.cjs'));
     /** Reports from running the codemod on its own output for a map child. */
