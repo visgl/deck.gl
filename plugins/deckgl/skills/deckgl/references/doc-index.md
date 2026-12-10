@@ -62,7 +62,6 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 
 ### Using with React
 
-- `docs/developer-guide/react/get-started.md` — [docs](https://deck.gl/docs/developer-guide/react/get-started) · [markdown](https://deck.gl/docs/developer-guide/react/get-started.md)
 - **Using with maps**
   - `docs/developer-guide/react/using-with-maps.md` — [docs](https://deck.gl/docs/developer-guide/react/using-with-maps) · [markdown](https://deck.gl/docs/developer-guide/react/using-with-maps.md)
   - `docs/developer-guide/react/base-maps/using-with-mapbox.md` — [docs](https://deck.gl/docs/developer-guide/react/base-maps/using-with-mapbox) · [markdown](https://deck.gl/docs/developer-guide/react/base-maps/using-with-mapbox.md)
@@ -282,6 +281,8 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 - `docs/api-reference/react/deckgl.md` — [docs](https://deck.gl/docs/api-reference/react/deckgl) · [markdown](https://deck.gl/docs/api-reference/react/deckgl.md)
 - `docs/api-reference/react/components.md` — [docs](https://deck.gl/docs/api-reference/react/components) · [markdown](https://deck.gl/docs/api-reference/react/components.md)
 - `docs/api-reference/react/native-elements.md` — [docs](https://deck.gl/docs/api-reference/react/native-elements) · [markdown](https://deck.gl/docs/api-reference/react/native-elements.md)
+- `docs/api-reference/react/hooks.md` — [docs](https://deck.gl/docs/api-reference/react/hooks) · [markdown](https://deck.gl/docs/api-reference/react/hooks.md)
+- `docs/api-reference/react/html.md` — [docs](https://deck.gl/docs/api-reference/react/html) · [markdown](https://deck.gl/docs/api-reference/react/html.md)
 - **@deck.gl/react/legacy**
   - `docs/api-reference/react/legacy/overview.md` — [docs](https://deck.gl/docs/api-reference/react/legacy/overview) · [markdown](https://deck.gl/docs/api-reference/react/legacy/overview.md)
   - `docs/api-reference/react/legacy/deckgl.md` — [docs](https://deck.gl/docs/api-reference/react/legacy/deckgl) · [markdown](https://deck.gl/docs/api-reference/react/legacy/deckgl.md)
