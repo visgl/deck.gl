@@ -113,7 +113,7 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-`DirectionalLight` and `SunLight` have an experimental option `_shadow`. If enabled, geometries rendered by layers will cast shadows on each other. A layer can opt-out by setting a prop `shadowEnabled: false`.
+Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other. Up to four lights can cast shadows at once. A layer with `shadowEnabled: false` receives shadows but does not cast them. Shadows work on WebGL2 and WebGPU.
 
 ### Material Settings
 
