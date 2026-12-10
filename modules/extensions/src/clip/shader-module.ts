@@ -45,6 +45,9 @@ bool clip_isInPolygon(vec2 position) {
 }
 
 bool clip_isInBounds(vec2 position) {
+  if (clip.polygonSize < 0.0) {
+    return true;
+  }
   if (clip.polygonSize > 0.0) {
     return clip_isInPolygon(position);
   }
@@ -100,6 +103,9 @@ fn clip_isInPolygon(position: vec2<f32>) -> bool {
 }
 
 fn clip_isInBounds(coordinates: vec2<f32>) -> bool {
+  if (clip.polygonSize < 0.0) {
+    return true;
+  }
   if (clip.polygonSize > 0.0) {
     return clip_isInPolygon(coordinates);
   }

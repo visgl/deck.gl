@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import {
   Deck,
   LayerManager,
@@ -504,6 +504,61 @@ webglTest('ClipExtension#CustomProjectionView clips to the projected bounds', as
   deck.finalize();
   gl.getExtension('WEBGL_lose_context')?.loseContext();
 });
+
+webglTest.for([
+  {invalid: NaN, skipClipping: false},
+  {invalid: Infinity, skipClipping: false},
+  {invalid: NaN, skipClipping: true}
+])(
+  'ClipExtension#CustomProjectionView handles $invalid outline samples (skip clipping: $skipClipping)',
+  async ({invalid, skipClipping}) => {
+    const view = new CustomProjectionView({crs: 'EPSG:3857'});
+    await view.initialize();
+    const inside = [-2, 2];
+    const outside = [6, 2];
+    const layer = new ScatterplotLayer({
+      data: [inside, outside],
+      getPosition: position => position,
+      getRadius: 4,
+      radiusUnits: 'pixels',
+      pickable: true,
+      clipBounds: [-4, -4, 4, 4],
+      clipByInstance: false,
+      extensions: [new ClipExtension()]
+    });
+    const projectPosition = layer.projectPosition.bind(layer);
+    vi.spyOn(layer, 'projectPosition').mockImplementation((position, options) => {
+      const [x, y, z] = projectPosition(position, options);
+      // When both south corners fail, the remaining edge cannot form a rectangle.
+      const invalidCorner =
+        position[1] === -4 && (position[0] === 4 || (skipClipping && position[0] === -4));
+      return [invalidCorner ? invalid : x, y, z];
+    });
+
+    const deck = new Deck({
+      width: 256,
+      height: 256,
+      useDevicePixels: false,
+      views: view,
+      initialViewState: {center: [0, 0, 0], zoom: 3},
+      layers: [layer]
+    });
+    try {
+      await new Promise<void>(resolve => deck.setProps({onAfterRender: () => resolve()}));
+      const viewport = deck.getViewports()[0];
+      const [insideX, insideY] = viewport.project(inside);
+      const [outsideX, outsideY] = viewport.project(outside);
+      expect(deck.pickObject({x: insideX, y: insideY, radius: 0})?.object).toBe(inside);
+      expect(deck.pickObject({x: outsideX, y: outsideY, radius: 0})?.object).toBe(
+        skipClipping ? outside : undefined
+      );
+    } finally {
+      const gl = deck.getCanvas()?.getContext('webgl2');
+      deck.finalize();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  }
+);
 
 /** Distance from a point to the segment between a and b */
 function getDistanceToSegment(point: number[], a: number[], b: number[]): number {
