@@ -43,11 +43,11 @@ const ALIGNMENT_BASELINE = {
   bottom: -1
 } as const;
 
-/** Position of a row across the text block: 0 at its left edge, 1 at its right edge */
-const TEXT_ALIGN: Partial<Record<'auto' | 'left' | 'center' | 'right', number>> = {
-  left: 0,
+/** Position of a row across the text block: 0 at its start (left) edge, 1 at its end (right) edge */
+const TEXT_ALIGN: Partial<Record<'auto' | 'start' | 'center' | 'end', number>> = {
+  start: 0,
   center: 0.5,
-  right: 1
+  end: 1
 };
 
 /** Marks color dependencies without changing their shallow comparisons. */
@@ -207,7 +207,7 @@ type _TextLayerProps<DataT> = {
    * `'auto'` aligns the rows by the text anchor.
    * @default 'auto'
    */
-  getTextAlign?: ArrowAccessor<DataT, 'auto' | 'left' | 'center' | 'right'>;
+  getTextAlign?: ArrowAccessor<DataT, 'auto' | 'start' | 'center' | 'end'>;
   /**
    * Extra space between characters, relative to the text size. Not added after the last character of a row.
    * @default 0
@@ -539,7 +539,7 @@ export default class TextLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       TEXT_ALIGN[
         typeof getTextAlign === 'function'
           ? getTextAlign(object, objectInfo)
-          : (getTextAlign as 'auto' | 'left' | 'center' | 'right')
+          : (getTextAlign as 'auto' | 'start' | 'center' | 'end')
       ];
 
     const numCharacters = x.length;

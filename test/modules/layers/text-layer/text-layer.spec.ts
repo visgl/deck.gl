@@ -355,7 +355,7 @@ test('TextLayer - getLetterSpacing and getTextAlign', () => {
       }
     },
     {
-      updateProps: {getLetterSpacing: 0, getTextAnchor: 'start', getTextAlign: 'right'},
+      updateProps: {getLetterSpacing: 0, getTextAnchor: 'start', getTextAlign: 'end'},
       onAfterUpdate: ({layer}) => {
         const {x, rowWidth, width, offsets} = getLayout(layer);
         // The block starts at the anchor and each row ends at its right edge
@@ -367,7 +367,7 @@ test('TextLayer - getLetterSpacing and getTextAlign', () => {
       }
     },
     {
-      updateProps: {getTextAnchor: 'end', getTextAlign: 'left'},
+      updateProps: {getTextAnchor: 'end', getTextAlign: 'start'},
       onAfterUpdate: ({layer}) => {
         const {x, width, offsets} = getLayout(layer);
         // The block ends at the anchor and each row starts at its left edge
@@ -423,7 +423,7 @@ test('TextLayer - constant getLetterSpacing and getTextAlign update the layout',
       }
     },
     {
-      updateProps: {getTextAlign: 'left'},
+      updateProps: {getTextAlign: 'start'},
       onAfterUpdate: ({layer}) => {
         const state = getState(layer);
         expect(state.iconDefs, 'rows are aligned').not.toEqual(previous.iconDefs);

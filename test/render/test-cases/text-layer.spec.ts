@@ -489,7 +489,7 @@ const testCases = [
         getSize: 20,
         getTextAnchor: (_, {index}) => TextAnchors[index],
         getAlignmentBaseline: (_, {index}) => TextBaselines[index],
-        getTextAlign: (_, {index}) => ['right', 'left', 'center'][index],
+        getTextAlign: (_, {index}) => ['end', 'start', 'center'][index],
         getLetterSpacing: (_, {index}) => [0.1, 0.2, 0.3][index],
         background: true,
         getBackgroundColor: [255, 255, 0]

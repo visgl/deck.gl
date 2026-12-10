@@ -431,7 +431,7 @@ The alignment baseline. Available options include `'top'`, `'center'` and `'bott
 
 * Default: `'auto'`
 
-How the rows of a multi-line text block are aligned within the block. Available options include `'auto'`, `'left'`, `'center'` and `'right'`. `'auto'` aligns the rows by the text anchor: `'start'` aligns them to the left, `'middle'` to the center and `'end'` to the right. Other values align the rows independently of the anchor, which only positions the block, e.g. `getTextAnchor: 'start'` with `getTextAlign: 'right'` places the block to the right of the anchor and aligns its rows to the right edge of the block.
+How the rows of a multi-line text block are aligned within the block. Available options include `'auto'`, `'start'`, `'center'` and `'end'`, like `contentAlignHorizontal`. `'start'` aligns the rows to the left edge of the block and `'end'` to the right edge. `'auto'` aligns the rows by the text anchor: `getTextAnchor` `'start'` aligns them to the left, `'middle'` to the center and `'end'` to the right. Other values align the rows independently of the anchor, which only positions the block, e.g. `getTextAnchor: 'start'` with `getTextAlign: 'end'` places the block to the right of the anchor and aligns its rows to the right edge of the block.
 
 * If a string is provided, it is used as the text alignment for all objects.
 * If a function is provided, it is called on each object to retrieve its text alignment.
