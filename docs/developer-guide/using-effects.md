@@ -116,11 +116,11 @@ Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows
 Lighting is only applied to 2.5D (e.g. extruded `HexagonLayer` or `PolygonLayer`) or 3D (e.g. `PointCloudLayer`, `SimpleMeshLayer`) layers. 
 Most of these layers support a `material` prop that defines how the layer interacts with the global lighting.
 
-A material is a plain JavaScript object with the following fiields:
+A material is a plain JavaScript object with the following fields:
 - `ambient` (number) Between 0-1. Default `0.35`.
 - `diffuse` (number) Between 0-1. Default `0.6`.
 - `shininess` (number) Larger than 0. Default `32`.
-- `specularColor` (number[3]). RGB color, each channel in 0-1 range. Default `[0.15, 0.15, 0.15]`.
+- `specularColor` (number[3]) RGB color of the highlights, each channel in 0-255 range. Default `[38.25, 38.25, 38.25]`.
 
 Setting a material property to the value `true` will set all properties to their defaults.
 
@@ -133,7 +133,7 @@ new GeoJsonLayer({
   getElevation: f => f.properties.height,
   material: {
     ambient: 0.8,
-    specularColor: [0.3, 0.1, 0.2]
+    specularColor: [77, 26, 51]
   }
 });
 ```
