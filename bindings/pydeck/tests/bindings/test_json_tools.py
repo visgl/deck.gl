@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 
 from pydeck import Layer, ViewState
 from pydeck.bindings.json_tools import serialize
@@ -46,3 +47,45 @@ def test_layer_with_numpy_values():
 def test_view_state_with_numpy_values():
     actual = json.loads(ViewState(latitude=np.float32(-6.25), longitude=106.75, zoom=np.int64(10)).to_json())
     assert actual == {"latitude": -6.25, "longitude": 106.75, "zoom": 10}
+
+
+def test_serialize_numpy_non_finite_values_as_null():
+    output = serialize(
+        {
+            "array": np.array([1.0, np.nan, -np.inf]),
+            "scalar": np.float32(np.inf),
+            "nested": np.array([[np.nan, 2.0]]),
+        }
+    )
+    # Must be valid JSON for JSON.parse, so no bare NaN/Infinity
+    actual = json.loads(output, parse_constant=lambda c: pytest.fail(f"invalid JSON constant {c}"))
+    assert actual == {"array": [1.0, None, None], "scalar": None, "nested": [[None, 2.0]]}
+
+
+def test_serialize_numpy_longdouble():
+    actual = json.loads(
+        serialize(
+            {
+                "scalar": np.longdouble("1.25"),
+                "array": np.array([[0.5, 1.5]], dtype=np.longdouble),
+            }
+        )
+    )
+    assert actual == {"scalar": 1.25, "array": [[0.5, 1.5]]}
+
+
+def test_serialize_numpy_datetimes_as_strings():
+    actual = json.loads(
+        serialize(
+            {
+                "time": np.datetime64("2026-01-02T03:04:05.123456789", "ns"),
+                "times": np.array(["2026-01-02T03:04:05.123456789"], dtype="datetime64[ns]"),
+                "duration": np.timedelta64(90, "s"),
+            }
+        )
+    )
+    assert actual == {
+        "time": "2026-01-02T03:04:05.123456789",
+        "times": ["2026-01-02T03:04:05.123456789"],
+        "duration": "90 seconds",
+    }

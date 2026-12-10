@@ -3,6 +3,7 @@ Support serializing objects into JSON
 """
 
 import json
+import math
 
 import numpy as np
 
@@ -71,6 +72,37 @@ def lower_camel_case_keys(attrs):
         attrs[camel_key] = attrs.pop(snake_key)
 
 
+def _clean_json_value(value):
+    """Make a value from ``tolist()`` valid JSON.
+
+    NaN and +/-Infinity become None (``null``), since JSON.parse rejects them.
+    NumPy scalars that ``tolist()`` leaves as-is (e.g. ``np.longdouble``) become
+    plain Python numbers, so ``json.dumps`` doesn't call the default hook forever.
+    """
+    if isinstance(value, list):
+        return [_clean_json_value(v) for v in value]
+    if isinstance(value, np.generic):
+        if isinstance(value, np.bool_):
+            value = bool(value)
+        elif isinstance(value, np.integer):
+            value = int(value)
+        elif isinstance(value, np.floating):
+            value = float(value)
+        else:
+            return str(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def _numpy_to_json_value(o):
+    """Turn a NumPy array or scalar into plain JSON-friendly Python values"""
+    # Keep dates and durations as strings, like before NumPy values were converted
+    if o.dtype.kind in "mM":
+        return o.astype(str).tolist() if isinstance(o, np.ndarray) else str(o)
+    return _clean_json_value(o.tolist())
+
+
 def default_serialize(o, remap_function=lower_camel_case_keys):
     """Default method for rendering JSON from a dictionary"""
     if issubclass(type(o), PydeckType):
@@ -78,7 +110,7 @@ def default_serialize(o, remap_function=lower_camel_case_keys):
 
     # NumPy arrays and scalars (np.int64, np.float32, np.bool_, ...) become plain Python values
     if isinstance(o, (np.ndarray, np.generic)):
-        return o.tolist()
+        return _numpy_to_json_value(o)
 
     # Handle objects without __dict__ (e.g., pandas 3.x DataFrames if detection fails)
     try:
