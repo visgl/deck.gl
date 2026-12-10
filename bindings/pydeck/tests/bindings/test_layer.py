@@ -138,6 +138,23 @@ def test_list_accessor_with_only_constants_is_unchanged():
     assert layer_json["getPosition"] == "@@=[lng, lat]"
 
 
+def test_mixed_list_on_non_accessor_prop_stays_an_array():
+    test_layer = Layer(
+        "ScatterplotLayer",
+        data=df,
+        get_fill_color=[255, "lng > 0 ? 255 : 88", 0],
+        getLineColor=[0, "lat > 0 ? 255 : 0", 0],
+        filter_categories=[0, "office"],
+        extensions=[Extension("DataFilterExtension", category_size=1)],
+    )
+
+    layer_json = json.loads(Deck(test_layer).to_json())["layers"][0]
+
+    assert layer_json["getFillColor"] == "@@=[255, lng > 0 ? 255 : 88, 0]"
+    assert layer_json["getLineColor"] == "@@=[0, lat > 0 ? 255 : 0, 0]"
+    assert layer_json["filterCategories"] == [0, "office"]
+
+
 def test_list_accessor_writes_none_and_bools_as_js():
     test_layer = Layer(
         "ScatterplotLayer",
