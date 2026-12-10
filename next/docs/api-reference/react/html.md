@@ -109,6 +109,7 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 ## Remarks[​](#remarks "Direct link to Remarks")
 
 * The element is hidden until deck.gl has drawn the view it is placed in. While it is hidden, its children render in a hidden [`Activity`](https://react.dev/reference/react/Activity): their effects run once the element is shown, so content that measures itself sees its laid-out size.
+* On a [map root](https://deck.gl/next/docs/api-reference/react/deckgl.md#map-root-properties), deck.gl draws only after its overlay is added to the map. Add the overlay with the [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map) prop, or from a component outside `<Html>`: an effect inside `<Html>` that adds it never runs, and the map stays empty.
 * Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
 * Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.
 * On the server, `<Html>` renders nothing.
