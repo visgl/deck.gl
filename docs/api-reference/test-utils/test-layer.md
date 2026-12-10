@@ -61,7 +61,7 @@ testLayer({
   Layer: GeoJsonLayer,
   spies: ['updateState'],
   createSpy: (object, method) => jest.spyOn(object, method),
-  resetSpy: spy => spy.mockRestore(),
+  resetSpy: spy => spy.mockRestore?.(),
   testCases: [
     {
       props: {data: SAMPLE_GEOJSON},
