@@ -39,8 +39,6 @@ void calculatePosition(PolygonProps props) {
   }
   gl_Position = project_position_to_clipspace(pos, pos64Low, vec3(0.), geometry.position);
 
-  DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
-
   if (solidPolygon.extruded) {
   #ifdef IS_SIDE_VERTEX
     normal = project_offset_normal(normal);
@@ -48,6 +46,11 @@ void calculatePosition(PolygonProps props) {
     normal = project_normal(normal);
   #endif
     geometry.normal = normal;
+  }
+
+  DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
+
+  if (solidPolygon.extruded) {
     vec3 lightColor = lighting_getLightColor(colors.rgb, project.cameraPosition, geometry.position.xyz, geometry.normal);
     vColor = vec4(lightColor, colors.a * layer.opacity);
   } else {

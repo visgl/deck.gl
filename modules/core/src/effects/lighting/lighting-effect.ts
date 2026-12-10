@@ -49,14 +49,6 @@ const MAX_SHADOW_CASTING_LIGHTS = 4;
 /** Lights of a `LightingEffect`, keyed by any name. */
 export type LightingEffectProps = Record<string, PointLight | DirectionalLight | AmbientLight>;
 
-/** A directional light that casts shadows, and its index among the material's directional lights. */
-type CastingLight = {
-  /** The light. */
-  light: DirectionalLight;
-  /** Index of the light in the directional lights that material shaders receive. */
-  materialIndex: number;
-};
-
 /** Shadow maps rendered for the current frame, and the camera they were fitted to. */
 type ShadowFrame = {
   /** Props for luma.gl's `shadow` module. */
@@ -167,7 +159,6 @@ export default class LightingEffect implements Effect {
       // Create resources if necessary
       this.setup(this.context);
     }
-    this.shadowRenderer?.setProps({directionalLightCapacity: this._getCastingLights().length});
     this.props = props;
   }
 
@@ -183,8 +174,13 @@ export default class LightingEffect implements Effect {
     if (!camera) return;
 
     const {device} = this.shadowRenderer;
+    const castingLights = this._getCastingLights();
+    // While any light casts, lights can start or stop casting without `setProps`. The renderer
+    // rebuilds its maps only when the count changes. Turning on the first casting light still
+    // needs `setProps`, which adds the shadow shader plugin to layers.
+    this.shadowRenderer.setProps({directionalLightCapacity: castingLights.length});
     const normalBias = getShadowNormalBias(viewport);
-    const directionalLights = this._getCastingLights().map(({light}) => {
+    const directionalLights = castingLights.map(light => {
       // Shadow lights point from the light toward the scene.
       const [x, y, z] = light.getProjectedDirection(viewport);
       return {
@@ -264,14 +260,9 @@ export default class LightingEffect implements Effect {
     };
   }
 
-  /**
-   * Returns the directional lights that cast shadows, in material order. Renderer slot `k`
-   * holds the light at index `k`, so each shadow map stays tied to its source light.
-   */
-  private _getCastingLights(): CastingLight[] {
-    const castingLights = this.directionalLights.flatMap((light, materialIndex) =>
-      light.castShadows ? [{light, materialIndex}] : []
-    );
+  /** Returns the directional lights that cast shadows, in the order they were supplied. */
+  private _getCastingLights(): DirectionalLight[] {
+    const castingLights = this.directionalLights.filter(light => light.castShadows);
     if (castingLights.length > MAX_SHADOW_CASTING_LIGHTS) {
       log.warn(`LightingEffect: only ${MAX_SHADOW_CASTING_LIGHTS} lights can cast shadows`)();
       castingLights.length = MAX_SHADOW_CASTING_LIGHTS;

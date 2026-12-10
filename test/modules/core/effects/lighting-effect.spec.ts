@@ -195,14 +195,12 @@ test('LightingEffect#setProps creates and releases the shadow renderer', () => {
   layerManager.finalize();
 });
 
-test('LightingEffect keeps the material index of each casting light', () => {
+test('LightingEffect casts shadows only from lights with castShadows', () => {
   const red = makeDirectionalLight(false, [255, 0, 0]);
   const green = makeDirectionalLight(true, [0, 255, 0]);
-  const lightingEffect = new LightingEffect({red, green});
-  expect(lightingEffect._getCastingLights()).toEqual([{light: green, materialIndex: 1}]);
-
-  const swapped = new LightingEffect({green, red});
-  expect(swapped._getCastingLights()).toEqual([{light: green, materialIndex: 0}]);
+  const blue = makeDirectionalLight(true, [0, 0, 255]);
+  const lightingEffect = new LightingEffect({red, green, blue});
+  expect(lightingEffect._getCastingLights()).toEqual([green, blue]);
 });
 
 test('LightingEffect warns and ignores casting lights beyond the renderer limit', () => {
@@ -213,8 +211,7 @@ test('LightingEffect warns and ignores casting lights beyond the renderer limit'
     );
     const lightingEffect = new LightingEffect(lights);
     const castingLights = lightingEffect._getCastingLights();
-    expect(castingLights.length, 'only 4 lights cast').toBe(4);
-    expect(castingLights.map(({materialIndex}) => materialIndex)).toEqual([0, 1, 2, 3]);
+    expect(castingLights, 'the first 4 lights cast').toEqual(Object.values(lights).slice(0, 4));
     expect(warn).toHaveBeenCalled();
   } finally {
     warn.mockRestore();
@@ -264,6 +261,39 @@ test('LightingEffect#preRender renders shadow maps and resets the caster state',
   lightingEffect.cleanup(effectContext);
   layerManager.finalize();
   expect(lightingEffect.shadowFrame, 'cleanup releases the frame').toBeFalsy();
+});
+
+test('LightingEffect#preRender follows castShadows changes made after setProps', () => {
+  const first = makeDirectionalLight(true);
+  const second = makeDirectionalLight(false);
+  const lightingEffect = new LightingEffect({first, second});
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([makePolygonLayer()]);
+  const effectContext = makeMockContext(device, layerManager);
+  lightingEffect.setup(effectContext);
+  layerManager.updateLayers();
+  const render = () =>
+    lightingEffect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      viewports: [testViewport],
+      pixelRatio: 1
+    });
+
+  render();
+  expect(lightingEffect.shadowFrame.shadow.directionalLights.length).toBe(1);
+
+  second.castShadows = true;
+  render();
+  expect(lightingEffect.shadowFrame.shadow.directionalLights.length, 'second light casts').toBe(2);
+
+  first.castShadows = false;
+  second.castShadows = false;
+  render();
+  expect(lightingEffect.shadowFrame.shadow.directionalLights.length, 'no light casts').toBe(0);
+
+  lightingEffect.cleanup(effectContext);
+  layerManager.finalize();
 });
 
 // Independently specified WGS84 lights must share the rendered geometry's reference.

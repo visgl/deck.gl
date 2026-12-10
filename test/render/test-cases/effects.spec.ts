@@ -409,6 +409,24 @@ const testCases = [
     imageDiffOptions: {threshold: 0.97},
     goldenImage: './test/render/golden-images/shadow-effect-sunlight-globe.png'
   },
+  {
+    // Meter offsets in GlobeView, where common positions are absolute. The light is the
+    // other box cases' [1, -0.5, -1] in east-north-up, turned into globe space at the origin.
+    // Golden: a red box floats over a gray ground and casts one soft shadow down and to its right.
+    name: 'shadow-effect-globe-meter-offsets',
+    views: [new GlobeView()],
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        dirLight: new DirectionalLight({direction: [-0.13, -1.1, -1.01], castShadows: true})
+      })
+    ],
+    viewState: {...SHADOW_BOX_VIEW_STATE, zoom: 10, pitch: 30},
+    layers: makeShadowBoxScene({shadowEnabled: false, sizeScale: 20000}).map(layer =>
+      layer.id === 'box' ? layer.clone({sizeScale: 2000, getPosition: d => [0, 0, 5000]}) : layer
+    ),
+    goldenImage: './test/render/golden-images/shadow-effect-globe-meter-offsets.png'
+  },
   // Mask polygons per fragment and points by their anchor in map/globe views.
   // Golden: green polygons and blue circles appear inside (or outside) the red mask.
   ...[true, false].flatMap(maskInverted =>
@@ -558,7 +576,12 @@ describe('webgpu', () => {
 // Golden: LightingEffect shadows on WebGPU match the WebGL images.
 describe('webgpu', () => {
   runRenderTestSuite(
-    (testCases as TestCase[]).filter(testCase => testCase.name.startsWith('shadow-effect')),
+    (testCases as TestCase[]).filter(
+      testCase =>
+        testCase.name.startsWith('shadow-effect') &&
+        // WebGPU lights SimpleMeshLayer in globe meter offsets darker, with or without shadows.
+        testCase.name !== 'shadow-effect-globe-meter-offsets'
+    ),
     'webgpu'
   );
 });
