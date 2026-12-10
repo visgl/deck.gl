@@ -5,6 +5,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import CodeBlock from '@theme/CodeBlock';
 import {useColorMode} from '@docusaurus/theme-common';
+import styled from 'styled-components';
 
 import {DeckGL} from '@deck.gl/react';
 import {
@@ -24,17 +25,10 @@ import {ResetViewWidget, DarkGlassTheme, LightGlassTheme} from '@deck.gl/widgets
 /** Size of the demo canvas. */
 const DEMO_STYLE = {position: 'relative', width: '100%', height: '50vh', minHeight: 360};
 
-/** Layout of the row of controls under the canvas. */
-const CONTROLS_STYLE = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '8px 32px',
-  padding: '12px 0',
-  fontSize: 13
-};
-
-/** Layout of one labelled control. */
-const ROW_STYLE = {display: 'inline-flex', alignItems: 'center', gap: 8};
+/** Color of the warm directional light of the shadow demo. */
+const WARM_LIGHT_COLOR = [255, 190, 130];
+/** Color of the cool directional light of the shadow demo. */
+const COOL_LIGHT_COLOR = [130, 170, 255];
 
 /** Media query for visitors who asked for less motion; the sun does not move on its own. */
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -109,13 +103,13 @@ function getLights({hour, warmCasts, coolCasts}) {
     ambient: new AmbientLight({intensity: 0.6}),
     sun: new SunLight({timestamp: getTimestamp(hour), intensity: 1, castShadows: true}),
     warm: new DirectionalLight({
-      color: [255, 190, 130],
+      color: WARM_LIGHT_COLOR,
       intensity: 0.4,
       direction: [-1, -1, -1],
       castShadows: warmCasts
     }),
     cool: new DirectionalLight({
-      color: [130, 170, 255],
+      color: COOL_LIGHT_COLOR,
       intensity: 0.4,
       direction: [1, -1, -0.8],
       castShadows: coolCasts
@@ -291,48 +285,39 @@ export function ShadowDemo() {
           style={isDark ? DarkGlassTheme : LightGlassTheme}
         />
       </div>
-      <div style={CONTROLS_STYLE}>
-        <Control label="SunLight hour">
-          <Slider
-            value={hour}
-            min={6}
-            max={20}
-            step={0.1}
-            format={formatHour}
-            onChange={value => {
-              setAnimate(false);
-              setHour(value);
-            }}
-          />
-        </Control>
-        <Control label="Animate sun">
-          <input type="checkbox" checked={animate} onChange={e => setAnimate(e.target.checked)} />
-        </Control>
-        <Control label="Warm light castShadows">
-          <input
-            type="checkbox"
-            checked={warmCasts}
-            onChange={e => setWarmCasts(e.target.checked)}
-          />
-        </Control>
-        <Control label="Cool light castShadows">
-          <input
-            type="checkbox"
-            checked={coolCasts}
-            onChange={e => setCoolCasts(e.target.checked)}
-          />
-        </Control>
-        <Control label="shadowColor alpha">
-          <Slider value={shadowAlpha} min={0} max={1} step={0.01} onChange={setShadowAlpha} />
-        </Control>
-        <Control label="Cube shadowEnabled">
-          <input
-            type="checkbox"
-            checked={cubeShadowEnabled}
-            onChange={e => setCubeShadowEnabled(e.target.checked)}
-          />
-        </Control>
-      </div>
+      <ControlPanel>
+        <ControlGroup title="SunLight">
+          <Control label="hour" value={formatHour(hour)}>
+            <Slider
+              value={hour}
+              min={6}
+              max={20}
+              step={0.1}
+              onChange={value => {
+                setAnimate(false);
+                setHour(value);
+              }}
+            />
+          </Control>
+          <Control label="animate">
+            <Toggle checked={animate} onChange={setAnimate} />
+          </Control>
+        </ControlGroup>
+        <ControlGroup title="Shadows">
+          <Control label="warm castShadows" swatch={WARM_LIGHT_COLOR}>
+            <Toggle checked={warmCasts} onChange={setWarmCasts} />
+          </Control>
+          <Control label="cool castShadows" swatch={COOL_LIGHT_COLOR}>
+            <Toggle checked={coolCasts} onChange={setCoolCasts} />
+          </Control>
+          <Control label="shadowColor alpha" value={shadowAlpha.toFixed(2)}>
+            <Slider value={shadowAlpha} min={0} max={1} step={0.01} onChange={setShadowAlpha} />
+          </Control>
+          <Control label="cube shadowEnabled">
+            <Toggle checked={cubeShadowEnabled} onChange={setCubeShadowEnabled} />
+          </Control>
+        </ControlGroup>
+      </ControlPanel>
       <CodeBlock language="js">
         {getShadowCode({hour, warmCasts, coolCasts, shadowAlpha, cubeShadowEnabled})}
       </CodeBlock>
@@ -372,12 +357,15 @@ const DEFAULT_LIGHTING = {
   specularColor: '#262626'
 };
 
-/** Light sliders of the lighting demo: setting key, minimum, maximum and step. */
+/**
+ * Light sliders of the lighting demo: setting key, minimum, maximum, step and, for colored
+ * lights, the light color.
+ */
 const LIGHT_SLIDERS = [
   ['ambientLight', 0, 1, 0.1],
   ['directionalLight', 0, 1, 0.1],
-  ['pointLight1', 0, 1, 0.1],
-  ['pointLight2', 0, 1, 0.1],
+  ['pointLight1', 0, 1, 0.1, POINT_LIGHT_1.color],
+  ['pointLight2', 0, 1, 0.1, POINT_LIGHT_2.color],
   ['cameraLight', 0, 1, 0.1]
 ];
 /** Material sliders of the lighting demo: setting key, minimum, maximum and step. */
@@ -517,68 +505,263 @@ export function LightingDemo() {
           style={colorMode === 'dark' ? DarkGlassTheme : LightGlassTheme}
         />
       </div>
-      <div style={CONTROLS_STYLE}>
-        {LIGHT_SLIDERS.map(([key, min, max, step]) => (
-          <Control key={key} label={key}>
-            <Slider
-              value={settings[key]}
-              min={min}
-              max={max}
-              step={step}
-              onChange={value => setSetting(key, value)}
+      <ControlPanel>
+        <ControlGroup title="Light intensity">
+          {LIGHT_SLIDERS.map(([key, min, max, step, swatch]) => (
+            <Control key={key} label={key} swatch={swatch} value={formatStep(settings[key], step)}>
+              <Slider
+                value={settings[key]}
+                min={min}
+                max={max}
+                step={step}
+                onChange={value => setSetting(key, value)}
+              />
+            </Control>
+          ))}
+        </ControlGroup>
+        <ControlGroup title="material">
+          {MATERIAL_SLIDERS.map(([key, min, max, step]) => (
+            <Control key={key} label={key} value={formatStep(settings[key], step)}>
+              <Slider
+                value={settings[key]}
+                min={min}
+                max={max}
+                step={step}
+                onChange={value => setSetting(key, value)}
+              />
+            </Control>
+          ))}
+          <Control label="specularColor">
+            <ColorInput
+              value={settings.specularColor}
+              onChange={e => setSetting('specularColor', e.target.value)}
             />
           </Control>
-        ))}
-      </div>
-      <div style={CONTROLS_STYLE}>
-        {MATERIAL_SLIDERS.map(([key, min, max, step]) => (
-          <Control key={key} label={`material.${key}`}>
-            <Slider
-              value={settings[key]}
-              min={min}
-              max={max}
-              step={step}
-              onChange={value => setSetting(key, value)}
-            />
-          </Control>
-        ))}
-        <Control label="material.specularColor">
-          <input
-            type="color"
-            value={settings.specularColor}
-            onChange={e => setSetting('specularColor', e.target.value)}
-          />
-        </Control>
-      </div>
+        </ControlGroup>
+      </ControlPanel>
       <CodeBlock language="js">{getLightingCode(settings)}</CodeBlock>
     </>
   );
 }
 
-/** A control with a label in front of it. */
-function Control({label, children}) {
+/** Card under the canvas that holds the groups of controls, in columns where there is room. */
+const ControlPanel = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px 40px;
+  margin: 12px 0 var(--ifm-leading);
+  padding: 14px 16px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  background: var(--ifm-background-surface-color);
+  font-size: 13px;
+`;
+
+/** Grid of one group: label, control and value columns. */
+const GroupGrid = styled.div`
+  display: grid;
+  grid-template-columns: max-content minmax(80px, 1fr) 5ch;
+  align-content: start;
+  align-items: center;
+  gap: 10px 12px;
+`;
+
+/** Title above a group of controls. */
+const GroupTitle = styled.div`
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-600);
+`;
+
+/** One row of a group. Its children are the cells of the group grid. */
+const Row = styled.label`
+  display: contents;
+  cursor: pointer;
+`;
+
+/** Prop name in front of a control. */
+const Label = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+  color: var(--ifm-color-emphasis-800);
+`;
+
+/** Dot in the color of the light a control changes. */
+const Swatch = styled.span`
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--ifm-color-emphasis-300);
+`;
+
+/** Current value, after the control. */
+const Value = styled.span`
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ifm-color-emphasis-700);
+`;
+
+/** Range input with a thin track, filled up to `--fill` in the theme's primary color. */
+const RangeInput = styled.input.attrs({type: 'range'})`
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--ifm-color-primary) var(--fill),
+    var(--ifm-color-emphasis-300) var(--fill)
+  );
+  cursor: pointer;
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--ifm-color-primary);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+
+  &::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ifm-color-primary);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 4px;
+  }
+`;
+
+/** Checkbox drawn as a switch. */
+const SwitchInput = styled.input.attrs({type: 'checkbox', role: 'switch'})`
+  appearance: none;
+  justify-self: start;
+  position: relative;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--ifm-color-emphasis-300);
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s;
+  }
+
+  &:checked {
+    background: var(--ifm-color-primary);
+  }
+
+  &:checked::before {
+    transform: translateX(12px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 2px;
+  }
+`;
+
+/** Color input drawn as a small swatch. */
+const ColorInput = styled.input.attrs({type: 'color'})`
+  justify-self: start;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  &::-webkit-color-swatch,
+  &::-moz-color-swatch {
+    border: none;
+    border-radius: 3px;
+  }
+`;
+
+/** A titled group of controls. */
+function ControlGroup({title, children}) {
   return (
-    <label style={ROW_STYLE}>
-      <span>{label}</span>
+    <GroupGrid role="group" aria-label={title}>
+      <GroupTitle aria-hidden="true">{title}</GroupTitle>
       {children}
-    </label>
+    </GroupGrid>
   );
 }
 
-/** A range input followed by its value. */
-function Slider({value, min, max, step, format = String, onChange}) {
+/**
+ * A row of a control group: the prop name, the control and its current value.
+ * @param swatch Color of the light the control changes, in byte RGB
+ */
+function Control({label, swatch, value, children}) {
   return (
-    <span style={ROW_STYLE}>
-      <input
-        type="range"
-        style={{width: 120}}
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={e => onChange(Number(e.target.value))}
-      />
-      <span style={{minWidth: 36}}>{format(value)}</span>
-    </span>
+    <Row>
+      <Label>
+        {swatch && <Swatch style={{background: `rgb(${swatch.join(', ')})`}} />}
+        {label}
+      </Label>
+      {children}
+      <Value>{value}</Value>
+    </Row>
   );
+}
+
+/**
+ * Formats a slider value with as many decimals as its step has.
+ * @param value Slider value
+ * @param step Slider step
+ */
+function formatStep(value, step) {
+  const decimals = (String(step).split('.')[1] || '').length;
+  return value.toFixed(decimals);
+}
+
+/** A range input that reports numbers. */
+function Slider({value, min, max, step, onChange}) {
+  return (
+    <RangeInput
+      style={{'--fill': `${((value - min) / (max - min)) * 100}%`}}
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      onChange={e => onChange(Number(e.target.value))}
+    />
+  );
+}
+
+/** A switch that reports booleans. */
+function Toggle({checked, onChange}) {
+  return <SwitchInput checked={checked} onChange={e => onChange(e.target.checked)} />;
 }
