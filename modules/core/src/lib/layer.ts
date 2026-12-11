@@ -301,10 +301,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   context!: LayerContext; // Will reference layer manager's context, contains state shared by layers
 
   /** Source coordinate reference system resolved for this layer. */
-  private _sourceCrs?: CRSDescriptor | null;
+  #sourceCrs?: CRSDescriptor | null;
 
   /** Whether coordinate system resolution is still in progress. */
-  private _coordinateSystemLoading = false;
+  #coordinateSystemLoading = false;
 
   /** State retained when the layer manager matches a replacement layer instance. */
   state!: SharedLayerState; // Will be set to the shared layer state object during layer matching
@@ -426,7 +426,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Returns true if all async resources are loaded */
   get isLoaded(): boolean {
     return this.internalState
-      ? !this._coordinateSystemLoading &&
+      ? !this.#coordinateSystemLoading &&
           !this.internalState.isAsyncPropLoading() &&
           !this.internalState.accessorQueries?.pending
       : false;
@@ -434,14 +434,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   /** Whether the source CRS is available for lifecycle and draw operations. */
   get isCoordinateSystemLoaded(): boolean {
-    return !this._coordinateSystemLoading;
+    return !this.#coordinateSystemLoading;
   }
 
   /** (Internal) Install a resolved source CRS, or block the layer while it loads. */
   _setSourceCrs(sourceCrs: CRSDescriptor | null | undefined): void {
-    this._coordinateSystemLoading = sourceCrs === undefined;
+    this.#coordinateSystemLoading = sourceCrs === undefined;
     if (sourceCrs === undefined) return;
-    this._sourceCrs = sourceCrs;
+    this.#sourceCrs = sourceCrs;
     if (this.internalState) {
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.internalState.viewport || this.context.viewport);
@@ -802,7 +802,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     if (!this.context.layerManager.isViewportReady(this)) return;
     const oldViewport = this.internalState.viewport;
     this.internalState.viewport = viewport;
-    if (this._coordinateSystemLoading) return;
+    if (this.#coordinateSystemLoading) return;
     const projectionChanged = this.#updatePreprojection(viewport);
 
     if (!oldViewport || !areViewportsEqual({oldViewport, viewport})) {
@@ -923,7 +923,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
             : 'cartesian'
           : this.props.coordinateSystem;
       const sourceCrs =
-        this._sourceCrs === undefined ? resolveCRS(coordinateSystem) : this._sourceCrs;
+        this.#sourceCrs === undefined ? resolveCRS(coordinateSystem) : this.#sourceCrs;
       // LayerManager resolves asynchronous descriptors before initialization.
       assert(!(sourceCrs instanceof Promise));
       this.internalState.sourceCrs = sourceCrs;
@@ -998,7 +998,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   _update(): void {
     if (
       !this.internalState ||
-      this._coordinateSystemLoading ||
+      this.#coordinateSystemLoading ||
       !this.context.layerManager.isViewportReady(this)
     )
       return;
