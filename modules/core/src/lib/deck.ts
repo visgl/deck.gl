@@ -129,6 +129,14 @@ function getMaxLayerElevation(layers: Layer[], globeViewport: GlobeViewport): nu
     ) {
       continue;
     }
+    // Position attributes using CPU preprojection store packed coordinates in their bounds.
+    // Their Z value is already the geographic elevation in meters.
+    if (layer.internalState?.preproject) {
+      if (maxZ > maxElevation) {
+        maxElevation = maxZ;
+      }
+      continue;
+    }
     const origin = layer.props.coordinateOrigin;
     const originX = origin?.[0] || 0;
     const originY = origin?.[1] || 0;

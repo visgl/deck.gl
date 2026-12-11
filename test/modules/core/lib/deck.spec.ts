@@ -1921,6 +1921,20 @@ test('Deck#GlobeView extends far plane from high-altitude layer bounds', async (
     await waitForRender(deck);
     expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
 
+    // Globe-coordinate bounds are already CPU-preprojected and retain elevation in meters.
+    deck.setProps({
+      layers: [
+        new ScatterplotLayer({
+          id: 'globe-satellites',
+          coordinateSystem: 'globe',
+          data: [geoDatum],
+          getPosition: d => d.position
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+
     // Default coordinateSystem with coordinateOrigin Z extends the far plane.
     deck.setProps({
       layers: [
