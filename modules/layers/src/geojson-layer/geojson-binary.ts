@@ -51,13 +51,14 @@ function getPropertiesForIndex(
   propertiesIndex: number,
   numericPropsIndex: number
 ): FeatureForAccessor {
+  /** The string properties of the feature, with its numeric properties added below. */
   const properties = {...data.properties[propertiesIndex]};
   for (const prop in data.numericProps) {
     properties[prop] = data.numericProps[prop].value[numericPropsIndex];
   }
 
   const feature: FeatureForAccessor = {properties};
-  // loaders.gl keeps the feature id in `fields`, with the same index as `properties`
+  /** The feature id. loaders.gl keeps it in `fields`, with the same index as `properties`. */
   const id = data.fields?.[propertiesIndex]?.id;
   if (id !== undefined) {
     feature.id = id;

@@ -8,6 +8,7 @@ import {
   binaryToFeatureForAccesor,
   calculatePickingIndexes
 } from '@deck.gl/layers/geojson-layer/geojson-binary';
+import {createLayerPropsFromBinary} from '@deck.gl/layers/geojson-layer/geojson-layer-props';
 import {geoJSONData, pickingIndexesSample} from './data/fixtures';
 
 const geoJSONBinaryData = convertGeojsonToBinaryFeatureCollection(geoJSONData);
@@ -77,7 +78,49 @@ test('binaryToFeatureForAccesor returns the feature id', () => {
 });
 
 test('binaryToFeatureForAccesor without feature ids', () => {
-  const binary = convertGeojsonToBinaryFeatureCollection(geoJSONData);
-  const feature = binaryToFeatureForAccesor(binary.points, 0);
-  expect(feature && 'id' in feature, 'adds no id key').toBe(false);
+  const binary = convertGeojsonToBinaryFeatureCollection([
+    {type: 'Feature', properties: {name: 'point'}, geometry: {type: 'Point', coordinates: [0, 0]}}
+  ]);
+  expect(binaryToFeatureForAccesor(binary.points, 0)).toEqual({properties: {name: 'point'}});
+});
+
+test('createLayerPropsFromBinary keeps the feature ids for accessors', () => {
+  const binary = convertGeojsonToBinaryFeatureCollection([
+    {type: 'Feature', id: 1, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}},
+    {
+      type: 'Feature',
+      id: 'line-2',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1]
+        ]
+      }
+    },
+    {
+      type: 'Feature',
+      id: 3,
+      properties: {},
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0]
+          ]
+        ]
+      }
+    }
+  ]);
+  const layerProps = createLayerPropsFromBinary(binary as any);
+  const getId = (key: string) => binaryToFeatureForAccesor(layerProps[key].data, 0)?.id;
+
+  expect(getId('points')).toBe(1);
+  expect(getId('lines')).toBe('line-2');
+  expect(getId('polygons')).toBe(3);
+  expect(getId('polygonsOutline')).toBe(3);
 });
