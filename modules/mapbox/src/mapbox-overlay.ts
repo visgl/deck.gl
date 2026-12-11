@@ -54,6 +54,12 @@ export default class MapboxOverlay implements IControl {
   private _deck?: Deck<any>;
   private _map?: Map;
   private _container?: HTMLDivElement;
+  /**
+   * Sizes the overlaid container with the map's. Mapbox GL JS fires `resize` only when its own
+   * size changes, and it takes a hidden container to be 400x300, so a map shown at that size
+   * fires none, and the container would keep the size it read while hidden.
+   */
+  private _containerObserver?: ResizeObserver;
   /** Empty control-slot placeholder; the canvas is mounted separately in `_container`. */
   private _controlContainer?: HTMLDivElement;
   private _interleaved: boolean;
@@ -141,6 +147,10 @@ export default class MapboxOverlay implements IControl {
     });
 
     map.on('resize', this._updateContainerSize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this._containerObserver = new ResizeObserver(this._updateContainerSize);
+      this._containerObserver.observe(map.getContainer());
+    }
     map.on('render', this._updateViewState);
     map.on('mousedown', this._handleMouseEvent);
     map.on('dragstart', this._handleMouseEvent);
@@ -219,6 +229,8 @@ export default class MapboxOverlay implements IControl {
 
   private _onRemoveOverlaid(map: Map): void {
     map.off('resize', this._updateContainerSize);
+    this._containerObserver?.disconnect();
+    this._containerObserver = undefined;
     map.off('render', this._updateViewState);
     map.off('mousedown', this._handleMouseEvent);
     map.off('dragstart', this._handleMouseEvent);
