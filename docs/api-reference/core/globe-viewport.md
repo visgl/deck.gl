@@ -46,8 +46,9 @@ Parameters:
 
   projection matrix arguments:
 
-  + `nearZMultiplier` (number, optional) - Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.01`.
-  + `farZMultiplier` (number, optional) - Scaler for the far plane, 1 unit equals to the distance from the camera to the top edge of the screen. Default to `1`.
+  + `nearZMultiplier` (number, optional) - Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.5`.
+  + `farZMultiplier` (number, optional) - Scaler for the far plane, 1 unit equals to the distance from the camera to the far side of the globe. Default to `1`.
+  + `maximumElevation` (number, optional) - Highest elevation in meters that stays visible above the globe surface. Default `0`. See [GlobeView](./globe-view.md#maximumelevation).
 
 Remarks:
 

@@ -12,7 +12,9 @@ import {CONTROLLER_STATE_OPTIONS} from '../controllers/controller';
 import type {ViewStateChangeParameters, InteractionState} from '../controllers/controller';
 import type {TransitionTarget} from '../controllers/transition-manager';
 import type Viewport from '../viewports/viewport';
+import GlobeViewport from '../viewports/globe-viewport';
 import type View from '../views/view';
+import type {GlobeViewProps, GlobeViewState} from '../views/globe-view';
 import type {CanvasContext, PresentationContext} from '@luma.gl/core';
 import type {Timeline} from '@luma.gl/engine';
 import type {EventManager} from 'mjolnir.js';
@@ -138,6 +140,8 @@ export default class ViewManager<ViewsT extends View[]> {
   ) => {coordinate?: number[] | null} | null;
   /** Context lookup supplied by Deck; context dimensions remain owned and observed by luma. */
   private _getCanvasContext?: CanvasContextResolver;
+  /** Automatic maximum elevation in meters inferred from visible layers for GlobeViewport far plane. */
+  private _autoGlobeMaximumElevation: number = 0;
 
   /**
    * Initializes the viewport layout, controller routing, and optional canvas-context lookup.
@@ -639,6 +643,49 @@ export default class ViewManager<ViewsT extends View[]> {
     return null;
   }
 
+  /**
+   * Updates the automatic maximum elevation (in meters) used to extend `GlobeViewport`'s far plane
+   * when the view does not explicitly specify `farZ`, `farZMultiplier`, or `maximumElevation`.
+   * @returns `true` if the elevation changed and viewports were marked for rebuild.
+   */
+  setAutoGlobeMaximumElevation(elevation: number): boolean {
+    const nextElevation = Number.isFinite(elevation) && elevation > 0 ? elevation : 0;
+    if (nextElevation === this._autoGlobeMaximumElevation) {
+      return false;
+    }
+    this._autoGlobeMaximumElevation = nextElevation;
+    this.setNeedsUpdate('globe maximum elevation changed');
+    return true;
+  }
+
+  private _makeViewport(
+    view: View,
+    viewState: AnyViewStateOf<ViewsT>,
+    width: number,
+    height: number
+  ): Viewport | null {
+    if (this._autoGlobeMaximumElevation > 0) {
+      const viewProps = view.props as GlobeViewProps;
+      const resolvedViewState = view.filterViewState(viewState) as GlobeViewState;
+      if (
+        viewProps.farZMultiplier === undefined &&
+        viewProps.maximumElevation === undefined &&
+        resolvedViewState?.farZ === undefined &&
+        view.getViewportType(resolvedViewState) === GlobeViewport
+      ) {
+        const viewportView = Object.prototype.hasOwnProperty.call(view.props, 'maximumElevation')
+          ? view.clone({maximumElevation: this._autoGlobeMaximumElevation} as any)
+          : view;
+        return viewportView.makeViewport({
+          viewState: {...viewState, maximumElevation: this._autoGlobeMaximumElevation} as any,
+          width,
+          height
+        });
+      }
+    }
+    return view.makeViewport({viewState, width, height});
+  }
+
   /** Rebuilds each viewport and controller using its presentation canvas's CSS dimensions. */
   private _rebuildViewports(): void {
     const {views} = this;
@@ -656,7 +703,7 @@ export default class ViewManager<ViewsT extends View[]> {
       const view = views[i];
       const {width, height} = this._getCanvasDimensions(view);
       const viewState = this.getViewState(view);
-      const viewport = view.makeViewport({viewState, width, height});
+      const viewport = this._makeViewport(view, viewState, width, height);
       if (matches[i].duplicate) {
         if (viewport) {
           this._viewports.unshift(viewport);

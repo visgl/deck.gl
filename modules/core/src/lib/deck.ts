@@ -5,6 +5,8 @@
 import LayerManager from './layer-manager';
 import ViewManager, {DEFAULT_CANVAS_ID} from './view-manager';
 import MapView from '../views/map-view';
+import GlobeViewport from '../viewports/globe-viewport';
+import type {GlobeViewProps, GlobeViewState} from '../views/globe-view';
 import EffectManager from './effect-manager';
 import DeckRenderer from './deck-renderer';
 import DeckPicker from './deck-picker';
@@ -77,6 +79,36 @@ const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 /** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
 function getDeviceDebug(props: Pick<DeckProps, 'debug' | 'deviceProps'>): boolean | undefined {
   return props.deviceProps?.debug ?? props.debug;
+}
+
+/** Computes the maximum geographic elevation (in meters) across visible layers' bounds. */
+function getMaxLayerElevation(layers: Layer[]): number {
+  let maxElevation = 0;
+  for (const layer of layers) {
+    if (layer.isComposite || !layer.props.visible) {
+      continue;
+    }
+    const coordinateSystem = layer.props.coordinateSystem;
+    let elevationOffset = 0;
+    if (coordinateSystem === 'meter-offsets' || coordinateSystem === 'lnglat-offsets') {
+      elevationOffset = layer.props.coordinateOrigin?.[2] || 0;
+    } else if (
+      coordinateSystem !== undefined &&
+      coordinateSystem !== 'default' &&
+      coordinateSystem !== 'lnglat'
+    ) {
+      continue;
+    }
+    const bounds = layer.getBounds();
+    const maxZ = bounds?.[1]?.[2];
+    if (typeof maxZ === 'number' && Number.isFinite(maxZ)) {
+      const elevation = maxZ + elevationOffset;
+      if (elevation > maxElevation) {
+        maxElevation = elevation;
+      }
+    }
+  }
+  return maxElevation;
 }
 
 export type DeckMetrics = {
@@ -687,6 +719,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       // Make sure that any new layer gets initialized with the current viewport
       this.layerManager.setViewports(this.getViewports(), this.viewManager!.views);
       this.layerManager.setProps(resolvedProps);
+      this._updateGlobeMaximumElevation();
       this.effectManager!.setProps(resolvedProps);
       this.deckRenderer!.setProps(resolvedProps);
       this.deckPicker!.setProps(resolvedProps);
@@ -2025,6 +2058,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Update layers if needed (e.g. some async prop has loaded)
     // Note: This can trigger a redraw
     this.layerManager!.updateLayers();
+    this._updateGlobeMaximumElevation();
 
     // Perform picking request if any
     this._pickAndCallback();
@@ -2041,6 +2075,42 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   // Callbacks
+
+  /**
+   * Extends `GlobeViewport`'s automatic far plane from visible layers' maximum elevation
+   * so high-altitude data (such as satellites) is not clipped.
+   */
+  private _updateGlobeMaximumElevation(): void {
+    if (!this.viewManager || !this.layerManager) {
+      return;
+    }
+    const hasAutoGlobeViewport = this.viewManager.getViewports().some(viewport => {
+      if (!(viewport instanceof GlobeViewport)) {
+        return false;
+      }
+      const view = this.viewManager!.getView(viewport.id);
+      if (!view) {
+        return false;
+      }
+      const viewProps = view.props as GlobeViewProps;
+      const viewState = this.viewManager!.getViewState(view) as GlobeViewState | undefined;
+      return (
+        viewProps.farZMultiplier === undefined &&
+        viewProps.maximumElevation === undefined &&
+        viewState?.farZ === undefined
+      );
+    });
+
+    const maxElevation = hasAutoGlobeViewport
+      ? getMaxLayerElevation(this.layerManager.getLayers())
+      : 0;
+
+    if (this.viewManager.setAutoGlobeMaximumElevation(maxElevation)) {
+      if (this.viewManager.updateViewports()) {
+        this.layerManager.setViewports(this.getViewports(), this.viewManager.views);
+      }
+    }
+  }
 
   private _onViewStateChange(params: ViewStateChangeParameters & {viewId: string}) {
     // Let app know that view state is changing, and give it a chance to change it

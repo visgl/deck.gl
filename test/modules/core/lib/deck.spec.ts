@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView} from '@deck.gl/core';
+import {Deck, GlobeView, Layer, log, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -1780,5 +1780,72 @@ test('Deck waits for asynchronous viewports before initializing and updating lay
     expect(errors).not.toHaveBeenCalled();
   } finally {
     deck.finalize();
+  }
+});
+
+// Regression for #11334: GlobeView far plane should include high-altitude layer data.
+test('Deck#GlobeView extends far plane from high-altitude layer bounds', async () => {
+  const geoPosition = [135, 0, 35786000];
+  const geoDatum = {id: 'geo-sat', position: geoPosition};
+  const loaded = createDeferred<void>();
+  const deck = new Deck({
+    width: 800,
+    height: 600,
+    views: new GlobeView(),
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [
+      new ScatterplotLayer({
+        id: 'geo-satellites',
+        data: [geoDatum],
+        getPosition: d => d.position,
+        radiusMinPixels: 10,
+        billboard: true,
+        pickable: true
+      })
+    ],
+    onLoad: () => loaded.resolve()
+  });
+
+  try {
+    await loaded.promise;
+    await waitForRender(deck);
+
+    const viewport = deck.getViewports()[0];
+    const [x, y, z] = viewport.project(geoPosition);
+    expect(z).toBeLessThan(1);
+
+    const picked = deck.pickObject({x, y, radius: 5});
+    expect(picked?.object).toBe(geoDatum);
+
+    // Updating layers back to surface data restores the default tight far plane.
+    deck.setProps({
+      layers: [
+        new ScatterplotLayer({
+          id: 'geo-satellites',
+          data: [{id: 'surface', position: [0, 0, 0]}],
+          getPosition: d => d.position,
+          radiusMinPixels: 10
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
+
+    // Explicit farZMultiplier on GlobeView is not overridden by automatic layer bounds.
+    deck.setProps({
+      views: new GlobeView({farZMultiplier: 1}),
+      layers: [
+        new ScatterplotLayer({
+          id: 'geo-satellites',
+          data: [geoDatum],
+          getPosition: d => d.position,
+          radiusMinPixels: 10
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
+  } finally {
+    finalizeOwnedDeck(deck);
   }
 });

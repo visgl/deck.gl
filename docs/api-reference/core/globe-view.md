@@ -52,15 +52,19 @@ const view = new GlobeView({id, ...});
 
 #### `nearZMultiplier` (number, optional) {#nearzmultiplier}
 
-Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.1`. Overwrites the `near` parameter.
+Scaler for the near plane, 1 unit equals to the height of the viewport. Default `0.5` (`0.1` above zoom 12). Overwrites the `near` parameter.
 
 #### `farZMultiplier` (number, optional) {#farzmultiplier}
 
-Scaler for the far plane, 1 unit equals to the distance from the camera to the edge of the screen. Default to `2`. Overwrites the `far` parameter.
+Scaler for the far plane, 1 unit equals to the distance from the camera to the far side of the globe. Default `1` (`1.01` above zoom 12). Overwrites the `far` parameter.
 
 #### `minimumElevation` (number, optional) {#minimumelevation}
 
 Lowest visible elevation in meters when `GlobeView` switches to Web Mercator above zoom 12. See [`MapView.minimumElevation`](./map-view.md#minimumelevation) for defaults and clipping behavior.
+
+#### `maximumElevation` (number, optional) {#maximumelevation}
+
+Highest elevation, in meters, that stays visible above the globe surface. Default `0`. When omitted (along with `farZ` and `farZMultiplier`), `Deck` extends the automatic far plane from visible layers' position bounds. Set `maximumElevation` explicitly when rendering high-altitude data (such as orbits) whose bounds are not available on the CPU, or use `farZ` / `farZMultiplier`.
 
 #### `parameters` (object, optional) {#parameters}
 
