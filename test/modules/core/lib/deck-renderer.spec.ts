@@ -6,10 +6,11 @@ import {test, expect} from 'vitest';
 import {MapView, PostProcessEffect, Viewport} from '@deck.gl/core';
 import DeckRenderer from '@deck.gl/core/lib/deck-renderer';
 import LayerManager from '@deck.gl/core/lib/layer-manager';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {ssaoEffect, vignetteEffect} from '@luma.gl/engine/effects';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Buffer, Texture} from '@luma.gl/core';
+import {WebGLDevice} from '@luma.gl/core/webgl';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, Framebuffer} from '@luma.gl/core';
 import type {Effect, EffectContext, PostRenderOptions} from '@deck.gl/core/lib/effect';
@@ -55,6 +56,98 @@ test('DeckRenderer#post processing renders to the supplied canvas framebuffer', 
   deckRenderer.finalize();
   framebuffer.destroy();
 });
+
+test.skipIf(device.type !== 'webgl')(
+  'DeckRenderer resolves WebGL MSAA coverage before post-processing',
+  ({skip}) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 24;
+    document.body.appendChild(canvas);
+    const webgl = new WebGLDevice({
+      createCanvasContext: {canvas, useDevicePixels: false},
+      webgl: {antialias: true}
+    });
+    const deckRenderer = new DeckRenderer(webgl);
+    const view = new MapView();
+    const layerManager = new LayerManager(webgl);
+    let hasPartialCoverage = false;
+    let expectedSize = 0;
+    const effect: Effect = {
+      id: 'inspect-resolved-color',
+      props: {},
+      setup() {},
+      cleanup() {},
+      preRender() {},
+      postRender({inputBuffer, swapBuffer}: PostRenderOptions) {
+        expect(inputBuffer.props.samples).toBe(1);
+        expect(swapBuffer.props.samples).toBe(1);
+        expect(inputBuffer.width).toBe(expectedSize);
+        const pixels = webgl.readPixelsToArrayWebGL(inputBuffer, {
+          sourceWidth: expectedSize,
+          sourceHeight: expectedSize
+        });
+        expect(pixels.some((value, index) => index % 4 === 3 && value === 255)).toBe(true);
+        hasPartialCoverage = pixels.some(
+          (value, index) => index % 4 === 3 && value > 0 && value < 255
+        );
+        return swapBuffer;
+      }
+    };
+    const target = webgl.createFramebuffer({colorAttachments: ['rgba8unorm']});
+
+    try {
+      if (!webgl.gl.getContextAttributes()?.antialias) return skip();
+      const draw = (size: number, output?: Framebuffer) => {
+        expectedSize = size;
+        canvas.style.width = canvas.style.height = `${size}px`;
+        webgl.canvasContext.setDrawingBufferSize(size, size);
+        const viewport = view.makeViewport({
+          width: size,
+          height: size,
+          viewState: {longitude: 0, latitude: 0, zoom: 0}
+        });
+        layerManager.activateViewport(viewport);
+        layerManager.setLayers([
+          new SolidPolygonLayer({
+            data: [
+              {
+                polygon: [
+                  [-5, -5],
+                  [5, -5],
+                  [-5, 5]
+                ]
+              }
+            ],
+            getPolygon: d => d.polygon,
+            getFillColor: [255, 0, 0, 255]
+          })
+        ]);
+        deckRenderer.renderLayers({
+          pass: 'screen',
+          layers: layerManager.getLayers(),
+          viewports: [viewport],
+          views: {[view.id]: view},
+          onViewportActive: layerManager.activateViewport,
+          effects: [effect],
+          target: output
+        });
+      };
+
+      draw(24);
+      expect(hasPartialCoverage).toBe(true);
+      draw(32);
+      expect(hasPartialCoverage).toBe(true);
+      draw(32, target);
+      expect(hasPartialCoverage).toBe(false);
+    } finally {
+      target.destroy();
+      deckRenderer.finalize();
+      layerManager.finalize();
+      webgl.destroy();
+      canvas.remove();
+    }
+  }
+);
 
 test('DeckRenderer feeds WebGPU scene depth to SSAO and later effects', async ({skip}) => {
   const gpu = await getWebGPUTestDevice();
