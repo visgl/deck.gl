@@ -4,14 +4,21 @@ include README.md
 include pytest.ini
 include .coveragerc
 
+# Release check, imported by tests/test_check_dist.py
+include check_dist.py
+
 include pydeck/io/templates/*.j2
 
 # Examples
 graft examples
+# Notebooks and scripts render HTML (and screenshots) next to themselves. That output is gitignored
+# and can hold the GoogleMapsAPIKey / MapboxAccessToken from the environment, so keep it out.
+recursive-exclude examples *.html *.png
 
 # Tests
 graft tests
 prune tests/build
+recursive-exclude tests *.html
 
 # Javascript files
 graft pydeck/nbextension
