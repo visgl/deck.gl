@@ -27,9 +27,9 @@
   },
   "resolutions": {
     "tar": "8.0.2",
-    "@loaders.gl/core": "^5.0.5"
+    "@loaders.gl/core": "~5.0.7"
   },
   "overrides": {
-    "@loaders.gl/core": "^5.0.5"
+    "@loaders.gl/core": "~5.0.7"
   }
 }
