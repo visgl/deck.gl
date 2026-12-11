@@ -70,6 +70,13 @@ const TRACE_MATCHED = 'layer.matched';
 
 const MAX_PICKING_COLOR_CACHE_SIZE = 2 ** 24 - 1;
 
+const DEPTH_FALLBACK_KEYS = [
+  'depthWriteEnabled',
+  'depthCompare',
+  'depthBias',
+  'depthBiasSlopeScale'
+] as const;
+
 const EMPTY_ARRAY = Object.freeze([]);
 
 // Only compare the same two viewports once
@@ -231,8 +238,8 @@ export type LayerDrawOptions = {
   context: LayerContext;
   /** Explicit draw overrides. Resolve these for each model through getModelDrawOptions(). */
   modelDrawOptions?: ModelDrawOptions;
-  /** @internal Depth settings to use when the draw and model leave a key unset. */
-  modelDepthDefaults?: RenderPipelineParameters;
+  /** @internal Draw options with all of this layer's depth fallbacks applied. */
+  modelDrawOptionsWithDepthDefaults?: ModelDrawOptions;
   /** Dynamic render-pass state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
 };
@@ -1602,20 +1609,34 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Resolve draw overrides and layer depth defaults for one model. */
   protected getModelDrawOptions(
     model: LumaGPUVectorModel,
-    opts?: Pick<LayerDrawOptions, 'modelDrawOptions' | 'modelDepthDefaults'>
+    opts?: Pick<LayerDrawOptions, 'modelDrawOptions' | 'modelDrawOptionsWithDepthDefaults'>
   ): ModelDrawOptions | undefined {
     const drawOptions = opts?.modelDrawOptions;
-    const depthDefaults = opts?.modelDepthDefaults;
-    if (!depthDefaults) return drawOptions;
+    const optionsWithDefaults = opts?.modelDrawOptionsWithDepthDefaults;
+    const overrides = drawOptions?.pipelineParameters;
+    const parametersWithDefaults = optionsWithDefaults?.pipelineParameters;
+    if (!parametersWithDefaults) return drawOptions;
 
-    const pipelineParameters: RenderPipelineParameters = Object.fromEntries([
-      ...Object.entries(depthDefaults).filter(
-        ([key]) => model.parameters[key as keyof RenderPipelineParameters] === undefined
-      ),
-      ...Object.entries(drawOptions?.pipelineParameters ?? {}).filter(
-        ([, value]) => value !== undefined
-      )
-    ]);
+    const modelParameters = model.parameters;
+    let usesFallback = false;
+    let skipsFallback = false;
+    for (const key of DEPTH_FALLBACK_KEYS) {
+      if (overrides?.[key] === undefined && parametersWithDefaults[key] !== undefined) {
+        if (modelParameters[key] === undefined) usesFallback = true;
+        else skipsFallback = true;
+      }
+    }
+
+    // Most models can share the options already prepared for this layer draw.
+    if (!usesFallback) return drawOptions;
+    if (!skipsFallback) return optionsWithDefaults;
+
+    const pipelineParameters = {...parametersWithDefaults};
+    for (const key of DEPTH_FALLBACK_KEYS) {
+      if (overrides?.[key] === undefined && modelParameters[key] !== undefined) {
+        delete pipelineParameters[key];
+      }
+    }
     return {...drawOptions, pipelineParameters};
   }
 
@@ -1657,20 +1678,35 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       const {autoDepthBias, getPolygonOffset} = this.props;
       const layerIndex = uniforms.layerIndex ?? 0;
       const offset = autoDepthBias ? getPolygonOffset?.(uniforms) : undefined;
-      const depthBias = Math.round(offset?.[1] ?? -layerIndex * 100) || 0;
+      let overrides = pipelineParameters ?? parameters;
+      for (const key in overrides) {
+        if (overrides[key as keyof RenderPipelineParameters] === undefined) {
+          overrides = Object.fromEntries(
+            Object.entries(overrides).filter(([, value]) => value !== undefined)
+          );
+          break;
+        }
+      }
+      const parametersWithDefaults: RenderPipelineParameters = {
+        depthWriteEnabled: true,
+        depthCompare: 'less-equal',
+        ...overrides
+      };
+      if (autoDepthBias && getPolygonOffset !== null && overrides.depthBias === undefined) {
+        parametersWithDefaults.depthBias = Math.round(offset?.[1] ?? -layerIndex * 100) || 0;
+      }
+      if (offset && overrides.depthBiasSlopeScale === undefined) {
+        parametersWithDefaults.depthBiasSlopeScale = offset[0];
+      }
+
       const opts: LayerDrawOptions = {
         renderPass,
         shaderModuleProps,
         uniforms,
         parameters,
         context,
-        modelDrawOptions: {pipelineParameters: pipelineParameters ?? parameters},
-        modelDepthDefaults: {
-          depthWriteEnabled: true,
-          depthCompare: 'less-equal',
-          ...(autoDepthBias && getPolygonOffset !== null && {depthBias}),
-          ...(offset && {depthBiasSlopeScale: offset[0]})
-        },
+        modelDrawOptions: {pipelineParameters: overrides},
+        modelDrawOptionsWithDepthDefaults: {pipelineParameters: parametersWithDefaults},
         renderPassParameters
       };
       const previousParameters = renderPass.getParameters();
