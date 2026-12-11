@@ -85,7 +85,8 @@ export function createLayerPropsFromBinary(
     },
     properties: points.properties,
     numericProps: points.numericProps,
-    featureIds: points.featureIds
+    featureIds: points.featureIds,
+    fields: points.fields
   } as LayerData<any>;
 
   layerProps.lines.data = {
@@ -103,7 +104,8 @@ export function createLayerPropsFromBinary(
     },
     properties: lines.properties,
     numericProps: lines.numericProps,
-    featureIds: lines.featureIds
+    featureIds: lines.featureIds,
+    fields: lines.fields
   } as LayerData<any>;
   layerProps.lines._pathType = 'open';
 
@@ -132,7 +134,8 @@ export function createLayerPropsFromBinary(
     },
     properties: polygons.properties,
     numericProps: polygons.numericProps,
-    featureIds: polygons.featureIds
+    featureIds: polygons.featureIds,
+    fields: polygons.fields
   } as LayerData<any>;
   layerProps.polygons._normalize = false;
   if (polygons.triangles) {
@@ -154,7 +157,8 @@ export function createLayerPropsFromBinary(
     },
     properties: polygons.properties,
     numericProps: polygons.numericProps,
-    featureIds: polygons.featureIds
+    featureIds: polygons.featureIds,
+    fields: polygons.fields
   } as LayerData<any>;
   layerProps.polygonsOutline._pathType = 'open';
 
