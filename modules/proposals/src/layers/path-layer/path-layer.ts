@@ -17,10 +17,11 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import {Buffer, type RenderPass, type ShaderLayout} from '@luma.gl/core';
-import type {GPUVector, VertexList} from '@luma.gl/graph/gpu-data';
+import {Buffer, type ShaderLayout} from '@luma.gl/core';
+import type {GPUVector, VertexList} from '@luma.gl/graph/api';
 import {PathStorageModel} from '@luma.gl/engine/models';
 import {
   getGPUVectorPickingProvenance,
@@ -72,7 +73,7 @@ export class StoragePathLayer extends CompositeLayer<StoragePathLayerProps> {
 
   /** Selects the renderer for the supplied path representation. */
   override renderLayers(): Layer {
-    const {paths, colors, widths, ...props} = this.props;
+    const {data, paths, colors, widths, ...props} = this.props;
     if (isGPUVector(paths)) {
       return new PreparedPathLayer({
         ...props,
@@ -85,6 +86,7 @@ export class StoragePathLayer extends CompositeLayer<StoragePathLayerProps> {
     return new ArrowPathRendererLayer({
       ...props,
       ...this.getSubLayerProps({id: 'arrow'}),
+      data,
       parameters: {...ArrowPathRendererLayer.defaultProps.parameters, ...this.props.parameters},
       paths,
       colors,
@@ -221,6 +223,7 @@ const GPU_PATH_SHADER = makePathShaderWGSL({
   vertexEntry: storageVertexEntry,
   vertexSetup: storageVertexSetup,
   vertexOutput: storageVertexOutput,
+  pickingFilter: '',
   extraVaryings:
     '@location(9) measure: f32, @location(10) @interpolate(flat) pathPickingColor: vec3<f32>,',
   fragmentFilter: /* wgsl */ `
@@ -243,6 +246,9 @@ const GPU_PATH_SHADER = makePathShaderWGSL({
 class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   static override layerName = 'PreparedPathLayer';
 
+  /** The GPU model and temporal buffer owned by this path layer. */
+  declare state: StoragePathLayerState;
+
   override getAttributeManager() {
     return null;
   }
@@ -254,8 +260,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as StoragePathLayerState).model?.userData['boundInputs'] ??
-      []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     if (
       props.paths !== boundInputs[0] ||
       props.colors !== boundInputs[1] ||
@@ -270,12 +275,13 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   override getModels() {
-    const model = (this.state as StoragePathLayerState | undefined)?.model;
+    const model = this.state?.model;
     return model ? [model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    const {model, temporalBuffer} = this.state as StoragePathLayerState;
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
+    const {model, temporalBuffer} = this.state;
     if (!model || !temporalBuffer) return;
     const values = new ArrayBuffer(16);
     const floats = new Float32Array(values);
@@ -301,7 +307,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
       }
     });
     temporalBuffer.write(new Uint8Array(values));
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
@@ -362,7 +368,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   private destroyModel(): void {
-    const state = this.state as StoragePathLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.temporalBuffer?.destroy();
     state.defaultTimestampBuffer?.destroy();

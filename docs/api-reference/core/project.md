@@ -148,7 +148,7 @@ The shift is paid for in depth against the rest of the scene. It is zero where t
 vec3 project_normal(vec3 vector)
 ```
 
-Converts position deltas from the world space to normalized vector in the common space.
+Converts position deltas from the world space to normalized vector in the common space. In `GlobeView`, deltas point east, north and up at `geometry.position`; with `coordinateSystem: 'meter-offsets'`, at the coordinate origin, as the positions do.
 
 
 ### project_common_position_to_clipspace
@@ -196,7 +196,7 @@ Same as `project_common_position_to_flat`, made continuous across the antimeridi
 mat3 project_get_orientation_matrix(vec3 up)
 ```
 
-Returns a matrix that rotates any vector defined in the default common space to a new orientation, such that `vec3(0, 0, 1)` is aligned with `up`. `up` is a normal in common space.
+Returns a matrix that rotates any vector defined in the default common space to a new orientation, such that `vec3(0, 0, 1)` is aligned with `up`. `up` is a normal in common space. In `GlobeView`, `vec3(1, 0, 0)` and `vec3(0, 1, 0)` then point east and north at the position `up`, so meter offsets keep the orientation they have in `MapView`. At a pole, east is its limit along the longitude of `up`; it is the common-space x axis only when `up` lies exactly on the polar axis.
 
 
 ## Remarks

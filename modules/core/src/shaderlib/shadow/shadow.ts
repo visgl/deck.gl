@@ -4,10 +4,10 @@
 
 import {COORDINATE_SYSTEM, PROJECTION_MODE} from '../project/constants';
 import project from '../project/project';
-import {Vector3, Matrix4} from '@math.gl/core';
-import type {NumericArray} from '@math.gl/core';
+import {Vector3, Matrix4} from '@math.gl/core/matrix';
+import type {NumericArray} from '@math.gl/core/matrix';
 import memoize from '../../utils/memoize';
-import {pixelsToWorld} from '@math.gl/web-mercator';
+import {pixelsToWorld} from '@math.gl/geospatial/web-mercator';
 
 import type {Texture} from '@luma.gl/core';
 import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
@@ -285,6 +285,10 @@ function createShadowUniforms(
   return uniforms;
 }
 
+/**
+ * Legacy single-map shadow module.
+ * @deprecated `LightingEffect` no longer uses this module. Removed in v11.
+ */
 const shadowModule = {
   name: 'shadow',
   dependencies: [project],
@@ -326,7 +330,10 @@ type NumberArray16 = [
   number
 ];
 
-/** Shadow injection target contributions and uniforms for custom model assembly. */
+/**
+ * Shadow injection target contributions and uniforms for custom model assembly.
+ * @deprecated `LightingEffect` no longer uses this module. Removed in v11.
+ */
 export const shadowPlugin: ShaderPlugin = {
   name: 'shadow',
   module: shadowModule,

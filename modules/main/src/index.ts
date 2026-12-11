@@ -21,9 +21,11 @@ export {
   OrbitView,
   OrthographicView,
   _CustomProjectionView,
+  GlobeView,
   _GlobeView,
   Viewport,
   WebMercatorViewport,
+  GlobeViewport,
   _GlobeViewport,
   OrbitViewport,
   OrthographicViewport,
@@ -36,6 +38,7 @@ export {
   FirstPersonController,
   OrthographicController,
   _CustomProjectionController,
+  GlobeController,
   _GlobeController,
   Attribute,
   AttributeManager,
@@ -58,6 +61,7 @@ export {
   FlyToInterpolator,
   LightingEffect,
   PostProcessEffect,
+  ShadowMapEffect,
   AmbientLight,
   PointLight,
   DirectionalLight,
@@ -96,7 +100,9 @@ export {
   GridLayer,
   HeatmapLayer,
   WebGLAggregator,
-  CPUAggregator
+  CPUAggregator,
+  ReadbackAggregator,
+  _GraphScreenGridAggregator
 } from '@deck.gl/aggregation-layers';
 
 export {
@@ -132,7 +138,19 @@ export type {MapLibreOverlayProps} from '@deck.gl/maplibre';
 // REACT BINDINGS PACKAGE
 //
 
-export {default, DeckGL} from '@deck.gl/react';
+export {
+  DeckGL,
+  createDeckGL,
+  Html,
+  useAfterRender,
+  useDeck,
+  useProjection,
+  useViewState,
+  createEffectComponent,
+  createLayerComponent,
+  createViewComponent,
+  createWidgetComponent
+} from '@deck.gl/react';
 
 //
 // WIDGETS PACKAGE
@@ -197,7 +215,9 @@ export type {
   PickingInfo,
   GetPickingInfoParams,
   BinaryAttribute,
-  Effect
+  Effect,
+  PostProcessEffectOptions,
+  ShadowMapEffectProps
 } from '@deck.gl/core';
 
 export type {
@@ -239,7 +259,14 @@ export type {
   TileLayerProps
 } from '@deck.gl/geo-layers';
 
-export type {DeckGLProps, DeckGLRef, DeckGLContextValue} from '@deck.gl/react';
+export type {
+  DeckGLProps,
+  DeckGLRootProps,
+  OnDeckChange,
+  HtmlProps,
+  Projection,
+  WidgetComponentOptions
+} from '@deck.gl/react';
 
 export type {
   FullscreenWidgetProps,

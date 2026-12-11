@@ -10,7 +10,7 @@ This layer is available from the private `@deck.gl/proposals/layers` module in a
 
 Use `Tile2DLayer` when the same tiled payload should feed multiple views, such as a main map and minimap. The layer keeps selection and visibility state per viewport, while [`Tileset2D`](./tileset-2d.md) owns loading, request scheduling, cache eviction, stats, and TileSource metadata.
 
-The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Open the full example](/examples/shared-tile-2d-layer) or [browse its source](https://github.com/visgl/deck.gl/tree/master/examples/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
+The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Open the full example](/examples-v10/shared-tile-2d-layer) or [browse its source](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
 
 ```ts
 import {Deck, MapView} from '@deck.gl/core';
@@ -112,7 +112,17 @@ Receives the loaded tile payload as `props.data` and the shared tile header as `
 
 ### Tile options
 
-Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tileSize`, `maxZoom`, `minZoom`, `maxCacheSize`, `maxCacheByteSize`, `zRange`, `maxRequests`, `debounceTime`, `zoomOffset`, `visibleMinZoom`, and `visibleMaxZoom`.
+Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tileSize`, `maxZoom`, `minZoom`, `maxCacheSize`, `maxCacheByteSize`, `lodStrategy`, `zRange`, `maxRequests`, `debounceTime`, `zoomOffset`, `visibleMinZoom`, and `visibleMaxZoom`.
+
+The experimental `_maxNewTilesPerFrame` prop works as in [`TileLayer`](../geo-layers/tile-layer.md#_maxnewtilesperframe). Tiles visible in any of the layer's views are always created right away.
+
+Set the experimental `_preloadTransitionTarget` prop to start loading the tiles at the destination of a camera transition, such as a `FlyToInterpolator` flight, while the camera moves, so the destination fills in sooner once the camera stops. These tiles take request slots from the intermediate frames, so combine the prop with `lodStrategy: 'coverage'` to keep the flight filled in. It needs a view with a controller; see [`Deck._getTransitionTarget`](../core/deck.md#_gettransitiontarget).
+
+Preloading is best effort:
+
+- Destination tiles that do not fit in `maxCacheSize` beside the tiles in use are skipped.
+- With a `maxCacheByteSize`, only destination tiles that are already cached are kept; no new ones load, since a tile's size is unknown until it loads.
+- A request that is slower than the transition finishes after the camera stops.
 
 `refinementStrategy` supports `'best-available'`, `'no-overlap'`, `'never'`, and custom callbacks. Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
 

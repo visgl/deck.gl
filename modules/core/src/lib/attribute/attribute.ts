@@ -9,6 +9,7 @@ import DataColumn, {
   BufferAccessor,
   DataColumnSettings
 } from './data-column';
+import {packNormalizedColor} from '../../utils/color';
 import assert from '../../utils/assert';
 import {createIterable, getAccessorFromBuffer} from '../../utils/iterable-utils';
 import {fillArray} from '../../utils/flatten';
@@ -18,14 +19,12 @@ import {bufferLayoutEqual} from './gl-utils';
 import {normalizeTransitionSettings, TransitionSettings} from './transition-settings';
 import {Buffer, getTypedArrayFromDataType} from '@luma.gl/core';
 import type {Device, BufferLayout} from '@luma.gl/core';
-import {
-  GPUConstant,
-  GPUVector,
-  getGPUVectorData,
-  getGPUVectorFormatInfo
-} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, getGPUVectorData, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {NumericArray, TypedArray} from '../../types/types';
+
+/** Scratch color components consumed synchronously by attribute writes. */
+const COLOR_SCRATCH: number[] = [];
 
 export type Accessor<DataType, ReturnType> = (
   object: DataType,
@@ -57,6 +56,8 @@ export type AttributeOptions = DataColumnOptions<{
   transition?: boolean | Partial<TransitionSettings>;
   stepMode?: 'vertex' | 'instance' | 'dynamic';
   noAlloc?: boolean;
+  /** @internal Extra scalar values to upload when a finite update reaches the last instance. */
+  endPadding?: number;
   /**
    * @internal
    * WebGPU-only hint to publish compatible CPU-backed attributes through one shared vertex
@@ -65,6 +66,10 @@ export type AttributeOptions = DataColumnOptions<{
   bufferGroup?: string;
   update?: Updater;
   accessor?: Accessor<any, any> | string | string[];
+  /** @internal Identifies RGB(A) byte color accessors independently of their vertex format. */
+  semanticType?: 'color';
+  /** @internal Interpret plain-array color accessor inputs as normalized values. */
+  normalizedColorInput?: boolean;
   /** Callback to map `accessor`'s return value to the attribute value. */
   transform?: ((value: any) => any) | null;
   /** Identifies the transform dependency; `projection` enables automatic position invalidation. */
@@ -94,7 +99,12 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
   constant: boolean = false;
 
   constructor(device: Device, opts: AttributeOptions) {
-    super(device, opts, {
+    // Constant and row accessors both use DataColumn's component writer and defaults.
+    const options =
+      opts.semanticType === 'color'
+        ? {...opts, normalizedColorInput: false, defaultValue: opts.defaultValue ?? [0, 0, 0, 255]}
+        : opts;
+    super(device, options, {
       startIndices: null,
       constantValue: null,
       lastExternalBuffer: null,
@@ -136,6 +146,11 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
   layoutChanged(): boolean {
     return this.state.layoutChanged;
+  }
+
+  /** Requests a new model buffer layout, e.g. when this attribute replaces a transition buffer */
+  setLayoutChanged(): void {
+    this.state.layoutChanged = true;
   }
 
   setAccessor(accessor: DataColumnSettings<AttributeOptions>) {
@@ -228,7 +243,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     const {
       state: {updateRanges},
-      settings: {update, noAlloc}
+      settings: {update, noAlloc, endPadding}
     } = this;
 
     let updated = true;
@@ -261,12 +276,15 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       } else {
         for (const [startRow, endRow] of updateRanges) {
           const startOffset = Number.isFinite(startRow) ? this.getVertexOffset(startRow) : 0;
-          const endOffset = Number.isFinite(endRow)
+          let endOffset = Number.isFinite(endRow)
             ? this.getVertexOffset(endRow)
             : noAlloc || !Number.isFinite(numInstances)
               ? this.value.length
               : numInstances * this.size;
 
+          if (endPadding && endOffset === numInstances * this.size) {
+            endOffset = Math.min(endOffset + endPadding, this.value.length);
+          }
           super.updateSubBuffer({startOffset, endOffset});
         }
       }
@@ -290,7 +308,22 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     const transformedValue =
       this.settings.transform && context ? this.settings.transform.call(context, value) : value;
-    this.setData({constant: true, value: transformedValue});
+    let constant = transformedValue;
+    switch (this.settings.semanticType) {
+      case 'color':
+        if (
+          this.settings.normalizedColorInput &&
+          Array.isArray(constant) &&
+          value !== this.settings.defaultValue
+        ) {
+          packNormalizedColor(constant, COLOR_SCRATCH, 0, this.size);
+          constant = COLOR_SCRATCH;
+        }
+        break;
+      default:
+        break;
+    }
+    this.setData({constant: true, value: constant});
     return true;
   }
 
@@ -591,6 +624,8 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     const {settings, state, value, size, startIndices} = attribute;
 
     const {accessor, transform} = settings;
+    const normalizeColor =
+      settings.semanticType === 'color' && settings.normalizedColorInput && !state.binaryAccessor;
     const accessorFunc: Accessor<any, any> =
       state.binaryAccessor ||
       // @ts-ignore
@@ -609,18 +644,47 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
         objectValue = transform.call(this, objectValue);
       }
 
+      /** Whether this row contains plain-array colors to pack. */
+      const normalizeRow = normalizeColor && Array.isArray(objectValue);
+      /** Whether the row starts with a typed per-vertex color. */
+      const nestedColor = startIndices && ArrayBuffer.isView(objectValue?.[0]);
+      /** Whether the row contains flat per-vertex color channels. */
+      const flatColors = normalizeRow && startIndices && objectValue.length > 4;
+      if (
+        normalizeRow &&
+        !nestedColor &&
+        !flatColors &&
+        (!startIndices || !Array.isArray(objectValue[0]))
+      ) {
+        COLOR_SCRATCH.length = size;
+        packNormalizedColor(objectValue, COLOR_SCRATCH, 0, size);
+        objectValue = COLOR_SCRATCH;
+      }
+
       if (startIndices) {
         const numVertices =
           (objectInfo.index < startIndices.length - 1
             ? startIndices[objectInfo.index + 1]
             : numInstances) - startIndices[objectInfo.index];
-        if (objectValue && Array.isArray(objectValue[0])) {
+        if (objectValue && (Array.isArray(objectValue[0]) || nestedColor)) {
           let startIndex = i;
           for (const item of objectValue) {
-            attribute._normalizeValue(item, value as TypedArray, startIndex);
+            if (normalizeRow && Array.isArray(item)) {
+              packNormalizedColor(item, value as TypedArray, startIndex, size);
+            } else {
+              attribute._normalizeValue(item, value as TypedArray, startIndex);
+            }
             startIndex += size;
           }
-        } else if (objectValue && objectValue.length > size) {
+        } else if (flatColors) {
+          for (let offset = 0; offset < objectValue.length; offset += size) {
+            packNormalizedColor(objectValue, value as TypedArray, i + offset, size, offset);
+          }
+        } else if (
+          objectValue &&
+          objectValue.length > size &&
+          !(size === 3 && objectValue instanceof Uint8ClampedArray && objectValue.length === 4)
+        ) {
           (value as TypedArray).set(objectValue, i);
         } else {
           attribute._normalizeValue(objectValue, objectInfo.target, 0);

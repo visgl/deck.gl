@@ -3,35 +3,57 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
+import type {RenderPass} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
-import {GPUCulledTraceLayer} from '../../../../../examples/proposals/gpu-culled-trace/gpu-culled-trace-layer';
-import {GPUCulledArrowTextLayer} from '../../../../../examples/proposals/gpu-culled-trace/gpu-culled-arrow-text-layer';
+import {GPUCulledTraceLayer} from '../../../../../examples-v10/gpu-graph/culled-trace/gpu-culled-trace-layer';
+import {GPUCulledArrowTextLayer} from '../../../../../examples-v10/gpu-graph/culled-trace/gpu-culled-arrow-text-layer';
 
 for (const text of [false, true]) {
-  test(`${text ? 'text' : 'trace'} indirect draw waits for pipeline readiness`, () => {
-    const drawCommands = {draw: vi.fn()};
-    const renderPass = {};
-    const draw = vi.spyOn(Model.prototype, 'draw').mockReturnValue(false);
+  test(`${text ? 'text' : 'trace'} forwards scoped options to the indirect draw`, () => {
+    const drawCommands = {buffer: {}};
+    const renderPass = {} as RenderPass;
+    const modelDrawOptions = {pipelineParameters: {depthWriteEnabled: false}};
+    const modelDepthDefaults = {
+      depthWriteEnabled: true,
+      depthBias: -100,
+      depthCompare: 'less-equal'
+    };
+    const draw = vi.spyOn(Model.prototype, 'drawIndirect').mockReturnValue(true);
     const model = Object.create(Model.prototype);
+    Object.defineProperty(model, 'device', {value: {type: 'webgpu'}});
     model.setAttributes = vi.fn();
-    model.setInstanceCount = vi.fn();
+    model.parameters = {depthBias: -8};
     const layer = text
-      ? {culledDraw: {selectedGlyphRecords: {}, drawCommands}}
-      : {state: {model, renderUniforms: {write: vi.fn()}}, props: {drawCommands}};
+      ? Object.assign(Object.create(GPUCulledArrowTextLayer.prototype), {
+          culledDraw: {selectedGlyphRecords: {}, drawCommands}
+        })
+      : Object.assign(Object.create(GPUCulledTraceLayer.prototype), {
+          state: {model, renderUniforms: {write: vi.fn()}},
+          props: {drawCommands}
+        });
+    const opts = {
+      renderPass,
+      modelDrawOptions,
+      modelDepthDefaults,
+      shaderModuleProps: null,
+      parameters: {},
+      uniforms: {},
+      context: layer.context
+    };
     const render = () =>
       text
         ? (GPUCulledArrowTextLayer.prototype as any).drawTextRenderer.call(
             layer,
             {model, resolvedModel: 'storage-row-indexed'},
-            renderPass
+            renderPass,
+            opts
           )
-        : GPUCulledTraceLayer.prototype.draw.call(layer as any, {renderPass} as any);
+        : GPUCulledTraceLayer.prototype.draw.call(layer, opts);
     try {
       render();
-      expect(drawCommands.draw).not.toHaveBeenCalled();
-      draw.mockReturnValue(true);
-      render();
-      expect(drawCommands.draw).toHaveBeenCalledExactlyOnceWith(renderPass, 0);
+      expect(draw).toHaveBeenCalledExactlyOnceWith(renderPass, drawCommands.buffer, 0, {
+        pipelineParameters: {depthWriteEnabled: false, depthCompare: 'less-equal'}
+      });
     } finally {
       draw.mockRestore();
     }

@@ -16,11 +16,13 @@ export default class Map extends Evented {
     super();
 
     this._container = document.createElement('div');
+    this._canvas = this._container.appendChild(document.createElement('canvas'));
     this.options = options;
     this.version = options.version;
     this.style = new Style(options.style);
+    // The shape Mapbox GL JS returns from getProjection()
     this.projection = {
-      type: options.projection || 'mercator'
+      name: options.projection || 'mercator'
     };
     this._controls = [];
     this.transform = new Transform(options);
@@ -37,6 +39,10 @@ export default class Map extends Evented {
 
   getContainer() {
     return this._container;
+  }
+
+  getCanvas() {
+    return this._canvas;
   }
 
   getCenter() {

@@ -268,10 +268,13 @@ export async function runRenderTest(
 }
 
 /**
- * Captures and diffs a screenshot against a golden image.
- * Used by both runRenderTest and updateDeckForTest.
+ * Captures the deck canvas and diffs it against the test case's golden image.
+ * Used by runRenderTest, updateDeckForTest and specs that create their own Deck.
  */
-async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext): Promise<void> {
+export async function captureAndDiffScreenshot(
+  testCase: Pick<TestCase, 'name' | 'goldenImage' | 'imageDiffOptions'>,
+  ctx: Pick<DeckTestContext, 'deck' | 'device'>
+): Promise<void> {
   const {name, goldenImage, imageDiffOptions} = testCase;
   const goldenImagePath = goldenImage.split('golden-images/').at(-1)!;
   const deviceType = ctx.device?.type ?? 'webgl';

@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import numpy as np
@@ -12,6 +13,47 @@ from pydeck.exceptions import BinaryTransportException
 TYPE_IDENTIFIER = "@@type"
 FUNCTION_IDENTIFIER = "@@="
 QUOTE_CHARS = {"'", '"', "`"}
+
+
+def _to_js_item(item):
+    """Format one item of a list accessor as a JS expression.
+
+    Strings are kept as-is, since they are expressions. Other values are written
+    as JSON so None becomes null and True/False become true/false.
+    """
+    if isinstance(item, str):
+        return item
+    if isinstance(item, (np.ndarray, np.generic)):
+        item = item.tolist()
+    try:
+        return json.dumps(item)
+    except (TypeError, ValueError):
+        return str(item)
+
+
+# Accessor props whose names do not start with "get", e.g. highlight_color=[255, "object.v", 0]
+_OTHER_ACCESSOR_NAMES = {"highlight_color", "highlightColor"}
+
+
+def _is_accessor_name(name):
+    """True for accessor props, e.g. get_fill_color, getFillColor or highlight_color."""
+    if name in _OTHER_ACCESSOR_NAMES:
+        return True
+    return name.startswith("get_") or (name.startswith("get") and name[3:4].isupper())
+
+
+def _is_list_accessor(name, value):
+    """Whether a list prop should be written as a JS expression.
+
+    A list starting with a string, like ["lng", "lat"], is an expression. A list
+    mixing constants and expressions, like [255, "lng", 0], is one only for accessor
+    props: other props such as filter_categories=[0, "office"] stay plain arrays.
+    """
+    if not value:
+        return False
+    if isinstance(value[0], str):
+        return True
+    return _is_accessor_name(name) and any(isinstance(item, str) for item in value)
 
 
 class Layer(JSONMixin):
@@ -99,14 +141,10 @@ class Layer(JSONMixin):
                 elif isinstance(v, str):
                     # Have @deck.gl/json treat strings values as functions
                     kwargs[k] = FUNCTION_IDENTIFIER + v
-                elif isinstance(v, list) and v != [] and isinstance(v[0], str):
-                    # Allows the user to pass lists e.g. to specify coordinates
-                    array_as_str = ""
-                    for i, identifier in enumerate(v):
-                        if i == len(v) - 1:
-                            array_as_str += "{}".format(identifier)
-                        else:
-                            array_as_str += "{}, ".format(identifier)
+                elif isinstance(v, list) and _is_list_accessor(k, v):
+                    # Allows the user to pass lists e.g. to specify coordinates,
+                    # including accessors mixing constants and expressions like [255, "lng", 0]
+                    array_as_str = ", ".join(_to_js_item(item) for item in v)
                     kwargs[k] = "{}[{}]".format(FUNCTION_IDENTIFIER, array_as_str)
                 elif isinstance(v, Function):
                     kwargs[k] = v.serialize()

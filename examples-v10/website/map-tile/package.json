@@ -1,0 +1,25 @@
+{
+  "name": "deckgl-examples-map-tile",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "vite --config ../../vite.config.local.mjs --open",
+    "start-local": "vite --config ../../vite.config.local.mjs",
+    "build": "vite build --config ../../vite.config.local.mjs"
+  },
+  "dependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "deck.gl": "^10.0.0-alpha.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "typescript": "^4.6.0",
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
+  }
+}

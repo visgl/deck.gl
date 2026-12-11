@@ -10,11 +10,12 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import {type Buffer, type RenderPass, type Texture} from '@luma.gl/core';
+import {type Buffer, type Texture} from '@luma.gl/core';
 import {GPUVectorModel} from '@luma.gl/engine';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 import {
   createGPUVectorStyleBuffer,
   getGPUVectorStyleBufferBinding,
@@ -71,6 +72,9 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> { let corners = array<vec2<f32>, 6>(
 /** Chunk-preserving GPUVector icon layer. */
 export class GPUIconLayer extends Layer<GPUIconLayerProps> {
   static override layerName = 'GPUIconLayer';
+
+  /** The icon model and its style buffer. */
+  declare state: GPUIconLayerState;
   override getAttributeManager() {
     return null;
   }
@@ -174,12 +178,11 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
     this.setState({model, styleBuffer, defaults} satisfies GPUIconLayerState);
   }
   override getModels(): GPUVectorModel[] {
-    const model = (this.state as GPUIconLayerState).model;
+    const model = this.state.model;
     return model ? [model] : [];
   }
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as GPUIconLayerState).model?.userData['boundInputs'] ??
-      []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     const colors = isGPUVector(props.getColor) ? props.getColor : undefined;
     const sizes = isGPUVector(props.getSize) ? props.getSize : undefined;
     const angles = isGPUVector(props.getAngle) ? props.getAngle : undefined;
@@ -198,9 +201,10 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
       this.initializeState(this.context);
     }
   }
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    const {model} = this.state as GPUIconLayerState;
-    const {styleBuffer: previousStyleBuffer} = this.state as GPUIconLayerState;
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
+    const {model} = this.state;
+    const {styleBuffer: previousStyleBuffer} = this.state;
     if (!model || !previousStyleBuffer) return;
     const styleBuffer = resizeGPUVectorStyleBuffer(
       previousStyleBuffer,
@@ -230,24 +234,28 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
       8
     );
     uints.set([colors ? 1 : 0, sizes ? 1 : 0, angles ? 1 : 0, 0], 12);
-    model.drawBatches(renderPass, {
-      vectors: {
-        positions: this.props.getPosition,
-        offsets: this.props.iconOffsets,
-        frames: this.props.iconFrames,
-        colorModes: this.props.iconColorModes,
-        colors,
-        sizes,
-        angles,
-        pixelOffsets: this.props.getPixelOffset
+    model.drawBatches(
+      renderPass,
+      {
+        vectors: {
+          positions: this.props.getPosition,
+          offsets: this.props.iconOffsets,
+          frames: this.props.iconFrames,
+          colorModes: this.props.iconColorModes,
+          colors,
+          sizes,
+          angles,
+          pixelOffsets: this.props.getPixelOffset
+        },
+        onBatch: batch => {
+          uints[15] = batch.rowIndexOffset;
+          const binding = getGPUVectorStyleBufferBinding(styleBuffer, 64, batch.batchIndex);
+          styleBuffer.write(new Uint8Array(bytes), binding.offset);
+          model.setBindings({iconStyle: binding});
+        }
       },
-      onBatch: batch => {
-        uints[15] = batch.rowIndexOffset;
-        const binding = getGPUVectorStyleBufferBinding(styleBuffer, 64, batch.batchIndex);
-        styleBuffer.write(new Uint8Array(bytes), binding.offset);
-        model.setBindings({iconStyle: binding});
-      }
-    });
+      this.getModelDrawOptions(model, opts)
+    );
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
     const result = info as GPUVectorLayerPickingInfo;
@@ -259,7 +267,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
     super.finalizeState(context);
   }
   private destroyResources(): void {
-    const state = this.state as GPUIconLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.styleBuffer?.destroy();
     state.defaults.forEach(buffer => buffer.destroy());
