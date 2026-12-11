@@ -1659,7 +1659,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       const modelDrawOptions: ModelDrawOptions = {
         pipelineParameters: pipelineParameters ?? parameters
       };
-      const modelDepthDefaults = this.getModelDepthDefaults(uniforms);
+      const modelDepthDefaults = this.#getModelDepthDefaults(uniforms);
       const opts: LayerDrawOptions = {
         renderPass,
         shaderModuleProps,
@@ -1678,7 +1678,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // End lifecycle method
   }
 
-  private getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
+  #getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
     const {autoDepthBias, getPolygonOffset} = this.props;
     const layerIndex = uniforms.layerIndex ?? 0;
     const offset = autoDepthBias ? getPolygonOffset?.(uniforms) : undefined;
