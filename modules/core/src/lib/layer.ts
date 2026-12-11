@@ -224,8 +224,15 @@ export type UpdateParameters<LayerT extends Layer> = {
   changeFlags: ChangeFlags;
 };
 
+type LayerModelDrawOptions = {
+  /** Explicit draw overrides. Resolve these for each model through getModelDrawOptions(). */
+  modelDrawOptions?: ModelDrawOptions;
+  /** @internal Draw options with all of this layer's depth fallbacks applied. */
+  modelDrawOptionsWithDepthDefaults?: ModelDrawOptions;
+};
+
 /** Values passed to a layer’s draw callback for the active render pass. */
-export type LayerDrawOptions = {
+export type LayerDrawOptions = LayerModelDrawOptions & {
   /** Active render pass for the layer and its models. */
   renderPass: RenderPass;
   /** Shader module props supplied by the current pass. */
@@ -236,10 +243,6 @@ export type LayerDrawOptions = {
   parameters: any;
   /** Rendering context for the active viewport. */
   context: LayerContext;
-  /** Explicit draw overrides. Resolve these for each model through getModelDrawOptions(). */
-  modelDrawOptions?: ModelDrawOptions;
-  /** @internal Draw options with all of this layer's depth fallbacks applied. */
-  modelDrawOptionsWithDepthDefaults?: ModelDrawOptions;
   /** Dynamic render-pass state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
 };
@@ -1609,7 +1612,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Resolve draw overrides and layer depth defaults for one model. */
   protected getModelDrawOptions(
     model: LumaGPUVectorModel,
-    opts?: Pick<LayerDrawOptions, 'modelDrawOptions' | 'modelDrawOptionsWithDepthDefaults'>
+    opts?: LayerModelDrawOptions
   ): ModelDrawOptions | undefined {
     const drawOptions = opts?.modelDrawOptions;
     const optionsWithDefaults = opts?.modelDrawOptionsWithDepthDefaults;
