@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Pushes and merge groups get one group per
+# event and commit, so every master commit keeps its own results and coverage.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-webgl-unit:
     runs-on: ubuntu-22.04
@@ -37,6 +43,8 @@ jobs:
           yarn install --immutable
           yarn bootstrap
 
+      # The only job that builds the packages. The browser test projects resolve @deck.gl/* to
+      # src through the vitest.config.ts aliases, so the other test jobs skip the build.
       - name: Build packages
         run: yarn build
 
@@ -79,15 +87,12 @@ jobs:
           yarn install --immutable
           yarn bootstrap
 
-      - name: Build packages
-        run: yarn build
-
       - name: Run WebGPU unit tests
         env:
           RENDER_TEST_DEVICE: webgpu
         run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-headless
 
-  test-render:
+  test-render-webgl:
     runs-on: ubuntu-22.04
     permissions:
       checks: write
@@ -110,12 +115,7 @@ jobs:
           yarn install --immutable
           yarn bootstrap
 
-      - name: Build packages
-        id: build-packages
-        run: yarn build
-
       - name: Run WebGL render tests with coverage
-        id: webgl-render
         env:
           RENDER_TEST_DEVICE: webgl
         run: yarn test-render --coverage
@@ -129,31 +129,12 @@ jobs:
           overwrite: true
           retention-days: 7
 
-      - name: Preserve WebGL failure images
-        id: preserve-webgl-images
-        if: ${{ !cancelled() && steps.webgl-render.outcome == 'failure' }}
-        shell: bash
-        run: |
-          cd test/render/golden-images
-          while IFS= read -r -d '' image; do
-            destination="$RUNNER_TEMP/webgl-render-failures/${image#./}"
-            mkdir -p "$(dirname "$destination")"
-            mv "$image" "$destination"
-          done < <(find . -type f \( -name '*-fail.png' -o -name '*-diff.png' \) -print0)
-
-      - name: Run WebGPU render tests
-        if: ${{ !cancelled() && steps.build-packages.outcome == 'success' && steps.preserve-webgl-images.outcome != 'failure' }}
-        env:
-          RENDER_TEST_DEVICE: webgpu
-        run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-render
-
       - name: Upload render test failure images
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: render-test-failures
+          name: render-test-failures-webgl
           path: |
-            ${{ runner.temp }}/webgl-render-failures/
             test/render/golden-images/*-fail.png
             test/render/golden-images/*-diff.png
             test/render/golden-images/**/*-fail.png
@@ -162,15 +143,58 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  test-render-webgpu:
+    runs-on: ubuntu-22.04
+    permissions:
+      checks: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable yarn
+
+      - name: Install dependencies
+        run: |
+          yarn install --immutable
+          yarn bootstrap
+
+      - name: Run WebGPU render tests
+        env:
+          RENDER_TEST_DEVICE: webgpu
+        run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-render
+
+      - name: Upload render test failure images
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-test-failures-webgpu
+          path: |
+            test/render/golden-images/*-fail.png
+            test/render/golden-images/*-diff.png
+            test/render/golden-images/**/*-fail.png
+            test/render/golden-images/**/*-diff.png
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  # A required check: it gates merges on the WebGL unit and both render jobs.
   test-coverage:
-    needs: [test-webgl-unit, test-render]
+    needs: [test-webgl-unit, test-render-webgl, test-render-webgpu]
     if: always()
     runs-on: ubuntu-22.04
     steps:
-      - name: Require both coverage shards
+      - name: Require the unit and render jobs
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = success,success
+        run: test "$RESULTS" = success,success,success
 
       - name: Download WebGL coverage reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
