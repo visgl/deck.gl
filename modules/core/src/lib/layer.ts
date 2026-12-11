@@ -1670,7 +1670,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         modelDepthDefaults,
         renderPassParameters
       };
-      this.drawWithRenderPassParameters(opts);
+      this.#drawWithRenderPassParameters(opts);
     } finally {
       this.props = currentProps;
     }
@@ -1692,7 +1692,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   /** Apply render-pass parameters for the layer and extension draw callbacks. */
-  private drawWithRenderPassParameters(opts: LayerDrawOptions): void {
+  #drawWithRenderPassParameters(opts: LayerDrawOptions): void {
     const {renderPass, renderPassParameters} = opts;
     const previousParameters = renderPass.getParameters();
     try {
