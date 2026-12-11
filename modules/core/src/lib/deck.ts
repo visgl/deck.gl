@@ -444,6 +444,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
         _cacheShaders: true,
         _cachePipelines: true,
+        // As in _createDevice: a second attach to the same context (e.g. a React StrictMode
+        // remount of an overlay) reuses the device instead of throwing.
+        _reuseDevices: true,
         ...props.deviceProps,
         debug: getDeviceDebug(props)
       });

@@ -9,6 +9,7 @@ import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
 import {Device} from '@luma.gl/core';
+import {WebGLDevice} from '@luma.gl/webgl';
 import {sleep} from './async-iterator-test-utils';
 
 function createDeferred<T>() {
@@ -336,6 +337,52 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
     expect(deck.needsRedraw(), 'resize invalidates redraw').toBeTruthy();
   } finally {
     deck.finalize();
+  }
+});
+
+webglTest('Deck#attaching to a gl that gains a device mid-attach reuses it', async () => {
+  // React StrictMode adds, removes and re-adds a map overlay, so two Decks attach to the same
+  // context at once. Both can pass luma.gl's check for an existing device before either one has
+  // registered it; the second then finds the first's device when it constructs its own (#10681).
+  // Stub that early check to miss once, which puts the second attach in exactly that state.
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+
+  const errors: Error[] = [];
+  const props = {
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    onError: (error: Error) => {
+      errors.push(error);
+    }
+  };
+
+  const firstDeck = new Deck(props);
+  let secondDeck: Deck | undefined;
+  const getDeviceFromContext = vi.spyOn(WebGLDevice, 'getDeviceFromContext');
+
+  try {
+    await waitForRender(firstDeck);
+    getDeviceFromContext.mockReturnValueOnce(null);
+    secondDeck = new Deck(props);
+    await Promise.race([
+      waitForRender(secondDeck),
+      sleep(2000).then(() => {
+        throw new Error(`Deck did not render: ${errors.map(error => error.message).join('; ')}`);
+      })
+    ]);
+    expect(errors, 'no "already attached" error').toEqual([]);
+    expect(secondDeck.device, 'second Deck reuses the device on the context').toBe(
+      firstDeck.device
+    );
+  } finally {
+    getDeviceFromContext.mockRestore();
+    secondDeck?.finalize();
+    finalizeOwnedDeck(firstDeck);
   }
 });
 
