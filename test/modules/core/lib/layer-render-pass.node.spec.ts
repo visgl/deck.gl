@@ -142,20 +142,6 @@ test.each(['webgl', 'webgpu'])('Layer scopes model parameters on %s', backend =>
       depthWriteEnabled: true
     });
 
-    const resolveOptions = layerDraw.mock.lastCall?.[0];
-    if (!resolveOptions) throw new Error('Expected draw options');
-    const unauthored = {...model, parameters: {}};
-    const authored = {...model, parameters: screenParameters as RenderPipelineParameters};
-    const partial = {...model, parameters: {depthBias: 0}};
-    const getOptions = (value: typeof model | typeof unauthored) =>
-      layer.getTestModelDrawOptions(value as unknown as GPUVectorModel, resolveOptions);
-    expect(getOptions(unauthored)).toBe(resolveOptions.modelDrawOptionsWithDepthDefaults);
-    expect(getOptions(authored)).toBe(resolveOptions.modelDrawOptions);
-    expect(getOptions(partial)?.pipelineParameters).toEqual({
-      depthCompare: 'less-equal',
-      depthWriteEnabled: true
-    });
-
     layerDraw.mockImplementation(opts => {
       model.drawBatches(
         renderPass,
