@@ -508,6 +508,8 @@ type ArrowPathLayerState = {
 /** deck.gl layer that converts and appends Arrow path batches without materializing the stream. */
 export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   static override layerName = 'ArrowPathRendererLayer';
+
+  declare state: ArrowPathLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},
     parameters: DECK_ARROW_ALPHA_BLEND_PARAMETERS
@@ -535,7 +537,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   }
 
   override updateState({props, oldProps, changeFlags}: UpdateParameters<this>): void {
-    const state = this.getLayerState();
+    const state = this.state;
     const sourceChanged =
       !state.sourceInitialized ||
       changeFlags.dataChanged ||
@@ -563,12 +565,12 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   }
 
   override getModels(): Model[] {
-    return (this.state as ArrowPathLayerState | undefined)?.batches.map(batch => batch.model) ?? [];
+    return this.state?.batches.map(batch => batch.model) ?? [];
   }
 
   override draw(opts: LayerDrawOptions): void {
     const {renderPass, context} = opts;
-    for (const {model} of this.getLayerState().batches) {
+    for (const {model} of this.state.batches) {
       if (model.device.type === 'webgpu') setDeckArrowViewport(model, context.viewport);
       model.draw(renderPass, this.getModelDrawOptions(model, opts));
     }
@@ -577,7 +579,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {
     const pickingInfo = info as ArrowLayerPickingInfo;
     const rowIndex = pickingInfo.index;
-    const batch = this.getLayerState().batches.find(
+    const batch = this.state.batches.find(
       candidate =>
         rowIndex >= candidate.rowIndexOffset &&
         rowIndex < candidate.rowIndexOffset + candidate.rowCount
@@ -593,7 +595,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   }
 
   override finalizeState(context: LayerContext): void {
-    const state = this.getLayerState();
+    const state = this.state;
     state.cancelLoad?.();
     state.loadVersion++;
     destroyPathBatches(state.batches);
@@ -607,7 +609,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   }
 
   private async loadSource(props: ArrowPathLayerProps): Promise<void> {
-    const state = this.getLayerState();
+    const state = this.state;
     state.cancelLoad?.();
     const loadVersion = state.loadVersion + 1;
     state.loadVersion = loadVersion;
@@ -660,7 +662,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
       // Request producer cleanup immediately, even while next() is pending.
       void close().catch(() => {});
     };
-    const state = this.getLayerState();
+    const state = this.state;
     state.cancelLoad = cancelLoad;
     let batchIndex = 0;
     let rowIndexOffset = 0;
@@ -888,7 +890,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
       timestampColumnEnabled: Boolean(sourceVectors.timestamps),
       convertedColorVector
     };
-    const batches = [...this.getLayerState().batches, batch];
+    const batches = [...this.state.batches, batch];
     this.setState({batches, loadVersion, sourceInitialized: true});
     this.setNeedsRedraw();
     watchDeckArrowModelPipeline(
@@ -913,7 +915,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   }
 
   private isActiveLoad(loadVersion: number): boolean {
-    return this.getLayerState().loadVersion === loadVersion;
+    return this.state.loadVersion === loadVersion;
   }
 
   private async resolvePathStyleSource<Source extends ArrowPathColorSource | ArrowPathWidthSource>(
@@ -925,7 +927,7 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
     if (!isArrowLayerGPUVector(source)) {
       return source as Exclude<Source, GPUVector> | undefined;
     }
-    const cache = this.getLayerState().gpuVectorSourceCache;
+    const cache = this.state.gpuVectorSourceCache;
     let arrowVectorPromise = cache.get(source);
     if (!arrowVectorPromise) {
       arrowVectorPromise = readArrowLayerGPUVector(
@@ -957,10 +959,6 @@ export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
       `${this.id}: ArrowPathLayer ${inputName} column "${source}" is missing; using ${inputName} default ${JSON.stringify(defaultValue)}`
     )();
     return undefined;
-  }
-
-  private getLayerState(): ArrowPathLayerState {
-    return this.state as ArrowPathLayerState;
   }
 }
 

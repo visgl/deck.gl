@@ -80,6 +80,8 @@ type ArrowIconLayerState = {
 export class ArrowIconLayer extends CompositeLayer<ArrowIconLayerProps> {
   static override layerName = 'ArrowIconLayer';
 
+  declare state: ArrowIconLayerState;
+
   override initializeState(): void {
     this.setState({} satisfies ArrowIconLayerState);
   }
@@ -94,7 +96,7 @@ export class ArrowIconLayer extends CompositeLayer<ArrowIconLayerProps> {
       props.getSize !== oldProps.getSize ||
       props.getAngle !== oldProps.getAngle ||
       props.getPixelOffset !== oldProps.getPixelOffset ||
-      !(this.state as ArrowIconLayerState).positions
+      !this.state.positions
     ) {
       const vectors = this.makeVectors(props);
       this.destroyVectors();
@@ -103,7 +105,7 @@ export class ArrowIconLayer extends CompositeLayer<ArrowIconLayerProps> {
   }
 
   override renderLayers(): GPUIconLayer | null {
-    const state = this.state as ArrowIconLayerState;
+    const state = this.state;
     if (!state.positions || !state.iconOffsets || !state.iconFrames || !state.iconColorModes) {
       return null;
     }
@@ -191,7 +193,7 @@ export class ArrowIconLayer extends CompositeLayer<ArrowIconLayerProps> {
   }
 
   private destroyVectors(): void {
-    destroyLayerGPUVectors(Object.values(this.state as ArrowIconLayerState));
+    destroyLayerGPUVectors(Object.values(this.state));
   }
 }
 

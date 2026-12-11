@@ -34,6 +34,8 @@ type StorageTextLayerState = {
 export class StorageTextLayer extends Layer<StorageTextLayerProps> {
   static override layerName = 'StorageTextLayer';
 
+  declare state: StorageTextLayerState;
+
   override getAttributeManager() {
     return null;
   }
@@ -50,7 +52,7 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const state = this.state as StorageTextLayerState;
+    const state = this.state;
     if (props.textData !== state.boundTextData || props.modelProps !== state.boundModelProps) {
       state.renderer?.setProps({data: props.textData, modelProps: props.modelProps});
       this.setState({boundTextData: props.textData, boundModelProps: props.modelProps});
@@ -58,13 +60,13 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
   }
 
   override getModels(): Model[] {
-    const renderer = (this.state as StorageTextLayerState | undefined)?.renderer;
+    const renderer = this.state?.renderer;
     return renderer ? [getTextRendererModel(renderer)] : [];
   }
 
   override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
-    const {renderer} = this.state as StorageTextLayerState;
+    const {renderer} = this.state;
     if (renderer) {
       const model = getTextRendererModel(renderer);
       model.draw(renderPass, this.getModelDrawOptions(model, opts));
@@ -90,7 +92,7 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
   }
 
   override finalizeState(context: LayerContext): void {
-    (this.state as StorageTextLayerState | undefined)?.renderer?.destroy();
+    this.state?.renderer?.destroy();
     this.setState({renderer: null, boundTextData: null, boundModelProps: undefined});
     super.finalizeState(context);
   }

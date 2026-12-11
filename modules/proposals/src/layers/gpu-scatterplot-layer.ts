@@ -108,6 +108,8 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> {
 export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
   static override layerName = 'GPUScatterplotLayer';
 
+  declare state: GPUScatterplotLayerState;
+
   override getAttributeManager() {
     return null;
   }
@@ -179,13 +181,12 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
   }
 
   override getModels(): GPUVectorModel[] {
-    const model = (this.state as GPUScatterplotLayerState).model;
+    const model = this.state.model;
     return model ? [model] : [];
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as GPUScatterplotLayerState).model?.userData['boundInputs'] ??
-      []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     const radii = isGPUVector(props.getRadius) ? props.getRadius : undefined;
     const fillColors = isGPUVector(props.getFillColor) ? props.getFillColor : undefined;
     if (
@@ -200,8 +201,8 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
 
   override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
-    const {model} = this.state as GPUScatterplotLayerState;
-    const {styleBuffer: previousStyleBuffer} = this.state as GPUScatterplotLayerState;
+    const {model} = this.state;
+    const {styleBuffer: previousStyleBuffer} = this.state;
     if (!model || !previousStyleBuffer) return;
     const styleBuffer = resizeGPUVectorStyleBuffer(
       previousStyleBuffer,
@@ -258,7 +259,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
   }
 
   private destroyResources(): void {
-    const state = this.state as GPUScatterplotLayerState;
+    const state = this.state;
     const owned = state.model?.userData['ownedDefaultBuffers'] as Buffer[] | undefined;
     state.model?.destroy();
     owned?.forEach(buffer => buffer.destroy());

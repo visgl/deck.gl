@@ -1602,10 +1602,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Resolve draw overrides and layer depth defaults for one model. */
   protected getModelDrawOptions(
     model: LumaGPUVectorModel,
-    opts?: LayerDrawOptions
+    opts: LayerDrawOptions
   ): ModelDrawOptions | undefined {
-    const drawOptions = opts?.modelDrawOptions;
-    const depthDefaults = opts?.modelDepthDefaults;
+    const {modelDrawOptions: drawOptions, modelDepthDefaults: depthDefaults} = opts;
     if (!depthDefaults) return drawOptions;
 
     const pipelineParameters: RenderPipelineParameters = Object.fromEntries([

@@ -74,7 +74,7 @@ describe('FilteredScatterplotLayer resource lifecycle', () => {
     const model = {destroy: vi.fn()} as unknown as Model;
     const styleUniforms = {destroy: vi.fn()} as unknown as Buffer;
     const layer = makeLayer({positions, pointIds, drawCommands});
-    layer.state = {model, styleUniforms};
+    layer.state = {model, styleUniforms, staged: false};
 
     layer.finalizeState({} as LayerContext);
 
@@ -101,7 +101,11 @@ describe('FilteredScatterplotLayer rendering', () => {
     const pointIds = {} as Buffer;
     const setBindings = vi.fn();
     const layer = makeLayer({positions: oldPositions, pointIds: oldPointIds});
-    layer.state = {model: {setBindings} as unknown as Model, styleUniforms: {} as Buffer};
+    layer.state = {
+      model: {setBindings} as unknown as Model,
+      styleUniforms: {} as Buffer,
+      staged: false
+    };
 
     layer.updateState({
       props: {...layer.props, positions, pointIds},
@@ -130,7 +134,7 @@ describe('FilteredScatterplotLayer rendering', () => {
       highlightRadiusScale: 1.65,
       opacity: 0.75
     });
-    layer.state = {model, styleUniforms};
+    layer.state = {model, styleUniforms, staged: false};
     Object.defineProperty(layer, 'context', {value: {viewport}});
 
     const modelDrawOptions = {pipelineParameters: {depthWriteEnabled: false}};
@@ -167,7 +171,7 @@ describe('FilteredScatterplotLayer rendering', () => {
     } as unknown as Model;
     const styleUniforms = {write: vi.fn()} as unknown as Buffer;
     const stagedLayer = makeLayer({staged: true, drawCommands});
-    stagedLayer.state = {model, styleUniforms};
+    stagedLayer.state = {model, styleUniforms, staged: true};
     stagedLayer.updateState({
       props: stagedLayer.props,
       oldProps: {...stagedLayer.props, staged: false}

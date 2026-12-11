@@ -246,6 +246,8 @@ const GPU_PATH_SHADER = makePathShaderWGSL({
 class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   static override layerName = 'PreparedPathLayer';
 
+  declare state: StoragePathLayerState;
+
   override getAttributeManager() {
     return null;
   }
@@ -257,8 +259,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as StoragePathLayerState).model?.userData['boundInputs'] ??
-      []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     if (
       props.paths !== boundInputs[0] ||
       props.colors !== boundInputs[1] ||
@@ -273,13 +274,13 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   override getModels() {
-    const model = (this.state as StoragePathLayerState | undefined)?.model;
+    const model = this.state?.model;
     return model ? [model] : [];
   }
 
   override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
-    const {model, temporalBuffer} = this.state as StoragePathLayerState;
+    const {model, temporalBuffer} = this.state;
     if (!model || !temporalBuffer) return;
     const values = new ArrayBuffer(16);
     const floats = new Float32Array(values);
@@ -366,7 +367,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   }
 
   private destroyModel(): void {
-    const state = this.state as StoragePathLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.temporalBuffer?.destroy();
     state.defaultTimestampBuffer?.destroy();

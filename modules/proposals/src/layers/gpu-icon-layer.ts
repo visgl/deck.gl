@@ -72,6 +72,8 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> { let corners = array<vec2<f32>, 6>(
 /** Chunk-preserving GPUVector icon layer. */
 export class GPUIconLayer extends Layer<GPUIconLayerProps> {
   static override layerName = 'GPUIconLayer';
+
+  declare state: GPUIconLayerState;
   override getAttributeManager() {
     return null;
   }
@@ -175,12 +177,11 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
     this.setState({model, styleBuffer, defaults} satisfies GPUIconLayerState);
   }
   override getModels(): GPUVectorModel[] {
-    const model = (this.state as GPUIconLayerState).model;
+    const model = this.state.model;
     return model ? [model] : [];
   }
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as GPUIconLayerState).model?.userData['boundInputs'] ??
-      []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     const colors = isGPUVector(props.getColor) ? props.getColor : undefined;
     const sizes = isGPUVector(props.getSize) ? props.getSize : undefined;
     const angles = isGPUVector(props.getAngle) ? props.getAngle : undefined;
@@ -201,8 +202,8 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
   }
   override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
-    const {model} = this.state as GPUIconLayerState;
-    const {styleBuffer: previousStyleBuffer} = this.state as GPUIconLayerState;
+    const {model} = this.state;
+    const {styleBuffer: previousStyleBuffer} = this.state;
     if (!model || !previousStyleBuffer) return;
     const styleBuffer = resizeGPUVectorStyleBuffer(
       previousStyleBuffer,
@@ -265,7 +266,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
     super.finalizeState(context);
   }
   private destroyResources(): void {
-    const state = this.state as GPUIconLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.styleBuffer?.destroy();
     state.defaults.forEach(buffer => buffer.destroy());
