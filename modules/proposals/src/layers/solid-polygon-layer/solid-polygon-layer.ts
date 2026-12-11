@@ -69,6 +69,7 @@ struct VertexOutput {
 export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProps> {
   static override layerName = 'StorageSolidPolygonLayer';
 
+  /** The GPU model owned by this polygon layer. */
   declare state: StorageSolidPolygonLayerState;
 
   override getAttributeManager() {

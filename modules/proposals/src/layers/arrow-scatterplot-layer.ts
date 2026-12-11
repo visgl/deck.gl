@@ -51,6 +51,7 @@ type ArrowScatterplotLayerState = {
 export class ArrowScatterplotLayer extends CompositeLayer<ArrowScatterplotLayerProps> {
   static override layerName = 'ArrowScatterplotLayer';
 
+  /** GPU vectors owned by the Arrow scatterplot adapter. */
   declare state: ArrowScatterplotLayerState;
 
   override initializeState(): void {

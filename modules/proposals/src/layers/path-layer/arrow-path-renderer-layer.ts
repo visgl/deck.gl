@@ -509,6 +509,7 @@ type ArrowPathLayerState = {
 export class ArrowPathRendererLayer extends Layer<ArrowPathLayerProps> {
   static override layerName = 'ArrowPathRendererLayer';
 
+  /** Prepared path batches and pending source load state. */
   declare state: ArrowPathLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},

@@ -185,6 +185,7 @@ fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
 export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProps> {
   static override layerName = 'FilteredScatterplotLayer';
 
+  /** The point model, style uniforms, and staging state. */
   declare state: FilteredScatterplotLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},

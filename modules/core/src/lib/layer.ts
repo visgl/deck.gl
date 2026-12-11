@@ -69,6 +69,12 @@ const TRACE_FINALIZE = 'layer.finalize';
 const TRACE_MATCHED = 'layer.matched';
 
 const MAX_PICKING_COLOR_CACHE_SIZE = 2 ** 24 - 1;
+const LAYER_DEPTH_BIAS_STEP = -100;
+
+// Preserve the deprecated prop's callable default for existing applications.
+function getDefaultPolygonOffset({layerIndex}: {layerIndex: number}): [number, number] {
+  return [0, layerIndex * LAYER_DEPTH_BIAS_STEP];
+}
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -203,6 +209,7 @@ const defaultProps: DefaultProps<LayerProps> = {
   loaders: {type: 'array', value: [], optional: true, ignore: true},
 
   autoDepthBias: true,
+  getPolygonOffset: {type: 'function', value: getDefaultPolygonOffset, optional: true},
 
   // Selection/Highlighting
   highlightedObjectIndex: null,
@@ -1684,8 +1691,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   #getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
     const {autoDepthBias, getPolygonOffset} = this.props;
     const layerIndex = uniforms.layerIndex ?? 0;
-    const offset = autoDepthBias ? getPolygonOffset?.(uniforms) : undefined;
-    const depthBias = Math.round(offset?.[1] ?? -layerIndex * 100) || 0;
+    const offset =
+      autoDepthBias && getPolygonOffset !== getDefaultPolygonOffset
+        ? getPolygonOffset?.(uniforms)
+        : undefined;
+    const depthBias = Math.round(offset?.[1] ?? layerIndex * LAYER_DEPTH_BIAS_STEP) || 0;
     return {
       depthWriteEnabled: true,
       depthCompare: 'less-equal',

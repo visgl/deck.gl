@@ -34,6 +34,7 @@ type StorageTextLayerState = {
 export class StorageTextLayer extends Layer<StorageTextLayerProps> {
   static override layerName = 'StorageTextLayer';
 
+  /** The renderer and text data used by this layer. */
   declare state: StorageTextLayerState;
 
   override getAttributeManager() {

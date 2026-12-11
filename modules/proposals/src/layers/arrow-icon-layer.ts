@@ -80,6 +80,7 @@ type ArrowIconLayerState = {
 export class ArrowIconLayer extends CompositeLayer<ArrowIconLayerProps> {
   static override layerName = 'ArrowIconLayer';
 
+  /** GPU vectors owned by the Arrow icon adapter. */
   declare state: ArrowIconLayerState;
 
   override initializeState(): void {

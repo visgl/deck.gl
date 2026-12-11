@@ -209,6 +209,7 @@ type ArrowPolygonLayerState = {
 export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   static override layerName = 'ArrowPolygonLayer';
 
+  /** Polygon renderer and the source batches it is drawing. */
   declare state: ArrowPolygonLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},

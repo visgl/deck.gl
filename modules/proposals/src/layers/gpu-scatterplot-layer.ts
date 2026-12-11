@@ -108,6 +108,7 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> {
 export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
   static override layerName = 'GPUScatterplotLayer';
 
+  /** The scatterplot model and its style buffer. */
   declare state: GPUScatterplotLayerState;
 
   override getAttributeManager() {

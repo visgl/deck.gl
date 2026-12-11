@@ -381,6 +381,7 @@ type ArrowTextLayerState = {
 export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   static override layerName = 'ArrowTextLayer';
 
+  /** Text renderer, source batches, and pending load state. */
   declare state: ArrowTextLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},

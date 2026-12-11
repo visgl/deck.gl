@@ -95,6 +95,7 @@ struct EdgeVertexOutput {
 export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
   static override layerName = 'GPUGraphEdgeLayer';
 
+  /** The edge model and its style uniform buffer. */
   declare state: GPUGraphEdgeLayerState;
   static override defaultProps = {parameters: EDGE_BLEND_PARAMETERS};
 

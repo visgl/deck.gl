@@ -73,6 +73,7 @@ fn getCorner(vertexIndex: u32) -> vec2<f32> { let corners = array<vec2<f32>, 6>(
 export class GPUIconLayer extends Layer<GPUIconLayerProps> {
   static override layerName = 'GPUIconLayer';
 
+  /** The icon model and its style buffer. */
   declare state: GPUIconLayerState;
   override getAttributeManager() {
     return null;

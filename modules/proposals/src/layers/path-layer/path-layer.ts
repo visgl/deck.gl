@@ -246,6 +246,7 @@ const GPU_PATH_SHADER = makePathShaderWGSL({
 class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
   static override layerName = 'PreparedPathLayer';
 
+  /** The GPU model and temporal buffer owned by this path layer. */
   declare state: StoragePathLayerState;
 
   override getAttributeManager() {

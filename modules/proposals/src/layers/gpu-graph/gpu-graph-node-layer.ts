@@ -202,6 +202,7 @@ fn encodeNodePickingColor(vertex: u32) -> vec3<f32> {
 export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   static override layerName = 'GPUGraphNodeLayer';
 
+  /** The node model and its style uniform buffer. */
   declare state: GPUGraphNodeLayerState;
   static override defaultProps = {parameters: NODE_BLEND_PARAMETERS};
 

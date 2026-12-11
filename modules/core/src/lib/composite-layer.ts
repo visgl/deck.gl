@@ -202,7 +202,7 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
       visible,
       parameters,
       autoDepthBias,
-      getPolygonOffset,
+      ...(getPolygonOffset !== undefined && {getPolygonOffset}),
       highlightedObjectIndex,
       autoHighlight,
       highlightColor,
