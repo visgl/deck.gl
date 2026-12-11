@@ -32,6 +32,7 @@ import type {
   FilterContext
 } from '@deck.gl/core';
 
+/** Content cutoff that never hides a label, for backgrounds drawn regardless of the characters. */
 const NO_CONTENT_CUTOFF: [number, number] = [0, 0];
 
 const TEXT_ANCHOR = {

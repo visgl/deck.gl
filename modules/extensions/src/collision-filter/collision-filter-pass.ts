@@ -8,6 +8,7 @@ import {Layer, _LayersPass as LayersPass, LayersPassRenderOptions, Viewport} fro
 type CollisionFilterPassRenderOptions = LayersPassRenderOptions & {};
 
 export default class CollisionFilterPass extends LayersPass {
+  /** Whether the current render writes label visibility cells rather than the collision map */
   private drawToCollisionVisibility = false;
 
   renderCollisionMap(framebuffer: Framebuffer, options: CollisionFilterPassRenderOptions) {
@@ -23,6 +24,7 @@ export default class CollisionFilterPass extends LayersPass {
     this.render({...options, clearColor, scissorRect, framebuffer, pass: 'collision'});
   }
 
+  /** Writes whether each label's bounds are unoccluded in the collision map to its cell. */
   renderCollisionVisibility(framebuffer: Framebuffer, options: CollisionFilterPassRenderOptions) {
     this.drawToCollisionVisibility = true;
     try {

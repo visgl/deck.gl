@@ -42,6 +42,7 @@ type _MultiIconLayerProps<DataT> = {
   /** @internal Byte convention to use for plain arrays forwarded by TextLayer. */
   outlineColorUseByteColors?: boolean;
 
+  /** Hides labels whose content box is cut off, in pixels. */
   contentCutoffPixels?: [width: number, height: number];
   contentAlignHorizontal?: ContentAlignModes;
   contentAlignVertical?: ContentAlignModes;

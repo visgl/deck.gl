@@ -143,6 +143,10 @@ export default class CollisionFilterExtension extends LayerExtension {
     });
   }
 
+  /**
+   * Refreshes the number of picking colors the layer's rows use when its data or instance count
+   * changes, so binary row indexes larger than the instance count get their own colors.
+   */
   updateState(
     this: Layer<CollisionFilterExtensionProps>,
     {props, changeFlags}: UpdateParameters<Layer<CollisionFilterExtensionProps>>
