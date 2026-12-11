@@ -1,0 +1,241 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+// Canvas sizing QA suite: every integration, pixel ratio and resize scenario, checked the same way.
+// See README.md in this folder for the matrix, the regressions it covers and the manual checks.
+
+import {device} from '@deck.gl/test-utils/vitest';
+import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+
+import {
+  checkFixture,
+  Fixture,
+  INTEGRATIONS,
+  setViewportSize,
+  settle,
+  type FixtureOptions,
+  type Integration
+} from './harness';
+
+const webglDescribe = device.type === 'webgl' ? describe : describe.skip;
+
+type Scenario = {
+  name: string;
+  /** Regressions this scenario guards against. */
+  issues: string;
+  /** Integrations it applies to. Defaults to all. */
+  integrations?: Integration[];
+  /** Fixture options, on top of the matrix's. */
+  options?: Partial<FixtureOptions>;
+  /** Runs after the fixture is created; the checks follow. */
+  run(fixture: Fixture): Promise<void>;
+};
+
+const MAP_INTEGRATIONS = INTEGRATIONS.filter(name => !name.startsWith('deck'));
+
+const SCENARIOS: Scenario[] = [
+  {
+    name: 'initial mount',
+    issues: '#10599 #10624 #10842',
+    async run() {}
+  },
+  {
+    name: 'container grows to an odd size',
+    issues: '#9666 #9886 #9918',
+    async run(fixture) {
+      fixture.resize(521, 389);
+      await settle();
+    }
+  },
+  {
+    name: 'container shrinks',
+    issues: '#9666 #9886',
+    async run(fixture) {
+      fixture.resize(301, 227);
+      await settle();
+    }
+  },
+  {
+    name: 'window resizes',
+    issues: '#9666 #9803',
+    options: {width: 400, height: 300},
+    async run(fixture) {
+      // The container follows the viewport, as a full-window map does.
+      Object.assign(fixture.container.style, {width: '90vw', height: '40vh'});
+      await settle();
+      await setViewportSize(500, 640);
+      await settle();
+    }
+  },
+  {
+    name: 'hidden, resized, then shown',
+    issues: '#9856 #10076',
+    async run(fixture) {
+      fixture.container.style.display = 'none';
+      await settle();
+      fixture.resize(480, 360);
+      await settle();
+      fixture.container.style.display = 'block';
+      await settle();
+    }
+  },
+  {
+    name: 'mounted while hidden, then shown',
+    issues: '#10076 #10599 #10842',
+    options: {hidden: true},
+    async run(fixture) {
+      fixture.container.style.display = 'block';
+      await settle();
+    }
+  },
+  {
+    name: 'overlay re-added after the map resized without it',
+    issues: '#10688',
+    integrations: MAP_INTEGRATIONS,
+    async run(fixture) {
+      fixture.removeOverlay();
+      fixture.resize(480, 360);
+      await settle();
+      fixture.addOverlay();
+      await fixture.waitForDeck();
+    }
+  },
+  {
+    name: 'map container moved to a larger host, then overlay re-added',
+    issues: '#10688',
+    integrations: MAP_INTEGRATIONS,
+    async run(fixture) {
+      // react-map-gl's `reuseMaps` keeps the map and moves its container to the next mount.
+      fixture.removeOverlay();
+      fixture.container.remove();
+      fixture.resize(500, 380);
+      const nextHost = document.createElement('div');
+      document.body.append(nextHost);
+      nextHost.append(fixture.container);
+      fixture.host.remove();
+      fixture.host = nextHost;
+      fixture.map!.resize();
+      fixture.addOverlay();
+      await fixture.waitForDeck();
+    }
+  },
+  {
+    name: 'overlay removed and re-added in the same tick',
+    issues: '#10681',
+    integrations: MAP_INTEGRATIONS,
+    async run(fixture) {
+      // React StrictMode replays the effect that adds the control.
+      fixture.removeOverlay();
+      fixture.addOverlay();
+      fixture.removeOverlay();
+      fixture.addOverlay();
+      await fixture.waitForDeck();
+    }
+  },
+  {
+    name: 'Deck recreated on the same container',
+    issues: '#10688 #11220',
+    integrations: ['deck', 'deck-canvas'],
+    async run(fixture) {
+      fixture.recreateDeck();
+      await fixture.waitForDeck();
+    }
+  },
+  {
+    name: 'fractional zoom with pitch and bearing',
+    issues: '#10173',
+    integrations: MAP_INTEGRATIONS,
+    async run(fixture) {
+      fixture.map!.jumpTo({zoom: 11.37, pitch: 35, bearing: 17});
+      // Markers that leave the view are still checked for alignment, not for pixels.
+      await settle();
+    }
+  },
+  {
+    name: 'CSS zoom on an ancestor',
+    issues: '#10703 #10909',
+    async run(fixture) {
+      fixture.host.style.zoom = '2';
+      await settle();
+    }
+  }
+];
+
+/** Known failures on this branch, each with its open issue. Remove an entry once it passes. */
+const KNOWN_FAILURES: Record<string, string> = {};
+
+let consoleError: ReturnType<typeof vi.spyOn>;
+let consoleWarn: ReturnType<typeof vi.spyOn>;
+let fixture: Fixture | undefined;
+
+// Vitest scales its test frame down when the viewport does not fit the browser window, which
+// changes the frame's devicePixelRatio. These sizes fit the default headless window (1280x720).
+const VIEWPORT: [number, number] = [800, 600];
+
+beforeEach(async () => {
+  await setViewportSize(...VIEWPORT);
+  consoleError = vi.spyOn(console, 'error');
+  consoleWarn = vi.spyOn(console, 'warn');
+});
+
+afterEach(async () => {
+  fixture?.destroy();
+  fixture = undefined;
+  consoleError.mockRestore();
+  consoleWarn.mockRestore();
+  await setViewportSize(...VIEWPORT);
+});
+
+/** Messages from the test page that are unrelated to deck.gl. */
+const ENVIRONMENT_MESSAGES = ['Worker failed to load'];
+
+function getConsoleProblems(): string[] {
+  return [...consoleError.mock.calls, ...consoleWarn.mock.calls]
+    .map(args => args.map(String).join(' ').slice(0, 160))
+    .filter(message => !ENVIRONMENT_MESSAGES.some(known => message.includes(known)));
+}
+
+async function runCase(
+  integration: Integration,
+  scenario: Scenario,
+  useDevicePixels: boolean | number
+): Promise<void> {
+  fixture = new Fixture({integration, useDevicePixels, ...scenario.options});
+  await fixture.create();
+  await scenario.run(fixture);
+  const failures = [...checkFixture(fixture), ...fixture.errors, ...getConsoleProblems()];
+  expect(failures).toEqual([]);
+}
+
+// The page's pixel ratio comes from the Vitest project: `headless` runs at 1, and the
+// `canvas-sizing-dpr-*` projects launch the browser at 2 and 1.5. Emulating a ratio with the
+// DevTools protocol does not notify resize observers, so it cannot stand in for a real one.
+const DPR = window.devicePixelRatio;
+
+webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
+  for (const integration of INTEGRATIONS) {
+    for (const scenario of SCENARIOS) {
+      if (scenario.integrations && !scenario.integrations.includes(integration)) continue;
+      const name = `${integration} | ${scenario.name} (${scenario.issues})`;
+      const known = KNOWN_FAILURES[`${integration} | ${scenario.name} | dpr ${DPR}`];
+      const run = () => runCase(integration, scenario, true);
+      if (known) {
+        test.fails(`${name} [known: ${known}]`, run);
+      } else {
+        test(name, run);
+      }
+    }
+  }
+
+  // useDevicePixels only applies where Deck owns its canvas.
+  const OWN_CANVAS: Integration[] = ['deck', 'deck-canvas', 'maplibre-overlaid', 'mapbox-overlaid'];
+  for (const integration of OWN_CANVAS) {
+    for (const useDevicePixels of [false, 2]) {
+      for (const scenario of SCENARIOS.slice(0, 3)) {
+        const name = `${integration} | ${scenario.name} | useDevicePixels ${useDevicePixels} (${scenario.issues})`;
+        test(name, () => runCase(integration, scenario, useDevicePixels));
+      }
+    }
+  }
+});
