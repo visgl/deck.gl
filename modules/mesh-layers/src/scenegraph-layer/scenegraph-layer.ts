@@ -60,7 +60,7 @@ type GLTFInstantiatorOptions = Parameters<typeof createScenegraphsFromGLTF>[2];
 const DEFAULT_COLOR = [255, 255, 255, 255] as const;
 
 /** `pbrMaterial` without `pbrProjection`, which `PBR_USE_EXPLICIT_SURFACE` compiles out. */
-const pbrMaterialWithoutProjection = {
+const PBR_MATERIAL_WITHOUT_PROJECTION = {
   ...pbrMaterial,
   dependencies: pbrMaterial.dependencies?.filter(dep => dep.name !== 'pbrProjection')
 };
@@ -244,7 +244,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     const isWebGPU = this.context.device?.type === 'webgpu';
 
     if (this.props._lighting === 'pbr' || isWebGPU) {
-      pbr = pbrMaterialWithoutProjection;
+      pbr = PBR_MATERIAL_WITHOUT_PROJECTION;
       defines.PBR_USE_EXPLICIT_SURFACE = true;
       if (this.props._lighting === 'pbr') defines.LIGHTING_PBR = 1;
     } else {
