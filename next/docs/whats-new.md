@@ -105,6 +105,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 ### Examples[​](#examples "Direct link to Examples")
 
 * [Examples v10](https://deck.gl/next/examples-v10) have been updated to use Arrow loading and SQL accessors.
+* The [Old Maps example](https://deck.gl/next/examples/bitmap-layer) uses clickable pins to navigate between scans.
 
 ***
 
