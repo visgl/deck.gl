@@ -175,6 +175,34 @@ See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`,
 
 Equivalent of [deck.getViewports](../core/deck.md#getviewports): the viewports of the last render, such as the map's view. Returns an empty list before the overlay has drawn and after it is removed.
 
+## Using Widgets
+
+deck.gl [widgets](../widgets/overview.md) work with `MapboxOverlay`. The widget's `viewId` prop picks where it goes.
+
+Widgets without `viewId: 'mapbox'` are drawn in deck.gl's widget container over the map canvas, so they can overlap the map's own controls.
+
+Widgets with `viewId: 'mapbox'` are added to the map as [controls](https://docs.mapbox.com/mapbox-gl-js/api/markers/#icontrol), in the map's corner for their `placement`, so they stack with native controls such as `NavigationControl`. Widgets with `placement: 'fill'` cover the whole map.
+
+```ts
+const overlay = new MapboxOverlay({
+  widgets: [
+    // Stacked with the map's controls
+    new ScreenshotWidget({viewId: 'mapbox', placement: 'top-right'}),
+    // Set `container` so the basemap and its controls go fullscreen too
+    new FullscreenWidget({
+      viewId: 'mapbox',
+      placement: 'top-left',
+      container: map.getContainer()
+    }),
+    // Drawn in deck.gl's widget container
+    new PopupWidget({position: [0.45, 51.47], content: 'London'})
+  ]
+});
+
+map.addControl(overlay);
+map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+```
+
 ## Remarks
 
 ### Antialiasing
