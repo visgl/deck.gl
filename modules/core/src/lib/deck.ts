@@ -5,6 +5,10 @@
 import LayerManager from './layer-manager';
 import ViewManager, {DEFAULT_CANVAS_ID} from './view-manager';
 import MapView from '../views/map-view';
+import GlobeViewport from '../viewports/globe-viewport';
+import type {GlobeViewProps, GlobeViewState} from '../views/globe-view';
+import {getSourceCRS} from '../shaderlib/project/coordinate-systems';
+import {vec4} from '@math.gl/core/matrix';
 import EffectManager from './effect-manager';
 import DeckRenderer from './deck-renderer';
 import DeckPicker from './deck-picker';
@@ -77,6 +81,101 @@ const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 /** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
 function getDeviceDebug(props: Pick<DeckProps, 'debug' | 'deviceProps'>): boolean | undefined {
   return props.deviceProps?.debug ?? props.debug;
+}
+
+/** Computes the maximum geographic elevation (in meters) across visible layers' bounds. */
+function getMaxLayerElevation(layers: Layer[], globeViewport: GlobeViewport): number {
+  let maxElevation = 0;
+  const transformedCorner: [number, number, number, number] = [0, 0, 0, 1];
+  for (const layer of layers) {
+    if (layer.isComposite || !layer.props.visible) {
+      continue;
+    }
+    const coordinateSystem = layer.props.coordinateSystem;
+    if (coordinateSystem === 'cartesian') {
+      continue;
+    }
+    let preproject: ((position: [number, number, number]) => [number, number, number]) | null =
+      null;
+    if (coordinateSystem !== 'meter-offsets') {
+      try {
+        const sourceCrs = getSourceCRS(coordinateSystem ?? 'default', globeViewport);
+        if (!sourceCrs) {
+          continue;
+        }
+        preproject = globeViewport.getPreprojection(sourceCrs).preproject ?? null;
+      } catch {
+        continue;
+      }
+    }
+    const bounds = layer.getBounds();
+    if (!bounds) {
+      continue;
+    }
+    const [minBound, maxBound] = bounds;
+    const minX = minBound[0];
+    const minY = minBound[1];
+    const minZ = minBound[2] ?? 0;
+    const maxX = maxBound[0];
+    const maxY = maxBound[1];
+    const maxZ = maxBound[2] ?? 0;
+    if (
+      !Number.isFinite(minX) ||
+      !Number.isFinite(minY) ||
+      !Number.isFinite(minZ) ||
+      !Number.isFinite(maxX) ||
+      !Number.isFinite(maxY) ||
+      !Number.isFinite(maxZ)
+    ) {
+      continue;
+    }
+    // Attribute bounds are measured after CPU preprojection; column and explicit bounds stay in source space.
+    const boundsAreSource = Boolean(
+      layer.state?.columns || (layer.props as {dataBounds?: unknown}).dataBounds
+    );
+    if (layer.internalState?.preproject && !boundsAreSource) {
+      if (maxZ > maxElevation) {
+        maxElevation = maxZ;
+      }
+      continue;
+    }
+    const origin = layer.props.coordinateOrigin;
+    const originX = origin?.[0] || 0;
+    const originY = origin?.[1] || 0;
+    const originZ = origin?.[2] || 0;
+    const modelMatrix = layer.props.modelMatrix;
+    if (!modelMatrix && !preproject) {
+      const elevation = maxZ + originZ;
+      if (Number.isFinite(elevation) && elevation > maxElevation) {
+        maxElevation = elevation;
+      }
+      continue;
+    }
+    const xs = minX === maxX ? [minX] : [minX, maxX];
+    const ys = minY === maxY ? [minY] : [minY, maxY];
+    const zs = minZ === maxZ ? [minZ] : [minZ, maxZ];
+    for (const bx of xs) {
+      for (const by of ys) {
+        for (const bz of zs) {
+          let x = bx;
+          let y = by;
+          let z = bz;
+          if (modelMatrix) {
+            vec4.transformMat4(transformedCorner, [x, y, z, 1], modelMatrix);
+            x = transformedCorner[0];
+            y = transformedCorner[1];
+            z = transformedCorner[2];
+          }
+          const input: [number, number, number] = [x + originX, y + originY, z + originZ];
+          const elevation = preproject ? preproject(input)[2] : input[2];
+          if (Number.isFinite(elevation) && elevation > maxElevation) {
+            maxElevation = elevation;
+          }
+        }
+      }
+    }
+  }
+  return maxElevation;
 }
 
 export type DeckMetrics = {
@@ -687,6 +786,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       // Make sure that any new layer gets initialized with the current viewport
       this.layerManager.setViewports(this.getViewports(), this.viewManager!.views);
       this.layerManager.setProps(resolvedProps);
+      this._updateGlobeMaximumElevation();
       this.effectManager!.setProps(resolvedProps);
       this.deckRenderer!.setProps(resolvedProps);
       this.deckPicker!.setProps(resolvedProps);
@@ -2025,6 +2125,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Update layers if needed (e.g. some async prop has loaded)
     // Note: This can trigger a redraw
     this.layerManager!.updateLayers();
+    this._updateGlobeMaximumElevation();
 
     // Perform picking request if any
     this._pickAndCallback();
@@ -2041,6 +2142,45 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   // Callbacks
+
+  /**
+   * Extends `GlobeViewport`'s automatic far plane from visible layers' maximum elevation
+   * so high-altitude data (such as satellites) is not clipped.
+   */
+  private _updateGlobeMaximumElevation(): void {
+    if (!this.viewManager || !this.layerManager) {
+      return;
+    }
+    const autoGlobeViewport = this.viewManager.getViewports().find(viewport => {
+      if (!(viewport instanceof GlobeViewport)) {
+        return false;
+      }
+      const view = this.viewManager!.getView(viewport.id);
+      if (!view) {
+        return false;
+      }
+      const viewProps = view.props as GlobeViewProps;
+      const viewState = view.filterViewState(this.viewManager!.getViewState(view)) as
+        | (GlobeViewState & {maximumElevation?: number})
+        | undefined;
+      return (
+        viewProps.farZMultiplier === undefined &&
+        viewProps.maximumElevation === undefined &&
+        viewState?.farZ === undefined &&
+        viewState?.maximumElevation === undefined
+      );
+    }) as GlobeViewport | undefined;
+
+    const maxElevation = autoGlobeViewport
+      ? getMaxLayerElevation(this.layerManager.getLayers(), autoGlobeViewport)
+      : 0;
+
+    if (this.viewManager.setAutoGlobeMaximumElevation(maxElevation)) {
+      if (this.viewManager.updateViewports()) {
+        this.layerManager.setViewports(this.getViewports(), this.viewManager.views);
+      }
+    }
+  }
 
   private _onViewStateChange(params: ViewStateChangeParameters & {viewId: string}) {
     // Let app know that view state is changing, and give it a chance to change it

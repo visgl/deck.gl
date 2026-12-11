@@ -152,6 +152,7 @@ export function toDoublePrecisionArray(
 }
 
 type LayerBounds = [number[], number[]];
+/** Merges a list of 2D or 3D layer bounding boxes, preserving Z when present. */
 export function mergeBounds(boundsList: (LayerBounds | null)[]): LayerBounds | null {
   let mergedBounds: LayerBounds | null = null;
   let isMerged = false;
@@ -162,19 +163,34 @@ export function mergeBounds(boundsList: (LayerBounds | null)[]): LayerBounds | n
     if (!mergedBounds) {
       mergedBounds = bounds;
     } else {
+      const hasZ =
+        (mergedBounds[0].length >= 3 && mergedBounds[1].length >= 3) ||
+        (bounds[0].length >= 3 && bounds[1].length >= 3);
       if (!isMerged) {
         // Copy to avoid mutating input bounds
-        mergedBounds = [
-          [mergedBounds[0][0], mergedBounds[0][1]],
-          [mergedBounds[1][0], mergedBounds[1][1]]
-        ];
+        mergedBounds = hasZ
+          ? [
+              [mergedBounds[0][0], mergedBounds[0][1], mergedBounds[0][2] ?? 0],
+              [mergedBounds[1][0], mergedBounds[1][1], mergedBounds[1][2] ?? 0]
+            ]
+          : [
+              [mergedBounds[0][0], mergedBounds[0][1]],
+              [mergedBounds[1][0], mergedBounds[1][1]]
+            ];
         isMerged = true;
+      } else if (hasZ && mergedBounds[0].length < 3) {
+        mergedBounds[0].push(0);
+        mergedBounds[1].push(0);
       }
 
       mergedBounds[0][0] = Math.min(mergedBounds[0][0], bounds[0][0]);
       mergedBounds[0][1] = Math.min(mergedBounds[0][1], bounds[0][1]);
       mergedBounds[1][0] = Math.max(mergedBounds[1][0], bounds[1][0]);
       mergedBounds[1][1] = Math.max(mergedBounds[1][1], bounds[1][1]);
+      if (hasZ) {
+        mergedBounds[0][2] = Math.min(mergedBounds[0][2], bounds[0][2] ?? 0);
+        mergedBounds[1][2] = Math.max(mergedBounds[1][2], bounds[1][2] ?? 0);
+      }
     }
   }
 

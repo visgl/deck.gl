@@ -359,3 +359,49 @@ test('GlobeView#view state accepts pitch, bearing, and maxPitch', () => {
   expect(viewport.pitch).toBe(30);
   expect(viewport.bearing).toBe(10);
 });
+
+// Regression for #11334: high-altitude data (e.g. geostationary orbits) clipped by far plane.
+test('GlobeViewport#maximumElevation keeps high-altitude points inside the far plane', () => {
+  const options = {width: 800, height: 600, longitude: 0, latitude: 0, zoom: 0};
+  const geoPoint = [135, 0, 35786000];
+  const antipodePoint = [180, 0, 35786000];
+  const baseline = new GlobeViewport(options);
+  const extended = new GlobeView({maximumElevation: 35786000}).makeViewport({
+    width: options.width,
+    height: options.height,
+    viewState: options
+  })!;
+
+  expect(baseline.project(geoPoint)[2]).toBeGreaterThan(1);
+  expect(extended.project([90, 0, 35786000])[2]).toBeLessThan(1);
+  expect(extended.project(geoPoint)[2]).toBeLessThan(1);
+  expect(extended.project(antipodePoint)[2]).toBeLessThan(1);
+  expect(extended.project(geoPoint).slice(0, 2)).toEqual(baseline.project(geoPoint).slice(0, 2));
+  expect(extended.cameraPosition).toEqual(baseline.cameraPosition);
+  expect(extended.viewMatrix).toEqual(baseline.viewMatrix);
+
+  const pitched = new GlobeViewport({...options, pitch: 45, zoom: 2, maximumElevation: 35786000});
+  expect(pitched.project(geoPoint)[2]).toBeLessThan(1);
+
+  const elevatedTarget = new GlobeViewport({
+    ...options,
+    position: [0, 0, 35786000],
+    maximumElevation: 35786000
+  });
+  expect(elevatedTarget.project(antipodePoint)[2]).toBeLessThan(1);
+});
+
+test('GlobeViewport#maximumElevation preserves defaults and explicit farZ overrides', () => {
+  const options = {width: 800, height: 600, longitude: 0, latitude: 0, zoom: 0};
+  const baseline = new GlobeViewport(options);
+
+  for (const maximumElevation of [0, -100, Number.NaN, Number.POSITIVE_INFINITY]) {
+    expect(new GlobeViewport({...options, maximumElevation}).projectionMatrix).toEqual(
+      baseline.projectionMatrix
+    );
+  }
+
+  expect(
+    new GlobeViewport({...options, farZ: 4, maximumElevation: 35786000}).projectionMatrix
+  ).toEqual(new GlobeViewport({...options, farZ: 4}).projectionMatrix);
+});
