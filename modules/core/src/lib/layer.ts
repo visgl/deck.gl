@@ -62,39 +62,53 @@ import type {AttributeOptions, BinaryAttribute} from './attribute/attribute';
 import type {RenderPass, RenderPassParameters, RenderPipelineParameters} from '@luma.gl/core';
 import type {PickingProps} from '../shaderlib/picking/picking';
 
+/** Trace event for layer change flag updates. */
 const TRACE_CHANGE_FLAG = 'layer.changeFlag';
+/** Trace event for layer initialization. */
 const TRACE_INITIALIZE = 'layer.initialize';
+/** Trace event for layer updates. */
 const TRACE_UPDATE = 'layer.update';
+/** Trace event for layer finalization. */
 const TRACE_FINALIZE = 'layer.finalize';
+/** Trace event for matching a new layer instance to its previous state. */
 const TRACE_MATCHED = 'layer.matched';
 
+/** Maximum byte length of the shared picking color cache. */
 const MAX_PICKING_COLOR_CACHE_SIZE = 2 ** 24 - 1;
+/** Constant depth bias increment for each successive layer. */
 const LAYER_DEPTH_BIAS_STEP = -100;
 
 // Preserve the deprecated prop's callable default for existing applications.
+/** Returns the legacy polygon offset tuple for the resolved layer index. */
 function getDefaultPolygonOffset({layerIndex}: {layerIndex: number}): [number, number] {
   return [0, layerIndex * LAYER_DEPTH_BIAS_STEP];
 }
 
+/** Shared immutable default for layers without supplied data. */
 const EMPTY_ARRAY = Object.freeze([]);
 
 // Only compare the same two viewports once
+/** Memoizes the equality check between successive layer viewports. */
 const areViewportsEqual = memoize(
   ({oldViewport, viewport}: {oldViewport: Viewport; viewport: Viewport}): boolean => {
     return oldViewport.equals(viewport);
   }
 );
 
+/** Shared storage for sequential picking colors. */
 let pickingColorCache = new Uint8ClampedArray(0);
 
+/** Returns the attribute used to select a rendered object for picking. */
 function getPickingAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
   return attributes.rowIndexes || attributes.pickingColors || attributes.instancePickingColors;
 }
 
+/** Returns the attribute that maps geometry to object indices. */
 function getPickingIndexAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
   return attributes.rowIndexes;
 }
 
+/** Returns the color attribute used by the picking shader. */
 function getPickingColorAttribute(attributes: Record<string, Attribute>): Attribute | undefined {
   return attributes.pickingColors || attributes.instancePickingColors;
 }
@@ -102,6 +116,7 @@ function getPickingColorAttribute(attributes: Record<string, Attribute>): Attrib
 /** Built-in highlight color, expressed in bytes. */
 const DEFAULT_HIGHLIGHT_COLOR = [0, 0, 128, 128];
 
+/** Default values and comparison rules shared by deck.gl layers. */
 const defaultProps: DefaultProps<LayerProps> = {
   // data: Special handling for null, see below
   data: {type: 'data', value: EMPTY_ARRAY, async: true},
@@ -217,10 +232,15 @@ const defaultProps: DefaultProps<LayerProps> = {
   highlightColor: {type: 'accessor', value: DEFAULT_HIGHLIGHT_COLOR}
 };
 
+/** Inputs supplied to a layer when its state may need updating. */
 export type UpdateParameters<LayerT extends Layer> = {
+  /** Current props for the layer update. */
   props: LayerT['props'];
+  /** Props from the previous layer update. */
   oldProps: LayerT['props'];
+  /** Layer context for the current update. */
   context: LayerContext;
+  /** Changes that prompted the current update. */
   changeFlags: ChangeFlags;
 };
 
@@ -244,38 +264,62 @@ export type LayerDrawOptions = {
   renderPassParameters?: RenderPassParameters;
 };
 
+/** State shared between successive instances of the same layer. */
 type SharedLayerState = {
   /** CRS of source positions and their CPU conversion into packed attributes. */
   sourceCrs?: CRSDescriptor | null;
+  /** Coordinate reference system used by packed GPU attributes. */
   packedCrs?: CRSDescriptor | null;
+  /** Transforms source positions into the packed coordinate system. */
   preproject?: ((position: number[]) => [number, number, number]) | null;
+  /** Transforms packed positions back into the source coordinate system. */
   unpreproject?: ((position: number[]) => [number, number, number]) | null;
+  /** Allows subclasses to store layer-specific state. */
   [key: string]: unknown;
 };
 
+/** Base class for deck.gl layers and their rendering lifecycle. */
 export default abstract class Layer<PropsT extends {} = {}> extends Component<
   PropsT & Required<LayerProps>
 > {
+  /** Default props inherited by subclasses. */
   static defaultProps: DefaultProps = defaultProps;
+
+  /** Name used by the layer manager and diagnostics. */
   static layerName: string = 'Layer';
 
-  static override get componentName() {
-    return Object.prototype.hasOwnProperty.call(this, 'layerName') ? this.layerName : '';
-  }
-
+  /** Framework-owned lifecycle state maintained by the layer manager. */
   internalState: LayerState<this> | null = null;
+
+  /** Tracks the layer’s current lifecycle stage. */
   lifecycle: Lifecycle = LIFECYCLE.NO_STATE; // Helps track and debug the life cycle of the layers
 
   // context and state can technically be null before a layer is initialized/matched.
   // However, they are most extensively accessed in a layer's lifecycle methods, where they are always defined.
   // Checking for null state constantly in layer implementation is unnecessarily verbose.
+  /** Rendering context shared with other layers in the same manager. */
   context!: LayerContext; // Will reference layer manager's context, contains state shared by layers
-  private _sourceCrs?: CRSDescriptor | null;
-  private _coordinateSystemLoading = false;
+
+  /** Source coordinate reference system resolved for this layer. */
+  #sourceCrs?: CRSDescriptor | null;
+
+  /** Whether coordinate system resolution is still in progress. */
+  #coordinateSystemLoading = false;
+
+  /** State retained when the layer manager matches a replacement layer instance. */
   state!: SharedLayerState; // Will be set to the shared layer state object during layer matching
 
+  /** Composite layer that created this sublayer, when applicable. */
   parent: Layer | null = null;
 
+  // Public methods and accessors
+
+  /** Returns the name declared directly by the layer class. */
+  static override get componentName() {
+    return Object.prototype.hasOwnProperty.call(this, 'layerName') ? this.layerName : '';
+  }
+
+  /** Returns the top-level layer in the composite hierarchy. */
   get root(): Layer {
     // eslint-disable-next-line
     let layer: Layer = this;
@@ -285,12 +329,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return layer;
   }
 
+  /** Formats the layer class and identifier for diagnostics. */
   toString(): string {
     const className = (this.constructor as typeof Layer).layerName || this.constructor.name;
     return `${className}({id: '${this.props.id}'})`;
   }
-
-  // Public API for users
 
   /** Projects a point with current view state from the current layer's coordinate system to screen */
   project(xyz: number[]): number[] {
@@ -348,8 +391,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     });
   }
 
-  // Public API for custom layer implementation
-
   /** `true` if this layer renders other layers */
   get isComposite(): boolean {
     return false;
@@ -385,7 +426,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Returns true if all async resources are loaded */
   get isLoaded(): boolean {
     return this.internalState
-      ? !this._coordinateSystemLoading &&
+      ? !this.#coordinateSystemLoading &&
           !this.internalState.isAsyncPropLoading() &&
           !this.internalState.accessorQueries?.pending
       : false;
@@ -393,61 +434,18 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   /** Whether the source CRS is available for lifecycle and draw operations. */
   get isCoordinateSystemLoaded(): boolean {
-    return !this._coordinateSystemLoading;
+    return !this.#coordinateSystemLoading;
   }
 
   /** (Internal) Install a resolved source CRS, or block the layer while it loads. */
   _setSourceCrs(sourceCrs: CRSDescriptor | null | undefined): void {
-    this._coordinateSystemLoading = sourceCrs === undefined;
+    this.#coordinateSystemLoading = sourceCrs === undefined;
     if (sourceCrs === undefined) return;
-    this._sourceCrs = sourceCrs;
+    this.#sourceCrs = sourceCrs;
     if (this.internalState) {
       this.internalState.sourceCrs = sourceCrs;
-      this._updatePreprojection(this.internalState.viewport || this.context.viewport);
+      this.#updatePreprojection(this.internalState.viewport || this.context.viewport);
     }
-  }
-
-  private _updatePreprojection(viewport: Viewport): boolean {
-    const internalState = this.internalState!;
-    const needsPreprojection = !supportsSourceCRS(
-      viewport.projectionMode,
-      internalState.sourceCrs,
-      viewport.crs
-    );
-    // Only the source-to-packed conversion affects attributes. Camera precision,
-    // target common space and subdivision are handled separately from packing.
-    const signature = JSON.stringify([
-      internalState.sourceCrs?.signature,
-      needsPreprojection
-        ? viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL
-          ? viewport.crs?.signature
-          : 'WGS84'
-        : null
-    ]);
-    const changed = internalState.preprojectionSignature !== signature;
-    if (changed) {
-      Object.assign(internalState, viewport.getPreprojection(internalState.sourceCrs));
-      internalState.preprojectionSignature = signature;
-      internalState.preprojectionChanged = true;
-    }
-    const tessellationSignature = JSON.stringify([
-      viewport.crs?.signature,
-      viewport.projectionSignature
-    ]);
-    const geometryChanged = internalState.tessellationSignature !== tessellationSignature;
-    internalState.tessellationSignature = tessellationSignature;
-    // Subclasses can replace state during initializeState; publish the retained pair
-    // again before updates without allocating new conversion functions each frame.
-    Object.assign(this.state, {
-      sourceCrs: internalState.sourceCrs,
-      packedCrs: internalState.packedCrs,
-      preproject: internalState.preproject,
-      unpreproject: internalState.unpreproject
-    });
-    if ((changed || geometryChanged) && internalState.changeFlags) {
-      this.setChangeFlags({projectionChanged: true});
-    }
-    return changed || geometryChanged;
   }
 
   /** Returns true if using shader-based WGS84 longitude wrapping */
@@ -525,6 +523,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return scale > 0 ? step / scale : 0;
   }
 
+  /** Returns whether layer positions require high-precision attributes. */
   use64bitPositions(): boolean {
     const {coordinateSystem} = this.props;
     return (
@@ -536,7 +535,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     );
   }
 
-  // Event handling
+  /** Calls the layer hover handler and reports whether it handled the event. */
   onHover(info: PickingInfo, pickingEvent): boolean {
     if (this.props.onHover) {
       return this.props.onHover(info, pickingEvent) || false;
@@ -544,6 +543,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return false;
   }
 
+  /** Calls the layer click handler and reports whether it handled the event. */
   onClick(info: PickingInfo, pickingEvent): boolean {
     if (this.props.onClick) {
       return this.props.onClick(info, pickingEvent) || false;
@@ -551,15 +551,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return false;
   }
 
-  // Returns the picking color that doesn't match any subfeature
-  // Use if some graphics do not belong to any pickable subfeature
-  // @return {Array} - a black color
+  /** Returns the picking color reserved for no selected object. */
   nullPickingColor() {
     return [0, 0, 0];
   }
 
-  // Returns the picking color that doesn't match any subfeature
-  // Use if some graphics do not belong to any pickable subfeature
+  /** Encodes an object index as a picking color. */
   encodePickingColor(i, target: number[] = []): [number, number, number] {
     target[0] = (i + 1) & 255;
     target[1] = ((i + 1) >> 8) & 255;
@@ -567,9 +564,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return target as [number, number, number];
   }
 
-  // Returns the index corresponding to a picking color that doesn't match any subfeature
-  // @param {Uint8Array} color - color array to be decoded
-  // @return {Array} - the decoded picking color
+  /** Decodes a picking color to its original object index. */
   decodePickingColor(color) {
     assert(color instanceof Uint8Array);
     const [i1, i2, i3] = color;
@@ -616,168 +611,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return null;
   }
 
-  // Default implementation
+  /** Returns the coordinate bounds of the layer’s position attributes. */
   getBounds(): [number[], number[]] | null {
     return this.getAttributeManager()?.getBounds(['positions', 'instancePositions']);
-  }
-
-  // / LIFECYCLE METHODS - overridden by the layer subclasses
-
-  /**
-   * Returns selected column inputs, optionally including compatible fields from loaded Arrow data.
-   * Explicit props take precedence. Unselected columns use binary attributes or accessors.
-   * Selected inputs are returned without conversion or ownership changes.
-   */
-  protected resolveColumns(
-    definitions: ColumnDefinitions,
-    useTable = false
-  ): Record<string, unknown> {
-    const data = useTable ? this.getColumnData() : this.props.data;
-    const props =
-      data === this.props.data ? this.props : Object.create(this.props, {data: {value: data}});
-    return resolveColumns(props, definitions, useTable);
-  }
-
-  /** Returns the table used by column-aware layers while leaving the loaded prop intact. */
-  protected getColumnData(): LayerData<unknown> {
-    const data = unwrapLoaderArrowResult(this.props.data) as LayerData<unknown>;
-    if (
-      Array.isArray(data) &&
-      data.length === 0 &&
-      !this.internalState?.isAsyncPropLoading('data')
-    ) {
-      const columns = this.props[ROW_ACCESSOR_COLUMNS_SYMBOL];
-      for (const [name, column] of Object.entries(columns ?? {})) {
-        const type = this.props[PROP_TYPES_SYMBOL][name];
-        if (
-          type?.type === 'accessor' &&
-          'arrowWithExtensions' in type &&
-          type.arrowWithExtensions
-        ) {
-          return {length: column.length};
-        }
-      }
-    }
-    return data;
-  }
-
-  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
-  private getSQLFunctions() {
-    return Array.from(
-      new Map(
-        [...(this.context.sqlFunctions ?? []), ...(this.props.sqlFunctions ?? [])].map(fn => [
-          fn.name.toUpperCase(),
-          fn
-        ])
-      ).values()
-    );
-  }
-
-  /** Evaluates opted-in SQL accessors against the loaded data, preserving source row order. */
-  private updateAccessorQueries(): void {
-    const state = this.internalState!;
-    const queries = this.props[ACCESSOR_QUERIES_SYMBOL];
-    if (!queries) {
-      state.accessorQueries = undefined;
-      return;
-    }
-    const source = this.props.data;
-    if (
-      source == null ||
-      (Array.isArray(source) && source.length === 0) ||
-      (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(source)))
-    ) {
-      state.accessorQueries = undefined;
-      return;
-    }
-    const parseExpression = this.context.sqlParser?.parseExpression;
-    const functions = this.getSQLFunctions();
-    const expressions = Object.fromEntries(
-      Object.entries(queries).map(([name, query]) => [name, query.sql])
-    );
-    const previous = state.accessorQueries;
-    const matches = (layer: Layer) => {
-      const inputs = layer.props[ACCESSOR_QUERIES_SYMBOL];
-      return (
-        inputs &&
-        layer.props.data === source &&
-        layer.context.sqlParser?.parseExpression === parseExpression &&
-        deepEqual(layer.getSQLFunctions(), functions, 1) &&
-        Object.keys(inputs).length === Object.keys(expressions).length &&
-        Object.entries(expressions).every(([name, sql]) => inputs[name]?.sql === sql)
-      );
-    };
-    const apply = (layer: Layer, columns: NonNullable<typeof previous>['columns']) => {
-      for (const [name, input] of Object.entries(layer.props[ACCESSOR_QUERIES_SYMBOL]!)) {
-        input.column = columns?.[name];
-      }
-    };
-    if (
-      previous &&
-      previous.source === source &&
-      previous.parseExpression === parseExpression &&
-      deepEqual(previous.functions, functions, 1) &&
-      deepEqual(previous.expressions, expressions, 1)
-    ) {
-      apply(this, previous.columns);
-      return;
-    }
-
-    const request: NonNullable<typeof state.accessorQueries> = {
-      source,
-      expressions,
-      parseExpression,
-      functions,
-      scales: previous?.scales,
-      pending: true
-    };
-    state.accessorQueries = request;
-    apply(this, undefined);
-
-    const currentLayer = () => {
-      const layer = state.layer;
-      return state.accessorQueries === request && layer && matches(layer) ? layer : null;
-    };
-    void import('../arrow/accessor-queries')
-      .then(({evaluateAccessorQueries}) =>
-        evaluateAccessorQueries(source, expressions, parseExpression, previous, functions)
-      )
-      .then(
-        ({table, scales}) => {
-          const layer = currentLayer();
-          if (layer) {
-            request.table = table;
-            request.scales = Object.keys(scales).length ? scales : undefined;
-            request.pending = false;
-            request.columns = Object.fromEntries(
-              Object.keys(expressions).map(name => [name, table.getChild(name)!])
-            );
-            apply(layer, request.columns);
-            layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
-            layer.setNeedsUpdate();
-          }
-        },
-        error => {
-          const layer = currentLayer();
-          if (layer) {
-            request.scales = undefined;
-            request.pending = false;
-            layer.setNeedsUpdate();
-            layer.raiseError(error, 'evaluating SQL accessors');
-            layer.setChangeFlags({dataChanged: 'SQL accessor evaluation failed'});
-          }
-        }
-      );
-  }
-
-  /** Returns whether the caller supplied a SQL expression for this accessor. */
-  protected hasAccessorQuery(name: string): boolean {
-    return Boolean(this.props[ACCESSOR_QUERIES_SYMBOL]?.[name]);
-  }
-
-  /** Returns the current row-aligned SQL accessor results with their Arrow field metadata. */
-  protected getAccessorQueryTable() {
-    return this.internalState?.accessorQueries?.table;
   }
 
   /**
@@ -891,15 +727,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
-  // If state has a model, draw it with supplied uniforms
+  /** Draws the layer’s models with the options for the current pass. */
   draw(opts: LayerDrawOptions) {
     for (const model of this.getModels()) {
       model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 
-  // called to populate the info object that is passed to the event handler
-  // @return null to cancel event
+  /** Attaches the picked row to the supplied picking information. */
   getPickingInfo({info, mode, sourceLayer}: GetPickingInfoParams) {
     const {index} = info;
 
@@ -914,10 +749,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
     return info;
   }
-
-  // END LIFECYCLE METHODS
-
-  // / INTERNAL METHODS - called by LayerManager, DeckRenderer and DeckPicker
 
   /** (Internal) Propagate an error event through the system */
   raiseError(error: Error, message: string): void {
@@ -938,7 +769,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       clearRedrawFlags: boolean;
     } = {clearRedrawFlags: false}
   ): string | false {
-    return this._getNeedsRedraw(opts);
+    return this.#getNeedsRedraw(opts);
   }
 
   /** (Internal) Checks if this layer needs a deep update */
@@ -952,7 +783,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.internalState.needsUpdate ||
       this.internalState.changeFlags.projectionChanged ||
       this.hasUniformTransition() ||
-      this.shouldUpdateState(this._getUpdateParams())
+      this.shouldUpdateState(this.#getUpdateParams())
     );
     // End lifecycle method
   }
@@ -971,8 +802,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     if (!this.context.layerManager.isViewportReady(this)) return;
     const oldViewport = this.internalState.viewport;
     this.internalState.viewport = viewport;
-    if (this._coordinateSystemLoading) return;
-    const projectionChanged = this._updatePreprojection(viewport);
+    if (this.#coordinateSystemLoading) return;
+    const projectionChanged = this.#updatePreprojection(viewport);
 
     if (!oldViewport || !areViewportsEqual({oldViewport, viewport})) {
       this.setChangeFlags({
@@ -991,6 +822,476 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         this._update();
       }
     }
+  }
+
+  /** (Internal) Sets the picking color at the specified index to null picking color. Used for multi-depth picking.
+     This method may be overriden by layer implementations */
+  disablePickingIndex(objectIndex: number) {
+    const data = this.props.data as LayerData<any>;
+    if (!('attributes' in data) || isArrowTable(data)) {
+      this._disablePickingIndex(objectIndex);
+      return;
+    }
+
+    const attributes = this.getAttributeManager()?.getAttributes() || {};
+    const indexes = getPickingIndexAttribute(attributes);
+    const colors = getPickingColorAttribute(attributes);
+
+    const externalIndexAttribute =
+      indexes && data.attributes && (data.attributes[indexes.id] as BinaryAttribute);
+    if (externalIndexAttribute && externalIndexAttribute.value) {
+      const values = externalIndexAttribute.value;
+      for (let index = 0; index < data.length; index++) {
+        const i = indexes.getVertexOffset(index);
+        if (values[i] === objectIndex) {
+          this._disablePickingIndex(index);
+        }
+      }
+      return;
+    }
+
+    const externalColorAttribute =
+      colors && data.attributes && (data.attributes[colors.id] as BinaryAttribute);
+    if (externalColorAttribute && externalColorAttribute.value) {
+      const values = externalColorAttribute.value;
+      const objectColor = this.encodePickingColor(objectIndex);
+      for (let index = 0; index < data.length; index++) {
+        const i = colors.getVertexOffset(index);
+        if (
+          values[i] === objectColor[0] &&
+          values[i + 1] === objectColor[1] &&
+          values[i + 2] === objectColor[2]
+        ) {
+          this._disablePickingIndex(index);
+        }
+      }
+    } else {
+      this._disablePickingIndex(objectIndex);
+    }
+  }
+
+  /** (Internal) Re-enable all picking indices after multi-depth picking */
+  restorePickingColors(): void {
+    const attributes = this.getAttributeManager()?.getAttributes() || {};
+    const pickingAttribute = getPickingAttribute(attributes);
+    if (!pickingAttribute) {
+      if (this.internalState) {
+        this.internalState.disabledPickingIndices.length = 0;
+      }
+      return;
+    }
+    const colors = getPickingColorAttribute(attributes);
+    // The picking color cache may have been freed and then reallocated. This ensures we read from the currently allocated cache.
+    if (
+      // @ts-ignore (TS2531) this method is only called internally with internalState defined
+      this.internalState.usesPickingColorCache &&
+      colors &&
+      (colors.value as Uint8ClampedArray).buffer !== pickingColorCache.buffer
+    ) {
+      colors.value = pickingColorCache.subarray(0, (colors.value as Uint8ClampedArray).length);
+    }
+    pickingAttribute.updateSubBuffer({startOffset: 0});
+  }
+
+  /* eslint-disable max-statements */
+  /* (Internal) Called by layer manager when a new layer is found */
+  /** Initializes layer state, attributes, and extensions for the layer manager. */
+  _initialize(initialViewport?: Viewport) {
+    assert(!this.internalState); // finalized layer cannot be reused
+
+    const previousViewport = this.context.viewport;
+    // Initial projection and subclass setup must agree with the viewport selected
+    // for this layer, before rendering has had a chance to activate it.
+    this.context.viewport = initialViewport || previousViewport;
+    try {
+      debug(TRACE_INITIALIZE, this);
+
+      const attributeManager = this._getAttributeManager();
+
+      this.internalState = new LayerState<this>({
+        attributeManager,
+        layer: this
+      });
+      this.internalState.viewport = initialViewport;
+      this.#clearChangeFlags(); // populate this.internalState.changeFlags
+
+      this.state = {};
+      const coordinateSystem =
+        (this.props.coordinateSystem ?? 'default') === 'default'
+          ? this.context.viewport.isGeospatial
+            ? 'WGS84'
+            : 'cartesian'
+          : this.props.coordinateSystem;
+      const sourceCrs =
+        this.#sourceCrs === undefined ? resolveCRS(coordinateSystem) : this.#sourceCrs;
+      // LayerManager resolves asynchronous descriptors before initialization.
+      assert(!(sourceCrs instanceof Promise));
+      this.internalState.sourceCrs = sourceCrs;
+      this.#updatePreprojection(this.context.viewport);
+      // for backwards compatibility with older layers
+      // TODO - remove in next release
+      /* eslint-disable accessor-pairs */
+      Object.defineProperty(this.state, 'attributeManager', {
+        get: () => {
+          log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
+          return attributeManager;
+        }
+      });
+      /* eslint-enable accessor-pairs */
+
+      this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
+      this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
+
+      // Ensure any async props are updated
+      this.internalState.setAsyncProps(this.props);
+
+      // Call subclass lifecycle methods
+      this.initializeState(this.context);
+
+      // Initialize extensions
+      for (const extension of this.props.extensions) {
+        extension.initializeState.call(this, this.context, extension);
+      }
+      // End subclass lifecycle methods
+
+      // initializeState callback tends to clear state
+      this.setChangeFlags({
+        dataChanged: 'init',
+        propsChanged: 'init',
+        viewportChanged: true,
+        extensionsChanged: true
+      });
+
+      this._update();
+    } finally {
+      this.context.viewport = previousViewport;
+    }
+  }
+
+  /** (Internal) Called by layer manager to transfer state from an old layer */
+  _transferState(oldLayer: Layer<PropsT>): void {
+    debug(TRACE_MATCHED, this, this === oldLayer);
+
+    const {state, internalState} = oldLayer;
+
+    if (this === oldLayer) {
+      this.internalState?.refreshQueryParser();
+      return;
+    }
+
+    // Move internalState
+    this.internalState = internalState as LayerState<this>;
+
+    // Move state
+    this.state = state;
+    // We keep the state ref on old layers to support async actions
+    // oldLayer.state = null;
+
+    // Ensure any async props are updated
+    this.internalState.setAsyncProps(this.props);
+
+    this.#updateAccessorQueries();
+    this.#diffProps(this.props, this.internalState.getOldProps() as Layer<PropsT>['props']);
+  }
+
+  /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
+  _update(): void {
+    if (
+      !this.internalState ||
+      this.#coordinateSystemLoading ||
+      !this.context.layerManager.isViewportReady(this)
+    )
+      return;
+    this.#updatePreprojection(this.internalState?.viewport || this.context.viewport);
+    this.#updateAccessorQueries();
+    // Keep the current attributes until the new rows and SQL columns can be applied together.
+    if (this.internalState.accessorQueries?.pending) {
+      return;
+    }
+    // Call subclass lifecycle method
+    const stateNeedsUpdate = this.needsUpdate();
+    // End lifecycle method
+    debug(TRACE_UPDATE, this, stateNeedsUpdate);
+
+    if (!stateNeedsUpdate) {
+      return;
+    }
+    this.context.stats.get('Layer updates').incrementCount();
+
+    const currentProps = this.props;
+    const context = this.context;
+    const internalState = this.internalState as LayerState<this>;
+
+    const currentViewport = context.viewport;
+    const propsInTransition = this.#updateUniformTransition();
+    internalState.propsInTransition = propsInTransition;
+    // Use the first eligible viewport retained by this layer for lifecycle updates
+    // In multi-view applications, a layer may only be drawn in one of the views
+    // Which would make the "active" viewport different from the shared context
+    context.viewport = internalState.viewport || currentViewport;
+    // Overwrite this.props during update to use in-transition prop values
+    this.props = propsInTransition;
+
+    try {
+      const updateParams = this.#getUpdateParams();
+      const oldModels = this.getModels();
+      const coordinateSystemChanged = !areCRSEqual(
+        updateParams.props.coordinateSystem,
+        updateParams.oldProps.coordinateSystem
+      );
+      if (
+        internalState.preprojectionChanged ||
+        (this.internalState.preproject &&
+          (coordinateSystemChanged ||
+            !deepEqual(updateParams.props.modelMatrix, updateParams.oldProps.modelMatrix, 1) ||
+            !deepEqual(
+              updateParams.props.coordinateOrigin,
+              updateParams.oldProps.coordinateOrigin,
+              1
+            )))
+      ) {
+        const attributeManager = this.getAttributeManager();
+        for (const [name, attribute] of Object.entries(attributeManager?.attributes || {})) {
+          if (attribute.settings.transformSource === 'projection') {
+            // Layout-specific wrappers compose projection themselves; retain them
+            // while refreshing only the transform installed by usePositionTransforms.
+            if (
+              'transform' in attribute.settings &&
+              (!attribute.settings.transform || attribute.settings.transform === transformPosition)
+            ) {
+              attribute.settings.transform = this.usePositionTransforms().transform;
+            }
+            attributeManager!.invalidate(name);
+          }
+        }
+      }
+
+      // Safely call subclass lifecycle methods
+      if (context.device) {
+        this.updateState(updateParams);
+      } else {
+        try {
+          this.updateState(updateParams);
+        } catch (error) {
+          // ignore error if gl context is missing
+        }
+      }
+      // Execute extension updates
+      for (const extension of this.props.extensions) {
+        extension.updateState.call(this, updateParams, extension);
+      }
+
+      this.setNeedsRedraw();
+      // Check if attributes need recalculation
+      this._updateAttributes();
+
+      const modelChanged = this.getModels()[0] !== oldModels[0];
+      this._postUpdate(updateParams, modelChanged);
+      // End subclass lifecycle methods
+    } finally {
+      // Restore shared context
+      context.viewport = currentViewport;
+      this.props = currentProps;
+      this.#clearChangeFlags();
+      internalState.needsUpdate = false;
+      internalState.preprojectionChanged = false;
+      internalState.resetOldProps();
+    }
+  }
+
+  /* eslint-enable max-statements */
+
+  /** (Internal) Called by manager when layer is about to be disposed 
+      Note: not guaranteed to be called on application shutdown */
+  _finalize(): void {
+    debug(TRACE_FINALIZE, this);
+
+    // Call subclass lifecycle method
+    this.finalizeState(this.context);
+    // Finalize extensions
+    for (const extension of this.props.extensions) {
+      extension.finalizeState.call(this, this.context, extension);
+    }
+  }
+
+  /** Prepares the layer and draws it with parameters scoped to the active pass. */
+  _drawLayer({
+    renderPass,
+    shaderModuleProps = null,
+    uniforms = {},
+    parameters = {},
+    pipelineParameters,
+    renderPassParameters
+  }: {
+    renderPass: RenderPass;
+    shaderModuleProps: any;
+    uniforms: any;
+    parameters: LumaParameters;
+    pipelineParameters?: RenderPipelineParameters;
+    renderPassParameters?: RenderPassParameters;
+  }): void {
+    // SQL accessors can defer the first update that creates the layer models.
+    if (this.props[ACCESSOR_QUERIES_SYMBOL] && !this.internalState?.propsInTransition) {
+      return;
+    }
+    this.#updateAttributeTransition();
+
+    const currentProps = this.props;
+    const context = this.context;
+    // Overwrite this.props during redraw to use in-transition prop values
+    // `internalState.propsInTransition` could be missing if `updateState` failed
+    // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
+    this.props = this.internalState.propsInTransition || currentProps;
+
+    try {
+      // TODO/ib - hack move to luma Model.draw
+      if (shaderModuleProps) {
+        this.setShaderModuleProps(shaderModuleProps);
+      }
+
+      // Use the pass's pipeline overrides or fall back to legacy layer parameters.
+      // Resolve depth defaults per model so explicit overrides and model settings can take precedence.
+      const modelDrawOptions: ModelDrawOptions = {
+        pipelineParameters: pipelineParameters ?? parameters
+      };
+      const modelDepthDefaults = this.#getModelDepthDefaults(uniforms);
+      const opts: LayerDrawOptions = {
+        renderPass,
+        shaderModuleProps,
+        uniforms,
+        parameters,
+        context,
+        modelDrawOptions,
+        modelDepthDefaults,
+        renderPassParameters
+      };
+      this.#drawWithRenderPassParameters(opts);
+    } finally {
+      this.props = currentProps;
+    }
+
+    // End lifecycle method
+  }
+
+  /** Returns the current change flags */
+  getChangeFlags(): ChangeFlags | undefined {
+    return this.internalState?.changeFlags;
+  }
+
+  /* eslint-disable complexity */
+  /** Dirty some change flags, will be handled by updateLayer */
+  setChangeFlags(flags: Partial<ChangeFlags>): void {
+    if (!this.internalState) {
+      return;
+    }
+    const {changeFlags} = this.internalState;
+
+    /* eslint-disable no-fallthrough, max-depth */
+    for (const key in flags) {
+      if (flags[key]) {
+        let flagChanged = false;
+        switch (key) {
+          case 'dataChanged':
+            // changeFlags.dataChanged may be `false`, a string (reason) or an array of ranges
+            const dataChangedReason = flags[key];
+            const prevDataChangedReason = changeFlags[key];
+            if (dataChangedReason && Array.isArray(prevDataChangedReason)) {
+              // Merge partial updates
+              changeFlags.dataChanged = Array.isArray(dataChangedReason)
+                ? prevDataChangedReason.concat(dataChangedReason)
+                : dataChangedReason;
+              flagChanged = true;
+            }
+
+          default:
+            if (!changeFlags[key]) {
+              changeFlags[key] = flags[key];
+              flagChanged = true;
+            }
+        }
+        if (flagChanged) {
+          debug(TRACE_CHANGE_FLAG, this, key, flags);
+        }
+      }
+    }
+    /* eslint-enable no-fallthrough, max-depth */
+
+    // Update composite flags
+    const propsOrDataChanged = Boolean(
+      changeFlags.dataChanged ||
+        changeFlags.updateTriggersChanged ||
+        changeFlags.propsChanged ||
+        changeFlags.extensionsChanged
+    );
+    changeFlags.propsOrDataChanged = propsOrDataChanged;
+    changeFlags.somethingChanged =
+      propsOrDataChanged ||
+      changeFlags.viewportChanged ||
+      changeFlags.projectionChanged ||
+      changeFlags.stateChanged;
+  }
+  /* eslint-enable complexity */
+
+  /** (Internal) called by layer manager to perform extra props validation (in development only) */
+  validateProps(): void {
+    validateProps(this.props);
+  }
+
+  /** (Internal) Called by deck picker when the hovered object changes to update the auto highlight */
+  updateAutoHighlight(info: PickingInfo): void {
+    if (this.props.autoHighlight && !Number.isInteger(this.props.highlightedObjectIndex)) {
+      this._updateAutoHighlight(info);
+    }
+  }
+
+  // Protected methods
+
+  /**
+   * Returns selected column inputs, optionally including compatible fields from loaded Arrow data.
+   * Explicit props take precedence. Unselected columns use binary attributes or accessors.
+   * Selected inputs are returned without conversion or ownership changes.
+   */
+  protected resolveColumns(
+    definitions: ColumnDefinitions,
+    useTable = false
+  ): Record<string, unknown> {
+    const data = useTable ? this.getColumnData() : this.props.data;
+    const props =
+      data === this.props.data ? this.props : Object.create(this.props, {data: {value: data}});
+    return resolveColumns(props, definitions, useTable);
+  }
+
+  /** Returns the table used by column-aware layers while leaving the loaded prop intact. */
+  protected getColumnData(): LayerData<unknown> {
+    const data = unwrapLoaderArrowResult(this.props.data) as LayerData<unknown>;
+    if (
+      Array.isArray(data) &&
+      data.length === 0 &&
+      !this.internalState?.isAsyncPropLoading('data')
+    ) {
+      const columns = this.props[ROW_ACCESSOR_COLUMNS_SYMBOL];
+      for (const [name, column] of Object.entries(columns ?? {})) {
+        const type = this.props[PROP_TYPES_SYMBOL][name];
+        if (
+          type?.type === 'accessor' &&
+          'arrowWithExtensions' in type &&
+          type.arrowWithExtensions
+        ) {
+          return {length: column.length};
+        }
+      }
+    }
+    return data;
+  }
+
+  /** Returns whether the caller supplied a SQL expression for this accessor. */
+  protected hasAccessorQuery(name: string): boolean {
+    return Boolean(this.props[ACCESSOR_QUERIES_SYMBOL]?.[name]);
+  }
+
+  /** Returns the current row-aligned SQL accessor results with their Arrow field metadata. */
+  protected getAccessorQueryTable() {
+    return this.internalState?.accessorQueries?.table;
   }
 
   /** Default implementation of attribute invalidation, can be redefined */
@@ -1073,14 +1374,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     this.updateAttributes(changedAttributes);
   }
 
-  /** Update attribute transitions. This is called in drawLayer, no model updates required. */
-  private _updateAttributeTransition() {
-    const attributeManager = this.getAttributeManager();
-    if (attributeManager) {
-      attributeManager.updateTransition();
-    }
-  }
-
   /** Converts a prop to its interpolation representation before a uniform transition starts. */
   protected getUniformTransitionValue(_propName: string, value: unknown): unknown {
     return value;
@@ -1089,22 +1382,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /** Returns whether the current prop value is an interpolated uniform transition value. */
   protected isUniformTransitionValue(propName: string): boolean {
     return !Object.hasOwn(this.props, COMPONENT_SYMBOL) && Object.hasOwn(this.props, propName);
-  }
-
-  /** Update uniform (prop) transitions. This is called in updateState, may result in model updates. */
-  private _updateUniformTransition(): Layer<PropsT>['props'] {
-    // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
-    const {uniformTransitions} = this.internalState;
-    if (uniformTransitions.active) {
-      // clone props
-      const propsInTransition = uniformTransitions.update();
-      const props = Object.create(this.props);
-      for (const key in propsInTransition) {
-        Object.defineProperty(props, key, {value: propsInTransition[key]});
-      }
-      return props;
-    }
-    return this.props;
   }
 
   /** Updater for the automatically populated instancePickingColors attribute */
@@ -1154,37 +1431,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     attribute.value = pickingColorCache.subarray(0, numInstances * 4);
   }
 
-  private _setGPUVectorModelAttributes(
-    model: GPUVectorModel,
-    attributeManager: AttributeManager,
-    changedAttributes: Record<string, Attribute>
-  ): void {
-    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
-    const bindings = attributeManager.getBufferGroupBindings(
-      changedAttributes,
-      model,
-      excludeAttributes
-    );
-    const attributes = {...attributeManager.getAttributes()};
-    let indexBuffer: Buffer | null | undefined;
-    for (const name in attributes) {
-      if (excludeAttributes[name] || bindings.groupedAttributeIds.has(name)) {
-        delete attributes[name];
-      } else if (attributes[name].settings.isIndexed) {
-        indexBuffer = attributes[name].getBuffer();
-        delete attributes[name];
-      }
-    }
-    const columns = attributeManager.getGPUVectors(attributes, {
-      ...bindings,
-      length: this.getNumInstances()
-    });
-    model.setGPUAttributes(columns, bindings.bufferLayouts);
-    if (indexBuffer !== undefined) {
-      model.setIndexBuffer(indexBuffer);
-    }
-  }
-
   /** Apply changed attributes to a rendering model or texture transform model. */
   // eslint-disable-next-line max-statements
   protected _setModelAttributes(
@@ -1202,11 +1448,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const attributeManager = this.getAttributeManager();
     const changedGroupAttributes = bufferGroupsUpdated ? {} : changedAttributes;
     if (model instanceof GPUVectorModel && attributeManager) {
-      this._setGPUVectorModelAttributes(model, attributeManager, changedGroupAttributes);
+      this.#setGPUVectorModelAttributes(model, attributeManager, changedGroupAttributes);
       return;
     }
     if (attributeManager?.hasBufferGroups()) {
-      this._setGroupedModelAttributes(model, attributeManager, changedGroupAttributes);
+      this.#setGroupedModelAttributes(model, attributeManager, changedGroupAttributes);
       return;
     }
 
@@ -1245,98 +1491,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     model.setConstantAttributes(constantAttributes);
   }
 
-  /** Apply explicit WebGPU buffer groups while preserving legacy bindings for fallbacks. */
-  private _setGroupedModelAttributes(
-    model: Model | LumaGPUVectorModel,
-    attributeManager: AttributeManager,
-    changedAttributes: {[id: string]: Attribute}
-  ) {
-    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
-    const bindings = attributeManager.getBufferGroupBindings(
-      changedAttributes,
-      model,
-      excludeAttributes
-    );
-
-    // Runtime state can make a declared group temporarily ineligible, e.g. during transitions.
-    // Refreshing the layout here lets the group safely fall back to standalone bindings.
-    model.setBufferLayout(bindings.bufferLayouts);
-
-    const attributeBuffers: Record<string, Buffer> = {...bindings.buffers};
-    const constantAttributes: Record<string, TypedArray> = {};
-    const attributes = attributeManager.getAttributes();
-
-    for (const name in attributes) {
-      if (excludeAttributes[name] || bindings.groupedAttributeIds.has(name)) {
-        continue;
-      }
-      const attribute = attributes[name];
-      const values = attribute.getValue();
-      for (const attributeName in values) {
-        const value = values[attributeName];
-        if (value instanceof Buffer) {
-          if (attribute.settings.isIndexed) {
-            model.setIndexBuffer(value);
-          } else {
-            attributeBuffers[attributeName] = value;
-          }
-        } else if (value) {
-          constantAttributes[attributeName] = value;
-        }
-      }
-    }
-
-    model.setAttributes(attributeBuffers);
-    model.setConstantAttributes(constantAttributes);
-  }
-
-  /** (Internal) Sets the picking color at the specified index to null picking color. Used for multi-depth picking.
-     This method may be overriden by layer implementations */
-  disablePickingIndex(objectIndex: number) {
-    const data = this.props.data as LayerData<any>;
-    if (!('attributes' in data) || isArrowTable(data)) {
-      this._disablePickingIndex(objectIndex);
-      return;
-    }
-
-    const attributes = this.getAttributeManager()?.getAttributes() || {};
-    const indexes = getPickingIndexAttribute(attributes);
-    const colors = getPickingColorAttribute(attributes);
-
-    const externalIndexAttribute =
-      indexes && data.attributes && (data.attributes[indexes.id] as BinaryAttribute);
-    if (externalIndexAttribute && externalIndexAttribute.value) {
-      const values = externalIndexAttribute.value;
-      for (let index = 0; index < data.length; index++) {
-        const i = indexes.getVertexOffset(index);
-        if (values[i] === objectIndex) {
-          this._disablePickingIndex(index);
-        }
-      }
-      return;
-    }
-
-    const externalColorAttribute =
-      colors && data.attributes && (data.attributes[colors.id] as BinaryAttribute);
-    if (externalColorAttribute && externalColorAttribute.value) {
-      const values = externalColorAttribute.value;
-      const objectColor = this.encodePickingColor(objectIndex);
-      for (let index = 0; index < data.length; index++) {
-        const i = colors.getVertexOffset(index);
-        if (
-          values[i] === objectColor[0] &&
-          values[i + 1] === objectColor[1] &&
-          values[i + 2] === objectColor[2]
-        ) {
-          this._disablePickingIndex(index);
-        }
-      }
-    } else {
-      this._disablePickingIndex(objectIndex);
-    }
-  }
-
   // TODO - simplify subclassing interface
+  /** Clears picking values for all vertices belonging to an object. */
   protected _disablePickingIndex(objectIndex: number): void {
     const attributes = this.getAttributeManager()?.getAttributes() || {};
     const indexes = getPickingIndexAttribute(attributes);
@@ -1364,248 +1520,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     colors.buffer.write(new Uint8Array(end - start), start);
   }
 
-  /** (Internal) Re-enable all picking indices after multi-depth picking */
-  restorePickingColors(): void {
-    const attributes = this.getAttributeManager()?.getAttributes() || {};
-    const pickingAttribute = getPickingAttribute(attributes);
-    if (!pickingAttribute) {
-      if (this.internalState) {
-        this.internalState.disabledPickingIndices.length = 0;
-      }
-      return;
-    }
-    const colors = getPickingColorAttribute(attributes);
-    // The picking color cache may have been freed and then reallocated. This ensures we read from the currently allocated cache.
-    if (
-      // @ts-ignore (TS2531) this method is only called internally with internalState defined
-      this.internalState.usesPickingColorCache &&
-      colors &&
-      (colors.value as Uint8ClampedArray).buffer !== pickingColorCache.buffer
-    ) {
-      colors.value = pickingColorCache.subarray(0, (colors.value as Uint8ClampedArray).length);
-    }
-    pickingAttribute.updateSubBuffer({startOffset: 0});
-  }
-
-  /* eslint-disable max-statements */
-  /* (Internal) Called by layer manager when a new layer is found */
-  _initialize(initialViewport?: Viewport) {
-    assert(!this.internalState); // finalized layer cannot be reused
-
-    const previousViewport = this.context.viewport;
-    // Initial projection and subclass setup must agree with the viewport selected
-    // for this layer, before rendering has had a chance to activate it.
-    this.context.viewport = initialViewport || previousViewport;
-    try {
-      debug(TRACE_INITIALIZE, this);
-
-      const attributeManager = this._getAttributeManager();
-
-      this.internalState = new LayerState<this>({
-        attributeManager,
-        layer: this
-      });
-      this.internalState.viewport = initialViewport;
-      this._clearChangeFlags(); // populate this.internalState.changeFlags
-
-      this.state = {};
-      const coordinateSystem =
-        (this.props.coordinateSystem ?? 'default') === 'default'
-          ? this.context.viewport.isGeospatial
-            ? 'WGS84'
-            : 'cartesian'
-          : this.props.coordinateSystem;
-      const sourceCrs =
-        this._sourceCrs === undefined ? resolveCRS(coordinateSystem) : this._sourceCrs;
-      // LayerManager resolves asynchronous descriptors before initialization.
-      assert(!(sourceCrs instanceof Promise));
-      this.internalState.sourceCrs = sourceCrs;
-      this._updatePreprojection(this.context.viewport);
-      // for backwards compatibility with older layers
-      // TODO - remove in next release
-      /* eslint-disable accessor-pairs */
-      Object.defineProperty(this.state, 'attributeManager', {
-        get: () => {
-          log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
-          return attributeManager;
-        }
-      });
-      /* eslint-enable accessor-pairs */
-
-      this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-      this.internalState.onAsyncPropUpdated = this._onAsyncPropUpdated.bind(this);
-
-      // Ensure any async props are updated
-      this.internalState.setAsyncProps(this.props);
-
-      // Call subclass lifecycle methods
-      this.initializeState(this.context);
-
-      // Initialize extensions
-      for (const extension of this.props.extensions) {
-        extension.initializeState.call(this, this.context, extension);
-      }
-      // End subclass lifecycle methods
-
-      // initializeState callback tends to clear state
-      this.setChangeFlags({
-        dataChanged: 'init',
-        propsChanged: 'init',
-        viewportChanged: true,
-        extensionsChanged: true
-      });
-
-      this._update();
-    } finally {
-      this.context.viewport = previousViewport;
-    }
-  }
-
-  /** (Internal) Called by layer manager to transfer state from an old layer */
-  _transferState(oldLayer: Layer<PropsT>): void {
-    debug(TRACE_MATCHED, this, this === oldLayer);
-
-    const {state, internalState} = oldLayer;
-
-    if (this === oldLayer) {
-      this.internalState?.refreshQueryParser();
-      return;
-    }
-
-    // Move internalState
-    this.internalState = internalState as LayerState<this>;
-
-    // Move state
-    this.state = state;
-    // We keep the state ref on old layers to support async actions
-    // oldLayer.state = null;
-
-    // Ensure any async props are updated
-    this.internalState.setAsyncProps(this.props);
-
-    this.updateAccessorQueries();
-    this._diffProps(this.props, this.internalState.getOldProps() as Layer<PropsT>['props']);
-  }
-
-  /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
-  _update(): void {
-    if (
-      !this.internalState ||
-      this._coordinateSystemLoading ||
-      !this.context.layerManager.isViewportReady(this)
-    )
-      return;
-    this._updatePreprojection(this.internalState?.viewport || this.context.viewport);
-    this.updateAccessorQueries();
-    // Keep the current attributes until the new rows and SQL columns can be applied together.
-    if (this.internalState.accessorQueries?.pending) {
-      return;
-    }
-    // Call subclass lifecycle method
-    const stateNeedsUpdate = this.needsUpdate();
-    // End lifecycle method
-    debug(TRACE_UPDATE, this, stateNeedsUpdate);
-
-    if (!stateNeedsUpdate) {
-      return;
-    }
-    this.context.stats.get('Layer updates').incrementCount();
-
-    const currentProps = this.props;
-    const context = this.context;
-    const internalState = this.internalState as LayerState<this>;
-
-    const currentViewport = context.viewport;
-    const propsInTransition = this._updateUniformTransition();
-    internalState.propsInTransition = propsInTransition;
-    // Use the first eligible viewport retained by this layer for lifecycle updates
-    // In multi-view applications, a layer may only be drawn in one of the views
-    // Which would make the "active" viewport different from the shared context
-    context.viewport = internalState.viewport || currentViewport;
-    // Overwrite this.props during update to use in-transition prop values
-    this.props = propsInTransition;
-
-    try {
-      const updateParams = this._getUpdateParams();
-      const oldModels = this.getModels();
-      const coordinateSystemChanged = !areCRSEqual(
-        updateParams.props.coordinateSystem,
-        updateParams.oldProps.coordinateSystem
-      );
-      if (
-        internalState.preprojectionChanged ||
-        (this.internalState.preproject &&
-          (coordinateSystemChanged ||
-            !deepEqual(updateParams.props.modelMatrix, updateParams.oldProps.modelMatrix, 1) ||
-            !deepEqual(
-              updateParams.props.coordinateOrigin,
-              updateParams.oldProps.coordinateOrigin,
-              1
-            )))
-      ) {
-        const attributeManager = this.getAttributeManager();
-        for (const [name, attribute] of Object.entries(attributeManager?.attributes || {})) {
-          if (attribute.settings.transformSource === 'projection') {
-            // Layout-specific wrappers compose projection themselves; retain them
-            // while refreshing only the transform installed by usePositionTransforms.
-            if (
-              'transform' in attribute.settings &&
-              (!attribute.settings.transform || attribute.settings.transform === transformPosition)
-            ) {
-              attribute.settings.transform = this.usePositionTransforms().transform;
-            }
-            attributeManager!.invalidate(name);
-          }
-        }
-      }
-
-      // Safely call subclass lifecycle methods
-      if (context.device) {
-        this.updateState(updateParams);
-      } else {
-        try {
-          this.updateState(updateParams);
-        } catch (error) {
-          // ignore error if gl context is missing
-        }
-      }
-      // Execute extension updates
-      for (const extension of this.props.extensions) {
-        extension.updateState.call(this, updateParams, extension);
-      }
-
-      this.setNeedsRedraw();
-      // Check if attributes need recalculation
-      this._updateAttributes();
-
-      const modelChanged = this.getModels()[0] !== oldModels[0];
-      this._postUpdate(updateParams, modelChanged);
-      // End subclass lifecycle methods
-    } finally {
-      // Restore shared context
-      context.viewport = currentViewport;
-      this.props = currentProps;
-      this._clearChangeFlags();
-      internalState.needsUpdate = false;
-      internalState.preprojectionChanged = false;
-      internalState.resetOldProps();
-    }
-  }
-  /* eslint-enable max-statements */
-
-  /** (Internal) Called by manager when layer is about to be disposed 
-      Note: not guaranteed to be called on application shutdown */
-  _finalize(): void {
-    debug(TRACE_FINALIZE, this);
-
-    // Call subclass lifecycle method
-    this.finalizeState(this.context);
-    // Finalize extensions
-    for (const extension of this.props.extensions) {
-      extension.finalizeState.call(this, this.context, extension);
-    }
-  }
-
   /** Resolve draw overrides and layer depth defaults for one model. */
   protected getModelDrawOptions(
     model: LumaGPUVectorModel,
@@ -1623,223 +1537,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       )
     ]);
     return {...drawOptions, pipelineParameters};
-  }
-
-  // Calculates uniforms
-  _drawLayer({
-    renderPass,
-    shaderModuleProps = null,
-    uniforms = {},
-    parameters = {},
-    pipelineParameters,
-    renderPassParameters
-  }: {
-    renderPass: RenderPass;
-    shaderModuleProps: any;
-    uniforms: any;
-    parameters: LumaParameters;
-    pipelineParameters?: RenderPipelineParameters;
-    renderPassParameters?: RenderPassParameters;
-  }): void {
-    // SQL accessors can defer the first update that creates the layer models.
-    if (this.props[ACCESSOR_QUERIES_SYMBOL] && !this.internalState?.propsInTransition) {
-      return;
-    }
-    this._updateAttributeTransition();
-
-    const currentProps = this.props;
-    const context = this.context;
-    // Overwrite this.props during redraw to use in-transition prop values
-    // `internalState.propsInTransition` could be missing if `updateState` failed
-    // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
-    this.props = this.internalState.propsInTransition || currentProps;
-
-    try {
-      // TODO/ib - hack move to luma Model.draw
-      if (shaderModuleProps) {
-        this.setShaderModuleProps(shaderModuleProps);
-      }
-
-      // Use the pass's pipeline overrides or fall back to legacy layer parameters.
-      // Resolve depth defaults per model so explicit overrides and model settings can take precedence.
-      const modelDrawOptions: ModelDrawOptions = {
-        pipelineParameters: pipelineParameters ?? parameters
-      };
-      const modelDepthDefaults = this.#getModelDepthDefaults(uniforms);
-      const opts: LayerDrawOptions = {
-        renderPass,
-        shaderModuleProps,
-        uniforms,
-        parameters,
-        context,
-        modelDrawOptions,
-        modelDepthDefaults,
-        renderPassParameters
-      };
-      this.#drawWithRenderPassParameters(opts);
-    } finally {
-      this.props = currentProps;
-    }
-
-    // End lifecycle method
-  }
-
-  /**
-   * Supplies depth fallbacks for this layer draw. Automatic bias follows the layer index or a
-   * legacy getPolygonOffset callback. Disabling automatic bias omits the bias fallbacks.
-   */
-  #getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
-    const {autoDepthBias, getPolygonOffset} = this.props;
-    const layerIndex = uniforms.layerIndex ?? 0;
-    const offset =
-      autoDepthBias && getPolygonOffset !== getDefaultPolygonOffset
-        ? getPolygonOffset?.(uniforms)
-        : undefined;
-    const depthBias = Math.round(offset?.[1] ?? layerIndex * LAYER_DEPTH_BIAS_STEP) || 0;
-    return {
-      depthWriteEnabled: true,
-      depthCompare: 'less-equal',
-      ...(autoDepthBias && getPolygonOffset !== null && {depthBias}),
-      ...(offset && {depthBiasSlopeScale: offset[0]})
-    };
-  }
-
-  /** Apply render-pass parameters for the layer and extension draw callbacks. */
-  #drawWithRenderPassParameters(opts: LayerDrawOptions): void {
-    const {renderPass, renderPassParameters} = opts;
-    const previousParameters = renderPass.getParameters();
-    try {
-      if (renderPassParameters) renderPass.setParameters(renderPassParameters);
-      for (const extension of this.props.extensions) {
-        extension.draw.call(this, opts, extension);
-      }
-      this.draw(opts);
-    } finally {
-      renderPass.setParameters(previousParameters);
-    }
-  }
-
-  // Helper methods
-  /** Returns the current change flags */
-  getChangeFlags(): ChangeFlags | undefined {
-    return this.internalState?.changeFlags;
-  }
-
-  /* eslint-disable complexity */
-  /** Dirty some change flags, will be handled by updateLayer */
-  setChangeFlags(flags: Partial<ChangeFlags>): void {
-    if (!this.internalState) {
-      return;
-    }
-    const {changeFlags} = this.internalState;
-
-    /* eslint-disable no-fallthrough, max-depth */
-    for (const key in flags) {
-      if (flags[key]) {
-        let flagChanged = false;
-        switch (key) {
-          case 'dataChanged':
-            // changeFlags.dataChanged may be `false`, a string (reason) or an array of ranges
-            const dataChangedReason = flags[key];
-            const prevDataChangedReason = changeFlags[key];
-            if (dataChangedReason && Array.isArray(prevDataChangedReason)) {
-              // Merge partial updates
-              changeFlags.dataChanged = Array.isArray(dataChangedReason)
-                ? prevDataChangedReason.concat(dataChangedReason)
-                : dataChangedReason;
-              flagChanged = true;
-            }
-
-          default:
-            if (!changeFlags[key]) {
-              changeFlags[key] = flags[key];
-              flagChanged = true;
-            }
-        }
-        if (flagChanged) {
-          debug(TRACE_CHANGE_FLAG, this, key, flags);
-        }
-      }
-    }
-    /* eslint-enable no-fallthrough, max-depth */
-
-    // Update composite flags
-    const propsOrDataChanged = Boolean(
-      changeFlags.dataChanged ||
-        changeFlags.updateTriggersChanged ||
-        changeFlags.propsChanged ||
-        changeFlags.extensionsChanged
-    );
-    changeFlags.propsOrDataChanged = propsOrDataChanged;
-    changeFlags.somethingChanged =
-      propsOrDataChanged ||
-      changeFlags.viewportChanged ||
-      changeFlags.projectionChanged ||
-      changeFlags.stateChanged;
-  }
-  /* eslint-enable complexity */
-
-  /** Clear all changeFlags, typically after an update */
-  private _clearChangeFlags(): void {
-    // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-    this.internalState.changeFlags = {
-      dataChanged: false,
-      propsChanged: false,
-      updateTriggersChanged: false,
-      viewportChanged: false,
-      projectionChanged: false,
-      stateChanged: false,
-      extensionsChanged: false,
-      propsOrDataChanged: false,
-      somethingChanged: false
-    };
-  }
-
-  /** Compares the layers props with old props from a matched older layer
-      and extracts change flags that describe what has change so that state
-      can be update correctly with minimal effort */
-  private _diffProps(newProps: Layer<PropsT>['props'], oldProps: Layer<PropsT>['props']) {
-    const changeFlags = {
-      ...diffProps(newProps, oldProps),
-      projectionChanged: !areCRSEqual(newProps.coordinateSystem, oldProps.coordinateSystem)
-    };
-
-    // iterate over changedTriggers
-    if (changeFlags.updateTriggersChanged) {
-      for (const key in changeFlags.updateTriggersChanged) {
-        if (changeFlags.updateTriggersChanged[key]) {
-          this.invalidateAttribute(key);
-        }
-      }
-    }
-
-    // trigger uniform transitions
-    if (changeFlags.transitionsChanged) {
-      for (const key in changeFlags.transitionsChanged) {
-        // prop changed and transition is enabled
-        // @ts-ignore (TS2531) internalState is always defined when this method is called
-        this.internalState.uniformTransitions.add(
-          key,
-          this.getUniformTransitionValue(key, oldProps[key]),
-          this.getUniformTransitionValue(key, newProps[key]),
-          newProps.transitions?.[key]
-        );
-      }
-    }
-
-    return this.setChangeFlags(changeFlags);
-  }
-
-  /** (Internal) called by layer manager to perform extra props validation (in development only) */
-  validateProps(): void {
-    validateProps(this.props);
-  }
-
-  /** (Internal) Called by deck picker when the hovered object changes to update the auto highlight */
-  updateAutoHighlight(info: PickingInfo): void {
-    if (this.props.autoHighlight && !Number.isInteger(this.props.highlightedObjectIndex)) {
-      this._updateAutoHighlight(info);
-    }
   }
 
   // May be overriden by subclasses
@@ -1873,8 +1570,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       timeline: context.timeline
     });
   }
-
-  // Private methods
 
   /** Called after updateState to perform common tasks */
   // eslint-disable-next-line complexity
@@ -1948,7 +1643,350 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
-  private _getUpdateParams(): UpdateParameters<Layer<PropsT>> {
+  // Private methods
+
+  /** Refreshes the source-to-packed coordinate transforms for the viewport. */
+  #updatePreprojection(viewport: Viewport): boolean {
+    const internalState = this.internalState!;
+    const needsPreprojection = !supportsSourceCRS(
+      viewport.projectionMode,
+      internalState.sourceCrs,
+      viewport.crs
+    );
+    // Only the source-to-packed conversion affects attributes. Camera precision,
+    // target common space and subdivision are handled separately from packing.
+    const signature = JSON.stringify([
+      internalState.sourceCrs?.signature,
+      needsPreprojection
+        ? viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL
+          ? viewport.crs?.signature
+          : 'WGS84'
+        : null
+    ]);
+    const changed = internalState.preprojectionSignature !== signature;
+    if (changed) {
+      Object.assign(internalState, viewport.getPreprojection(internalState.sourceCrs));
+      internalState.preprojectionSignature = signature;
+      internalState.preprojectionChanged = true;
+    }
+    const tessellationSignature = JSON.stringify([
+      viewport.crs?.signature,
+      viewport.projectionSignature
+    ]);
+    const geometryChanged = internalState.tessellationSignature !== tessellationSignature;
+    internalState.tessellationSignature = tessellationSignature;
+    // Subclasses can replace state during initializeState; publish the retained pair
+    // again before updates without allocating new conversion functions each frame.
+    Object.assign(this.state, {
+      sourceCrs: internalState.sourceCrs,
+      packedCrs: internalState.packedCrs,
+      preproject: internalState.preproject,
+      unpreproject: internalState.unpreproject
+    });
+    if ((changed || geometryChanged) && internalState.changeFlags) {
+      this.setChangeFlags({projectionChanged: true});
+    }
+    return changed || geometryChanged;
+  }
+
+  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
+  #getSQLFunctions() {
+    return Array.from(
+      new Map(
+        [...(this.context.sqlFunctions ?? []), ...(this.props.sqlFunctions ?? [])].map(fn => [
+          fn.name.toUpperCase(),
+          fn
+        ])
+      ).values()
+    );
+  }
+
+  /** Evaluates opted-in SQL accessors against the loaded data, preserving source row order. */
+  #updateAccessorQueries(): void {
+    const state = this.internalState!;
+    const queries = this.props[ACCESSOR_QUERIES_SYMBOL];
+    if (!queries) {
+      state.accessorQueries = undefined;
+      return;
+    }
+    const source = this.props.data;
+    if (
+      source == null ||
+      (Array.isArray(source) && source.length === 0) ||
+      (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(source)))
+    ) {
+      state.accessorQueries = undefined;
+      return;
+    }
+    const parseExpression = this.context.sqlParser?.parseExpression;
+    const functions = this.#getSQLFunctions();
+    const expressions = Object.fromEntries(
+      Object.entries(queries).map(([name, query]) => [name, query.sql])
+    );
+    const previous = state.accessorQueries;
+    const matches = (layer: Layer) => {
+      const inputs = layer.props[ACCESSOR_QUERIES_SYMBOL];
+      return (
+        inputs &&
+        layer.props.data === source &&
+        layer.context.sqlParser?.parseExpression === parseExpression &&
+        deepEqual(layer.#getSQLFunctions(), functions, 1) &&
+        Object.keys(inputs).length === Object.keys(expressions).length &&
+        Object.entries(expressions).every(([name, sql]) => inputs[name]?.sql === sql)
+      );
+    };
+    const apply = (layer: Layer, columns: NonNullable<typeof previous>['columns']) => {
+      for (const [name, input] of Object.entries(layer.props[ACCESSOR_QUERIES_SYMBOL]!)) {
+        input.column = columns?.[name];
+      }
+    };
+    if (
+      previous &&
+      previous.source === source &&
+      previous.parseExpression === parseExpression &&
+      deepEqual(previous.functions, functions, 1) &&
+      deepEqual(previous.expressions, expressions, 1)
+    ) {
+      apply(this, previous.columns);
+      return;
+    }
+
+    const request: NonNullable<typeof state.accessorQueries> = {
+      source,
+      expressions,
+      parseExpression,
+      functions,
+      scales: previous?.scales,
+      pending: true
+    };
+    state.accessorQueries = request;
+    apply(this, undefined);
+
+    const currentLayer = () => {
+      const layer = state.layer;
+      return state.accessorQueries === request && layer && matches(layer) ? layer : null;
+    };
+    void import('../arrow/accessor-queries')
+      .then(({evaluateAccessorQueries}) =>
+        evaluateAccessorQueries(source, expressions, parseExpression, previous, functions)
+      )
+      .then(
+        ({table, scales}) => {
+          const layer = currentLayer();
+          if (layer) {
+            request.table = table;
+            request.scales = Object.keys(scales).length ? scales : undefined;
+            request.pending = false;
+            request.columns = Object.fromEntries(
+              Object.keys(expressions).map(name => [name, table.getChild(name)!])
+            );
+            apply(layer, request.columns);
+            layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
+            layer.setNeedsUpdate();
+          }
+        },
+        error => {
+          const layer = currentLayer();
+          if (layer) {
+            request.scales = undefined;
+            request.pending = false;
+            layer.setNeedsUpdate();
+            layer.raiseError(error, 'evaluating SQL accessors');
+            layer.setChangeFlags({dataChanged: 'SQL accessor evaluation failed'});
+          }
+        }
+      );
+  }
+
+  /** Update attribute transitions. This is called in drawLayer, no model updates required. */
+  #updateAttributeTransition() {
+    const attributeManager = this.getAttributeManager();
+    if (attributeManager) {
+      attributeManager.updateTransition();
+    }
+  }
+
+  /** Update uniform (prop) transitions. This is called in updateState, may result in model updates. */
+  #updateUniformTransition(): Layer<PropsT>['props'] {
+    // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
+    const {uniformTransitions} = this.internalState;
+    if (uniformTransitions.active) {
+      // clone props
+      const propsInTransition = uniformTransitions.update();
+      const props = Object.create(this.props);
+      for (const key in propsInTransition) {
+        Object.defineProperty(props, key, {value: propsInTransition[key]});
+      }
+      return props;
+    }
+    return this.props;
+  }
+
+  /** Binds changed attribute vectors and grouped buffers to a GPU vector model. */
+  #setGPUVectorModelAttributes(
+    model: GPUVectorModel,
+    attributeManager: AttributeManager,
+    changedAttributes: Record<string, Attribute>
+  ): void {
+    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
+    const bindings = attributeManager.getBufferGroupBindings(
+      changedAttributes,
+      model,
+      excludeAttributes
+    );
+    const attributes = {...attributeManager.getAttributes()};
+    let indexBuffer: Buffer | null | undefined;
+    for (const name in attributes) {
+      if (excludeAttributes[name] || bindings.groupedAttributeIds.has(name)) {
+        delete attributes[name];
+      } else if (attributes[name].settings.isIndexed) {
+        indexBuffer = attributes[name].getBuffer();
+        delete attributes[name];
+      }
+    }
+    const columns = attributeManager.getGPUVectors(attributes, {
+      ...bindings,
+      length: this.getNumInstances()
+    });
+    model.setGPUAttributes(columns, bindings.bufferLayouts);
+    if (indexBuffer !== undefined) {
+      model.setIndexBuffer(indexBuffer);
+    }
+  }
+
+  /** Apply explicit WebGPU buffer groups while preserving legacy bindings for fallbacks. */
+  #setGroupedModelAttributes(
+    model: Model | LumaGPUVectorModel,
+    attributeManager: AttributeManager,
+    changedAttributes: {[id: string]: Attribute}
+  ) {
+    const excludeAttributes = (model.userData?.excludeAttributes || {}) as Record<string, boolean>;
+    const bindings = attributeManager.getBufferGroupBindings(
+      changedAttributes,
+      model,
+      excludeAttributes
+    );
+
+    // Runtime state can make a declared group temporarily ineligible, e.g. during transitions.
+    // Refreshing the layout here lets the group safely fall back to standalone bindings.
+    model.setBufferLayout(bindings.bufferLayouts);
+
+    const attributeBuffers: Record<string, Buffer> = {...bindings.buffers};
+    const constantAttributes: Record<string, TypedArray> = {};
+    const attributes = attributeManager.getAttributes();
+
+    for (const name in attributes) {
+      if (excludeAttributes[name] || bindings.groupedAttributeIds.has(name)) {
+        continue;
+      }
+      const attribute = attributes[name];
+      const values = attribute.getValue();
+      for (const attributeName in values) {
+        const value = values[attributeName];
+        if (value instanceof Buffer) {
+          if (attribute.settings.isIndexed) {
+            model.setIndexBuffer(value);
+          } else {
+            attributeBuffers[attributeName] = value;
+          }
+        } else if (value) {
+          constantAttributes[attributeName] = value;
+        }
+      }
+    }
+
+    model.setAttributes(attributeBuffers);
+    model.setConstantAttributes(constantAttributes);
+  }
+
+  /**
+   * Supplies depth fallbacks for this layer draw. Automatic bias follows the layer index or a
+   * legacy getPolygonOffset callback. Disabling automatic bias omits the bias fallbacks.
+   */
+  #getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
+    const {autoDepthBias, getPolygonOffset} = this.props;
+    const layerIndex = uniforms.layerIndex ?? 0;
+    const offset =
+      autoDepthBias && getPolygonOffset !== getDefaultPolygonOffset
+        ? getPolygonOffset?.(uniforms)
+        : undefined;
+    const depthBias = Math.round(offset?.[1] ?? layerIndex * LAYER_DEPTH_BIAS_STEP) || 0;
+    return {
+      depthWriteEnabled: true,
+      depthCompare: 'less-equal',
+      ...(autoDepthBias && getPolygonOffset !== null && {depthBias}),
+      ...(offset && {depthBiasSlopeScale: offset[0]})
+    };
+  }
+
+  /** Apply render-pass parameters for the layer and extension draw callbacks. */
+  #drawWithRenderPassParameters(opts: LayerDrawOptions): void {
+    const {renderPass, renderPassParameters} = opts;
+    const previousParameters = renderPass.getParameters();
+    try {
+      if (renderPassParameters) renderPass.setParameters(renderPassParameters);
+      for (const extension of this.props.extensions) {
+        extension.draw.call(this, opts, extension);
+      }
+      this.draw(opts);
+    } finally {
+      renderPass.setParameters(previousParameters);
+    }
+  }
+
+  /** Clear all changeFlags, typically after an update */
+  #clearChangeFlags(): void {
+    // @ts-ignore TS2531 this method can only be called internally with internalState assigned
+    this.internalState.changeFlags = {
+      dataChanged: false,
+      propsChanged: false,
+      updateTriggersChanged: false,
+      viewportChanged: false,
+      projectionChanged: false,
+      stateChanged: false,
+      extensionsChanged: false,
+      propsOrDataChanged: false,
+      somethingChanged: false
+    };
+  }
+
+  /** Compares the layers props with old props from a matched older layer
+      and extracts change flags that describe what has change so that state
+      can be update correctly with minimal effort */
+  #diffProps(newProps: Layer<PropsT>['props'], oldProps: Layer<PropsT>['props']) {
+    const changeFlags = {
+      ...diffProps(newProps, oldProps),
+      projectionChanged: !areCRSEqual(newProps.coordinateSystem, oldProps.coordinateSystem)
+    };
+
+    // iterate over changedTriggers
+    if (changeFlags.updateTriggersChanged) {
+      for (const key in changeFlags.updateTriggersChanged) {
+        if (changeFlags.updateTriggersChanged[key]) {
+          this.invalidateAttribute(key);
+        }
+      }
+    }
+
+    // trigger uniform transitions
+    if (changeFlags.transitionsChanged) {
+      for (const key in changeFlags.transitionsChanged) {
+        // prop changed and transition is enabled
+        // @ts-ignore (TS2531) internalState is always defined when this method is called
+        this.internalState.uniformTransitions.add(
+          key,
+          this.getUniformTransitionValue(key, oldProps[key]),
+          this.getUniformTransitionValue(key, newProps[key]),
+          newProps.transitions?.[key]
+        );
+      }
+    }
+
+    return this.setChangeFlags(changeFlags);
+  }
+
+  /** Collects the current inputs for the layer lifecycle update. */
+  #getUpdateParams(): UpdateParameters<Layer<PropsT>> {
     return {
       props: this.props,
       // @ts-ignore TS2531 this method can only be called internally with internalState assigned
@@ -1960,7 +1998,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   /** Checks state of attributes and model */
-  private _getNeedsRedraw(opts: {clearRedrawFlags: boolean}): string | false {
+  #getNeedsRedraw(opts: {clearRedrawFlags: boolean}): string | false {
     // this method may be called by the render loop as soon a the layer
     // has been created, so guard against uninitialized state
     if (!this.internalState) {
@@ -1988,14 +2026,15 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   /** Callback when asyn prop is loaded */
-  private _onAsyncPropUpdated(): void {
+  #onAsyncPropUpdated(): void {
     // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-    this._diffProps(this.props, this.internalState.getOldProps());
+    this.#diffProps(this.props, this.internalState.getOldProps());
     this.setNeedsUpdate();
   }
 }
 
 // Resolve the current layer at invocation: layer instances are replaced while attributes survive.
+/** Transforms a position using the current layer’s model matrix, origin, and projection. */
 function transformPosition(this: Layer, input: number[]): [number, number, number] {
   const position: [number, number, number] = [input[0], input[1], input[2] ?? 0];
   if (this.props.modelMatrix) {
