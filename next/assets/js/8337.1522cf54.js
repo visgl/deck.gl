@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkproject_website=self.webpackChunkproject_website||[]).push([["8337"],{21048(e,s,a){a.d(s,{BasisLoaderWithParser:()=>o});var r=a(43967),t=a(42351);let{preload:p,...l}=t.E,{preload:c,...i}=t.E;({...l});let o={...i,parse:r.af}}}]);
+//# sourceMappingURL=8337.1522cf54.js.map

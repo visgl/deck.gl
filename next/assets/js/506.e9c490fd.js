@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkproject_website=self.webpackChunkproject_website||[]).push([["506"],{70271(e,s,r){e.exports=r.p+"097653b8b9f1901b.wasm"},86785(e,s,r){r.r(s),r.d(s,{CompressError:()=>p.f5,compress:()=>a,compressSync:()=>b,preload:()=>t,version:()=>w});var o=r(19336),p=r(29780);let c=(0,o.T)(p.oG.Lz4Raw,"lz4_raw",new URL(r(70271),r.b)),a=c.compress,b=c.compressSync,t=c.preload,w=c.version}}]);
+//# sourceMappingURL=506.e9c490fd.js.map

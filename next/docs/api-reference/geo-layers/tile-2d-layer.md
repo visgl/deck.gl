@@ -12,7 +12,7 @@ Loading the interactive shared-tileset demo...
 
 Use `Tile2DLayer` when the same tiled payload should feed multiple views, such as a main map and minimap. The layer keeps selection and visibility state per viewport, while [`Tileset2D`](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md) owns loading, request scheduling, cache eviction, stats, and TileSource metadata.
 
-The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Open the full example](https://deck.gl/next/examples-v10/shared-tile-2d-layer) or [browse its source](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
+The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Browse the example source](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
 
 ```
 import {Deck, MapView} from '@deck.gl/core';
