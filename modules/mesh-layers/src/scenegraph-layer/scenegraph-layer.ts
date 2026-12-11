@@ -606,11 +606,11 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           model,
           renderPass,
           offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
-          opts.modelDrawOptions,
+          this.getModelDrawOptions(model, opts),
           numInstances
         );
       } else {
-        model.draw(renderPass, opts.modelDrawOptions);
+        model.draw(renderPass, this.getModelDrawOptions(model, opts));
       }
     }
 

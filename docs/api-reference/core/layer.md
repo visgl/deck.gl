@@ -694,19 +694,23 @@ The `parameters` allows applications to specify values for GPU parameters such a
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
 
+#### `autoDepthBias` (Boolean, optional) {#autodepthbias}
+
+* Default: `true`
+
+deck.gl supplies a constant depth bias based on the layer index so that coplanar layers
+can stack in order. Set `autoDepthBias: false` to omit that fallback. A model's own
+bias and any explicit `parameters.depthBias` or `parameters.depthBiasSlopeScale`
+continue to apply. Composite layers forward the setting to sublayers.
+
 #### `getPolygonOffset` (Function, optional) {#getpolygonoffset}
 
-* Default: `({layerIndex}) => [0, -layerIndex * 100]`
-
-When multiple layers are rendered on the same plane, [z-fighting](https://en.wikipedia.org/wiki/Z-fighting) may create undesirable artifacts. To improve the visual quality of composition, deck.gl applies a depth offset. By default, each layer is offset a small amount by its index so that layers are cleanly stacked from bottom to top.
-
-This accessor takes a single parameter `uniform` - an object that contains the current render uniforms, and returns an array of two numbers `factor` and `units`. Negative values pull layer towards the camera, and positive values push layer away from the camera. For more information, refer to the [documentation](https://www.khronos.org/registry/OpenGL-Refpages/es2.0/xhtml/glPolygonOffset.xml) and [FAQ](https://www.opengl.org/archives/resources/faq/technical/polygonoffset.htm).
-
-If the accessor is assigned a falsy value, polygon offset will be set to `[0, 0]`. On WebGPU, `units` is rounded to an integer and the offset applies only to triangle geometry. Explicit `parameters.depthBias` and `parameters.depthBiasSlopeScale` override the accessor.
-
-Remarks:
-
-* While this feature helps mitigate z-fighting, at close up zoom levels the issue might return because of the precision error of 32-bit projection matrices. Try set the `fp64` prop to `true` in this case.
+Deprecated. Use `autoDepthBias: false` to disable the automatic offset. For a fixed
+custom offset, use `parameters.depthBiasSlopeScale` for the factor and an integer
+`parameters.depthBias` for the units. Existing callbacks still receive draw uniforms and
+return `[factor, units]`. deck.gl rounds the units to an integer on both backends.
+`getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses
+the legacy callback.
 
 #### `transitions` (object, optional) {#transitions}
 

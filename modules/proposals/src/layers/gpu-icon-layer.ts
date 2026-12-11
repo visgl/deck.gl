@@ -252,7 +252,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
           model.setBindings({iconStyle: binding});
         }
       },
-      opts.modelDrawOptions
+      this.getModelDrawOptions(model, opts)
     );
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

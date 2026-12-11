@@ -303,7 +303,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
     ]);
     styleUniforms.write(new Uint8Array(style));
     model.setInstanceCount(this.props.vertexCount);
-    model.draw(renderPass, opts.modelDrawOptions);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

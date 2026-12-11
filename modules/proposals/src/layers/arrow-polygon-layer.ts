@@ -288,7 +288,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
       setDeckArrowViewport(model, context.viewport);
     }
     const props = {aspect: getViewportAspect(context.viewport)};
-    const pipelineParameters = opts.modelDrawOptions?.pipelineParameters;
+    const pipelineParameters = model && this.getModelDrawOptions(model, opts)?.pipelineParameters;
     if (!model || !pipelineParameters) {
       renderer.draw(renderPass, props);
       return;

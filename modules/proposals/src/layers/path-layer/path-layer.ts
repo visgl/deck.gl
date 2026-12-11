@@ -305,7 +305,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
       }
     });
     temporalBuffer.write(new Uint8Array(values));
-    model.draw(renderPass, opts.modelDrawOptions);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

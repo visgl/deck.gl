@@ -273,8 +273,13 @@ export type LayerProps = {
    */
   loadOptions?: any;
   /**
-   * Callback returning [factor, units] for triangle depth offset.
-   * Uses polygon offset on WebGL and depth bias on WebGPU (with units rounded to an integer).
+   * Apply a layer-index depth bias to models that leave depth bias unset. Default true.
+   */
+  autoDepthBias?: boolean;
+  /**
+   * @deprecated Use `autoDepthBias: false` to opt out or set explicit depth bias in `parameters`.
+   * Callback returning [factor, units] for the layer's depth-bias fallback.
+   * Units are rounded to an integer.
    */
   getPolygonOffset?: ((params: {layerIndex: number}) => [number, number]) | null;
 

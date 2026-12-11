@@ -102,7 +102,7 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
   override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {model} = this.state as StorageSolidPolygonLayerState;
-    if (model) model.draw(renderPass, opts.modelDrawOptions);
+    if (model) model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

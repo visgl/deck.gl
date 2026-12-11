@@ -67,7 +67,7 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
     const {renderer} = this.state as StorageTextLayerState;
     if (renderer) {
       const model = getTextRendererModel(renderer);
-      model.draw(renderPass, opts.modelDrawOptions);
+      model.draw(renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 

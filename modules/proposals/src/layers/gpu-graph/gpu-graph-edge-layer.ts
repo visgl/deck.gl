@@ -164,7 +164,7 @@ export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
     if (!model || !styleUniforms) return;
     styleUniforms.write(new Float32Array([this.props.opacity ?? 1, 0, 0, 0]));
     model.setInstanceCount(this.props.edgeCount);
-    model.draw(renderPass, opts.modelDrawOptions);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override finalizeState(context: LayerContext): void {

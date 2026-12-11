@@ -32,7 +32,7 @@ For example, a screen draw can supply `depthWriteEnabled: true` and `depthCompar
 
 ### Automatic layer bias
 
-Remove `getPolygonOffset` in a breaking deck.gl release. deck.gl computes the existing constant bias from the resolved layer index and supplies it as a draw fallback. Add `autoDepthBias?: boolean`, defaulting to `true`, and forward it to composite sublayers. With `autoDepthBias: false`, deck.gl leaves the bias key unset. A model's constant or slope bias and any explicit draw override still apply.
+Deprecate `getPolygonOffset` and keep the callback working during migration. deck.gl computes the existing constant bias from the resolved layer index and supplies it as a draw fallback. Add `autoDepthBias?: boolean`, defaulting to `true`, and forward it to composite sublayers. With `autoDepthBias: false`, deck.gl leaves the bias key unset. A model's constant or slope bias and any explicit draw override still apply.
 
 ```ts
 new PolygonLayer({
@@ -41,7 +41,7 @@ new PolygonLayer({
 });
 ```
 
-Migrate `getPolygonOffset: null` to `autoDepthBias: false`. Migrate a constant `[factor, units]` callback to `parameters: {depthBiasSlopeScale: factor, depthBias: units}`. A custom callback that relied on the resolved draw-time layer index loses that hook. Explicit zero bias remains available for callers that want to override the model's bias.
+Migrate `getPolygonOffset: null` to `autoDepthBias: false`. Migrate a constant `[factor, units]` callback to `parameters: {depthBiasSlopeScale: factor, depthBias: units}`. A custom callback that relies on the resolved draw-time layer index continues to receive draw uniforms. Legacy offset units are rounded to an integer on both backends. Explicit zero bias remains available for callers that want to override the model's bias.
 
 ## Verification for implementation
 
@@ -58,4 +58,4 @@ Migrate `getPolygonOffset: null` to `autoDepthBias: false`. Migrate a constant `
 - [luma.gl #4286](https://github.com/visgl/luma.gl/pull/4286) provides fallback precedence through a new model draw prop. The deck.gl resolver removes this proposal's dependency on that API. Any independent luma.gl use case can be evaluated on its own.
 - [luma.gl #4263](https://github.com/visgl/luma.gl/pull/4263) forwards draw options through the Arrow polygon renderer and is merged.
 
-The WebGL and WebGPU fixes can be superseded once the shared implementation covers their regressions. This RFC records the design for review.
+The WebGL and WebGPU fixes can be superseded once the shared implementation covers their regressions. The implementation replaces the shared layer draw path in this pull request.

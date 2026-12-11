@@ -304,7 +304,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
       ])
     );
     model.setInstanceCount(0);
-    if (model.draw(renderPass, opts.modelDrawOptions)) {
+    if (model.draw(renderPass, this.getModelDrawOptions(model, opts))) {
       this.props.drawCommands.draw(renderPass, this.props.commandIndex ?? 0);
     }
   }

@@ -574,14 +574,14 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   /** Draws aligned chunks with global picking indices and the requested instance limit. */
   protected drawModel(model: GPUVectorModel, opts?: LayerDrawOptions): void {
     if (!this.state.columns) {
-      model.draw(this.context.renderPass, opts?.modelDrawOptions);
+      model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
       return;
     }
     this.state.columns.draw(
       model,
       this.context.renderPass,
       rowIndexOffset => model.shaderInputs.setProps({column: {rowIndexOffset}}),
-      opts?.modelDrawOptions,
+      this.getModelDrawOptions(model, opts),
       this.getNumInstances()
     );
   }

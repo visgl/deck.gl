@@ -242,7 +242,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
           model.setBindings({scatterStyle: binding});
         }
       },
-      opts.modelDrawOptions
+      this.getModelDrawOptions(model, opts)
     );
   }
 
