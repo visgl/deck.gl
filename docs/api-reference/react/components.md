@@ -86,7 +86,7 @@ components take the same type parameters as the class:
   in interleaved mode, with no type argument: `<PathLayer id="trails" beforeId="labels" />`. Other
   roots ignore them. The type is `MapLayerProps` from `@deck.gl/react`.
 
-The types need TypeScript 5.3 or later.
+The types need TypeScript 5.3 or later. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`: the type files of math.gl, loaders.gl and luma.gl reference the `es2025.float16` library, which TypeScript 6.0 added.
 
 ## Effects
 
