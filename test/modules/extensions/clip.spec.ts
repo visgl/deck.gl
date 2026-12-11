@@ -9,7 +9,8 @@ import {
   MapView,
   _CustomProjectionView as CustomProjectionView,
   WebMercatorViewport,
-  GlobeViewport
+  GlobeViewport,
+  log
 } from '@deck.gl/core';
 import {ClipExtension} from '@deck.gl/extensions';
 import {CLIP_POLYGON_SIZE} from '@deck.gl/extensions/clip/shader-module';
@@ -504,6 +505,84 @@ webglTest('ClipExtension#CustomProjectionView clips to the projected bounds', as
   deck.finalize();
   gl.getExtension('WEBGL_lose_context')?.loseContext();
 });
+
+webglTest.for([
+  {
+    name: 'clips crossing bounds in polar stereographic',
+    crs: NORTH_POLAR_STEREOGRAPHIC,
+    viewState: {center: [180, 75, 0] as [number, number, number], zoom: 4},
+    clipBounds: [170, 70, -170, 80] as [number, number, number, number],
+    inside: [
+      [175, 75],
+      [-175, 75]
+    ],
+    outside: [
+      [165, 75],
+      [-165, 75],
+      [180, 81]
+    ],
+    skipClipping: false
+  },
+  {
+    name: 'skips crossing bounds and warns in Equal Earth',
+    crs: '+proj=eqearth +datum=WGS84 +units=m',
+    viewState: {center: [0, 0, 0] as [number, number, number], zoom: -1},
+    clipBounds: [170, -20, -170, 20] as [number, number, number, number],
+    inside: [
+      [175, 0],
+      [-175, 0]
+    ],
+    outside: [
+      [0, 0],
+      [0, 30]
+    ],
+    skipClipping: true
+  }
+])(
+  'ClipExtension#CustomProjectionView $name',
+  async ({crs, viewState, clipBounds, inside, outside, skipClipping}) => {
+    const view = new CustomProjectionView({crs});
+    await view.initialize();
+    const layer = new ScatterplotLayer({
+      data: [...inside, ...outside],
+      getPosition: position => position,
+      getRadius: 4,
+      radiusUnits: 'pixels',
+      pickable: true,
+      clipBounds,
+      extensions: [new ClipExtension()]
+    });
+    const warn = vi.spyOn(log, 'warn');
+    const deck = new Deck({
+      width: 400,
+      height: 400,
+      useDevicePixels: false,
+      views: view,
+      initialViewState: viewState,
+      layers: [layer]
+    });
+    try {
+      await new Promise<void>(resolve => deck.setProps({onAfterRender: () => resolve()}));
+      const viewport = deck.getViewports()[0];
+      for (const position of [...inside, ...outside]) {
+        const [x, y] = viewport.project(position);
+        const expected = skipClipping || inside.includes(position) ? position : undefined;
+        expect(deck.pickObject({x, y, radius: 0})?.object, `Point at ${position}`).toBe(expected);
+      }
+      const warning = expect.stringContaining('clipBounds cross the antimeridian');
+      if (skipClipping) {
+        expect(warn).toHaveBeenCalledWith(warning);
+      } else {
+        expect(warn).not.toHaveBeenCalledWith(warning);
+      }
+    } finally {
+      warn.mockRestore();
+      const gl = deck.getCanvas()?.getContext('webgl2');
+      deck.finalize();
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  }
+);
 
 webglTest.for([
   {invalid: NaN, skipClipping: false},

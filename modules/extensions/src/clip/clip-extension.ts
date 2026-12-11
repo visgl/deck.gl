@@ -3,10 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import {clipInstancePlugin, clipGeometryPlugin, CLIP_POLYGON_SIZE} from './shader-module';
-import {LayerExtension, project} from '@deck.gl/core';
+import {LayerExtension, log, project} from '@deck.gl/core';
 
 import type {Layer} from '@deck.gl/core';
 import {
+  crossesAntimeridian,
   getBoundsCorners,
   projectBoundsToFlatCommon,
   projectToFlatCommon,
@@ -20,6 +21,8 @@ const defaultProps = {
 
 export type ClipExtensionProps = {
   /** Rectangular bounds to be used for clipping the rendered region, in `[left, bottom, right, top]`.
+   * If the bounds cross the antimeridian where a custom projection wraps, the extension
+   * logs a warning and skips clipping.
    * In a custom projection, the extension drops outline vertices with non-finite coordinates.
    * If fewer than three vertices remain, the extension clips to their bounding rectangle.
    * If dropping vertices leaves no rectangle with positive area, the extension skips clipping.
@@ -134,6 +137,21 @@ type OutlineVertex = {
   common: number[];
 };
 
+/** Detects a projected jump across 180° by comparing it with equal steps on either side. */
+function wrapsAtAntimeridian(layer: Layer, south: number, north: number): boolean {
+  const step = 1e-4;
+  return [south, (south + north) / 2, north].some(latitude => {
+    const [west, before, after, east] = [-3, -1, 1, 3].map(offset =>
+      projectToFlatCommon(layer, [180 + offset * step, latitude, 0])
+    );
+    const across = Math.hypot(after[0] - before[0], after[1] - before[1]);
+    const westStep = Math.hypot(before[0] - west[0], before[1] - west[1]);
+    const eastStep = Math.hypot(east[0] - after[0], east[1] - after[1]);
+    // A wrap is much larger than nearby steps of the same angular size.
+    return Number.isFinite(across) && across > 4 * Math.max(westStep, eastStep);
+  });
+}
+
 /**
  * Returns at most CLIP_POLYGON_SIZE vertices on the projected outline of the bounds. The segment
  * with the largest error is halved until all errors are less than `tolerance`. The error of a
@@ -148,6 +166,13 @@ function getProjectedOutline(
   bounds: Readonly<[number, number, number, number]>,
   tolerance: number
 ): OutlineVertex[] {
+  if (crossesAntimeridian(layer, bounds) && wrapsAtAntimeridian(layer, bounds[1], bounds[3])) {
+    log.warn(
+      'ClipExtension skips clipping when clipBounds cross the antimeridian of a wrapping CRS'
+    )();
+    return [];
+  }
+
   /** Projects a source position to flat common space. */
   const getVertex = (position: number[]): OutlineVertex => ({
     position,

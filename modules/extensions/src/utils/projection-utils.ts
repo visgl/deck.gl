@@ -124,14 +124,19 @@ export function projectBoundsToFlatCommon(
 ): Bounds {
   const a = projectToFlatCommon(layer, [bounds[0], bounds[1], 0], opts);
   const b = projectToFlatCommon(layer, [bounds[2], bounds[3], 0], opts);
-  if (
-    bounds[0] - bounds[2] > 180 &&
-    getLayerViewport(layer).isGeospatial &&
-    getSourceCoordinateSystem(layer, opts) === 'lnglat'
-  ) {
+  if (getLayerViewport(layer).isGeospatial && crossesAntimeridian(layer, bounds, opts)) {
     b[0] += TILE_SIZE;
   }
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+}
+
+/** Tests whether longitude/latitude bounds take the shorter arc across the antimeridian. */
+export function crossesAntimeridian(
+  layer: Layer,
+  bounds: Readonly<Bounds>,
+  opts?: FlatProjectOptions
+): boolean {
+  return bounds[0] - bounds[2] > 180 && getSourceCoordinateSystem(layer, opts) === 'lnglat';
 }
 
 /**
@@ -145,7 +150,7 @@ export function getBoundsCorners(
   opts?: FlatProjectOptions
 ): number[][] {
   let [minX, minY, maxX, maxY] = bounds;
-  if (minX - maxX > 180 && getSourceCoordinateSystem(layer, opts) === 'lnglat') {
+  if (crossesAntimeridian(layer, bounds, opts)) {
     maxX += 360;
   } else if (minX > maxX) {
     [minX, maxX] = [maxX, minX];
