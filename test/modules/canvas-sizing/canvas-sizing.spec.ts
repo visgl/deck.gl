@@ -167,13 +167,13 @@ const SCENARIOS: Scenario[] = [
   }
 ];
 
-/** A known failure: its issue, and the error message the case must fail with. */
-type KnownFailure = {issue: string; message: RegExp};
+/** A known failure: its issue, and the messages its case fails with. */
+type KnownFailure = {issue: string; messages: RegExp[]};
 
 /**
  * Known failures on this branch. A key is `integration | scenario`, for every pixel ratio, or
- * `integration | scenario | dpr N` for one. The case passes only while it fails with `message`, so
- * a different failure still shows. Remove an entry once its case passes.
+ * `integration | scenario | dpr N` for one. The case passes only while it fails, and every failure
+ * matches one of `messages`, so a new failure still shows. Remove an entry once its case passes.
  */
 const KNOWN_FAILURES: Record<string, KnownFailure> = {};
 
@@ -224,18 +224,50 @@ function getConsoleProblems(): string[] {
     .filter(message => !ENVIRONMENT_MESSAGES.some(known => message.includes(known)));
 }
 
+/**
+ * Runs one scenario on one integration and returns every check that did not pass. A step that
+ * throws, such as a wait that times out, ends the case with its message as the only failure.
+ */
+async function getCaseFailures(
+  integration: Integration,
+  scenario: Scenario,
+  useDevicePixels: boolean | number
+): Promise<string[]> {
+  try {
+    fixture = new Fixture({integration, useDevicePixels, ...scenario.options});
+    await fixture.create();
+    await scenario.run(fixture);
+  } catch (error) {
+    return [(error as Error).message];
+  }
+  return [...checkFixture(fixture), ...fixture.errors, ...getConsoleProblems()];
+}
+
 /** Runs one scenario on one integration, then fails with every check that did not pass. */
 async function runCase(
   integration: Integration,
   scenario: Scenario,
   useDevicePixels: boolean | number
 ): Promise<void> {
-  fixture = new Fixture({integration, useDevicePixels, ...scenario.options});
-  await fixture.create();
-  await scenario.run(fixture);
-  const failures = [...checkFixture(fixture), ...fixture.errors, ...getConsoleProblems()];
-  // The failures go in the message too, where a known failure's pattern is matched.
+  const failures = await getCaseFailures(integration, scenario, useDevicePixels);
   expect(failures, failures.join('; ')).toEqual([]);
+}
+
+/**
+ * Runs a case with a known failure. It passes only while it fails, and only with failures that
+ * match one of its known messages, so a new failure next to the known one still shows.
+ */
+async function runKnownCase(
+  integration: Integration,
+  scenario: Scenario,
+  known: KnownFailure
+): Promise<void> {
+  const failures = await getCaseFailures(integration, scenario, true);
+  expect(failures, 'The known failure passes now: remove it from KNOWN_FAILURES').not.toEqual([]);
+  const unknown = failures.filter(
+    failure => !known.messages.some(message => message.test(failure))
+  );
+  expect(unknown, unknown.join('; ')).toEqual([]);
 }
 
 /**
@@ -252,18 +284,10 @@ webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
       const name = `${integration} | ${scenario.name} (${scenario.issues})`;
       const key = `${integration} | ${scenario.name}`;
       const known = KNOWN_FAILURES[`${key} | dpr ${DPR}`] ?? KNOWN_FAILURES[key];
-      const run = () => runCase(integration, scenario, true);
       if (known) {
-        test(`${name} [known: ${known.issue}]`, async () => {
-          const error = await run().then(
-            () => null,
-            (caught: unknown) => caught
-          );
-          expect(error, 'The known failure passes now: remove it from KNOWN_FAILURES').toBeTruthy();
-          expect(String((error as Error).message)).toMatch(known.message);
-        });
+        test(`${name} [known: ${known.issue}]`, () => runKnownCase(integration, scenario, known));
       } else {
-        test(name, run);
+        test(name, () => runCase(integration, scenario, true));
       }
     }
   }
