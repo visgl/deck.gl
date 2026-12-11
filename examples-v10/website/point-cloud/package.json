@@ -9,7 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/pointclouds": "~5.0.5",
+    "@loaders.gl/pointclouds": "~5.0.7",
     "@math.gl/core": "~5.0.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

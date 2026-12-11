@@ -43,9 +43,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/core@npm:~5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/core@npm:5.0.5"
+"@loaders.gl/core@npm:~5.0.7":
+  version: 5.0.7
+  resolution: "@loaders.gl/core@npm:5.0.7"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geometry": "npm:^5.0.6"
@@ -61,22 +61,22 @@ __metadata:
   peerDependenciesMeta:
     sharp:
       optional: true
-  checksum: 10c0/fa3f74159acea8698618fb6ada8f78c65775142f1464c530fd39ce1ebc474d585ae663576e5db066e44f38d322fe6df3f18638009e45923cdc14accca2b589ba
+  checksum: 10c0/f5a2b4ca21a339f44b9837b1fe9fe363a170be7e4172121afeecf1850f9c7ed4b31b27d8e008c1fc01291ffa05c74f2985518908d807907a21c013d51b4c6ac9
   languageName: node
   linkType: hard
 
-"@loaders.gl/documents@npm:5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/documents@npm:5.0.5"
+"@loaders.gl/documents@npm:5.0.7":
+  version: 5.0.7
+  resolution: "@loaders.gl/documents@npm:5.0.7"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/b7f3681c846e16ee1c58b4dbc9485381dfd9601015e99d96a1615a4597cac09374e724aff7155df1af563ccb78f9ec191d6fd2bb7e806c7af924aadd5f173a38
+  checksum: 10c0/0ba2151cc9e00e7938626fcfd662b02c5f2ed552be35b27cb08906c98ac0eada7d94904b0119c185827b8384af1211560e56949ed948a3ff430c599e033d90ae
   languageName: node
   linkType: hard
 
-"@loaders.gl/images@npm:5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/images@npm:5.0.5"
+"@loaders.gl/images@npm:5.0.7":
+  version: 5.0.7
+  resolution: "@loaders.gl/images@npm:5.0.7"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     zod: "npm:^4.1.12"
@@ -86,28 +86,28 @@ __metadata:
   peerDependenciesMeta:
     texture-compressor:
       optional: true
-  checksum: 10c0/9abc0a148174fc9eeb13803b6af42a246d07369f8b34627908258cdd563be9180ab1086c6d4271be8f267d3da0a2f1936789f679ab0fd60de414e9ccdbd1a058
+  checksum: 10c0/059f04066c9199ba3bcfcc3619417dcfc787c4f61a8c631fc12d5fb624920cbbcf5c31fe21bd84a516d65481c887ac8090923a2abe12cb5c228304fb286dd696
   languageName: node
   linkType: hard
 
-"@loaders.gl/pointclouds@npm:~5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/pointclouds@npm:5.0.5"
+"@loaders.gl/pointclouds@npm:~5.0.7":
+  version: 5.0.7
+  resolution: "@loaders.gl/pointclouds@npm:5.0.7"
   dependencies:
     "@math.gl/geospatial": "npm:^5.0.6"
     apache-arrow: "npm:>= 17.0.0"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/e031640bc2b093604f19e5594864330d2b41ffea307e363bf6d0e6dafeb966da3b9978b3222ff1474456c35d737d671cd87974eddbec278d0318ea7a1e11c501
+  checksum: 10c0/08f7d70f177e3382c89fdcf3a54f6be532969ef728c6d1cfa02966d102d76480e588f25fdddc49d84cdf43bbc1821632412308e9addac3ff75ce439bab4a34e2
   languageName: node
   linkType: hard
 
-"@loaders.gl/scene@npm:~5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/scene@npm:5.0.5"
+"@loaders.gl/scene@npm:~5.0.7":
+  version: 5.0.7
+  resolution: "@loaders.gl/scene@npm:5.0.7"
   dependencies:
-    "@loaders.gl/documents": "npm:5.0.5"
-    "@loaders.gl/images": "npm:5.0.5"
+    "@loaders.gl/documents": "npm:5.0.7"
+    "@loaders.gl/images": "npm:5.0.7"
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geometry": "npm:^5.0.6"
     draco3d: "npm:1.5.7"
@@ -118,7 +118,7 @@ __metadata:
   dependenciesMeta:
     draco3d:
       optional: true
-  checksum: 10c0/2cd0fb5785f8ec3f6d2b9b37f421d2dab0c72d0abb0eaf96d74b2628af75dc326e54f095d98e98316ef0701b0bad3745886466150828b3535c4c5cdeb36ba1d4
+  checksum: 10c0/ac9d6d4c20e6e5f2b7d142e527beeed3fe764cd510661f9be0a05adefd9e5503b7934033f237ca80079a4cbc3d3c70ece1ac7ee3bd6790481eee3c24545e6d2b
   languageName: node
   linkType: hard
 
@@ -719,9 +719,9 @@ __metadata:
   resolution: "deckgl-examples-layer-browser@workspace:."
   dependencies:
     "@deck.gl/react": "npm:^10.0.0-alpha.2"
-    "@loaders.gl/core": "npm:~5.0.5"
-    "@loaders.gl/pointclouds": "npm:~5.0.5"
-    "@loaders.gl/scene": "npm:~5.0.5"
+    "@loaders.gl/core": "npm:~5.0.7"
+    "@loaders.gl/pointclouds": "npm:~5.0.7"
+    "@loaders.gl/scene": "npm:~5.0.7"
     colorbrewer: "npm:^1.0.0"
     d3-request: "npm:^1.0.6"
     d3-scale: "npm:^3.1.0"

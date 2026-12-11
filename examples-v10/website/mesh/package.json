@@ -9,7 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/scene": "~5.0.5",
+    "@loaders.gl/scene": "~5.0.7",
     "@math.gl/core": "~5.0.6",
     "apache-arrow": "^21.2.0",
     "deck.gl": "^10.0.0-alpha.2",

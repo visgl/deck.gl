@@ -13,7 +13,7 @@
     "@deck.gl/layers": "^9.0.0",
     "@deck.gl/mesh-layers": "^9.0.0",
     "@deck.gl/react": "^9.0.0",
-    "@loaders.gl/scene": "~5.0.5",
+    "@loaders.gl/scene": "~5.0.7",
     "@math.gl/core": "~5.0.6",
     "deck.gl": "^9.0.0",
     "react": "^18.0.0",

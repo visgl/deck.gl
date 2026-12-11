@@ -8,7 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/tables": "~5.0.5",
+    "@loaders.gl/tables": "~5.0.7",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "deck.gl": "^10.0.0-alpha.2",

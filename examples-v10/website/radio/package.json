@@ -11,7 +11,7 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@loaders.gl/tables": "~5.0.5",
+    "@loaders.gl/tables": "~5.0.7",
     "@math.gl/core": "~5.0.6",
     "@mui/material": "^9.6.0",
     "@types/d3-scale": "^4.0.0",

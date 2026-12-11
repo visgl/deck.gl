@@ -48,8 +48,8 @@
   },
   "dependencies": {
     "@carto/api-client": "^0.5.19",
-    "@loaders.gl/compression": "~5.0.5",
-    "@loaders.gl/core": "~5.0.5",
+    "@loaders.gl/compression": "~5.0.7",
+    "@loaders.gl/core": "~5.0.7",
     "@luma.gl/core": "~10.0.4",
     "@luma.gl/shaders": "~10.0.4",
     "@math.gl/geospatial": "~5.0.6",
