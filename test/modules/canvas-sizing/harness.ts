@@ -154,6 +154,11 @@ export class Fixture {
     return this.integration.endsWith('interleaved');
   }
 
+  /** Whether the canvas is one Mapbox GL JS v3 draws, which it leaves blank in headless Chromium. */
+  get drawsNothingHeadless(): boolean {
+    return this.integration === 'mapbox-interleaved' && MAPBOX_MAJOR_VERSION >= 3;
+  }
+
   async create(): Promise<void> {
     // Markers are placed from the initial size, so they stay in view after the scenarios' resizes.
     const viewport = new WebMercatorViewport({
@@ -432,11 +437,11 @@ export function checkFixture(fixture: Fixture): string[] {
     return ex >= margin && ey >= margin && ex <= cssWidth - margin && ey <= cssHeight - margin;
   };
   const pixels = readCanvas(canvas);
-  // An interleaved basemap draws its white background under the markers. Mapbox GL JS v3 draws
-  // nothing at all in headless Chromium, background included, so its frames can't be checked here.
-  const basemapDrawn = !fixture.interleaved || pixels[3] > 0;
+  // Mapbox GL JS v3 draws nothing at all in headless Chromium, its white background included, so
+  // its interleaved frames can't be checked here. Every other canvas is checked, blank or not.
+  const skipPixels = fixture.drawsNothingHeadless && pixels[3] === 0;
   expected.forEach(([ex, ey], i) => {
-    if (!inView(i) || !basemapDrawn) return;
+    if (!inView(i) || skipPixels) return;
     const px = Math.round((ex * canvas.width) / cssWidth);
     const py = Math.round((ey * canvas.height) / cssHeight);
     if (!isMarkerPixel(pixels, canvas.width, px, py)) {
