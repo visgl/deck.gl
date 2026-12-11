@@ -6,7 +6,7 @@
 // See README.md in this folder for the matrix, the regressions it covers and the manual checks.
 
 import {device} from '@deck.gl/test-utils/vitest';
-import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi} from 'vitest';
 
 import {
   checkFixture,
@@ -172,6 +172,16 @@ let fixture: Fixture | undefined;
 // Vitest scales its test frame down when the viewport does not fit the browser window, which
 // changes the frame's devicePixelRatio. These sizes fit the default headless window (1280x720).
 const VIEWPORT: [number, number] = [800, 600];
+/** The viewport before this file, restored after it for the files that share the page. */
+let initialViewport: [number, number];
+
+beforeAll(() => {
+  initialViewport = [window.innerWidth, window.innerHeight];
+});
+
+afterAll(async () => {
+  await setViewportSize(...initialViewport);
+});
 
 beforeEach(async () => {
   await setViewportSize(...VIEWPORT);
@@ -184,7 +194,6 @@ afterEach(async () => {
   fixture = undefined;
   consoleError.mockRestore();
   consoleWarn.mockRestore();
-  await setViewportSize(...VIEWPORT);
 });
 
 /** Messages from the test page that are unrelated to deck.gl. */
