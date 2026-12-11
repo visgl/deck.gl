@@ -11,7 +11,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type LayerModelDrawOptions,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {type Buffer} from '@luma.gl/core';
@@ -198,7 +198,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
     }
   }
 
-  override draw(opts: LayerModelDrawOptions): void {
+  override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUScatterplotLayerState;
     const {styleBuffer: previousStyleBuffer} = this.state as GPUScatterplotLayerState;

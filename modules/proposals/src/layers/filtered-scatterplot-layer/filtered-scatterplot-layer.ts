@@ -10,7 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type LayerModelDrawOptions,
+  type LayerDrawOptions,
   type UpdateParameters,
   type Viewport
 } from '@deck.gl/core';
@@ -272,11 +272,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
     return model ? [model] : [];
   }
 
-  override draw(
-    opts: LayerModelDrawOptions & {
-      shaderModuleProps?: {picking?: {isActive?: number | boolean}};
-    }
-  ): void {
+  override draw(opts: LayerDrawOptions): void {
     const {renderPass, shaderModuleProps} = opts;
     const {model, styleUniforms, staged} = this.state as FilteredScatterplotLayerState;
     if (staged) {

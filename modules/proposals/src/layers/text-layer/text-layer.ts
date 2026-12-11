@@ -7,7 +7,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type LayerModelDrawOptions,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import type {Model, ModelProps} from '@luma.gl/engine';
@@ -62,7 +62,7 @@ export class StorageTextLayer extends Layer<StorageTextLayerProps> {
     return renderer ? [getTextRendererModel(renderer)] : [];
   }
 
-  override draw(opts: LayerModelDrawOptions): void {
+  override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
     const {renderer} = this.state as StorageTextLayerState;
     if (renderer) {
