@@ -330,7 +330,7 @@ test('MapboxOverlay#overlaid', async () => {
     zoom: 14
   });
   const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
+    device,
     layers: [new ScatterplotLayer()]
   });
 
