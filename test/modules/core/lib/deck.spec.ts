@@ -12,6 +12,7 @@ import {Device, luma} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
+import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void;
@@ -1858,6 +1859,30 @@ test('Deck#GlobeView extends far plane from high-altitude layer bounds', async (
         })
       ]
     });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+
+    // Arrow position bounds remain in source coordinates even when the GPU column is preprojected.
+    // Geocentric XYZ of the far-side satellite at [135, 0, 35786000]; source Z is 0.
+    const arrowPositions = vectorFromArray(
+      [[-29809480.775, 29809480.775, 0]],
+      new FixedSizeList(3, new Field('value', new Float32(), false))
+    );
+    deck.setProps({
+      layers: [
+        new ScatterplotLayer({
+          id: 'arrow-globe-satellites',
+          coordinateSystem: 'globe',
+          data: {length: 1},
+          getPosition: arrowPositions
+        })
+      ]
+    });
+    await waitForRender(deck);
+    const arrowLayer = deck.props.layers[0] as ScatterplotLayer;
+    expect(arrowLayer.state.columns).toBeDefined();
+    // Arrow columns are converted asynchronously; wait until their bounds are committed.
+    await vi.waitFor(() => expect(arrowLayer.getBounds()).not.toBeNull());
     await waitForRender(deck);
     expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
 
