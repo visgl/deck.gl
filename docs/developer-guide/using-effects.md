@@ -107,7 +107,7 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other, on WebGL2 and WebGPU. Shadows need a layer to fall on, since base maps do not receive them. See the [Shadows](./shadows.md) guide.
+Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other, on WebGL2 and WebGPU. Shadows need a layer to fall on, since base maps do not receive them. See the [Shadows](./shadows.md) guide. Set `shadowEnabled: false` to stop a layer from casting shadows without preventing it from receiving them. Sublayers created with `getSubLayerProps` inherit this setting unless they override it.
 
 <ShadowDemo />
 

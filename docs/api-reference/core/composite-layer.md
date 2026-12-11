@@ -209,6 +209,7 @@ Returns a properties object used to generate a sublayer, with the following keys
   + `opacity`
   + `pickable`
   + `visible`
+  + `shadowEnabled` (if defined)
   + [`parameters`](./layer.md#parameters) (deprecated)
   + `autoDepthBias`
   + `getPolygonOffset`
