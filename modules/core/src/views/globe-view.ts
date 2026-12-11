@@ -6,6 +6,7 @@ import View, {CommonViewState, CommonViewProps} from './view';
 import GlobeViewport from '../viewports/globe-viewport';
 import WebMercatorViewport from '../viewports/web-mercator-viewport';
 import GlobeController from '../controllers/globe-controller';
+import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 import type {Parameters} from '@luma.gl/core';
 
 const GLOBE_VIEW_DEFAULT_PARAMETERS: Parameters = {
@@ -64,7 +65,10 @@ export default class GlobeView extends View<GlobeViewState, GlobeViewProps> {
   }
 
   getViewportType(viewState: GlobeViewState) {
-    return viewState.zoom > 12 ? WebMercatorViewport : GlobeViewport;
+    // Web Mercator clamps at MAX_LATITUDE, and its `position` handling diverges from
+    // GlobeViewport beyond that, so keep the globe projection near the poles.
+    const withinMercatorRange = Math.abs(viewState.latitude ?? 0) <= MAX_LATITUDE;
+    return viewState.zoom > 12 && withinMercatorRange ? WebMercatorViewport : GlobeViewport;
   }
 
   get ControllerType() {
