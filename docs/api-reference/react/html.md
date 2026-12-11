@@ -72,11 +72,13 @@ Puts the element before the canvas, so deck.gl draws over it. Use it for a base 
 
 #### `pointerEvents` (string, optional) {#pointerevents}
 
-CSS `pointer-events` of the element. Default: `'none'`, so the canvas keeps getting input. Set it to `'auto'` for interactive content.
+CSS `pointer-events` of the content. Default: `'auto'`, so buttons, links and inputs work. The element itself covers its view and never takes input, so the canvas gets input everywhere but on the content.
+
+Set it to `'none'` for content that should not block the canvas, such as a label over a pickable layer.
 
 #### `className` (string, optional) {#classname}
 
-Class name of the element.
+Class name of the element. The content renders inside one more element within it, so a child selector such as `.overlay > .label` does not match the content; use a descendant selector.
 
 #### `style` (object, optional) {#style}
 
@@ -85,6 +87,7 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 ## Remarks
 
 - The element is hidden until deck.gl has drawn the view it is placed in. While it is hidden, its children render in a hidden [`Activity`](https://react.dev/reference/react/Activity): their effects run once the element is shown, so content that measures itself sees its laid-out size.
+- On a [map root](deckgl.md#map-root-properties), deck.gl draws only after its overlay is added to the map. Add the overlay with the [`map`](deckgl.md#map) prop, or from a component outside `<Html>`: an effect inside `<Html>` that adds it never runs, and the map stays empty.
 - Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
 - Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.
 - On the server, `<Html>` renders nothing.

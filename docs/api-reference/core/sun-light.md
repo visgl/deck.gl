@@ -21,12 +21,38 @@ new SunLight({
 The constructor for the `SunLight` class. Use this to create a new `SunLight`.
 
 ```js
-const sunLight = new SunLight({timestamp, color, intensity});
+const sunLight = new SunLight({timestamp, color, intensity, castShadows});
 ```
 
-* `timestamp` - (number) - Unix timestamp in milliseconds.
-* `color` - (number[3])  RGB color of sun light source, default value is `[255, 255, 255]`. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](./deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
-* `intensity` - (number) Strength of sun light source, default value is `1.0`.
+## Options
+
+#### `timestamp` (number | Date) {#timestamp}
+
+The time at which to position the sun, as a `Date` or a Unix timestamp in milliseconds.
+
+#### `color` (number[3], optional) {#color}
+
+RGB color of the light. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](./deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
+
+* Default: `[255, 255, 255]`
+
+#### `intensity` (number, optional) {#intensity}
+
+Strength of the light.
+
+* Default: `1.0`
+
+#### `castShadows` (boolean, optional) {#castshadows}
+
+Whether the sun casts shadows when it is part of a [`LightingEffect`](./lighting-effect.md#shadows). Shadows follow the sun direction for the current view, including on `GlobeView`. See the [Shadows](../../developer-guide/shadows.md) guide.
+
+* Default: `false`
+
+![Three blue pillars over California on a GlobeView in the evening. Each casts a long, soft shadow toward the east-southeast, starting at its base.](/images/shadows/sunlight-globe.png)
+
+#### `_shadow` (boolean, optional) {#_shadow}
+
+Deprecated alias of `castShadows`. Removed in v11.
 
 ## Source
 

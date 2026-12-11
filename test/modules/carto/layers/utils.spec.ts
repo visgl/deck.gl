@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import test from 'tape-promise/tape';
-import {mergeLoadOptions} from '../../src/layers/utils';
+import {test, expect} from 'vitest';
+import {mergeLoadOptions} from '@deck.gl/carto/layers/utils';
 
-test('utils#mergeLoadOptions', t => {
+test('utils#mergeLoadOptions', () => {
   const accessToken = 'test-token';
   const loadOptions = {
     fetch: {
@@ -23,7 +23,7 @@ test('utils#mergeLoadOptions', t => {
     }
   });
 
-  t.deepEqual(result, {
+  expect(result).toEqual({
     fetch: {
       headers: {
         'Content-Type': 'application/json',
@@ -45,7 +45,7 @@ test('utils#mergeLoadOptions', t => {
     }
   });
 
-  t.deepEqual(result2, {
+  expect(result2).toEqual({
     fetch: {
       headers: {
         Authorization: `Bearer ${accessToken}`
@@ -64,7 +64,7 @@ test('utils#mergeLoadOptions', t => {
     }
   });
 
-  t.deepEqual(result3, {
+  expect(result3).toEqual({
     fetch: {
       headers: {
         Authorization: `Bearer ${accessToken}`
@@ -74,9 +74,9 @@ test('utils#mergeLoadOptions', t => {
 
   // Test with no additional options
   const result4 = mergeLoadOptions(loadOptions, null);
-  t.deepEqual(result4, loadOptions);
+  expect(result4).toEqual(loadOptions);
 
   // Test with no load options
   const result5 = mergeLoadOptions(null, loadOptions);
-  t.deepEqual(result5, loadOptions);
+  expect(result5).toEqual(loadOptions);
 });

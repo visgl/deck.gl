@@ -32,6 +32,10 @@ export function createTexture(
   image: any,
   sampler: SamplerProps
 ): Texture | null {
+  if (!image) {
+    // For example a tile whose image failed to load
+    return null;
+  }
   if (image instanceof Texture) {
     return image;
   } else if (image.constructor && image.constructor.name !== 'Object') {
@@ -47,7 +51,10 @@ export function createTexture(
     };
   }
 
-  const {width, height} = image.data;
+  // A plain object gives its size on the object: {width, height, data: Uint8Array}.
+  // A browser image wrapped above gives it on `data`.
+  const width = image.width ?? image.data?.width;
+  const height = image.height ?? image.data?.height;
   const texture = device.createTexture({
     ...image,
     sampler: {

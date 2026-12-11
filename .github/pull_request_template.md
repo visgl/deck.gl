@@ -1,5 +1,6 @@
 <!-- See dev-docs/pr-description-guidelines.md. Most good descriptions are under 900 characters. Keep the headings below; add only the optional sections the guidelines allow. -->
 <!-- For a feature, enhancement or bug fix, create an issue first. Anything that doesn't work as expected is a bug, including code, docs and tests. -->
+<!-- Maintainers label the PR by its title's type: feat → feature, fix → bug, docs → doc, test → test, chore or refactor → chore, perf → perf, ci → github_actions. -->
 
 <!-- Link the issue this resolves. Use "For #" if it only partially resolves it, "Follow up of #" for related work. Remove the line if there is no issue. -->
 Closes #

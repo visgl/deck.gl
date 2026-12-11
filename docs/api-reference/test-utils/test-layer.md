@@ -50,45 +50,26 @@ test('GeoJsonLayer#tests', () => {
 
 See the [overview](./overview.md#using-with-vitest) for full Vitest setup instructions.
 
-## Example (tape)
+## Example (other test frameworks)
 
-Example of layer unit tests using `tape`. The test utility itself is test framework agnostic.
+The root `@deck.gl/test-utils` entry point does not depend on a test framework. To use `spies`, pass functions that create and reset spies, e.g. with Jest:
 
-```js
-import test from 'tape-promise/tape';
-import {testLayer, testLayerAsync} from '@deck.gl/test-utils';
-import {GeoJsonLayer} from '@deck.gl/layers';
+```ts
+import {testLayer} from '@deck.gl/test-utils';
 
-test('GeoJsonLayer#tests', t => {
-  testLayer({Layer: GeoJsonLayer, testCases: [
-  	// Test case 1
+testLayer({
+  Layer: GeoJsonLayer,
+  spies: ['updateState'],
+  createSpy: (object, method) => jest.spyOn(object, method),
+  resetSpy: spy => spy.mockRestore?.(),
+  testCases: [
     {
-      props: {data: []}
-    },
-    // Test case 2
-    {
-      props: {
-        data: SAMPLE_GEOJSON
-      },
-      onAfterUpdate({layer, oldState}) {
-        t.ok(layer.state.features !== oldState.features, 'should update features');
-        t.is(subLayers.length, 2, 'should render 2 subLayers');
-      }
-    },
-    // Test case 3
-    {
-      updateProps: {
-        // will be merged with the previous props
-        lineWidthScale: 3
-      },
-      onAfterUpdate({subLayers}) {
-        const pathLayer = subLayers.find(layer => layer.id.endsWith('linestrings'));
-        t.is(pathLayer.props.widthScale, 3, 'widthScale is passed to sub layer');
+      props: {data: SAMPLE_GEOJSON},
+      onAfterUpdate({spies}) {
+        expect(spies.updateState).toHaveBeenCalled();
       }
     }
-  ]});
-
-  t.end();
+  ]
 });
 ```
 
@@ -109,6 +90,8 @@ await testLayerAsync({Layer, spies, testCases, onError});
 * `onError` (Function, Optional) - callback after each operation with potential errors. Called with two arguments:
   - `error` (`Error`|`null`)
   - `title` (string) - name of the operation.
+* `createSpy` (Function, Optional) - `(object, methodName) => spy`. Creates a spy on a layer prototype method. Defaults to `vi.spyOn` in `@deck.gl/test-utils/vitest`. Required when using `spies` from `@deck.gl/test-utils`.
+* `resetSpy` (Function, Optional) - `spy => void`. Called on each spy after each test case. Defaults to `spy.mockRestore()` in `@deck.gl/test-utils/vitest`. Required when using `spies` from `@deck.gl/test-utils`.
 
 
 ### Test Cases
@@ -131,7 +114,7 @@ A test case is an object with the following fields:
   - `info.oldState` (object) - layer state before the update
   - `info.subLayers` (Layer[]) - sub layers rendered, if the layer is composite
   - `info.subLayer` (Layer) - the first sub layer rendered, if the layer is composite
-  - `info.spies` (object) - key are layer method names and values are [spies](https://uber-web.github.io/probe.gl/docs/api-reference/test-utils/make-spy).
+  - `info.spies` (object) - keys are layer method names and values are the spies returned by `createSpy`.
 
 
 Note that `onAfterUpdate` is called immediately after the props are updated. If the layer contains asynchronous props, they may not have been loaded at this point.

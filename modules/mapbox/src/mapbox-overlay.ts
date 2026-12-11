@@ -5,6 +5,7 @@
 import {Deck, assert, log} from '@deck.gl/core';
 import {
   getViewState,
+  assertMapboxMap,
   getDefaultView,
   getDeckInstance,
   removeDeckInstance,
@@ -68,8 +69,8 @@ export default class MapboxOverlay implements IControl {
   filterProps(props: MapboxOverlayProps): MapboxOverlayProps {
     const {interleaved: _, useDevicePixels, ...deckProps} = props;
     // In interleaved mode the base map owns the WebGL context and the canvas drawing buffer size,
-    // so useDevicePixels cannot be applied and is dropped here. Use MapLibre's `pixelRatio` map
-    // option instead. Mapbox GL JS has no equivalent option.
+    // so useDevicePixels cannot be applied and is dropped here. Mapbox GL JS has no option for
+    // the pixel ratio.
     if (!this._interleaved && useDevicePixels !== undefined) {
       (deckProps as MapboxOverlayProps).useDevicePixels = useDevicePixels;
     }
@@ -97,10 +98,14 @@ export default class MapboxOverlay implements IControl {
     }
   }
 
-  // The local Map type is for internal typecheck only. It does not necesarily satisefy mapbox/maplibre types at runtime.
+  // The local Map type is for internal typecheck only. It does not necesarily satisefy mapbox types at runtime.
   // Do not restrict the argument type here to avoid type conflict.
-  /** Called when the control is added to a map */
+  /**
+   * Called when the control is added to a map
+   * @throws If the map is a MapLibre GL JS map: use `MapLibreOverlay` from `@deck.gl/maplibre`.
+   */
   onAdd(map: unknown): HTMLDivElement {
+    assertMapboxMap(map as Map);
     this._map = map as Map;
     return this._interleaved ? this._onAddInterleaved(map as Map) : this._onAddOverlaid(map as Map);
   }
