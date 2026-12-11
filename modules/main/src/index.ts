@@ -116,6 +116,7 @@ export {
   Tileset2D,
   Tile2DHeader,
   tile2DDeckAdapter,
+  createTileMatrixDeckAdapter,
   /** @deprecated Use Tileset2D. */
   _Tileset2D,
   TripsLayer,
@@ -251,6 +252,7 @@ export type {
   QuadkeyLayerProps,
   RefinementStrategy,
   TileLoadProps,
+  TileMatrixDeckAdapterOptions,
   Tileset2DAdapter,
   Tileset2DListener,
   Tileset2DProps,

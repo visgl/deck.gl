@@ -22,7 +22,7 @@ export type CoverageFloors = {
 type TileHierarchy = {
   getTileId: (index: TileIndex) => string;
   getTileZoom: (index: TileIndex) => number;
-  getParentIndex: (index: TileIndex) => TileIndex;
+  getParentIndex: (index: TileIndex) => TileIndex | null;
 };
 
 /** Returns the coverage floors for a view. Globes skip ancestors that are too coarse to show. */
@@ -52,12 +52,13 @@ export function getCoverageTileIndices(
   for (const selectedIndex of selectedIndices) {
     const zoom = hierarchy.getTileZoom(selectedIndex);
     const zooms = [Math.max(coverageZoom, zoom - 1), coverageZoom, fallbackZoom];
-    let index = selectedIndex;
+    let index: TileIndex | null = selectedIndex;
     for (let rank = 0; rank < zooms.length; rank++) {
       if (zooms[rank] < zoom) {
-        while (hierarchy.getTileZoom(index) > zooms[rank]) {
+        while (index && hierarchy.getTileZoom(index) > zooms[rank]) {
           index = hierarchy.getParentIndex(index);
         }
+        if (!index) break;
         const id = hierarchy.getTileId(index);
         const existing = result.get(id);
         if (!selectedIds.has(id) && (!existing || rank < existing.rank)) {

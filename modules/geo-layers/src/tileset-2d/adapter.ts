@@ -41,6 +41,26 @@ export type Tileset2DTileContext<ViewStateT> = {
 
 /** Adapter used by {@link Tileset2D} to compute traversal and tile bounds without depending on a specific viewport implementation. */
 export type Tileset2DAdapter<ViewStateT> = {
+  /** Whether source metadata bounds use the same coordinates as traversal. Defaults to true. */
+  useSourceExtent?: boolean;
+  /** Validates an explicit extent in adapter coordinates. */
+  validateExtent?: (extent: readonly number[]) => void;
+  /** Normalizes source coordinates before lookup or loading. */
+  resolveTileIndex?: (index: TileIndex) => TileIndex;
+  /** Returns a source-scoped cache key. */
+  getTileId?: (index: TileIndex) => string;
+  /** Returns the next coarser tile, or null at the root or outside coverage. */
+  getParentIndex?: (index: TileIndex) => TileIndex | null;
+  /** Returns native matrix metadata for the tile and its source request. */
+  getTileMetadata?: (
+    context: Tileset2DTileContext<ViewStateT>,
+    index: TileIndex
+  ) => Record<string, unknown>;
+  /** Approximate longitude/latitude ring used to prioritize requests in geographic views. */
+  getTileOutline?: (
+    context: Tileset2DTileContext<ViewStateT>,
+    index: TileIndex
+  ) => number[][] | null;
   /** Returns tile indices that should be selected for one traversal context. */
   getTileIndices: (context: Tileset2DTraversalContext<ViewStateT>) => TileIndex[];
   /** Returns the structured bounding box for one tile index. */

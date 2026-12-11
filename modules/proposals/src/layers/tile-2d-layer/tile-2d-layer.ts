@@ -25,6 +25,7 @@ import {
   Tile2DHeader,
   _TileFrameBudget as TileFrameBudget,
   type TileLoadProps,
+  type Tileset2DAdapter,
   type _TileZRange as ZRange,
   type RefinementStrategy,
   type LODStrategy,
@@ -92,6 +93,7 @@ const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileCol
 /** Default prop values for {@link Tile2DLayer}. */
 const defaultProps: DefaultProps<Tile2DLayerProps> = {
   TilesetClass: Tileset2D,
+  adapter: {type: 'object', value: null, optional: true},
   data: tile2DDataType,
   dataComparator: tile2DDataType.equal,
   viewIds: {type: 'array', optional: true, value: null, compare: true},
@@ -144,6 +146,8 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   viewIds?: string[] | null;
   /** Tileset class used when the layer creates its own internal tileset. */
   TilesetClass?: typeof Tileset2D;
+  /** Traversal adapter for an internally owned tileset. External tilesets use their own adapter. */
+  adapter?: Tileset2DAdapter<Viewport> | null;
   /** Sub-layer factory invoked for each loaded tile. */
   renderSubLayers?: (
     props: Tile2DLayerProps<DataT> & {
@@ -155,6 +159,8 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
       _offset: number;
       /** Tile cache entry associated with these sublayer props. */
       tile: Tile2DHeader<DataT>;
+      /** Effective source bounds for clipping a rendered tile. */
+      sourceBounds: readonly [number, number, number, number] | null;
     }
   ) => Layer | null | LayersList;
   /** Optional tile loader used with URL-template data. */
@@ -348,7 +354,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
           onTileLoad: tile => this._getCurrentTilesetLayer()._onTileLoad(tile),
           onTileError: (error, tile) => this._getCurrentTilesetLayer()._onTileError(error, tile),
           onTileUnload: tile => this._getCurrentTilesetLayer()._onTileUnload(tile),
-          onUpdate: () => this._getCurrentTilesetLayer().setNeedsUpdate(),
+          onUpdate: () => {
+            const layer = this._getCurrentTilesetLayer();
+            layer.state.tileLayers.clear();
+            layer.setNeedsUpdate();
+          },
           onError: error =>
             this._getCurrentTilesetLayer().raiseError(error, 'loading TileSource metadata')
         })
@@ -374,7 +384,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     if (nextExternalTileset) {
       return nextExternalTileset;
     }
-    if (currentTileset && ownsCurrentTileset) {
+    if (
+      currentTileset &&
+      ownsCurrentTileset &&
+      currentTileset.adapter === (this.props.adapter || tile2DDeckAdapter)
+    ) {
       return currentTileset;
     }
     return new this.props.TilesetClass(this._getTilesetOptions());
@@ -438,7 +452,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     const tileSource = isTileSource(this.props.data) ? this.props.data : undefined;
     const options = {
       tileSource,
-      adapter: tile2DDeckAdapter,
+      adapter: this.props.adapter || tile2DDeckAdapter,
       getTileData: tileSource ? undefined : this.getTileData.bind(this),
       onTileLoad: () => {},
       onTileError: () => {},
@@ -624,6 +638,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       _offset: number;
       /** Tile cache entry associated with these sublayer props. */
       tile: Tile2DHeader<DataT>;
+      /** Effective source bounds for clipping a rendered tile. */
+      sourceBounds: readonly [number, number, number, number] | null;
     }
   ): Layer | null | LayersList {
     const {renderSubLayers} = this.props;
@@ -705,7 +721,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
           }),
           data: tile.content,
           _offset: 0,
-          tile
+          tile,
+          sourceBounds: tileset.extent
         });
         layers = this._flattenTileLayers(rendered).map(layer =>
           layer.clone({tile, ...this.getSubLayerPropsByTile(tile, layer)})

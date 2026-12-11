@@ -41,6 +41,9 @@ export type {GeohashLayerProps} from './geohash-layer/geohash-layer';
 
 // Tileset2D
 
+export {createTileMatrixDeckAdapter} from './tileset-2d/tile-matrix-deck-adapter';
+export type {TileMatrixDeckAdapterOptions} from './tileset-2d/tile-matrix-deck-adapter';
+
 export type {GeoBoundingBox, NonGeoBoundingBox} from './tileset-2d/index';
 /** @deprecated Use TileLoadProps. */
 export type _TileLoadProps = TileLoadProps;

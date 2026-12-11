@@ -24,10 +24,22 @@ export type TileIndex = {
   y: number;
   /** Tile pyramid zoom level. */
   z: number;
+  /** Native matrix identifier when using TileMatrix traversal. */
+  tileMatrix?: string;
+};
+
+/** Native tile matrix metadata carried with a selected tile. */
+export type TileMatrixMetadata = {
+  /** Native matrix identifier, independent of the numeric zoom rank. */
+  tileMatrix?: string;
+  /** Coordinate reference system used by the tile bounds. */
+  crs?: string;
+  /** Logical width and height of the tile in pixels. */
+  tileSize?: readonly [number, number];
 };
 
 /** Tile metadata and request cancellation passed to content loaders. */
-export type TileLoadProps = {
+export type TileLoadProps = TileMatrixMetadata & {
   /** Coordinates of the tile in its source pyramid. */
   index: TileIndex;
   /** Stable identifier assigned by the tileset. */

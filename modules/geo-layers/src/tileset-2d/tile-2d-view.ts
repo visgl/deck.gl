@@ -178,7 +178,11 @@ export class Tile2DView<DataT = any> {
       return false;
     }
 
-    if (!cullRect || !this._viewport) {
+    if (
+      !cullRect ||
+      !this._viewport ||
+      (this._viewport.isGeospatial && tile.tileMatrix !== undefined && !('west' in tile.bbox))
+    ) {
       return true;
     }
     const boundsArr = this._getCullBounds({
