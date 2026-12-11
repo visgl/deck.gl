@@ -1677,6 +1677,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // End lifecycle method
   }
 
+  /**
+   * Supplies depth fallbacks for this layer draw. Automatic bias follows the layer index or a
+   * legacy getPolygonOffset callback. Disabling automatic bias omits the bias fallbacks.
+   */
   #getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
     const {autoDepthBias, getPolygonOffset} = this.props;
     const layerIndex = uniforms.layerIndex ?? 0;
