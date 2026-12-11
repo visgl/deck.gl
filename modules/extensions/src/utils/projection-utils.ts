@@ -124,14 +124,46 @@ export function projectBoundsToFlatCommon(
 ): Bounds {
   const a = projectToFlatCommon(layer, [bounds[0], bounds[1], 0], opts);
   const b = projectToFlatCommon(layer, [bounds[2], bounds[3], 0], opts);
-  if (
-    bounds[0] - bounds[2] > 180 &&
-    getLayerViewport(layer).isGeospatial &&
-    getSourceCoordinateSystem(layer, opts) === 'lnglat'
-  ) {
+  if (getLayerViewport(layer).isGeospatial && crossesAntimeridian(layer, bounds, opts)) {
     b[0] += TILE_SIZE;
   }
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+}
+
+/** Tests whether longitude/latitude bounds take the shorter arc across the antimeridian. */
+export function crossesAntimeridian(
+  layer: Layer,
+  bounds: Readonly<Bounds>,
+  opts?: FlatProjectOptions
+): boolean {
+  return bounds[0] - bounds[2] > 180 && getSourceCoordinateSystem(layer, opts) === 'lnglat';
+}
+
+/**
+ * Returns the corners of `[minX, minY, maxX, maxY]`, from `[minX, minY]` to `[maxX, minY]`,
+ * `[maxX, maxY]` and `[minX, maxY]`. Edges are re-ordered as in `projectBoundsToFlatCommon()`.
+ * Lng/lat bounds with `minX - maxX > 180` cross the antimeridian.
+ */
+export function getBoundsCorners(
+  layer: Layer,
+  bounds: Readonly<[number, number, number, number]>,
+  opts?: FlatProjectOptions
+): number[][] {
+  let [minX, minY, maxX, maxY] = bounds;
+  if (crossesAntimeridian(layer, bounds, opts)) {
+    maxX += 360;
+  } else if (minX > maxX) {
+    [minX, maxX] = [maxX, minX];
+  }
+  if (minY > maxY) {
+    [minY, maxY] = [maxY, minY];
+  }
+  return [
+    [minX, minY, 0],
+    [maxX, minY, 0],
+    [maxX, maxY, 0],
+    [minX, maxY, 0]
+  ];
 }
 
 function getLayerViewport(layer: Layer): Viewport {

@@ -62,7 +62,21 @@ Rectangular bounds to be used for clipping the rendered region.
 
 Supported format: `[left, bottom, right, top]`
 
-To clip across the antimeridian, use a `left` more than 180° greater than `right`, e.g. `[170, -20, -170, 20]`. Other reversed edges are re-ordered. Crossing regions 180° or wider, and clipping with `clipByInstance: true`, need two layers.
+To clip a region that crosses the antimeridian, set `left` more than 180° greater than `right`.
+For example, use `[170, -20, -170, 20]`.
+deck.gl changes the order of other reversed edges.
+Use two layers if the region is 180° wide or wider.
+Outside a `CustomProjectionView`, also use two layers if `clipByInstance` is `true`.
+
+In a [CustomProjectionView](../core/custom-projection-view.md), specify the bounds in the source coordinates of the layer.
+The layer clips to the projected outline of the bounds.
+The projection can rotate the outline and curve its edges.
+The outline has a maximum of 64 vertices.
+On a strongly curved edge, the outlines of adjacent tiles can differ by more than half a pixel.
+
+If the CRS wraps at the antimeridian, use two layers to clip a region that crosses it.
+For example, use `[170, -20, 180, 20]` for one layer and `[-180, -20, -170, 20]` for the other layer.
+If the bounds of one layer cross the antimeridian in this CRS, deck.gl logs a warning and skips clipping for that layer.
 
 #### `clipByInstance` (boolean, optional) {#clipbyinstance}
 
