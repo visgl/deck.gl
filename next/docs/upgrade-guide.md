@@ -125,7 +125,7 @@ Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck
 
 ### luma.gl v10[​](#lumagl-v10 "Direct link to luma.gl v10")
 
-Update direct luma.gl dependencies to `^10.0.3`.
+Update direct luma.gl dependencies to `~10.0.4`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and `@luma.gl/core/webgpu`. WebGL debugging tools move to `@luma.gl/core/webgl-debug`. Use string-valued GPU parameters in deck.gl.
 
@@ -169,7 +169,7 @@ Register `ShaderInjectionTarget` descriptors with `addShaderInjectionTarget`, us
 
 ### loaders.gl and math.gl v5[​](#loadersgl-and-mathgl-v5 "Direct link to loaders.gl and math.gl v5")
 
-Update direct loaders.gl dependencies to `^5.0.5` and math.gl dependencies to `^5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.7` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import                                                            | Replacement import                                                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
