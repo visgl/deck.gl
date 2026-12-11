@@ -689,7 +689,9 @@ The function receives two arguments:
 
 #### `parameters` (object, optional) {#parameters}
 
-The `parameters` allows applications to specify values for GPU parameters such as blending mode, depth testing etc. Any `parameters` will be applied temporarily while rendering this layer only.
+Deprecated. Existing values still apply while rendering this layer. Custom layers
+that issue their own model draws can supply draw-scoped pipeline parameters through
+`Model.draw()`.
 
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
@@ -705,9 +707,9 @@ continue to apply. Composite layers forward the setting to sublayers.
 
 #### `getPolygonOffset` (Function, optional) {#getpolygonoffset}
 
-Deprecated. Use `autoDepthBias: false` to disable the automatic offset. For a fixed
-custom offset, use `parameters.depthBiasSlopeScale` for the factor and an integer
-`parameters.depthBias` for the units. Existing callbacks still receive draw uniforms and
+Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset
+can still be set through the legacy `parameters` prop with `depthBiasSlopeScale` for
+the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and
 return `[factor, units]`. deck.gl rounds the units to an integer on both backends.
 `getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses
 the legacy callback.

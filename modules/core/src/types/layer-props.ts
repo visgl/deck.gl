@@ -254,6 +254,8 @@ export type LayerProps = {
   /**
    * Override the GPU parameters used to draw this layer.
    * See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.
+   * @deprecated Existing values are supported for compatibility. When drawing models directly,
+   * use draw-scoped pipeline parameters.
    */
   parameters?: Parameters;
   /**

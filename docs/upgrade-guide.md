@@ -109,12 +109,18 @@ are already active during the layer and extension callbacks. Pass additional
 dynamic overrides to `Model.draw()` when they apply to an individual model.
 Custom code that relies on raw WebGL context state must apply that state explicitly.
 
+### Deprecated `Layer.parameters`
+
+The [`parameters` layer prop](./api-reference/core/layer.md#parameters) is deprecated.
+Existing layer props continue to apply. Custom layers that draw models directly can
+supply pipeline parameters through the model's draw options.
+
 ### Deprecated `getPolygonOffset`
 
 Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck.gl's
-automatic offset and preserves any bias set on a model. For constant offsets, use
-`parameters.depthBiasSlopeScale` and integer `parameters.depthBias`. Legacy callbacks
-remain supported, with their units rounded to an integer on both backends.
+automatic offset and preserves any bias set on a model. Fixed offsets can still be
+set through the legacy `parameters` prop. Legacy callbacks remain supported, with
+their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
