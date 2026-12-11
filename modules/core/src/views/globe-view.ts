@@ -19,10 +19,18 @@ export type GlobeViewState = {
   latitude: number;
   /** Zoom level */
   zoom: number;
+  /** Bearing in degrees, clockwise from north. Default `0` */
+  bearing?: number;
+  /** Pitch in degrees. Default `0` */
+  pitch?: number;
   /** Min zoom, default `0` */
   minZoom?: number;
   /** Max zoom, default `20` */
   maxZoom?: number;
+  /** Min pitch, default `0` */
+  minPitch?: number;
+  /** Max pitch, default `60` */
+  maxPitch?: number;
   /** Viewport center offsets from lng, lat in meters */
   position?: number[];
   /** The near plane position */

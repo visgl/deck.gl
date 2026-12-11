@@ -5,7 +5,7 @@
 import {expect, test, vi} from 'vitest';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {Buffer} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {Field, FixedSizeList, Float64, Float32, Uint16, Int32, vectorFromArray} from 'apache-arrow';
 import {BitmapLayer} from '../../../modules/layers/src';
 import {BitmapLayerMesh} from '../../../modules/layers/src/bitmap-layer/bitmap-layer-mesh';

@@ -14,7 +14,7 @@ import {
 import LayersPass from '@deck.gl/core/passes/layers-pass';
 import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
 import PickLayersPass from '@deck.gl/core/passes/pick-layers-pass';
-import ShadowPass from '@deck.gl/core/passes/shadow-pass';
+import {CascadeCasterPass} from '@deck.gl/core/effects/lighting/shadow-caster-pass';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {getUniformsFromViewport} from '@deck.gl/core/shaderlib/project/viewport-uniforms';
 import {Viewport, WebMercatorViewport, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
@@ -129,7 +129,7 @@ test('only scene passes use the temporal inputs', () => {
   expect(uses(new LayersPass(device))).toBe(true);
   expect(uses(new DrawLayersPass(device))).toBe(true);
   expect(uses(new PickLayersPass(device))).toBe(false);
-  expect(uses(new ShadowPass(device))).toBe(false);
+  expect(uses(new CascadeCasterPass(device))).toBe(false);
   device.destroy();
 });
 

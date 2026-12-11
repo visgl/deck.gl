@@ -84,7 +84,7 @@ export default class ObjectVelocityPass extends LayersPass {
         colorAttachments: [color],
         depthStencilAttachment: depth
       });
-      this.framebuffer.attachResource(color);
+      color.transferOwnershipTo(this.framebuffer);
     }
     this.drawn.clear();
     const nextHistory = new Map<string, History>();

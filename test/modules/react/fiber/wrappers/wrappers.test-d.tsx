@@ -6,11 +6,17 @@ import {AmbientLight, OrthographicView as DeckOrthographicView} from '@deck.gl/c
 import {DataFilterExtension, type DataFilterExtensionProps} from '@deck.gl/extensions';
 import {ScatterplotLayer as DeckScatterplotLayer} from '@deck.gl/layers';
 import type {EffectDefinition} from '@luma.gl/engine';
-import {describe, expect, it} from 'vitest';
+import type {MapboxLayerProps} from '@deck.gl/mapbox';
+import type {MapLibreLayerProps} from '@deck.gl/maplibre';
+import {describe, expect, expectTypeOf, it} from 'vitest';
 
 import '@deck.gl/react/types/jsx';
 import {LightingEffect, MapView, PostProcessEffect} from '@deck.gl/react/wrappers/core';
-import {createLayerComponent, createViewComponent} from '@deck.gl/react/wrappers/factories';
+import {
+  createLayerComponent,
+  createViewComponent,
+  type MapLayerProps
+} from '@deck.gl/react/wrappers/factories';
 import {TileLayer} from '@deck.gl/react/wrappers/geo-layers';
 import {GeoJsonLayer, ScatterplotLayer} from '@deck.gl/react/wrappers/layers';
 import {
@@ -66,6 +72,27 @@ describe('built-in wrapper types', () => {
     const _untyped = <ScatterplotLayer id="points" getFilterValue={() => 0} />;
 
     expect(filtered).toBeDefined();
+  });
+
+  it("takes the map overlays' layer props without a type argument", () => {
+    const before = <ScatterplotLayer<Point> id="points" beforeId="labels" />;
+    const slotted = <TileLayer id="tiles" slot="middle" />;
+    // With extension props, the map props stay
+    const both = (
+      <ScatterplotLayer<Point, DataFilterExtensionProps<Point>>
+        id="points"
+        beforeId="labels"
+        getFilterValue={d => d.size}
+      />
+    );
+    // @ts-expect-error `slot` is one of Mapbox Standard's slots.
+    const _wrongSlot = <ScatterplotLayer id="points" slot="above" />;
+
+    // The type is declared here so the wrappers don't import the optional map packages
+    expectTypeOf<MapLayerProps>().toEqualTypeOf<MapboxLayerProps>();
+    expectTypeOf<Pick<MapLayerProps, 'beforeId'>>().toEqualTypeOf<MapLibreLayerProps>();
+
+    expect([before, slotted, both]).toBeDefined();
   });
 
   it('types GeoJSON feature properties', () => {
@@ -162,12 +189,14 @@ describe('component factory types', () => {
     // @ts-expect-error Accessors are checked against the data type argument.
     const _wrong = <Custom<Point> id="custom" getPosition={d => d.missing} />;
 
+    const before = <Custom<Point> id="custom" beforeId="labels" />;
+
     const view = (
       <Orthographic id="main" flipY={false}>
         <Custom id="custom" />
       </Orthographic>
     );
 
-    expect([typed, view]).toBeDefined();
+    expect([typed, before, view]).toBeDefined();
   });
 });

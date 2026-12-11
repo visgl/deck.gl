@@ -23,12 +23,13 @@ import {hasSameConfigProperties} from '../shared/has-same-config-properties';
 import {useEffectEvent} from '../shared/use-effect-event';
 import {useInstanceRef} from './use-instance-ref';
 import type {DeckGLRootProps, DeckGLProps, OnDeckChange} from '../types/index';
-import {FiberProvider, useContextBridge} from 'its-fine';
+import {FiberProvider, useContextMap} from 'its-fine';
 import type {ContextBridge} from 'its-fine';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {createElement, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {createDeckConnection, DeckConnectionContext} from './deck-connection';
+import {checkDeck9Usage} from './migration-checks';
 
 type CanvasSource = string | HTMLCanvasElement;
 
@@ -169,6 +170,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       Instance,
       MapT
     > & {map?: MapT | null};
+    checkDeck9Usage(rootProps, children);
     // With `attach`, `map` is the host map and never reaches deck.gl. Without it, `map` is an
     // ordinary prop that the overlay may declare and read itself.
     let map: MapT | null | undefined;
@@ -179,15 +181,38 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       deckglProps = overlayProps;
     }
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
-    // creates a new root and tooltip, so any content still showing is unmounted.
+    // creates a new root and tooltip, and taking the overlay off its map removes the overlay's
+    // tooltip, so any content still showing is unmounted.
+    /**
+     * Whether this root has been given a map. An app can also attach the overlay itself, from
+     * `onDeckChange`, and never pass `map`, so only a root that had a map is detached without one.
+     */
+    const [hasManagedMap, setHasManagedMap] = useState(Boolean(map));
+    if (map && !hasManagedMap) {
+      setHasManagedMap(true);
+    }
+    /** Whether `DeckGL` took this root off its map, so nothing can be hovered. */
+    const isDetached = hasManagedMap && !map;
     const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
       getTooltip?: (info: {object?: unknown}) => unknown;
       canvas?: unknown;
     };
+    /**
+     * How many times the overlay has been taken off a map. The effect that detaches it counts,
+     * so the content is released after the detach. Released before it, in the render that
+     * changes `map`, a new `getTooltip` from that render would show the last hover again.
+     */
+    const [detachCount, setDetachCount] = useState(0);
+    /** A new object whenever the tooltip that shows the content is replaced or removed. */
+    const tooltipOwner = useMemo(() => ({}), [canvasProp, detachCount]);
     /** The app's `getTooltip`, wrapped so that it can return React content. */
-    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
+    // A detached root gets no callback. An overlay that keeps its `Deck` then hides the tooltip,
+    // and a new callback from this render can't show the last hover again before the detach.
+    const getTooltip = useReactTooltip(isDetached ? undefined : appGetTooltip, tooltipOwner);
     if (getTooltip) {
       deckglProps = {...deckglProps, getTooltip};
+    } else if (isDetached && appGetTooltip) {
+      deckglProps = {...deckglProps, getTooltip: null};
     }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {
@@ -195,8 +220,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       onDeckChange?.(deckgl);
     });
 
-    const Bridge: ContextBridge = useContextBridge();
-    /** For `useDeck`, `useViewport` and `useViewportListener` inside this root. */
+    const {Bridge, contextValues} = useRootContextBridge();
+    /** For `useDeck`, the view hooks and `<Html>` inside this root. */
     const [connection] = useState(createDeckConnection);
     // An error caught inside the reconciler root, rethrown below so the application's
     // error boundaries handle it.
@@ -291,7 +316,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       if (!isNewRoot) {
         root.render(tree);
       }
-    }, [children, config, Bridge, handleRootError, connection]);
+    }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
     // configures it, so `onDeckChange` reports `null` before the new instance.
@@ -328,6 +353,10 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         return;
       }
       detachOverlay();
+      if (current) {
+        // The overlay left a map, and its tooltip with it: release the tooltip's React content
+        setDetachCount(count => count + 1);
+      }
       if (attach && map && instance) {
         attached.current = {map, overlay: instance, detach: attach(map, instance)};
       }
@@ -367,6 +396,47 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
 
 // Counts changes to the listed props. Uses the store-previous-render-state pattern
 // so StrictMode's repeated renders compute the same generation.
+/**
+ * Bridges the contexts above `DeckGL` into its reconciler root, as `its-fine`'s `useContextBridge`
+ * does, and returns their values for use as an effect dependency. A context can get a new value
+ * with no other change to `DeckGL`, for example when a provider updates its own state. `DeckGL`
+ * renders again then, and the root must render its tree again for the tree's consumers to see
+ * the value.
+ * @returns The bridge, and the bridged values in an array that is kept while no value changes.
+ * @internal
+ */
+export function useRootContextBridge(): {
+  Bridge: ContextBridge;
+  contextValues: readonly unknown[];
+} {
+  /** The contexts above `DeckGL` and their values. `its-fine` refills this map on every render. */
+  const contexts = useContextMap();
+  /** Provides the latest values of `contexts` when it renders. */
+  const Bridge = useMemo<ContextBridge>(
+    () =>
+      function RootContextBridge({children}) {
+        let node = children;
+        for (const [context, value] of contexts) {
+          node = createElement(context.Provider, {value}, node);
+        }
+        return createElement(FiberProvider, null, node);
+      },
+    [contexts]
+  );
+  /** The values of this render. */
+  const values = [...contexts.values()];
+  /** The values of the last render in which one changed. */
+  const [contextValues, setContextValues] = useState(values);
+  if (
+    values.length !== contextValues.length ||
+    values.some((value, index) => !Object.is(value, contextValues[index]))
+  ) {
+    // Adjusting state during render: React renders again with the new array before it commits
+    setContextValues(values);
+  }
+  return {Bridge, contextValues};
+}
+
 function useRecreateGeneration(props: object, keys: readonly PropertyKey[]): number {
   const values = keys.map(key => (props as Record<PropertyKey, unknown>)[key]);
   const [committed, setCommitted] = useState({generation: 0, values});

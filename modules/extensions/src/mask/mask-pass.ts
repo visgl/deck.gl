@@ -118,7 +118,7 @@ export default class MaskPass extends LayersPass {
 
   delete() {
     this.channelClear?.destroy();
-    this.fbo.delete();
-    this.maskMap.delete();
+    this.fbo.destroy();
+    this.maskMap.destroy();
   }
 }

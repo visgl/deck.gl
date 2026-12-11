@@ -248,7 +248,7 @@ export default class DeckRenderer {
     this.targetStates.clear();
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
-      buffer.delete();
+      buffer.destroy();
     }
     renderBuffers.length = 0;
   }
@@ -426,8 +426,8 @@ export default class DeckRenderer {
             colorAttachments: [color],
             depthStencilAttachment: depth
           });
-          buffer.attachResource(color);
-          buffer.attachResource(depth);
+          color.transferOwnershipTo(buffer);
+          depth.transferOwnershipTo(buffer);
           renderBuffers.push(buffer);
         }
       }

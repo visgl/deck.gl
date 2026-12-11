@@ -133,7 +133,7 @@ export default class VelocityPass {
         colorAttachments: [texture],
         depthStencilAttachment: this.device.preferredDepthFormat as TextureFormatDepthStencil
       });
-      this.framebuffer.attachResource(texture);
+      texture.transferOwnershipTo(this.framebuffer);
     }
     this.framebuffer.resize(frame.renderSize);
     if (frame.resetHistory) this.reset();

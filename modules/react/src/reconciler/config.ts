@@ -4,7 +4,12 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 import {assert, log} from '@deck.gl/core';
-import {RENDERER_PACKAGE_NAME, RENDERER_VERSION, globalScope} from '../shared/constants';
+import {
+  MIGRATION_GUIDE,
+  RENDERER_PACKAGE_NAME,
+  RENDERER_VERSION,
+  globalScope
+} from '../shared/constants';
 import {createContext} from 'react';
 import type {Fiber, ReactContext} from 'react-reconciler';
 import {
@@ -176,7 +181,10 @@ function createDeckGLObject(type: Type, props: Props, path: string[]): Instance 
     return {children: [], node: withEffectId(effect, path), path};
   }
 
-  throw new Error(`Unsupported element <${type}>`);
+  throw new Error(
+    `Unsupported element <${type}>. DeckGL renders deck.gl components only; wrap HTML in <Html>. ` +
+      `See ${MIGRATION_GUIDE}#replace-html-and-function-children`
+  );
 }
 
 /**
@@ -275,7 +283,10 @@ export function createInstance(
  * @see {@link https://deck.gl/docs/api-reference/layers/text-layer TextLayer for rendering text in Deck.gl}
  */
 export function createTextInstance() {
-  throw new Error('Text nodes are not supported');
+  throw new Error(
+    'Text nodes are not supported. DeckGL renders deck.gl components only; wrap text in <Html>. ' +
+      `See ${MIGRATION_GUIDE}#replace-html-and-function-children`
+  );
 }
 
 /**
@@ -616,6 +627,10 @@ export function finalizeContainerChildren(): void {
  * @see {@link https://deck.gl/docs/developer-guide/using-layers Layer Lifecycle in Deck.gl}
  */
 export function replaceContainerChildren(container: Container, newChildren: ChildSet): void {
+  // The final empty tree runs effect cleanups while Deck still has its last valid view state.
+  if (container.unmounting) {
+    return;
+  }
   const state = container.store.getState();
   const {deckgl} = state;
 

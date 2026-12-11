@@ -172,7 +172,7 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
     }
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {billboard, sizeScale, sizeUnits, sizeMinPixels, sizeMaxPixels, getLineWidth, fontSize} =
       this.props;
     let {padding, borderRadius} = this.props;
@@ -206,7 +206,7 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
       viewport: this.context.viewport
     };
     model.shaderInputs.setProps({textBackground: textBackgroundProps, text: textProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 
   protected _getModel(): Model {

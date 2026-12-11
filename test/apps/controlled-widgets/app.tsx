@@ -7,7 +7,8 @@
 
 import React, {useState, useCallback, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL, GeoJsonLayer} from 'deck.gl';
+import {DeckGL} from '@deck.gl/react';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 import {
   CompassWidget,
   ZoomWidget,
@@ -26,7 +27,23 @@ import '@deck.gl/widgets/stylesheet.css';
 const COUNTRIES =
   'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_admin_0_scale_rank.geojson';
 
-// Sidebar panel to show current state
+/** The country outlines that both demos draw. */
+function BaseMapLayer() {
+  return (
+    <GeoJsonLayer
+      id="base-map"
+      data={COUNTRIES}
+      stroked={true}
+      filled={true}
+      lineWidthMinPixels={2}
+      opacity={0.4}
+      getLineColor={[60, 60, 60]}
+      getFillColor={[200, 200, 200]}
+    />
+  );
+}
+
+/** A sidebar panel that shows the current state. */
 function StatePanel({state}: {state: Record<string, unknown>}) {
   return (
     <div
@@ -59,6 +76,7 @@ function StatePanel({state}: {state: Record<string, unknown>}) {
   );
 }
 
+/** Widgets on one map view, with their state held by the app. */
 function MapViewDemo() {
   const [viewState, setViewState] = useState<MapViewState>({
     longitude: -122.4,
@@ -121,19 +139,6 @@ function MapViewDemo() {
     [themeMode, expanded, time, playing]
   );
 
-  const layers = [
-    new GeoJsonLayer({
-      id: 'base-map',
-      data: COUNTRIES,
-      stroked: true,
-      filled: true,
-      lineWidthMinPixels: 2,
-      opacity: 0.4,
-      getLineColor: [60, 60, 60],
-      getFillColor: [200, 200, 200]
-    })
-  ];
-
   return (
     <>
       <StatePanel
@@ -153,13 +158,15 @@ function MapViewDemo() {
         viewState={viewState}
         onViewStateChange={onViewStateChange}
         controller
-        layers={layers}
         widgets={widgets}
-      />
+      >
+        <BaseMapLayer />
+      </DeckGL>
     </>
   );
 }
 
+/** Two map views that a `SplitterWidget` lays out, with the views held by the app. */
 function SplitterDemo() {
   const [views, setViews] = useState<View[]>([]);
   const [viewState, setViewState] = useState<Record<string, MapViewState>>({
@@ -183,19 +190,6 @@ function SplitterDemo() {
     []
   );
 
-  const layers = [
-    new GeoJsonLayer({
-      id: 'base-map',
-      data: COUNTRIES,
-      stroked: true,
-      filled: true,
-      lineWidthMinPixels: 2,
-      opacity: 0.4,
-      getLineColor: [60, 60, 60],
-      getFillColor: [200, 200, 200]
-    })
-  ];
-
   return (
     <>
       <StatePanel
@@ -211,14 +205,17 @@ function SplitterDemo() {
         onViewStateChange={({viewId, viewState: vs}) => {
           setViewState(prev => ({...prev, [viewId]: vs as MapViewState}));
         }}
-        layers={layers}
         widgets={widgets}
-      />
+      >
+        <BaseMapLayer />
+      </DeckGL>
     </>
   );
 }
 
+/** Switches between the two demos. */
 function App() {
+  /** The demo to show. */
   const [demo, setDemo] = useState<'map' | 'splitter'>('map');
 
   return (

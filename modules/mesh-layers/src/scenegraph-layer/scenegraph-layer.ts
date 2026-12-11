@@ -7,6 +7,8 @@ import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
   Layer,
+  OrbitViewport,
+  OrthographicViewport,
   project32,
   color,
   picking,
@@ -16,9 +18,13 @@ import {
 } from '@deck.gl/core';
 import {type Device, type RenderPipelineParameters} from '@luma.gl/core';
 import {pbrMaterial} from '@luma.gl/shaders';
-import {ScenegraphNode, GroupNode, ModelNode, Model} from '@luma.gl/engine';
+import {normalTransform} from '@luma.gl/shaders/modules';
+import type {Model} from '@luma.gl/engine/api';
+import {ScenegraphNode, GroupNode, ModelNode, orderDrawsByBlend} from '@luma.gl/engine/scenegraph';
+import {getPBREnvironmentUniforms, type PBRLightingEnvironment} from '@luma.gl/engine/lighting';
 import {
   GLTFAnimator,
+  type GLTFScenegraphs,
   PBREnvironment,
   createScenegraphsFromGLTF,
   postProcessGLTF
@@ -31,7 +37,7 @@ import {
   prepareMeshColumnTransforms,
   TRANSFORM_ACCESSORS
 } from '../utils/mesh-columns';
-import type {GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUVector} from '@luma.gl/graph/api';
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
 import {scenegraphUniforms, ScenegraphProps} from './scenegraph-layer-uniforms';
@@ -39,7 +45,6 @@ import vs from './scenegraph-layer-vertex.glsl';
 import fs from './scenegraph-layer-fragment.glsl';
 import {withMotionVectors, withMotionVectorLayout} from '../utils/motion-vectors';
 import source from './scenegraph-layer.wgsl';
-import {scenegraphPbrMaterial} from './scenegraph-pbr-material';
 
 import {
   UpdateParameters,
@@ -48,7 +53,6 @@ import {
   LayerDataSource,
   Position,
   Color,
-  Accessor,
   ArrowAccessor,
   DefaultProps
 } from '@deck.gl/core';
@@ -105,12 +109,13 @@ type _ScenegraphLayerProps<DataT> = {
    */
   _imageBasedLightingEnvironment?:
     | PBREnvironment
+    | PBRLightingEnvironment
     | ((context: {
         device?: Device;
         /** @deprecated Use `device.handle`. */
         gl?: WebGL2RenderingContext;
         layer: ScenegraphLayer<DataT>;
-      }) => PBREnvironment);
+      }) => PBREnvironment | PBRLightingEnvironment);
 
   /** @experimental GPU-resident column. */
   positions?: GPUVector | null;
@@ -223,8 +228,13 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     columns?: LayerColumns;
     scenegraph: GroupNode | null;
     animator: GLTFAnimator | null;
-    materials?: {destroy(): void}[] | null;
+    /** Owns resources shared by the scenes loaded from glTF. */
+    gltfAsset?: GLTFScenegraphs | null;
     models: Model[];
+    /** Base blend state retained before deck.gl applies pass parameters. */
+    blendedModels?: Set<Model>;
+    /** Scene-level controls for the active linear-light environment. */
+    environmentUniforms?: ReturnType<typeof getPBREnvironmentUniforms>;
     firstDrawSignaled: boolean;
   } & Layer['state'];
 
@@ -240,22 +250,14 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   }
 
   getShaders() {
-    const defines: {LIGHTING_PBR?: 1} = {};
+    const defines: {LIGHTING_PBR?: 1; PBR_USE_EXPLICIT_SURFACE?: boolean} = {};
     let pbr;
     const isWebGPU = this.context.device?.type === 'webgpu';
 
-    if (this.props._lighting === 'pbr') {
-      // The stock pbrMaterial module supplies the existing GLSL PBR path.
-      // WebGPU uses a Scenegraph-specific wrapper because its WGSL source must
-      // adapt the PBR position/normal inputs and camera binding to deck.gl's
-      // project module.
-      pbr = isWebGPU ? scenegraphPbrMaterial : pbrMaterial;
-      defines.LIGHTING_PBR = 1;
-    } else if (isWebGPU) {
-      // The flat WGSL path can still sample a glTF base-color texture, so it
-      // needs the Scenegraph PBR module's sampler bindings even though
-      // LIGHTING_PBR is not enabled.
-      pbr = scenegraphPbrMaterial;
+    if (this.props._lighting === 'pbr' || isWebGPU) {
+      pbr = pbrMaterial;
+      defines.PBR_USE_EXPLICIT_SURFACE = true;
+      if (this.props._lighting === 'pbr') defines.LIGHTING_PBR = 1;
     } else {
       // The flat GLSL shader declares pbr_baseColorSampler itself. Register a
       // name-only module so the glTF material binding is still routed to that
@@ -268,6 +270,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       color,
       picking,
       scenegraphUniforms,
+      normalTransform,
       pbr,
       ...(this.motionVectorsEnabled ? [velocity] : [])
     ];
@@ -320,8 +323,27 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       (props._motionVectors !== oldProps._motionVectors && !(props.scenegraph instanceof GroupNode))
     ) {
       this._updateScenegraph();
-    } else if (props._animations !== oldProps._animations) {
-      this._applyAnimationsProp(this.state.animator, props._animations);
+    } else {
+      if (props._animations !== oldProps._animations) {
+        this._applyAnimationsProp(this.state.animator, props._animations);
+      }
+      const environment = props._imageBasedLightingEnvironment;
+      if (
+        this.state.environmentUniforms &&
+        environment !== oldProps._imageBasedLightingEnvironment &&
+        environment &&
+        typeof environment !== 'function' &&
+        'specularTexture' in environment
+      ) {
+        const {environmentIntensity, environmentRotation} = getPBREnvironmentUniforms(environment);
+        this.setState({
+          environmentUniforms: {
+            ...this.state.environmentUniforms,
+            environmentIntensity,
+            environmentRotation
+          }
+        });
+      }
     }
   }
 
@@ -408,7 +430,9 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   private _updateScenegraph(): void {
     const props = this.props;
     const {device} = this.context;
-    let scenegraphData: any = null;
+    let gltfAsset: GLTFScenegraphs | null = null;
+    let environmentUniforms: ScenegraphLayer<DataT>['state']['environmentUniforms'];
+    let scenegraphData: GLTFScenegraphs | {scenes: ScenegraphNode[]} | null = null;
     if (props.scenegraph instanceof ScenegraphNode) {
       // Signature 1: props.scenegraph is a proper luma.gl Scenegraph
       scenegraphData = {scenes: [props.scenegraph]};
@@ -419,52 +443,76 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       // Tiles3DLoader already processes GLTF
       const processedGLTF = gltf.json ? postProcessGLTF(gltf) : gltf;
 
-      const gltfObjects = createScenegraphsFromGLTF(device, processedGLTF, this._getModelOptions());
-      scenegraphData = gltfObjects;
+      const environment = this._getEnvironment();
+      gltfAsset = createScenegraphsFromGLTF(
+        device,
+        processedGLTF,
+        this._getModelOptions(environment)
+      );
+      if (environment && 'specularTexture' in environment) {
+        environmentUniforms = getPBREnvironmentUniforms(environment);
+      }
+      scenegraphData = gltfAsset;
 
-      waitForGLTFAssets(gltfObjects)
+      waitForGLTFAssets(gltfAsset)
         .then(() => this.setNeedsRedraw())
         .catch(ex => {
           this.raiseError(ex, 'loading glTF');
         });
     }
 
-    const options = {layer: this, device: this.context.device};
-    const scenegraph = props.getScene(scenegraphData, options);
-    const animator = props.getAnimator(scenegraphData, options);
+    try {
+      const options = {layer: this, device: this.context.device};
+      const scenegraph = props.getScene(scenegraphData, options);
+      const animator = props.getAnimator(scenegraphData, options);
 
-    if (scenegraph instanceof GroupNode) {
-      this._destroyScenegraphAssets();
+      if (scenegraph instanceof GroupNode) {
+        this._destroyScenegraphAssets(scenegraph);
 
-      this._applyAnimationsProp(animator, props._animations);
+        this._applyAnimationsProp(animator, props._animations);
 
-      const models: Model[] = [];
-      scenegraph.traverse(node => {
-        if (node instanceof ModelNode) {
-          models.push(node.model);
-        }
-      });
+        const models: Model[] = [];
+        scenegraph.traverse(node => {
+          if (node instanceof ModelNode) {
+            models.push(node.model);
+          }
+        });
 
-      this.setState({
-        scenegraph,
-        animator,
-        materials: scenegraphData?.materials || null,
-        models,
-        firstDrawSignaled: false
-      });
-      this.getAttributeManager()?.invalidateAll();
-    } else if (scenegraph !== null) {
-      log.warn('invalid scenegraph:', scenegraph)();
+        this.setState({
+          scenegraph,
+          animator,
+          gltfAsset,
+          models,
+          blendedModels: new Set(models.filter(model => model.parameters.blend)),
+          environmentUniforms,
+          firstDrawSignaled: false
+        });
+        gltfAsset = null;
+        this.getAttributeManager()?.invalidateAll();
+      } else if (scenegraph !== null) {
+        log.warn('invalid scenegraph:', scenegraph)();
+      }
+    } finally {
+      gltfAsset?.destroy();
     }
   }
 
-  private _destroyScenegraphAssets(): void {
-    this.state.scenegraph?.destroy();
-    this.state.materials?.forEach(material => material.destroy());
+  /** Releases the previous glTF asset and any custom root that the next update does not reuse. */
+  private _destroyScenegraphAssets(nextScenegraph?: GroupNode): void {
+    const {scenegraph, gltfAsset} = this.state;
     this.state.scenegraph = null;
     this.state.animator = null;
-    this.state.materials = null;
+    this.state.gltfAsset = null;
     this.state.models = [];
+    this.state.blendedModels = undefined;
+    this.state.environmentUniforms = undefined;
+    try {
+      if (scenegraph && scenegraph !== nextScenegraph && !gltfAsset?.scenes.includes(scenegraph)) {
+        scenegraph.destroy();
+      }
+    } finally {
+      gltfAsset?.destroy();
+    }
   }
 
   private _applyAnimationsProp(animator: GLTFAnimator | null, animationsProp: any): void {
@@ -506,32 +554,20 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       });
   }
 
-  private _getModelOptions(): GLTFInstantiatorOptions {
-    const {_imageBasedLightingEnvironment} = this.props;
+  /** Resolves the caller's environment once per glTF asset. */
+  private _getEnvironment(): PBREnvironment | PBRLightingEnvironment | undefined {
+    const environment = this.props._imageBasedLightingEnvironment;
+    return typeof environment === 'function'
+      ? environment({device: this.context.device, gl: this.context.gl, layer: this})
+      : environment;
+  }
 
-    let env: PBREnvironment | undefined;
-    if (_imageBasedLightingEnvironment) {
-      if (typeof _imageBasedLightingEnvironment === 'function') {
-        env = _imageBasedLightingEnvironment({
-          device: this.context.device,
-          gl: this.context.gl,
-          layer: this
-        });
-      } else {
-        env = _imageBasedLightingEnvironment;
-      }
-    }
-
-    const parameters =
-      this.context.device.type === 'webgpu'
-        ? ({
-            depthWriteEnabled: true,
-            depthCompare: 'less-equal'
-          } satisfies RenderPipelineParameters)
-        : undefined;
-
+  private _getModelOptions(
+    environment?: PBREnvironment | PBRLightingEnvironment
+  ): GLTFInstantiatorOptions {
+    const parameters = {depthCompare: 'less-equal'} satisfies RenderPipelineParameters;
     return {
-      imageBasedLightingEnvironment: env,
+      imageBasedLightingEnvironment: environment,
       modelOptions: {
         id: this.props.id,
         isInstanced: true,
@@ -548,7 +584,9 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     };
   }
 
-  draw({context}) {
+  /** Draws opaque and masked primitives before blended primitives in every view. */
+  draw(opts) {
+    const {context} = opts;
     if (!this.state.scenegraph || (this.state.columns?.loading && !this.state.columns.length))
       return;
 
@@ -559,53 +597,72 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
     const {viewport, renderPass} = this.context;
     const {sizeScale, sizeMinPixels, sizeMaxPixels, coordinateSystem} = this.props;
-    const pbrProjectionProps = {
-      camera: viewport.cameraPosition as [number, number, number]
-    };
-
+    const zUp =
+      viewport instanceof OrthographicViewport ||
+      (viewport instanceof OrbitViewport && viewport.orbitAxis === 'Y')
+        ? 0
+        : 1;
+    // The third inverse-view column points from the surface toward the orthographic eye.
+    const viewDirection: [number, number, number] =
+      viewport.projectionMatrix[11] === 0
+        ? [
+            viewport.viewMatrixInverse[8],
+            viewport.viewMatrixInverse[9],
+            viewport.viewMatrixInverse[10]
+          ]
+        : [0, 0, 0];
     const numInstances = this.getNumInstances();
+    const draws: {model: Model; worldMatrix: ScenegraphProps['sceneModelMatrix']}[] = [];
     this.state.scenegraph.traverse((node, {worldMatrix}) => {
-      if (node instanceof ModelNode) {
-        const {model} = node;
-        model.setInstanceCount(numInstances);
-
-        const scenegraphProps: ScenegraphProps = {
-          rowIndexOffset: 0,
-          sizeScale,
-          sizeMinPixels,
-          sizeMaxPixels,
-          composeModelMatrix: shouldComposeModelMatrix(
-            viewport,
-            this.state.sourceCrs?.signature || coordinateSystem,
-            Boolean(this.state.preproject)
-          )
-            ? 1
-            : 0,
-          sceneModelMatrix: worldMatrix
-        };
-
-        model.shaderInputs.setProps({
-          pbrProjection: pbrProjectionProps,
-          scenegraph: scenegraphProps
-        });
-        if (this.state.columns) {
-          this.state.columns.draw(model, renderPass, (offset, rowCount) => {
-            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-          });
-        } else {
-          if (this.motionVectorsEnabled) {
-            this.state.motionVectors ||= new MotionVectors();
-            this.state.motionVectors.bind(
-              model,
-              this.getAttributeManager()!.getAttributes().instancePositions,
-              this.getNumInstances()
-            );
-          }
-          model.draw(renderPass);
-        }
-      }
+      if (node instanceof ModelNode) draws.push({model: node.model, worldMatrix});
     });
+
+    const {blendedModels, environmentUniforms, columns} = this.state;
+    const composeModelMatrix = shouldComposeModelMatrix(
+      viewport,
+      this.state.sourceCrs?.signature || coordinateSystem,
+      Boolean(this.state.preproject)
+    )
+      ? 1
+      : 0;
+    for (const {model, worldMatrix} of orderDrawsByBlend(draws, draw =>
+      blendedModels?.has(draw.model)
+    )) {
+      model.setInstanceCount(numInstances);
+      const scenegraphProps: ScenegraphProps = {
+        rowIndexOffset: 0,
+        sizeScale,
+        sizeMinPixels,
+        sizeMaxPixels,
+        composeModelMatrix,
+        sceneModelMatrix: worldMatrix,
+        zUp,
+        viewDirection
+      };
+      model.shaderInputs.setProps({
+        scenegraph: scenegraphProps,
+        ...(environmentUniforms && {pbrScene: environmentUniforms})
+      });
+      if (columns) {
+        columns.draw(
+          model,
+          renderPass,
+          offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
+          opts.modelDrawOptions,
+          numInstances
+        );
+      } else {
+        if (this.motionVectorsEnabled) {
+          this.state.motionVectors ||= new MotionVectors();
+          this.state.motionVectors.bind(
+            model,
+            this.getAttributeManager()!.getAttributes().instancePositions,
+            this.getNumInstances()
+          );
+        }
+        model.draw(renderPass, opts.modelDrawOptions);
+      }
+    }
 
     if (!this.state.firstDrawSignaled) {
       this.state.firstDrawSignaled = true;

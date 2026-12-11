@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {LayerDrawOptions} from '@deck.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -317,7 +318,7 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
     });
   }
 
-  draw({uniforms}): void {
+  draw(opts): void {
     const {widthUnits, widthScale, widthMinPixels, widthMaxPixels} = this.props;
     const wrapLongitude =
       this.props.wrapLongitude &&
@@ -334,26 +335,27 @@ export default class LineLayer<DataT = any, ExtraProps extends {} = {}> extends 
     };
     model.shaderInputs.setProps({line: lineProps});
     if (this.state.columns) {
-      this.drawColumns(model);
-    } else model.draw(this.context.renderPass);
+      this.drawColumns(model, opts);
+    } else model.draw(this.context.renderPass, opts.modelDrawOptions);
 
     if (wrapLongitude) {
       // Render a second copy for the clipped lines at the 180th meridian
       const wrapped = this.state.columns ? this.state.wrappedModel! : model;
       wrapped.shaderInputs.setProps({line: {...lineProps, useShortestPath: -1}});
-      if (this.state.columns) this.drawColumns(wrapped);
-      else wrapped.draw(this.context.renderPass);
+      if (this.state.columns) this.drawColumns(wrapped, opts);
+      else wrapped.draw(this.context.renderPass, opts.modelDrawOptions);
     }
   }
 
   /** Draws matching chunks with global picking offsets and explicit instance limits. */
-  private drawColumns(model: GPUVectorModel): void {
-    this.state.columns!.draw(model, this.context.renderPass, offset => {
-      model.setInstanceCount(
-        Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-      );
-      model.shaderInputs.setProps({line: {rowIndexOffset: offset}});
-    });
+  private drawColumns(model: GPUVectorModel, opts: LayerDrawOptions): void {
+    this.state.columns!.draw(
+      model,
+      this.context.renderPass,
+      offset => model.shaderInputs.setProps({line: {rowIndexOffset: offset}}),
+      opts.modelDrawOptions,
+      this.getNumInstances()
+    );
   }
 
   protected _getModel(wrapped = false): GPUVectorModel {
