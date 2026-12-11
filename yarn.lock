@@ -714,7 +714,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/aggregation-layers@npm:10.0.0-alpha.3, @deck.gl/aggregation-layers@workspace:modules/aggregation-layers":
+"@deck.gl/aggregation-layers@npm:10.0.0-alpha.4, @deck.gl/aggregation-layers@workspace:modules/aggregation-layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/aggregation-layers@workspace:modules/aggregation-layers"
   dependencies:
@@ -731,7 +731,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/arcgis@npm:10.0.0-alpha.3, @deck.gl/arcgis@workspace:modules/arcgis":
+"@deck.gl/arcgis@npm:10.0.0-alpha.4, @deck.gl/arcgis@workspace:modules/arcgis":
   version: 0.0.0-use.local
   resolution: "@deck.gl/arcgis@workspace:modules/arcgis"
   dependencies:
@@ -745,7 +745,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/carto@npm:10.0.0-alpha.3, @deck.gl/carto@workspace:modules/carto":
+"@deck.gl/carto@npm:10.0.0-alpha.4, @deck.gl/carto@workspace:modules/carto":
   version: 0.0.0-use.local
   resolution: "@deck.gl/carto@workspace:modules/carto"
   dependencies:
@@ -779,7 +779,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/core@npm:10.0.0-alpha.3, @deck.gl/core@workspace:modules/core":
+"@deck.gl/core@npm:10.0.0-alpha.4, @deck.gl/core@workspace:modules/core":
   version: 0.0.0-use.local
   resolution: "@deck.gl/core@workspace:modules/core"
   dependencies:
@@ -805,7 +805,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/extensions@npm:10.0.0-alpha.3, @deck.gl/extensions@workspace:modules/extensions":
+"@deck.gl/extensions@npm:10.0.0-alpha.4, @deck.gl/extensions@workspace:modules/extensions":
   version: 0.0.0-use.local
   resolution: "@deck.gl/extensions@workspace:modules/extensions"
   dependencies:
@@ -819,7 +819,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/geo-layers@npm:10.0.0-alpha.3, @deck.gl/geo-layers@workspace:modules/geo-layers":
+"@deck.gl/geo-layers@npm:10.0.0-alpha.4, @deck.gl/geo-layers@workspace:modules/geo-layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/geo-layers@workspace:modules/geo-layers"
   dependencies:
@@ -850,7 +850,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/google-maps@npm:10.0.0-alpha.3, @deck.gl/google-maps@workspace:modules/google-maps":
+"@deck.gl/google-maps@npm:10.0.0-alpha.4, @deck.gl/google-maps@workspace:modules/google-maps":
   version: 0.0.0-use.local
   resolution: "@deck.gl/google-maps@workspace:modules/google-maps"
   dependencies:
@@ -863,7 +863,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/json@npm:10.0.0-alpha.3, @deck.gl/json@workspace:modules/json":
+"@deck.gl/json@npm:10.0.0-alpha.4, @deck.gl/json@workspace:modules/json":
   version: 0.0.0-use.local
   resolution: "@deck.gl/json@workspace:modules/json"
   dependencies:
@@ -877,17 +877,17 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl/jupyter-widget@workspace:modules/jupyter-widget"
   dependencies:
-    "@deck.gl/aggregation-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@deck.gl/extensions": "npm:10.0.0-alpha.3"
-    "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/google-maps": "npm:10.0.0-alpha.3"
-    "@deck.gl/json": "npm:10.0.0-alpha.3"
-    "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
-    "@deck.gl/maplibre": "npm:10.0.0-alpha.3"
-    "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/widgets": "npm:10.0.0-alpha.3"
+    "@deck.gl/aggregation-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/core": "npm:10.0.0-alpha.4"
+    "@deck.gl/extensions": "npm:10.0.0-alpha.4"
+    "@deck.gl/geo-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/google-maps": "npm:10.0.0-alpha.4"
+    "@deck.gl/json": "npm:10.0.0-alpha.4"
+    "@deck.gl/layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/mapbox": "npm:10.0.0-alpha.4"
+    "@deck.gl/maplibre": "npm:10.0.0-alpha.4"
+    "@deck.gl/mesh-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/widgets": "npm:10.0.0-alpha.4"
     "@jupyter-widgets/base": "npm:^1.1.10 || ^2 || ^3 || ^4"
     "@loaders.gl/core": "npm:^5.0.5"
     "@loaders.gl/tables": "npm:^5.0.5"
@@ -904,7 +904,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/layers@npm:10.0.0-alpha.3, @deck.gl/layers@workspace:modules/layers":
+"@deck.gl/layers@npm:10.0.0-alpha.4, @deck.gl/layers@workspace:modules/layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/layers@workspace:modules/layers"
   dependencies:
@@ -925,7 +925,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/mapbox@npm:10.0.0-alpha.3, @deck.gl/mapbox@workspace:modules/mapbox":
+"@deck.gl/mapbox@npm:10.0.0-alpha.4, @deck.gl/mapbox@workspace:modules/mapbox":
   version: 0.0.0-use.local
   resolution: "@deck.gl/mapbox@workspace:modules/mapbox"
   dependencies:
@@ -938,7 +938,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/maplibre@npm:10.0.0-alpha.3, @deck.gl/maplibre@workspace:modules/maplibre":
+"@deck.gl/maplibre@npm:10.0.0-alpha.4, @deck.gl/maplibre@workspace:modules/maplibre":
   version: 0.0.0-use.local
   resolution: "@deck.gl/maplibre@workspace:modules/maplibre"
   dependencies:
@@ -954,7 +954,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/mesh-layers@npm:10.0.0-alpha.3, @deck.gl/mesh-layers@workspace:modules/mesh-layers":
+"@deck.gl/mesh-layers@npm:10.0.0-alpha.4, @deck.gl/mesh-layers@workspace:modules/mesh-layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/mesh-layers@workspace:modules/mesh-layers"
   dependencies:
@@ -975,10 +975,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl/proposals@workspace:modules/proposals"
   dependencies:
-    "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@deck.gl/extensions": "npm:10.0.0-alpha.3"
-    "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/layers": "npm:10.0.0-alpha.3"
+    "@deck.gl/core": "npm:10.0.0-alpha.4"
+    "@deck.gl/extensions": "npm:10.0.0-alpha.4"
+    "@deck.gl/geo-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/layers": "npm:10.0.0-alpha.4"
     "@loaders.gl/core": "npm:^5.0.5"
     "@loaders.gl/tiles": "npm:^5.0.5"
     "@luma.gl/anari": "npm:^10.0.3"
@@ -994,7 +994,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/react@npm:10.0.0-alpha.3, @deck.gl/react@workspace:modules/react":
+"@deck.gl/react@npm:10.0.0-alpha.4, @deck.gl/react@workspace:modules/react":
   version: 0.0.0-use.local
   resolution: "@deck.gl/react@workspace:modules/react"
   dependencies:
@@ -1052,7 +1052,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/widgets@npm:10.0.0-alpha.3, @deck.gl/widgets@workspace:modules/widgets":
+"@deck.gl/widgets@npm:10.0.0-alpha.4, @deck.gl/widgets@workspace:modules/widgets":
   version: 0.0.0-use.local
   resolution: "@deck.gl/widgets@workspace:modules/widgets"
   dependencies:
@@ -6371,20 +6371,20 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deck.gl@workspace:modules/main"
   dependencies:
-    "@deck.gl/aggregation-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/arcgis": "npm:10.0.0-alpha.3"
-    "@deck.gl/carto": "npm:10.0.0-alpha.3"
-    "@deck.gl/core": "npm:10.0.0-alpha.3"
-    "@deck.gl/extensions": "npm:10.0.0-alpha.3"
-    "@deck.gl/geo-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/google-maps": "npm:10.0.0-alpha.3"
-    "@deck.gl/json": "npm:10.0.0-alpha.3"
-    "@deck.gl/layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/mapbox": "npm:10.0.0-alpha.3"
-    "@deck.gl/maplibre": "npm:10.0.0-alpha.3"
-    "@deck.gl/mesh-layers": "npm:10.0.0-alpha.3"
-    "@deck.gl/react": "npm:10.0.0-alpha.3"
-    "@deck.gl/widgets": "npm:10.0.0-alpha.3"
+    "@deck.gl/aggregation-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/arcgis": "npm:10.0.0-alpha.4"
+    "@deck.gl/carto": "npm:10.0.0-alpha.4"
+    "@deck.gl/core": "npm:10.0.0-alpha.4"
+    "@deck.gl/extensions": "npm:10.0.0-alpha.4"
+    "@deck.gl/geo-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/google-maps": "npm:10.0.0-alpha.4"
+    "@deck.gl/json": "npm:10.0.0-alpha.4"
+    "@deck.gl/layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/mapbox": "npm:10.0.0-alpha.4"
+    "@deck.gl/maplibre": "npm:10.0.0-alpha.4"
+    "@deck.gl/mesh-layers": "npm:10.0.0-alpha.4"
+    "@deck.gl/react": "npm:10.0.0-alpha.4"
+    "@deck.gl/widgets": "npm:10.0.0-alpha.4"
     "@loaders.gl/core": "npm:^5.0.5"
     "@luma.gl/core": "npm:^10.0.3"
     "@luma.gl/engine": "npm:^10.0.3"
