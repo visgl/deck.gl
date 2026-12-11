@@ -14,9 +14,17 @@ import type {IControl, ControlPosition, Map} from './types';
  * @internal Used by MapboxOverlay for widgets with `viewId: 'mapbox'`.
  */
 export class DeckWidgetControl implements IControl {
+  /** The wrapped widget. */
   private _widget: Widget<any>;
+  /** The control element that the map places in its corner for the widget's placement. */
   private _container: HTMLDivElement | null = null;
+  /**
+   * For `placement: 'fill'`, a map-sized element that holds the widget in place of the control
+   * element, which stays empty and hidden.
+   */
+  private _fillContainer: HTMLDivElement | null = null;
 
+  /** Wraps `widget` so that it can be added to a map with `map.addControl`. */
   constructor(widget: Widget<any>) {
     this._widget = widget;
   }
@@ -30,9 +38,10 @@ export class DeckWidgetControl implements IControl {
    * ScrollbarWidget), the widget needs to span the entire map. The basemap's
    * control container applies `transform: translate(0)` which makes it a small
    * containing block, breaking `position: absolute; left: 0; right: 0`. To fix
-   * this, the widget's `_container` is set to the map's container element
+   * this, the widget goes in a map-sized element in the map's container element
    * (which has `position: relative`), while the control div stays empty and
-   * hidden for IControl compliance.
+   * hidden for IControl compliance. Like deck.gl's own widget container, that element
+   * ignores pointer events, so only the widget's interactive parts block the map.
    */
   onAdd(map: Map): HTMLElement {
     this._container = document.createElement('div');
@@ -40,7 +49,15 @@ export class DeckWidgetControl implements IControl {
 
     if (this._widget.placement === 'fill') {
       this._container.classList.add('deck-widget-ctrl-fill');
-      this._widget.props._container = map.getContainer() as HTMLDivElement;
+      this._fillContainer = document.createElement('div');
+      Object.assign(this._fillContainer.style, {
+        position: 'absolute',
+        inset: '0',
+        pointerEvents: 'none',
+        zIndex: '2'
+      });
+      map.getContainer().append(this._fillContainer);
+      this._widget.props._container = this._fillContainer;
     } else {
       this._widget.props._container = this._container;
     }
@@ -52,10 +69,12 @@ export class DeckWidgetControl implements IControl {
    * Called when the control is removed from the map.
    */
   onRemove(): void {
-    // Clear the _container reference (either the control div or the map container)
+    // Clear the _container reference (either the control div or the fill container)
     this._widget.props._container = null;
     this._container?.remove();
     this._container = null;
+    this._fillContainer?.remove();
+    this._fillContainer = null;
   }
 
   /**

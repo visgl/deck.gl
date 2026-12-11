@@ -175,6 +175,34 @@ See [Deck.getCanvas](../core/deck.md#getcanvas). When using `interleaved: true`,
 
 Equivalent of [deck.getViewports](../core/deck.md#getviewports): the viewports of the last render, such as the map's view. Returns an empty list before the overlay has drawn and after it is removed.
 
+## Using Widgets
+
+deck.gl [widgets](../widgets/overview.md) work with `MapboxOverlay`. The widget's `viewId` prop picks where it goes.
+
+Widgets without `viewId: 'mapbox'` are drawn in deck.gl's widget container over the map canvas, so they can overlap the map's own controls.
+
+Widgets with `viewId: 'mapbox'` are added to the map as [controls](https://docs.mapbox.com/mapbox-gl-js/api/markers/#icontrol), in the map's corner for their `placement`, so they stack with native controls such as `NavigationControl`. Widgets with `placement: 'fill'` cover the whole map.
+
+```ts
+const overlay = new MapboxOverlay({
+  widgets: [
+    // Stacked with the map's controls
+    new ScreenshotWidget({viewId: 'mapbox', placement: 'top-right'}),
+    // Set `container` so the basemap and its controls go fullscreen too
+    new FullscreenWidget({
+      viewId: 'mapbox',
+      placement: 'top-left',
+      container: map.getContainer()
+    }),
+    // Drawn in deck.gl's widget container
+    new PopupWidget({position: [0.45, 51.47], content: 'London'})
+  ]
+});
+
+map.addControl(overlay);
+map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+```
+
 ## Remarks
 
 ### Antialiasing
@@ -182,60 +210,6 @@ Equivalent of [deck.getViewports](../core/deck.md#getviewports): the viewports o
 Mapbox GL JS creates its WebGL context with `antialias: false` by default. In interleaved mode, deck.gl shares that context, so layers whose edges depend on MSAA — including [PathLayer](../layers/path-layer.md), [LineLayer](../layers/line-layer.md), [ArcLayer](../layers/arc-layer.md), and [PointCloudLayer](../layers/point-cloud-layer.md) — look aliased against the base map.
 
 Set `antialiasing: true` on those layers to have them compute edge coverage in the shader instead. On composite layers the prop is named `lineAntialiasing` ([GeoJsonLayer](../layers/geojson-layer.md#lineantialiasing), [PolygonLayer](../layers/polygon-layer.md#lineantialiasing)). Alternatively, create the Mapbox map with `antialias: true` to enable MSAA for the shared context. For a MapLibre map, see [`@deck.gl/maplibre`](../maplibre/overview.md#antialiasing).
-
-### Using Widgets
-
-deck.gl [widgets](../widgets/overview.md) can be used with `MapboxOverlay`. There are two positioning modes, controlled by the widget's `viewId` prop:
-
-#### Default positioning (deck.gl overlay)
-
-Widgets without a `viewId` (or with a `viewId` other than `'mapbox'`) are rendered inside deck.gl's own overlay container. This container is itself a map control placed at `top-left`, so these widgets appear layered on top of the map canvas.
-
-```ts
-new MapboxOverlay({
-  widgets: [
-    new FullscreenWidget({
-      placement: 'top-left',
-      container: map.getContainer()
-    })
-  ]
-});
-```
-
-#### Map-positioned widgets (`viewId: 'mapbox'`)
-
-Widgets with `viewId: 'mapbox'` are extracted from the deck overlay and wrapped as native map [IControl](https://docs.mapbox.com/mapbox-gl-js/api/markers/#icontrol) instances. They are added to the map's own control container, positioned alongside native controls like `NavigationControl`. This prevents overlap between deck widgets and native map UI.
-
-```ts
-const overlay = new MapboxOverlay({
-  widgets: [
-    // Positioned by the map's control container
-    new ScreenshotWidget({viewId: 'mapbox', placement: 'top-right'}),
-    new FullscreenWidget({
-      viewId: 'mapbox',
-      placement: 'top-left',
-      container: map.getContainer()
-    }),
-    // Positioned by deck.gl's overlay
-    new PopupWidget({position: [0.45, 51.47], content: 'London'})
-  ]
-});
-
-map.addControl(overlay);
-// Native controls coexist with deck widgets
-map.addControl(new mapboxgl.NavigationControl(), 'top-right');
-```
-
-#### Limitations
-
-Some widgets need extra setup with `MapboxOverlay`:
-
-| Widget Category | Examples | Limitation |
-|---|---|---|
-| **Canvas capture** | `ScreenshotWidget` | In interleaved mode (`interleaved: true`), deck renders into the map's GL context. `ScreenshotWidget` captures deck's own canvas, which is empty. Use `overlay.getCanvas()` to get the map's canvas instead. |
-| **Fullscreen** | `FullscreenWidget` | Set `container: map.getContainer()` so that the basemap and map controls are included in the fullscreen element. |
-
-Other informational widgets (`LoadingWidget`, `PopupWidget`, `InfoWidget`, etc.) work without limitations in both modes.
 
 ### Multi-view usage
 

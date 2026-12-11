@@ -1921,8 +1921,12 @@ test('MapboxOverlay#widgets - fill widget uses map container, not control div', 
     'Control div has fill class'
   ).toBeTruthy();
 
-  // The widget's _container should be the map container, not the control div
-  expect(widget.props._container, 'Widget _container is map container').toBe(map.getContainer());
+  // The widget's _container is a map-sized wrapper in the map container, not the control div
+  const fillContainer = widget.props._container as HTMLDivElement;
+  expect(fillContainer.parentElement, 'Fill container is in the map container').toBe(
+    map.getContainer()
+  );
+  expect(fillContainer.style.pointerEvents, 'Fill container lets the map get input').toBe('none');
   expect(
     widget.props._container !== control['_container'],
     'Widget _container is not the control div'
@@ -1948,11 +1952,12 @@ test('MapboxOverlay#widgets - fill widget rootElement is in map container', asyn
   map.addControl(overlay);
   await sleep(0);
 
-  // Widget rootElement should be a child of the map container
+  // Widget rootElement should be in the fill container, a child of the map container
   expect(widget.rootElement, 'Widget rootElement is created').toBeTruthy();
-  expect(widget.rootElement!.parentElement, 'Widget rootElement is in map container').toBe(
-    map.getContainer()
-  );
+  expect(
+    widget.rootElement!.parentElement!.parentElement,
+    'Widget rootElement is in map container'
+  ).toBe(map.getContainer());
 
   map.removeControl(overlay);
 });
@@ -1980,7 +1985,10 @@ test('MapboxOverlay#widgets - fill and corner widgets coexist', async () => {
   const cornerControl = overlay._widgetControls[1];
 
   // Fill widget uses map container
-  expect(fillWidget.props._container, 'Fill widget uses map container').toBe(map.getContainer());
+  expect(
+    (fillWidget.props._container as HTMLDivElement).parentElement,
+    'Fill widget uses map container'
+  ).toBe(map.getContainer());
   expect(
     fillControl['_container'].classList.contains('deck-widget-ctrl-fill'),
     'Fill control div is hidden'
@@ -2027,8 +2035,11 @@ test('MapboxOverlay#widgets - fill widget container preserved on setProps', asyn
 
   expect(overlay._widgetControls.length, 'Still one control').toBe(1);
   expect(overlay._widgetControls[0], 'Same control preserved').toBe(originalControl);
-  expect(widget2.props._container, 'Map container preserved').toBe(originalContainer);
-  expect(widget2.props._container, 'Still the map container').toBe(map.getContainer());
+  expect(widget2.props._container, 'Fill container preserved').toBe(originalContainer);
+  expect(
+    (widget2.props._container as HTMLDivElement).parentElement,
+    'Still in the map container'
+  ).toBe(map.getContainer());
 
   map.removeControl(overlay);
 });
@@ -2048,7 +2059,10 @@ test('MapboxOverlay#widgets - changing placement from fill to corner recreates c
 
   map.addControl(overlay);
   await sleep(0);
-  expect(widget1.props._container, 'Fill widget uses map container').toBe(map.getContainer());
+  expect(
+    (widget1.props._container as HTMLDivElement).parentElement,
+    'Fill widget uses map container'
+  ).toBe(map.getContainer());
 
   // Change to corner placement
   const widget2 = new TestWidget({id: 'change-fill', viewId: 'mapbox', placement: 'top-right'});

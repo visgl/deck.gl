@@ -9,8 +9,8 @@
   margin: 0;
 }
 
-/* Fill widgets (placement: 'fill') are appended to the map container instead of the control div,
-   so the control div is empty. Hide it to prevent it from taking up space in the corner. */
+/* Fill widgets (placement: 'fill') are appended to a map-sized element in the map container
+   instead of the control div, so the control div is empty. Hide it to prevent it from taking up space in the corner. */
 .deck-widget-ctrl-fill {
   display: none;
 }
