@@ -27,6 +27,7 @@ type RenderInfo = {
   pickingColorOffsets: Record<string, number>;
   /** Visibility cell offset of each text layer, by layer id */
   visibilityOffsets: Record<string, number>;
+  /** Whether any layer tests label bounds, which needs a full-resolution collision map */
   hasText: boolean;
   /** Number of picking colors */
   objectCount: number;
@@ -34,8 +35,10 @@ type RenderInfo = {
   visibilityCount: number;
 };
 
-// A sublayer renders the rows of its parent, or of the highest ancestor with the same data
-// (e.g. PointLabelLayer and its two labels). A layer without a parent owns its rows.
+/**
+ * A sublayer renders the rows of its parent, or of the highest ancestor with the same data
+ * (e.g. PointLabelLayer and its two labels). A layer without a parent owns its rows.
+ */
 function getRowOwner(layer: Layer): Layer {
   let owner = layer.parent;
   if (!owner) {
@@ -47,6 +50,7 @@ function getRowOwner(layer: Layer): Layer {
   return owner;
 }
 
+/** Which layers share picking colors and visibility cells in a collision group. */
 type CollisionSources = {
   /** Source of each layer's picking colors, by layer id */
   sourceIds: Record<string, string>;
@@ -125,6 +129,7 @@ export default class CollisionFilterEffect implements Effect {
   private channels: Record<string, RenderInfo> = {};
   private collisionFilterPass?: CollisionFilterPass;
   private collisionFBOs: Record<string, Framebuffer> = {};
+  /** One visibility map per collision group with text, holding a 4x4 cell per label */
   private visibilityFBOs: Record<string, Framebuffer> = {};
   private dummyCollisionMap?: Texture;
   private lastViewport?: Viewport;

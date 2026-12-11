@@ -6,6 +6,7 @@ import {Framebuffer, Texture, TextureView} from '@luma.gl/core';
 import type {ShaderModule, ShaderPlugin} from '@luma.gl/shaders';
 import {project, picking, UNIT} from '@deck.gl/core';
 
+/** Collision uniforms shared by the vertex and fragment shaders. */
 const uniformBlock = /* glsl */ `
 layout(std140) uniform collisionUniforms {
   bool sort;
@@ -21,6 +22,7 @@ layout(std140) uniform collisionUniforms {
 } collision;
 `;
 
+/** Maps a collision priority to the collision map's depth, higher priorities nearer. */
 const priorityDepth = /* glsl */ `
 float collision_getPriorityDepth(float priority) {
   // Keep the supported range [-1000, 1000] inside the clip planes. A power-of-two
@@ -127,6 +129,7 @@ float collision_isVisible(vec2 texCoords, vec3 pickingColor) {
 }
 `;
 
+/** Tests label bounds against the collision map in the visibility pass. */
 const fs = /* glsl */ `
 ${uniformBlock}
 ${priorityDepth}
@@ -284,17 +287,26 @@ fn collision_getVisibility(uv: vec2<f32>, id: vec3<f32>) -> f32 {
 
 export type CollisionModuleProps = {
   enabled: boolean;
+  /** Whether the layer tests label bounds, which also reads the collision map's depth */
   isTextLayer?: boolean;
   collisionFBO?: Framebuffer;
   drawToCollisionMap?: boolean;
+  /** Whether this render writes label visibility cells */
   drawToCollisionVisibility?: boolean;
+  /** Map of label visibility cells for the layer's collision group */
   visibilityFBO?: Framebuffer;
   dummyCollisionMap?: Texture;
+  /** Added to the layer's picking colors so layers of separate sources do not share colors */
   pickingColorOffset?: number;
+  /** First visibility cell of the layer's labels */
   visibilityOffset?: number;
+  /** Size props of the layer in the collision pass, after `collisionTestProps` */
   sizeScale?: number;
+  /** Minimum size in pixels in the collision pass */
   sizeMinPixels?: number;
+  /** Maximum size in pixels in the collision pass */
   sizeMaxPixels?: number;
+  /** Units of the layer's sizes in the collision pass */
   sizeUnits?: string;
 };
 
@@ -302,7 +314,9 @@ export type CollisionModuleProps = {
 type CollisionUniforms = {
   enabled?: boolean;
   sort?: boolean;
+  /** Whether this render writes label visibility cells */
   visibilityPass?: boolean;
+  /** Size of the visibility map in pixels */
   visibilitySize?: [number, number];
   pickingColorOffset?: number;
   visibilityOffset?: number;
@@ -314,7 +328,9 @@ type CollisionUniforms = {
 
 type CollisionBindings = {
   collision_texture?: TextureView | Texture;
+  /** Priority depth of the collision map, for text layers */
   collision_depthTexture?: TextureView | Texture;
+  /** Label visibility cells, read outside the visibility pass */
   collision_visibilityTexture?: TextureView | Texture;
 };
 
