@@ -45,6 +45,7 @@ new PathStyleExtension({dash, dashMode, offset});
 * `dashMode` (string) - where the dash pattern starts over. `'segment'` restarts it at every vertex; `'path'` runs it continuously along the whole path. Setting `dashMode` also enables `dash`. Default `'segment'`. See [Choosing a dash mode](#choosing-a-dash-mode).
 * `offset` (boolean) - add the ability to offset lines from their path. Default `false`.
 * `highPrecisionDash` (boolean) - **deprecated**, use `dashMode: 'path'` instead.
+* `_dashSourceDistance` (boolean) - **experimental**, use cumulative source distances for dash phase and spacing. Requires `dashMode: 'path'`. Default `false`. See [`_getDashSourceDistances`](#_getdashsourcedistances).
 
 ## Layer Properties
 
@@ -57,6 +58,12 @@ The dash pattern to draw each path with: `[dashSize, gapSize]`, measured in [`da
 * If an array is provided, it is used as the dash pattern for all paths.
 * If a function is provided, it is called on each path to retrieve its dash pattern. Return `[0, 0]` to draw a solid line.
 * If not specified, all paths are drawn as solid lines.
+
+#### `_getDashSourceDistances` ([Accessor&lt;NumericArray&gt;](../../developer-guide/using-layers.md#accessors), optional) {#_getdashsourcedistances}
+
+* Default: `null`
+
+**Experimental.** With `_dashSourceDistance` and `dashUnits: 'meters'`, supply cumulative distances in meters along the original path and use the same distance on both sides of a cut. For binary data, align `data.attributes._getDashSourceDistances` with `data.startIndices`.
 
 #### `dashUnits` (string, optional) {#dashunits}
 
@@ -136,6 +143,10 @@ Three differences cause most surprises:
 * `getDashArray` takes a single dash and gap. Dash-dot patterns are not supported.
 * `ScatterplotLayer` and `TextLayer` support `getDashArray` and `dashGapPickable` only.
 * WebGL2 guarantees 16 vertex attributes and `PathLayer` already uses 13. A dash pattern, `'path'` mode, and an offset use one each, so enabling all three leaves no room for another extension that adds attributes.
+* `_getDashSourceDistances` requires one distance per tessellated vertex. A count mismatch, a split, or loop padding makes deck.gl warn and use rendered distances for that row. GPU-only paths fall back to segment dashes.
+* With source distances, `dashJustified` fits the pattern to each row separately. The phase can jump at a cut.
+* With source distances, `dashUnits` other than `'meters'` can cause phase jumps at vertices where the projection scale changes.
+* The GPU stores source distances as 32-bit floats. Rounding can cause a dash phase jump at a cut, especially for long source paths with short dash periods.
 
 ## Source
 
