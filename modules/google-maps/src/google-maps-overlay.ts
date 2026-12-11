@@ -306,6 +306,10 @@ export default class GoogleMapsOverlay {
       const container = document.createElement('div');
       container.id = POSITIONING_CONTAINER_ID;
       container.style.position = 'absolute';
+      if (!interleaved) {
+        // Deck listens to the map's events. Interactive panes must let them through.
+        container.style.pointerEvents = 'none';
+      }
       pane.appendChild(container);
       this._positioningContainer = container;
     }

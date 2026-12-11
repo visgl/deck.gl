@@ -43,6 +43,9 @@ for (const renderingType of [mapsApi.RenderingType.RASTER, mapsApi.RenderingType
       expect(container().parentElement).toBe(map.panes.markerLayer);
       overlay.setProps({overlayPane: 'floatPane'});
       expect(container().parentElement).toBe(map.panes.floatPane);
+      if (renderingType === mapsApi.RenderingType.VECTOR) {
+        expect(container().style.pointerEvents).toBe('none');
+      }
       expect(overlay._deck).toBe(deck);
       overlay.setProps({layers: []});
       expect(container().parentElement).toBe(map.panes.floatPane);
@@ -52,6 +55,9 @@ for (const renderingType of [mapsApi.RenderingType.RASTER, mapsApi.RenderingType
       overlay.setProps({overlayPane: 'overlayMouseTarget'});
       overlay.setMap(map);
       expect(container().parentElement).toBe(map.panes.overlayMouseTarget);
+      if (renderingType === mapsApi.RenderingType.VECTOR) {
+        expect(container().style.pointerEvents).toBe('none');
+      }
     } finally {
       overlay.finalize();
     }
