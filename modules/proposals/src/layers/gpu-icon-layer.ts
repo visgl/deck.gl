@@ -10,7 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type LayerDrawOptions,
+  type LayerModelDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {type Buffer, type Texture} from '@luma.gl/core';
@@ -199,7 +199,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
       this.initializeState(this.context);
     }
   }
-  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
+  override draw(opts: LayerModelDrawOptions): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUIconLayerState;
     const {styleBuffer: previousStyleBuffer} = this.state as GPUIconLayerState;

@@ -17,7 +17,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
-  type LayerDrawOptions,
+  type LayerModelDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {Buffer, type ShaderLayout} from '@luma.gl/core';
@@ -277,7 +277,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
+  override draw(opts: LayerModelDrawOptions): void {
     const {renderPass} = opts;
     const {model, temporalBuffer} = this.state as StoragePathLayerState;
     if (!model || !temporalBuffer) return;

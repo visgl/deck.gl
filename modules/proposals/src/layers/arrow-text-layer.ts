@@ -23,6 +23,7 @@ import {
   Buffer,
   type BufferLayout,
   type Device,
+  type RenderPass,
   type ShaderLayout,
   type TypedArray
 } from '@luma.gl/core';
@@ -497,7 +498,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   /** Draw hook for WebGPU-only example layers that replace the normal instance draw. */
   protected drawTextRenderer(
     renderer: ArrowTextRenderer,
-    renderPass: LayerDrawOptions['renderPass'],
+    renderPass: RenderPass,
     opts?: LayerDrawOptions
   ): void {
     renderer.model.draw(renderPass, this.getModelDrawOptions(renderer.model, opts));
