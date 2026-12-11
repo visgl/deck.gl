@@ -5,7 +5,7 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@loaders.gl/core@npm:^5.0.5":
+"@loaders.gl/core@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/core@npm:5.0.5"
   dependencies:
@@ -52,7 +52,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/pointclouds@npm:^5.0.5":
+"@loaders.gl/pointclouds@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/pointclouds@npm:5.0.5"
   dependencies:
@@ -64,7 +64,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scene@npm:^5.0.5":
+"@loaders.gl/scene@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/scene@npm:5.0.5"
   dependencies:
@@ -664,16 +664,16 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-layer-browser@workspace:."
   dependencies:
-    "@loaders.gl/core": "npm:^5.0.5"
-    "@loaders.gl/pointclouds": "npm:^5.0.5"
-    "@loaders.gl/scene": "npm:^5.0.5"
+    "@loaders.gl/core": "npm:~5.0.5"
+    "@loaders.gl/pointclouds": "npm:~5.0.5"
+    "@loaders.gl/scene": "npm:~5.0.5"
     colorbrewer: "npm:^1.0.0"
     d3-request: "npm:^1.0.6"
     d3-scale: "npm:^3.1.0"
     extrude-polyline: "npm:^1.0.6"
     h3-js: "npm:^4.4.0"
     maplibre-gl: "npm:^5.0.0"
-    probe.gl: "npm:^5.0.0"
+    probe.gl: "npm:~5.0.0"
     prop-types: "npm:^15.8.1"
     react: "npm:^18.2.0"
     react-autobind: "npm:^1.0.6"
@@ -1202,7 +1202,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"probe.gl@npm:^5.0.0":
+"probe.gl@npm:^5.0.0, probe.gl@npm:~5.0.0":
   version: 5.0.0
   resolution: "probe.gl@npm:5.0.0"
   checksum: 10c0/d8105c5cee0ce595cddbf33323f308b9d511610b4689b061a1bd4055e9db3e027a541733dfc48f1c790c4b13fb13c22bfa2e732c95641af92bff2070e67672d8

@@ -9,8 +9,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/tables": "^5.0.5",
-    "@math.gl/sql": "^5.0.6",
+    "@loaders.gl/tables": "~5.0.5",
+    "@math.gl/sql": "~5.0.6",
     "deck.gl": "^10.0.0-alpha.2",
     "mapbox-gl": "^3.0.0",
     "react": "^19.2.0",

@@ -9,9 +9,9 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/core": "^5.0.5",
-    "@loaders.gl/tables": "^5.0.5",
-    "@math.gl/core": "^5.0.6",
+    "@loaders.gl/core": "~5.0.5",
+    "@loaders.gl/tables": "~5.0.5",
+    "@math.gl/core": "~5.0.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "apache-arrow": "^21.2.0",

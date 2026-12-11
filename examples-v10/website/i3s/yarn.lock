@@ -526,7 +526,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles-3d@npm:5.0.5, @loaders.gl/tiles-3d@npm:^5.0.3, @loaders.gl/tiles-3d@npm:^5.0.5":
+"@loaders.gl/tiles-3d@npm:5.0.5, @loaders.gl/tiles-3d@npm:^5.0.3, @loaders.gl/tiles-3d@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/tiles-3d@npm:5.0.5"
   dependencies:
@@ -1358,7 +1358,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-arcgis-i3s@workspace:."
   dependencies:
-    "@loaders.gl/tiles-3d": "npm:^5.0.5"
+    "@loaders.gl/tiles-3d": "npm:~5.0.5"
     deck.gl: "npm:^10.0.0-alpha.2"
     maplibre-gl: "npm:^5.0.0"
     react: "npm:^19.2.0"

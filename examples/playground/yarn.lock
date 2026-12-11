@@ -439,7 +439,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/core@npm:^5.0.5":
+"@loaders.gl/core@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/core@npm:5.0.5"
   dependencies:
@@ -634,7 +634,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scene@npm:5.0.5, @loaders.gl/scene@npm:^5.0.5":
+"@loaders.gl/scene@npm:5.0.5, @loaders.gl/scene@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/scene@npm:5.0.5"
   dependencies:
@@ -678,7 +678,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/services@npm:^5.0.5":
+"@loaders.gl/services@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/services@npm:5.0.5"
   peerDependencies:
@@ -687,7 +687,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tables@npm:^5.0.5":
+"@loaders.gl/tables@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/tables@npm:5.0.5"
   dependencies:
@@ -737,7 +737,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles-3d@npm:^5.0.5":
+"@loaders.gl/tiles-3d@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/tiles-3d@npm:5.0.5"
   dependencies:
@@ -1934,11 +1934,11 @@ __metadata:
     "@deck.gl/mesh-layers": "npm:^9.0.0"
     "@deck.gl/react": "npm:^9.0.0"
     "@deck.gl/widgets": "npm:^9.0.0"
-    "@loaders.gl/core": "npm:^5.0.5"
-    "@loaders.gl/scene": "npm:^5.0.5"
-    "@loaders.gl/services": "npm:^5.0.5"
-    "@loaders.gl/tables": "npm:^5.0.5"
-    "@loaders.gl/tiles-3d": "npm:^5.0.5"
+    "@loaders.gl/core": "npm:~5.0.5"
+    "@loaders.gl/scene": "npm:~5.0.5"
+    "@loaders.gl/services": "npm:~5.0.5"
+    "@loaders.gl/tables": "npm:~5.0.5"
+    "@loaders.gl/tiles-3d": "npm:~5.0.5"
     "@monaco-editor/react": "npm:^4.4.6"
     deck.gl: "npm:^9.0.0"
     maplibre-gl: "npm:^5.0.0"

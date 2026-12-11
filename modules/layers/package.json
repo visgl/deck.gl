@@ -46,13 +46,13 @@
     "prepublishOnly": "npm run build-bundle && npm run build-bundle -- --env=dev"
   },
   "dependencies": {
-    "@loaders.gl/core": "^5.0.5",
-    "@loaders.gl/images": "^5.0.5",
+    "@loaders.gl/core": "~5.0.5",
+    "@loaders.gl/images": "~5.0.5",
     "@luma.gl/graph": "~10.0.4",
     "@luma.gl/shaders": "~10.0.4",
-    "@math.gl/core": "^5.0.6",
-    "@math.gl/geometry": "^5.0.6",
-    "@math.gl/geospatial": "^5.0.6",
+    "@math.gl/core": "~5.0.6",
+    "@math.gl/geometry": "~5.0.6",
+    "@math.gl/geospatial": "~5.0.6",
     "@types/geojson": "^7946.0.16",
     "earcut": "^2.2.4"
   },

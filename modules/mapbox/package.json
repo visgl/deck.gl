@@ -42,8 +42,8 @@
     "prepublishOnly": "npm run build-bundle && npm run build-bundle -- --env=dev"
   },
   "dependencies": {
-    "@math.gl/core": "^5.0.6",
-    "@math.gl/geospatial": "^5.0.6"
+    "@math.gl/core": "~5.0.6",
+    "@math.gl/geospatial": "~5.0.6"
   },
   "peerDependencies": {
     "@deck.gl/core": "~10.0.0-alpha",

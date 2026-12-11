@@ -510,7 +510,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tables@npm:5.0.5, @loaders.gl/tables@npm:^5.0.5":
+"@loaders.gl/tables@npm:5.0.5, @loaders.gl/tables@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/tables@npm:5.0.5"
   dependencies:
@@ -779,7 +779,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/sql@npm:5.0.6, @math.gl/sql@npm:^5.0.5, @math.gl/sql@npm:^5.0.6":
+"@math.gl/sql@npm:5.0.6, @math.gl/sql@npm:^5.0.5, @math.gl/sql@npm:^5.0.6, @math.gl/sql@npm:~5.0.6":
   version: 5.0.6
   resolution: "@math.gl/sql@npm:5.0.6"
   dependencies:
@@ -1295,8 +1295,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-mapbox-custom-layer@workspace:."
   dependencies:
-    "@loaders.gl/tables": "npm:^5.0.5"
-    "@math.gl/sql": "npm:^5.0.6"
+    "@loaders.gl/tables": "npm:~5.0.5"
+    "@math.gl/sql": "npm:~5.0.6"
     deck.gl: "npm:^10.0.0-alpha.2"
     mapbox-gl: "npm:^3.0.0"
     react: "npm:^19.2.0"

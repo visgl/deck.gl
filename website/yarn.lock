@@ -3566,7 +3566,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/core@npm:^5.0.5":
+"@loaders.gl/core@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/core@npm:5.0.5"
   dependencies:
@@ -3622,7 +3622,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/pointclouds@npm:5.0.5, @loaders.gl/pointclouds@npm:^5.0.5":
+"@loaders.gl/pointclouds@npm:5.0.5, @loaders.gl/pointclouds@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/pointclouds@npm:5.0.5"
   dependencies:
@@ -3634,7 +3634,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/scene@npm:5.0.5, @loaders.gl/scene@npm:^5.0.5":
+"@loaders.gl/scene@npm:5.0.5, @loaders.gl/scene@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/scene@npm:5.0.5"
   dependencies:
@@ -3654,7 +3654,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/services@npm:^5.0.5":
+"@loaders.gl/services@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/services@npm:5.0.5"
   peerDependencies:
@@ -3663,7 +3663,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles-3d@npm:^5.0.5":
+"@loaders.gl/tiles-3d@npm:~5.0.5":
   version: 5.0.5
   resolution: "@loaders.gl/tiles-3d@npm:5.0.5"
   dependencies:
@@ -3884,7 +3884,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@math.gl/sql@npm:5.0.6, @math.gl/sql@npm:^5.0.6":
+"@math.gl/sql@npm:5.0.6, @math.gl/sql@npm:^5.0.6, @math.gl/sql@npm:~5.0.6":
   version: 5.0.6
   resolution: "@math.gl/sql@npm:5.0.6"
   dependencies:
@@ -14693,12 +14693,12 @@ __metadata:
     "@emotion/react": "npm:^11.14.0"
     "@emotion/styled": "npm:^11.14.1"
     "@googlemaps/js-api-loader": "npm:^1.16.0"
-    "@loaders.gl/core": "npm:^5.0.5"
-    "@loaders.gl/pointclouds": "npm:^5.0.5"
-    "@loaders.gl/scene": "npm:^5.0.5"
-    "@loaders.gl/services": "npm:^5.0.5"
-    "@loaders.gl/tiles-3d": "npm:^5.0.5"
-    "@math.gl/sql": "npm:^5.0.6"
+    "@loaders.gl/core": "npm:~5.0.5"
+    "@loaders.gl/pointclouds": "npm:~5.0.5"
+    "@loaders.gl/scene": "npm:~5.0.5"
+    "@loaders.gl/services": "npm:~5.0.5"
+    "@loaders.gl/tiles-3d": "npm:~5.0.5"
+    "@math.gl/sql": "npm:~5.0.6"
     "@mdx-js/react": "npm:^3.1.0"
     "@monaco-editor/react": "npm:^4.7.0"
     "@mui/icons-material": "npm:^9.6.0"
