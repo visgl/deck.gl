@@ -30,6 +30,8 @@ export class HeightMapBuilder {
   renderViewport: Viewport | null = null;
   /** Bounds of the height map texture, in cartesian space */
   bounds: Bounds | null = null;
+  /** The union of terrain layers' bounds, in cartesian space */
+  terrainBounds: Bounds | null = null;
 
   /** Elevation interval in absolute common space, used to order WebGPU depth writes. */
   heightRange: [number, number] = [0, 1];
@@ -40,8 +42,6 @@ export class HeightMapBuilder {
   private layers: Layer[] = [];
   /** Last layer.getBounds() */
   private layersBounds: ([number[], number[]] | null)[] = [];
-  /** The union of layersBounds in cartesian space */
-  private layersBoundsCommon: Bounds | null = null;
   private lastViewport: Viewport | null = null;
 
   static isSupported(device: Device): boolean {
@@ -92,7 +92,7 @@ export class HeightMapBuilder {
       this.layers = layers;
       this.layersBounds = layers.map(layer => layer.getBounds());
       const referenceViewport = getMercatorReferenceViewport(viewport);
-      this.layersBoundsCommon = joinLayerBounds(layers, referenceViewport);
+      this.terrainBounds = joinLayerBounds(layers, referenceViewport);
       if (this.device.type === 'webgpu') {
         let minHeight = 0;
         let maxHeight = 0;
@@ -123,14 +123,14 @@ export class HeightMapBuilder {
 
     const viewportChanged = !this.lastViewport || !viewport.equals(this.lastViewport);
 
-    if (!this.layersBoundsCommon) {
+    if (!this.terrainBounds) {
       this.renderViewport = null;
     } else if (layersChanged || viewportChanged) {
       // On GlobeView, viewport bounds are sphere cartesian — skip intersection
       const bounds =
         viewport instanceof GlobeViewport
-          ? this.layersBoundsCommon
-          : getRenderBounds(this.layersBoundsCommon, viewport);
+          ? this.terrainBounds
+          : getRenderBounds(this.terrainBounds, viewport);
       if (bounds[2] <= bounds[0] || bounds[3] <= bounds[1]) {
         this.renderViewport = null;
         return false;
