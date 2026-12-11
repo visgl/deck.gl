@@ -199,9 +199,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
       this.initializeState(this.context);
     }
   }
-  override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'pipelineParameters'>
-  ): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUIconLayerState;
     const {styleBuffer: previousStyleBuffer} = this.state as GPUIconLayerState;
@@ -254,7 +252,7 @@ export class GPUIconLayer extends Layer<GPUIconLayerProps> {
           model.setBindings({iconStyle: binding});
         }
       },
-      this.getModelDrawOptions(model, opts)
+      opts.modelDrawOptions
     );
   }
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

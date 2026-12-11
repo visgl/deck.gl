@@ -287,21 +287,10 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     if (model?.device.type === 'webgpu' && this.props.model !== 'storage') {
       setDeckArrowViewport(model, context.viewport);
     }
-    const props = {aspect: getViewportAspect(context.viewport)};
-    const pipelineParameters = model && this.getModelDrawOptions(model, opts)?.pipelineParameters;
-    if (!model || !pipelineParameters) {
-      renderer.draw(renderPass, props);
-      return;
-    }
-
-    // ArrowPolygonRenderer does not forward draw options to its internal batch draw.
-    const previousParameters = model.parameters;
-    model.setParameters({...previousParameters, ...pipelineParameters});
-    try {
-      renderer.draw(renderPass, props);
-    } finally {
-      model.setParameters(previousParameters);
-    }
+    renderer.draw(renderPass, {
+      ...opts.modelDrawOptions,
+      aspect: getViewportAspect(context.viewport)
+    });
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {

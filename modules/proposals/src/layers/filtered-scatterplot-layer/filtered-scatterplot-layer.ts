@@ -273,7 +273,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
   }
 
   override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'pipelineParameters'> & {
+    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'> & {
       shaderModuleProps?: {picking?: {isActive?: number | boolean}};
     }
   ): void {
@@ -304,7 +304,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
       ])
     );
     model.setInstanceCount(0);
-    if (model.draw(renderPass, this.getModelDrawOptions(model, opts))) {
+    if (model.draw(renderPass, opts.modelDrawOptions)) {
       this.props.drawCommands.draw(renderPass, this.props.commandIndex ?? 0);
     }
   }

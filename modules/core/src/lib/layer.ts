@@ -73,6 +73,12 @@ const MAX_PICKING_COLOR_CACHE_SIZE = 2 ** 24 - 1;
 
 const EMPTY_ARRAY = Object.freeze([]);
 
+/** Depth state a WebGPU model draws with unless it or the deck, view, layer or pass sets its own. */
+const WEBGPU_DEFAULT_DEPTH_PARAMETERS: RenderPipelineParameters = {
+  depthWriteEnabled: true,
+  depthCompare: 'less-equal'
+};
+
 // Only compare the same two viewports once
 const areViewportsEqual = memoize(
   ({oldViewport, viewport}: {oldViewport: Viewport; viewport: Viewport}): boolean => {
@@ -236,10 +242,12 @@ export type LayerDrawOptions = {
   parameters: any;
   /** Rendering context for the active viewport. */
   context: LayerContext;
-  /** Options to pass directly to luma.gl Model.draw(). */
+  /**
+   * Options to pass directly to luma.gl Model.draw(). On WebGPU, deck.gl's depth state and the
+   * layer polygon offset are in `defaultPipelineParameters`, and the deck, view, layer and pass
+   * parameters are in `pipelineParameters`.
+   */
   modelDrawOptions?: ModelDrawOptions;
-  /** Explicit WebGPU pipeline parameters from the deck, view, layer and pass. */
-  pipelineParameters?: RenderPipelineParameters;
   /** Dynamic render-pass state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
 };
@@ -894,7 +902,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   // If state has a model, draw it with supplied uniforms
   draw(opts: LayerDrawOptions) {
     for (const model of this.getModels()) {
-      model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
+      model.draw(opts.renderPass, opts.modelDrawOptions);
     }
   }
 
@@ -1606,49 +1614,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
-  /** Places deck.gl's default depth state below authored model parameters. */
-  protected getModelDrawOptions(
-    model: LumaGPUVectorModel,
-    {
-      modelDrawOptions,
-      pipelineParameters
-    }: Pick<LayerDrawOptions, 'modelDrawOptions' | 'pipelineParameters'> = {}
-  ): ModelDrawOptions | undefined {
-    // Check the draw options first: a draw without them has nothing to place under the model's
-    // parameters, whatever the model is.
-    if (
-      !modelDrawOptions?.pipelineParameters ||
-      !pipelineParameters ||
-      model.device.type !== 'webgpu'
-    ) {
-      return modelDrawOptions;
-    }
-
-    const authored = model.parameters;
-    const preserveDepthWrite =
-      authored.depthWriteEnabled !== undefined &&
-      pipelineParameters.depthWriteEnabled === undefined;
-    const preserveDepthCompare =
-      authored.depthCompare !== undefined && pipelineParameters.depthCompare === undefined;
-    // Each bias component is kept on its own. A model that sets only a slope scale still gets
-    // the layer's constant offset, which separates coplanar layers.
-    const preserveBias =
-      authored.depthBias !== undefined && pipelineParameters.depthBias === undefined;
-    const preserveBiasSlopeScale =
-      authored.depthBiasSlopeScale !== undefined &&
-      pipelineParameters.depthBiasSlopeScale === undefined;
-    if (!preserveDepthWrite && !preserveDepthCompare && !preserveBias && !preserveBiasSlopeScale) {
-      return modelDrawOptions;
-    }
-
-    const overrides = {...modelDrawOptions.pipelineParameters};
-    if (preserveDepthWrite) delete overrides.depthWriteEnabled;
-    if (preserveDepthCompare) delete overrides.depthCompare;
-    if (preserveBias) delete overrides.depthBias;
-    if (preserveBiasSlopeScale) delete overrides.depthBiasSlopeScale;
-    return {...modelDrawOptions, pipelineParameters: overrides};
-  }
-
   // Calculates uniforms
   _drawLayer({
     renderPass,
@@ -1694,20 +1659,20 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       }
 
       const opts: LayerDrawOptions = {
-        pipelineParameters,
         renderPass,
         shaderModuleProps,
         uniforms,
         parameters,
         context,
+        // A model's own parameters sit between the two: above deck.gl's depth defaults and the
+        // layer's polygon offset, below the deck, view, layer and pass parameters.
         modelDrawOptions: pipelineParameters && {
-          pipelineParameters: {
-            depthWriteEnabled: true,
-            depthCompare: 'less-equal',
+          defaultPipelineParameters: {
+            ...WEBGPU_DEFAULT_DEPTH_PARAMETERS,
             depthBias: Math.round(offsets[1]),
-            depthBiasSlopeScale: offsets[0],
-            ...pipelineParameters
-          }
+            depthBiasSlopeScale: offsets[0]
+          },
+          pipelineParameters
         },
         renderPassParameters
       };

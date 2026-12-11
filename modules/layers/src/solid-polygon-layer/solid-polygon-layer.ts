@@ -308,19 +308,19 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
     if (wireframeModel && wireframe) {
       wireframeModel.setInstanceCount(polygonTesselator.instanceCount - 1);
       wireframeModel.shaderInputs.setProps({solidPolygon: {...renderUniforms, isWireframe: true}});
-      wireframeModel.draw(this.context.renderPass, this.getModelDrawOptions(wireframeModel, opts));
+      wireframeModel.draw(this.context.renderPass, opts.modelDrawOptions);
     }
 
     if (sideModel && filled) {
       sideModel.setInstanceCount(polygonTesselator.instanceCount - 1);
       sideModel.shaderInputs.setProps({solidPolygon: renderUniforms});
-      sideModel.draw(this.context.renderPass, this.getModelDrawOptions(sideModel, opts));
+      sideModel.draw(this.context.renderPass, opts.modelDrawOptions);
     }
 
     if (topModel && filled) {
       topModel.setVertexCount(polygonTesselator.vertexCount);
       topModel.shaderInputs.setProps({solidPolygon: renderUniforms});
-      topModel.draw(this.context.renderPass, this.getModelDrawOptions(topModel, opts));
+      topModel.draw(this.context.renderPass, opts.modelDrawOptions);
     }
   }
 

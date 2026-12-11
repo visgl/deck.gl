@@ -198,9 +198,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
     }
   }
 
-  override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'pipelineParameters'>
-  ): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {model} = this.state as GPUScatterplotLayerState;
     const {styleBuffer: previousStyleBuffer} = this.state as GPUScatterplotLayerState;
@@ -244,7 +242,7 @@ export class GPUScatterplotLayer extends Layer<GPUScatterplotLayerProps> {
           model.setBindings({scatterStyle: binding});
         }
       },
-      this.getModelDrawOptions(model, opts)
+      opts.modelDrawOptions
     );
   }
 

@@ -158,15 +158,13 @@ export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'pipelineParameters'>
-  ): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {model, styleUniforms} = this.state as GPUGraphEdgeLayerState;
     if (!model || !styleUniforms) return;
     styleUniforms.write(new Float32Array([this.props.opacity ?? 1, 0, 0, 0]));
     model.setInstanceCount(this.props.edgeCount);
-    model.draw(renderPass, this.getModelDrawOptions(model, opts));
+    model.draw(renderPass, opts.modelDrawOptions);
   }
 
   override finalizeState(context: LayerContext): void {

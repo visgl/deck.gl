@@ -538,7 +538,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       widthMaxPixels
     };
     model.shaderInputs.setProps({path: pathProps});
-    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
+    model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 
   protected _getModel(): Model {

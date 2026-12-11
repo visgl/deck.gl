@@ -13,6 +13,24 @@ class TestLayer extends Layer {
   initializeState() {}
 }
 
+/**
+ * Resolves a draw's pipeline parameters in luma.gl's order: the draw's defaults, the parameters
+ * the model defines, then the draw's overrides. An `undefined` value leaves the lower one in place.
+ */
+function resolveDrawParameters(
+  modelParameters: RenderPipelineParameters,
+  options?: ModelDrawOptions
+): RenderPipelineParameters {
+  const resolvedParameters: Record<string, unknown> = {...options?.defaultPipelineParameters};
+  for (const [key, value] of Object.entries(modelParameters)) {
+    if (value !== undefined) resolvedParameters[key] = value;
+  }
+  for (const [key, value] of Object.entries(options?.pipelineParameters || {})) {
+    if (value !== undefined) resolvedParameters[key] = value;
+  }
+  return resolvedParameters;
+}
+
 for (const failure of [null, 'extension', 'layer']) {
   test(`Layer restores render-pass parameters after ${failure || 'successful'} draw`, () => {
     const device = new NullDevice({});
@@ -77,7 +95,7 @@ test('Layer composes WebGPU depth state and depth bias from the model, under the
     parameters,
     shaderInputs: {setProps() {}},
     draw(_pass: RenderPass, options?: ModelDrawOptions) {
-      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
+      drawnParameters.push(resolveDrawParameters(this.parameters, options));
       return true;
     },
     destroy() {}
@@ -150,7 +168,7 @@ test('Layer keeps the layer offset for the depth bias components a WebGPU model 
     parameters,
     shaderInputs: {setProps() {}},
     draw(_pass: RenderPass, options?: ModelDrawOptions) {
-      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
+      drawnParameters.push(resolveDrawParameters(this.parameters, options));
       return true;
     },
     destroy() {}
@@ -193,6 +211,80 @@ test('Layer keeps the layer offset for the depth bias components a WebGPU model 
   expect(onError).not.toHaveBeenCalled();
 });
 
+test('Layer passes layer parameters to luma.gl unchanged, including undefined keys', () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn();
+  manager.setProps({onError});
+  const renderPass = device.beginRenderPass({});
+  const drawnParameters: RenderPipelineParameters[] = [];
+  const submittedOptions: (ModelDrawOptions | undefined)[] = [];
+  const makeModel = (parameters: RenderPipelineParameters) => ({
+    device: {type: 'webgpu'},
+    topology: 'triangle-list',
+    parameters,
+    shaderInputs: {setProps() {}},
+    draw(_pass: RenderPass, options?: ModelDrawOptions) {
+      submittedOptions.push(options);
+      drawnParameters.push(resolveDrawParameters(this.parameters, options));
+      return true;
+    },
+    destroy() {}
+  });
+  const decal = makeModel({
+    depthWriteEnabled: false,
+    depthCompare: 'always',
+    depthBias: -8,
+    depthBiasSlopeScale: -1,
+    cullMode: 'back'
+  });
+  const plain = makeModel({});
+  const layer = new TestLayer({getPolygonOffset: () => [1, 100]});
+  vi.spyOn(layer, 'getModels').mockReturnValue([decal, plain] as unknown as GPUVectorModel[]);
+  const parameters: RenderPipelineParameters = {
+    colorMask: 0xf,
+    depthWriteEnabled: undefined,
+    depthCompare: undefined,
+    depthBias: undefined,
+    depthBiasSlopeScale: undefined,
+    cullMode: undefined
+  };
+  try {
+    manager.setLayers([layer]);
+    layer._drawLayer({
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters,
+      pipelineParameters: parameters
+    });
+    // deck.gl passes the parameters through unchanged. luma.gl treats `undefined` as unspecified.
+    expect(submittedOptions[0]?.pipelineParameters).toBe(parameters);
+    expect(drawnParameters).toStrictEqual([
+      {
+        colorMask: 0xf,
+        depthWriteEnabled: false,
+        depthCompare: 'always',
+        depthBias: -8,
+        depthBiasSlopeScale: -1,
+        cullMode: 'back'
+      },
+      {
+        colorMask: 0xf,
+        depthWriteEnabled: true,
+        depthCompare: 'less-equal',
+        depthBias: 100,
+        depthBiasSlopeScale: 1
+      }
+    ]);
+  } finally {
+    manager.finalize();
+    renderPass.end();
+    device.destroy();
+  }
+  expect(onError).not.toHaveBeenCalled();
+});
+
 test('Layer composes WebGPU model parameters from the model, not from the previous pass', () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
@@ -213,11 +305,11 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     },
     draw(_pass: RenderPass, options?: ModelDrawOptions) {
       submittedOptions.push(options);
-      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
+      drawnParameters.push(resolveDrawParameters(this.parameters, options));
       return true;
     },
     drawBatches(_pass: RenderPass, _batches: object, options?: ModelDrawOptions) {
-      drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
+      drawnParameters.push(resolveDrawParameters(this.parameters, options));
       throw new Error('batch draw failed');
     },
     destroy() {}
@@ -278,12 +370,14 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     expect(strip).toBe(triangle);
     expect(line).toBe(triangle);
     expect(point).toBe(triangle);
-    expect(triangle?.pipelineParameters).toEqual({
-      depthWriteEnabled: true,
-      depthCompare: 'less-equal',
-      blend: true,
-      depthBias: 4,
-      depthBiasSlopeScale: 1
+    expect(triangle).toEqual({
+      defaultPipelineParameters: {
+        depthWriteEnabled: true,
+        depthCompare: 'less-equal',
+        depthBias: 4,
+        depthBiasSlopeScale: 1
+      },
+      pipelineParameters: {blend: true}
     });
 
     layerDraw.mockImplementation(({modelDrawOptions}) => {

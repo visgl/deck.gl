@@ -412,10 +412,10 @@ export default class ArcLayer<DataT = any, ExtraPropsT extends {} = {}> extends 
         model,
         this.context.renderPass,
         offset => model.shaderInputs.setProps({arc: {rowIndexOffset: offset}}),
-        this.getModelDrawOptions(model, opts),
+        opts.modelDrawOptions,
         this.getNumInstances()
       );
-    else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
+    else model.draw(this.context.renderPass, opts.modelDrawOptions);
   }
 
   protected _getModel(): GPUVectorModel {

@@ -17,10 +17,25 @@ import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
 import PickLayersPass from '@deck.gl/core/passes/pick-layers-pass';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
-import {Buffer, Texture} from '@luma.gl/core';
+import {Buffer, PipelineFactory, Texture} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {getGLParameters} from '@luma.gl/core/webgl';
-import type {CanvasContext} from '@luma.gl/core';
+import {Model} from '@luma.gl/engine';
+import type {CanvasContext, RenderPipelineParameters} from '@luma.gl/core';
+
+/** Draws one triangle, for models whose pipeline state is what a test checks. */
+const DEPTH_TEST_SHADER = /* wgsl */ `\
+@vertex
+fn vertexMain(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4<f32> {
+  let x = f32(vertexIndex) - 1.0;
+  return vec4<f32>(x, abs(x) * -2.0 + 1.0, 0.5, 1.0);
+}
+
+@fragment
+fn fragmentMain() -> @location(0) vec4<f32> {
+  return vec4<f32>(1.0);
+}
+`;
 
 class TestLayer extends Layer {
   initializeState() {}
@@ -621,7 +636,7 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
   }
 });
 
-test('LayersPass#WebGPU models keep their own depth writes unless layer parameters set them', async ({
+test('LayersPass#WebGPU models keep their own depth state unless layer parameters set it', async ({
   skip
 }) => {
   const webgpuDevice = await getWebGPUTestDevice();
@@ -630,26 +645,51 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
     return;
   }
 
-  // Each stands in for the model of a blended material that its owner turned depth writes off for.
-  const drawnParameters: Record<string, Record<string, unknown>> = {};
-  const layers = ['own', 'forced'].map(id => {
-    const model = {
-      device: webgpuDevice,
+  // The parameters of the pipeline luma.gl resolves for each model's draw.
+  const drawnParameters: Record<string, RenderPipelineParameters> = {};
+  const createRenderPipeline = vi.spyOn(
+    PipelineFactory.getDefaultPipelineFactory(webgpuDevice),
+    'createRenderPipeline'
+  );
+  // A blended material whose owner turned depth writes off and set a depth bias.
+  const materialParameters: RenderPipelineParameters = {
+    depthWriteEnabled: false,
+    depthCompare: 'always',
+    depthBias: -8
+  };
+  const layerProps = [
+    {id: 'own', modelParameters: materialParameters, parameters: {}},
+    {id: 'forced', modelParameters: materialParameters, parameters: {depthWriteEnabled: true}},
+    // A key set to undefined in the layer parameters counts as not set.
+    {
+      id: 'undefined',
+      modelParameters: materialParameters,
+      parameters: {depthWriteEnabled: undefined, depthCompare: undefined, depthBias: undefined}
+    },
+    // A model without depth state of its own.
+    {id: 'plain', modelParameters: {}, parameters: {}}
+  ];
+  const models: Model[] = [];
+  const layers = layerProps.map(({id, modelParameters, parameters}) => {
+    const model = new Model(webgpuDevice, {
+      id: `${id}-model`,
+      source: DEPTH_TEST_SHADER,
+      shaderLayout: {attributes: [], bindings: []},
       topology: 'triangle-list',
-      parameters: {depthWriteEnabled: false, depthCompare: 'always'},
-      shaderInputs: {setProps() {}},
-      draw(_pass, {pipelineParameters}) {
-        drawnParameters[id] = {...this.parameters, ...pipelineParameters};
-        return true;
-      },
-      destroy() {}
-    };
-    const layer = new TestLayer({
-      id,
-      pickable: true,
-      parameters: id === 'forced' ? {depthWriteEnabled: true} : {}
+      vertexCount: 3,
+      parameters: modelParameters
     });
-    vi.spyOn(layer, 'getModels').mockReturnValue([model as any]);
+    models.push(model);
+    // The shader has none of the modules that a pass sets props for.
+    vi.spyOn(model.shaderInputs, 'setProps').mockImplementation(() => {});
+    const drawModel = model.draw.bind(model);
+    vi.spyOn(model, 'draw').mockImplementation((renderPass, options) => {
+      const drawn = drawModel(renderPass, options);
+      drawnParameters[id] = createRenderPipeline.mock.lastCall![0].parameters!;
+      return drawn;
+    });
+    const layer = new TestLayer({id, pickable: true, parameters});
+    vi.spyOn(layer, 'getModels').mockReturnValue([model]);
     return layer;
   });
   const viewport = new OrthographicView().makeViewport({
@@ -675,13 +715,22 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
       onError: err => expect(err).toBeFalsy()
     });
 
-    expect(drawnParameters.own, 'the model keeps its own depth writes').toMatchObject({
-      depthWriteEnabled: false,
-      depthCompare: 'always'
-    });
+    expect(drawnParameters.own, 'the model keeps its own depth state').toMatchObject(
+      materialParameters
+    );
     expect(drawnParameters.forced, 'layer parameters win').toMatchObject({
+      ...materialParameters,
+      depthWriteEnabled: true
+    });
+    expect(drawnParameters.undefined, 'undefined layer parameters are not set').toMatchObject(
+      materialParameters
+    );
+    // The default polygon offset moves each layer 100 units nearer than the one below it.
+    expect(drawnParameters.plain, 'deck.gl supplies the depth defaults').toMatchObject({
       depthWriteEnabled: true,
-      depthCompare: 'always'
+      depthCompare: 'less-equal',
+      depthBias: -300,
+      depthBiasSlopeScale: 0
     });
 
     new PickLayersPass(webgpuDevice).render({
@@ -694,11 +743,16 @@ test('LayersPass#WebGPU models keep their own depth writes unless layer paramete
     });
     expect(drawnParameters.own, 'picking keeps nearest-hit depth defaults').toMatchObject({
       depthWriteEnabled: true,
-      depthCompare: 'less-equal'
+      depthCompare: 'less-equal',
+      depthBias: -8
     });
   } finally {
     layerManager.finalize();
+    for (const model of models) {
+      model.destroy();
+    }
     framebuffer.destroy();
+    createRenderPipeline.mockRestore();
   }
 });
 

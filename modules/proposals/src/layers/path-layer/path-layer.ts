@@ -277,9 +277,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw(
-    opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions' | 'pipelineParameters'>
-  ): void {
+  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
     const {renderPass} = opts;
     const {model, temporalBuffer} = this.state as StoragePathLayerState;
     if (!model || !temporalBuffer) return;
@@ -307,7 +305,7 @@ class PreparedPathLayer extends Layer<PreparedPathLayerProps> {
       }
     });
     temporalBuffer.write(new Uint8Array(values));
-    model.draw(renderPass, this.getModelDrawOptions(model, opts));
+    model.draw(renderPass, opts.modelDrawOptions);
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

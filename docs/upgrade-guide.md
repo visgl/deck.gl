@@ -71,14 +71,12 @@ draw(options: LayerDrawOptions) {
 }
 ```
 
-The draw options include the layer polygon offset. luma.gl applies depth bias to
+The draw options supply deck.gl's depth state and the layer polygon offset as
+defaults, which a model's own `parameters` replace. The deck, view, layer and pass
+parameters apply over both. luma.gl applies depth bias to
 WebGPU triangle pipelines and ignores it for points and lines. GPU vector and
 table models also accept these options in `drawBatches()`, and WebGPU indirect
 draws accept them in `drawIndirect()`.
-
-Use `this.getModelDrawOptions(model, options)` when the model supplies its own
-WebGPU depth state. This applies deck.gl's depth defaults below the model's
-parameters and explicit deck, view, layer and pass overrides above them.
 
 Dynamic `renderPassParameters` are already active during the layer and extension
 callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to
