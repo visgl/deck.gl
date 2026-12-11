@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Viewport} from '@deck.gl/core';
+import {Viewport, WebMercatorViewport} from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {getOSMTileIndices} from './tile-2d-traversal';
 import {Bounds, GeoBoundingBox, TileBoundingBox, TileIndex, ZRange} from './types';
@@ -138,9 +138,122 @@ function getBoundingBox(viewport: Viewport, zRange: number[] | null, extent: Bou
  * For a geospatial viewport, the cull bounds are longitude and latitude. A `{left, top, right,
  * bottom}` box from a custom tileset is then in other units, for example projected meters, and
  * cannot be compared with them.
+ * If the tile has a valid geographic culling box, the tile box does not cull in a geospatial
+ * viewport: that viewport uses the culling box, or does not cull, see `getTileCullBoundingBox`.
  */
-export function canCullTileBoundingBox(viewport: Viewport, bbox: TileBoundingBox): boolean {
-  return 'west' in bbox || !viewport.isGeospatial;
+export function canCullTileBoundingBox(
+  viewport: Viewport,
+  bbox: TileBoundingBox,
+  cullBoundingBox?: GeoBoundingBox | null
+): boolean {
+  if (!viewport.isGeospatial) {
+    return true;
+  }
+  return 'west' in bbox && !normalizeTileCullBoundingBox(cullBoundingBox);
+}
+
+/** Shifts a longitude to the world copy within 180 degrees of the reference. */
+function unwrapLongitude(longitude: number, reference: number): number {
+  const delta = longitude - reference;
+  if (Math.abs(delta) <= 180) {
+    return longitude;
+  }
+  const wrappedDelta = delta % 360;
+  return Math.abs(wrappedDelta) > 180
+    ? reference + wrappedDelta - 360 * Math.sign(wrappedDelta)
+    : reference + wrappedDelta;
+}
+
+/** Unwraps a geographic ring and returns its bounds if it fits within one world. */
+export function unwrapTileOutline(
+  outline?: number[][] | null
+): {coordinates: number[][]; bounds: GeoBoundingBox} | null {
+  if (!outline || outline.length < 3) {
+    return null;
+  }
+  let west = Infinity;
+  let east = -Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  // Start in the base world so the bounds can be compared with adjacent copies.
+  let previousLongitude = 0;
+  const coordinates: number[][] = [];
+  for (const [longitude, latitude] of outline) {
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      return null;
+    }
+    const unwrappedLongitude = unwrapLongitude(longitude, previousLongitude);
+    coordinates.push([unwrappedLongitude, latitude]);
+    previousLongitude = unwrappedLongitude;
+    west = Math.min(west, unwrappedLongitude);
+    east = Math.max(east, unwrappedLongitude);
+    south = Math.min(south, latitude);
+    north = Math.max(north, latitude);
+  }
+  const firstLongitude = coordinates[0][0];
+  const closingLongitude = unwrapLongitude(firstLongitude, previousLongitude);
+  // A ring that winds around a pole closes in a different world copy.
+  if (Math.abs(closingLongitude - firstLongitude) > 180 || east - west >= 360) {
+    return null;
+  }
+  return {coordinates, bounds: {west, east, south, north}};
+}
+
+/**
+ * Validates a conservative geographic culling box and unwraps it across the antimeridian.
+ * Returns null for an invalid box. A box 360 degrees or more wide matches all longitudes.
+ */
+export function normalizeTileCullBoundingBox(bbox?: GeoBoundingBox | null): GeoBoundingBox | null {
+  if (!bbox) {
+    return null;
+  }
+  const {west, south, north} = bbox;
+  let {east} = bbox;
+  if (![west, east, south, north].every(Number.isFinite) || south > north) {
+    return null;
+  }
+  if (east < west) {
+    east += 360;
+  }
+  if (east - west >= 360) {
+    return {west: -Infinity, east: Infinity, south, north};
+  }
+  // Move the box to the base world. The overlap test then checks each world copy.
+  const offset = 360 * Math.round((west + east) / 720);
+  return {west: west - offset, east: east - offset, south, north};
+}
+
+/**
+ * Returns the conservative geographic culling box of a tile, or null if the viewport cannot use it.
+ * Only in a geospatial WebMercatorViewport do the corners of a pick rectangle bound its geographic
+ * footprint. In other views, for example GlobeView or a custom projection near a pole, all corners
+ * can unproject away from points inside the rectangle. Until that footprint has a conservative
+ * bound, the box does not cull in those views.
+ */
+export function getTileCullBoundingBox(
+  viewport: Viewport,
+  bbox?: GeoBoundingBox | null
+): GeoBoundingBox | null {
+  if (!viewport.isGeospatial || !(viewport instanceof WebMercatorViewport)) {
+    return null;
+  }
+  return normalizeTileCullBoundingBox(bbox);
+}
+
+/** Tests a geographic box and all of its world copies against culling bounds. */
+export function geoBoundingBoxOverlapsBounds(
+  {west, east, south, north}: GeoBoundingBox,
+  [minX, minY, maxX, maxY]: Bounds
+): boolean {
+  if (south >= maxY || north <= minY) {
+    return false;
+  }
+  if (!Number.isFinite(west) || !Number.isFinite(east)) {
+    return true;
+  }
+  // The copy shifted by 360 * k overlaps when (minX - east) / 360 < k < (maxX - west) / 360.
+  const firstCopy = Math.floor((minX - east) / 360) + 1;
+  return west + firstCopy * 360 < maxX;
 }
 
 /** Get culling bounds in world space */

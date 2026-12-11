@@ -22,7 +22,8 @@ export type CoverageFloors = {
 type TileHierarchy = {
   getTileId: (index: TileIndex) => string;
   getTileZoom: (index: TileIndex) => number;
-  getParentIndex: (index: TileIndex) => TileIndex;
+  /** Returns null for a tile without a parent. */
+  getParentIndex: (index: TileIndex) => TileIndex | null;
 };
 
 /** Returns the coverage floors for a view. Globes skip ancestors that are too coarse to show. */
@@ -55,9 +56,18 @@ export function getCoverageTileIndices(
     let index = selectedIndex;
     for (let rank = 0; rank < zooms.length; rank++) {
       if (zooms[rank] < zoom) {
-        while (hierarchy.getTileZoom(index) > zooms[rank]) {
-          index = hierarchy.getParentIndex(index);
+        let ancestor: TileIndex | null = index;
+        while (ancestor && hierarchy.getTileZoom(ancestor) > zooms[rank]) {
+          const parent = hierarchy.getParentIndex(ancestor);
+          // A parent whose zoom is not lower never reaches the floor: the pyramid ends here.
+          ancestor =
+            parent && hierarchy.getTileZoom(parent) < hierarchy.getTileZoom(ancestor)
+              ? parent
+              : null;
         }
+        // The pyramid ends above this floor, so the lower floors are not in it either.
+        if (!ancestor) break;
+        index = ancestor;
         const id = hierarchy.getTileId(index);
         const existing = result.get(id);
         if (!selectedIds.has(id) && (!existing || rank < existing.rank)) {

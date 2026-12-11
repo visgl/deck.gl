@@ -238,6 +238,12 @@ getTileData: ({url, signal}) => {
 
 Tileset class that `TileLayer` uses for tile indexing. Extend [Tileset2D](#tileset2d) to implement a custom indexing scheme.
 
+#### `_adapter` (object, optional, experimental) {#_adapter}
+
+* Default: `null`
+
+A `Tileset2DAdapter` that the tileset uses for tile selection and tile bounds, for example for a tile grid in another CRS. See [Compatibility and Adapters](../proposals/tileset-2d.md#compatibility-and-adapters). A new adapter object creates a new tileset, so keep the same object between renders. When `_adapter` is `null`, the tileset keeps the adapter that a custom `TilesetClass` sets.
+
 #### `tileSize` (number, optional) {#tilesize}
 
 The pixel dimension of the tiles, usually a power of 2.

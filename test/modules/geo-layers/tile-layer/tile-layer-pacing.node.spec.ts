@@ -64,12 +64,12 @@ async function setup(
   let changeFlags: any = {dataChanged: true};
   for (viewport of viewports) {
     layer.context.viewport = viewport;
-    layer.updateState({changeFlags} as any);
+    layer.updateState({props: layer.props, oldProps: layer.props, changeFlags} as any);
     const {tileset} = layer.state;
     await vi.waitFor(() => expect(tileset!.tiles.every(tile => tile.isLoaded)).toBe(true));
     changeFlags = {viewportChanged: true};
   }
-  layer.updateState({changeFlags: {}} as any);
+  layer.updateState({props: layer.props, oldProps: layer.props, changeFlags: {}} as any);
   const {tileset} = layer.state;
 
   const getCreatedIds = () => {
@@ -88,9 +88,13 @@ async function setup(
   const setViewport = async (nextViewport: WebMercatorViewport) => {
     viewport = nextViewport;
     layer.context.viewport = viewport;
-    layer.updateState({changeFlags: {viewportChanged: true}} as any);
+    layer.updateState({
+      props: layer.props,
+      oldProps: layer.props,
+      changeFlags: {viewportChanged: true}
+    } as any);
     await vi.waitFor(() => expect(tileset!.tiles.every(tile => tile.isLoaded)).toBe(true));
-    layer.updateState({changeFlags: {}} as any);
+    layer.updateState({props: layer.props, oldProps: layer.props, changeFlags: {}} as any);
   };
   return {getCreatedIds, setViewport, runFrame, requestAnimationFrame, cancelAnimationFrame};
 }

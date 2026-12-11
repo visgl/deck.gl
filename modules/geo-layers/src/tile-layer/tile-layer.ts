@@ -18,7 +18,8 @@ import {GeoJsonLayer} from '@deck.gl/layers';
 import {LayersList} from '@deck.gl/core';
 
 import {TileFrameBudget} from './tile-frame-budget';
-import type {TileLoadProps, ZRange} from '../tileset-2d/index';
+import type {TileLoadProps, ZRange, Tileset2DAdapter} from '../tileset-2d/index';
+import type {Viewport} from '@deck.gl/core';
 import {
   Tileset2D,
   Tile2DHeader,
@@ -47,6 +48,7 @@ const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileCol
 
 const defaultProps: DefaultProps<TileLayerProps> = {
   TilesetClass: Tileset2D,
+  _adapter: {type: 'object', optional: true, value: null, compare: false},
   data: {type: 'data', value: []},
   dataComparator: urlType.equal,
   renderSubLayers: {type: 'function', value: renderGeoJsonTile},
@@ -84,6 +86,13 @@ type _TileLayerProps<DataT> = {
    * Optionally implement a custom indexing scheme.
    */
   TilesetClass?: typeof Tileset2D;
+  /**
+   * Adapter for tile selection and bounds. A new adapter creates a new tileset.
+   * When `null`, the tileset keeps the adapter that a custom `TilesetClass` sets.
+   * @experimental
+   * @default null
+   */
+  _adapter?: Tileset2DAdapter<Viewport> | null;
   /**
    * Renders one or an array of Layer instances. The default GeoJsonLayer renderer forwards
    * color accessors using the Deck color convention.
@@ -270,8 +279,20 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     return changeFlags.somethingChanged;
   }
 
-  updateState({changeFlags}: UpdateParameters<this>) {
+  /**
+   * Creates or updates the tileset. A new `_adapter` can change tile IDs and bounds.
+   * Changed tile data reloads all tiles.
+   */
+  updateState({props, oldProps, changeFlags}: UpdateParameters<this>) {
     let {tileset} = this.state;
+    if (tileset && props._adapter !== oldProps._adapter) {
+      // A new adapter can change tile ids and bounds, so start with a new cache.
+      tileset.finalize();
+      tileset = null;
+      // The new tileset starts its own frame count, so compare its first update with empty state.
+      this.state.frameNumber = undefined;
+      this.state.isLoaded = false;
+    }
     const propsChanged = changeFlags.propsOrDataChanged || changeFlags.updateTriggersChanged;
     const dataChanged =
       changeFlags.dataChanged ||
@@ -310,6 +331,7 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   _getTilesetOptions(): Tileset2DProps {
     const {
+      _adapter,
       tileSize,
       maxCacheSize,
       maxCacheByteSize,
@@ -326,6 +348,8 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     } = this.props;
 
     return {
+      // Omit the option when null so a custom TilesetClass can set its own adapter.
+      ...(_adapter ? {adapter: _adapter} : {}),
       maxCacheSize,
       maxCacheByteSize,
       maxZoom,

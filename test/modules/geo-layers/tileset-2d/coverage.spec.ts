@@ -75,6 +75,39 @@ test('getCoverageTileIndices#flat', () => {
   expect(getRanks([{x: 0, y: 0, z: 0}], FLAT), 'root has no ancestors').toEqual({});
 });
 
+test('getCoverageTileIndices#pyramid without a root', () => {
+  // The adapter pyramid starts at zoom 2, so the walk to the zoom 0 floor stops there.
+  const topZoom = 2;
+  const shallowHierarchy = new Tileset2D({
+    getTileData: () => null,
+    adapter: {
+      getTileIndices: () => [],
+      getTileBoundingBox: () => ({left: 0, top: 0, right: 1, bottom: 1}),
+      getParentIndex: ({x, y, z}) =>
+        z > topZoom ? {x: Math.floor(x / 2), y: Math.floor(y / 2), z: z - 1} : null
+    }
+  });
+  const result = getCoverageTileIndices([{x: 0, y: 0, z: 4}], FLAT, shallowHierarchy);
+  expect(Object.fromEntries(Array.from(result, ([id, {rank}]) => [id, rank]))).toEqual({
+    '0-0-3': 0
+  });
+});
+
+test('getCoverageTileIndices#parent zoom does not decrease', () => {
+  // An adapter zoom that stays the same on every parent: the walk stops instead of looping.
+  const constantZoom = {
+    getTileId: ({x, y, z}: {x: number; y: number; z: number}) => `${x}-${y}-${z}`,
+    getTileZoom: () => 5,
+    getParentIndex: ({x, y, z}: {x: number; y: number; z: number}) => ({
+      x: Math.floor(x / 2),
+      y: Math.floor(y / 2),
+      z: z - 1
+    })
+  };
+  const result = getCoverageTileIndices([{x: 4, y: 4, z: 5}], FLAT, constantZoom);
+  expect(result.size).toBe(0);
+});
+
 test('getCoverageTileIndices#globe', () => {
   expect(getRanks([{x: 1171, y: 1566, z: 12}], GLOBE), 'parent, coverage and fallback').toEqual({
     '585-783-11': 0,
