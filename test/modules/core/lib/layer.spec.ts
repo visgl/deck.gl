@@ -188,6 +188,7 @@ test('Layer#validateProps', () => {
   expect(() => layer.validateProps(), 'throws on invalid function prop').toThrow(/sizeScale/);
 });
 
+/** Transfers state to a replacement layer and returns the resulting change flags. */
 function getChangeFlags(
   oldProps: LayerProps & Record<string, unknown>,
   nextProps: LayerProps & Record<string, unknown>
