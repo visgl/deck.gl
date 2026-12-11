@@ -32,22 +32,12 @@ const sidebars = {
       items: [
         withStatus('arc-layer', 'started'),
         'bitmap-layer',
-        withStatus('contour-layer', 'ready'),
         withStatus('geojson-layer-polygons', 'started'),
         withStatus('geojson-layer-paths', 'started'),
-        withStatus('global-grids', 'ready'),
-        withStatus('grid-layer', 'started'),
-        withStatus('heatmap-layer', 'ready'),
-        withStatus('hexagon-layer', 'ready'),
         withStatus('icon-layer', 'started'),
-        withStatus('line-layer', 'ready'),
-        withStatus('point-cloud-layer', 'ready'),
-        withStatus('scatterplot-layer', 'ready'),
         withStatus('scenegraph-layer', 'started'),
-        withStatus('screen-grid-layer', 'ready'),
         // 'simple-mesh-layer',
         'terrain-layer',
-        withStatus('text-layer', 'ready'),
         'text-layer-clipping',
         'tile-layer',
         'tile-layer-non-geospatial',
@@ -71,7 +61,7 @@ const sidebars = {
     {
       type: 'category',
       label: 'Integrations',
-      items: ['arcgis', 'carto', 'google-3d-tiles', 'google-maps', withStatus('mapbox', 'ready'), withStatus('maplibre', 'started')]
+      items: ['arcgis', 'carto', 'google-3d-tiles', 'google-maps', withStatus('maplibre', 'started')]
     },
     {
       type: 'category',

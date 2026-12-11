@@ -236,7 +236,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/mesh-layers@npm:9.4.2":
+"@deck.gl/mesh-layers@npm:9.4.2, @deck.gl/mesh-layers@npm:^9.4.0":
   version: 9.4.2
   resolution: "@deck.gl/mesh-layers@npm:9.4.2"
   dependencies:
@@ -1537,6 +1537,7 @@ __metadata:
     "@deck.gl/core": "npm:^9.4.0"
     "@deck.gl/layers": "npm:^9.4.0"
     "@deck.gl/maplibre": "npm:^9.4.0"
+    "@deck.gl/mesh-layers": "npm:^9.4.0"
     "@types/react": "npm:^18.0.0"
     "@types/react-dom": "npm:^18.0.0"
     deck.gl: "npm:^9.4.0"
