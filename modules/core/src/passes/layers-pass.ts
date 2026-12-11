@@ -26,18 +26,22 @@ import type {PickingProps} from '@luma.gl/shaders';
 
 export type Rect = {x: number; y: number; width: number; height: number};
 
-// WebGPU complication: Matching attachment state of the renderpass requires including a depth buffer
+// The WebGPU layer shaders output premultiplied color.
 const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   // Models retain pipeline state across mask and screen passes.
   colorMask: 0xf,
-  depthWriteEnabled: true,
-  depthCompare: 'less-equal',
   blendColorOperation: 'add',
   blendColorSrcFactor: 'one',
   blendColorDstFactor: 'one-minus-src-alpha',
   blendAlphaOperation: 'add',
   blendAlphaSrcFactor: 'one',
   blendAlphaDstFactor: 'one-minus-src-alpha'
+};
+
+// Picking writes depth to retain the nearest hit when a model disables screen depth writes.
+const PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {
+  depthWriteEnabled: true,
+  depthCompare: 'less-equal'
 };
 
 export type LayersPassRenderOptions = {
@@ -310,6 +314,7 @@ export default class LayersPass extends Pass {
           layer.context.device.type === 'webgpu' ? WEBGPU_DEFAULT_DRAW_PARAMETERS : null;
         layerParam.layerParameters = {
           ...defaultParams,
+          ...(isPicking && PICKING_DEPTH_PARAMETERS),
           ...layer.context.deck?.props.parameters,
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
@@ -459,8 +464,7 @@ export default class LayersPass extends Pass {
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
             parameters: layerParameters,
-            pipelineParameters:
-              layer.context.device.type === 'webgpu' ? layerParameters : undefined,
+            pipelineParameters: layerParameters,
             renderPassParameters
           });
         } catch (err) {

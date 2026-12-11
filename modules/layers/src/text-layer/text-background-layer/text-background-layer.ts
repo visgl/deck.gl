@@ -206,7 +206,7 @@ export default class TextBackgroundLayer<DataT = any, ExtraPropsT extends {} = {
       viewport: this.context.viewport
     };
     model.shaderInputs.setProps({textBackground: textBackgroundProps, text: textProps});
-    model.draw(this.context.renderPass, opts.modelDrawOptions);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): Model {
