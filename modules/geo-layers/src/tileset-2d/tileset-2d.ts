@@ -68,6 +68,9 @@ const MAX_TILE_DISTANCE_PRIORITY = VISIBLE_TILE_PRIORITY - SELECTED_TILE_PRIORIT
 /** Added to the other priorities while preload tiles exist, so that preload tiles load first. */
 const PRELOAD_PRIORITY_OFFSET = VISIBLE_TILE_PRIORITY;
 
+/** Schedules tile requests. A `RequestScheduler` from `@loaders.gl/core/loader-utils` is one. */
+export type Tileset2DRequestScheduler = Pick<RequestScheduler, 'scheduleRequest'>;
+
 /** Loading, traversal, and cache options shared by the default view and registered consumers. */
 export type Tileset2DProps<DataT = any, ViewStateT = Viewport> = {
   /** Optional traversal adapter for custom tile pyramids. */
@@ -99,6 +102,12 @@ export type Tileset2DProps<DataT = any, ViewStateT = Viewport> = {
   maxRequests?: number;
   /** Queue tile requests until no new tiles have been requested for at least `debounceTime` milliseconds. @default 0 */
   debounceTime?: number;
+  /**
+   * Schedules the tile requests in place of the tileset's own scheduler, for example to share one
+   * request limit between tilesets, or to hold requests while the view moves. When it is set,
+   * `maxRequests` and `debounceTime` do not configure the scheduling. @default null
+   */
+  requestScheduler?: Tileset2DRequestScheduler | null;
   /** Changes the zoom level at which the tiles are fetched. Needs to be an integer. @default 0 */
   zoomOffset?: number;
   /** The minimum zoom level at which tiles are visible. @default null */
@@ -131,6 +140,7 @@ export const DEFAULT_TILESET2D_PROPS: Omit<
   zRange: null,
   maxRequests: 6,
   debounceTime: 0,
+  requestScheduler: null,
   zoomOffset: 0,
   visibleMinZoom: null,
   visibleMaxZoom: null,
@@ -203,7 +213,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Effective defaults, source metadata, and caller options. */
   protected opts: Required<Tileset2DProps<DataT, ViewStateT>>;
   /** Scheduler coordinating tile loads for every consumer. */
-  private _requestScheduler: RequestScheduler;
+  private _requestScheduler: Tileset2DRequestScheduler;
   /** Tile entries keyed by ID and ordered from least to most recently requested. */
   private _cache: Map<string, Tile2DHeader>;
   /** Whether cache changes require rebuilding tile relationships and the sorted tile list. */
@@ -249,11 +259,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
     this.onTileLoad = this._handleTileLoad.bind(this);
 
-    this._requestScheduler = new RequestScheduler({
-      throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
-      maxConcurrency: this.opts.maxRequests,
-      debounceTimeMs: this.opts.debounceTime
-    });
+    this._requestScheduler = this._createRequestScheduler();
 
     // Maps tile id in string {z}-{x}-{y} to a Tile object
     this._cache = new Map();
@@ -319,6 +325,18 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return this._selectedTiles !== null && this._selectedTiles.some(tile => tile.needsReload);
   }
 
+  /** Returns the `requestScheduler` option, or a scheduler for `maxRequests` and `debounceTime`. */
+  private _createRequestScheduler(): Tileset2DRequestScheduler {
+    return (
+      this.opts.requestScheduler ||
+      new RequestScheduler({
+        throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
+        maxConcurrency: this.opts.maxRequests,
+        debounceTimeMs: this.opts.debounceTime
+      })
+    );
+  }
+
   /** Updates tileset options and reapplies TileSource metadata overrides. */
   setOptions(
     opts: Partial<Tileset2DProps<DataT, ViewStateT>>,
@@ -331,6 +349,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const previousSource = this._baseOpts.tileSource;
     const previousMaxRequests = this.opts.maxRequests;
     const previousDebounceTime = this.opts.debounceTime;
+    const previousRequestScheduler = this.opts.requestScheduler;
     if (replace) {
       this._baseOpts = {};
       this._explicitOptionKeys.clear();
@@ -350,13 +369,10 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     this.traversalRevision++;
     if (
       previousMaxRequests !== this.opts.maxRequests ||
-      previousDebounceTime !== this.opts.debounceTime
+      previousDebounceTime !== this.opts.debounceTime ||
+      previousRequestScheduler !== this.opts.requestScheduler
     ) {
-      this._requestScheduler = new RequestScheduler({
-        throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
-        maxConcurrency: this.opts.maxRequests,
-        debounceTimeMs: this.opts.debounceTime
-      });
+      this._requestScheduler = this._createRequestScheduler();
     }
     if (nextSource && sourceChanged) {
       this._initializeTileSource(nextSource, this._sourceMetadataGeneration).catch(() => {});

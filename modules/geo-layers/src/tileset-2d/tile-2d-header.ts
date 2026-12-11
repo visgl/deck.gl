@@ -10,7 +10,7 @@ import type {Layer} from '@deck.gl/core';
 /** Loader and scheduler callbacks for one tile request. */
 export type TileLoadDataProps<DataT = any> = {
   /** Shared scheduler controlling concurrency and debounce. */
-  requestScheduler: RequestScheduler;
+  requestScheduler: Pick<RequestScheduler, 'scheduleRequest'>;
   /** Retrieves content with tile metadata and an abort signal. */
   getData: (props: TileLoadProps) => Promise<DataT | null> | DataT | null;
   /** Calculates the current scheduling priority, with negative values cancelling unused requests. */

@@ -57,6 +57,7 @@ export type {
   Tileset2DAdapter,
   Tileset2DListener,
   Tileset2DProps,
+  Tileset2DRequestScheduler,
   Tileset2DTileContext,
   Tileset2DTraversalContext
 } from './tileset-2d/index';
