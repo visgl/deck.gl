@@ -498,15 +498,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/pointclouds@npm:^5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/pointclouds@npm:5.0.5"
+"@loaders.gl/pointclouds@npm:~5.0.7":
+  version: 5.0.7
+  resolution: "@loaders.gl/pointclouds@npm:5.0.7"
   dependencies:
     "@math.gl/geospatial": "npm:^5.0.6"
     apache-arrow: "npm:>= 17.0.0"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/e031640bc2b093604f19e5594864330d2b41ffea307e363bf6d0e6dafeb966da3b9978b3222ff1474456c35d737d671cd87974eddbec278d0318ea7a1e11c501
+  checksum: 10c0/08f7d70f177e3382c89fdcf3a54f6be532969ef728c6d1cfa02966d102d76480e588f25fdddc49d84cdf43bbc1821632412308e9addac3ff75ce439bab4a34e2
   languageName: node
   linkType: hard
 
@@ -1467,7 +1467,7 @@ __metadata:
     "@deck.gl/core": "npm:^9.4.0"
     "@deck.gl/layers": "npm:^9.4.0"
     "@deck.gl/react": "npm:^9.4.0"
-    "@loaders.gl/pointclouds": "npm:^5.0.5"
+    "@loaders.gl/pointclouds": "npm:~5.0.7"
     "@types/react": "npm:^18.0.0"
     "@types/react-dom": "npm:^18.0.0"
     deck.gl: "npm:^9.4.0"

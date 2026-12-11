@@ -4,6 +4,7 @@
 
 import {expect, test, vi} from 'vitest';
 import {Layer, LayerExtension, LayerManager, Viewport} from '@deck.gl/core';
+import type {LayerDrawOptions} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import type {RenderPass, RenderPipelineParameters} from '@luma.gl/core';
 import type {GPUVectorModel, ModelDrawOptions} from '@luma.gl/engine';
@@ -11,6 +12,10 @@ import type {GPUVectorModel, ModelDrawOptions} from '@luma.gl/engine';
 class TestLayer extends Layer {
   static layerName = 'TestLayer';
   initializeState() {}
+
+  getTestModelDrawOptions(model: GPUVectorModel, opts: LayerDrawOptions) {
+    return this.getModelDrawOptions(model, opts);
+  }
 }
 
 for (const failure of [null, 'extension', 'layer']) {
@@ -64,7 +69,7 @@ for (const failure of [null, 'extension', 'layer']) {
   });
 }
 
-test('Layer composes WebGPU model parameters from the model, not from the previous pass', () => {
+test.each(['webgl', 'webgpu'])('Layer scopes model parameters on %s', backend => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
   // LayerManager catches errors from layer setup and cleanup and reports them here.
@@ -72,18 +77,20 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   manager.setProps({onError});
   const renderPass = device.beginRenderPass({});
   const drawnParameters: RenderPipelineParameters[] = [];
-  const submittedOptions: (ModelDrawOptions | undefined)[] = [];
-  // Stands in for a WebGPU model of a single-sided, blended material.
   const model = {
-    device: {type: 'webgpu'},
+    device: {type: backend},
     topology: 'triangle-list',
-    parameters: {cullMode: 'back', blend: true} as RenderPipelineParameters,
+    parameters: {
+      cullMode: 'back',
+      blend: true,
+      depthBias: 0,
+      depthWriteEnabled: false
+    } as RenderPipelineParameters,
     shaderInputs: {setProps() {}},
     setParameters(parameters: RenderPipelineParameters) {
       this.parameters = parameters;
     },
     draw(_pass: RenderPass, options?: ModelDrawOptions) {
-      submittedOptions.push(options);
       drawnParameters.push({...this.parameters, ...options?.pipelineParameters});
       return true;
     },
@@ -95,67 +102,53 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
   };
   const originalBatchDraw = model.drawBatches;
   const originalDraw = model.draw;
-  let polygonOffset: [number, number] = [0, 0];
-  const layer = new TestLayer({getPolygonOffset: () => polygonOffset});
+  const layer = new TestLayer({});
   const layerDraw = vi.spyOn(layer, 'draw');
-  const getModels = vi
-    .spyOn(layer, 'getModels')
-    .mockReturnValue([model as unknown as GPUVectorModel]);
+  vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
   const draw = (parameters: RenderPipelineParameters) =>
     layer._drawLayer({
       renderPass,
       shaderModuleProps: null,
-      uniforms: {},
+      uniforms: {layerIndex: 2},
       parameters,
       pipelineParameters: parameters
     });
   try {
     manager.setLayers([layer]);
-    // A shadow caster pass draws first. The screen pass after it sets neither blend nor cullMode.
     const originalParameters = model.parameters;
-    draw({blend: false, cullMode: 'none'});
-    draw({depthWriteEnabled: true});
+    draw({depthWriteEnabled: undefined});
+    draw({depthWriteEnabled: true, blend: false, cullMode: 'none'});
+    draw({});
     expect(model.parameters).toBe(originalParameters);
     expect(model.draw).toBe(originalDraw);
-    expect(drawnParameters[0]).toMatchObject({blend: false, cullMode: 'none'});
-    expect(drawnParameters[1]).toMatchObject({
+    const screenParameters = {
       blend: true,
       cullMode: 'back',
-      depthWriteEnabled: true
-    });
-
-    // Parameters that the owner sets between draws become the new base.
-    model.setParameters({cullMode: 'front'});
-    draw({depthWriteEnabled: true});
-    expect(drawnParameters[2]).toEqual({
-      cullMode: 'front',
+      depthWriteEnabled: false,
       depthBias: 0,
-      depthBiasSlopeScale: 0,
+      depthCompare: 'less-equal'
+    };
+    expect(drawnParameters).toEqual([
+      screenParameters,
+      {...screenParameters, depthWriteEnabled: true, blend: false, cullMode: 'none'},
+      screenParameters
+    ]);
+
+    model.setParameters({cullMode: 'front'});
+    draw({});
+    expect(drawnParameters.at(-1)).toEqual({
+      cullMode: 'front',
+      depthBias: -200,
+      depthCompare: 'less-equal',
       depthWriteEnabled: true
     });
 
-    getModels.mockReturnValue([
-      model,
-      {...model, topology: 'triangle-strip'},
-      {...model, topology: 'line-list'},
-      {...model, topology: 'point-list'}
-    ] as unknown as GPUVectorModel[]);
-    polygonOffset = [1, 3.6];
-    draw({blend: true});
-    const [triangle, strip, line, point] = submittedOptions.slice(-4);
-    const callbackOptions = layerDraw.mock.lastCall?.[0];
-    expect(triangle).toBe(callbackOptions?.modelDrawOptions);
-    expect(strip).toBe(triangle);
-    expect(line).toBe(triangle);
-    expect(point).toBe(triangle);
-    expect(triangle?.pipelineParameters).toEqual({
-      blend: true,
-      depthBias: 4,
-      depthBiasSlopeScale: 1
-    });
-
-    layerDraw.mockImplementation(({modelDrawOptions}) => {
-      model.drawBatches(renderPass, {}, modelDrawOptions);
+    layerDraw.mockImplementation(opts => {
+      model.drawBatches(
+        renderPass,
+        {},
+        layer.getTestModelDrawOptions(model as unknown as GPUVectorModel, opts)
+      );
     });
     expect(() => draw({blend: false})).toThrow('batch draw failed');
     expect(drawnParameters.at(-1)).toMatchObject({cullMode: 'front', blend: false});
@@ -167,4 +160,45 @@ test('Layer composes WebGPU model parameters from the model, not from the previo
     device.destroy();
   }
   expect(onError).not.toHaveBeenCalled();
+});
+
+test.each([
+  {autoDepthBias: false, getPolygonOffset: () => [1, -100] as [number, number]},
+  {autoDepthBias: true, getPolygonOffset: null},
+  {autoDepthBias: true, getPolygonOffset: () => [1, -3.6] as [number, number]}
+])('Layer resolves automatic and legacy depth offsets with %o', props => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const renderPass = device.beginRenderPass({});
+  const getPolygonOffset = props.getPolygonOffset && vi.fn(props.getPolygonOffset);
+  const layer = new TestLayer({autoDepthBias: props.autoDepthBias, getPolygonOffset});
+  const draw = vi.fn();
+  const model = {
+    parameters: {},
+    shaderInputs: {setProps() {}},
+    draw,
+    destroy() {}
+  };
+  vi.spyOn(layer, 'getModels').mockReturnValue([model as unknown as GPUVectorModel]);
+  try {
+    manager.setLayers([layer]);
+    const uniforms = {layerIndex: 1};
+    const drawLayer = () =>
+      layer._drawLayer({renderPass, shaderModuleProps: null, uniforms, parameters: {}});
+    const legacyOffset = props.autoDepthBias && props.getPolygonOffset;
+    drawLayer();
+    const options = draw.mock.lastCall?.[1] as ModelDrawOptions;
+    if (legacyOffset) {
+      expect(getPolygonOffset).toHaveBeenCalledWith(uniforms);
+      expect(options.pipelineParameters).toMatchObject({depthBias: -4, depthBiasSlopeScale: 1});
+    } else {
+      if (getPolygonOffset) expect(getPolygonOffset).not.toHaveBeenCalled();
+      expect(options.pipelineParameters).not.toHaveProperty('depthBias');
+      expect(options.pipelineParameters).not.toHaveProperty('depthBiasSlopeScale');
+    }
+  } finally {
+    manager.finalize();
+    renderPass.end();
+    device.destroy();
+  }
 });

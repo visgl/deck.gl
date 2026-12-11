@@ -115,6 +115,6 @@ export default class TriangleLayer extends Layer<_TriangleLayerProps> {
       weightsTexture
     };
     model.shaderInputs.setProps({triangle: triangleProps});
-    model.draw(this.context.renderPass, opts?.modelDrawOptions);
+    model.draw(this.context.renderPass, opts && this.getModelDrawOptions(model, opts));
   }
 }
