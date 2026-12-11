@@ -10,7 +10,7 @@ import {DeckGL} from '@deck.gl/react/maplibre';
 import {Html, createLayerComponent} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
 import {ScatterplotLayer, PathLayer} from '@deck.gl/react/layers';
-import {MVT2DLayer as DeckMVT2DLayer} from '@deck.gl/proposals/layers';
+import {_MVT2DLayer as DeckMVT2DLayer} from '@deck.gl/geo-layers';
 import {H3HexagonLayer} from '@deck.gl/react/geo-layers';
 import type {Device} from '@luma.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';

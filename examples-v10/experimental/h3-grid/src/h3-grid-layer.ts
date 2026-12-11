@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {H3HexagonLayerProps} from '@deck.gl/geo-layers';
+import {
+  H3HexagonLayer,
+  _Tile2DLayer as Tile2DLayer,
+  type H3HexagonLayerProps
+} from '@deck.gl/geo-layers';
 import {CompositeLayer} from '@deck.gl/core';
-import {H3HexagonLayer} from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
 
 import {getHexagonsInBoundingBox, getTileInfo, getMinZoom} from './h3-utils';
 

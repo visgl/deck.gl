@@ -145,6 +145,7 @@
           "api-reference/layers/icon-layer",
           "api-reference/layers/line-layer",
           "api-reference/geo-layers/mvt-layer",
+          "api-reference/geo-layers/mvt-2d-layer",
           "api-reference/layers/path-layer",
           "api-reference/layers/point-cloud-layer",
           "api-reference/layers/polygon-layer",
@@ -158,6 +159,9 @@
           "api-reference/geo-layers/terrain-layer",
           "api-reference/layers/text-layer",
           "api-reference/geo-layers/tile-layer",
+          "api-reference/geo-layers/tile-2d-layer",
+          "api-reference/geo-layers/tileset-2d",
+          "api-reference/geo-layers/tile-2d-header",
           "api-reference/geo-layers/tile-3d-layer",
           "api-reference/geo-layers/trips-layer",
           "api-reference/geo-layers/wms-layer"
@@ -170,11 +174,7 @@
           "api-reference/proposals/overview",
           "api-reference/proposals/layers",
           "api-reference/proposals/arrow-layers",
-          "api-reference/proposals/gpu-layers",
-          "api-reference/proposals/tile-2d-layer",
-          "api-reference/proposals/mvt-2d-layer",
-          "api-reference/proposals/tileset-2d",
-          "api-reference/proposals/tile-2d-header"
+          "api-reference/proposals/gpu-layers"
         ]
       },
       {

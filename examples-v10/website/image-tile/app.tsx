@@ -8,14 +8,13 @@ import {createRoot} from 'react-dom/client';
 
 import {createLayerComponent, DeckGL} from '@deck.gl/react';
 import {OrthographicView} from '@deck.gl/react/core';
-import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
+import {_Tile2DLayer as DeckTile2DLayer, type Tile2DLayerPickingInfo} from '@deck.gl/geo-layers';
 import type {Device} from '@luma.gl/core';
 import {BitmapLayer} from '@deck.gl/layers';
 import {load} from '@loaders.gl/core';
 import {clamp} from '@math.gl/core/matrix';
 
 import type {OrthographicViewState} from '@deck.gl/core';
-import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
 
 /** Renders the Deep Zoom image tile layer as a React component. */

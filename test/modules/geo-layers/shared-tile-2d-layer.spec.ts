@@ -8,9 +8,9 @@ import {
   Tile2DHeader,
   Tileset2D,
   tile2DDeckAdapter,
-  type Tileset2DAdapter
+  type Tileset2DAdapter,
+  _Tile2DLayer as Tile2DLayer
 } from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
 import {RequestScheduler, type TileSource} from '@loaders.gl/core/loader-utils';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {describe, expect, it} from 'vitest';

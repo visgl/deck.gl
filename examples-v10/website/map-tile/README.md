@@ -3,7 +3,7 @@ on [deck.gl](http://deck.gl) website.
 
 ### Usage
 
-This example uses a private proposal layer from the deck.gl checkout. Run from the repository root.
+Run this example from a deck.gl checkout. The start script uses the repository's shared Vite configuration.
 
 ```bash
 yarn
@@ -17,4 +17,4 @@ yarn start
 The sample tiles are loaded from [OpenStreetMap](https://www.openstreetmap.org).
 
 To use your own data, check out
-the [documentation of Tile2DLayer](../../../docs/api-reference/proposals/tile-2d-layer.md).
+the [documentation of Tile2DLayer](../../../docs/api-reference/geo-layers/tile-2d-layer.md).

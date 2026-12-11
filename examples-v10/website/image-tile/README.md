@@ -3,7 +3,7 @@ on the [deck.gl](http://deck.gl) website.
 
 ### Usage
 
-This example uses a private proposal layer from the deck.gl checkout. Run from the repository root.
+Run this example from a deck.gl checkout. The start script uses the repository's shared Vite configuration.
 
 ```bash
 yarn
@@ -23,4 +23,4 @@ vips dzsave wac_nearside.tif moon.image --tile-size 512 --overlap 0
 ```
 
 For more information, check out
-the [documentation of Tile2DLayer](../../../docs/api-reference/proposals/tile-2d-layer.md).
+the [documentation of Tile2DLayer](../../../docs/api-reference/geo-layers/tile-2d-layer.md).

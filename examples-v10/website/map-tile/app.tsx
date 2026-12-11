@@ -7,12 +7,11 @@ import {createRoot} from 'react-dom/client';
 
 import {createLayerComponent, DeckGL, Html, useViewState} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
-import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
+import {_Tile2DLayer as DeckTile2DLayer, type Tile2DLayerPickingInfo} from '@deck.gl/geo-layers';
 import {BitmapLayer, PathLayer} from '@deck.gl/layers';
 import {ZoomRange} from './zoom-range';
 
 import type {Position, MapViewState} from '@deck.gl/core';
-import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import type {Device} from '@luma.gl/core';
 
 /** Renders the OpenStreetMap tile layer as a React component. */

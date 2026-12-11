@@ -16,9 +16,8 @@ import {Matrix4} from '@math.gl/core/matrix';
 import {worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import {load} from '@loaders.gl/core';
 import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
-import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/index';
-import type {Tile2DHeader, TileLoadProps} from '@deck.gl/geo-layers';
-import {_getURLFromTemplate as getURLFromTemplate} from '@deck.gl/geo-layers';
+import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
+import {getURLFromTemplate, type Tile2DHeader, type TileLoadProps} from '../tileset-2d/index';
 
 /** GeoJSON features decoded in normalized tile-local coordinates. */
 export type MVT2DData = Array<any>;
@@ -81,7 +80,11 @@ export function getMVTDataInWGS84(
   return converted;
 }
 
-/** MVT adapter with view-independent decoded data and shared cache ownership. */
+/**
+ * MVT adapter with view-independent decoded data and shared cache ownership.
+ *
+ * @experimental Exported as `_MVT2DLayer`; this API may change.
+ */
 export class MVT2DLayer extends Tile2DLayer<
   MVT2DData,
   Omit<MVT2DLayerProps, keyof Tile2DLayerProps>
