@@ -161,11 +161,17 @@ export class MVT2DLayer extends Tile2DLayer<
     super.updateState(params);
   }
 
-  /** Returns all active views scoped to this layer, independent of activation order. */
+  /**
+   * Returns all active views scoped to this layer, independent of activation order. Views where
+   * Deck's `layerFilter` hides the layer do not count.
+   */
   private _getRenderingViewports(): Viewport[] {
     const viewports = this.context.layerManager?.getViewports() || [this.context.viewport];
     return viewports.filter(
-      viewport => viewport && (!this.props.viewIds || this.props.viewIds.includes(viewport.id))
+      viewport =>
+        viewport &&
+        (!this.props.viewIds || this.props.viewIds.includes(viewport.id)) &&
+        this._usesViewport(viewport)
     );
   }
 

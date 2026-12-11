@@ -57,6 +57,14 @@ function isURLTemplate(value: unknown): value is URLTemplate {
   );
 }
 
+/** The render passes in which Deck asks `layerFilter` about picking. */
+const PICKING_RENDER_PASSES = [
+  'picking:query',
+  'picking:hover',
+  'picking:query:z',
+  'picking:hover:z'
+];
+
 /** Prop-type validator for `data` inputs accepted by {@link Tile2DLayer}. */
 const tile2DDataType = {
   type: 'object' as const,
@@ -526,7 +534,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     let anyTilesetChanged = false;
     const activeViewports = (
       this.context.layerManager?.getViewports() || Array.from(this._knownViewports.values())
-    ).filter(viewport => this._isViewEnabled(viewport.id));
+    ).filter(viewport => this._isViewEnabled(viewport.id) && this._usesViewport(viewport));
     const activeIds = new Set(activeViewports.map(viewport => viewport.id));
     for (const [id, view] of this.state.tilesetViews) {
       if (!activeIds.has(id)) {
@@ -747,6 +755,23 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
   /** Returns the active viewport key used to isolate per-view traversal state. */
   private _getViewportKey(): string {
     return this.context.viewport?.id || 'default';
+  }
+
+  /**
+   * Tests whether Deck's `layerFilter` draws or picks this layer in a viewport. Deck asks the
+   * filter about the root layer, so a view where the filter hides the layer loads no tiles.
+   */
+  protected _usesViewport(viewport: Viewport): boolean {
+    const layerFilter = this.context.deck?.props.layerFilter;
+    if (!layerFilter) return true;
+    const context = {layer: this.root, viewport};
+    if (layerFilter({...context, isPicking: false, renderPass: 'screen'})) return true;
+    return (
+      Boolean(this.props.pickable) &&
+      PICKING_RENDER_PASSES.some(renderPass =>
+        layerFilter({...context, isPicking: true, renderPass})
+      )
+    );
   }
 
   /** Tests whether traversal and drawing are enabled for a view ID. */
