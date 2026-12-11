@@ -12,6 +12,7 @@ import {
   OrbitView,
   pickingPlugin
 } from '@deck.gl/core';
+import type {LayerProps} from '@deck.gl/core';
 import {testInitializeLayer, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {equals, Matrix4} from '@math.gl/core/matrix';
 import {Timeline, Model} from '@luma.gl/engine';
@@ -187,87 +188,60 @@ test('Layer#validateProps', () => {
   expect(() => layer.validateProps(), 'throws on invalid function prop').toThrow(/sizeScale/);
 });
 
-// eslint-disable-next-line max-statements
+function getChangeFlags(
+  oldProps: LayerProps & Record<string, unknown>,
+  nextProps: LayerProps & Record<string, unknown>
+) {
+  const oldLayer = new SubLayer(LAYER_PROPS, oldProps);
+  const nextLayer = new SubLayer(LAYER_PROPS, nextProps);
+  const fixture = testInitializeLayer({
+    layer: oldLayer,
+    onError: error => expect(error).toBeFalsy(),
+    finalize: false
+  });
+
+  try {
+    nextLayer.context = oldLayer.context;
+    nextLayer._transferState(oldLayer);
+    return nextLayer.getChangeFlags();
+  } finally {
+    fixture?.finalize();
+  }
+}
+
 test('Layer#diffProps', () => {
-  let layer = new SubLayer(LAYER_PROPS);
-  expect(
-    () => testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()}),
-    'Layer initialized OK'
-  ).not.toThrow();
-
-  layer._diffProps(new SubLayer(LAYER_PROPS).props, layer.props);
-  expect(layer.getChangeFlags().somethingChanged, 'same props').toBeFalsy();
-
-  layer._diffProps(new SubLayer(LAYER_PROPS, {data: dataVariants[0]}).props, layer.props);
-  expect(layer.getChangeFlags().dataChanged, 'data changed').toBeTruthy();
-
-  layer._diffProps(new SubLayer(LAYER_PROPS, {size: 0}).props, layer.props);
-  expect(layer.getChangeFlags().propsChanged, 'props changed').toBeTruthy();
-
-  // Dummy attribute manager to avoid diffUpdateTriggers failure
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: 100}}).props, layer.props);
-  expect(layer.getChangeFlags().propsOrDataChanged, 'props changed').toBeTruthy();
+  expect(getChangeFlags({}, {}).somethingChanged, 'same props').toBeFalsy();
+  expect(getChangeFlags({}, {data: dataVariants[0]}).dataChanged, 'data changed').toBeTruthy();
+  expect(getChangeFlags({}, {size: 0}).propsChanged, 'props changed').toBeTruthy();
 
   const spy = vi.spyOn(AttributeManager.prototype, 'invalidate');
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {updateTriggers: {time: {version: 0}}}).props,
-    layer.props
-  );
-  expect(spy, 'updateTriggers fired').toHaveBeenCalled();
-  spy.mockRestore();
+  try {
+    const changeFlags = getChangeFlags({}, {updateTriggers: {time: {version: 0}}});
+    expect(changeFlags.propsOrDataChanged, 'updateTriggers changed').toBeTruthy();
+    expect(spy, 'updateTriggers invalidate the attribute').toHaveBeenCalledWith('time');
+  } finally {
+    spy.mockRestore();
+  }
 
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}}).props, layer.props);
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggers not fired').toBeFalsy();
-
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: 1}}).props, layer.props);
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggersChanged fired').toBeTruthy();
-
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: null}}).props, layer.props);
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggersChanged fired').toBeTruthy();
-
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {updateTriggers: {time: undefined}}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggersChanged fired').toBeTruthy();
+  const oldProps = {updateTriggers: {time: 0}};
+  expect(getChangeFlags(oldProps, oldProps).updateTriggersChanged).toBeFalsy();
+  for (const time of [1, null, undefined]) {
+    expect(getChangeFlags(oldProps, {updateTriggers: {time}}).updateTriggersChanged).toBeTruthy();
+  }
 });
 
 test('Layer#diffProps#extensions', () => {
-  let layer = new SubLayer(LAYER_PROPS);
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {getExtValue: _ => 1, extensions: [new Extension()]}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().extensionsChanged, 'extensionsChanged').toBeTruthy();
-  layer.finalizeState();
-
-  layer = new SubLayer(LAYER_PROPS, {getExtValue: _ => 1, extensions: [new Extension()]});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {randomProp: _ => 2, extensions: [new Extension()]}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().propsChanged, 'undefined prop changed').toBeTruthy();
-  layer._clearChangeFlags();
-
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {getExtValue: _ => 2, extensions: [new Extension()]}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().somethingChanged, 'extension accessor change ignored').toBeFalsy();
-
-  layer.finalizeState();
+  const oldProps = {getExtValue: () => 1, extensions: [new Extension()]};
+  expect(getChangeFlags({}, oldProps).extensionsChanged).toBeTruthy();
+  expect(
+    getChangeFlags(oldProps, {randomProp: () => 2, extensions: [new Extension()]}).propsChanged,
+    'undefined prop changed'
+  ).toBeTruthy();
+  expect(
+    getChangeFlags(oldProps, {getExtValue: () => 2, extensions: [new Extension()]})
+      .somethingChanged,
+    'extension accessor change ignored'
+  ).toBeFalsy();
 });
 
 test('Layer#use64bitPositions', () => {
