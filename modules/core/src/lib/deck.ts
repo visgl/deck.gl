@@ -748,9 +748,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
    * @returns
    */
   redraw(reason?: string): void {
+    this._redraw(reason);
+  }
+
+  /**
+   * Redraws if needed, or always when `reason` is given.
+   * @returns `true` if layers were drawn to the device in this call
+   */
+  private _redraw(reason?: string): boolean {
     if (!this.layerManager) {
       // Not yet initialized
-      return;
+      return false;
     }
     const canvas = this._ownedCanvas;
     if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
@@ -771,15 +779,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     redrawReason = reason || redrawReason;
 
     if (!redrawReason) {
-      return;
+      return false;
     }
 
     this.stats.get('Redraw Count').incrementCount();
     if (this.props._customRender) {
       this.props._customRender(redrawReason);
-    } else {
-      this._drawLayers(redrawReason);
+      return false;
     }
+    this._drawLayers(redrawReason);
+    return true;
   }
 
   /** Flag indicating that the Deck instance has initialized its resources and it's safe to call public methods. */
@@ -2000,7 +2009,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   // Callbacks
 
-  private _onRenderFrame() {
+  /** @returns `false` when nothing was drawn, so the animation loop skips an empty submit */
+  private _onRenderFrame(): boolean {
     this._getFrameStats();
 
     // Log perf stats every second
@@ -2030,7 +2040,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this._pickAndCallback();
 
     // Redraw if necessary
-    this.redraw();
+    const drawn = this._redraw();
 
     // Update viewport transition if needed
     // Note: this can trigger `onViewStateChange`, and affect layers
@@ -2038,6 +2048,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (this.viewManager) {
       this.viewManager.updateViewStates();
     }
+    return drawn;
   }
 
   // Callbacks
