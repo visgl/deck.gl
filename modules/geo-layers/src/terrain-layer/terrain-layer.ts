@@ -232,7 +232,9 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
 
   getTiledTerrainData(tile: TileLoadProps): Promise<MeshAndTexture> {
     const {elevationData, fetch, texture, elevationDecoder, meshMaxError} = this.props;
-    const {viewport} = this.context;
+    // Tile requests run outside the layer update, when the shared context holds the last drawn
+    // view. Use the view that this layer is drawn in.
+    const viewport = this.internalState?.viewport || this.context.viewport;
     const dataUrl = getURLFromTemplate(elevationData, tile);
     const textureUrl = texture && getURLFromTemplate(texture, tile);
 
