@@ -2311,7 +2311,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -2541,7 +2542,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -2814,7 +2816,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -2951,7 +2954,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -3556,7 +3560,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -3730,7 +3735,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -4034,7 +4040,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -4248,7 +4255,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -4571,7 +4579,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -4712,7 +4721,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -5161,7 +5171,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -5469,7 +5480,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -5998,7 +6010,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -6249,7 +6262,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -6487,7 +6501,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -6810,7 +6825,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -7039,7 +7055,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -7362,7 +7379,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -7605,7 +7623,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -7745,7 +7764,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -8074,7 +8094,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -8236,7 +8257,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -8547,7 +8569,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -8952,7 +8975,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -9139,7 +9163,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -9415,7 +9440,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -9775,7 +9801,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -10106,7 +10133,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -10295,7 +10323,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -10471,7 +10500,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -10730,7 +10760,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -11038,7 +11069,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -11466,7 +11498,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
@@ -11729,7 +11762,8 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values.",
+                "deprecated": "Existing values are supported for compatibility. When drawing models directly,\nuse draw-scoped pipeline parameters."
               },
               "transitions": {
                 "anyOf": [
