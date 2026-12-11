@@ -124,7 +124,7 @@ their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.3`.
+Update direct luma.gl dependencies to `~10.0.4`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and

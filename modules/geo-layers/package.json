@@ -52,8 +52,8 @@
     "@loaders.gl/raster": "^5.0.5",
     "@loaders.gl/tiles": "^5.0.5",
     "@loaders.gl/tiles-3d": "^5.0.5",
-    "@luma.gl/engine": "^10.0.3",
-    "@luma.gl/shaders": "^10.0.3",
+    "@luma.gl/engine": "~10.0.4",
+    "@luma.gl/shaders": "~10.0.4",
     "@math.gl/core": "^5.0.6",
     "@math.gl/geometry": "^5.0.6",
     "@math.gl/geospatial": "^5.0.6",
@@ -70,8 +70,8 @@
     "@deck.gl/layers": "~10.0.0-alpha",
     "@deck.gl/mesh-layers": "~10.0.0-alpha",
     "@loaders.gl/core": "^5.0.5",
-    "@luma.gl/core": "^10.0.3",
-    "@luma.gl/engine": "^10.0.3"
+    "@luma.gl/core": "~10.0.4",
+    "@luma.gl/engine": "~10.0.4"
   },
   "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"
 }
