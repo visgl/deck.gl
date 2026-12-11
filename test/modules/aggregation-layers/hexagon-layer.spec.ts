@@ -79,7 +79,8 @@ test('HexagonLayer#WebGPU renders with automatic compute domains', async ({skip}
   layerManager.finalize();
 });
 
-test('HexagonLayer', () => {
+// Initial WebGL shader compilation can exceed the default timeout on CI.
+test('HexagonLayer', {timeout: 60000}, () => {
   const testCases = generateLayerTests({
     Layer: HexagonLayer,
     sampleProps: SAMPLE_PROPS,
