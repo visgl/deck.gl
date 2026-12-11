@@ -1654,10 +1654,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         this.setShaderModuleProps(shaderModuleProps);
       }
 
-      const {autoDepthBias, getPolygonOffset} = this.props;
-      const layerIndex = uniforms.layerIndex ?? 0;
-      const offset = autoDepthBias ? getPolygonOffset?.(uniforms) : undefined;
-      const depthBias = Math.round(offset?.[1] ?? -layerIndex * 100) || 0;
       const opts: LayerDrawOptions = {
         renderPass,
         shaderModuleProps,
@@ -1665,12 +1661,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         parameters,
         context,
         modelDrawOptions: {pipelineParameters: pipelineParameters ?? parameters},
-        modelDepthDefaults: {
-          depthWriteEnabled: true,
-          depthCompare: 'less-equal',
-          ...(autoDepthBias && getPolygonOffset !== null && {depthBias}),
-          ...(offset && {depthBiasSlopeScale: offset[0]})
-        },
+        modelDepthDefaults: this.getModelDepthDefaults(uniforms),
         renderPassParameters
       };
       this.drawWithRenderPassParameters(opts);
@@ -1679,6 +1670,19 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
 
     // End lifecycle method
+  }
+
+  private getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
+    const {autoDepthBias, getPolygonOffset} = this.props;
+    const layerIndex = uniforms.layerIndex ?? 0;
+    const offset = autoDepthBias ? getPolygonOffset?.(uniforms) : undefined;
+    const depthBias = Math.round(offset?.[1] ?? -layerIndex * 100) || 0;
+    return {
+      depthWriteEnabled: true,
+      depthCompare: 'less-equal',
+      ...(autoDepthBias && getPolygonOffset !== null && {depthBias}),
+      ...(offset && {depthBiasSlopeScale: offset[0]})
+    };
   }
 
   /** Apply render-pass parameters for the layer and extension draw callbacks. */
