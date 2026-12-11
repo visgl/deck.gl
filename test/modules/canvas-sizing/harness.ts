@@ -63,6 +63,45 @@ const BLANK_STYLE = {
 
 type Overlay = MapLibreOverlay | MapboxOverlay;
 
+/** WebGL contexts created while a fixture is alive. */
+const fixtureContexts: (WebGLRenderingContext | WebGL2RenderingContext)[] = [];
+let isTrackingContexts = false;
+
+/**
+ * Records the WebGL contexts that fixtures create, so `Fixture#destroy` can release them. Every
+ * case creates one or two, far more than the ~16 Chromium keeps live per page, and a finalized
+ * Deck or removed map keeps its context until garbage collection. Chromium would then evict the
+ * oldest live context, which can be the shared test device. Patches `getContext` once per page.
+ */
+function trackFixtureContexts(): void {
+  const prototype = HTMLCanvasElement.prototype as HTMLCanvasElement & {
+    __canvasSizingTracked?: boolean;
+  };
+  if (prototype.__canvasSizingTracked) {
+    return;
+  }
+  prototype.__canvasSizingTracked = true;
+  const getContext = prototype.getContext;
+  prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+    const context = (getContext as (...params: unknown[]) => unknown).apply(this, args);
+    const isWebGL =
+      context instanceof WebGL2RenderingContext || context instanceof WebGLRenderingContext;
+    if (isTrackingContexts && isWebGL && !fixtureContexts.includes(context)) {
+      fixtureContexts.push(context);
+    }
+    return context;
+  } as typeof getContext;
+}
+
+/** Loses the contexts that fixtures created. */
+function releaseFixtureContexts(): void {
+  for (const gl of fixtureContexts.splice(0)) {
+    if (!gl.isContextLost()) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  }
+}
+
 /** One deck.gl integration mounted in a container, with the operations scenarios use. */
 export class Fixture {
   readonly options: Required<Omit<FixtureOptions, 'hidden'>> & {hidden: boolean};
@@ -78,6 +117,8 @@ export class Fixture {
   readonly errors: string[] = [];
 
   constructor(options: FixtureOptions) {
+    trackFixtureContexts();
+    isTrackingContexts = true;
     this.options = {
       useDevicePixels: true,
       width: 400,
@@ -280,6 +321,10 @@ export class Fixture {
       this.map?.remove();
     } finally {
       this.host.remove();
+      // A case's contexts stay live until it ends, so the scenarios that reuse a map's context
+      // still reuse it.
+      isTrackingContexts = false;
+      releaseFixtureContexts();
     }
   }
 }
