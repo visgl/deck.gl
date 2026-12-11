@@ -3,15 +3,13 @@ on [deck.gl](http://deck.gl) website.
 
 ### Usage
 
-Copy the content of this folder to your project.
+Run this example from a deck.gl checkout. The start script uses the repository's shared Vite configuration.
 
 ```bash
-# install dependencies
-npm install
-# or
 yarn
-# bundle and serve the app with vite
-npm start
+cd examples-v10/website/map-tile
+yarn
+yarn start
 ```
 
 ### Data Source
