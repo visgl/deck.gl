@@ -11,10 +11,10 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@loaders.gl/core": "^5.0.5",
-    "@loaders.gl/tables": "^5.0.5",
-    "@math.gl/core": "^5.0.6",
-    "@math.gl/sql": "^5.0.6",
+    "@loaders.gl/core": "~5.0.7",
+    "@loaders.gl/tables": "~5.0.7",
+    "@math.gl/core": "~5.0.6",
+    "@math.gl/sql": "~5.0.6",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@types/react": "^19.0.0",
@@ -31,9 +31,9 @@
   },
   "resolutions": {
     "tar": "8.0.2",
-    "@loaders.gl/core": "^5.0.5"
+    "@loaders.gl/core": "~5.0.7"
   },
   "overrides": {
-    "@loaders.gl/core": "^5.0.5"
+    "@loaders.gl/core": "~5.0.7"
   }
 }
