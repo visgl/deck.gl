@@ -11,7 +11,7 @@ Import this layer as `_MVT2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its 
 
 <MVT2DLayerDemo />
 
-`MVT2DLayer` extends [Tile2DLayer](./tile-2d-layer.md) with MVT decoding, tile transforms, clipping, geographic picking and feature-ID highlighting. It accepts MVT URL templates or an externally owned `Tileset2D` containing tile-local GeoJSON features. The existing [MVTLayer](./mvt-layer.md) remains available for applications requiring its binary data, TileJSON, or rendered-feature APIs while feature parity is completed.
+`MVT2DLayer` extends [Tile2DLayer](./tile-2d-layer.md) with MVT decoding, tile transforms, clipping, geographic picking and feature-ID highlighting. It accepts MVT URL templates, a `TileSource`, or an externally owned [`Tileset2D`](./tileset-2d.md). Both source-owned inputs must supply tile-local GeoJSON features. The existing [MVTLayer](./mvt-layer.md) remains available for applications requiring its binary data, TileJSON, or rendered-feature APIs while feature parity is completed.
 
 Decoded tiles always use normalized local coordinates. Map consumers apply a tile transform; globe consumers and low-zoom map extrusions use WGS84 geometry so heights scale at each vertex's latitude. Switching views does not invalidate decoded content or fetch a tile again while it remains cached. Each consumer retains its own rendering layers and GPU attributes.
 

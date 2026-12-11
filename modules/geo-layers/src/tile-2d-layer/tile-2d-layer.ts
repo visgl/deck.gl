@@ -239,7 +239,11 @@ type Tile2DLayerState<DataT> = {
   tileFrameBudget?: TileFrameBudget;
 };
 
-/** Composite layer that can reuse a shared {@link Tileset2D} across layers and views. */
+/**
+ * Composite layer that can reuse a shared {@link Tileset2D} across layers and views.
+ *
+ * @experimental Exported as `_Tile2DLayer`; this API may change.
+ */
 export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends CompositeLayer<
   ExtraPropsT & Required<Tile2DLayerProps<DataT>>
 > {

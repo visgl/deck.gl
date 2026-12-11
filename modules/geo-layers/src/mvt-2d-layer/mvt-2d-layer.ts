@@ -80,7 +80,11 @@ export function getMVTDataInWGS84(
   return converted;
 }
 
-/** MVT adapter with view-independent decoded data and shared cache ownership. */
+/**
+ * MVT adapter with view-independent decoded data and shared cache ownership.
+ *
+ * @experimental Exported as `_MVT2DLayer`; this API may change.
+ */
 export class MVT2DLayer extends Tile2DLayer<
   MVT2DData,
   Omit<MVT2DLayerProps, keyof Tile2DLayerProps>

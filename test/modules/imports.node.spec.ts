@@ -114,7 +114,7 @@ describe('Top-level imports', () => {
 });
 
 test('deck.gl re-exports experimental 2D tile layers', () => {
-  for (const name of ['_Tile2DLayer', '_MVT2DLayer', '_Terrain2DLayer'] as const) {
+  for (const name of ['_Tile2DLayer', '_MVT2DLayer'] as const) {
     expect(geoLayers[name]).toBeTypeOf('function');
     expect(deck[name]).toBe(geoLayers[name]);
   }

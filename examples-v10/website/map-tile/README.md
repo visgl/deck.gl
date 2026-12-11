@@ -3,13 +3,15 @@ on [deck.gl](http://deck.gl) website.
 
 ### Usage
 
-This example uses the experimental layer from the deck.gl checkout. Run from the repository root.
+Copy the content of this folder to your project.
 
 ```bash
+# install dependencies
+npm install
+# or
 yarn
-cd examples-v10/website/map-tile
-yarn
-yarn start
+# bundle and serve the app with vite
+npm start
 ```
 
 ### Data Source

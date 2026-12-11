@@ -13,7 +13,7 @@ Import this layer as `_Tile2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its
 
 `Tile2DLayer` renders tiled content across multiple views. Each view selects tiles independently, and multiple layers can reuse the same `Tileset2D`. The existing [`TileLayer`](./tile-layer.md) remains available for compatibility with existing applications and subclasses.
 
-Use `Tile2DLayer` when the same tiled payload should feed multiple views, such as a main map and minimap. The layer keeps selection and visibility state per viewport, while [`Tileset2D`](../proposals/tileset-2d.md) owns loading, request scheduling, cache eviction, stats, and TileSource metadata.
+Use `Tile2DLayer` when the same tiled payload should feed multiple views, such as a main map and minimap. The layer keeps selection and visibility state per viewport, while [`Tileset2D`](./tileset-2d.md) owns loading, request scheduling, cache eviction, stats, and TileSource metadata.
 
 The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Open the full example](/examples-v10/shared-tile-2d-layer) or [browse its source](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
 
@@ -112,6 +112,10 @@ Owned tilesets accept the same core tile options as `TileLayer`: `extent`, `tile
 
 The experimental `_maxNewTilesPerFrame` prop works as in [`TileLayer`](./tile-layer.md#_maxnewtilesperframe). Tiles visible in any of the layer's views are always created right away.
 
+#### `_preloadTransitionTarget` (boolean, optional) {#_preloadtransitiontarget}
+
+- Default: `false`
+
 Set the experimental `_preloadTransitionTarget` prop to start loading the tiles at the destination of a camera transition, such as a `FlyToInterpolator` flight, while the camera moves, so the destination fills in sooner once the camera stops. These tiles take request slots from the intermediate frames, so combine the prop with `lodStrategy: 'coverage'` to keep the flight filled in. It needs a view with a controller; see [`Deck._getTransitionTarget`](../core/deck.md#_gettransitiontarget).
 
 Preloading is best effort:
@@ -120,13 +124,39 @@ Preloading is best effort:
 - With a `maxCacheByteSize`, only destination tiles that are already cached are kept; no new ones load, since a tile's size is unknown until it loads.
 - A request that is slower than the transition finishes after the camera stops.
 
-`refinementStrategy` supports `'best-available'`, `'no-overlap'`, `'never'`, and custom callbacks. Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
+#### `refinementStrategy` (string | Function, optional) {#refinementstrategy}
+
+- Default: `'best-available'`
+
+Supports the same [strategies and custom callbacks as `TileLayer`](./tile-layer.md#refinementstrategy). Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
 
 ### Callbacks
 
+#### `onViewportLoad` (Function, optional) {#onviewportload}
+
+- Default: `null`
+
 `onViewportLoad(tiles, viewport)` fires independently for each enabled view when its selected requests have settled, or its loaded visible selection changes. `viewport.id` identifies that consumer, including when two views select identical tiles. Existing one-argument callbacks continue to work. It does not wait for the other views. Failed requests count as settled; inspect `tile.content` to distinguish missing content. An unchanged loaded view does not emit the callback repeatedly.
 
-`onTileLoad(tile)`, `onTileUnload(tile)`, and `onTileError(error, tile)` observe the shared cache. Each subscribed layer receives these events, including loads requested by other consumers. Keep source-level counters on the tileset rather than summing layer callbacks, which would double-count shared work. The default `onTileError` logs to the console.
+The tile callbacks below observe the shared cache. Each subscribed layer receives these events, including loads requested by other consumers. Keep source-level counters on the tileset to count each event once.
+
+#### `onTileLoad` (Function, optional) {#ontileload}
+
+- Default: `() => {}`
+
+Called as `onTileLoad(tile)` when a tile loads. See [`TileLayer.onTileLoad`](./tile-layer.md#ontileload).
+
+#### `onTileUnload` (Function, optional) {#ontileunload}
+
+- Default: `() => {}`
+
+Called as `onTileUnload(tile)` when a tile is evicted. See [`TileLayer.onTileUnload`](./tile-layer.md#ontileunload).
+
+#### `onTileError` (Function, optional) {#ontileerror}
+
+- Default: logs the error to the console
+
+Called as `onTileError(error, tile)` when a tile fails to load. See [`TileLayer.onTileError`](./tile-layer.md#ontileerror).
 
 ### `TilesetClass` (Constructor, optional) {#tilesetclass}
 
