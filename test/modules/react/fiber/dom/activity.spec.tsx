@@ -3,11 +3,13 @@
 // Copyright (c) vis.gl contributors
 
 import type {Deck} from '@deck.gl/core';
-import {act, Activity} from 'react';
+import type {ToggleWidget as DeckToggleWidget} from '@deck.gl/widgets';
+import {act, Activity, type ReactNode} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {expect, test} from 'vitest';
+import {afterEach, beforeEach, expect, test} from 'vitest';
 
 import {DeckGL} from '@deck.gl/react/dom/index';
+import {ToggleWidget} from '@deck.gl/react/wrappers/widgets';
 
 const webglTest = navigator.userAgent.includes('jsdom') ? test.skip : test;
 
@@ -17,18 +19,33 @@ const MOVED_LONGITUDE = -100;
 // Tells React this test drives updates with `act`, so it does not warn about it.
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
-function createContainer(): HTMLDivElement {
-  const container = document.createElement('div');
+let container: HTMLDivElement;
+let root: Root;
+/** Every instance `onDeckChange` reported, `null` included, in order. */
+let reported: (Deck | null)[];
+
+beforeEach(() => {
+  container = document.createElement('div');
   Object.assign(container.style, {height: '300px', position: 'relative', width: '400px'});
   document.body.append(container);
-  return container;
-}
+  root = createRoot(container);
+  reported = [];
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
 
 async function waitFor(condition: () => boolean): Promise<void> {
   for (let frame = 0; frame < 240 && !condition(); frame++) {
     await new Promise(resolve => requestAnimationFrame(resolve));
   }
   expect(condition()).toBe(true);
+}
+
+function isFinalized(deck: Deck): boolean {
+  return (deck as unknown as {layerManager: unknown}).layerManager === null;
 }
 
 /** Moves the camera as the controller would, through Deck's view state callback. */
@@ -49,49 +66,112 @@ function getLongitude(deck: Deck): number | undefined {
   return (deck.getViewports()[0] as unknown as {longitude?: number} | undefined)?.longitude;
 }
 
-function renderInActivity(
-  root: Root,
+/** The toggle widget that Deck shows, which keeps its state across props updates. */
+function getToggle(deck: Deck): DeckToggleWidget | undefined {
+  const {widgetManager} = deck as unknown as {widgetManager: {getWidgets: () => unknown[]}};
+  return widgetManager.getWidgets().find(widget => (widget as DeckToggleWidget).id === 'toggle') as
+    | DeckToggleWidget
+    | undefined;
+}
+
+/** The distinct instances `onDeckChange` reported, without `null`. */
+function reportedDecks(): Deck[] {
+  return [...new Set(reported.filter((deck): deck is Deck => Boolean(deck)))];
+}
+
+function render(
   mode: 'visible' | 'hidden',
-  initialViewState: typeof INITIAL_VIEW_STATE,
-  onDeckChange: (deck: Deck | null) => void
-): void {
-  root.render(
-    <Activity mode={mode}>
-      <DeckGL initialViewState={initialViewState} controller onDeckChange={onDeckChange} />
-    </Activity>
+  initialViewState = INITIAL_VIEW_STATE,
+  sibling?: ReactNode
+): Promise<void> {
+  return act(async () =>
+    root.render(
+      <>
+        <Activity mode={mode}>
+          <DeckGL
+            initialViewState={initialViewState}
+            controller
+            onDeckChange={deck => reported.push(deck as Deck | null)}
+          >
+            <ToggleWidget id="toggle" initialChecked={false} />
+          </DeckGL>
+        </Activity>
+        {sibling}
+      </>
+    )
   );
 }
 
-async function showAfterPan(initialViewStateWhenShown?: typeof INITIAL_VIEW_STATE) {
-  const container = createContainer();
-  const root = createRoot(container);
-  const decks: Deck[] = [];
-  const onDeckChange = (deck: Deck | null) => {
-    if (deck && !decks.includes(deck)) decks.push(deck);
-  };
-  try {
-    await act(async () => renderInActivity(root, 'visible', INITIAL_VIEW_STATE, onDeckChange));
-    await waitFor(() => Boolean(decks[0]?.isInitialized && decks[0].getViewports().length));
-    panTo(decks[0], MOVED_LONGITUDE);
-    await waitFor(() => getLongitude(decks[0]) === MOVED_LONGITUDE);
-
-    await act(async () => renderInActivity(root, 'hidden', INITIAL_VIEW_STATE, onDeckChange));
-    const shownViewState = initialViewStateWhenShown ?? INITIAL_VIEW_STATE;
-    await act(async () => renderInActivity(root, 'visible', shownViewState, onDeckChange));
-    const shownDeck = () => decks[decks.length - 1];
-    await waitFor(() => Boolean(shownDeck().isInitialized && shownDeck().getViewports().length));
-    return getLongitude(shownDeck());
-  } finally {
-    act(() => root.unmount());
-    container.remove();
+/** Mounts, pans the camera and checks the toggle, then returns the live Deck. */
+async function mountAndInteract(): Promise<Deck> {
+  await render('visible');
+  const deck = reported[0];
+  if (!deck) {
+    throw new Error('Expected a Deck');
   }
+  await waitFor(() => Boolean(deck.isInitialized && deck.getViewports().length && getToggle(deck)));
+  panTo(deck, MOVED_LONGITUDE);
+  (getToggle(deck) as unknown as {_toggle: () => void})._toggle();
+  expect(getToggle(deck)?.checked).toBe(true);
+  await waitFor(() => getLongitude(deck) === MOVED_LONGITUDE);
+  return deck;
 }
 
-webglTest('DeckGL keeps its camera when an Activity hides and shows it (#9983)', async () => {
-  expect(await showAfterPan()).toBeCloseTo(MOVED_LONGITUDE);
+webglTest('DeckGL keeps its Deck while an Activity hides it (#9983)', async () => {
+  const deck = await mountAndInteract();
+
+  await render('hidden');
+  expect(isFinalized(deck)).toBe(false);
+  expect(container.querySelectorAll('canvas')).toHaveLength(1);
+
+  await render('visible');
+  await waitFor(() => deck.getViewports().length > 0);
+  expect(reportedDecks()).toEqual([deck]);
+  expect(reported).not.toContain(null);
+  expect(isFinalized(deck)).toBe(false);
+  // State that deck.gl keeps rather than the app: the uncontrolled camera and widget state
+  expect(getLongitude(deck)).toBeCloseTo(MOVED_LONGITUDE);
+  expect(getToggle(deck)?.checked).toBe(true);
 });
 
 webglTest('DeckGL follows a new initialViewState given while an Activity hides it', async () => {
+  const deck = await mountAndInteract();
   const longitude = -80;
-  expect(await showAfterPan({...INITIAL_VIEW_STATE, longitude})).toBeCloseTo(longitude);
+
+  await render('hidden');
+  await render('visible', {...INITIAL_VIEW_STATE, longitude});
+  await waitFor(() => getLongitude(deck) === longitude);
+  expect(reportedDecks()).toEqual([deck]);
+});
+
+webglTest('DeckGL releases its Deck when it unmounts while an Activity hides it', async () => {
+  const deck = await mountAndInteract();
+
+  await render('hidden');
+  await act(async () => root.render(null));
+  await waitFor(() => isFinalized(deck));
+  expect(reported[reported.length - 1]).toBe(null);
+  expect(reportedDecks()).toEqual([deck]);
+});
+
+webglTest('DeckGL releases its Deck before a remounted DeckGL reports a new one', async () => {
+  const deck = await mountAndInteract();
+
+  // A new `key` mounts a new `DeckGL` in the same commit that unmounts the old one
+  await act(async () =>
+    root.render(
+      <DeckGL
+        key="new"
+        initialViewState={INITIAL_VIEW_STATE}
+        onDeckChange={instance => reported.push(instance as Deck | null)}
+      />
+    )
+  );
+  const released = reported.indexOf(null);
+  expect(released).toBeGreaterThan(0);
+  expect(reported.slice(0, released).every(instance => instance === deck)).toBe(true);
+  expect(reportedDecks()).toHaveLength(2);
+  const [, next] = reportedDecks();
+  expect(reported.slice(released + 1).every(instance => instance === next)).toBe(true);
+  expect(isFinalized(deck)).toBe(true);
 });

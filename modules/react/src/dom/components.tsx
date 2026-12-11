@@ -67,6 +67,82 @@ function getCanvasRoot(
 /** Deck props for a canvas that the root renders; the wrapper owns its size and style. */
 const OWNED_CANVAS_PROPS = {height: '100%', style: null, width: '100%'} as const;
 
+/**
+ * A standalone root whose release waits until React has finished the commit that ran its
+ * layout cleanup. That cleanup runs both when `DeckGL` unmounts and when an `Activity` hides it,
+ * and only afterwards can the two be told apart: an unmount removes the wrapper from the
+ * document, while a hidden `Activity` keeps it, with its state and DOM, to show it again. A
+ * hidden root keeps its Deck, so the camera, widget state and loaded data survive, as when
+ * the app hides the map with CSS.
+ */
+interface PendingRelease {
+  /** The wrapper of the owned canvas; removing it from the document releases the root. */
+  wrapper: HTMLElement;
+  rootElement: RootElement;
+  release: () => void;
+  /** Watches a hidden root, whose effects no longer run, for its wrapper to be removed. */
+  observer: MutationObserver | null;
+}
+
+/** Hidden and about-to-be-released roots of every mounted `DeckGL`. */
+const pendingReleases = new Set<PendingRelease>();
+
+function cancelPendingRelease(pending: PendingRelease): void {
+  pendingReleases.delete(pending);
+  pending.observer?.disconnect();
+}
+
+/**
+ * Releases the pending roots whose wrappers have left the document. React removes deleted DOM
+ * before it runs the next layout effects, so calling this first in a layout effect releases an
+ * unmounted root before a root that replaces it reports its instance.
+ */
+function releaseRemovedRoots(): void {
+  for (const pending of pendingReleases) {
+    if (!pending.wrapper.isConnected) {
+      cancelPendingRelease(pending);
+      releaseRoot(pending);
+    }
+  }
+}
+
+/**
+ * Releases a root outside React's commit, where an error from an app callback such as
+ * `onDeckChange` must not stop the other roots from being released.
+ */
+function releaseRoot(pending: PendingRelease): void {
+  try {
+    pending.release();
+  } catch (error) {
+    if (typeof reportError === 'function') {
+      reportError(error);
+    } else {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
+}
+
+/** Releases the root after the commit if its wrapper was removed, or keeps it while hidden. */
+function deferRelease(pending: PendingRelease): void {
+  pendingReleases.add(pending);
+  queueMicrotask(() => {
+    if (!pendingReleases.has(pending)) {
+      // Shown again, as by a StrictMode effect replay, or already released
+      return;
+    }
+    if (!pending.wrapper.isConnected) {
+      releaseRemovedRoots();
+      return;
+    }
+    // Hidden: no effect of this component runs again until it is shown, so an unmount while
+    // hidden is only seen in the DOM.
+    pending.observer = new MutationObserver(releaseRemovedRoots);
+    pending.observer.observe(pending.wrapper.ownerDocument, {childList: true, subtree: true});
+  });
+}
+
 /** Styles that apply to the canvas rather than to the wrapper, as in `@deck.gl/react`. */
 const CANVAS_ONLY_STYLES = new Set(['mixBlendMode']);
 
@@ -244,10 +320,19 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       attached.current = null;
       current?.detach();
     }
-    // The camera of an uncontrolled `DeckGL` whose root was released while this component stays
-    // mounted, as when an `Activity` hides it. The next root starts from it, unless the app gave a
-    // new `initialViewState` meanwhile. Map roots are left out: the map owns their camera.
-    const releasedCamera = useRef<{initialViewState: unknown; viewState: unknown} | null>(null);
+    // This component's root while its release waits, as while an `Activity` hides it.
+    const pendingRelease = useRef<PendingRelease | null>(null);
+    /** Keeps the waiting root if it is the one this commit renders, and releases it otherwise. */
+    function settlePendingRelease(rootElement: RootElement | null): void {
+      const pending = pendingRelease.current;
+      pendingRelease.current = null;
+      if (pending) {
+        cancelPendingRelease(pending);
+        if (pending.rootElement !== rootElement) {
+          pending.release();
+        }
+      }
+    }
 
     // Object-rest creates a new config object each render. Preserve the committed
     // config while its values are unchanged so a lifecycle callback replacement is non-reactive.
@@ -262,6 +347,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     useIsomorphicLayoutEffect(() => {
+      releaseRemovedRoots();
       let rootElement: RootElement;
       let rootConfig: DeckGLConfiguration = config;
       if (isExternalOverlay) {
@@ -269,6 +355,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       } else {
         const canvasElement = getCanvasRoot(config.canvas, canvas, resolvedCanvas);
         if (!canvasElement) {
+          settlePendingRelease(null);
           return;
         }
         rootElement = canvasElement;
@@ -286,12 +373,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
                 deviceProps: {ownsHandle: true, ...config.deviceProps}
               })
         };
-        const camera = releasedCamera.current;
-        releasedCamera.current = null;
-        if (camera?.viewState && camera.initialViewState === config.initialViewState) {
-          rootConfig.initialViewState = camera.viewState as DeckGLConfiguration['initialViewState'];
-        }
       }
+      settlePendingRelease(rootElement);
 
       const root: ReconcilerRoot = rootOptions.current
         ? createRoot(rootElement, rootOptions.current)
@@ -328,32 +411,42 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
-    // configures it, so `onDeckChange` reports `null` before the new instance.
+    // configures it, so `onDeckChange` reports `null` before the new instance. An owned canvas
+    // waits until the commit ends instead (see `PendingRelease`): if an `Activity` hid it, its
+    // root and Deck are kept, and showing it again reuses them.
     useIsomorphicLayoutEffect(() => {
+      const ownedCanvas = !isExternalOverlay && !config.canvas;
       const rootElement = isExternalOverlay
         ? getDetachedRoot(detachedRoot, rootOptions)
         : getCanvasRoot(config.canvas, canvas, resolvedCanvas);
       if (rootElement) {
         return () => {
-          const {initialViewState, viewState} = configCache.current;
-          if (!isExternalOverlay && overlay.current && initialViewState && !viewState) {
-            releasedCamera.current = {
-              initialViewState,
-              // Deck tracks the uncontrolled camera itself, keyed as `initialViewState` is.
-              viewState: (overlay.current as unknown as {viewState: unknown}).viewState
+          const release = () => {
+            try {
+              // Detach first: unmounting the root finalizes the overlay, and an overlay may need
+              // its resources to leave its host map.
+              detachOverlay();
+              notifyDeckChange(null);
+            } finally {
+              // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach)
+              // must not leave the root mounted and Deck running.
+              overlay.current = null;
+              connection.setRoot(null);
+              unmountAtNode(rootElement);
+            }
+          };
+          const wrapperElement = wrapper.current;
+          if (ownedCanvas && wrapperElement) {
+            const pending: PendingRelease = {
+              wrapper: wrapperElement,
+              rootElement,
+              release,
+              observer: null
             };
-          }
-          try {
-            // Detach first: unmounting the root finalizes the overlay, and an overlay may need its
-            // resources to leave its host map.
-            detachOverlay();
-            notifyDeckChange(null);
-          } finally {
-            // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach) must
-            // not leave the root mounted and Deck running.
-            overlay.current = null;
-            connection.setRoot(null);
-            unmountAtNode(rootElement);
+            pendingRelease.current = pending;
+            deferRelease(pending);
+          } else {
+            release();
           }
         };
       }
