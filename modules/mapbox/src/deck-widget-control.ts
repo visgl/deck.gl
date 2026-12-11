@@ -56,7 +56,16 @@ export class DeckWidgetControl implements IControl {
         pointerEvents: 'none',
         zIndex: '2'
       });
-      map.getContainer().append(this._fillContainer);
+      // Insert before the map's controls, so its corners (also z-index 2) stay on top.
+      const mapContainer = map.getContainer();
+      const controlContainer = mapContainer.querySelector(
+        ':scope > .mapboxgl-control-container, :scope > .maplibregl-control-container'
+      );
+      if (controlContainer) {
+        controlContainer.before(this._fillContainer);
+      } else {
+        mapContainer.append(this._fillContainer);
+      }
       this._widget.props._container = this._fillContainer;
     } else {
       this._widget.props._container = this._container;

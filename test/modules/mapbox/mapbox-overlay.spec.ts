@@ -1962,6 +1962,35 @@ test('MapboxOverlay#widgets - fill widget rootElement is in map container', asyn
   map.removeControl(overlay);
 });
 
+test('MapboxOverlay#widgets - fill widget stays under the map controls', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  // Like Mapbox, hold the control corners (z-index 2) in a control container
+  const controlContainer = document.createElement('div');
+  controlContainer.className = 'mapboxgl-control-container';
+  map.getContainer().append(controlContainer);
+
+  const widget = new TestWidget({id: 'fill-order', viewId: 'mapbox', placement: 'fill'});
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()],
+    widgets: [widget]
+  });
+
+  map.addControl(overlay);
+  await sleep(0);
+
+  const fillContainer = widget.props._container as HTMLDivElement;
+  expect(
+    fillContainer.nextElementSibling,
+    'Fill container comes before the controls, so they draw on top'
+  ).toBe(controlContainer);
+
+  map.removeControl(overlay);
+});
+
 test('MapboxOverlay#widgets - fill and corner widgets coexist', async () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
