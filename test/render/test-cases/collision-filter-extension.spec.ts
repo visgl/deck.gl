@@ -9,6 +9,7 @@ import type {CollisionFilterExtensionProps} from '@deck.gl/extensions';
 import {points} from 'deck.gl-test/data';
 import {describe} from 'vitest';
 import {runRenderTestSuite} from '../render-test-suite';
+import {WIDTH, HEIGHT} from '../constants';
 import {expandViewMatrix} from '../view-presets';
 import type {ViewPresetName} from '../view-presets';
 import type {TestCase} from '../deck-test-utils';
@@ -82,11 +83,39 @@ const testCases: TestCase[] = variants.flatMap(({name, props, presets}) =>
   )
 );
 
+// Four separate 50 px circles with priorities -2000, -1000, 1000 and 2000, the outer two beyond the
+// supported range. Golden: all four circles (red, orange, green, blue) are drawn
+const clampTestCase: TestCase = expandViewMatrix(
+  {
+    name: 'collision-filter-effect-priority-clamp',
+    layers: ({coordinateSystem}) => [
+      new ScatterplotLayer({
+        id: 'priority-clamp',
+        data: [
+          {position: [WIDTH * 0.2, HEIGHT / 2], priority: -2000, color: [220, 0, 0]},
+          {position: [WIDTH * 0.4, HEIGHT / 2], priority: -1000, color: [230, 160, 0]},
+          {position: [WIDTH * 0.6, HEIGHT / 2], priority: 1000, color: [0, 160, 0]},
+          {position: [WIDTH * 0.8, HEIGHT / 2], priority: 2000, color: [0, 0, 220]}
+        ],
+        coordinateSystem,
+        extensions: [new CollisionFilterExtension()],
+        getPosition: d => d.position,
+        getFillColor: d => d.color,
+        getCollisionPriority: d => d.priority,
+        getRadius: 50,
+        radiusUnits: 'pixels'
+      })
+    ],
+    imageDiffOptions: {threshold: 0.999}
+  },
+  ['orthographic']
+)[0];
+
 describe.each([
   'webgl'
   // 'webgpu'
 ] as const)('%s', deviceType => {
-  runRenderTestSuite(testCases, deviceType);
+  runRenderTestSuite([...testCases, clampTestCase], deviceType);
 });
 
 // Cover the map and orthographic collision variants on WebGPU.
