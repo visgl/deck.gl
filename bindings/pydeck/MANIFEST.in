@@ -4,6 +4,9 @@ include README.md
 include pytest.ini
 include .coveragerc
 
+# Release check, imported by tests/test_check_dist.py
+include check_dist.py
+
 include pydeck/io/templates/*.j2
 
 # Examples
