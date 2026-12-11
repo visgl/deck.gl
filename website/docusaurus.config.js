@@ -13,6 +13,7 @@ const {getSwcLoaderOptions, rspack} = require('@docusaurus/faster');
 const {resolve} = require('path');
 const {createRequire} = require('node:module');
 const exampleCatalogs = require('./scripts/example-catalogs.cjs');
+const includeV10TestCatalog = exampleCatalogs.some(({id}) => id === 'examples-v10');
 const websiteBaseUrl = process.env.WEBSITE_BASE_URL || '/';
 const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
 const websiteBasePath =
@@ -46,6 +47,7 @@ const config = {
   organizationName: 'visgl', // Usually your GitHub org/user name.
   projectName: 'deck.gl', // Usually your repo name.
   trailingSlash: false,
+  staticDirectories: includeV10TestCatalog ? ['static', '.v10-test-static'] : ['static'],
   future: {
     v4: {
       removeLegacyPostBuildHeadAttribute: true

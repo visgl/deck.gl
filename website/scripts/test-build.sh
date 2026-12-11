@@ -21,12 +21,13 @@ export MapboxAccessToken="dummy-mapbox-access-token"
 )
 cp "../examples/playground/schema.generated.json" ./static/schema.generated.json
 
-# Build the embedded v10 examples and their unpublished luma.gl peers.
-yarn build-v10-examples
-
 # clean up cache
 docusaurus clear
 docusaurus build
+if [ -e build/test/apps/examples-v10.html ] || [ -d build/test/apps/examples-v10 ]; then
+  echo "The v10 test catalog was included in the website build." >&2
+  exit 1
+fi
 node ./scripts/normalize-llm-output.mjs
 node ./scripts/check-llm-output.mjs
 

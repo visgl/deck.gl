@@ -150,4 +150,4 @@ Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles,
 
 The experimental `_getRequestPriority(tile)` returns the request priority of a tile across consumers: lower values load first, and negative values mean that no consumer needs the tile.
 
-See the [shared-tileset example](/examples-v10/shared-tile-2d-layer) for ownership, subscriptions, and multiple consumers in one application.
+See the [shared-tileset example](./tile-2d-layer.md) for ownership, subscriptions, and multiple consumers in one application.

@@ -20,7 +20,7 @@ map working together.
 
 ### [Website Test Apps](../test/apps/examples-v10/website)
 
-The [v10 test catalog](https://deck.gl/next/test/apps/examples-v10) runs these standalone apps against the current workspace on the development website.
+The [local v10 test catalog](../test/apps/examples-v10) runs these standalone apps against the current workspace.
 
 
 ### [Playground](./playground)
