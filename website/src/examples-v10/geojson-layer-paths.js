@@ -15,7 +15,7 @@ class HighwayDemo extends Component {
   static title = 'Highway Safety in the US';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/highway`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/highway`;
 
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;

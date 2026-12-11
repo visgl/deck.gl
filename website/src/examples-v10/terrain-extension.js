@@ -59,7 +59,7 @@ class TerrainExtensionDemo extends Component {
   static title = 'Tour de France routes';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/terrain-extension`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/terrain-extension`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
