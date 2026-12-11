@@ -14,7 +14,7 @@ class FirstPersonViewDemo extends Component {
   static title = '360 Video: NASA Astronaut Training';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/360-video`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/360-video`;
 
   /** Renders the description, legend, and data summary. */
   static renderInfo() {

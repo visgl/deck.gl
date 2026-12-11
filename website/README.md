@@ -1,12 +1,12 @@
 # Website example catalogs
 
-The website publishes Examples at `/examples` and Examples v10 at
-`/examples-v10` in the same build.
+The website publishes the official Examples catalog at `/examples` and serves
+the v10 test catalog at `/test/apps/examples-v10`.
 
 Edit their pages in `src/examples/` and `src/examples-v10/`.
 Their sidebars are `src/examples-sidebar.js` and `src/examples-v10-sidebar.js`.
-Official demos live in `examples/website/`. The remaining v10 demos live in
-`examples-v10/website/`. Shared website components provide layout and controls.
+Official demos live in `examples/website/`. The v10 test apps live in
+`test/apps/examples-v10/website/`. Shared website components provide layout and controls.
 
 The catalog configuration is in `scripts/example-catalogs.cjs`. The v10 catalog's manifest
 selects embedded demos from `examples-v10/proposals/` and `examples-v10/gpu-graph/`.

@@ -19,7 +19,7 @@ const websiteBasePath =
   websiteBasePathSegments.length === 0 ? '' : `/${websiteBasePathSegments.join('/')}`;
 
 /**
- * The `examples/` directory with forward slashes. The trailing slash keeps `examples-v10/` out
+ * The `examples/` directory with forward slashes. The trailing slash keeps similarly named directories out
  * of the rule that resolves `@deck.gl/react` to `/legacy` for these apps.
  */
 const EXAMPLES_DIR = `${resolve('../examples').replaceAll('\\', '/')}/`;
@@ -141,7 +141,7 @@ const config = {
           includeVersionedDocs: false,
           includeGeneratedIndex: true,
           // Exclude the example catalogs and internal test tracker.
-          excludeRoutes: [...exampleCatalogs.map(({id}) => `/${id}/**`), '/docs/TEST-STATUS'].map(
+          excludeRoutes: [...exampleCatalogs.map(({route}) => `/${route}/**`), '/docs/TEST-STATUS'].map(
             prefixWebsiteRoute
           )
         }
@@ -182,7 +182,7 @@ const config = {
             'proposal-examples': resolve('../examples-v10/proposals'),
             'examples-root': resolve('../examples'),
             'website-examples': resolve('../examples/website'),
-            'v10-website-examples': resolve('../examples-v10/website'),
+            'v10-website-examples': resolve('../test/apps/examples-v10/website'),
             // Use the same Arrow runtime for website loaders and workspace layer queries.
             'apache-arrow$': resolve('../node_modules/apache-arrow/Arrow.dom.mjs'),
             react: resolve('node_modules/react'),
@@ -229,12 +229,12 @@ const config = {
         }
       }
     ],
-    ...exampleCatalogs.map(({id}) => [
+    ...exampleCatalogs.map(({id, route}) => [
       '@docusaurus/plugin-content-docs',
       {
         id,
         path: `./src/${id}`,
-        routeBasePath: id,
+        routeBasePath: route,
         sidebarPath: resolve(`./src/${id}-sidebar.js`),
         breadcrumbs: false,
         docItemComponent: resolve('./src/components/example/doc-item-component.jsx')
@@ -253,8 +253,8 @@ const config = {
           srcDark: 'images/visgl-logo-light.png'
         },
         items: [
-          ...exampleCatalogs.map(({id, label}) => ({
-            to: `/${id}`,
+          ...exampleCatalogs.filter(({label}) => label).map(({route, label}) => ({
+            to: `/${route}`,
             position: 'left',
             label
           })),

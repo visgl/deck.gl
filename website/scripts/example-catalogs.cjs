@@ -3,6 +3,6 @@
 // Copyright (c) vis.gl contributors
 
 module.exports = [
-  {id: 'examples', label: 'Examples'},
-  {id: 'examples-v10', label: 'Examples v10'}
+  {id: 'examples', route: 'examples', label: 'Examples'},
+  {id: 'examples-v10', route: 'test/apps/examples-v10'}
 ];

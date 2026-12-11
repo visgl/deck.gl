@@ -64,7 +64,7 @@ class TerrainDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/terrain`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/terrain`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

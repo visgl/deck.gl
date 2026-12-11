@@ -27,7 +27,7 @@ To build the example, run `yarn build-private-examples shared-tile-2d-layer`.
 
 ## Website and Documentation
 
-The standalone website route is `/examples-v10/shared-tile-2d-layer`. The `Tile2DLayer` API page
+The standalone website route is `/test/apps/examples-v10/shared-tile-2d-layer`. The `Tile2DLayer` API page
 embeds the same `App` in a bounded container. The website route disables the app's local
 counters so its existing infobox shows the subscription-driven counters once.
 
