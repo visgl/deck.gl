@@ -78,7 +78,9 @@ const OWNED_CANVAS_PROPS = {height: '100%', style: null, width: '100%'} as const
 interface PendingRelease {
   /** The wrapper of the owned canvas; removing it from the document releases the root. */
   wrapper: HTMLElement;
+  /** The canvas the root is registered under. */
   rootElement: RootElement;
+  /** Detaches and finalizes the root's instance, reports `null` and unmounts the root. */
   release: () => void;
   /** Watches a hidden root, whose effects no longer run, for its wrapper to be removed. */
   observer: MutationObserver | null;
@@ -87,6 +89,7 @@ interface PendingRelease {
 /** Hidden and about-to-be-released roots of every mounted `DeckGL`. */
 const pendingReleases = new Set<PendingRelease>();
 
+/** Stops waiting to release a root, because it is shown again or is being released now. */
 function cancelPendingRelease(pending: PendingRelease): void {
   pendingReleases.delete(pending);
   pending.observer?.disconnect();
@@ -139,6 +142,13 @@ function deferRelease(pending: PendingRelease): void {
     // Hidden: no effect of this component runs again until it is shown, so an unmount while
     // hidden is only seen in the DOM.
     pending.observer = new MutationObserver(releaseRemovedRoots);
+    // A document observer does not see changes inside shadow roots, so watch each shadow root
+    // that holds the wrapper as well.
+    let root = pending.wrapper.getRootNode();
+    while (root instanceof ShadowRoot) {
+      pending.observer.observe(root, {childList: true, subtree: true});
+      root = root.host.getRootNode();
+    }
     pending.observer.observe(pending.wrapper.ownerDocument, {childList: true, subtree: true});
   });
 }
@@ -326,7 +336,8 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     function settlePendingRelease(rootElement: RootElement | null): void {
       const pending = pendingRelease.current;
       pendingRelease.current = null;
-      if (pending) {
+      // `releaseRemovedRoots` may have released it already, when its wrapper left the document
+      if (pending && pendingReleases.has(pending)) {
         cancelPendingRelease(pending);
         if (pending.rootElement !== rootElement) {
           pending.release();

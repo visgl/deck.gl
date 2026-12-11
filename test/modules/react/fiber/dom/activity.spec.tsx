@@ -175,3 +175,59 @@ webglTest('DeckGL releases its Deck before a remounted DeckGL reports a new one'
   expect(reported.slice(released + 1).every(instance => instance === next)).toBe(true);
   expect(isFinalized(deck)).toBe(true);
 });
+
+webglTest('DeckGL reports null once when shown again with a supplied canvas', async () => {
+  const deck = await mountAndInteract();
+  await render('hidden');
+
+  const canvas = document.createElement('canvas');
+  container.append(canvas);
+  await act(async () =>
+    root.render(
+      <Activity mode="visible">
+        <DeckGL
+          canvas={canvas}
+          initialViewState={INITIAL_VIEW_STATE}
+          onDeckChange={instance => reported.push(instance as Deck | null)}
+        />
+      </Activity>
+    )
+  );
+  await waitFor(() => isFinalized(deck));
+  expect(reported.filter(instance => instance === null)).toHaveLength(1);
+  expect(reportedDecks()).toHaveLength(2);
+});
+
+webglTest('DeckGL releases its Deck when it unmounts in a shadow root while hidden', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shadowContainer = document.createElement('div');
+  Object.assign(shadowContainer.style, {height: '300px', position: 'relative', width: '400px'});
+  host.attachShadow({mode: 'open'}).append(shadowContainer);
+  const shadowRoot = createRoot(shadowContainer);
+  const app = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <DeckGL
+        initialViewState={INITIAL_VIEW_STATE}
+        onDeckChange={instance => reported.push(instance as Deck | null)}
+      />
+    </Activity>
+  );
+  try {
+    await act(async () => shadowRoot.render(app('visible')));
+    const deck = reported[0];
+    if (!deck) {
+      throw new Error('Expected a Deck');
+    }
+    await waitFor(() => deck.isInitialized);
+    await act(async () => shadowRoot.render(app('hidden')));
+    expect(isFinalized(deck)).toBe(false);
+
+    await act(async () => shadowRoot.render(null));
+    await waitFor(() => isFinalized(deck));
+    expect(reported[reported.length - 1]).toBe(null);
+  } finally {
+    act(() => shadowRoot.unmount());
+    host.remove();
+  }
+});
