@@ -317,12 +317,16 @@ Map styles often change what is drawn as the camera zooms: coarse summaries at l
 - [GreatCircleLayer](https://deck.gl/next/docs/api-reference/geo-layers/great-circle-layer.md): The GreatCircleLayer is a variation of the ArcLayer. It renders flat arcs along the great circle joining pairs of source and target points,
 - [H3ClusterLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-cluster-layer.md): The H3ClusterLayer renders regions represented by hexagon sets from the H3 geospatial indexing system.
 - [H3HexagonLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-hexagon-layer.md): The H3HexagonLayer renders hexagons from the H3 geospatial indexing system.
+- [MVT2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md): Import this layer as _MVT2DLayer from @deck.gl/geo-layers or deck.gl. Its API is experimental and may change.
 - [MVTLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md): The MVTLayer is a derived TileLayer that makes it possible to visualize very large datasets through MVTs (Mapbox Vector Tiles). Behaving like TileLayer, it will only load, decode and render MVTs containing features that are visible within the current viewport.
 - [QuadkeyLayer](https://deck.gl/next/docs/api-reference/geo-layers/quadkey-layer.md): The QuadkeyLayer renders filled and/or stroked polygons based on the Quadkey geospatial indexing system.
 - [S2Layer](https://deck.gl/next/docs/api-reference/geo-layers/s2-layer.md): The S2Layer renders filled and/or stroked polygons based on the S2 geospatial indexing system.
 - [TerrainLayer](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md): The TerrainLayer reconstructs mesh surfaces from height map images, e.g. Mapzen Terrain Tiles, which encodes elevation into R,G,B values.
+- [Tile2DHeader](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-header.md): Tile2DHeader is a cache entry owned by Tileset2D. The same header and decoded content are reused by every Tile2DLayer or MVT2DLayer consumer selecting that tile. Applications normally receive it in renderSubLayers, tile callbacks, or picking info rather than instantiate it themselves.
+- [Tile2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md): Import this layer as _Tile2DLayer from @deck.gl/geo-layers or deck.gl. Its API is experimental and may change.
 - [Tile3DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-3d-layer.md): The Tile3DLayer renders 3d tiles data formatted according to the 3D Tiles Specification and ESRI I3S, supported by the Tiles3DLoader.
 - [TileLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md): TileLayer loads tiled data for the current viewport and renders it through sub-layers.
+- [Tileset2D](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md): Tileset2D manages tile loading and caching for both the new Tile2DLayer and the compatibility TileLayer. One instance can serve multiple layers and views. It owns tile headers, content, scheduling, cache eviction, TileSource metadata, stats, and subscriptions. New layers keep independent selection and visibility state per view.
 - [TripsLayer](https://deck.gl/next/docs/api-reference/geo-layers/trips-layer.md): The TripsLayer renders animated paths that represent vehicle trips.
 - [WMSLayer (Experimental)](https://deck.gl/next/docs/api-reference/geo-layers/wms-layer.md): This class is experimental, which means it does not provide the compatibility and stability that one would typically expect from other layers, detailed in the limitations section. Use with caution and report any issues that you find on GitHub.
 
@@ -376,11 +380,11 @@ For first-time deck.gl developers, it is helpful to read the following pages bef
 - [Arrow layers](https://deck.gl/next/docs/api-reference/proposals/arrow-layers.md): Overview
 - [GPU layers](https://deck.gl/next/docs/api-reference/proposals/gpu-layers.md): Reusable deck.gl layers for geographic rendering that consume caller-owned GPU buffers.
 - [Proposed layers](https://deck.gl/next/docs/api-reference/proposals/layers.md): Private home for experimental GPU-resident, Arrow, atmospheric, and particle layers. Import these from @deck.gl/proposals/layers; the following focused GPU layer entry points remain available.
-- [MVT2DLayer](https://deck.gl/next/docs/api-reference/proposals/mvt-2d-layer.md): This layer is available from the private @deck.gl/proposals/layers module in a source checkout.
+- [MVT2DLayer](https://deck.gl/next/docs/api-reference/proposals/mvt-2d-layer.md): MVT2DLayer has moved to the Geo Layers API reference.
 - [Proposals](https://deck.gl/next/docs/api-reference/proposals/overview.md): The private @deck.gl/proposals module contains experimental APIs available from a deck.gl source checkout. Build the module with yarn build-private.
-- [Tile2DHeader](https://deck.gl/next/docs/api-reference/proposals/tile-2d-header.md): Tile2DHeader is a cache entry owned by Tileset2D. The same header and decoded content are reused by every Tile2DLayer or MVT2DLayer consumer selecting that tile. Applications normally receive it in renderSubLayers, tile callbacks, or picking info rather than instantiate it themselves.
-- [Tile2DLayer](https://deck.gl/next/docs/api-reference/proposals/tile-2d-layer.md): This layer is available from the private @deck.gl/proposals/layers module in a source checkout.
-- [Tileset2D](https://deck.gl/next/docs/api-reference/proposals/tileset-2d.md): Tileset2D manages tile loading and caching for both the new Tile2DLayer and the compatibility TileLayer. One instance can serve multiple layers and views. It owns tile headers, content, scheduling, cache eviction, TileSource metadata, stats, and subscriptions. New layers keep independent selection and visibility state per view.
+- [Tile2DHeader](https://deck.gl/next/docs/api-reference/proposals/tile-2d-header.md): Tile2DHeader has moved to the Geo Layers API reference.
+- [Tile2DLayer](https://deck.gl/next/docs/api-reference/proposals/tile-2d-layer.md): Tile2DLayer has moved to the Geo Layers API reference.
+- [Tileset2D](https://deck.gl/next/docs/api-reference/proposals/tileset-2d.md): Tileset2D has moved to the Geo Layers API reference.
 
 #### react
 

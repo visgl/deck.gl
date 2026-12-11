@@ -835,7 +835,7 @@ Returns:
 
 #### `_getTransitionTarget`[​](#_gettransitiontarget "Direct link to _gettransitiontarget")
 
-Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/proposals/tile-2d-layer.md#tile-options) does with `_preloadTransitionTarget`.
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) does with `_preloadTransitionTarget`.
 
 ```
 deck._getTransitionTarget(viewId)
