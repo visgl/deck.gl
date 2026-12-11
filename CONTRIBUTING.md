@@ -29,6 +29,7 @@ deck.gl uses [Vitest](https://vitest.dev/) with browser mode for testing. Tests 
 | `yarn test-headless` | Browser unit tests in headless Chromium | Quick browser test validation |
 | `yarn test-browser` | Browser unit + interaction tests in headed Chromium | Local debugging with visible browser |
 | `yarn test-ci` | Full suite with coverage | CI pipeline |
+| `yarn test-canvas-sizing` | Canvas sizing QA across integrations and pixel ratios | Changes to canvas, device or overlay sizing |
 
 ### Test Projects
 
