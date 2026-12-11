@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 
-import {LayerTestCase, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {LayerTestCase, testInitializeLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {Tile3DLayer} from '@deck.gl/geo-layers';
 import {normalizeCoordinateSystem} from '@deck.gl/geo-layers/tile-3d-layer/tile-3d-layer';
 import {Deck, WebMercatorViewport} from '@deck.gl/core';
@@ -113,6 +113,24 @@ test('Tile3DLayer', async () => {
     testCases,
     onError: err => expect(err).toBeFalsy()
   });
+});
+
+test('Tile3DLayer reports a tileset load failure through onError', async () => {
+  const loadError = new Error('Failed to fetch tileset');
+  const fetch = vi.fn().mockRejectedValue(loadError);
+  const onError = vi.fn();
+  const {finalize} = testInitializeLayer({
+    layer: new Tile3DLayer({data: 'tileset.json', loadOptions: {core: {fetch}}}),
+    onError,
+    finalize: false
+  });
+
+  try {
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0][0].cause).toBe(loadError);
+  } finally {
+    finalize();
+  }
 });
 
 test('Tile3DLayer loads and draws b3dm content on WebGPU', async ({skip}) => {
