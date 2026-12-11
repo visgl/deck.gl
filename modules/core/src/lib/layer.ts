@@ -1673,21 +1673,27 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         },
         renderPassParameters
       };
-      const previousParameters = renderPass.getParameters();
-      try {
-        if (renderPassParameters) renderPass.setParameters(renderPassParameters);
-        for (const extension of this.props.extensions) {
-          extension.draw.call(this, opts, extension);
-        }
-        this.draw(opts);
-      } finally {
-        renderPass.setParameters(previousParameters);
-      }
+      this.drawWithRenderPassParameters(opts);
     } finally {
       this.props = currentProps;
     }
 
     // End lifecycle method
+  }
+
+  /** Apply render-pass parameters for the layer and extension draw callbacks. */
+  private drawWithRenderPassParameters(opts: LayerDrawOptions): void {
+    const {renderPass, renderPassParameters} = opts;
+    const previousParameters = renderPass.getParameters();
+    try {
+      if (renderPassParameters) renderPass.setParameters(renderPassParameters);
+      for (const extension of this.props.extensions) {
+        extension.draw.call(this, opts, extension);
+      }
+      this.draw(opts);
+    } finally {
+      renderPass.setParameters(previousParameters);
+    }
   }
 
   // Helper methods
