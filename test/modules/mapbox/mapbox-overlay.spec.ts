@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect, vi} from 'vitest';
+import {afterAll, test, expect, vi} from 'vitest';
 
 import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -30,6 +30,14 @@ import {DEFAULT_PARAMETERS, approxDeepEqual} from './fixtures';
 const overlaidTestDevice = new WebGLDevice({createCanvasContext: {width: 1, height: 1}});
 
 const webglTest = device.type === 'webgl' ? test : test.skip;
+
+// Decks created on the shared test device without a size style its canvas to fill the page. Restore
+// it, so files that run later in the same page start from the size it had.
+const sharedCanvas = device.getDefaultCanvasContext().canvas as HTMLCanvasElement;
+const sharedCanvasStyle = sharedCanvas.style.cssText;
+afterAll(() => {
+  sharedCanvas.style.cssText = sharedCanvasStyle;
+});
 
 // Simple test widget for testing MapboxOverlay widget support
 class TestWidget extends Widget<{placement?: WidgetPlacement; viewId?: string | null}> {
