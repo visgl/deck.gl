@@ -244,6 +244,10 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       attached.current = null;
       current?.detach();
     }
+    // The camera of an uncontrolled `DeckGL` whose root was released while this component stays
+    // mounted, as when an `Activity` hides it. The next root starts from it, unless the app gave a
+    // new `initialViewState` meanwhile. Map roots are left out: the map owns their camera.
+    const releasedCamera = useRef<{initialViewState: unknown; viewState: unknown} | null>(null);
 
     // Object-rest creates a new config object each render. Preserve the committed
     // config while its values are unchanged so a lifecycle callback replacement is non-reactive.
@@ -282,6 +286,11 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
                 deviceProps: {ownsHandle: true, ...config.deviceProps}
               })
         };
+        const camera = releasedCamera.current;
+        releasedCamera.current = null;
+        if (camera?.viewState && camera.initialViewState === config.initialViewState) {
+          rootConfig.initialViewState = camera.viewState as DeckGLConfiguration['initialViewState'];
+        }
       }
 
       const root: ReconcilerRoot = rootOptions.current
@@ -326,6 +335,14 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         : getCanvasRoot(config.canvas, canvas, resolvedCanvas);
       if (rootElement) {
         return () => {
+          const {initialViewState, viewState} = configCache.current;
+          if (!isExternalOverlay && overlay.current && initialViewState && !viewState) {
+            releasedCamera.current = {
+              initialViewState,
+              // Deck tracks the uncontrolled camera itself, keyed as `initialViewState` is.
+              viewState: (overlay.current as unknown as {viewState: unknown}).viewState
+            };
+          }
           try {
             // Detach first: unmounting the root finalizes the overlay, and an overlay may need its
             // resources to leave its host map.
