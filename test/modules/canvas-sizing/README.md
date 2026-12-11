@@ -13,6 +13,19 @@ This runs `canvas-sizing.spec.ts` in three Vitest projects: `headless` (device p
 part of `yarn test-ci`), `canvas-sizing-dpr-2` and `canvas-sizing-dpr-1.5`. A run takes about a
 minute.
 
+## When to run it
+
+Run `yarn test-canvas-sizing`, then the manual checks below that apply, when a change touches:
+
+- How `Deck` creates or attaches its device, or sizes its canvas and drawing buffer: `deck.ts`,
+  `width`, `height`, `useDevicePixels`, `parent`, `canvas`, `gl`, `device` and resize handling.
+- `@deck.gl/mapbox`, `@deck.gl/maplibre` or `@deck.gl/google-maps` overlays.
+- A luma.gl upgrade, especially changes to `CanvasContext`, `attach` or device creation.
+- Picking or rendering code that converts between CSS pixels and device pixels.
+
+When you fix a sizing bug, add its scenario here, or a check that would have caught it, and its issue
+to the table below.
+
 ## Matrix
 
 **Integrations** (`harness.ts`)
@@ -23,8 +36,8 @@ minute.
 | `deck-canvas` | `Deck` draws into a canvas the app supplies |
 | `maplibre-overlaid` | `MapLibreOverlay`, `interleaved: false` |
 | `maplibre-interleaved` | `MapLibreOverlay`, `interleaved: true` |
-| `mapbox-overlaid` | `MapboxOverlay` on a MapLibre map, `interleaved: false` |
-| `mapbox-interleaved` | `MapboxOverlay` on a MapLibre map, `interleaved: true` |
+| `mapbox-overlaid` | `MapboxOverlay` on a Mapbox GL JS v3 map (MapLibre with an older Mapbox), `interleaved: false` |
+| `mapbox-interleaved` | `MapboxOverlay` on a Mapbox GL JS v3 map (MapLibre with an older Mapbox), `interleaved: true` |
 
 **Pixel ratios:** 1, 2 and 1.5 for every case, plus `useDevicePixels: false` and `2` for the first
 scenarios on the integrations whose canvas Deck owns.
@@ -57,6 +70,8 @@ that is stale after a change fails.
    does without a map.
 5. The last drawn frame has each marker in view at that position. Markers sit near every corner, so
    a frame drawn at a stale size shows up as missing corner markers.
+   Mapbox GL JS v3 draws nothing in headless Chromium, its own background included, so this check is
+   skipped for an interleaved Mapbox map that drew no background.
 6. Picking at each marker in view returns it.
 7. Nothing is logged through `console.error` or `console.warn`, and `onError` is not called.
 
@@ -89,8 +104,9 @@ Run these by hand in `examples/basemap-browser` before merging a sizing change:
   overlaid (#9887 #10703).
 - **Google Maps**, raster and vector maps, interleaved and overlaid, including fullscreen and a CSS
   transform on the map container (#9856 #10056 #10587 #10792). It needs an API key.
-- **Mapbox GL JS v3** with `MapboxOverlay` (#10509 #10709). The suite runs `MapboxOverlay` on a
-  MapLibre map, since Mapbox v3 needs an access token.
+- **Mapbox GL JS with hosted styles** and `MapboxOverlay` (#10509 #10709). The suite runs the
+  installed Mapbox GL JS v3 with an inline style that needs no access token. Before v3, Mapbox uses
+  WebGL 1, so the suite runs `MapboxOverlay` on MapLibre instead and Mapbox needs a manual check.
 - **React with react-map-gl**: `useControl` under StrictMode and `<Map reuseMaps>` switching between
   tabs (#10681 #10688).
 - **Firefox and Safari** (#10624 #9932).

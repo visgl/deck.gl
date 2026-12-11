@@ -86,7 +86,7 @@ const SCENARIOS: Scenario[] = [
     options: {hidden: true},
     async run(fixture) {
       fixture.container.style.display = 'block';
-      await settle();
+      await fixture.waitForDeck();
     }
   },
   {
@@ -162,7 +162,10 @@ const SCENARIOS: Scenario[] = [
   }
 ];
 
-/** Known failures on this branch, each with its open issue. Remove an entry once it passes. */
+/**
+ * Known failures on this branch, each with its open issue. A key is `integration | scenario`, for
+ * every pixel ratio, or `integration | scenario | dpr N` for one. Remove an entry once it passes.
+ */
 const KNOWN_FAILURES: Record<string, string> = {};
 
 let consoleError: ReturnType<typeof vi.spyOn>;
@@ -197,7 +200,7 @@ afterEach(async () => {
 });
 
 /** Messages from the test page that are unrelated to deck.gl. */
-const ENVIRONMENT_MESSAGES = ['Worker failed to load'];
+const ENVIRONMENT_MESSAGES = ['Worker failed to load', 'missing CSS declarations for Mapbox GL JS'];
 
 function getConsoleProblems(): string[] {
   return [...consoleError.mock.calls, ...consoleWarn.mock.calls]
@@ -227,7 +230,8 @@ webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
     for (const scenario of SCENARIOS) {
       if (scenario.integrations && !scenario.integrations.includes(integration)) continue;
       const name = `${integration} | ${scenario.name} (${scenario.issues})`;
-      const known = KNOWN_FAILURES[`${integration} | ${scenario.name} | dpr ${DPR}`];
+      const key = `${integration} | ${scenario.name}`;
+      const known = KNOWN_FAILURES[`${key} | dpr ${DPR}`] ?? KNOWN_FAILURES[key];
       const run = () => runCase(integration, scenario, true);
       if (known) {
         test.fails(`${name} [known: ${known}]`, run);

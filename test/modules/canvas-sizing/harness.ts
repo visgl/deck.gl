@@ -10,6 +10,7 @@ import type {Device} from '@luma.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
+import mapboxgl from 'mapbox-gl';
 import {Map as MapLibreMap} from 'maplibre-gl';
 import {page} from 'vitest/browser';
 
@@ -62,6 +63,9 @@ const BLANK_STYLE = {
 };
 
 type Overlay = MapLibreOverlay | MapboxOverlay;
+
+/** The major version of the installed Mapbox GL JS. */
+const MAPBOX_MAJOR_VERSION = Number(mapboxgl.version.split('.')[0]);
 
 /** WebGL contexts created while a fixture is alive. */
 const fixtureContexts: (WebGLRenderingContext | WebGL2RenderingContext)[] = [];
@@ -163,21 +167,49 @@ export class Fixture {
     );
 
     if (this.hasMap) {
-      this.map = new MapLibreMap({
-        container: this.container,
-        style: BLANK_STYLE,
-        center: [VIEW_STATE.longitude, VIEW_STATE.latitude],
-        zoom: VIEW_STATE.zoom,
-        attributionControl: false,
-        fadeDuration: 0,
-        canvasContextAttributes: {preserveDrawingBuffer: true}
-      });
+      this.map = this.createMap();
       await new Promise<void>(resolve => this.map!.once('load', () => resolve()));
       this.addOverlay();
     } else {
       this.deck = this.createDeck();
     }
-    await this.waitForDeck();
+    // A hidden fixture is checked once shown, which is when its scenario waits for Deck. A map
+    // overlay may not have a viewport until then.
+    if (!this.options.hidden) {
+      await this.waitForDeck();
+    }
+  }
+
+  /**
+   * Creates the basemap: MapLibre for `MapLibreOverlay` and Mapbox GL JS for `MapboxOverlay`. Both
+   * load an inline style with no hosted sources, so Mapbox needs no access token. The scenarios use
+   * only the API the two maps share, so a Mapbox map is typed as a MapLibre one. Mapbox GL JS
+   * before v3 draws with WebGL 1, which interleaved deck.gl cannot share, so with an older version
+   * installed `MapboxOverlay` runs on MapLibre, which it also supports there.
+   */
+  private createMap(): MapLibreMap {
+    const options = {
+      container: this.container,
+      style: BLANK_STYLE,
+      center: [VIEW_STATE.longitude, VIEW_STATE.latitude] as [number, number],
+      zoom: VIEW_STATE.zoom,
+      attributionControl: false,
+      fadeDuration: 0
+    };
+    if (this.integration.startsWith('mapbox') && MAPBOX_MAJOR_VERSION >= 3) {
+      const map = new mapboxgl.Map({
+        ...options,
+        preserveDrawingBuffer: true,
+        testMode: true
+      } as any);
+      // Mapbox GL JS follows window resizes only. Apps resize it with their container, as
+      // react-map-gl does.
+      const observer = new ResizeObserver(() => map.resize());
+      observer.observe(this.container);
+      map.once('remove', () => observer.disconnect());
+      return map as unknown as MapLibreMap;
+    }
+    return new MapLibreMap({...options, canvasContextAttributes: {preserveDrawingBuffer: true}});
   }
 
   createLayers(): Layer[] {
@@ -306,7 +338,12 @@ export class Fixture {
    * - Deck alone: device pixels, which include any CSS zoom on an ancestor.
    */
   getExpectedPixelRatio(): number {
-    if (this.interleaved) return this.map!.getPixelRatio();
+    if (this.interleaved) {
+      // Mapbox GL JS draws at the browser's devicePixelRatio and has no getter for it.
+      return this.integration.startsWith('mapbox') && MAPBOX_MAJOR_VERSION >= 3
+        ? window.devicePixelRatio
+        : this.map!.getPixelRatio();
+    }
     const {useDevicePixels} = this.options;
     if (typeof useDevicePixels === 'number') return useDevicePixels;
     if (!useDevicePixels) return 1;
@@ -395,8 +432,11 @@ export function checkFixture(fixture: Fixture): string[] {
     return ex >= margin && ey >= margin && ex <= cssWidth - margin && ey <= cssHeight - margin;
   };
   const pixels = readCanvas(canvas);
+  // An interleaved basemap draws its white background under the markers. Mapbox GL JS v3 draws
+  // nothing at all in headless Chromium, background included, so its frames can't be checked here.
+  const basemapDrawn = !fixture.interleaved || pixels[3] > 0;
   expected.forEach(([ex, ey], i) => {
-    if (!inView(i)) return;
+    if (!inView(i) || !basemapDrawn) return;
     const px = Math.round((ex * canvas.width) / cssWidth);
     const py = Math.round((ey * canvas.height) / cssHeight);
     if (!isMarkerPixel(pixels, canvas.width, px, py)) {
