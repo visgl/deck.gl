@@ -442,6 +442,77 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
   }
 });
 
+webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', async () => {
+  // A map with `reuseMaps` keeps its context between mounts. If its canvas is resized while no
+  // overlay is attached, the next Deck must not keep the stale drawing buffer size (#10688).
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+  const props = {
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: []
+  };
+
+  const firstDeck = new Deck(props);
+  await waitForRender(firstDeck);
+  const attachedDevice = firstDeck.device!;
+  firstDeck.finalize();
+
+  // The map resizes its canvas while no Deck is attached.
+  canvas.width = 37;
+  canvas.height = 41;
+  attachedDevice.props.onResize?.(attachedDevice.getDefaultCanvasContext(), {
+    oldPixelSize: [1, 1]
+  });
+
+  const deck = new Deck(props);
+  try {
+    await waitForRender(deck);
+    expect(
+      deck.device!.getDefaultCanvasContext().getDrawingBufferSize(),
+      'drawing buffer matches the canvas'
+    ).toEqual([37, 41]);
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
+webglTest('Deck#attached gl keeps a canvas resized before the resize event', async () => {
+  // The map can resize its canvas after the overlay attaches and draw before the resize event
+  // reaches Deck. Deck must draw at the new size rather than write its stale size back.
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+
+  const deck = new Deck({
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: []
+  });
+  try {
+    await waitForRender(deck);
+    canvas.width = 37;
+    canvas.height = 41;
+    deck._drawLayers('test');
+    expect([canvas.width, canvas.height], 'canvas keeps the size its owner set').toEqual([37, 41]);
+    expect(
+      deck.device!.getDefaultCanvasContext().getDrawingBufferSize(),
+      'drawing buffer matches the canvas'
+    ).toEqual([37, 41]);
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
 webglTest('Deck#attached gl resize syncs canvas context drawing buffer', async () => {
   const canvas = document.createElement('canvas');
   canvas.width = 1;
