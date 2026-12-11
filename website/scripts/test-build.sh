@@ -24,7 +24,8 @@ cp "../examples/playground/schema.generated.json" ./static/schema.generated.json
 # clean up cache
 docusaurus clear
 docusaurus build
-if [ -e build/test/apps/examples-v10.html ] || [ -d build/test/apps/examples-v10 ]; then
+if [ -e build/test/apps/examples-v10.html ] || [ -d build/test/apps/examples-v10 ] ||
+   [ -d build/v10-examples ]; then
   echo "The v10 test catalog was included in the website build." >&2
   exit 1
 fi

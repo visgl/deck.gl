@@ -108,6 +108,7 @@ const config = {
   ],
 
   plugins: [
+    ...(!includeV10TestCatalog ? ['./scripts/exclude-legacy-v10-test-assets.cjs'] : []),
     // Publishes /llms.txt (a curated Markdown index of the documentation) and a raw
     // Markdown sibling for every docs page (e.g. /docs/api-reference/json/overview.md),
     // so coding agents can read current deck.gl documentation at inference time.
