@@ -658,6 +658,11 @@ export default class ViewManager<ViewsT extends View[]> {
     return true;
   }
 
+  /**
+   * Creates a viewport for a view, injecting the inferred globe maximum elevation through view
+   * props when the view and resolved view state do not explicitly specify `farZ`,
+   * `farZMultiplier`, or `maximumElevation`.
+   */
   private _makeViewport(
     view: View,
     viewState: AnyViewStateOf<ViewsT>,
@@ -666,21 +671,19 @@ export default class ViewManager<ViewsT extends View[]> {
   ): Viewport | null {
     if (this._autoGlobeMaximumElevation > 0) {
       const viewProps = view.props as GlobeViewProps;
-      const resolvedViewState = view.filterViewState(viewState) as GlobeViewState;
+      const resolvedViewState = view.filterViewState(viewState) as GlobeViewState & {
+        maximumElevation?: number;
+      };
       if (
         viewProps.farZMultiplier === undefined &&
         viewProps.maximumElevation === undefined &&
         resolvedViewState?.farZ === undefined &&
+        resolvedViewState?.maximumElevation === undefined &&
         view.getViewportType(resolvedViewState) === GlobeViewport
       ) {
-        const viewportView = Object.prototype.hasOwnProperty.call(view.props, 'maximumElevation')
-          ? view.clone({maximumElevation: this._autoGlobeMaximumElevation} as any)
-          : view;
-        return viewportView.makeViewport({
-          viewState: {...viewState, maximumElevation: this._autoGlobeMaximumElevation} as any,
-          width,
-          height
-        });
+        return view
+          .clone({maximumElevation: this._autoGlobeMaximumElevation} as any)
+          .makeViewport({viewState, width, height});
       }
     }
     return view.makeViewport({viewState, width, height});

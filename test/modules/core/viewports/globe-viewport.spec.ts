@@ -382,6 +382,13 @@ test('GlobeViewport#maximumElevation keeps high-altitude points inside the far p
 
   const pitched = new GlobeViewport({...options, pitch: 45, zoom: 2, maximumElevation: 35786000});
   expect(pitched.project(geoPoint)[2]).toBeLessThan(1);
+
+  const elevatedTarget = new GlobeViewport({
+    ...options,
+    position: [0, 0, 35786000],
+    maximumElevation: 35786000
+  });
+  expect(elevatedTarget.project(antipodePoint)[2]).toBeLessThan(1);
 });
 
 test('GlobeViewport#maximumElevation preserves defaults and explicit farZ overrides', () => {

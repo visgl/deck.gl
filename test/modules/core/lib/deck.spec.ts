@@ -4,7 +4,7 @@
 
 import {test, expect, vi} from 'vitest';
 import {Deck, GlobeView, Layer, log, MapView} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {LineLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
@@ -1845,6 +1845,95 @@ test('Deck#GlobeView extends far plane from high-altitude layer bounds', async (
     });
     await waitForRender(deck);
     expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
+
+    // Inline viewState without an id on GlobeView still receives inferred elevation.
+    deck.setProps({
+      views: new GlobeView({viewState: {longitude: 0, latitude: 0, zoom: 0}}),
+      layers: [
+        new ScatterplotLayer({
+          id: 'geo-satellites',
+          data: [geoDatum],
+          getPosition: d => d.position,
+          radiusMinPixels: 10
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+
+    // Explicit maximumElevation on viewState is preserved rather than overwritten.
+    deck.setProps({
+      views: new GlobeView({
+        viewState: {longitude: 0, latitude: 0, zoom: 0, maximumElevation: 0} as any
+      }),
+      layers: [
+        new ScatterplotLayer({
+          id: 'geo-satellites',
+          data: [geoDatum],
+          getPosition: d => d.position,
+          radiusMinPixels: 10
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
+
+    // LineLayer endpoint bounds preserve Z and extend the far plane.
+    deck.setProps({
+      views: new GlobeView(),
+      layers: [
+        new LineLayer({
+          id: 'geo-lines',
+          data: [{source: [0, 0, 0], target: geoPosition}],
+          getSourcePosition: d => d.source,
+          getTargetPosition: d => d.target
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+
+    // modelMatrix Z translation extends the far plane for surface input positions.
+    deck.setProps({
+      layers: [
+        new ScatterplotLayer({
+          id: 'transformed-satellites',
+          data: [{position: [135, 0, 0]}],
+          getPosition: d => d.position,
+          modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 35786000, 1]
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+
+    // Explicit WGS84 coordinateSystem extends the far plane.
+    deck.setProps({
+      layers: [
+        new ScatterplotLayer({
+          id: 'wgs84-satellites',
+          coordinateSystem: 'WGS84',
+          data: [geoDatum],
+          getPosition: d => d.position
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+
+    // Default coordinateSystem with coordinateOrigin Z extends the far plane.
+    deck.setProps({
+      layers: [
+        new ScatterplotLayer({
+          id: 'origin-satellites',
+          coordinateOrigin: [0, 0, 35786000],
+          data: [{position: [135, 0, 0]}],
+          getPosition: d => d.position
+        })
+      ]
+    });
+    await waitForRender(deck);
+    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
   } finally {
     finalizeOwnedDeck(deck);
   }
