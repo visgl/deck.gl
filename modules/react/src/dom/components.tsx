@@ -340,7 +340,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       if (pending && pendingReleases.has(pending)) {
         cancelPendingRelease(pending);
         if (pending.rootElement !== rootElement) {
-          pending.release();
+          releaseRoot(pending);
         }
       }
     }
