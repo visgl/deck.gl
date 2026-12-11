@@ -726,8 +726,8 @@ __metadata:
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
     "@deck.gl/layers": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -740,8 +740,8 @@ __metadata:
   peerDependencies:
     "@arcgis/core": ^4.0.0 || ^5.2.12
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -774,8 +774,8 @@ __metadata:
     "@deck.gl/extensions": ~10.0.0-alpha
     "@deck.gl/geo-layers": ~10.0.0-alpha
     "@deck.gl/layers": ~10.0.0-alpha
-    "@loaders.gl/core": ^5.0.5
-    "@luma.gl/core": ^10.0.3
+    "@loaders.gl/core": ~5.0.7
+    "@luma.gl/core": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -814,8 +814,8 @@ __metadata:
     "@math.gl/core": "npm:~5.0.6"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -844,9 +844,9 @@ __metadata:
     "@deck.gl/extensions": ~10.0.0-alpha
     "@deck.gl/layers": ~10.0.0-alpha
     "@deck.gl/mesh-layers": ~10.0.0-alpha
-    "@loaders.gl/core": ^5.0.5
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
+    "@loaders.gl/core": ~5.0.7
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -859,7 +859,7 @@ __metadata:
     "@types/google.maps": "npm:^3.48.6"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
+    "@luma.gl/core": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -919,9 +919,9 @@ __metadata:
     earcut: "npm:^2.2.4"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@loaders.gl/core": ^5.0.5
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
+    "@loaders.gl/core": ~5.0.7
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -933,8 +933,8 @@ __metadata:
     "@math.gl/geospatial": "npm:~5.0.6"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
-    "@math.gl/geospatial": ^5.0.6
+    "@luma.gl/core": ~10.0.4
+    "@math.gl/geospatial": ~5.0.6
   languageName: unknown
   linkType: soft
 
@@ -949,7 +949,7 @@ __metadata:
     maplibre-gl-v6: "npm:maplibre-gl@6.0.0"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
+    "@luma.gl/core": ~10.0.4
     maplibre-gl: ^4.5.1 || ^5.0.0 || ^6.0.0
   languageName: unknown
   linkType: soft
@@ -965,9 +965,9 @@ __metadata:
     "@luma.gl/shaders": "npm:~10.0.4"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
-    "@luma.gl/shaders": ^10.0.3
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
+    "@luma.gl/shaders": ~10.0.4
   languageName: unknown
   linkType: soft
 
@@ -1043,8 +1043,8 @@ __metadata:
     "@luma.gl/core": "npm:~10.0.4"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
-    "@luma.gl/engine": ^10.0.3
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/engine": ~10.0.4
     vitest: ^4.0.18 || ^5.0.0
   peerDependenciesMeta:
     vitest:
@@ -1061,7 +1061,7 @@ __metadata:
     probe.gl: "npm:~5.0.0"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-    "@luma.gl/core": ^10.0.3
+    "@luma.gl/core": ~10.0.4
   languageName: unknown
   linkType: soft
 

@@ -55,9 +55,9 @@
   },
   "peerDependencies": {
     "@deck.gl/core": "~10.0.0-alpha",
-    "@luma.gl/core": "^10.0.3",
-    "@luma.gl/engine": "^10.0.3",
-    "@luma.gl/shaders": "^10.0.3"
+    "@luma.gl/core": "~10.0.4",
+    "@luma.gl/engine": "~10.0.4",
+    "@luma.gl/shaders": "~10.0.4"
   },
   "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"
 }
