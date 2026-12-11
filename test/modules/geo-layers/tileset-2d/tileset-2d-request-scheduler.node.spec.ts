@@ -52,3 +52,15 @@ test('Tileset2D uses a requestScheduler that setOptions sets later', async () =>
   expect(tileIds.length).toBe(tileset.selectedTiles!.length);
   tileset.finalize();
 });
+
+test('Tileset2D keeps the requestScheduler when maxRequests or debounceTime changes', async () => {
+  const {scheduler, tileIds} = makeScheduler();
+  const tileset = new Tileset2D({getTileData: () => [], requestScheduler: scheduler});
+  tileset.setOptions({maxRequests: 2, debounceTime: 10});
+
+  tileset.update(VIEWPORT, {zRange: null, modelMatrix: null});
+  await vi.waitFor(() => expect(tileset.isLoaded).toBe(true));
+
+  expect(tileIds.length).toBe(tileset.selectedTiles!.length);
+  tileset.finalize();
+});
