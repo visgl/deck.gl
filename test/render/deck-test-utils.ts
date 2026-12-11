@@ -7,8 +7,8 @@ import {commands} from 'vitest/browser';
 import {Deck, MapView} from '@deck.gl/core';
 import {luma} from '@luma.gl/core';
 import type {Device} from '@luma.gl/core';
-import {webgl2Adapter} from '@luma.gl/webgl';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {WIDTH, HEIGHT, OS} from './constants';
 
 export type TestDeviceType = 'webgl' | 'webgpu';
@@ -27,6 +27,12 @@ export interface TestCase {
   imageDiffOptions?: {
     threshold?: number;
     tolerance?: number;
+    /**
+     * pixelmatch detects antialiased pixels and excludes them from the mismatch count by
+     * default, which makes a diff blind to changes that only affect edge coverage. Set to
+     * `true` when antialiasing itself is what the test is checking.
+     */
+    includeAA?: boolean;
   };
 }
 
@@ -45,10 +51,16 @@ export interface DeviceLossState {
 /**
  * Creates a device and canvas for a render test.
  */
-export function createTestDevice(type: TestDeviceType, container: HTMLDivElement): Promise<Device> {
+export function createTestDevice(
+  type: TestDeviceType,
+  container: HTMLDivElement,
+  /** Additional WebGL context attributes. MSAA is disabled by default. */
+  webgl?: {antialias?: boolean}
+): Promise<Device> {
   return luma.createDevice({
     type,
     adapters: type === 'webgl' ? [webgl2Adapter] : [webgpuAdapter],
+    webgl: type === 'webgl' ? {antialias: false, ...webgl} : undefined,
     createCanvasContext: {
       container,
       width: WIDTH,
@@ -174,6 +186,13 @@ function getCanvasRegion(deck: Deck | null) {
   };
 }
 
+function areViewsReady(deck: Deck): boolean {
+  const viewports = deck.getViewports();
+  // A synchronous view can render while another view is still resolving its CRS.
+  // Wait for every requested view so callbacks and snapshots see the complete scene.
+  return deck.getViews().every(view => viewports.some(viewport => viewport.id === view.id));
+}
+
 /**
  * Runs a single render test case.
  * Creates a Deck instance, waits for render completion, captures and diffs screenshot.
@@ -226,8 +245,7 @@ export async function runRenderTest(
           // @ts-expect-error Accessing protected layerManager
           const currentLayers = ctx.deck!.layerManager?.getLayers() || [];
 
-          // Skip if no layers yet (Deck still initializing)
-          if (currentLayers.length === 0) {
+          if (currentLayers.length === 0 || !areViewsReady(ctx.deck!)) {
             return;
           }
 
@@ -250,10 +268,13 @@ export async function runRenderTest(
 }
 
 /**
- * Captures and diffs a screenshot against a golden image.
- * Used by both runRenderTest and updateDeckForTest.
+ * Captures the deck canvas and diffs it against the test case's golden image.
+ * Used by runRenderTest, updateDeckForTest and specs that create their own Deck.
  */
-async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext): Promise<void> {
+export async function captureAndDiffScreenshot(
+  testCase: Pick<TestCase, 'name' | 'goldenImage' | 'imageDiffOptions'>,
+  ctx: Pick<DeckTestContext, 'deck' | 'device'>
+): Promise<void> {
   const {name, goldenImage, imageDiffOptions} = testCase;
   const goldenImagePath = goldenImage.split('golden-images/').at(-1)!;
   const deviceType = ctx.device?.type ?? 'webgl';
@@ -281,6 +302,7 @@ async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext
     region,
     threshold: imageDiffOptions?.threshold ?? 0.99,
     tolerance: 0.1,
+    includeAA: imageDiffOptions?.includeAA ?? false,
     includeEmpty: false,
     platform: OS,
     saveOnFail: true,
@@ -347,8 +369,7 @@ export async function updateDeckForTest(
           // @ts-expect-error Accessing protected layerManager
           const currentLayers = ctx.deck!.layerManager?.getLayers() || [];
 
-          // Skip if no layers yet (Deck still initializing)
-          if (currentLayers.length === 0) {
+          if (currentLayers.length === 0 || !areViewsReady(ctx.deck!)) {
             return;
           }
 

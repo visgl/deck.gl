@@ -2,24 +2,27 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {ParquetLoader} from '@loaders.gl/tables/parquet';
+import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
 import type {Device} from '@luma.gl/core';
-import {ContourLayer} from '@deck.gl/aggregation-layers';
+import {ContourLayer} from '@deck.gl/react/aggregation-layers';
 
 import type {ContourLayerProps} from '@deck.gl/aggregation-layers';
 import type {PickingInfo, MapViewState} from '@deck.gl/core';
 
 const DATA_URL =
-  'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/contour/covid-by-county.json'; // eslint-disable-line
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/ea4a0a0a3fa71ee94ed381ce2691431cca864f88/website/covid-by-county.parquet';
 
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 40,
   zoom: 3,
-  maxZoom: 10
+  pitch: 0,
+  bearing: 0
 };
 
 export const BANDS: ContourLayerProps['contours'] = [
@@ -42,46 +45,22 @@ export const LINES: ContourLayerProps['contours'] = [
 
 const MS_PER_WEEK = 1000 * 60 * 60 * 24 * 7;
 
-type CaseReport = {
-  state: string;
-  county: string;
-  longitude: number;
-  latitude: number;
-  population: number;
-  casesByWeek: {[week: number]: number};
-};
-
 export default function App({
   device,
   data = DATA_URL,
   week = 35,
   contours = BANDS,
   cellSize = 60000,
-  mapStyle = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+  mapStyle = 'https://tiles.openfreemap.org/styles/dark'
 }: {
   device?: Device;
-  data?: string | CaseReport[];
+  data?: string;
   week?: number;
   contours?: ContourLayerProps['contours'];
   cellSize?: number;
   mapStyle?: string;
 }) {
-  const layers = [
-    new ContourLayer<CaseReport>({
-      data,
-      id: 'contour-layer',
-      getPosition: d => [d.longitude, d.latitude],
-      getWeight: d => ((d.casesByWeek[week] || 0) / d.population) * 1e5,
-      updateTriggers: {
-        getWeight: week
-      },
-      pickable: true,
-      aggregation: 'MAX',
-      contours,
-      cellSize
-    })
-  ];
-
+  const [map, setMap] = useState<MapRef | null>(null);
   const getTooltip = (info: PickingInfo) => {
     if (!info.object) {
       return null;
@@ -103,16 +82,32 @@ export default function App({
   };
 
   return (
-    <DeckGL
-      device={device}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      layers={layers}
-      getTooltip={getTooltip}
-      style={{mixBlendMode: 'lighten'}}
+      maxZoom={10}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip} style={{mixBlendMode: 'lighten'}}>
+        <ContourLayer
+          // Sample row: {longitude: -75.5024, latitude: 39.084, population: 180786, casesByWeek: [0, 0, ...]}
+          data={data}
+          loaders={[ParquetLoader]}
+          loadOptions={{parquet: {workerUrl: parquetWorkerUrl}}}
+          id="contour-layer"
+          getPosition={{sql: 'ARRAY[longitude, latitude]'}}
+          getWeight={{
+            sql: `CAST(COALESCE(casesByWeek[${week + 1}], 0) AS DOUBLE PRECISION) *
+          CAST(100000 AS DOUBLE PRECISION) / CAST(population AS DOUBLE PRECISION)`
+          }}
+          pickable={true}
+          aggregation="MAX"
+          contours={contours}
+          cellSize={cellSize}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

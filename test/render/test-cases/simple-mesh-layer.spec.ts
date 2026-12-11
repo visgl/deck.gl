@@ -8,13 +8,14 @@ import type {TestCase} from '../deck-test-utils';
 
 import {
   OrbitView,
-  COORDINATE_SYSTEM,
+  GlobeView,
   LightingEffect,
   AmbientLight,
+  DirectionalLight,
   PointLight
 } from '@deck.gl/core';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 import {CubeGeometry, SphereGeometry} from '@luma.gl/engine';
 const cube = new CubeGeometry();
 
@@ -27,6 +28,19 @@ const sphereNoNormal = {
   attributes: {
     positions: sphere.attributes.POSITION,
     texCoords: sphere.attributes.TEXCOORD_0
+  }
+};
+
+const groundPlane = {
+  attributes: {
+    positions: {
+      size: 3,
+      value: new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0])
+    },
+    normals: {
+      size: 3,
+      value: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])
+    }
   }
 };
 
@@ -55,7 +69,7 @@ const testCases = [
         sizeScale: 30,
         modelMatrix: new Matrix4().translate([0, 0, 1000]),
         coordinateOrigin: [-122.45, 37.75, 0],
-        coordinateSystem: COORDINATE_SYSTEM.LNGLAT_OFFSETS,
+        coordinateSystem: 'lnglat-offsets',
         getPosition: d => [d.position[0] / 1e5, d.position[1] / 1e5, 10],
         getColor: d => d.color,
         getOrientation: d => d.orientation
@@ -85,7 +99,7 @@ const testCases = [
         data: meshSampleData,
         mesh: cube,
         sizeScale: 30,
-        coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+        coordinateSystem: 'cartesian',
         modelMatrix: new Matrix4().rotateX((-45 / 180) * Math.PI),
         getPosition: d => d.position,
         getColor: d => d.color,
@@ -110,7 +124,7 @@ const testCases = [
         mesh: cube,
         sizeScale: 30,
         coordinateOrigin: [-122.45, 37.75, 0],
-        coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+        coordinateSystem: 'meter-offsets',
         modelMatrix: new Matrix4().rotateX((-45 / 180) * Math.PI),
         getPosition: d => d.position,
         getColor: d => d.color,
@@ -118,6 +132,43 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/simple-mesh-layer-meter-offsets.png'
+  },
+  {
+    // A ground plane and a floating box in meter offsets on the globe, lit straight down along
+    // local up at the origin, in globe common space.
+    // Golden: the ground and box top are equally bright; the box sides are as dark as ambient alone.
+    name: 'simple-mesh-layer-globe-meter-offsets-local-up',
+    views: [new GlobeView()],
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 0.5}),
+        dirLight: new DirectionalLight({direction: [0.668, -0.424, -0.612]})
+      })
+    ],
+    viewState: {latitude: 37.74, longitude: -122.4, zoom: 10, pitch: 45, bearing: 20},
+    layers: [
+      new SimpleMeshLayer({
+        id: 'ground',
+        data: [0],
+        mesh: groundPlane,
+        sizeScale: 20000,
+        coordinateSystem: 'meter-offsets',
+        coordinateOrigin: [-122.4, 37.74, 0],
+        getPosition: d => [0, 0, 0],
+        getColor: [200, 200, 200]
+      }),
+      new SimpleMeshLayer({
+        id: 'box',
+        data: [0],
+        mesh: cube,
+        sizeScale: 2000,
+        coordinateSystem: 'meter-offsets',
+        coordinateOrigin: [-122.4, 37.74, 0],
+        getPosition: d => [0, 0, 5000],
+        getColor: [230, 80, 60]
+      })
+    ],
+    goldenImage: './test/render/golden-images/simple-mesh-layer-globe-meter-offsets-local-up.png'
   },
   {
     name: 'simple-mesh-layer-shading-smooth',

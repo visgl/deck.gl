@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {AmbientLight, PointLight, LightingEffect} from '@deck.gl/core';
-import {HexagonLayer} from '@deck.gl/aggregation-layers';
-import {DeckGL} from '@deck.gl/react';
-import {CSVLoader} from '@loaders.gl/csv';
-import {load} from '@loaders.gl/core';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {AmbientLight, PointLight} from '@deck.gl/core';
+import {LightingEffect} from '@deck.gl/react/core';
+import {HexagonLayer} from '@deck.gl/react/aggregation-layers';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {CSVLoader} from '@loaders.gl/tables/csv';
+import {isArrowTable} from '@math.gl/core/arrow';
 
 import type {Color, PickingInfo, MapViewState} from '@deck.gl/core';
 import type {Device} from '@luma.gl/core';
@@ -35,19 +36,15 @@ const pointLight2 = new PointLight({
   position: [-3.807751, 54.104682, 8000]
 });
 
-const lightingEffect = new LightingEffect({ambientLight, pointLight1, pointLight2});
-
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -1.415727,
   latitude: 52.232395,
   zoom: 6.6,
-  minZoom: 5,
-  maxZoom: 15,
   pitch: 40.5,
   bearing: -27
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 export const colorRange: Color[] = [
   [1, 152, 189],
@@ -72,71 +69,78 @@ function getTooltip({object}: PickingInfo) {
     ${count} Accidents`;
 }
 
-type DataPoint = [longitude: number, latitude: number];
+/** Coordinates selected by the CSV query. */
+type DataPoint = {lng: number; lat: number};
 
 export default function App({
-  data = null,
   mapStyle = MAP_STYLE,
   radius = 1000,
   upperPercentile = 100,
   coverage = 1,
-  device
+  device,
+  onDataLoad
 }: {
-  data?: DataPoint[] | null;
   mapStyle?: string;
   radius?: number;
   upperPercentile?: number;
   coverage?: number;
   device?: Device;
+  onDataLoad?: (count: number) => void;
 }) {
-  const layers = [
-    new HexagonLayer<DataPoint>({
-      id: 'heatmap',
-      gpuAggregation: true,
-      colorRange,
-      coverage,
-      data,
-      elevationRange: [0, 3000],
-      elevationScale: data && data.length ? 50 : 0,
-      extruded: true,
-      getPosition: d => d,
-      pickable: true,
-      radius,
-      upperPercentile,
-      material: {
-        ambient: 0.64,
-        diffuse: 0.6,
-        shininess: 32,
-        specularColor: [51, 51, 51]
-      },
-
-      transitions: {
-        elevationScale: 3000
-      }
-    })
-  ];
-
+  const [map, setMap] = useState<MapRef | null>(null);
+  const [hasData, setHasData] = useState(false);
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
-      effects={[lightingEffect]}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={15}
+      minZoom={5}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <LightingEffect
+          ambientLight={ambientLight}
+          pointLight1={pointLight1}
+          pointLight2={pointLight2}
+        />
+        <HexagonLayer<DataPoint>
+          id="heatmap"
+          gpuAggregation={true}
+          colorRange={colorRange}
+          coverage={coverage}
+          // Sample row (lng,lat): -0.198465,51.505538
+          data={DATA_URL}
+          loaders={[CSVLoader]}
+          query="SELECT lng, lat WHERE lng IS NOT NULL AND lat IS NOT NULL"
+          elevationRange={[0, 3000]}
+          elevationScale={hasData ? 50 : 0}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              setHasData(true);
+              onDataLoad?.(table.numRows);
+            }
+          }}
+          extruded={true}
+          getPosition={{sql: 'ARRAY[lng, lat]'}}
+          pickable={true}
+          radius={radius}
+          upperPercentile={upperPercentile}
+          material={{
+            ambient: 0.64,
+            diffuse: 0.6,
+            shininess: 32,
+            specularColor: [51, 51, 51]
+          }}
+          transitions={{
+            elevationScale: 3000
+          }}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 
-export async function renderToDOM(container: HTMLDivElement) {
-  const root = createRoot(container);
-  root.render(<App />);
-
-  const data = (await load(DATA_URL, CSVLoader)).data;
-  const points: DataPoint[] = data
-    .map(d => (Number.isFinite(d.lng) ? [d.lng, d.lat] : null))
-    .filter(Boolean);
-  root.render(<App data={points} />);
+export function renderToDOM(container: HTMLDivElement) {
+  createRoot(container).render(<App />);
 }

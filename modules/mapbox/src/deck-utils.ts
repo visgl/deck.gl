@@ -2,16 +2,65 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, _GlobeView as GlobeView, _flatten as flatten} from '@deck.gl/core';
+import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '@deck.gl/core';
 import type {Viewport, MapViewState, Layer} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type MapboxLayerGroup from './mapbox-layer-group';
-import type {LayerOverlayProps, Map} from './types';
+import type {CameraOptions, MapboxLayerProps, Map} from './types';
 import {getLayerGroupId} from './resolve-layer-groups';
 
-import {lngLatToWorld, unitsPerMeter} from '@math.gl/web-mercator';
+import {lngLatToWorld, unitsPerMeter} from '@math.gl/geospatial/web-mercator';
 
 export const MAPBOX_VIEW_ID = 'mapbox';
+
+/** A deck.gl view state with the transition props a widget or app may pass. */
+type MapViewStateChange = Partial<MapViewState> & {
+  transitionDuration?: number | 'auto';
+  transitionInterpolator?: unknown;
+};
+
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * The map owns the camera, so deck.gl's own transitions don't apply: a `FlyToInterpolator` or an
+ * `'auto'` duration flies, a positive duration eases, and anything else jumps.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(map: Map, viewState: MapViewStateChange): void {
+  const {longitude, latitude, zoom, bearing, pitch, transitionDuration, transitionInterpolator} =
+    viewState;
+  const camera: CameraOptions = {
+    ...(longitude !== undefined && latitude !== undefined && {center: [longitude, latitude]}),
+    ...(zoom !== undefined && {zoom: zoom - getTerrainZoomOffset(map)}),
+    ...(bearing !== undefined && {bearing}),
+    ...(pitch !== undefined && {pitch})
+  };
+
+  if (transitionInterpolator instanceof FlyToInterpolator || transitionDuration === 'auto') {
+    map.flyTo(
+      typeof transitionDuration === 'number' ? {...camera, duration: transitionDuration} : camera
+    );
+  } else if (typeof transitionDuration === 'number' && transitionDuration > 0) {
+    map.easeTo({...camera, duration: transitionDuration});
+  } else {
+    map.jumpTo(camera);
+  }
+}
+
+/**
+ * With terrain, mapbox-gl v2+ reports a zoom that `getViewState` replaces with the zoom of the
+ * terrain surface, so deck.gl's view state is offset from the map's own zoom. A zoom coming back
+ * from deck.gl has to be shifted by the same amount.
+ * @param map The map
+ * @returns deck.gl's zoom minus the map's zoom, or 0 without mapbox-gl terrain
+ */
+function getTerrainZoomOffset(map: Map): number {
+  if (!map.getTerrain?.() || !map.getFreeCameraOptions) {
+    return 0;
+  }
+  const offset = getViewState(map).zoom - map.getZoom();
+  return Number.isFinite(offset) ? offset : 0;
+}
 
 type UserData = {
   currentViewport?: Viewport | null;
@@ -64,8 +113,10 @@ export function getDeckInstance({
     watchMapMove(deck, map);
   } else {
     deckProps.onLoad = () => {
-      onLoad?.();
       watchMapMove(deck, map);
+      // Sync any camera changes made by the app between control creation and Deck initialization
+      onMapMove(deck, map);
+      onLoad?.();
     };
   }
 
@@ -146,7 +197,7 @@ export function drawLayerGroup(
         return false;
       }
 
-      const layer = params.layer as Layer<LayerOverlayProps>;
+      const layer = params.layer as Layer<MapboxLayerProps>;
       if (layer.props.beforeId === group.beforeId && layer.props.slot === group.slot) {
         return true;
       }
@@ -157,13 +208,23 @@ export function drawLayerGroup(
   });
 }
 
+/**
+ * Throws if `map` is a MapLibre GL JS map, which `@deck.gl/maplibre` supports.
+ * MapLibre names its canvas `maplibregl-canvas`, and Mapbox GL JS `mapboxgl-canvas`.
+ * @param map The map the overlay was added to.
+ */
+export function assertMapboxMap(map: Map): void {
+  if (map.getCanvas?.()?.classList?.contains('maplibregl-canvas')) {
+    throw new Error(
+      "MapboxOverlay does not support MapLibre GL JS. Use MapLibreOverlay from '@deck.gl/maplibre', " +
+        "which takes the same props; its map view has the id 'maplibre'. " +
+        'See https://deck.gl/docs/upgrade-guide'
+    );
+  }
+}
+
 export function getProjection(map: Map): 'mercator' | 'globe' {
-  const projection = map.getProjection?.();
-  const type =
-    // maplibre projection spec
-    projection?.type ||
-    // mapbox projection spec
-    projection?.name;
+  const type = map.getProjection?.()?.name;
   if (type === 'globe') {
     return 'globe';
   }
@@ -255,23 +316,7 @@ function centerCameraOnTerrain(map: Map, viewState: MapViewState) {
     const surfaceElevation = cameraZ - cameraZFromSurface;
     viewState.position = [0, 0, surfaceElevation / unitsPerMeter(latitude)];
   }
-  // @ts-ignore transform is not typed
-  else if (typeof map.transform.elevation === 'number') {
-    // maplibre-gl
-    // @ts-ignore transform is not typed
-    viewState.position = [0, 0, map.transform.elevation];
-  }
 }
-
-// Since maplibre-gl@5
-// https://github.com/maplibre/maplibre-gl-js/blob/main/src/style/style_layer/custom_style_layer.ts
-type MaplibreRenderParameters = {
-  farZ: number;
-  nearZ: number;
-  fov: number;
-  modelViewProjectionMatrix: number[];
-  projectionMatrix: number[];
-};
 
 function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport | null {
   const viewState = getViewState(map);
@@ -285,10 +330,9 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
   }
 
   // Get the base map near/far plane
-  // renderParameters is maplibre API but not mapbox
   // Transform is not an official API, properties could be undefined for older versions
-  const nearZ = (renderParameters as MaplibreRenderParameters)?.nearZ ?? map.transform._nearZ;
-  const farZ = (renderParameters as MaplibreRenderParameters)?.farZ ?? map.transform._farZ;
+  const nearZ = map.transform._nearZ;
+  const farZ = map.transform._farZ;
   if (Number.isFinite(nearZ)) {
     viewState.nearZ = nearZ / map.transform.height;
     viewState.farZ = farZ / map.transform.height;
@@ -304,7 +348,7 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
 
 function afterRender(deck: Deck, map: Map): void {
   // Draw non-Mapbox layers (layers that don't have a corresponding MapboxLayerGroup on the map)
-  const deckLayers = flatten(deck.props.layers, Boolean) as Layer<LayerOverlayProps>[];
+  const deckLayers = flatten(deck.props.layers, Boolean) as Layer<MapboxLayerProps>[];
   const hasNonMapboxLayers = deckLayers.some(
     layer => layer && !map.getLayer(getLayerGroupId(layer))
   );
@@ -328,7 +372,7 @@ function afterRender(deck: Deck, map: Map): void {
       layerFilter: params =>
         (!deck.props.layerFilter || deck.props.layerFilter(params)) &&
         (params.viewport.id !== MAPBOX_VIEW_ID ||
-          !map.getLayer(getLayerGroupId(params.layer as Layer<LayerOverlayProps>))),
+          !map.getLayer(getLayerGroupId(params.layer as Layer<MapboxLayerProps>))),
       clearCanvas: false
     });
   } else {

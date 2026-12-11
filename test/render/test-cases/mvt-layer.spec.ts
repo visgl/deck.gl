@@ -7,7 +7,7 @@ import {runRenderTestSuite} from '../render-test-suite';
 import type {TestCase} from '../deck-test-utils';
 
 import {MVTLayer} from '@deck.gl/geo-layers';
-import {MVTLoader} from '@loaders.gl/mvt';
+import {MVTLoader} from '@loaders.gl/tiles/mvt';
 
 function createMVTLayer(id, {highlight = false, binary = false, holes = false} = {}) {
   let goldenImage;
@@ -77,9 +77,6 @@ const testCases = [
   createMVTLayer('mvt-with-holes-binary', {binary: true, holes: true})
 ];
 
-describe.each([
-  'webgl'
-  // 'webgpu'
-] as const)('%s', deviceType => {
+describe.each(['webgl', 'webgpu'] as const)('%s', deviceType => {
   runRenderTestSuite(testCases as TestCase[], deviceType);
 });

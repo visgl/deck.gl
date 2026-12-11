@@ -4,10 +4,12 @@
 
 import React, {useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {MapView, type PickingInfo} from '@deck.gl/core';
+import type {PickingInfo} from '@deck.gl/core';
 import {DataFilterExtension} from '@deck.gl/extensions';
 import {GeoJsonLayer, ArcLayer} from '@deck.gl/layers';
 import {_WMSLayer as WMSLayer} from '@deck.gl/geo-layers';
+import {DeckGL} from '@deck.gl/react';
+import {MapView} from '@deck.gl/react/core';
 import {
   CompassWidget,
   ZoomWidget,
@@ -26,9 +28,8 @@ import {
   ContextMenuWidget,
   _TimelineWidget,
   _StatsWidget,
-  DeckGL,
-  type InfoWidgetProps
-} from '@deck.gl/react';
+  type InfoWidgetComponentProps
+} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 // source: Natural Earth http://www.naturalearthdata.com/ via geojson.xyz
@@ -37,6 +38,7 @@ const COUNTRIES =
 const AIR_PORTS =
   'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_airports.geojson';
 
+/** The starting camera. */
 const INITIAL_VIEW_STATE = {
   latitude: 51.47,
   longitude: 0.45,
@@ -45,6 +47,10 @@ const INITIAL_VIEW_STATE = {
   pitch: 30
 };
 
+/**
+ * Creates the app's layers.
+ * @param filterRange The range of airport ranks to show.
+ */
 function getLayers(filterRange = [2, 9]) {
   return [
     new WMSLayer({
@@ -89,7 +95,8 @@ function getLayers(filterRange = [2, 9]) {
   ];
 }
 
-const getTooltip: InfoWidgetProps['getTooltip'] = (info, widget) => {
+/** Shows an airport's name on hover, and its details on click. */
+const getTooltip: InfoWidgetComponentProps['getTooltip'] = (info, widget) => {
   if (!info.object || info.layer?.id !== 'airports') {
     return null;
   }
@@ -115,6 +122,7 @@ ${info.object.properties.featureclass} (${info.object.properties.location})
   };
 };
 
+/** Creates the pin element that marks the popup's position. */
 function createPin() {
   const div = document.createElement('div');
   Object.assign(div.style, {
@@ -127,8 +135,11 @@ function createPin() {
   return div;
 }
 
+/** Every widget on a map, as components from `@deck.gl/react/widgets`. */
 function App() {
+  /** The layers, rebuilt when the timeline changes the filter range. */
   const [layers, setLayers] = useState(() => getLayers());
+  /** The popup's marker element, created once. */
   const pinRef = useRef<HTMLElement | null>(null);
 
   if (!pinRef.current) {
@@ -136,12 +147,11 @@ function App() {
   }
 
   return (
-    <DeckGL
-      views={new MapView({repeat: true})}
-      initialViewState={INITIAL_VIEW_STATE}
-      controller
-      layers={layers}
-    >
+    <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+      <MapView repeat />
+      {layers.map(layer => (
+        <deckLayer key={layer.id} layer={layer} />
+      ))}
       <_GeocoderWidget geocoder="coordinates" _geolocation />
       <ZoomWidget />
       <CompassWidget />

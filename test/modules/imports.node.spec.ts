@@ -5,7 +5,7 @@
 import {test, expect, describe} from 'vitest';
 import '@luma.gl/core';
 
-import DeckGL from 'deck.gl';
+import {DeckGL} from 'deck.gl';
 import * as deck from 'deck.gl';
 
 import * as layers from '@deck.gl/layers';
@@ -18,6 +18,7 @@ import * as core from '@deck.gl/core';
 import * as json from '@deck.gl/json';
 import * as googleMaps from '@deck.gl/google-maps';
 import * as mapbox from '@deck.gl/mapbox';
+import * as maplibre from '@deck.gl/maplibre';
 import * as react from '@deck.gl/react';
 import * as testUtils from '@deck.gl/test-utils';
 
@@ -64,6 +65,7 @@ describe('Top-level imports', () => {
       'No empty top-level export in @deck.gl/google-maps'
     ).toBeFalsy();
     expect(hasEmptyExports(mapbox), 'No empty top-level export in @deck.gl/mapbox').toBeFalsy();
+    expect(hasEmptyExports(maplibre), 'No empty top-level export in @deck.gl/maplibre').toBeFalsy();
     expect(hasEmptyExports(react), 'No empty top-level export in @deck.gl/react').toBeFalsy();
     expect(
       hasEmptyExports(testUtils),
@@ -77,19 +79,45 @@ describe('Top-level imports', () => {
     expect(deck.ScreenGridLayer, 'ScreenGridLayer symbol imported').toBeTruthy();
     expect(deck.ArcLayer, 'ArcLayer symbol imported').toBeTruthy();
     expect(deck.LineLayer, 'LineLayer symbol imported').toBeTruthy();
+    expect(deck.MapLibreOverlay, 'MapLibreOverlay symbol imported').toBeTruthy();
 
-    expect(deck.COORDINATE_SYSTEM.LNGLAT, 'COORDINATE_SYSTEM.LNGLAT imported').toBe('lnglat');
-    expect(deck.COORDINATE_SYSTEM.METER_OFFSETS, 'COORDINATE_SYSTEM.METERS imported').toBe(
-      'meter-offsets'
-    );
-    expect(deck.COORDINATE_SYSTEM.CARTESIAN, 'COORDINATE_SYSTEM.CARTESIAN imported').toBe(
-      'cartesian'
-    );
+    for (const exports of [core, deck]) {
+      expect(exports).not.toHaveProperty('COORDINATE_SYSTEM');
+      expect(exports).not.toHaveProperty('PROJECTION_MODE');
+      expect(exports).not.toHaveProperty('_PROJECTION_MODE');
+    }
   });
 
-  test('deck.gl default import', () => {
-    expect(DeckGL, 'DeckGL symbol imported from /react').toBeTruthy();
+  test('GlobeView exports', () => {
+    for (const exports of [core, deck]) {
+      for (const name of ['GlobeView', 'GlobeViewport', 'GlobeController']) {
+        expect(exports[name], `${name} is exported`).toBeTruthy();
+        expect(exports[`_${name}`], `_${name} is a deprecated alias`).toBe(exports[name]);
+      }
+    }
   });
+
+  test('deck.gl React exports', () => {
+    expect(DeckGL, 'DeckGL is the @deck.gl/react renderer').toBe(react.DeckGL);
+    for (const name of [
+      'createDeckGL',
+      'Html',
+      'useAfterRender',
+      'useDeck',
+      'useProjection',
+      'useViewState'
+    ]) {
+      expect(deck[name], `${name} is re-exported from @deck.gl/react`).toBe(react[name]);
+    }
+    expect('default' in deck, 'deck.gl has no default export').toBe(false);
+  });
+});
+
+test('deck.gl re-exports experimental 2D tile layers', () => {
+  for (const name of ['_Tile2DLayer', '_MVT2DLayer'] as const) {
+    expect(geoLayers[name]).toBeTypeOf('function');
+    expect(deck[name]).toBe(geoLayers[name]);
+  }
 });
 
 test('deck.gl re-exports', () => {
@@ -123,5 +151,9 @@ test('deck.gl re-exports', () => {
   expect(
     findMissingExports(meshLayers, deck),
     'deck.gl re-exports everything from @deck.gl/mesh-layers'
+  ).toBeFalsy();
+  expect(
+    findMissingExports(maplibre, deck),
+    'deck.gl re-exports everything from @deck.gl/maplibre'
   ).toBeFalsy();
 });

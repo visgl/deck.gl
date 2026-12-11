@@ -1,0 +1,7 @@
+---
+title: v10 Test Apps
+---
+
+import {ExamplesIndex} from '../components';
+
+<ExamplesIndex getThumbnail={item => `/images/examples/${item.docId || item.label.toLowerCase()}.jpg`} />

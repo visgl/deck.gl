@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
-import {LineLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {LineLayer, ScatterplotLayer} from '@deck.gl/react/layers';
+import {isArrowTable} from '@math.gl/core/arrow';
+import {JSONTableLoader} from '@loaders.gl/tables/json';
 
 import type {PickingInfo, MapViewState, Widget} from '@deck.gl/core';
 import {Device} from '@luma.gl/core';
 
-// Source data CSV
+// Source JSON data
 const DATA_URL = {
   AIRPORTS:
     'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/line/airports.json', // eslint-disable-line
@@ -37,12 +39,11 @@ const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 47.65,
   longitude: 7,
   zoom: 4.5,
-  maxZoom: 16,
   pitch: 50,
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 function getTooltip({object}: PickingInfo) {
   return (
@@ -59,76 +60,92 @@ export default function App({
   lineWidth = 3,
   mapStyle = MAP_STYLE,
   device,
-  widgets
+  widgets,
+  onDataLoad
 }: {
-  airports?: string | Airport[];
-  flightPaths?: string | FlightPath[];
+  airports?: string;
+  flightPaths?: string;
   lineWidth?: number;
   mapStyle?: string;
   device?: Device;
   widgets?: Widget[];
+  onDataLoad?: (count: number) => void;
 }) {
-  const layers = [
-    new ScatterplotLayer<Airport>({
-      id: 'airports',
-      data: airports,
-      radiusScale: 20,
-      getPosition: d => d.coordinates,
-      getFillColor: [255, 140, 0],
-      getRadius: d => {
-        if (d.type.search('major') >= 0) {
-          return 100;
-        }
-        if (d.type.search('small') >= 0) {
-          return 30;
-        }
-        return 60;
-      },
-      pickable: true
-    }),
-    new LineLayer<FlightPath>({
-      id: 'flight-paths',
-      data: flightPaths,
-      opacity: 0.8,
-      getSourcePosition: d => d.start,
-      getTargetPosition: d => d.end,
-      getColor: d => {
-        const z = d.start[2];
-        const r = z / 10000;
-        return [255 * (1 - r * 2), 128 * r, 255 * r, 255 * (1 - r)];
-      },
-      getWidth: lineWidth,
-      pickable: true
-    })
-  ];
-
+  const [map, setMap] = useState<MapRef | null>(null);
   const isWebGPU = device?.type === 'webgpu';
 
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      widgets={widgets}
-      pickingRadius={5}
-      parameters={{
-        blendColorOperation: 'add',
-        // WebGPU shaders output premultiplied color, so use `one` here to match
-        // the legacy WebGL visual intensity instead of multiplying alpha twice.
-        blendColorSrcFactor: isWebGPU ? 'one' : 'src-alpha',
-        blendColorDstFactor: 'one',
-        blendAlphaOperation: 'add',
-        blendAlphaSrcFactor: 'one-minus-dst-alpha',
-        blendAlphaDstFactor: 'one'
-      }}
-      getTooltip={getTooltip}
+      maxZoom={16}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL
+        map={map}
+        device={device}
+        widgets={widgets}
+        pickingRadius={5}
+        parameters={{
+          blendColorOperation: 'add',
+          // WebGPU shaders output premultiplied color, so use `one` here to match
+          // the legacy WebGL visual intensity instead of multiplying alpha twice.
+          blendColorSrcFactor: isWebGPU ? 'one' : 'src-alpha',
+          blendColorDstFactor: 'one',
+          blendAlphaOperation: 'add',
+          blendAlphaSrcFactor: 'one-minus-dst-alpha',
+          blendAlphaDstFactor: 'one'
+        }}
+        getTooltip={getTooltip}
+      >
+        {airports && (
+          <ScatterplotLayer
+            id="airports"
+            // Sample row: {coordinates: [-0.4531566, 51.4709959], type: 'major', name: 'London Heathrow', abbrev: 'LHR'}
+            data={airports}
+            loaders={[JSONTableLoader]}
+            radiusScale={20}
+            getPosition={{sql: 'coordinates::ARRAY[2]'}}
+            getFillColor={[255, 140, 0]}
+            getRadius={{
+              sql: "CASE WHEN type = 'major' THEN 100 WHEN type = 'small' THEN 30 ELSE 60 END"
+            }}
+            pickable={true}
+          />
+        )}
+        {flightPaths && (
+          <LineLayer
+            id="flight-paths"
+            // Sample row: {name: '0x342090', country: 'Spain', start: [-0.4855, 51.4727, 0], end: [-0.4592, 51.4776, 15.2]}
+            data={flightPaths}
+            loaders={[JSONTableLoader]}
+            onDataLoad={table => {
+              if (isArrowTable(table)) {
+                onDataLoad?.(table.numRows);
+              }
+            }}
+            opacity={0.8}
+            getSourcePosition={{sql: 'start::ARRAY[3]'}}
+            getTargetPosition={{sql: '"end"::ARRAY[3]'}}
+            getColor={{
+              sql: `\
+            SCALE_COLOR(
+              start[3],
+              DOMAIN(0, 5000, 10000),
+              PALETTE('#ff0000ff', '#00408080', '#0080ff00')
+            )`
+            }}
+            getWidth={lineWidth}
+            pickable={true}
+          />
+        )}
+      </DeckGL>
+    </Map>
   );
 }
 
+/** Mounts the standalone demo. */
 export function renderToDOM(container: HTMLDivElement) {
   createRoot(container).render(<App />);
 }

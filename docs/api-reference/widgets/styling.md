@@ -1,3 +1,7 @@
+---
+description: "Styling deck.gl widgets with CSS variables, themes and custom class names."
+---
+
 import {WidgetThemes} from '@site/src/doc-demos/widgets';
 
 # Styling Widgets
@@ -48,13 +52,13 @@ This lets application customize the appearance of widgets beyond the default lig
 ### Customizing themes in TypeScript
 
 ```ts
-import type {Theme} from '@deck.gl/widgets';
+import type {DeckWidgetTheme} from '@deck.gl/widgets';
 import {DarkTheme} from '@deck.gl/widgets';
 
 const CustomTheme = {
   ...DarkTheme,
   ...
-} satisfies Theme;
+} satisfies DeckWidgetTheme;
 ```
 
 ### Customizing themes in CSS
@@ -117,7 +121,7 @@ Additionally, refer to each widget's API reference for variables specific to tha
 | Name | Type | Default |
 | ---- | ---- | ------- |
 | `--button-size` | [Dimension](https://developer.mozilla.org/en-US/docs/Web/CSS/dimension) | `28px` |
-| `--button-border-radius` | [Dimension](https://developer.mozilla.org/en-US/docs/Web/CSS/dimension) | `8px` |
+| `--button-corner-radius` | [Dimension](https://developer.mozilla.org/en-US/docs/Web/CSS/dimension) | `8px` |
 | `--widget-margin` | [Dimension](https://developer.mozilla.org/en-US/docs/Web/CSS/dimension) | `12px` |
 | `--icon-size` | [Dimension](https://developer.mozilla.org/en-US/docs/Web/CSS/dimension) | `75%` |
 
@@ -132,7 +136,7 @@ Additionally, refer to each widget's API reference for variables specific to tha
 | `--button-backdrop-filter` | [Backdrop Filter](https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter) | `unset` |
 | `--button-icon-idle` | [Color](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value) | `rgba(97, 97, 102, 1)` |
 | `--button-icon-hover` | [Color](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value) | `rgba(24, 24, 26, 1)` |
-| `--button-text-color` | [Color](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value) | `rgba(24, 24, 26, 1)` |
+| `--button-text` | [Color](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value) | `rgb(24, 24, 26)` |
 
 ### Menu
 

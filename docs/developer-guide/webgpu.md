@@ -19,7 +19,7 @@ For composite and wrapper layers, statuses are based on their default or general
 deck.gl needs to be set up to use a luma.gl device that uses the luma.gl `webgpuAdapter`.
 
 ```ts
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 
 new Deck({
   deviceProps: {
@@ -46,7 +46,7 @@ The table below covers the public layer exports from the layer packages. It is d
 | `@deck.gl/layers` | `PathLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/layers` | `PolygonLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/layers` | `GeoJsonLayer` | ✅ | ✅ v9.4 |
-| `@deck.gl/layers` | `TextLayer` | ✅ | 🚧 |
+| `@deck.gl/layers` | `TextLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/layers` | `SolidPolygonLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/aggregation-layers` | `ScreenGridLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/aggregation-layers` | `HexagonLayer` | ✅ | ✅ v9.4 |
@@ -54,48 +54,57 @@ The table below covers the public layer exports from the layer packages. It is d
 | `@deck.gl/aggregation-layers` | `GridLayer` | ✅ | ✅ v9.4  |
 | `@deck.gl/aggregation-layers` | `HeatmapLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/mesh-layers` | `SimpleMeshLayer` | ✅ | ✅ v9.4 |
-| `@deck.gl/mesh-layers` | `ScenegraphLayer` | ✅ | ❌ |
+| `@deck.gl/mesh-layers` | `ScenegraphLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `A5Layer` | ✅ | ✅ v9.4 |
-| `@deck.gl/geo-layers` | `GreatCircleLayer` | ✅ | ❌ |
+| `@deck.gl/geo-layers` | `GreatCircleLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `S2Layer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `QuadkeyLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `TileLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `TripsLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `H3ClusterLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `H3HexagonLayer` | ✅ | ✅ v9.4 |
-| `@deck.gl/geo-layers` | `Tile3DLayer` | ✅ | ❌ |
+| `@deck.gl/geo-layers` | `Tile3DLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `TerrainLayer` | ✅ | ✅ v9.4 |
-| `@deck.gl/geo-layers` | `MVTLayer` | ✅ | ❌ |
+| `@deck.gl/geo-layers` | `MVTLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `GeohashLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/carto` | `ClusterTileLayer` | ✅ | ❌ |
 | `@deck.gl/carto` | `H3TileLayer` | ✅ | ❌ |
 | `@deck.gl/carto` | `HeatmapTileLayer` | ✅ | ❌ |
-| `@deck.gl/carto` | `PointLabelLayer` | ✅ | ❌ |
+| `@deck.gl/carto` | `PointLabelLayer` | ✅ | 🚧 |
 | `@deck.gl/carto` | `QuadbinTileLayer` | ✅ | ❌ |
 | `@deck.gl/carto` | `RasterTileLayer` | ✅ | ❌ |
 | `@deck.gl/carto` | `VectorTileLayer` | ✅ | ❌ |
 
-`GeoJsonLayer` supports polygon, line, and text point rendering on WebGPU. `TextLayer` supports glyph rendering; text backgrounds and collision filtering still require WebGL.
+`GeoJsonLayer` supports polygon, line, and text point rendering on WebGPU. `TextLayer` supports glyph rendering and text backgrounds. The `PointLabelLayer` render suite covers label backgrounds and collision filtering on WebGPU.
 
 - `S2Layer`, `QuadkeyLayer`, and `GeohashLayer` inherit their WebGPU rendering from `PolygonLayer`, including extruded, stroked, and wireframe cells.
 - `H3HexagonLayer` supports both its high-precision `PolygonLayer` path and its instanced `ColumnLayer` path on WebGPU. 
 - `H3ClusterLayer` renders through the polygon path.
 - `A5Layer` inherits its WebGPU rendering from `PolygonLayer` and supports both bigint and hexadecimal A5 cell identifiers.
+- `Tile3DLayer` supports point-cloud, glTF scenegraph, and I3S mesh tile content on WebGPU.
+
+ScreenGridLayer and GridLayer can aggregate on the GPU with automatic domains and picking
+metadata. GridLayer also supports percentile filtering and quantile/ordinal color scales.
+CPU-facing metadata uses asynchronous snapshots; explicit-domain rendering without picking
+or distribution scales keeps the result path on the GPU.
 
 ## Extensions
 
-The table below covers the public extensions in `@deck.gl/extensions`. They all remain WebGL-only today because they rely on GLSL shader injections, GLSL-only shader modules, or extra render/picking passes that have not been ported to WebGPU.
+The table below covers the public extensions in `@deck.gl/extensions`. All listed extensions support WebGPU. Custom shaders need compatible hooks. ScreenGridLayer and GridLayer execute compatible extension hooks on input points before reduction; DataFilterExtension filtering and ClipExtension are covered by aggregation regression tests.
 
 | Module | Extension | WebGL | WebGPU |
 | --- | --- | --- | --- |
-| `@deck.gl/extensions` | `BrushingExtension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `DataFilterExtension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `Fp64Extension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `PathStyleExtension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `FillStyleExtension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `ClipExtension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `CollisionFilterExtension` | ✅ | ❌ |
-| `@deck.gl/extensions` | `MaskExtension` | ✅ | ❌ |
+| `@deck.gl/extensions` | `BrushingExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `DataFilterExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `Fp64Extension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `PathStyleExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `FillStyleExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `ClipExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `CollisionFilterExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `MaskExtension` | ✅ | ✅ |
+| `@deck.gl/extensions` | `TerrainExtension` | ✅ | ✅ |
+
+`TerrainExtension` supports both `terrainDrawMode` values on WebGPU. Terrain sources used for offset fitting must report their elevation range. See the [terrain extension reference](../api-reference/extensions/terrain-extension.md#limitations).
 
 ## Effects
 
@@ -103,8 +112,9 @@ The table below covers the public effect classes exported by `@deck.gl/core`.
 
 | Module | Effect | WebGL | WebGPU | Notes |
 | --- | --- | --- | --- | --- |
-| `@deck.gl/core` | `LightingEffect` | ✅ | 🚧 | Material lighting modules have WGSL support, but the shadow path still depends on the GLSL-only `shadow` shader module. |
-| `@deck.gl/core` | `PostProcessEffect` | ✅ | ❌ | The current screen-pass chain is still generated from GLSL fragment shader templates and is not WebGPU-ready as a supported deck.gl feature. |
+| `@deck.gl/core` | [`LightingEffect`](../api-reference/core/lighting-effect.md) | ✅ | ✅ | Material lighting and [`castShadows`](../api-reference/core/directional-light.md#castshadows) shadows work on both backends. |
+| `@deck.gl/core` | [`PostProcessEffect`](../api-reference/core/post-process-effect.md) | ✅ | ✅ | WebGPU requires effect passes with WGSL source. |
+| `@deck.gl/core` | [`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) | ❌ | ✅ | Provides soft, cascaded shadows for one directional light and one viewport with a finite, positive camera depth range. |
 
 ## Features
 
@@ -112,7 +122,8 @@ The table below covers the public effect classes exported by `@deck.gl/core`.
 | --- | --- | --- |
 | Views | 🚧 | The core `project` and `project32` shader modules have WGSL ports, so standard view/projection paths should work. |
 | Picking | ✅ | `Deck` does **async** picking on WebGPU, including hover and click picking paths. |
-| Shader hooks / layer extensions | ❌ | deck.gl's WGSL shader hook list is currently empty, so injection-based extensions are not yet portable. |
+| Built-in layer extensions | ✅ | See the [extension compatibility table](#extensions). |
+| Custom layer shaders | 🚧 | To use extensions, declare compatible [WGSL shader hooks](./custom-layers/layer-extensions.md#webgpu-shader-plugins). |
 | GPU transforms | 🚧 | Underlying GPU transform APIs are evolving, but deck.gl still has transform-gated tests and no documented WebGPU support for transform-based workflows. |
 | Constant attributes | ✅  | `AttributeManager` now materializes constant attributes into full buffers on WebGPU as a compatibility path for layers that rely on constant accessors. |
 | Attribute transitions | 🚧 | Some layers disable transitions on WebGPU, and transition utilities still contain WebGL-specific buffer read paths. |

@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {createTestViewport} from '../viewports/test-crs';
 import {test, expect, vi} from 'vitest';
 import {
   Layer,
   LayerExtension,
   AttributeManager,
-  COORDINATE_SYSTEM,
   MapView,
   OrbitView,
-  picking
+  pickingPlugin
 } from '@deck.gl/core';
+import type {LayerProps} from '@deck.gl/core';
 import {testInitializeLayer, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
-import {equals, Matrix4} from '@math.gl/core';
+import {equals, Matrix4} from '@math.gl/core/matrix';
 import {Timeline, Model} from '@luma.gl/engine';
 
 import {sleep, testAsyncData} from './async-iterator-test-utils';
@@ -187,104 +188,75 @@ test('Layer#validateProps', () => {
   expect(() => layer.validateProps(), 'throws on invalid function prop').toThrow(/sizeScale/);
 });
 
-// eslint-disable-next-line max-statements
+/** Transfers state to a replacement layer and returns the resulting change flags. */
+function getChangeFlags(
+  oldProps: LayerProps & Record<string, unknown>,
+  nextProps: LayerProps & Record<string, unknown>
+) {
+  const oldLayer = new SubLayer(LAYER_PROPS, oldProps);
+  const nextLayer = new SubLayer(LAYER_PROPS, nextProps);
+  const fixture = testInitializeLayer({
+    layer: oldLayer,
+    onError: error => expect(error).toBeFalsy(),
+    finalize: false
+  });
+
+  try {
+    nextLayer.context = oldLayer.context;
+    nextLayer._transferState(oldLayer);
+    return nextLayer.getChangeFlags();
+  } finally {
+    fixture?.finalize();
+  }
+}
+
 test('Layer#diffProps', () => {
-  let layer = new SubLayer(LAYER_PROPS);
-  expect(
-    () => testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()}),
-    'Layer initialized OK'
-  ).not.toThrow();
-
-  layer._diffProps(new SubLayer(LAYER_PROPS).props, layer.props);
-  expect(layer.getChangeFlags().somethingChanged, 'same props').toBeFalsy();
-
-  layer._diffProps(new SubLayer(LAYER_PROPS, {data: dataVariants[0]}).props, layer.props);
-  expect(layer.getChangeFlags().dataChanged, 'data changed').toBeTruthy();
-
-  layer._diffProps(new SubLayer(LAYER_PROPS, {size: 0}).props, layer.props);
-  expect(layer.getChangeFlags().propsChanged, 'props changed').toBeTruthy();
-
-  // Dummy attribute manager to avoid diffUpdateTriggers failure
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: 100}}).props, layer.props);
-  expect(layer.getChangeFlags().propsOrDataChanged, 'props changed').toBeTruthy();
+  expect(getChangeFlags({}, {}).somethingChanged, 'same props').toBeFalsy();
+  expect(getChangeFlags({}, {data: dataVariants[0]}).dataChanged, 'data changed').toBeTruthy();
+  expect(getChangeFlags({}, {size: 0}).propsChanged, 'props changed').toBeTruthy();
 
   const spy = vi.spyOn(AttributeManager.prototype, 'invalidate');
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {updateTriggers: {time: {version: 0}}}).props,
-    layer.props
-  );
-  expect(spy, 'updateTriggers fired').toHaveBeenCalled();
-  spy.mockRestore();
+  try {
+    const changeFlags = getChangeFlags({}, {updateTriggers: {time: {version: 0}}});
+    expect(changeFlags.propsOrDataChanged, 'updateTriggers changed').toBeTruthy();
+    expect(spy, 'updateTriggers invalidate the attribute').toHaveBeenCalledWith('time');
+  } finally {
+    spy.mockRestore();
+  }
 
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}}).props, layer.props);
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggers not fired').toBeFalsy();
-
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: 1}}).props, layer.props);
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggersChanged fired').toBeTruthy();
-
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(new SubLayer(LAYER_PROPS, {updateTriggers: {time: null}}).props, layer.props);
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggersChanged fired').toBeTruthy();
-
-  layer = new SubLayer(LAYER_PROPS, {updateTriggers: {time: 0}});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {updateTriggers: {time: undefined}}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().updateTriggersChanged, 'updateTriggersChanged fired').toBeTruthy();
+  const oldProps = {updateTriggers: {time: 0}};
+  expect(getChangeFlags(oldProps, oldProps).updateTriggersChanged).toBeFalsy();
+  for (const time of [1, null, undefined]) {
+    expect(getChangeFlags(oldProps, {updateTriggers: {time}}).updateTriggersChanged).toBeTruthy();
+  }
 });
 
 test('Layer#diffProps#extensions', () => {
-  let layer = new SubLayer(LAYER_PROPS);
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {getExtValue: _ => 1, extensions: [new Extension()]}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().extensionsChanged, 'extensionsChanged').toBeTruthy();
-  layer.finalizeState();
-
-  layer = new SubLayer(LAYER_PROPS, {getExtValue: _ => 1, extensions: [new Extension()]});
-  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
-
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {randomProp: _ => 2, extensions: [new Extension()]}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().propsChanged, 'undefined prop changed').toBeTruthy();
-  layer._clearChangeFlags();
-
-  layer._diffProps(
-    new SubLayer(LAYER_PROPS, {getExtValue: _ => 2, extensions: [new Extension()]}).props,
-    layer.props
-  );
-  expect(layer.getChangeFlags().somethingChanged, 'extension accessor change ignored').toBeFalsy();
-
-  layer.finalizeState();
+  const oldProps = {getExtValue: () => 1, extensions: [new Extension()]};
+  expect(getChangeFlags({}, oldProps).extensionsChanged).toBeTruthy();
+  expect(
+    getChangeFlags(oldProps, {randomProp: () => 2, extensions: [new Extension()]}).propsChanged,
+    'undefined prop changed'
+  ).toBeTruthy();
+  expect(
+    getChangeFlags(oldProps, {getExtValue: () => 2, extensions: [new Extension()]})
+      .somethingChanged,
+    'extension accessor change ignored'
+  ).toBeFalsy();
 });
 
 test('Layer#use64bitPositions', () => {
   let layer = new SubLayer({});
   expect(layer.use64bitPositions(), 'returns true for default settings').toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.LNGLAT});
-  expect(layer.use64bitPositions(), 'returns true for COORDINATE_SYSTEM.LNGLAT').toBeTruthy();
+  layer = new SubLayer({coordinateSystem: 'lnglat'});
+  expect(layer.use64bitPositions(), 'returns true for lnglat').toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.CARTESIAN});
-  expect(layer.use64bitPositions(), 'returns true for COORDINATE_SYSTEM.CARTESIAN').toBeTruthy();
+  layer = new SubLayer({coordinateSystem: 'cartesian'});
+  expect(layer.use64bitPositions(), 'returns true for cartesian').toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS});
-  expect(
-    layer.use64bitPositions(),
-    'returns false for COORDINATE_SYSTEM.METER_OFFSETS'
-  ).toBeFalsy();
+  layer = new SubLayer({coordinateSystem: 'meter-offsets'});
+  expect(layer.use64bitPositions(), 'returns false for meter-offsets').toBeFalsy();
 });
 
 test('Layer#project', () => {
@@ -295,6 +267,7 @@ test('Layer#project', () => {
     height: 300,
     viewState: {longitude: 0, latitude: 0, zoom: 10}
   });
+  layer.activateViewport(layer.context.viewport);
   expect(
     () => layer.project([0, 0, 100]),
     'default coordinate system does not throw'
@@ -304,20 +277,21 @@ test('Layer#project', () => {
     'returns correct value for default coordinate system'
   ).toBeTruthy();
 
-  layer = new SubLayer({coordinateSystem: COORDINATE_SYSTEM.LNGLAT});
+  layer = new SubLayer({coordinateSystem: 'lnglat'});
   testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
   layer.context.viewport = new MapView().makeViewport({
     width: 400,
     height: 300,
     viewState: {longitude: 0, latitude: 0, zoom: 10}
   });
+  layer.activateViewport(layer.context.viewport);
   expect(
     equals(layer.project([0, 0, 100]), [200, 150, 0.9981698636949582]),
     'returns correct value'
   ).toBeTruthy();
 
   layer = new SubLayer({
-    coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+    coordinateSystem: 'meter-offsets',
     coordinateOrigin: [0.01, 0.01]
   });
   testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
@@ -326,6 +300,7 @@ test('Layer#project', () => {
     height: 300,
     viewState: {longitude: 0, latitude: 0, zoom: 10}
   });
+  layer.activateViewport(layer.context.viewport);
   expect(
     equals(
       layer.project([100, 100, 100]),
@@ -335,7 +310,7 @@ test('Layer#project', () => {
   ).toBeTruthy();
 
   layer = new SubLayer({
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+    coordinateSystem: 'cartesian',
     modelMatrix: new Matrix4().rotateZ(Math.PI / 2)
   });
   testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
@@ -344,6 +319,7 @@ test('Layer#project', () => {
     height: 300,
     viewState: {zoom: 0, rotationOrbit: 30}
   });
+  layer.activateViewport(layer.context.viewport);
 
   expect(
     equals(
@@ -352,6 +328,44 @@ test('Layer#project', () => {
     ),
     'returns correct value'
   ).toBeTruthy();
+});
+
+test('Layer#projectPosition overrides projection props without mutating them', () => {
+  const modelMatrix = new Matrix4().translate([10, 20, 30]);
+  const coordinateOrigin: [number, number, number] = [100, 200, 300];
+  const layer = new SubLayer({modelMatrix, coordinateOrigin});
+  testInitializeLayer({layer, onError: err => expect(err).toBeFalsy()});
+  const viewport = createTestViewport({
+    converter: {
+      forward: ([x, y, z = 0]) => [x * 2, y * 3, z],
+      inverse: ([x, y, z = 0]) => [x / 2, y / 3, z]
+    },
+    distanceScale: () => [1, 1, 1]
+  });
+  const position = [1, 2, 3];
+  expect(layer.projectPosition(position, {viewport, autoOffset: false})).toEqual(
+    viewport.projectPosition(
+      modelMatrix.transformAsPoint(position).map((value, axis) => value + coordinateOrigin[axis])
+    )
+  );
+  const projectParams = {
+    viewport,
+    autoOffset: false,
+    coordinateSystem: 'cartesian' as const,
+    coordinateOrigin: [4, 5, 6] as [number, number, number],
+    modelMatrix: null
+  };
+  const scale = viewport.distanceScales.unitsPerWorldUnit;
+  expect(layer.projectPosition(position, projectParams)).toEqual(
+    [5, 7, 9].map((value, axis) => value * scale[axis])
+  );
+  expect(
+    layer.projectPosition(position, {...projectParams, modelMatrix: new Matrix4().scale([2, 3, 4])})
+  ).toEqual([6, 11, 18].map((value, axis) => value * scale[axis]));
+  expect(layer.props.modelMatrix).toBe(modelMatrix);
+  expect(layer.props.coordinateOrigin).toBe(coordinateOrigin);
+  expect(layer.props.coordinateSystem).toBe('default');
+  expect(position).toEqual([1, 2, 3]);
 });
 
 test('Layer#Async Iterable Data', async () => {
@@ -553,6 +567,7 @@ test('Layer#updateModules', async () => {
 
     _getModel() {
       return new Model(this.context.device, {
+        shaderAssembler: this.context.shaderAssembler,
         vs: `\
   #version 300 es
   void main() {
@@ -567,12 +582,13 @@ test('Layer#updateModules', async () => {
     fragColor = vec4(1.0);
   }
         `,
-        modules: [picking]
+        plugins: [pickingPlugin]
       });
     }
   }
 
   const HALF_BYTE = 128 / 255;
+  let callbackLayer: Layer | null = null;
 
   await testLayerAsync({
     Layer: LayerWithModel,
@@ -610,9 +626,95 @@ test('Layer#updateModules', async () => {
         }
       },
       {
-        title: 'only highlightedObjectIndex',
+        title: 'Normalized highlights preserve the default color',
+
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: true});
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([0, 0, HALF_BYTE, HALF_BYTE]);
+        }
+      },
+      {
+        title: 'Normalized highlight constant does not change byte picking IDs',
+
+        updateProps: {highlightColor: [1, 0.5, 0, 0], highlightedObjectIndex: 1},
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([1, 0.5, 0, 0]);
+          expect(picking.highlightedObjectColor).toEqual([2, 0, 0]);
+          expect(picking.useByteColors).toBe(true);
+        }
+      },
+      {
+        title: 'Normalized hover callback supplies opaque alpha',
 
         updateProps: {
+          autoHighlight: true,
+          highlightedObjectIndex: null,
+          highlightColor: () => [1, 0.5, 0]
+        },
+        onAfterUpdate: ({layer}) => {
+          layer.updateAutoHighlight({picked: true, color: [3, 0, 0], layer});
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([1, 0.5, 0, 1]);
+          expect(picking.highlightedObjectColor).toEqual([3, 0, 0]);
+        }
+      },
+      {
+        title: 'Deck convention changes update a stationary hover',
+
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: false});
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.highlightColor).toEqual([1 / 255, 0.5 / 255, 0, 1]);
+          expect(picking.highlightedObjectColor).toEqual([3, 0, 0]);
+        }
+      },
+      {
+        title: 'Deck convention changes update a replacement hover callback',
+
+        updateProps: {
+          highlightColor: ({layer}) => {
+            callbackLayer = layer;
+            return [0, 0.5, 1, 0];
+          }
+        },
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: true});
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(callbackLayer).toBe(layer);
+          expect(picking.highlightColor).toEqual([0, 0.5, 1, 0]);
+          expect(picking.highlightedObjectColor).toEqual([3, 0, 0]);
+        }
+      },
+      {
+        title: 'Data replacement discards the stale hover',
+
+        updateProps: {
+          data: [{}],
+          highlightColor: () => {
+            throw new Error('stale highlight callback');
+          }
+        },
+        onAfterUpdate: ({layer}) => {
+          const {picking} = layer.state.model.shaderInputs.getUniformValues();
+          expect(picking.isHighlightActive).toBe(false);
+        }
+      },
+      {
+        title: 'only highlightedObjectIndex',
+
+        onBeforeUpdate: ({layer}) => {
+          layer.context.layerManager.setProps({normalizedColors: false});
+        },
+        updateProps: {
+          autoHighlight: false,
           highlightColor: [255, 0, 0, 128],
           highlightedObjectIndex: 1
         },
@@ -718,7 +820,7 @@ test('Layer#updateModules', async () => {
         }
       },
       {
-        title: 'Other props update',
+        title: 'Data replacement clears constant hover highlights',
 
         updateProps: {
           data: []
@@ -726,14 +828,7 @@ test('Layer#updateModules', async () => {
 
         onAfterUpdate: ({layer}) => {
           const modelUniforms = layer.state.model.shaderInputs.getUniformValues();
-          expect(
-            modelUniforms.picking.isHighlightActive,
-            'model selectedColor uniform is enabled'
-          ).toBe(true);
-          expect(
-            modelUniforms.picking.highlightedObjectColor,
-            'model selectedColor uniform is set from hovered object index'
-          ).toEqual([3, 0, 0]);
+          expect(modelUniforms.picking.isHighlightActive).toBe(false);
         }
       },
       {
