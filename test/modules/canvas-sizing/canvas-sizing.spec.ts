@@ -162,16 +162,29 @@ const SCENARIOS: Scenario[] = [
   }
 ];
 
+/** A known failure: its issue, and the error message the case must fail with. */
+type KnownFailure = {issue: string; message: RegExp};
+
 /**
- * Known failures on this branch, each with its open issue. A key is `integration | scenario`, for
- * every pixel ratio, or `integration | scenario | dpr N` for one. Remove an entry once it passes.
+ * Known failures on this branch. A key is `integration | scenario`, for every pixel ratio, or
+ * `integration | scenario | dpr N` for one. The case passes only while it fails with `message`, so
+ * a different failure still shows. Remove an entry once its case passes.
  */
-const KNOWN_FAILURES: Record<string, string> = {
+const KNOWN_FAILURES: Record<string, KnownFailure> = {
   // The interleaved overlay keeps the drawing buffer size from before the resize
-  'maplibre-interleaved | overlay re-added after the map resized without it': '#10688',
-  'mapbox-interleaved | overlay re-added after the map resized without it': '#10688',
+  'maplibre-interleaved | overlay re-added after the map resized without it': {
+    issue: '#10688',
+    message: /drawing buffer \d+x\d+, canvas \d+x\d+/
+  },
+  'mapbox-interleaved | overlay re-added after the map resized without it': {
+    issue: '#10688',
+    message: /drawing buffer \d+x\d+, canvas \d+x\d+/
+  },
   // The overlay never gets a viewport, so Deck never draws
-  'mapbox-overlaid | mounted while hidden, then shown': 'no issue yet'
+  'mapbox-overlaid | mounted while hidden, then shown': {
+    issue: 'no issue yet',
+    message: /Timed out waiting for mapbox-overlaid: Deck initialized/
+  }
 };
 
 let consoleError: ReturnType<typeof vi.spyOn>;
@@ -223,7 +236,8 @@ async function runCase(
   await fixture.create();
   await scenario.run(fixture);
   const failures = [...checkFixture(fixture), ...fixture.errors, ...getConsoleProblems()];
-  expect(failures).toEqual([]);
+  // The failures go in the message too, where a known failure's pattern is matched.
+  expect(failures, failures.join('; ')).toEqual([]);
 }
 
 // The page's pixel ratio comes from the Vitest project: `headless` runs at 1, and the
@@ -240,7 +254,14 @@ webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
       const known = KNOWN_FAILURES[`${key} | dpr ${DPR}`] ?? KNOWN_FAILURES[key];
       const run = () => runCase(integration, scenario, true);
       if (known) {
-        test.fails(`${name} [known: ${known}]`, run);
+        test(`${name} [known: ${known.issue}]`, async () => {
+          const error = await run().then(
+            () => null,
+            (caught: unknown) => caught
+          );
+          expect(error, 'The known failure passes now: remove it from KNOWN_FAILURES').toBeTruthy();
+          expect(String((error as Error).message)).toMatch(known.message);
+        });
       } else {
         test(name, run);
       }
