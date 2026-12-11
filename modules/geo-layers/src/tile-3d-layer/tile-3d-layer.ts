@@ -153,8 +153,15 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
 
   updateState({props, oldProps, changeFlags}: UpdateParameters<this>): void {
     if (props.data && props.data !== oldProps.data) {
-      // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      this._loadTileset(props.data);
+      // The load is async, so report its errors here. Deck catches only synchronous errors.
+      const tilesetUrl = props.data;
+      this._loadTileset(tilesetUrl).catch(error => {
+        // Ignore the error if the layer was removed or now loads other data
+        const layer = this.getCurrentLayer();
+        if (layer && layer.props.data === tilesetUrl) {
+          layer.raiseError(error, 'loading tileset');
+        }
+      });
     }
 
     if (changeFlags.viewportChanged) {
@@ -244,7 +251,7 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     }
   }
 
-  private async _loadTileset(tilesetUrl) {
+  private async _loadTileset(tilesetUrl: string): Promise<void> {
     const loadOptions = this.props.loadOptions || {};
 
     // TODO: deprecate `loader` in v9.0
