@@ -88,28 +88,39 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
-### Custom WebGPU layer draws
+### Custom layer draws
 
-If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline parameters
-to each model. The inherited `Layer.draw()` already forwards them.
+If a custom layer overrides `draw()`, call `getModelDrawOptions()` for each model
+to apply deck.gl's draw-scoped state on WebGL and WebGPU. The inherited
+`Layer.draw()` already does this.
 
 ```typescript
 import type {LayerDrawOptions} from '@deck.gl/core';
 
 draw(options: LayerDrawOptions) {
   const {model} = this.state;
-  model.draw(options.renderPass, options.modelDrawOptions);
+  model.draw(options.renderPass, this.getModelDrawOptions(model, options));
 }
 ```
 
-The draw options include the layer polygon offset. luma.gl applies depth bias to
-WebGPU triangle pipelines and ignores it for points and lines. GPU vector and
-table models also accept these options in `drawBatches()`, and WebGPU indirect
-draws accept them in `drawIndirect()`.
+GPU vector and table models accept these options in `drawBatches()`, and WebGPU
+indirect draws accept them in `drawIndirect()`. Dynamic `renderPassParameters`
+are already active during the layer and extension callbacks. Pass additional
+dynamic overrides to `Model.draw()` when they apply to an individual model.
+Custom code that relies on raw WebGL context state must apply that state explicitly.
 
-Dynamic `renderPassParameters` are already active during the layer and extension
-callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to
-an individual model.
+### Deprecated `Layer.parameters`
+
+The [`parameters` layer prop](./api-reference/core/layer.md#parameters) is deprecated.
+Existing layer props continue to apply. Custom layers that draw models directly can
+supply pipeline parameters through the model's draw options.
+
+### Deprecated `getPolygonOffset`
+
+Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck.gl's
+automatic offset and preserves any bias set on a model. Fixed offsets can still be
+set through the legacy `parameters` prop. Legacy callbacks remain supported, with
+their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
