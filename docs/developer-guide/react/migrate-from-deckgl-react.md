@@ -47,6 +47,19 @@ you built yourself, use `<deckLayer layer={layer} />`, `<deckView>`, `<deckWidge
 
 ## From `@deck.gl/react` 9
 
+### Run the codemod
+
+A [jscodeshift](https://github.com/facebook/jscodeshift) transform makes the edits below that need no judgment:
+
+```bash
+curl -L https://codeload.github.com/visgl/deck.gl/tar.gz/master | tar -xz --strip-components=3 deck.gl-master/scripts/codemods/v10
+npx jscodeshift --parser tsx -t v10/index.cjs src
+```
+
+The first line downloads the [deck.gl 10 codemods](https://github.com/visgl/deck.gl/tree/master/scripts/codemods/v10) into a `v10` folder.
+
+It changes the `DeckGL` import, imports layer, view and widget components for classes used as JSX, moves a react-map-gl map child into `<Html behind>` and HTML elements into `<Html>`, replaces `ref.current.deck`, and removes the `ContextProvider` prop. It prints the file and line of what it leaves for you: function children, expressions and components it does not recognize among `DeckGL`'s children, maps inside a view, classes used both as JSX and with `new`, classes from `deck.gl` used as JSX, and removed exports such as `useWidget`. Format the result with your own formatter.
+
 ### Change the imports
 
 The root is a named export. Import layers, views and widgets from the `@deck.gl/react` subpaths
