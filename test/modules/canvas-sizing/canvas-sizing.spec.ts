@@ -18,9 +18,12 @@ import {
   type Integration
 } from './harness';
 
+/** The suite needs WebGL, so it is skipped on other devices. */
 const webglDescribe = device.type === 'webgl' ? describe : describe.skip;
 
+/** A resize sequence, run on each integration it applies to. */
 type Scenario = {
+  /** Names the scenario in test names and `KNOWN_FAILURES` keys. */
   name: string;
   /** Regressions this scenario guards against. */
   issues: string;
@@ -32,8 +35,10 @@ type Scenario = {
   run(fixture: Fixture): Promise<void>;
 };
 
+/** The integrations with a basemap. */
 const MAP_INTEGRATIONS = INTEGRATIONS.filter(name => !name.startsWith('deck'));
 
+/** The scenarios, each ending with `checkFixture`. */
 const SCENARIOS: Scenario[] = [
   {
     name: 'initial mount',
@@ -187,12 +192,18 @@ const KNOWN_FAILURES: Record<string, KnownFailure> = {
   }
 };
 
+/** Spies on `console.error` during a case. */
 let consoleError: ReturnType<typeof vi.spyOn>;
+/** Spies on `console.warn` during a case. */
 let consoleWarn: ReturnType<typeof vi.spyOn>;
+/** The current case's fixture, destroyed after it. */
 let fixture: Fixture | undefined;
 
-// Vitest scales its test frame down when the viewport does not fit the browser window, which
-// changes the frame's devicePixelRatio. These sizes fit the default headless window (1280x720).
+/**
+ * The viewport size each case starts at. Vitest scales its test frame down when the viewport does
+ * not fit the browser window, which changes the frame's devicePixelRatio. This size fits the
+ * default headless window (1280x720).
+ */
 const VIEWPORT: [number, number] = [800, 600];
 /** The viewport before this file, restored after it for the files that share the page. */
 let initialViewport: [number, number];
@@ -221,12 +232,14 @@ afterEach(async () => {
 /** Messages from the test page that are unrelated to deck.gl. */
 const ENVIRONMENT_MESSAGES = ['Worker failed to load', 'missing CSS declarations for Mapbox GL JS'];
 
+/** Console errors and warnings from the case, other than `ENVIRONMENT_MESSAGES`. */
 function getConsoleProblems(): string[] {
   return [...consoleError.mock.calls, ...consoleWarn.mock.calls]
     .map(args => args.map(String).join(' ').slice(0, 160))
     .filter(message => !ENVIRONMENT_MESSAGES.some(known => message.includes(known)));
 }
 
+/** Runs one scenario on one integration, then fails with every check that did not pass. */
 async function runCase(
   integration: Integration,
   scenario: Scenario,
@@ -240,9 +253,11 @@ async function runCase(
   expect(failures, failures.join('; ')).toEqual([]);
 }
 
-// The page's pixel ratio comes from the Vitest project: `headless` runs at 1, and the
-// `canvas-sizing-dpr-*` projects launch the browser at 2 and 1.5. Emulating a ratio with the
-// DevTools protocol does not notify resize observers, so it cannot stand in for a real one.
+/**
+ * The page's pixel ratio, set by the Vitest project: `headless` runs at 1, and the
+ * `canvas-sizing-dpr-*` projects launch the browser at 2 and 1.5. Emulating a ratio with the
+ * DevTools protocol does not notify resize observers, so it cannot stand in for a real one.
+ */
 const DPR = window.devicePixelRatio;
 
 webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
@@ -268,7 +283,7 @@ webglDescribe(`canvas sizing at dpr ${DPR}`, () => {
     }
   }
 
-  // useDevicePixels only applies where Deck owns its canvas.
+  /** The integrations where Deck owns its canvas, the only ones `useDevicePixels` applies to. */
   const OWN_CANVAS: Integration[] = ['deck', 'deck-canvas', 'maplibre-overlaid', 'mapbox-overlaid'];
   for (const integration of OWN_CANVAS) {
     for (const useDevicePixels of [false, 2]) {
