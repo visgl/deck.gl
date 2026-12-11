@@ -185,10 +185,11 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  # A required check: it gates merges on the WebGL unit and both render jobs.
+  # A required check: it gates merges on the WebGL unit and both render jobs. It is skipped only
+  # when a newer push cancels a pull request run; merge groups still need every job to succeed.
   test-coverage:
     needs: [test-webgl-unit, test-render-webgl, test-render-webgpu]
-    if: always()
+    if: ${{ always() && !(cancelled() && github.event_name == 'pull_request') }}
     runs-on: ubuntu-22.04
     steps:
       - name: Require the unit and render jobs
