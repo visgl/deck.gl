@@ -1629,9 +1629,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    this._setDeviceCanvasContext(device, {
-      syncDrawingBuffer: Boolean(this.props.gl && this.props.device !== device)
-    });
+    const syncDrawingBuffer = Boolean(this.props.gl && this.props.device !== device);
+    this._setDeviceCanvasContext(device, {syncDrawingBuffer});
+    if (syncDrawingBuffer && this._canvasContext) {
+      // An attached context can be reused from an earlier Deck, such as a map overlay that was
+      // removed and added again. Its canvas may have been resized while no Deck handled resizes,
+      // so start from the canvas's current size instead of the stale drawing buffer.
+      const {width, height} = this._canvasContext.canvas;
+      this._canvasContext.setDrawingBufferSize(width, height);
+    }
 
     if (this._isMultiCanvasMode()) {
       this._syncCanvasTargets();
