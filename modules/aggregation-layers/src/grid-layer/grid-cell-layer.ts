@@ -145,6 +145,6 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
       column: {extruded, coverage},
       grid: gridProps
     });
-    fillModel.draw(this.context.renderPass, opts.modelDrawOptions);
+    fillModel.draw(this.context.renderPass, this.getModelDrawOptions(fillModel, opts));
   }
 }

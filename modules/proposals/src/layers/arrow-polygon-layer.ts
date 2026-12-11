@@ -208,6 +208,9 @@ type ArrowPolygonLayerState = {
 /** deck.gl layer that keeps polygon columns in Arrow-owned GPU vectors. */
 export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   static override layerName = 'ArrowPolygonLayer';
+
+  /** Polygon renderer and the source batches it is drawing. */
+  declare state: ArrowPolygonLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},
     parameters: DECK_ARROW_ALPHA_BLEND_PARAMETERS
@@ -244,7 +247,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
 
   override updateState(params: UpdateParameters<this>): void {
     const renderer = this.getRenderer();
-    const state = this.getLayerState();
+    const state = this.state;
     const {props, oldProps, changeFlags} = params;
     const sourceChanged =
       !state.sourceInitialized ||
@@ -288,7 +291,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
       setDeckArrowViewport(model, context.viewport);
     }
     const props = {aspect: getViewportAspect(context.viewport)};
-    const pipelineParameters = opts.modelDrawOptions?.pipelineParameters;
+    const pipelineParameters = model && this.getModelDrawOptions(model, opts)?.pipelineParameters;
     if (!model || !pipelineParameters) {
       renderer.draw(renderPass, props);
       return;
@@ -305,7 +308,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {
-    return addArrowPickingInfo(info, this.getLayerState().sourceInfos);
+    return addArrowPickingInfo(info, this.state.sourceInfos);
   }
 
   override finalizeState(context: LayerContext): void {
@@ -314,7 +317,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
       renderer: null,
       sourceInitialized: true,
       sourceInfos: [],
-      colorResolveVersion: this.getLayerState().colorResolveVersion + 1
+      colorResolveVersion: this.state.colorResolveVersion + 1
     } satisfies ArrowPolygonLayerState);
     super.finalizeState(context);
   }
@@ -355,7 +358,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     props: ArrowPolygonLayerProps
   ): void {
     const colorSource = getArrowLayerInputSource(props.color, isArrowLayerColor);
-    const state = this.getLayerState();
+    const state = this.state;
     const colorResolveVersion = state.colorResolveVersion + 1;
     state.colorResolveVersion = colorResolveVersion;
     if (colorSource instanceof Vector) {
@@ -364,7 +367,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
         .then(colorVector => {
           if (
             this.getRendererOrNull() === renderer &&
-            this.getLayerState().colorResolveVersion === colorResolveVersion
+            this.state.colorResolveVersion === colorResolveVersion
           ) {
             renderer.setProps(
               this.getRendererProps(props, {value: colorVector as Vector as never})
@@ -374,7 +377,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
           }
         })
         .catch(error => {
-          if (this.getLayerState().colorResolveVersion === colorResolveVersion) {
+          if (this.state.colorResolveVersion === colorResolveVersion) {
             if (props.onDataError) props.onDataError(error);
             else this.raiseError(toError(error), `resolving Arrow polygon color in ${this}`);
           }
@@ -393,7 +396,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
           .then(resolution => {
             if (
               this.getRendererOrNull() !== renderer ||
-              this.getLayerState().colorResolveVersion !== colorResolveVersion
+              this.state.colorResolveVersion !== colorResolveVersion
             ) {
               void resolution.cancel();
               return;
@@ -411,7 +414,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
             this.setNeedsRedraw();
           })
           .catch(error => {
-            if (this.getLayerState().colorResolveVersion === colorResolveVersion) {
+            if (this.state.colorResolveVersion === colorResolveVersion) {
               if (props.onDataError) props.onDataError(error);
               else this.raiseError(toError(error), `resolving Arrow polygon color in ${this}`);
             }
@@ -437,7 +440,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
       .then(colorVector => {
         if (
           this.getRendererOrNull() === renderer &&
-          this.getLayerState().colorResolveVersion === colorResolveVersion
+          this.state.colorResolveVersion === colorResolveVersion
         ) {
           renderer.setProps(this.getRendererProps(props, {value: colorVector as Vector as never}));
           this.watchRendererPipeline(renderer);
@@ -445,7 +448,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
         }
       })
       .catch(error => {
-        if (this.getLayerState().colorResolveVersion === colorResolveVersion) {
+        if (this.state.colorResolveVersion === colorResolveVersion) {
           if (props.onDataError) props.onDataError(error);
           else this.raiseError(toError(error), `resolving Arrow polygon color in ${this}`);
         }
@@ -495,7 +498,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     onDataBatch: ArrowPolygonRendererProps['onDataBatch']
   ): void {
     const sourceInfo = update.preparedBatch.sourceInfo;
-    this.getLayerState().sourceInfos[sourceInfo.sourceBatchIndex] = sourceInfo;
+    this.state.sourceInfos[sourceInfo.sourceBatchIndex] = sourceInfo;
     this.setNeedsRedraw();
     onDataBatch?.(update);
   }
@@ -528,11 +531,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   }
 
   private getRendererOrNull(): ArrowPolygonRenderer | null {
-    return (this.state as ArrowPolygonLayerState | undefined)?.renderer ?? null;
-  }
-
-  private getLayerState(): ArrowPolygonLayerState {
-    return this.state as ArrowPolygonLayerState;
+    return this.state?.renderer ?? null;
   }
 }
 

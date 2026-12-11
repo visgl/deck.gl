@@ -5,7 +5,6 @@
 /* eslint-disable react/no-direct-mutation-state */
 import type {ResolvedScale} from '@math.gl/core/color';
 import {Buffer, Parameters as LumaParameters, TypedArray} from '@luma.gl/core';
-import {WebGLDevice} from '@luma.gl/core/webgl';
 import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
 import {resolveColumns} from './resolve-columns';
@@ -70,6 +69,12 @@ const TRACE_FINALIZE = 'layer.finalize';
 const TRACE_MATCHED = 'layer.matched';
 
 const MAX_PICKING_COLOR_CACHE_SIZE = 2 ** 24 - 1;
+const LAYER_DEPTH_BIAS_STEP = -100;
+
+// Preserve the deprecated prop's callable default for existing applications.
+function getDefaultPolygonOffset({layerIndex}: {layerIndex: number}): [number, number] {
+  return [0, layerIndex * LAYER_DEPTH_BIAS_STEP];
+}
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -203,13 +208,8 @@ const defaultProps: DefaultProps<LayerProps> = {
   extensions: [],
   loaders: {type: 'array', value: [], optional: true, ignore: true},
 
-  // Offset depth based on layer index to avoid z-fighting.
-  // Negative values pull layer towards the camera
-  // https://www.opengl.org/archives/resources/faq/technical/polygonoffset.htm
-  getPolygonOffset: {
-    type: 'function',
-    value: ({layerIndex}) => [0, -layerIndex * 100]
-  },
+  autoDepthBias: true,
+  getPolygonOffset: {type: 'function', value: getDefaultPolygonOffset, optional: true},
 
   // Selection/Highlighting
   highlightedObjectIndex: null,
@@ -228,6 +228,10 @@ export type UpdateParameters<LayerT extends Layer> = {
 export type LayerDrawOptions = {
   /** Active render pass for the layer and its models. */
   renderPass: RenderPass;
+  /** Explicit draw overrides. Resolve these for each model through getModelDrawOptions(). */
+  modelDrawOptions?: ModelDrawOptions;
+  /** @internal Depth settings to use when the draw and model leave a key unset. */
+  modelDepthDefaults?: RenderPipelineParameters;
   /** Shader module props supplied by the current pass. */
   shaderModuleProps: any;
   /** Uniform values supplied by the current pass. */
@@ -236,8 +240,6 @@ export type LayerDrawOptions = {
   parameters: any;
   /** Rendering context for the active viewport. */
   context: LayerContext;
-  /** Options to pass directly to luma.gl Model.draw(). */
-  modelDrawOptions?: ModelDrawOptions;
   /** Dynamic render-pass state scoped to the extension and layer callbacks. */
   renderPassParameters?: RenderPassParameters;
 };
@@ -892,7 +894,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   // If state has a model, draw it with supplied uniforms
   draw(opts: LayerDrawOptions) {
     for (const model of this.getModels()) {
-      model.draw(opts.renderPass, opts.modelDrawOptions);
+      model.draw(opts.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 
@@ -1604,6 +1606,25 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     }
   }
 
+  /** Resolve draw overrides and layer depth defaults for one model. */
+  protected getModelDrawOptions(
+    model: LumaGPUVectorModel,
+    opts: LayerDrawOptions
+  ): ModelDrawOptions | undefined {
+    const {modelDrawOptions: drawOptions, modelDepthDefaults: depthDefaults} = opts;
+    if (!depthDefaults) return drawOptions;
+
+    const pipelineParameters: RenderPipelineParameters = Object.fromEntries([
+      ...Object.entries(depthDefaults).filter(
+        ([key]) => model.parameters[key as keyof RenderPipelineParameters] === undefined
+      ),
+      ...Object.entries(drawOptions?.pipelineParameters ?? {}).filter(
+        ([, value]) => value !== undefined
+      )
+    ]);
+    return {...drawOptions, pipelineParameters};
+  }
+
   // Calculates uniforms
   _drawLayer({
     renderPass,
@@ -1639,72 +1660,63 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         this.setShaderModuleProps(shaderModuleProps);
       }
 
-      // Apply polygon offset to avoid z-fighting
-      // TODO - move to draw-layers
-      const {getPolygonOffset} = this.props;
-      const offsets = (getPolygonOffset && getPolygonOffset(uniforms)) || [0, 0];
-
-      if (context.device instanceof WebGLDevice) {
-        context.device.setParametersWebGL({polygonOffset: offsets});
-      }
-
+      // Use the pass's pipeline overrides or fall back to legacy layer parameters.
+      // Resolve depth defaults per model so explicit overrides and model settings can take precedence.
+      const modelDrawOptions: ModelDrawOptions = {
+        pipelineParameters: pipelineParameters ?? parameters
+      };
+      const modelDepthDefaults = this.#getModelDepthDefaults(uniforms);
       const opts: LayerDrawOptions = {
         renderPass,
         shaderModuleProps,
         uniforms,
         parameters,
         context,
-        modelDrawOptions: pipelineParameters && {
-          pipelineParameters: {
-            depthBias: Math.round(offsets[1]),
-            depthBiasSlopeScale: offsets[0],
-            ...pipelineParameters
-          }
-        },
+        modelDrawOptions,
+        modelDepthDefaults,
         renderPassParameters
       };
-      const webgl = context.device instanceof WebGLDevice;
-      const draw = () => {
-        const previousParameters =
-          !webgl || renderPassParameters ? renderPass.getParameters() : undefined;
-        try {
-          if (renderPassParameters) renderPass.setParameters(renderPassParameters);
-          for (const extension of this.props.extensions) {
-            extension.draw.call(this, opts, extension);
-          }
-          this.draw(opts);
-        } finally {
-          if (previousParameters) renderPass.setParameters(previousParameters);
-        }
-      };
-
-      // Call subclass lifecycle method
-      if (webgl) {
-        for (const model of this.getModels()) {
-          model.setParameters(parameters);
-        }
-        const {colorMask, ...webGLParameters} = parameters;
-        if (typeof colorMask === 'number') {
-          Object.assign(webGLParameters, {
-            colorMask: [
-              Boolean(colorMask & 1),
-              Boolean(colorMask & 2),
-              Boolean(colorMask & 4),
-              Boolean(colorMask & 8)
-            ]
-          });
-        } else if (colorMask) {
-          Object.assign(webGLParameters, {colorMask});
-        }
-        context.device.withParametersWebGL(webGLParameters, draw);
-      } else {
-        draw();
-      }
+      this.#drawWithRenderPassParameters(opts);
     } finally {
       this.props = currentProps;
     }
 
     // End lifecycle method
+  }
+
+  /**
+   * Supplies depth fallbacks for this layer draw. Automatic bias follows the layer index or a
+   * legacy getPolygonOffset callback. Disabling automatic bias omits the bias fallbacks.
+   */
+  #getModelDepthDefaults(uniforms: {layerIndex: number}): RenderPipelineParameters {
+    const {autoDepthBias, getPolygonOffset} = this.props;
+    const layerIndex = uniforms.layerIndex ?? 0;
+    const offset =
+      autoDepthBias && getPolygonOffset !== getDefaultPolygonOffset
+        ? getPolygonOffset?.(uniforms)
+        : undefined;
+    const depthBias = Math.round(offset?.[1] ?? layerIndex * LAYER_DEPTH_BIAS_STEP) || 0;
+    return {
+      depthWriteEnabled: true,
+      depthCompare: 'less-equal',
+      ...(autoDepthBias && getPolygonOffset !== null && {depthBias}),
+      ...(offset && {depthBiasSlopeScale: offset[0]})
+    };
+  }
+
+  /** Apply render-pass parameters for the layer and extension draw callbacks. */
+  #drawWithRenderPassParameters(opts: LayerDrawOptions): void {
+    const {renderPass, renderPassParameters} = opts;
+    const previousParameters = renderPass.getParameters();
+    try {
+      if (renderPassParameters) renderPass.setParameters(renderPassParameters);
+      for (const extension of this.props.extensions) {
+        extension.draw.call(this, opts, extension);
+      }
+      this.draw(opts);
+    } finally {
+      renderPass.setParameters(previousParameters);
+    }
   }
 
   // Helper methods

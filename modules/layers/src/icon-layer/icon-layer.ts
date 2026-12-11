@@ -550,16 +550,17 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       };
 
       model.shaderInputs.setProps({icon: iconProps});
+      const drawOptions = opts && this.getModelDrawOptions(model, opts);
       if (this.state.columns) {
         this.state.columns.draw(
           model,
           this.context.renderPass,
           offset => model.shaderInputs.setProps({icon: {rowIndexOffset: offset}}),
-          opts?.modelDrawOptions,
+          drawOptions,
           this.getNumInstances()
         );
       } else {
-        model.draw(this.context.renderPass, opts?.modelDrawOptions);
+        model.draw(this.context.renderPass, drawOptions);
       }
     }
   }
