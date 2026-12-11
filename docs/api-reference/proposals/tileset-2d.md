@@ -1,6 +1,6 @@
 # Tileset2D
 
-`Tileset2D` manages tile loading and caching for both the new [Tile2DLayer](./tile-2d-layer.md) and the compatibility `TileLayer`. One instance can serve multiple layers and views. It owns [tile headers](./tile-2d-header.md), content, scheduling, cache eviction, `TileSource` metadata, stats, and subscriptions. New layers keep independent selection and visibility state per view.
+`Tileset2D` manages tile loading and caching for both the new [Tile2DLayer](../geo-layers/tile-2d-layer.md) and the compatibility `TileLayer`. One instance can serve multiple layers and views. It owns [tile headers](./tile-2d-header.md), content, scheduling, cache eviction, `TileSource` metadata, stats, and subscriptions. New layers keep independent selection and visibility state per view.
 
 The previous `_Tileset2D` export is a compatibility alias for this same class. Its `update(viewport)`, `selectedTiles`, `isLoaded`, and `isTileVisible()` APIs retain the legacy default-view behavior. Subclasses retain their tile-index, parent-index, ID, zoom, and metadata hooks.
 
@@ -76,6 +76,8 @@ Byte accounting is an estimate of CPU tile content, not GPU memory. Objects with
 When created from a loaders.gl `TileSource`, `Tileset2D` calls `getMetadata()` asynchronously and adopts supported `minZoom`, `maxZoom`, and `boundingBox` metadata. Explicit tileset options win over metadata. Replacing the `tileSource` ignores late metadata from the previous source.
 
 ```ts
+import {_Tile2DLayer as Tile2DLayer, Tileset2D} from '@deck.gl/geo-layers';
+
 const tileset = Tileset2D.fromTileSource(source, {maxCacheSize: 100});
 const layer = new Tile2DLayer({id: 'source-consumer', data: tileset});
 ```

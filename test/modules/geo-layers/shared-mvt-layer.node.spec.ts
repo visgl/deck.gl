@@ -4,12 +4,16 @@
 
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
-import {Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
-import {MVT2DLayer, Tile2DLayer} from '@deck.gl/proposals/layers';
+import {
+  Tileset2D,
+  tile2DDeckAdapter,
+  _MVT2DLayer as MVT2DLayer,
+  _Tile2DLayer as Tile2DLayer
+} from '@deck.gl/geo-layers';
 import {ClipExtension} from '@deck.gl/extensions';
 import type {GeoJsonLayer} from '@deck.gl/layers';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
-import {getMVTDataInWGS84} from '../../../modules/proposals/src/layers/mvt-2d-layer/mvt-2d-layer';
+import {getMVTDataInWGS84} from '../../../modules/geo-layers/src/mvt-2d-layer/mvt-2d-layer';
 
 const DATA = [
   {

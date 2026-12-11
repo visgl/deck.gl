@@ -23,20 +23,18 @@ import type {TileSource} from '@loaders.gl/core/loader-utils';
 import {
   Tileset2D,
   Tile2DHeader,
-  _TileFrameBudget as TileFrameBudget,
+  STRATEGY_DEFAULT,
+  getURLFromTemplate,
+  urlType,
   type TileLoadProps,
-  type _TileZRange as ZRange,
+  type ZRange,
   type RefinementStrategy,
   type LODStrategy,
-  _TILE_REFINEMENT_DEFAULT as STRATEGY_DEFAULT
-} from '@deck.gl/geo-layers';
-import {_Tile2DView as Tile2DView} from '@deck.gl/geo-layers';
-import {tile2DDeckAdapter} from '@deck.gl/geo-layers';
-import {
-  type _TileURLTemplate as URLTemplate,
-  _getURLFromTemplate as getURLFromTemplate
-} from '@deck.gl/geo-layers';
-import {_tileURLType as urlType} from '@deck.gl/geo-layers';
+  type URLTemplate
+} from '../tileset-2d/index';
+import {Tile2DView} from '../tileset-2d/tile-2d-view';
+import {tile2DDeckAdapter} from '../tileset-2d/deck-tileset-adapter';
+import {TileFrameBudget} from '../tile-layer/tile-frame-budget';
 
 /** Tests whether a value looks like a loaders.gl {@link TileSource}. */
 function isTileSource(value: unknown): value is TileSource {

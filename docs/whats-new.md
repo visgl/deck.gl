@@ -86,13 +86,13 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Tile Layers
 
-- [`Tile2DLayer`](./api-reference/proposals/tile-2d-layer.md) and [`MVT2DLayer`](./api-reference/proposals/mvt-2d-layer.md) 🚧 can now share a [`Tileset2D`](./api-reference/proposals/tileset-2d.md) and reuse loaded tiles across layers and views.
+- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md), [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md), and [`_Terrain2DLayer`](./api-reference/geo-layers/terrain-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/proposals/tileset-2d.md) to share loaded tiles across layers and views.
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) and `Tile2DLayer` accept an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
 
-- [`Tile2DLayer`](./api-reference/proposals/tile-2d-layer.md#tile-options) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
+- [`Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#tile-options) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
 
 ### Aggregation Layers
 

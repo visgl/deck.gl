@@ -1,6 +1,6 @@
 # Tile2DHeader
 
-`Tile2DHeader<DataT>` is a cache entry owned by [Tileset2D](./tileset-2d.md). The same header and decoded `content` are reused by every [Tile2DLayer](./tile-2d-layer.md) or [MVT2DLayer](./mvt-2d-layer.md) consumer selecting that tile. Applications normally receive it in `renderSubLayers`, tile callbacks, or picking info rather than instantiate it themselves.
+`Tile2DHeader<DataT>` is a cache entry owned by [Tileset2D](./tileset-2d.md). The same header and decoded `content` are reused by every [Tile2DLayer](../geo-layers/tile-2d-layer.md) or [MVT2DLayer](../geo-layers/mvt-2d-layer.md) consumer selecting that tile. Applications normally receive it in `renderSubLayers`, tile callbacks, or picking info rather than instantiate it themselves.
 
 ```ts
 import type {Tile2DHeader} from '@deck.gl/geo-layers';

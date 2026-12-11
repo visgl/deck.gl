@@ -7,11 +7,13 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createLayerComponent, DeckGL} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
-import {Tileset2D} from '@deck.gl/geo-layers';
-import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
+import {
+  Tileset2D,
+  _Tile2DLayer as DeckTile2DLayer,
+  type Tile2DLayerPickingInfo
+} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import type {MapViewState, ViewStateChangeParameters} from '@deck.gl/core';
-import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import './style.css';
 
 /** Live aggregate counters for the caches in the current comparison mode. */

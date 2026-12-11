@@ -740,7 +740,7 @@ Returns:
 
 #### `_getTransitionTarget` {#_gettransitiontarget}
 
-Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](../proposals/tile-2d-layer.md#tile-options) does with `_preloadTransitionTarget`.
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](../geo-layers/tile-2d-layer.md#tile-options) does with `_preloadTransitionTarget`.
 
 ```js
 deck._getTransitionTarget(viewId)

@@ -5,8 +5,7 @@
 import {test, expect, vi, afterEach, type Mock} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {TileLayer} from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {TileLayer, _Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
 
 afterEach(() => {
   vi.unstubAllGlobals();
