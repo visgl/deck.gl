@@ -4,6 +4,7 @@
 
 import {expect, test, vi} from 'vitest';
 import {Layer, LayerExtension, LayerManager, Viewport} from '@deck.gl/core';
+import type {LayerDrawOptions} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import type {RenderPass, RenderPipelineParameters} from '@luma.gl/core';
 import type {GPUVectorModel, ModelDrawOptions} from '@luma.gl/engine';
@@ -12,7 +13,7 @@ class TestLayer extends Layer {
   static layerName = 'TestLayer';
   initializeState() {}
 
-  getTestModelDrawOptions(model: GPUVectorModel, opts: Parameters<Layer['draw']>[0]) {
+  getTestModelDrawOptions(model: GPUVectorModel, opts: LayerDrawOptions) {
     return this.getModelDrawOptions(model, opts);
   }
 }
