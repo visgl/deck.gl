@@ -14,6 +14,7 @@ import mapboxgl from 'mapbox-gl';
 import {Map as MapLibreMap} from 'maplibre-gl';
 import {page} from 'vitest/browser';
 
+/** The deck.gl setups the suite mounts. */
 export type Integration =
   | 'deck'
   | 'deck-canvas'
@@ -22,6 +23,7 @@ export type Integration =
   | 'mapbox-overlaid'
   | 'mapbox-interleaved';
 
+/** Every integration, in the order the cases run. */
 export const INTEGRATIONS: Integration[] = [
   'deck',
   'deck-canvas',
@@ -31,18 +33,24 @@ export const INTEGRATIONS: Integration[] = [
   'mapbox-interleaved'
 ];
 
+/** Deck's `useDevicePixels` prop: device pixels, CSS pixels, or a fixed ratio. */
 export type UseDevicePixels = boolean | number;
 
+/** Options for a `Fixture`. */
 export type FixtureOptions = {
+  /** The setup to mount. */
   integration: Integration;
+  /** Passed to Deck or the overlay. Defaults to `true`. */
   useDevicePixels?: UseDevicePixels;
   /** Initial CSS size of the container. */
   width?: number;
+  /** Initial CSS height of the container. */
   height?: number;
   /** Create the fixture inside a `display: none` container. */
   hidden?: boolean;
 };
 
+/** The view state every fixture starts at. */
 export const VIEW_STATE = {longitude: -122.4, latitude: 37.78, zoom: 11, pitch: 0, bearing: 0};
 
 /** Marker positions, as fractions of the initial container size. */
@@ -53,15 +61,19 @@ const MARKER_FRACTIONS: [number, number][] = [
   [0.15, 0.85],
   [0.85, 0.85]
 ];
+/** Marker fill color, which the pixel check looks for. */
 const MARKER_COLOR: [number, number, number] = [255, 0, 255];
+/** Marker radius, in CSS pixels. */
 const MARKER_RADIUS = 6;
 
+/** A map style with only a white background, so it loads no hosted sources. */
 const BLANK_STYLE = {
   version: 8 as const,
   sources: {},
   layers: [{id: 'background', type: 'background' as const, paint: {'background-color': '#ffffff'}}]
 };
 
+/** A map overlay of either kind. */
 type Overlay = MapLibreOverlay | MapboxOverlay;
 
 /** The major version of the installed Mapbox GL JS. */
@@ -69,6 +81,7 @@ const MAPBOX_MAJOR_VERSION = Number(mapboxgl.version.split('.')[0]);
 
 /** WebGL contexts created while a fixture is alive. */
 const fixtureContexts: (WebGLRenderingContext | WebGL2RenderingContext)[] = [];
+/** Whether a fixture is alive, so new WebGL contexts are recorded. */
 let isTrackingContexts = false;
 
 /**
@@ -108,18 +121,24 @@ function releaseFixtureContexts(): void {
 
 /** One deck.gl integration mounted in a container, with the operations scenarios use. */
 export class Fixture {
+  /** The options, with defaults applied. */
   readonly options: Required<Omit<FixtureOptions, 'hidden'>> & {hidden: boolean};
   /** The element whose size the app controls. Scenarios resize it. */
   readonly container: HTMLDivElement;
   /** Holds `container`; scenarios can reparent `container` into another host. */
   host: HTMLDivElement;
+  /** The basemap, for map integrations. A Mapbox map is typed as a MapLibre one. */
   map?: MapLibreMap;
+  /** The overlay currently added to `map`. */
   overlay?: Overlay;
+  /** The Deck, for map-less integrations. */
   deck?: Deck;
   /** Geographic positions of the markers, fixed when the fixture is created. */
   markers: [number, number][] = [];
+  /** Errors that Deck reported through `onError`. */
   readonly errors: string[] = [];
 
+  /** Creates the container and adds it to the page. Call `create` to mount the integration. */
   constructor(options: FixtureOptions) {
     trackFixtureContexts();
     isTrackingContexts = true;
@@ -142,14 +161,17 @@ export class Fixture {
     document.body.append(this.host);
   }
 
+  /** The mounted integration. */
   get integration(): Integration {
     return this.options.integration;
   }
 
+  /** Whether the integration has a basemap. */
   get hasMap(): boolean {
     return !this.integration.startsWith('deck');
   }
 
+  /** Whether deck.gl draws into the map's WebGL context. */
   get interleaved(): boolean {
     return this.integration.endsWith('interleaved');
   }
@@ -159,6 +181,7 @@ export class Fixture {
     return this.integration === 'mapbox-interleaved' && MAPBOX_MAJOR_VERSION >= 3;
   }
 
+  /** Places the markers, mounts the integration and, unless hidden, waits for Deck to draw. */
   async create(): Promise<void> {
     // Markers are placed from the initial size, so they stay in view after the scenarios' resizes.
     const viewport = new WebMercatorViewport({
@@ -217,6 +240,7 @@ export class Fixture {
     return new MapLibreMap({...options, canvasContextAttributes: {preserveDrawingBuffer: true}});
   }
 
+  /** Creates the marker layer. */
   createLayers(): Layer[] {
     return [
       new ScatterplotLayer<[number, number]>({
@@ -231,6 +255,7 @@ export class Fixture {
     ];
   }
 
+  /** Props shared by Deck and the overlays. */
   private commonProps() {
     return {
       layers: this.createLayers(),
@@ -241,6 +266,7 @@ export class Fixture {
     };
   }
 
+  /** Creates a map-less Deck in the container, on its own canvas for `deck-canvas`. */
   private createDeck(): Deck {
     const props = {
       ...this.commonProps(),
@@ -297,6 +323,7 @@ export class Fixture {
     }
   }
 
+  /** The Deck that draws: the overlay's, or the map-less one. */
   getDeck(): Deck | undefined {
     return this.overlay ? (this.overlay as any)._deck : this.deck;
   }
@@ -310,6 +337,7 @@ export class Fixture {
     await settle();
   }
 
+  /** Sets the container's CSS size. */
   resize(width: number, height: number): void {
     Object.assign(this.container.style, {width: `${width}px`, height: `${height}px`});
   }
@@ -356,6 +384,7 @@ export class Fixture {
     return window.devicePixelRatio * cssZoom;
   }
 
+  /** Unmounts the integration, removes the host and releases the case's WebGL contexts. */
   destroy(): void {
     try {
       this.removeOverlay();
@@ -461,6 +490,7 @@ export function checkFixture(fixture: Fixture): string[] {
   return failures;
 }
 
+/** Copies a canvas's pixels through a 2D canvas. */
 function readCanvas(canvas: HTMLCanvasElement): Uint8ClampedArray {
   const copy = document.createElement('canvas');
   copy.width = canvas.width;
@@ -470,6 +500,7 @@ function readCanvas(canvas: HTMLCanvasElement): Uint8ClampedArray {
   return context.getImageData(0, 0, canvas.width, canvas.height).data;
 }
 
+/** Whether a marker-colored pixel is at, or next to, a drawing buffer position. */
 function isMarkerPixel(data: Uint8ClampedArray, width: number, x: number, y: number): boolean {
   const height = data.length / 4 / width;
   // Allow a one pixel tolerance for rounding at fractional pixel ratios.
@@ -494,7 +525,9 @@ function getCSSZoom(element: HTMLElement): number {
   return zoom;
 }
 
+/** Formats a point for a failure message. */
 const fmt = ([x, y]: number[]) => `${x.toFixed(1)},${y.toFixed(1)}`;
+/** Formats a box for a failure message. */
 const rect = (r: DOMRect) =>
   `${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`;
 
@@ -507,6 +540,7 @@ export async function waitFor(condition: () => boolean, label: string): Promise<
   throw new Error(`Timed out waiting for ${label}`);
 }
 
+/** Resolves on the next animation frame. */
 export function nextFrame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));
 }
@@ -518,6 +552,7 @@ export async function settle(frames = 8): Promise<void> {
   }
 }
 
+/** Resizes the browser viewport. */
 export async function setViewportSize(width: number, height: number): Promise<void> {
   await page.viewport(width, height);
 }
