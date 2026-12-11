@@ -25,6 +25,10 @@ export {
   default as PostProcessEffect,
   type PostProcessEffectOptions
 } from './effects/post-process-effect';
+export {
+  default as _TemporalUpscaleEffect,
+  type TemporalUpscaleEffectProps as _TemporalUpscaleEffectProps
+} from './effects/temporal-upscale-effect';
 
 // Passes
 export {default as _LayersPass} from './passes/layers-pass';
@@ -197,6 +201,10 @@ export {
   type PathProps as _PathProps
 } from './shaderlib/path/path-uniforms';
 
+export type {TemporalProps, TemporalFrame} from './lib/temporal';
+
+export {velocity as _velocity} from './shaderlib/velocity/velocity';
+export {default as _MotionVectors} from './lib/motion-vectors';
 export {isArrowVector as _isArrowVector} from './arrow/upstream-math/is-arrow-vector';
 
 /** Scale metadata types exposed by the experimental color scale accessor. */

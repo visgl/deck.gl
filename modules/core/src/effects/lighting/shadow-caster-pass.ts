@@ -12,6 +12,11 @@ import type Viewport from '../../viewports/viewport';
 
 /** Draws shadow casters into one `ShadowMapRenderer` view, such as a cascade of a light. */
 export class CascadeCasterPass extends LayersPass {
+  /** This pass draws into its own shadow map, so it ignores the temporal jitter and render scale. */
+  protected get usesTemporalInputs(): boolean {
+    return false;
+  }
+
   /** Raster state the renderer asks for in the current view, such as depth bias. */
   private rasterParameters: Readonly<RenderPipelineParameters> = {};
   /** Layers drawn as casters since the last {@link resetCasterState}. */
