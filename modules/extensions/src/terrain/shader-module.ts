@@ -204,10 +204,13 @@ if (terrain.mode == TERRAIN_MODE_SKIP) {
 `,
     'glsl:vs:DECKGL_FILTER_GL_POSITION': /* glsl */ `
 commonPos = geometry.position.xyz;
+bool isGlobe = project.projectionMode == PROJECTION_MODE_GLOBE ||
+  project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS;
+vec3 globePosition = project_globe_absolute_(commonPos);
 terrainHeight = commonPos.z + project.commonOrigin.z;
-if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
-  terrainMercPos = terrain_globe_to_mercator(commonPos);
-  terrainHeight = length(commonPos) - GLOBE_RADIUS;
+if (isGlobe) {
+  terrainMercPos = terrain_globe_to_mercator(globePosition);
+  terrainHeight = length(globePosition) - GLOBE_RADIUS;
 } else {
   terrainMercPos = commonPos.xy;
 }
@@ -219,17 +222,16 @@ if (terrain.mode == TERRAIN_MODE_USE_HEIGHT_MAP) {
   vec3 anchor = geometry.worldPosition;
   anchor.z = 0.0;
   vec3 anchorCommon = project_position(anchor);
-  vec2 anchorMercPos = (project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)
-    ? terrain_globe_to_mercator(anchorCommon)
-    : anchorCommon.xy;
+  vec3 globeAnchor = project_globe_absolute_(anchorCommon);
+  vec2 anchorMercPos = isGlobe ? terrain_globe_to_mercator(globeAnchor) : anchorCommon.xy;
   vec2 texCoords = (anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw;
   if (texCoords.x >= 0.0 && texCoords.y >= 0.0 && texCoords.x <= 1.0 && texCoords.y <= 1.0) {
     float terrainZ = texture(terrain_map, texCoords).r;
-    if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
+    if (isGlobe) {
       // Height map is written in Mercator common space (units = TILE_SIZE / EARTH_CIRCUMFERENCE / cos(lat))
       // Convert to globe radial units (units = GLOBE_RADIUS / EARTH_RADIUS)
-      terrainZ *= terrain_globe_latitude_scale(anchorCommon) * PI;
-      geometry.position.xyz += normalize(geometry.position.xyz) * terrainZ;
+      terrainZ *= terrain_globe_latitude_scale(globeAnchor) * PI;
+      geometry.position.xyz += normalize(globePosition) * terrainZ;
     } else {
       geometry.position.z += terrainZ;
     }
