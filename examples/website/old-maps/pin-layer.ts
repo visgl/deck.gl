@@ -41,36 +41,51 @@ const PROFILE = [
 /** Height at which the steel point meets the plastic body. */
 const BODY_BASE = 0.82;
 
-/** Normalized vertex colors for the steel point and matte red body. */
+/** Normalized RGB color for the steel point. */
 const STEEL_COLOR = [0.55, 0.53, 0.49];
+/** Normalized RGB color for the matte red body. */
 const PLASTIC_COLOR = [0.68, 0.21, 0.17];
 
 /** Builds a mesh by revolving the pin profile around its vertical axis. */
 function createPinMesh() {
+  /** Number of angular samples per ring. */
   const sides = 24;
+  /** Three coordinates per mesh vertex. */
   const positions: number[] = [];
+  /** Outward unit normal at each mesh vertex. */
   const normals: number[] = [];
+  /** Normalized RGB channels at each mesh vertex. */
   const colors: number[] = [];
+  /** Vertex indices for the triangles connecting neighboring rings. */
   const indices: number[] = [];
 
   for (const [ring, [radius, height]] of PROFILE.entries()) {
     const [previousRadius, previousHeight] = PROFILE[Math.max(0, ring - 1)];
     const [nextRadius, nextHeight] = PROFILE[Math.min(PROFILE.length - 1, ring + 1)];
+    /** Radial component of the profile tangent. */
     const dr = nextRadius - previousRadius;
+    /** Vertical component of the profile tangent. */
     const dz = nextHeight - previousHeight;
+    /** Length used to normalize the profile tangent. */
     const length = Math.hypot(dr, dz);
+    /** Material color for the current ring. */
     const color = height < BODY_BASE ? STEEL_COLOR : PLASTIC_COLOR;
 
     for (let side = 0; side < sides; side++) {
+      /** Angle of the current vertex around its ring. */
       const angle = (side / sides) * 2 * Math.PI;
+      /** Horizontal x component of the radial direction. */
       const x = Math.cos(angle);
+      /** Horizontal y component of the radial direction. */
       const y = Math.sin(angle);
       positions.push(radius * x, radius * y, height);
       colors.push(...color);
       normals.push((dz * x) / length, (dz * y) / length, -dr / length);
 
       if (ring > 0) {
+        /** Vertex directly below the current sample. */
         const lower = (ring - 1) * sides + side;
+        /** Next vertex on the lower ring, wrapping at the seam. */
         const lowerNext = (ring - 1) * sides + ((side + 1) % sides);
         if (ring > 1) {
           indices.push(lower, lowerNext, lower + sides);

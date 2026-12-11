@@ -16,7 +16,7 @@ import {
 } from '@deck.gl/geo-layers';
 import type {Device} from '@luma.gl/core';
 import type {GlobeViewState} from '@deck.gl/core';
-import {LANDCOVER_LEGEND} from './landcover-palette';
+import {getLandcoverQuery, LANDCOVER_LEGEND} from './landcover-palette';
 
 import {createRoot} from 'react-dom/client';
 import {CSVLoader} from '@loaders.gl/tables/csv';
@@ -63,14 +63,8 @@ export default function App({
     setLoaded([...loaded, gridSystem]);
   }
 
-  const legend = landcoverLegend ?? LANDCOVER_LEGEND;
-  const visibleValues = legend.flatMap((item, index) =>
-    item.selected !== false ? [`'${index}'`] : []
-  );
-  const query =
-    visibleValues.length === legend.length
-      ? undefined
-      : `SELECT id, value WHERE value IN (${visibleValues.join(', ') || "''"})`;
+  /** Filters grid rows by the currently selected legend categories. */
+  const query = getLandcoverQuery(landcoverLegend ?? LANDCOVER_LEGEND);
 
   const commonLayerProps = {
     opacity: 0.8,
