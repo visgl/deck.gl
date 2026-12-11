@@ -87,6 +87,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 ### Tile Layers
 
 - [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) to share loaded tiles across layers and views.
+- [`_Terrain2DLayer`](./api-reference/geo-layers/terrain-2d-layer.md) draws shared Cartesian height fields in orthographic views.
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 
