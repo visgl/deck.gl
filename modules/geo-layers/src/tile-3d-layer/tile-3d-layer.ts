@@ -154,8 +154,13 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   updateState({props, oldProps, changeFlags}: UpdateParameters<this>): void {
     if (props.data && props.data !== oldProps.data) {
       // The load is async, so report its errors here. Deck catches only synchronous errors.
-      this._loadTileset(props.data).catch(error => {
-        this.getCurrentLayer()?.raiseError(error, 'loading tileset');
+      const tilesetUrl = props.data;
+      this._loadTileset(tilesetUrl).catch(error => {
+        // Ignore the error if the layer was removed or now loads other data
+        const layer = this.getCurrentLayer();
+        if (layer && layer.props.data === tilesetUrl) {
+          layer.raiseError(error, 'loading tileset');
+        }
       });
     }
 
