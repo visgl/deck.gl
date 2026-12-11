@@ -219,6 +219,7 @@ New [`@deck.gl/maplibre`](./api-reference/maplibre/overview.md) module is forked
 
 ### Other Improvements
 
+- [OrthographicController](./api-reference/core/orthographic-controller.md) accepts `maxBoundsAlignment` to align content that is smaller than the viewport along either axis.
 - [OrthographicView](./api-reference/core/orthographic-view.md#common-size-resolution) allows `zoom` to control the size of geometry in common units independently from positional `zoomX` and `zoomY`.
 - [ZoomWidget](./api-reference/widgets/zoom-widget.md) now supports a `zoomStep` prop to configure the zoom level delta applied by each button click.
 - Built-in widget buttons now use [styled, customizable tooltips](./api-reference/widgets/tooltips.md) that support text, HTML content, theming, and per-button disabling.
