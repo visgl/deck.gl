@@ -26,7 +26,7 @@ For example, a screen draw can supply `depthWriteEnabled: true` and `depthCompar
 ### Draw path
 
 - Have `LayersPass` supply typed pipeline overrides to `_drawLayer()` on both backends. Keep premultiplied blend settings with the draw paths whose shaders require them.
-- Forward the resolved options from the base layer and built-in layers that issue their own direct, batched, or indirect draws. Use the existing Arrow polygon renderer draw-option forwarding. The minimum supported luma.gl version must include that forwarding.
+- Forward the resolved options from the base layer and built-in layers that issue their own direct, batched, or indirect draws. Keep the scoped save and restore in the Arrow polygon wrapper for luma.gl 10.0.3. Replace it with direct option forwarding once a release includes luma.gl #4263.
 - Remove the layer-wide WebGL polygon-offset write, `model.setParameters(parameters)` loop, and `withParametersWebGL()` scope. Keep render-pass state scoped around layer and extension callbacks and restore it on return or error.
 - Custom layers and extensions that issue model draws must forward the resolved model draw options. Code that depends on raw WebGL state must manage that state explicitly. Audit existing callers for that dependency before removing the layer-wide scope.
 
@@ -41,7 +41,7 @@ new PolygonLayer({
 });
 ```
 
-Migrate `getPolygonOffset: null` to `autoDepthBias: false`. Migrate a constant `[factor, units]` callback to `parameters: {depthBiasSlopeScale: factor, depthBias: units}`. A custom callback that relies on the resolved draw-time layer index continues to receive draw uniforms. Legacy offset units are rounded to an integer on both backends. Explicit zero bias remains available for callers that want to override the model's bias.
+Migrate `getPolygonOffset: null` to `autoDepthBias: false`. Migrate a constant `[factor, units]` callback to `parameters: {depthBiasSlopeScale: factor, depthBias: units}`. A custom callback that relies on the resolved draw-time layer index continues to receive draw uniforms. Legacy offset units are rounded to an integer on both backends. The [seasonal-farm example](https://github.com/visgl/deck.gl-community/blob/7778f21a5e5ae4c619a7abb31709ae5df9965021/examples/vegetation-layers/seasonal-farm/app.tsx#L242) uses a custom layer-index callback and can continue to do so during deprecation. Explicit zero bias remains available for callers that want to override the model's bias.
 
 ## Verification for implementation
 
