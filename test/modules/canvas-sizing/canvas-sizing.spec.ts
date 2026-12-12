@@ -185,11 +185,6 @@ const KNOWN_FAILURES: Record<string, KnownFailure> = {
   'mapbox-interleaved | overlay re-added after the map resized without it': {
     issue: '#10688',
     messages: [/^drawing buffer \d+x\d+, canvas \d+x\d+$/]
-  },
-  // The overlay never gets a viewport, so Deck never draws
-  'mapbox-overlaid | mounted while hidden, then shown': {
-    issue: 'no issue yet',
-    messages: [/^Timed out waiting for mapbox-overlaid: Deck initialized$/]
   }
 };
 
