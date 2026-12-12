@@ -4,7 +4,7 @@
 
 import {Device, Framebuffer, Texture} from '@luma.gl/core';
 import {equals} from '@math.gl/core/matrix';
-import {_deepEqual as deepEqual} from '@deck.gl/core';
+import {_deepEqual as deepEqual, _GlobeViewport as GlobeViewport} from '@deck.gl/core';
 import type {Effect, EffectContext, Layer, PreRenderOptions, Viewport} from '@deck.gl/core';
 import CollisionFilterPass from './collision-filter-pass';
 import {MaskPreRenderStats} from '../mask/mask-effect';
@@ -35,6 +35,10 @@ export default class CollisionFilterEffect implements Effect {
   private collisionFBOs: Record<string, Framebuffer> = {};
   private dummyCollisionMap?: Texture;
   private lastViewport?: Viewport;
+  /** Clip-space offset that moves the collision map grid with the world (see `_getGridOffset`). */
+  private gridOffset: [number, number] = [0, 0];
+  /** A world position and the viewport state, apart from its position, when it was chosen. */
+  private gridReference?: {state: unknown[]; world: number[]};
 
   setup(context: EffectContext) {
     this.context = context;
@@ -93,6 +97,7 @@ export default class CollisionFilterEffect implements Effect {
       });
       // Resizing clears the collision map, so it must be redrawn
       const sizeChanged = collisionFBO.width !== oldWidth || collisionFBO.height !== oldHeight;
+      this.gridOffset = this._getGridOffset(viewport, collisionFBO);
       this._render(renderInfo, {
         effects,
         layerFilter,
@@ -162,6 +167,7 @@ export default class CollisionFilterEffect implements Effect {
         shaderModuleProps: {
           collision: {
             enabled: true,
+            gridOffset: this.gridOffset,
             // To avoid feedback loop forming between Framebuffer and active Texture.
             dummyCollisionMap: this.dummyCollisionMap
           },
@@ -172,6 +178,46 @@ export default class CollisionFilterEffect implements Effect {
         }
       });
     }
+  }
+
+  /**
+   * Returns the clip-space offset that puts a fixed world position on a texel center of the
+   * collision map. Objects are drawn into the map, and tested against it, with this offset. A pan
+   * by part of a texel then gives the same map, shifted by whole texels, so the visibility of
+   * partly covered objects does not change while the view moves. The world position is chosen
+   * again when anything but the position of the viewport changes. GlobeView uses no offset.
+   */
+  private _getGridOffset(
+    viewport: Viewport | undefined,
+    collisionFBO: Framebuffer
+  ): [number, number] {
+    // On a globe a pan turns the sphere, so a fixed offset cannot follow the world
+    if (!viewport || viewport instanceof GlobeViewport) {
+      return [0, 0];
+    }
+    const {width, height} = viewport;
+    const {zoom, bearing, pitch} = viewport as Viewport & {bearing?: number; pitch?: number};
+    const state = [width, height, zoom, bearing, pitch, collisionFBO.width, collisionFBO.height];
+    if (!this.gridReference || !deepEqual(this.gridReference.state, state, 1)) {
+      this.gridReference = {state, world: viewport.unproject([width / 2, height / 2])};
+    }
+    const {world} = this.gridReference;
+    if (!world || !world.every(Number.isFinite)) {
+      return [0, 0];
+    }
+    const [x, y] = viewport.project(world);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      return [0, 0];
+    }
+    // The position in texels, with y down as in screen pixels.
+    const texelX = (x * collisionFBO.width) / width;
+    const texelY = (y * collisionFBO.height) / height;
+    // Use a texel center: points on whole pixels then stay away from the texel edges, where
+    // nearest sampling is not stable.
+    return [
+      ((Math.round(texelX - 0.5) + 0.5 - texelX) * 2) / collisionFBO.width,
+      (-(Math.round(texelY - 0.5) + 0.5 - texelY) * 2) / collisionFBO.height
+    ];
   }
 
   /**
@@ -226,6 +272,7 @@ export default class CollisionFilterEffect implements Effect {
     return {
       collision: {
         enabled,
+        gridOffset: this.gridOffset,
         collisionFBO,
         dummyCollisionMap: dummyCollisionMap!
       }
