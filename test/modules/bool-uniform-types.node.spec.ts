@@ -32,9 +32,12 @@ import {solidPolygonUniforms} from '@deck.gl/layers/solid-polygon-layer/solid-po
 import {arcUniforms} from '@deck.gl/layers/arc-layer/arc-layer-uniforms';
 import {iconUniforms} from '@deck.gl/layers/icon-layer/icon-layer-uniforms';
 import {simpleMeshUniforms} from '@deck.gl/mesh-layers/simple-mesh-layer/simple-mesh-layer-uniforms';
+import {aggregatorTransformUniforms} from '@deck.gl/aggregation-layers/common/aggregator/gpu-aggregator/aggregation-transform-uniforms';
 
+/** The GLSL source of a shader module or plugin, and the uniform types it declares. */
 type Entry = {glsl: string; uniformTypes: Record<string, unknown>};
 
+/** Builds an entry from a shader module's vertex and fragment shaders. */
 const moduleEntry = (module: {
   vs?: string;
   fs?: string;
@@ -44,6 +47,7 @@ const moduleEntry = (module: {
   uniformTypes: module.uniformTypes || {}
 });
 
+/** Builds an entry from a shader plugin's GLSL injections and its module's uniform types. */
 const pluginEntry = (plugin: {
   injections?: Record<string, string>;
   module?: {uniformTypes?: object};
@@ -80,16 +84,28 @@ const ENTRIES: Record<string, Entry> = {
   solidPolygon: moduleEntry(solidPolygonUniforms as any),
   arc: moduleEntry(arcUniforms as any),
   icon: moduleEntry(iconUniforms as any),
-  simpleMesh: moduleEntry(simpleMeshUniforms as any)
+  simpleMesh: moduleEntry(simpleMeshUniforms as any),
+  aggregatorTransform: moduleEntry(aggregatorTransformUniforms as any)
 };
 
-/** The `bool` fields of each GLSL uniform block in `glsl`, by block name. */
-function getBoolFields(glsl: string): Map<string, string[]> {
-  const blocks = new Map<string, string[]>();
+/** The uniform type that luma.gl reflects for each GLSL boolean type on WebGL. */
+const EXPECTED_TYPES: Record<string, string> = {
+  bool: 'i32',
+  bvec2: 'vec2<i32>',
+  bvec3: 'vec3<i32>',
+  bvec4: 'vec4<i32>'
+};
+
+/** A boolean field of a GLSL uniform block. */
+type BoolField = {name: string; glslType: string};
+
+/** The `bool` and `bvec` fields of each GLSL uniform block in `glsl`, by block name. */
+function getBoolFields(glsl: string): Map<string, BoolField[]> {
+  const blocks = new Map<string, BoolField[]>();
   for (const [, name, body] of glsl.matchAll(/uniform\s+(\w+)\s*\{([^}]*)\}/g)) {
-    const fields = [...body.matchAll(/^\s*(?:(?:highp|mediump|lowp)\s+)?bool\s+(\w+)\s*;/gm)].map(
-      match => match[1]
-    );
+    const fields = [
+      ...body.matchAll(/^\s*(?:(?:highp|mediump|lowp)\s+)?(bool|bvec[234])\s+(\w+)\s*;/gm)
+    ].map(match => ({glslType: match[1], name: match[2]}));
     if (fields.length > 0) {
       blocks.set(name, [...(blocks.get(name) || []), ...fields]);
     }
@@ -97,6 +113,7 @@ function getBoolFields(glsl: string): Map<string, string[]> {
   return blocks;
 }
 
+/** All `.ts` files under `dir`, without `node_modules` and `dist`. */
 function listSourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
     const path = join(dir, name);
@@ -107,15 +124,15 @@ function listSourceFiles(dir: string): string[] {
   });
 }
 
-// luma.gl reflects a GLSL `bool` uniform as `i32` on WebGL. A different type in `uniformTypes`
-// makes the uniform block reflection check fail and log a warning.
+// luma.gl reflects a GLSL `bool` uniform as `i32` (and `bvecN` as `vecN<i32>`) on WebGL. A
+// different type in `uniformTypes` makes the uniform block reflection check fail and log a warning.
 test('every GLSL bool uniform is declared as i32 in uniformTypes', () => {
   const mismatches: string[] = [];
   for (const [entryName, {glsl, uniformTypes}] of Object.entries(ENTRIES)) {
     for (const [block, fields] of getBoolFields(glsl)) {
-      for (const field of fields) {
-        if (uniformTypes[field] !== 'i32') {
-          mismatches.push(`${entryName} (${block}).${field}: ${String(uniformTypes[field])}`);
+      for (const {name, glslType} of fields) {
+        if (uniformTypes[name] !== EXPECTED_TYPES[glslType]) {
+          mismatches.push(`${entryName} (${block}).${name}: ${String(uniformTypes[name])}`);
         }
       }
     }
@@ -145,6 +162,7 @@ test('the bool uniform test covers every GLSL uniform block with a bool field', 
   expect(missing, 'Add the module or plugin of each block to ENTRIES').toEqual([]);
 });
 
+/** Whether `path` is an existing directory. */
 function safeExists(path: string): boolean {
   try {
     return statSync(path).isDirectory();
