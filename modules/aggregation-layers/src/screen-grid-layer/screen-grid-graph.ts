@@ -179,10 +179,14 @@ export class ScreenGridGraph {
         program.add(new DeckAggregationInputsOperation(this.extensionInputs));
       }
       program.add({type: 'screen-grid-reductions', id: 'screen-grid-reductions'});
+      /** Lowers the ScreenGrid reduction step to luma.gl group aggregation primitives. */
       const reductions: GPUGraphOperationLowering = {
         type: 'screen-grid-reductions',
+        /** Counts selected rows and emits the requested statistic for non-count modes. */
         lower(_step, {graph, resolveVector}) {
+          /** Dense bin indices assigned to each input row. */
           const keys = resolveVector<'uint32'>('keys');
+          /** Row selection written by the active filtering extensions, when present. */
           const mask = context ? resolveVector<'uint32'>('selection') : undefined;
           graph.add(
             new GPUGroupAggregation({
