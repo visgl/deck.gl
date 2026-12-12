@@ -43,9 +43,10 @@ jobs:
           yarn install --immutable
           yarn bootstrap
 
-      # The only job that builds the packages. The browser test projects resolve @deck.gl/* to
-      # src through the vitest.config.ts aliases, so the other test jobs skip the build.
-      - name: Build packages
+      # The only job that builds the packages, so TypeScript and build errors show in this step.
+      # The browser test projects resolve @deck.gl/* to src through the vitest.config.ts aliases,
+      # so the other test jobs skip the build.
+      - name: Build packages and check types
         run: yarn build
 
       - name: Run lint and WebGL unit tests with coverage
