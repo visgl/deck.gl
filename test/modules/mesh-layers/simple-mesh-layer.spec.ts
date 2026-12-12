@@ -94,6 +94,27 @@ test('SimpleMeshLayer#tests', () => {
   testLayer({Layer: SimpleMeshLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
 
+test('SimpleMeshLayer#accepts a mesh of plain typed arrays', () => {
+  const testCases = [
+    {
+      props: {
+        data: FIXTURES.points.slice(0, 3),
+        getPosition: d => (d as any).COORDINATES,
+        mesh: {
+          positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+          normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+          texCoords: new Float32Array([0, 0, 1, 0, 0, 1])
+        }
+      },
+      onAfterUpdate: ({layer}) => {
+        expect(layer.getModels().length, 'Layer has a model').toBeGreaterThan(0);
+        expect((layer.getModels()[0] as any).vertexCount, 'The mesh has 3 vertices').toBe(3);
+      }
+    }
+  ];
+  testLayer({Layer: SimpleMeshLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
 test('SimpleMeshLayer#translates meshes east, north and up on GlobeView', async () => {
   const EARTH_RADIUS = 6370972;
   const anchor = [-122, 38];

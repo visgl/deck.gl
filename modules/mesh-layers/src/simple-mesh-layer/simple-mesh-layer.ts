@@ -59,7 +59,36 @@ import type {MeshAttribute, MeshAttributes} from '@loaders.gl/core/schema';
 import type {Geometry as GeometryType} from '@luma.gl/engine';
 import {getMeshBoundingBox} from '@loaders.gl/core/schema';
 
-function normalizeGeometryAttributes(attributes: MeshAttributes): MeshAttributes {
+/** Mesh attributes given as typed arrays, as `{positions, normals, texCoords, colors}`. */
+type MeshArrays = {
+  positions: Float32Array;
+  normals?: Float32Array;
+  texCoords?: Float32Array;
+  /** RGB or RGBA per vertex. */
+  colors?: Float32Array | Uint8Array | Uint8ClampedArray;
+};
+
+/** Wraps attributes given as typed arrays in `{value, size}` objects. */
+function toMeshAttributes(attributes: MeshAttributes | MeshArrays): MeshAttributes {
+  const positions = attributes.positions || (attributes as MeshAttributes).POSITION;
+  if (!ArrayBuffer.isView(positions)) {
+    return attributes as MeshAttributes;
+  }
+  const vertexCount = positions.length / 3;
+  const result: MeshAttributes = {};
+  for (const [name, value] of Object.entries(attributes)) {
+    result[name] = ArrayBuffer.isView(value)
+      ? {
+          value: value as MeshAttribute['value'],
+          size: Math.round((value as Float32Array).length / vertexCount)
+        }
+      : value;
+  }
+  return result;
+}
+
+function normalizeGeometryAttributes(input: MeshAttributes | MeshArrays): MeshAttributes {
+  const attributes = toMeshAttributes(input);
   const positionAttribute = attributes.positions || attributes.POSITION;
   log.assert(positionAttribute, 'no "postions" or "POSITION" attribute in mesh');
 
@@ -129,7 +158,8 @@ type Mesh =
       attributes: MeshAttributes;
       indices?: MeshAttribute;
     }
-  | MeshAttributes;
+  | MeshAttributes
+  | MeshArrays;
 
 /** Keeps caller-provided GPU geometry reusable across layer model lifetimes. */
 function borrowMesh(mesh: GPUVectorGeometry): GPUVectorGeometry {

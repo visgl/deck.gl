@@ -123,6 +123,7 @@ export type {LayersList, LayerContext} from './lib/layer-manager';
 export type {ViewStateMap} from './lib/view-manager';
 export type {LayerDrawOptions, UpdateParameters} from './lib/layer';
 export type {DeckProps} from './lib/deck';
+export type {TooltipContent} from './lib/tooltip-widget';
 export type {
   LayerProps,
   SQLParser,
