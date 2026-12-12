@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
-import {Layer, LayerExtension} from '@deck.gl/core';
+import {test, expect, vi} from 'vitest';
+import {Model} from '@luma.gl/engine';
+import {GLSLShaderAssembler, WGSLShaderAssembler} from '@luma.gl/shaders';
+import {assert, getShaderAssembler, Layer, LayerExtension} from '@deck.gl/core';
 import {ScatterplotLayer, GeoJsonLayer} from '@deck.gl/layers';
-import {testLayer} from '@deck.gl/test-utils/vitest';
+import {testInitializeLayer, testLayer} from '@deck.gl/test-utils/vitest';
 
 class MockExtension extends LayerExtension {
   getShaders() {
@@ -212,4 +214,110 @@ test('LayerExtension#CompositeLayer passthrough', () => {
   });
 
   expect(MockExtension.finalizeCalled, 'finalizeState called').toBe(2);
+});
+
+test('Layer model rejects removed module injections supplied by an extension', () => {
+  const extension = new LayerExtension();
+  const inject = {'vs:DECKGL_FILTER_GL_POSITION': 'position.x += 0.01;'};
+  const dependency = {name: 'legacyDependency', inject};
+  const pluginDependency = {name: 'legacyPluginDependency', inject};
+
+  testLayer({
+    Layer: ScatterplotLayer,
+    testCases: [
+      {
+        props: {data: [], extensions: [extension]},
+        onAfterUpdate: ({layer}) => {
+          vi.spyOn(extension, 'getShaders').mockReturnValueOnce({
+            modules: [
+              {
+                name: 'legacyModule',
+                inject,
+                dependencies: [{name: 'intermediateModule', dependencies: [dependency]}]
+              }
+            ],
+            plugins: [
+              {
+                name: 'plugin',
+                module: {name: 'legacyPluginModule', inject, dependencies: [pluginDependency]}
+              }
+            ]
+          });
+
+          const shaders = layer.getShaders();
+          expect(shaders.shaderAssembler).toBeInstanceOf(GLSLShaderAssembler);
+          expect(() => new Model(layer.context.device, shaders).destroy()).toThrow(
+            new Error(
+              'Move injections from the removed "inject" field on shader modules ' +
+                '"legacyModule", "legacyPluginModule", "legacyDependency", "legacyPluginDependency" ' +
+                'to ShaderPlugin descriptors (see the deck.gl v10 upgrade guide, "Shader injections").'
+            )
+          );
+        }
+      }
+    ]
+  });
+});
+
+test('Layer model rejects removed injections in modules appended after super.getShaders()', () => {
+  /** A custom layer that adds a legacy shader module after the base layer merges shaders. */
+  class LegacyModuleLayer extends ScatterplotLayer {
+    /** Name used to identify this layer in errors. */
+    static override layerName = 'LegacyModuleLayer';
+
+    /** Append a module using the removed `inject` field. */
+    override getShaders() {
+      const shaders = super.getShaders();
+      const moduleWithInject = {
+        name: 'legacyAppendedModule',
+        inject: {'vs:DECKGL_FILTER_GL_POSITION': 'position.x += 0.01;'}
+      };
+      shaders.modules = [...shaders.modules, moduleWithInject];
+      return shaders;
+    }
+  }
+
+  const onError = vi.fn();
+  testInitializeLayer({layer: new LegacyModuleLayer({data: []}), onError});
+
+  expect(onError).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      cause: new Error(
+        'Move injections from the removed "inject" field on shader module "legacyAppendedModule" ' +
+          'to ShaderPlugin descriptors (see the deck.gl v10 upgrade guide, "Shader injections").'
+      )
+    }),
+    expect.any(String)
+  );
+});
+
+test('WGSL shader assembly rejects removed injections in transitive dependencies', () => {
+  const shaderAssembler = getShaderAssembler('wgsl');
+  // The WGSL assembler retains the luma.gl class and its public assembly method.
+  assert(shaderAssembler instanceof WGSLShaderAssembler);
+  const dependency = {
+    name: 'legacyWGSLDependency',
+    inject: {'vs:DECKGL_FILTER_GL_POSITION': 'position.x += 0.01;'}
+  };
+
+  expect(() =>
+    shaderAssembler.assembleWGSLShader({
+      platformInfo: {
+        type: 'webgpu',
+        shaderLanguage: 'wgsl',
+        shaderLanguageVersion: 300,
+        gpu: 'unknown',
+        features: new Set()
+      },
+      source: '@compute @workgroup_size(1) fn main() {}',
+      modules: [
+        {name: 'rootModule', dependencies: [{name: 'parentModule', dependencies: [dependency]}]}
+      ]
+    })
+  ).toThrow(
+    new Error(
+      'Move injections from the removed "inject" field on shader module "legacyWGSLDependency" ' +
+        'to ShaderPlugin descriptors (see the deck.gl v10 upgrade guide, "Shader injections").'
+    )
+  );
 });

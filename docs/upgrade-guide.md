@@ -160,20 +160,58 @@ For language-specific custom models, spread `this.getShaders(...)` into model op
 or pass `shaderAssembler: this.context.shaderAssembler`. Without deck's assembler,
 shader modules can throw `Unknown shader injection target vs:DECKGL_FILTER_GL_POSITION`.
 
-Shader injections move from `inject` on modules or model options into native
-`ShaderPlugin` descriptors passed in `plugins`. Keep reusable shader source, uniforms,
-and dependencies in a `ShaderModule`; attach it as the plugin's `module` when it also
-contributes injections. Preserve inherited plugins when extending a layer:
+#### Shader injections
+
+deck.gl 10 throws an error naming any shader module that still uses the removed `inject`
+field when the layer's model is created. This includes modules supplied by the layer, its
+extensions, or shader plugins, as well as their transitive dependencies. Move injections
+from shader modules or model options into `ShaderPlugin` descriptors passed in `plugins`.
+Keep reusable shader source, uniforms, and dependencies in the shader module and attach it
+as the plugin's `module`.
+
+In deck.gl 9, a custom WebGL layer could add a module with an `inject` field.
 
 ```ts
-const shaders = super.getShaders();
-return {
-  ...shaders,
-  plugins: [...(shaders.plugins || []), {
-    name: 'customFilter',
-    injections: {'glsl:fs:DECKGL_FILTER_COLOR': 'color.a *= 0.5;'}
-  }]
+import {ScatterplotLayer} from '@deck.gl/layers';
+
+const positionOffset = {
+  name: 'positionOffset',
+  vs: 'float getPositionOffset() { return 0.01; }',
+  inject: {'vs:DECKGL_FILTER_GL_POSITION': 'position.x += getPositionOffset() * position.w;'}
 };
+
+class OffsetScatterplotLayer extends ScatterplotLayer {
+  getShaders() {
+    const shaders = super.getShaders();
+    return {...shaders, modules: [...(shaders.modules ?? []), positionOffset]};
+  }
+}
+```
+
+In deck.gl 10, append the plugin to the inherited plugins. The `glsl:` prefix limits
+the injection to GLSL.
+
+```ts
+import {ScatterplotLayer} from '@deck.gl/layers';
+import type {ShaderPlugin} from '@luma.gl/shaders';
+
+const positionOffsetPlugin: ShaderPlugin = {
+  name: 'positionOffset',
+  module: {
+    name: 'positionOffset',
+    vs: 'float getPositionOffset() { return 0.01; }'
+  },
+  injections: {
+    'glsl:vs:DECKGL_FILTER_GL_POSITION': 'position.x += getPositionOffset() * position.w;'
+  }
+};
+
+class OffsetScatterplotLayer extends ScatterplotLayer {
+  getShaders() {
+    const shaders = super.getShaders();
+    return {...shaders, plugins: [...(shaders.plugins ?? []), positionOffsetPlugin]};
+  }
+}
 ```
 
 Register `ShaderInjectionTarget` descriptors with `addShaderInjectionTarget`, using
@@ -186,6 +224,8 @@ constructed outside that method must pass `plugins: [pickingPlugin]` from
 `@deck.gl/core` to install the picking module and its injections. `shadowPlugin` and
 the `shadow` module are deprecated, and `LightingEffect` shadows apply only to models
 created through `Layer.getShaders`; see [Shadows](#shadows).
+
+#### Rendering models and passes
 
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
