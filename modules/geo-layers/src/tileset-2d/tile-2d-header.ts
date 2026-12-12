@@ -57,6 +57,8 @@ export class Tile2DHeader<DataT = any> {
   private _loaderId: number;
   /** Whether the latest request has settled. */
   private _isLoaded: boolean;
+  /** Whether the latest settled request reported an error. */
+  private _hasError: boolean;
   /** Whether the current request was cancelled. */
   private _isCancelled: boolean;
   /** Whether content should be fetched again. */
@@ -78,6 +80,7 @@ export class Tile2DHeader<DataT = any> {
     this._abortController = null;
     this._loaderId = 0;
     this._isLoaded = false;
+    this._hasError = false;
     this._isCancelled = false;
     this._needsReload = false;
   }
@@ -115,6 +118,11 @@ export class Tile2DHeader<DataT = any> {
   /** Whether this tile's latest request has settled without a pending reload. */
   get isLoaded(): boolean {
     return this._isLoaded && !this._needsReload;
+  }
+
+  /** Whether the current request settled with an error, excluding cancellation. */
+  get isFailed(): boolean {
+    return this.isLoaded && this._hasError;
   }
 
   /** Whether a request is queued or in flight and has not been cancelled. */
@@ -191,6 +199,7 @@ export class Tile2DHeader<DataT = any> {
     // as loaded so higher-level layers can treat expected missing tiles as settled instead of
     // waiting forever for content or sublayers that will never exist.
     this._isLoaded = true;
+    this._hasError = Boolean(error);
     this._isCancelled = false;
 
     if (error) {
@@ -203,6 +212,7 @@ export class Tile2DHeader<DataT = any> {
   /** Starts a new request generation using the supplied scheduler. */
   loadData(opts: TileLoadDataProps): Promise<void> {
     this._isLoaded = false;
+    this._hasError = false;
     this._isCancelled = false;
     this._needsReload = false;
     this._loaderId++;
