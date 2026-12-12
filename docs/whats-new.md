@@ -94,6 +94,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [`Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
 
+- [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) accepts an experimental `_requestScheduler` option, so that several tilesets can share one request scheduler, for example one request limit for all tile layers. Pass the tileset to `Tile2DLayer` as `data` to use it.
+
 ### Aggregation Layers
 
 - [GridLayer](./api-reference/aggregation-layers/grid-layer.md), [HexagonLayer](./api-reference/aggregation-layers/hexagon-layer.md), [ScreenGridLayer](./api-reference/aggregation-layers/screen-grid-layer.md), and [ContourLayer](./api-reference/aggregation-layers/contour-layer.md) now accept [custom aggregators](./api-reference/aggregation-layers/aggregator.md) with GPUVector results.

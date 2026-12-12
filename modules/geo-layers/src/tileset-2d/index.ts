@@ -16,6 +16,7 @@ export type {
 export type {
   Tileset2DProps,
   Tileset2DListener,
+  Tileset2DRequestScheduler,
   RefinementStrategy,
   LODStrategy
 } from './tileset-2d';

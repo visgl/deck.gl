@@ -3,14 +3,15 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-env browser */
-import {RequestScheduler} from '@loaders.gl/core/loader-utils';
+import type {RequestScheduler} from '@loaders.gl/core/loader-utils';
 import {TileBoundingBox, TileIndex, TileLoadProps} from './types';
 import type {Layer} from '@deck.gl/core';
+import type {Tileset2DRequestScheduler} from './tileset-2d';
 
 /** Loader and scheduler callbacks for one tile request. */
 export type TileLoadDataProps<DataT = any> = {
   /** Shared scheduler controlling concurrency and debounce. */
-  requestScheduler: RequestScheduler;
+  requestScheduler: Tileset2DRequestScheduler | RequestScheduler;
   /** Retrieves content with tile metadata and an abort signal. */
   getData: (props: TileLoadProps) => Promise<DataT | null> | DataT | null;
   /** Calculates the current scheduling priority, with negative values cancelling unused requests. */
@@ -152,8 +153,10 @@ export class Tile2DHeader<DataT = any> {
     this._abortController = new AbortController();
     const {signal} = this._abortController;
 
-    // @ts-expect-error (2345) loaders.gl's RequestScheduler callback type is too narrow.
-    const requestToken = await requestScheduler.scheduleRequest(this, getRequestPriority);
+    // loaders.gl's `RequestScheduler` calls `getPriority(handle)` at run time, but its type declares
+    // `getPriority` without an argument.
+    const scheduler = requestScheduler as Tileset2DRequestScheduler;
+    const requestToken = await scheduler.scheduleRequest(this, getRequestPriority);
 
     if (!requestToken) {
       this._isCancelled = true;
