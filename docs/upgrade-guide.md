@@ -124,7 +124,7 @@ their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `~10.0.4`.
+Update direct luma.gl dependencies to `~10.0.5`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -142,8 +142,8 @@ for font atlases.
 Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which
 replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points.
 Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
-Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations.
-WebGPU evaluator operations use `/gpu-simple-graph/webgpu`.
+Use `@luma.gl/graph/gpgpu` for evaluator operations.
+WebGPU evaluator operations use `/gpgpu/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
 `@luma.gl/core/test-utils`. The Arrow integration is now published,
 so website builds no longer require a pinned luma.gl source checkout.
@@ -201,7 +201,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `~5.0.7` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.8` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |
