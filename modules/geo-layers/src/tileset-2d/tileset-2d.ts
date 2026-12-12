@@ -68,8 +68,33 @@ const MAX_TILE_DISTANCE_PRIORITY = VISIBLE_TILE_PRIORITY - SELECTED_TILE_PRIORIT
 /** Added to the other priorities while preload tiles exist, so that preload tiles load first. */
 const PRELOAD_PRIORITY_OFFSET = VISIBLE_TILE_PRIORITY;
 
-/** Schedules tile requests. A `RequestScheduler` from `@loaders.gl/core/loader-utils` is one. */
-export type Tileset2DRequestScheduler = Pick<RequestScheduler, 'scheduleRequest'>;
+/**
+ * Schedules tile requests. A `RequestScheduler` from `@loaders.gl/core/loader-utils` is one.
+ * @experimental
+ */
+export type Tileset2DRequestScheduler = {
+  /**
+   * Waits until the tile can load. Call `getPriority(tile)` to order the queued requests: lower
+   * values load first, and a negative value means the tile is no longer needed. Resolve `null` to
+   * cancel the request. Otherwise resolve a token: `Tileset2D` calls its `done()` when the request
+   * ends.
+   */
+  scheduleRequest(
+    tile: Tile2DHeader,
+    getPriority: (tile: Tile2DHeader) => number
+  ): Promise<{done: () => void} | null>;
+};
+
+/**
+ * loaders.gl's `RequestScheduler` calls `getPriority(handle)` at run time, but its type declares
+ * `getPriority` without an argument, so TypeScript does not accept it as a
+ * `Tileset2DRequestScheduler`.
+ */
+function asTileRequestScheduler(
+  scheduler: Tileset2DRequestScheduler | RequestScheduler
+): Tileset2DRequestScheduler {
+  return scheduler as unknown as Tileset2DRequestScheduler;
+}
 
 /** Loading, traversal, and cache options shared by the default view and registered consumers. */
 export type Tileset2DProps<DataT = any, ViewStateT = Viewport> = {
@@ -105,9 +130,11 @@ export type Tileset2DProps<DataT = any, ViewStateT = Viewport> = {
   /**
    * Schedules the tile requests in place of the tileset's own scheduler, for example to share one
    * request limit between tilesets, or to hold requests while the view moves. When it is set,
-   * `maxRequests` and `debounceTime` do not configure the scheduling. @default null
+   * `debounceTime` has no effect, and `maxRequests` only sets when unneeded loading tiles are
+   * aborted. @default null
+   * @experimental
    */
-  requestScheduler?: Tileset2DRequestScheduler | null;
+  _requestScheduler?: Tileset2DRequestScheduler | RequestScheduler | null;
   /** Changes the zoom level at which the tiles are fetched. Needs to be an integer. @default 0 */
   zoomOffset?: number;
   /** The minimum zoom level at which tiles are visible. @default null */
@@ -140,7 +167,7 @@ export const DEFAULT_TILESET2D_PROPS: Omit<
   zRange: null,
   maxRequests: 6,
   debounceTime: 0,
-  requestScheduler: null,
+  _requestScheduler: null,
   zoomOffset: 0,
   visibleMinZoom: null,
   visibleMaxZoom: null,
@@ -213,7 +240,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Effective defaults, source metadata, and caller options. */
   protected opts: Required<Tileset2DProps<DataT, ViewStateT>>;
   /** Scheduler coordinating tile loads for every consumer. */
-  private _requestScheduler: Tileset2DRequestScheduler;
+  private _scheduler: Tileset2DRequestScheduler;
   /** Tile entries keyed by ID and ordered from least to most recently requested. */
   private _cache: Map<string, Tile2DHeader>;
   /** Whether cache changes require rebuilding tile relationships and the sorted tile list. */
@@ -259,7 +286,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
     this.onTileLoad = this._handleTileLoad.bind(this);
 
-    this._requestScheduler = this._createRequestScheduler();
+    this._scheduler = this._createRequestScheduler();
 
     // Maps tile id in string {z}-{x}-{y} to a Tile object
     this._cache = new Map();
@@ -325,15 +352,15 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return this._selectedTiles !== null && this._selectedTiles.some(tile => tile.needsReload);
   }
 
-  /** Returns the `requestScheduler` option, or a scheduler for `maxRequests` and `debounceTime`. */
+  /** Returns the `_requestScheduler` option, or a scheduler for `maxRequests` and `debounceTime`. */
   private _createRequestScheduler(): Tileset2DRequestScheduler {
-    return (
-      this.opts.requestScheduler ||
-      new RequestScheduler({
-        throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
-        maxConcurrency: this.opts.maxRequests,
-        debounceTimeMs: this.opts.debounceTime
-      })
+    return asTileRequestScheduler(
+      this.opts._requestScheduler ||
+        new RequestScheduler({
+          throttleRequests: this.opts.maxRequests > 0 || this.opts.debounceTime > 0,
+          maxConcurrency: this.opts.maxRequests,
+          debounceTimeMs: this.opts.debounceTime
+        })
     );
   }
 
@@ -349,7 +376,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     const previousSource = this._baseOpts.tileSource;
     const previousMaxRequests = this.opts.maxRequests;
     const previousDebounceTime = this.opts.debounceTime;
-    const previousRequestScheduler = this.opts.requestScheduler;
+    const previousRequestScheduler = this.opts._requestScheduler;
     if (replace) {
       this._baseOpts = {};
       this._explicitOptionKeys.clear();
@@ -370,9 +397,9 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     if (
       previousMaxRequests !== this.opts.maxRequests ||
       previousDebounceTime !== this.opts.debounceTime ||
-      previousRequestScheduler !== this.opts.requestScheduler
+      previousRequestScheduler !== this.opts._requestScheduler
     ) {
-      this._requestScheduler = this._createRequestScheduler();
+      this._scheduler = this._createRequestScheduler();
     }
     if (nextSource && sourceChanged) {
       this._initializeTileSource(nextSource, this._sourceMetadataGeneration).catch(() => {});
@@ -1056,7 +1083,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       tile.loadData({
         getData: this.opts.getTileData,
         getRequestPriority: this._getRequestPriority.bind(this),
-        requestScheduler: this._requestScheduler,
+        requestScheduler: this._scheduler,
         onLoad: this.onTileLoad,
         onError: this._handleTileError.bind(this)
       });

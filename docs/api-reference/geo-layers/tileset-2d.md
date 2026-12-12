@@ -62,7 +62,7 @@ Provide either `getTileData` or `tileSource`. Standard deck.gl viewports work wi
 | `maxCacheByteSize` | `null` | Optional byte high-water mark; counts finite `content.byteLength` values |
 | `maxRequests` | `6` | Concurrency budget across all consumers; nonpositive values disable concurrency throttling |
 | `debounceTime` | `0` | Quiet period in milliseconds before queued requests start |
-| `requestScheduler` | `null` | Object with `scheduleRequest(tile, getPriority)`, such as a loaders.gl `RequestScheduler`; replaces the scheduler that `maxRequests` and `debounceTime` configure |
+| `_requestScheduler` | `null` | Experimental. Object with `scheduleRequest(tile, getPriority)`, such as a loaders.gl `RequestScheduler`. It calls `getPriority(tile)` to order requests (lower first; negative means no longer needed), resolves `null` to cancel, or resolves a token whose `done()` the tileset calls when the request ends. It replaces the scheduler that `maxRequests` and `debounceTime` configure, but `maxRequests` still sets when unneeded loading tiles are aborted. To use it with `Tile2DLayer`, pass a `Tileset2D` with this option as the layer's `data`. `TileLayer` does not forward it. |
 | `zoomOffset` | `0` | Adjustment applied before source-zoom rounding |
 | `visibleMinZoom`, `visibleMaxZoom` | `null` | View zoom range where selection and rendering are enabled |
 | `refinementStrategy` | `'best-available'` | Placeholder policy described below |

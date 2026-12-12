@@ -14,22 +14,25 @@ const VIEWPORT = new WebMercatorViewport({
   zoom: 2
 });
 
-/** A scheduler that records the tiles it is asked about and gives each one a slot at once. */
+/** A scheduler that records the tiles and their priorities, and gives each tile a slot at once. */
 function makeScheduler() {
   const tileIds: string[] = [];
+  const priorities: number[] = [];
   const scheduler: Tileset2DRequestScheduler = {
-    scheduleRequest: async tile => {
-      tileIds.push((tile as {id: string}).id);
+    scheduleRequest: async (tile, getPriority) => {
+      tileIds.push(tile.id);
+      // The tileset needs the tile to compute its priority
+      priorities.push(getPriority(tile));
       return {done: () => {}};
     }
   };
-  return {scheduler, tileIds};
+  return {scheduler, tileIds, priorities};
 }
 
-test('Tileset2D requests tiles through the requestScheduler option', async () => {
-  const {scheduler, tileIds} = makeScheduler();
+test('Tileset2D requests tiles through the _requestScheduler option', async () => {
+  const {scheduler, tileIds, priorities} = makeScheduler();
   const getTileData = vi.fn(() => []);
-  const tileset = new Tileset2D({getTileData, requestScheduler: scheduler});
+  const tileset = new Tileset2D({getTileData, _requestScheduler: scheduler});
 
   tileset.update(VIEWPORT, {zRange: null, modelMatrix: null});
   await vi.waitFor(() => expect(tileset.isLoaded).toBe(true));
@@ -38,13 +41,16 @@ test('Tileset2D requests tiles through the requestScheduler option', async () =>
   expect(selectedIds.length).toBeGreaterThan(0);
   expect([...tileIds].sort()).toEqual(selectedIds);
   expect(getTileData).toHaveBeenCalledTimes(selectedIds.length);
+  // getPriority needs the tile that the scheduler passes back, and returns a number for it
+  expect(priorities.length).toBe(selectedIds.length);
+  expect(priorities.every(priority => Number.isFinite(priority))).toBe(true);
   tileset.finalize();
 });
 
-test('Tileset2D uses a requestScheduler that setOptions sets later', async () => {
+test('Tileset2D uses a _requestScheduler that setOptions sets later', async () => {
   const {scheduler, tileIds} = makeScheduler();
   const tileset = new Tileset2D({getTileData: () => []});
-  tileset.setOptions({requestScheduler: scheduler});
+  tileset.setOptions({_requestScheduler: scheduler});
 
   tileset.update(VIEWPORT, {zRange: null, modelMatrix: null});
   await vi.waitFor(() => expect(tileset.isLoaded).toBe(true));
@@ -53,9 +59,9 @@ test('Tileset2D uses a requestScheduler that setOptions sets later', async () =>
   tileset.finalize();
 });
 
-test('Tileset2D keeps the requestScheduler when maxRequests or debounceTime changes', async () => {
+test('Tileset2D keeps the _requestScheduler when maxRequests or debounceTime changes', async () => {
   const {scheduler, tileIds} = makeScheduler();
-  const tileset = new Tileset2D({getTileData: () => [], requestScheduler: scheduler});
+  const tileset = new Tileset2D({getTileData: () => [], _requestScheduler: scheduler});
   tileset.setOptions({maxRequests: 2, debounceTime: 10});
 
   tileset.update(VIEWPORT, {zRange: null, modelMatrix: null});
