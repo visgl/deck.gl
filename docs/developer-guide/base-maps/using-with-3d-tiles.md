@@ -177,6 +177,7 @@ The tileset options that matter most for performance and visual quality:
 | `memoryAdjustedScreenSpaceError` | `true` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
 | `foveatedScreenSpaceError` | `true` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
 | `skipLevelOfDetail` | `true` for 3D Tiles | Skips intermediate levels of the tree on the way to the detail the view needs. |
+| `maximumDrawnScreenSpaceError` | `64` for 3D Tiles | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
 | `maxRequests` | `64` | The number of tile requests in flight at once. |
 
 See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
@@ -197,9 +198,7 @@ loadOptions: {
 }
 ```
 
-#### Limitations
-
-- While tiles load, a coarse tile can be drawn over finer tiles that have already arrived, and over objects placed on the surface, until the rest of the view has loaded. See [visgl/loaders.gl#4804](https://github.com/visgl/loaders.gl/issues/4804).
+While tiles load, a coarse tile stands in for the finer tiles that replace it. Near the camera its surface can cover finer tiles that have already arrived, and objects placed on the ground. From loaders.gl 5.0.8, `maximumDrawnScreenSpaceError` leaves out a tile that has children when its error is above 64 pixels, so that part of the view stays empty until finer tiles arrive. Lower values leave out more. Set it to `Infinity` to always draw the coarse tile, which suits a map seen from above where a gap shows more than a coarse surface.
 
 ## Displaying Credits
 
