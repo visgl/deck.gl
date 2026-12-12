@@ -63,7 +63,8 @@ export default {
     commonOrigin: 'vec3<f32>',
     pseudoMeters: 'f32',
     sizeScaleSize: 'i32',
-    sizeScaleTransform: 'vec4<f32>'
+    sizeScaleTransform: 'vec4<f32>',
+    meterOffsetsMatrix: 'vec4<f32>'
   }
   // @ts-ignore TODO v9.1
 } as const satisfies ShaderModule<ProjectProps, ProjectUniforms, {}> & {
