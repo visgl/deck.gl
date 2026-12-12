@@ -21,6 +21,32 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-alpha.4] - Dec 10 2026
+
+- Upgrade luma.gl to ^10.0.3 (#11471, #11499, #11572) and @math.gl/sql to ^5.0.6 (#11592).
+- Add LightingEffect shadows with `castShadows` and ShadowMapRenderer (#11575).
+- BREAKING: MapboxOverlay no longer supports MapLibre GL JS; use MapLibreOverlay (#11578).
+- BREAKING: Remove tape and probe.gl support from @deck.gl/test-utils (#11579).
+- The deck.gl package exports the @deck.gl/react renderer (#11540).
+- @deck.gl/react: add `<Html>` for HTML inside DeckGL, with a render function, `behind` mode and pointer input by default (experimental) (#11460, #11470, #11568, #11582).
+- @deck.gl/react: add `useViewport`, `useViewportListener`, `useDeck`, `useViewState`, `useProjection` and `useAfterRender` (#11430, #11470, #11569).
+- Accept React content and mount functions in widget UI, widget slots, tooltips, popups and `getTooltip` (experimental) (#11437, #11438, #11440, #11441, #11443, #11444, #11445, #11449).
+- @deck.gl/react: errors for deck.gl 9 usage point to the migration guide (#11561).
+- @deck.gl/react: fix layer `beforeId` and `slot` (#11550), context changes above DeckGL (#11542), the first JSX tree (#11395), committed context in widget UI (#11442) and basemap controls above the canvas (#11425).
+- Add `getViewports` to the Mapbox, MapLibre and Google Maps overlays (#11439).
+- Move the basemap when widgets change the view state in Mapbox, MapLibre and Google Maps (#11431, #11433, #11434).
+- Keep markers, popups and controls above the overlaid canvas in Mapbox and MapLibre (#11552, #11553); release tooltip content when a map root leaves its map (#11580).
+- TileLayer: add coverage LOD tile prefetching, paced sublayer creation for hidden tiles, and view transition target preloading (experimental) (#10306, #11175, #11488).
+- Use the upstreamed math.gl expressions for @deck.gl/json accessors (#11475).
+- Adopt luma.gl PBR inputs and draw order in ScenegraphLayer (#11500).
+- Fix GlobeView meter-offset normals (#10915) and add pitch and bearing to GlobeViewState (#11337).
+- Fix WebGPU pass parameter leaks (#11436), FillStyleExtension WGSL patterns (#11356) and GPU aggregation with only COUNT channels (#10905).
+- Fix lighting for `material: false` (#11576), null and plain-object images (#11574, #11326), and drawing before the canvas is sized (#10842).
+- Do not draw mask-only layers in the picking pass (#11387); fix HexagonLayer picking position in all views (#11573).
+- Fix Deck startup after finalize (#11388), inherited keys in undefined Deck props (#11178) and controller options leaking into the app's view state (#11538).
+- Fix PathLayer position padding (#11251), stale icon loads (#10876), glyph padding from custom SDF renderers (#10780) and Scatterplot SQL models with streamed Arrow data (#11089).
+- Fix `WMSLayer.getFeatureInfoText` bbox (#11408), `onDragEnd` in the splitter widget (#11087) and PointCloudLayer loaders.gl types (#10272).
+
 #### deck.gl [v10.0.0-alpha.3] - Nov 28 2026
 
 - Upgrade luma.gl to ^10.0.0 (#11383), loaders.gl to ^5.0.2 (#11364), and math.gl to ^5.0.4 (#11357).

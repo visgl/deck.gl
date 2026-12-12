@@ -82,7 +82,15 @@ test('HexagonLayer#WebGPU renders with automatic compute domains', async ({skip}
 test('HexagonLayer', () => {
   const testCases = generateLayerTests({
     Layer: HexagonLayer,
-    sampleProps: SAMPLE_PROPS,
+    sampleProps: {
+      ...SAMPLE_PROPS,
+      // Keep the WebGL bin grid small when the generated radius case uses one meter.
+      data: [
+        {COORDINATES: [-122.4, 37.78]},
+        {COORDINATES: [-122.3999, 37.7801]},
+        {COORDINATES: [-122.3998, 37.7802]}
+      ]
+    },
     assert: (cond, msg) => expect(cond, msg).toBeTruthy(),
     onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate({layer}) {
@@ -273,6 +281,67 @@ test('Hexagon picking retains bin metadata when inverse projection fails', () =>
       elevationValue: 2,
       count: 3
     });
+  } finally {
+    manager.finalize();
+  }
+});
+
+test.each([
+  ['CPU', false],
+  ['GPU', true]
+])('Hexagon picking returns bin positions near the data (%s, #9631)', (_, gpuAggregation) => {
+  const data = [
+    [-0.12, 51.5],
+    [-0.11, 51.51],
+    [-2.24, 53.48]
+  ];
+  const viewport = new MapView().makeViewport({
+    width: 800,
+    height: 600,
+    viewState: {longitude: -1, latitude: 52.5, zoom: 6}
+  })!;
+  const layer = new HexagonLayer<number[]>({
+    id: 'hexagon-picking-position',
+    data,
+    getPosition: d => d as [number, number],
+    radius: 1000,
+    gpuAggregation
+  });
+  const manager = new LayerManager(device, {viewport});
+  try {
+    manager.setLayers([layer]);
+    const {aggregator} = layer.state;
+    // The GPU aggregator runs on draw
+    layer.draw({
+      shaderModuleProps: {
+        project: {
+          viewport,
+          coordinateSystem: 'lnglat',
+          coordinateOrigin: [0, 0, 0],
+          devicePixelRatio: 1
+        }
+      }
+    } as any);
+    let filledBins = 0;
+    for (let index = 0; index < aggregator.binCount; index++) {
+      if (!aggregator.getBin(index)?.count) continue; // eslint-disable-line no-continue
+      filledBins++;
+      const {position, count} = layer.getPickingInfo({
+        info: {index, coordinate: null} as any,
+        mode: 'hover',
+        sourceLayer: null
+      }).object!;
+      expect(position).not.toBeNull();
+      // The bin center is within one hexagon radius (1 km) of a point in the bin
+      const nearest = Math.min(
+        ...data.map(p =>
+          Math.hypot((p[0] - position![0]) * Math.cos((p[1] * Math.PI) / 180), p[1] - position![1])
+        )
+      );
+      expect(nearest * 111_320).toBeLessThan(1000);
+      expect(count).toBeGreaterThan(0);
+    }
+    expect(filledBins).toBeGreaterThanOrEqual(2);
   } finally {
     manager.finalize();
   }

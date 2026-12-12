@@ -36,7 +36,10 @@ class BitmapLayerDemo extends Component {
           Scanned historical maps, each drawn as a single image stretched over its geographic bounds
           with a BitmapLayer. Fade the opacity to compare the old city with the new.
         </p>
-        <p>Moving the map pauses the tour. Use the buttons at the bottom to resume it or skip ahead.</p>
+        <p>
+          Zoom out to find other maps and select a pin to fly there. Moving the map pauses the tour.
+          Use the buttons at the bottom to resume it or skip ahead.
+        </p>
         {map && (
           <p>
             <i>{map.title}</i>

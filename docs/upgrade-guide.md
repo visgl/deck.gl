@@ -26,6 +26,30 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 </DeckGL>
 ```
 
+### @deck.gl/mapbox
+
+`MapboxOverlay` no longer supports MapLibre GL JS, and throws when it is added to a MapLibre map. Use `MapLibreOverlay` from [`@deck.gl/maplibre`](./api-reference/maplibre/overview.md), which takes the same props. If you pass your own `views`, the view that follows the map has the id `'maplibre'`, where `MapboxOverlay` uses `'mapbox'`:
+
+```ts
+// Before
+import {MapboxOverlay} from '@deck.gl/mapbox';
+map.addControl(new MapboxOverlay({interleaved: true, layers}));
+
+// After
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+map.addControl(new MapLibreOverlay({interleaved: true, layers}));
+```
+
+```ts
+// Before
+views: [new MapView({id: 'mapbox'}), minimapView]
+
+// After
+views: [new MapView({id: 'maplibre'}), minimapView]
+```
+
+Apps that use Mapbox GL JS are not affected.
+
 ### `deck.gl` package
 
 `DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
@@ -33,6 +57,13 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 ### PostProcessEffect
 
 Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
+
+### Shadows
+
+`DirectionalLight` and `SunLight` take [`castShadows`](./api-reference/core/directional-light.md#castshadows) in place of `_shadow`. `_shadow` remains as a deprecated alias and will be removed in v11. `LightingEffect` now renders shadows with luma.gl's `ShadowMapRenderer`, so they have soft edges and also work on WebGPU. The `shadow` shader module and `shadowPlugin` exports are no longer used by `LightingEffect` and are deprecated.
+
+- If you set `_shadow: true` on one of several directional lights, set `castShadows: true` on each light that should cast. Before, one flagged light made every directional light of the effect cast, each at a share of the shadow's strength. Now only flagged lights cast.
+- If a custom layer adds `shadowPlugin` or the `shadow` module, remove it. `LightingEffect` adds shadows to the shaders of every layer through `Layer.getShaders`, and a shader that also includes the legacy module fails with a shader module name collision while a light casts shadows. Models created outside `Layer.getShaders` no longer receive or cast `LightingEffect` shadows.
 
 ### GlobeView
 
@@ -57,32 +88,43 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
-### Custom WebGPU layer draws
+### Custom layer draws
 
-If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline parameters
-to each model. The inherited `Layer.draw()` already forwards them.
+If a custom layer overrides `draw()`, call `getModelDrawOptions()` for each model
+to apply deck.gl's draw-scoped state on WebGL and WebGPU. The inherited
+`Layer.draw()` already does this.
 
 ```typescript
 import type {LayerDrawOptions} from '@deck.gl/core';
 
 draw(options: LayerDrawOptions) {
   const {model} = this.state;
-  model.draw(options.renderPass, options.modelDrawOptions);
+  model.draw(options.renderPass, this.getModelDrawOptions(model, options));
 }
 ```
 
-The draw options include the layer polygon offset. luma.gl applies depth bias to
-WebGPU triangle pipelines and ignores it for points and lines. GPU vector and
-table models also accept these options in `drawBatches()`, and WebGPU indirect
-draws accept them in `drawIndirect()`.
+GPU vector and table models accept these options in `drawBatches()`, and WebGPU
+indirect draws accept them in `drawIndirect()`. Dynamic `renderPassParameters`
+are already active during the layer and extension callbacks. Pass additional
+dynamic overrides to `Model.draw()` when they apply to an individual model.
+Custom code that relies on raw WebGL context state must apply that state explicitly.
 
-Dynamic `renderPassParameters` are already active during the layer and extension
-callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to
-an individual model.
+### Deprecated `Layer.parameters`
+
+The [`parameters` layer prop](./api-reference/core/layer.md#parameters) is deprecated.
+Existing layer props continue to apply. Custom layers that draw models directly can
+supply pipeline parameters through the model's draw options.
+
+### Deprecated `getPolygonOffset`
+
+Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck.gl's
+automatic offset and preserves any bias set on a model. Fixed offsets can still be
+set through the legacy `parameters` prop. Legacy callbacks remain supported, with
+their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.3`.
+Update direct luma.gl dependencies to `~10.0.4`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -141,8 +183,9 @@ Use explicit `ShaderInjection` arrays for ordered injections and
 language-qualified keys for GLSL-only plugins. `Layer.getShaders` still installs
 picking injections when its `modules` includes deck's `picking` module. Custom models
 constructed outside that method must pass `plugins: [pickingPlugin]` from
-`@deck.gl/core` to install the picking module and its injections. Similarly, use
-`shadowPlugin` instead of adding `shadow` alone to a custom model.
+`@deck.gl/core` to install the picking module and its injections. `shadowPlugin` and
+the `shadow` module are deprecated, and `LightingEffect` shadows apply only to models
+created through `Layer.getShaders`; see [Shadows](#shadows).
 
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
@@ -158,7 +201,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `^5.0.5` and math.gl dependencies to `^5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.7` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |

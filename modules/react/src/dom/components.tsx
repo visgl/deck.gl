@@ -67,6 +67,92 @@ function getCanvasRoot(
 /** Deck props for a canvas that the root renders; the wrapper owns its size and style. */
 const OWNED_CANVAS_PROPS = {height: '100%', style: null, width: '100%'} as const;
 
+/**
+ * A standalone root whose release waits until React has finished the commit that ran its
+ * layout cleanup. That cleanup runs both when `DeckGL` unmounts and when an `Activity` hides it,
+ * and only afterwards can the two be told apart: an unmount removes the wrapper from the
+ * document, while a hidden `Activity` keeps it, with its state and DOM, to show it again. A
+ * hidden root keeps its Deck, so the camera, widget state and loaded data survive, as when
+ * the app hides the map with CSS.
+ */
+interface PendingRelease {
+  /** The wrapper of the owned canvas; removing it from the document releases the root. */
+  wrapper: HTMLElement;
+  /** The canvas the root is registered under. */
+  rootElement: RootElement;
+  /** Detaches and finalizes the root's instance, reports `null` and unmounts the root. */
+  release: () => void;
+  /** Watches a hidden root, whose effects no longer run, for its wrapper to be removed. */
+  observer: MutationObserver | null;
+}
+
+/** Hidden and about-to-be-released roots of every mounted `DeckGL`. */
+const pendingReleases = new Set<PendingRelease>();
+
+/** Stops waiting to release a root, because it is shown again or is being released now. */
+function cancelPendingRelease(pending: PendingRelease): void {
+  pendingReleases.delete(pending);
+  pending.observer?.disconnect();
+}
+
+/**
+ * Releases the pending roots whose wrappers have left the document. React removes deleted DOM
+ * before it runs the next layout effects, so calling this first in a layout effect releases an
+ * unmounted root before a root that replaces it reports its instance.
+ */
+function releaseRemovedRoots(): void {
+  for (const pending of pendingReleases) {
+    if (!pending.wrapper.isConnected) {
+      cancelPendingRelease(pending);
+      releaseRoot(pending);
+    }
+  }
+}
+
+/**
+ * Releases a root outside React's commit, where an error from an app callback such as
+ * `onDeckChange` must not stop the other roots from being released.
+ */
+function releaseRoot(pending: PendingRelease): void {
+  try {
+    pending.release();
+  } catch (error) {
+    if (typeof reportError === 'function') {
+      reportError(error);
+    } else {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
+}
+
+/** Releases the root after the commit if its wrapper was removed, or keeps it while hidden. */
+function deferRelease(pending: PendingRelease): void {
+  pendingReleases.add(pending);
+  queueMicrotask(() => {
+    if (!pendingReleases.has(pending)) {
+      // Shown again, as by a StrictMode effect replay, or already released
+      return;
+    }
+    if (!pending.wrapper.isConnected) {
+      releaseRemovedRoots();
+      return;
+    }
+    // Hidden: no effect of this component runs again until it is shown, so an unmount while
+    // hidden is only seen in the DOM.
+    pending.observer = new MutationObserver(releaseRemovedRoots);
+    // A document observer does not see changes inside shadow roots, so watch each shadow root
+    // that holds the wrapper as well.
+    let root = pending.wrapper.getRootNode();
+    while (root instanceof ShadowRoot) {
+      pending.observer.observe(root, {childList: true, subtree: true});
+      root = root.host.getRootNode();
+    }
+    pending.observer.observe(pending.wrapper.ownerDocument, {childList: true, subtree: true});
+  });
+}
+
 /** Styles that apply to the canvas rather than to the wrapper, as in `@deck.gl/react`. */
 const CANVAS_ONLY_STYLES = new Set(['mixBlendMode']);
 
@@ -181,15 +267,38 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       deckglProps = overlayProps;
     }
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
-    // creates a new root and tooltip, so any content still showing is unmounted.
+    // creates a new root and tooltip, and taking the overlay off its map removes the overlay's
+    // tooltip, so any content still showing is unmounted.
+    /**
+     * Whether this root has been given a map. An app can also attach the overlay itself, from
+     * `onDeckChange`, and never pass `map`, so only a root that had a map is detached without one.
+     */
+    const [hasManagedMap, setHasManagedMap] = useState(Boolean(map));
+    if (map && !hasManagedMap) {
+      setHasManagedMap(true);
+    }
+    /** Whether `DeckGL` took this root off its map, so nothing can be hovered. */
+    const isDetached = hasManagedMap && !map;
     const {getTooltip: appGetTooltip, canvas: canvasProp} = deckglProps as {
       getTooltip?: (info: {object?: unknown}) => unknown;
       canvas?: unknown;
     };
+    /**
+     * How many times the overlay has been taken off a map. The effect that detaches it counts,
+     * so the content is released after the detach. Released before it, in the render that
+     * changes `map`, a new `getTooltip` from that render would show the last hover again.
+     */
+    const [detachCount, setDetachCount] = useState(0);
+    /** A new object whenever the tooltip that shows the content is replaced or removed. */
+    const tooltipOwner = useMemo(() => ({}), [canvasProp, detachCount]);
     /** The app's `getTooltip`, wrapped so that it can return React content. */
-    const getTooltip = useReactTooltip(appGetTooltip, canvasProp);
+    // A detached root gets no callback. An overlay that keeps its `Deck` then hides the tooltip,
+    // and a new callback from this render can't show the last hover again before the detach.
+    const getTooltip = useReactTooltip(isDetached ? undefined : appGetTooltip, tooltipOwner);
     if (getTooltip) {
       deckglProps = {...deckglProps, getTooltip};
+    } else if (isDetached && appGetTooltip) {
+      deckglProps = {...deckglProps, getTooltip: null};
     }
     const setInstanceRef = useInstanceRef(ref);
     const notifyDeckChange = useEffectEvent<Parameters<OnDeckChange<Instance>>, void>(deckgl => {
@@ -221,6 +330,20 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       attached.current = null;
       current?.detach();
     }
+    // This component's root while its release waits, as while an `Activity` hides it.
+    const pendingRelease = useRef<PendingRelease | null>(null);
+    /** Keeps the waiting root if it is the one this commit renders, and releases it otherwise. */
+    function settlePendingRelease(rootElement: RootElement | null): void {
+      const pending = pendingRelease.current;
+      pendingRelease.current = null;
+      // `releaseRemovedRoots` may have released it already, when its wrapper left the document
+      if (pending && pendingReleases.has(pending)) {
+        cancelPendingRelease(pending);
+        if (pending.rootElement !== rootElement) {
+          releaseRoot(pending);
+        }
+      }
+    }
 
     // Object-rest creates a new config object each render. Preserve the committed
     // config while its values are unchanged so a lifecycle callback replacement is non-reactive.
@@ -235,6 +358,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     useIsomorphicLayoutEffect(() => {
+      releaseRemovedRoots();
       let rootElement: RootElement;
       let rootConfig: DeckGLConfiguration = config;
       if (isExternalOverlay) {
@@ -242,6 +366,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       } else {
         const canvasElement = getCanvasRoot(config.canvas, canvas, resolvedCanvas);
         if (!canvasElement) {
+          settlePendingRelease(null);
           return;
         }
         rootElement = canvasElement;
@@ -260,6 +385,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
               })
         };
       }
+      settlePendingRelease(rootElement);
 
       const root: ReconcilerRoot = rootOptions.current
         ? createRoot(rootElement, rootOptions.current)
@@ -296,24 +422,42 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
-    // configures it, so `onDeckChange` reports `null` before the new instance.
+    // configures it, so `onDeckChange` reports `null` before the new instance. An owned canvas
+    // waits until the commit ends instead (see `PendingRelease`): if an `Activity` hid it, its
+    // root and Deck are kept, and showing it again reuses them.
     useIsomorphicLayoutEffect(() => {
+      const ownedCanvas = !isExternalOverlay && !config.canvas;
       const rootElement = isExternalOverlay
         ? getDetachedRoot(detachedRoot, rootOptions)
         : getCanvasRoot(config.canvas, canvas, resolvedCanvas);
       if (rootElement) {
         return () => {
-          try {
-            // Detach first: unmounting the root finalizes the overlay, and an overlay may need its
-            // resources to leave its host map.
-            detachOverlay();
-            notifyDeckChange(null);
-          } finally {
-            // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach) must
-            // not leave the root mounted and Deck running.
-            overlay.current = null;
-            connection.setRoot(null);
-            unmountAtNode(rootElement);
+          const release = () => {
+            try {
+              // Detach first: unmounting the root finalizes the overlay, and an overlay may need
+              // its resources to leave its host map.
+              detachOverlay();
+              notifyDeckChange(null);
+            } finally {
+              // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach)
+              // must not leave the root mounted and Deck running.
+              overlay.current = null;
+              connection.setRoot(null);
+              unmountAtNode(rootElement);
+            }
+          };
+          const wrapperElement = wrapper.current;
+          if (ownedCanvas && wrapperElement) {
+            const pending: PendingRelease = {
+              wrapper: wrapperElement,
+              rootElement,
+              release,
+              observer: null
+            };
+            pendingRelease.current = pending;
+            deferRelease(pending);
+          } else {
+            release();
           }
         };
       }
@@ -330,6 +474,10 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         return;
       }
       detachOverlay();
+      if (current) {
+        // The overlay left a map, and its tooltip with it: release the tooltip's React content
+        setDetachCount(count => count + 1);
+      }
       if (attach && map && instance) {
         attached.current = {map, overlay: instance, detach: attach(map, instance)};
       }

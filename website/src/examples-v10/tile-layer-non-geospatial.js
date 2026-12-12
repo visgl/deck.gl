@@ -25,7 +25,7 @@ class ImageTileDemo extends Component {
   static title = 'LROC WAC Mosaic of the Lunar Nearside';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/image-tile`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/image-tile`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

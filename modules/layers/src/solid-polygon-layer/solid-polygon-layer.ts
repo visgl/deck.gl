@@ -297,6 +297,7 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
   draw(opts) {
     const {extruded, filled, wireframe, elevationScale} = this.props;
     const {topModel, sideModel, wireframeModel, polygonTesselator} = this.state;
+    const instanceCount = Math.max(0, polygonTesselator.instanceCount - 1);
 
     const renderUniforms: SolidPolygonProps = {
       extruded: Boolean(extruded),
@@ -306,21 +307,21 @@ export default class SolidPolygonLayer<DataT = any, ExtraPropsT extends {} = {}>
 
     // Note - the order is important
     if (wireframeModel && wireframe) {
-      wireframeModel.setInstanceCount(polygonTesselator.instanceCount - 1);
+      wireframeModel.setInstanceCount(instanceCount);
       wireframeModel.shaderInputs.setProps({solidPolygon: {...renderUniforms, isWireframe: true}});
-      wireframeModel.draw(this.context.renderPass, opts.modelDrawOptions);
+      wireframeModel.draw(this.context.renderPass, this.getModelDrawOptions(wireframeModel, opts));
     }
 
     if (sideModel && filled) {
-      sideModel.setInstanceCount(polygonTesselator.instanceCount - 1);
+      sideModel.setInstanceCount(instanceCount);
       sideModel.shaderInputs.setProps({solidPolygon: renderUniforms});
-      sideModel.draw(this.context.renderPass, opts.modelDrawOptions);
+      sideModel.draw(this.context.renderPass, this.getModelDrawOptions(sideModel, opts));
     }
 
     if (topModel && filled) {
       topModel.setVertexCount(polygonTesselator.vertexCount);
       topModel.shaderInputs.setProps({solidPolygon: renderUniforms});
-      topModel.draw(this.context.renderPass, opts.modelDrawOptions);
+      topModel.draw(this.context.renderPass, this.getModelDrawOptions(topModel, opts));
     }
   }
 

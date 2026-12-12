@@ -18,9 +18,10 @@ import {
   TileLayer,
   TripsLayer,
   TerrainLayer,
-  GeohashLayer
+  GeohashLayer,
+  _Tile2DLayer,
+  _MVT2DLayer
 } from '@deck.gl/geo-layers';
-import {Tile2DLayer, MVT2DLayer} from '@deck.gl/proposals/layers';
 
 test('Top-level imports', () => {
   expect(A5Layer, 'A5Layer symbol imported').toBeTruthy();
@@ -30,8 +31,8 @@ test('Top-level imports', () => {
   expect(H3HexagonLayer, 'H3HexagonLayer symbol imported').toBeTruthy();
   expect(H3ClusterLayer, 'H3ClusterLayer symbol imported').toBeTruthy();
   expect(TileLayer, 'TileLayer symbol imported').toBeTruthy();
-  expect(Tile2DLayer, 'Tile2DLayer symbol imported').toBeTruthy();
-  expect(MVT2DLayer, 'MVT2DLayer symbol imported').toBeTruthy();
+  expect(_Tile2DLayer, '_Tile2DLayer symbol imported').toBeTruthy();
+  expect(_MVT2DLayer, '_MVT2DLayer symbol imported').toBeTruthy();
   expect(tile2DDeckAdapter, 'Shared tile adapter exported').toBeTruthy();
   expect(Tileset2D, 'Tileset2D symbol imported').toBeTruthy();
   expect(Tile2DHeader, 'Tile2DHeader symbol imported').toBeTruthy();

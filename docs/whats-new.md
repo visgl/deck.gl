@@ -15,6 +15,9 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 ### GPU
 
 - [**Post-processing effects**](./api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
+- [**Shadows**](./developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
+
+  ![Nine tall pillars over North America on a GlobeView at 22:00 UTC. Each casts a soft shadow toward the east, longer where the sun is lower.](/images/shadows/sunlight-globe-wide.png)
 
 - [**WebGPU**](./developer-guide/webgpu.md) 🚧 — WebGPU is now the default renderer with full feature support.
 - [**Arc height**](./api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
@@ -68,6 +71,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [`GlobeView`](./api-reference/core/globe-view.md), [`GlobeViewport`](./api-reference/core/globe-viewport.md) and [`GlobeController`](./api-reference/core/globe-controller.md) are now officially supported and no longer experimental.
 
+- `GlobeView` lights `'meter-offsets'` meshes and point clouds, including [`Tile3DLayer`](./api-reference/geo-layers/tile-3d-layer.md) glTF and point-cloud tiles, in the east, north and up of their coordinate origin instead of as if at the north pole.
+
 ### Extensions
 
 - [MaskExtension](./api-reference/extensions/mask-extension.md) now supports [GlobeView](./api-reference/core/globe-view.md).
@@ -81,13 +86,13 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Tile Layers
 
-- [`Tile2DLayer`](./api-reference/proposals/tile-2d-layer.md) and [`MVT2DLayer`](./api-reference/proposals/mvt-2d-layer.md) 🚧 can now share a [`Tileset2D`](./api-reference/proposals/tileset-2d.md) and reuse loaded tiles across layers and views.
+- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) to share loaded tiles across layers and views.
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) and `Tile2DLayer` accept an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
 
-- [`Tile2DLayer`](./api-reference/proposals/tile-2d-layer.md#tile-options) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
+- [`Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
 
 ### Aggregation Layers
 
@@ -96,7 +101,9 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Examples
 
-- [Examples v10](/examples-v10) have been updated to use Arrow loading and SQL accessors.
+- The [Examples catalog](/examples) includes demos that use Arrow loading and SQL accessors.
+- The [Old Maps example](/examples/bitmap-layer) uses clickable pins to navigate between scans.
+- The prerelease `/examples-v10` routes are retired. Open `/test/apps/examples-v10` on the local development site to run the remaining v10 demos.
 
 ---
 

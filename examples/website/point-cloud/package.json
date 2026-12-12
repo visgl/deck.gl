@@ -5,27 +5,24 @@
   "license": "MIT",
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../vite.config.local.mjs",
+    "start-local": "vite --config ../../vite.config.v10.local.mjs",
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.4.0",
-    "@deck.gl/layers": "^9.4.0",
-    "@deck.gl/react": "^9.4.0",
-    "@loaders.gl/pointclouds": "^5.0.5",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
-    "deck.gl": "^9.4.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+    "@loaders.gl/pointclouds": "~5.0.7",
+    "@math.gl/core": "~5.0.6",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "apache-arrow": "^21.2.0",
+    "deck.gl": "^10.0.0-alpha.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "typescript": "^4.6.0",
     "vite": "^8.4.2"
   },
   "resolutions": {
-    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
-    "tar": "8.0.2",
-    "fflate@npm:0.7.4": "0.7.5"
+    "tar": "8.0.2"
   }
 }

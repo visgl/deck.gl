@@ -14,7 +14,7 @@ class GoogleMapsDemo extends Component {
   static title = 'Animated Truck Routes';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/google-3d`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/google-3d`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

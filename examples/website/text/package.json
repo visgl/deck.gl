@@ -5,23 +5,20 @@
   "license": "MIT",
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../vite.config.local.mjs",
+    "start-local": "vite --config ../../vite.config.v10.local.mjs",
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.0.0",
-    "@deck.gl/extensions": "^9.0.0",
-    "@deck.gl/layers": "^9.0.0",
-    "@deck.gl/react": "^9.0.0",
-    "@loaders.gl/tables": "^5.0.5",
-    "@types/d3-scale": "^4.0.0",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
-    "d3-scale": "^4.0.0",
-    "deck.gl": "^9.0.0",
+    "@loaders.gl/core": "~5.0.7",
+    "@loaders.gl/tables": "~5.0.7",
+    "@math.gl/core": "~5.0.6",
+    "@math.gl/sql": "~5.0.6",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "deck.gl": "^10.0.0-alpha.4",
     "maplibre-gl": "^5.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "react-map-gl": "^8.0.0"
   },
   "devDependencies": {
@@ -29,8 +26,10 @@
     "vite": "^8.4.2"
   },
   "resolutions": {
-    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
     "tar": "8.0.2",
-    "fflate@npm:0.7.4": "0.7.5"
+    "@loaders.gl/core": "~5.0.7"
+  },
+  "overrides": {
+    "@loaders.gl/core": "~5.0.7"
   }
 }

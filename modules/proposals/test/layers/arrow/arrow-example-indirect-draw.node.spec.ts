@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
+import type {RenderPass} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import {GPUCulledTraceLayer} from '../../../../../examples-v10/gpu-graph/culled-trace/gpu-culled-trace-layer';
 import {GPUCulledArrowTextLayer} from '../../../../../examples-v10/gpu-graph/culled-trace/gpu-culled-arrow-text-layer';
@@ -10,12 +11,18 @@ import {GPUCulledArrowTextLayer} from '../../../../../examples-v10/gpu-graph/cul
 for (const text of [false, true]) {
   test(`${text ? 'text' : 'trace'} forwards scoped options to the indirect draw`, () => {
     const drawCommands = {buffer: {}};
-    const renderPass = {};
+    const renderPass = {} as RenderPass;
     const modelDrawOptions = {pipelineParameters: {depthWriteEnabled: false}};
+    const modelDepthDefaults = {
+      depthWriteEnabled: true,
+      depthBias: -100,
+      depthCompare: 'less-equal'
+    };
     const draw = vi.spyOn(Model.prototype, 'drawIndirect').mockReturnValue(true);
     const model = Object.create(Model.prototype);
     Object.defineProperty(model, 'device', {value: {type: 'webgpu'}});
     model.setAttributes = vi.fn();
+    model.parameters = {depthBias: -8};
     const layer = text
       ? Object.assign(Object.create(GPUCulledArrowTextLayer.prototype), {
           culledDraw: {selectedGlyphRecords: {}, drawCommands}
@@ -24,26 +31,29 @@ for (const text of [false, true]) {
           state: {model, renderUniforms: {write: vi.fn()}},
           props: {drawCommands}
         });
+    const opts = {
+      renderPass,
+      modelDrawOptions,
+      modelDepthDefaults,
+      shaderModuleProps: null,
+      parameters: {},
+      uniforms: {},
+      context: layer.context
+    };
     const render = () =>
       text
         ? (GPUCulledArrowTextLayer.prototype as any).drawTextRenderer.call(
             layer,
             {model, resolvedModel: 'storage-row-indexed'},
             renderPass,
-            {modelDrawOptions}
+            opts
           )
-        : GPUCulledTraceLayer.prototype.draw.call(
-            layer as any,
-            {renderPass, modelDrawOptions} as any
-          );
+        : GPUCulledTraceLayer.prototype.draw.call(layer, opts);
     try {
       render();
-      expect(draw).toHaveBeenCalledExactlyOnceWith(
-        renderPass,
-        drawCommands.buffer,
-        0,
-        modelDrawOptions
-      );
+      expect(draw).toHaveBeenCalledExactlyOnceWith(renderPass, drawCommands.buffer, 0, {
+        pipelineParameters: {depthWriteEnabled: false, depthCompare: 'less-equal'}
+      });
     } finally {
       draw.mockRestore();
     }

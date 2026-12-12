@@ -3,25 +3,26 @@
 // Copyright (c) vis.gl contributors
 
 import React, {Component} from 'react';
-import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
+import {MAPBOX_STYLES, GITHUB_TREE} from '../constants/defaults';
 import App, {BANDS, LINES} from 'website-examples/contour/app';
 
 import {makeExample} from '../components';
 
+/** Provides ms per week for the example. */
 const MS_PER_WEEK = 1000 * 60 * 60 * 24 * 7;
 
+/** Connects the contour example to the website controls. */
 class ContourDemo extends Component {
+  /** Title shown above the example controls. */
   static title = 'COVID-19 Cases in the United States';
 
+  /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
-  static data = {
-    url: `${DATA_URI}/covid-by-county.txt`,
-    worker: '/workers/contour-data-decoder.js'
-  };
-
+  /** Source directory for this Arrow example. */
   static code = `${GITHUB_TREE}/examples/website/contour`;
 
+  /** Interactive controls and their initial values. */
   static parameters = {
     style: {
       displayName: 'Style',
@@ -37,11 +38,13 @@ class ContourDemo extends Component {
       min: 30000,
       max: 100000
     },
-    week: {displayName: 'Week', type: 'range', value: 30, step: 1, min: 0, max: 30}
+    week: {displayName: 'Week', type: 'range', value: 30, step: 1, min: 0, max: 86}
   };
 
+  /** Base map style used by the demo. */
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
     return (
       <div>
@@ -75,22 +78,23 @@ class ContourDemo extends Component {
     );
   }
 
+  /** Initializes the demo after its container mounts. */
   componentDidMount() {
     this.updateSummary();
-    this.updateOptions();
   }
 
+  /** Updates the demo when its inputs change. */
   componentDidUpdate(oldProps) {
     if (this.props.params.week !== oldProps.params.week) {
       this.updateSummary();
     }
-    if (this.props.data !== oldProps.data) {
-      this.updateOptions();
-    }
   }
 
+  /** Updates the summary for the selected time period. */
   updateSummary() {
+    /** Provides week for the example. */
     const week = this.props.params.week.value;
+    /** Provides date for the example. */
     const date = new Date(Date.UTC(2020, 0, 20) + week * MS_PER_WEEK);
 
     this.props.onStateChange({
@@ -102,34 +106,22 @@ class ContourDemo extends Component {
     });
   }
 
-  updateOptions() {
-    const {data} = this.props;
-    if (data) {
-      let maxWeek = 0;
-      for (const d of data) {
-        const weeks = Object.keys(d.casesByWeek)
-          .map(Number)
-          .sort((a, b) => a - b);
-        maxWeek = Math.max(maxWeek, weeks.pop());
-      }
-      this.props.useParam({
-        ...ContourDemo.parameters,
-        week: {...ContourDemo.parameters.week, max: maxWeek}
-      });
-    }
-  }
-
+  /** Renders the demo with the current controls and data. */
   render() {
-    const {params, data} = this.props;
+    /** Provides params, data for the example. */
+    const {params} = this.props;
+    /** Provides cell size for the example. */
     const cellSize = params.cellSize.value;
+    /** Provides week for the example. */
     const week = params.week.value;
+    /** Provides style for the example. */
     const style = params.style.value;
 
     return (
       <App
-        {...this.props}
+        mapStyle={this.props.mapStyle}
+        device={this.props.device}
         key={this.props.device?.type}
-        data={data}
         contours={style === 'Isoband' ? BANDS : LINES}
         cellSize={cellSize}
         week={week}

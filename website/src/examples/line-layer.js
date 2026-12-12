@@ -3,30 +3,25 @@
 // Copyright (c) vis.gl contributors
 
 import React, {Component} from 'react';
-import {_StatsWidget as StatsWidget} from '@deck.gl/widgets';
+import {_LegendWidget, _StatsWidget as StatsWidget} from '@deck.gl/widgets';
 import {readableInteger} from '../utils/format-utils';
 import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
 import App from 'website-examples/line/app';
 
 import {makeExample} from '../components';
 
+/** Connects the line example to the website controls. */
 class LineDemo extends Component {
+  /** Title shown above the example controls. */
   static title = 'Flights To And From London Heathrow Airport';
 
-  static data = [
-    {
-      url: `${DATA_URI}/flight-path-data.txt`,
-      worker: '/workers/flight-path-data-decoder.js'
-    },
-    {
-      url: `${DATA_URI}/airports.json`
-    }
-  ];
-
+  /** Source directory for this Arrow example. */
   static code = `${GITHUB_TREE}/examples/website/line`;
 
+  /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
+  /** Interactive controls and their initial values. */
   static parameters = {
     width: {
       displayName: 'Width',
@@ -38,8 +33,10 @@ class LineDemo extends Component {
     }
   };
 
+  /** Base map style used by the demo. */
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
     return (
       <div>
@@ -59,17 +56,23 @@ class LineDemo extends Component {
     );
   }
 
+  /** Renders the demo with the current controls and data. */
   render() {
-    const {params, data, ...otherProps} = this.props;
-    const widgets = [new StatsWidget({type: 'device'})];
+    /** Provides params, data, ...other props for the example. */
+    const {params, onStateChange, ...otherProps} = this.props;
+    /** Provides widgets for the example. */
+    const widgets = [
+      new StatsWidget({type: 'device'}),
+      new _LegendWidget({label: 'Flight altitude', placement: 'bottom-left'})
+    ];
 
     return (
       <App
         {...otherProps}
         key={this.props.device?.type}
         device={this.props.device}
-        flightPaths={data && data[0]}
-        airports={data && data[1]}
+        airports={`${DATA_URI}/airports.json`}
+        onDataLoad={count => onStateChange({count})}
         lineWidth={params.width.value}
         widgets={widgets}
       />

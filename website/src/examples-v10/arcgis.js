@@ -14,7 +14,7 @@ class ArcGISDemo extends Component {
   static title = 'San Francisco 3D Buildings';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/i3s`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/i3s`;
 
   /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
