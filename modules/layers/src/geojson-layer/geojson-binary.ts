@@ -23,6 +23,10 @@ export type ExtendedBinaryFeatureCollection = {
   };
 };
 
+/**
+ * The object that accessors get for a binary feature: its properties (string and numeric) and,
+ * when `fields` has one for the feature, its `id`.
+ */
 type FeatureForAccessor = Pick<Feature, 'properties' | 'id'>;
 
 /**
