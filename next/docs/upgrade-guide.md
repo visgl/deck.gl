@@ -125,7 +125,7 @@ Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck
 
 ### luma.gl v10[​](#lumagl-v10 "Direct link to luma.gl v10")
 
-Update direct luma.gl dependencies to `~10.0.4`.
+Update direct luma.gl dependencies to `~10.0.5`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and `@luma.gl/core/webgpu`. WebGL debugging tools move to `@luma.gl/core/webgl-debug`. Use string-valued GPU parameters in deck.gl.
 
@@ -133,7 +133,7 @@ Import `postProcessGLTF` from `@luma.gl/engine/gltf`; the legacy loaders.gl post
 
 `@luma.gl/shadertools` becomes `@luma.gl/shaders`. The glTF, effects, text, splats, and Arrow rendering integrations move to the corresponding `@luma.gl/engine` subpaths. Use `@luma.gl/engine/text/2d` for the 2D renderer and `@luma.gl/engine/text/fonts` for font atlases.
 
-Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points. Graph inspectors are available from `@luma.gl/graph/api/diagnostics`. Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations. WebGPU evaluator operations use `/gpu-simple-graph/webgpu`. Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to `@luma.gl/core/test-utils`. The Arrow integration is now published, so website builds no longer require a pinned luma.gl source checkout.
+Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points. Graph inspectors are available from `@luma.gl/graph/api/diagnostics`. Use `@luma.gl/graph/gpgpu` for evaluator operations. WebGPU evaluator operations use `/gpgpu/webgpu`. Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to `@luma.gl/core/test-utils`. The Arrow integration is now published, so website builds no longer require a pinned luma.gl source checkout.
 
 Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. For glTF loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release its shared geometry and materials.
 
@@ -169,7 +169,7 @@ Register `ShaderInjectionTarget` descriptors with `addShaderInjectionTarget`, us
 
 ### loaders.gl and math.gl v5[​](#loadersgl-and-mathgl-v5 "Direct link to loaders.gl and math.gl v5")
 
-Update direct loaders.gl dependencies to `~5.0.7` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.8` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import                                                            | Replacement import                                                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
