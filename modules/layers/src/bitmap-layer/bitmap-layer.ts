@@ -8,6 +8,8 @@ import {
   color as colorModule,
   project32,
   picking,
+  GlobeViewport,
+  WebMercatorViewport,
   CoordinateSystem,
   _deepEqual as deepEqual,
   LayerProps,
@@ -23,7 +25,7 @@ import {GPUVectorModel} from '@luma.gl/engine';
 import {BitmapLayerMesh, hasBitmapMesh, type BitmapMeshProps} from './bitmap-layer-mesh';
 import type {SamplerProps, Texture} from '@luma.gl/core';
 import {normalizeByteColor3, normalizeByteColor4} from '@luma.gl/shaders';
-import {lngLatToWorld} from '@math.gl/geospatial/web-mercator';
+import {lngLatToWorld, unitsPerMeter} from '@math.gl/geospatial/web-mercator';
 
 import createMesh from './create-mesh';
 import {getMetersPerUnit} from '../utils';
@@ -84,9 +86,13 @@ type _BitmapLayerProps = BitmapMeshProps & {
    */
   bounds?: BitmapBoundingBox;
 
-  /** Sampled mesh error in map meters for a preprojecting viewport. Zero disables refinement.
+  /** Sampled mesh error in meters for a preprojecting viewport. Zero disables refinement.
+   * MapView uses the local meter scale at each sample. GlobeView uses its fixed meter scale.
    * Preserves bilinear bounds-to-UV mapping and refines the existing resolution grid.
-   * Requires finite geometry away from projection seams. Throws if refinement limits are exhausted.
+   * Requires finite geometry away from projection seams.
+   * If refinement exceeds the vertex or triangle limit, the layer retries with a larger tolerance.
+   * The layer logs a warning if it uses a larger tolerance.
+   * Throws if the retries run out or any other refinement error occurs.
    * @experimental
    * @default 0
    */
@@ -411,6 +417,7 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
     });
   }
 
+  /** Build the bitmap mesh, measuring adaptive refinement error in meters. */
   protected _createMesh() {
     const {bounds} = this.props;
 
@@ -433,19 +440,52 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
     }
 
     const tolerance = this.props._projectionTolerance;
+    const resolution = this.getSubdivisionStep();
+    if (!tolerance) return createMesh(normalizedBounds, resolution);
+
     const transform = this.usePositionTransforms().transform?.bind(this);
-    if (tolerance && !transform) {
+    if (!transform) {
       throw new Error('_projectionTolerance requires a preprojecting viewport');
     }
-    const projectionToleranceScale = tolerance ? getMetersPerUnit(this.state.packedCrs) : null;
-    if (tolerance && !projectionToleranceScale) {
+    const {packedCrs} = this.state;
+    const linearScale = getMetersPerUnit(packedCrs);
+    if (linearScale) {
+      return createMesh(normalizedBounds, resolution, {transform, tolerance, scale: linearScale});
+    }
+    const {viewport} = this.context;
+    if (
+      tolerance <= 0 ||
+      packedCrs?.coordinateFrame !== 'geographic' ||
+      !(viewport instanceof WebMercatorViewport || viewport instanceof GlobeViewport)
+    ) {
       throw new Error('_projectionTolerance requires projected coordinates with linear units');
     }
-    return createMesh(
-      normalizedBounds,
-      this.getSubdivisionStep(),
-      tolerance ? {transform: transform!, tolerance, scale: projectionToleranceScale!} : undefined
-    );
+
+    if (viewport instanceof WebMercatorViewport) {
+      return createMesh(normalizedBounds, resolution, {
+        transform,
+        measure: viewport.projectPosition,
+        tolerance,
+        checkAntimeridian: true,
+        errorMetric: ({exact, interpolated}) => {
+          // Invert the projected sample so the scale follows the rendered latitude clamp.
+          const [, latitude] = viewport.unprojectFlat([exact[0], exact[1]]);
+          return (
+            Math.hypot(
+              exact[0] - interpolated[0],
+              exact[1] - interpolated[1],
+              exact[2] - interpolated[2]
+            ) / unitsPerMeter(latitude)
+          );
+        }
+      });
+    }
+    return createMesh(normalizedBounds, resolution, {
+      transform,
+      measure: viewport.projectPosition,
+      tolerance,
+      scale: viewport.getDistanceScales().metersPerUnit
+    });
   }
 
   protected _getModel(): GPUVectorModel {

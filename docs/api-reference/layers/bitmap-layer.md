@@ -256,6 +256,11 @@ Remarks:
 
 Maximum sampled projection error in meters when a preprojecting view bends the image. Zero retains the `resolution` grid. Requires CPU preprojection and does not support `coordinateSystem: 'cartesian'`. See [Adaptive refinement](../core/custom-projection-view.md#adaptive-refinement).
 
+`MapView` uses the local meter scale at each sample. `GlobeView` uses its fixed meter scale.
+Other views require preprojected coordinates with linear units. `MapView` rejects meshes with
+wrapped antimeridian jumps. Split the bitmap at the antimeridian if its projection wraps there.
+With zero tolerance and no `resolution` grid, the bitmap draws as one quad.
+
 #### `loadOptions` (object, optional) {#loadoptions}
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
