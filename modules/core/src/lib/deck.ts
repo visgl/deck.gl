@@ -1384,6 +1384,21 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
+  /**
+   * Matches an attached context's drawing buffer to its canvas, which its owner (such as a map)
+   * sizes. The context can be reused from an earlier Deck, such as a map overlay that was removed
+   * and added again, after the canvas was resized while no Deck handled resizes. The owner can also
+   * resize the canvas after attach and before the resize event reaches Deck. luma.gl writes the
+   * drawing buffer size back to the canvas when they differ, so a stale size would undo the
+   * owner's resize.
+   */
+  private _syncAttachedDrawingBuffer(): void {
+    if (this._deviceResizeHandler?.syncDrawingBuffer && this._canvasContext) {
+      const {width, height} = this._canvasContext.canvas;
+      this._canvasContext.setDrawingBufferSize(width, height);
+    }
+  }
+
   private _onCanvasContextResize(
     canvasContext: CanvasContext,
     opts: {syncDrawingBuffer?: boolean} = {}
@@ -1629,9 +1644,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    this._setDeviceCanvasContext(device, {
-      syncDrawingBuffer: Boolean(this.props.gl && this.props.device !== device)
-    });
+    const syncDrawingBuffer = Boolean(this.props.gl && this.props.device !== device);
+    this._setDeviceCanvasContext(device, {syncDrawingBuffer});
+    this._syncAttachedDrawingBuffer();
 
     if (this._isMultiCanvasMode()) {
       this._syncCanvasTargets();
@@ -1744,6 +1759,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   ) {
     const {device, gl} = this.layerManager!.context;
 
+    this._syncAttachedDrawingBuffer();
     this.props.onBeforeRender({device, gl});
 
     const opts = {

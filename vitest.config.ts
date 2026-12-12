@@ -44,6 +44,9 @@ const browserPlaywright = playwright({
   }
 });
 
+/** Pixel ratios, besides 1, that the canvas sizing QA suite runs at. */
+const CANVAS_SIZING_PIXEL_RATIOS = [2, 1.5];
+
 // Playwright provider with viewport configured for render tests
 const renderPlaywright = playwright({
   launchOptions: {
@@ -245,6 +248,42 @@ const projects = [
           sequence: {groupOrder: 2}
         }
       },
+
+      // Canvas sizing QA at device pixel ratios other than 1. `headless` runs the same suite at 1.
+      // See test/modules/canvas-sizing/README.md. Used by test-canvas-sizing
+      ...CANVAS_SIZING_PIXEL_RATIOS.map(deviceScaleFactor => ({
+        extends: true,
+        resolve: {alias: browserAliases},
+        optimizeDeps: optimizeDepsConfig,
+        assetsInclude: assetsIncludeConfig,
+        server: serverConfig,
+        test: {
+          name: `canvas-sizing-dpr-${deviceScaleFactor}`,
+          include: ['test/modules/canvas-sizing/**/*.spec.ts'],
+          globals: false,
+          testTimeout: 30000,
+          isolate: false,
+          fileParallelism: false,
+          setupFiles: ['./test/setup/vitest-browser-setup.ts'],
+          browser: {
+            enabled: true,
+            // Headless Chromium needs both: the launch flag sets the scale that
+            // `device-pixel-content-box` resize observers report, and the context option sets
+            // `devicePixelRatio`, which the flag alone leaves at 1.
+            provider: playwright({
+              launchOptions: {
+                args: [...chromiumGpuLaunchArgs, `--force-device-scale-factor=${deviceScaleFactor}`]
+              },
+              contextOptions: {deviceScaleFactor}
+            }),
+            instances: [{browser: 'chromium' as const}],
+            headless: true,
+            screenshotFailures: false,
+            commands: browserCommands
+          },
+          sequence: {groupOrder: 2}
+        }
+      })),
 
       // Browser project - headed browser for debugging unit and interaction tests locally.
       // Render/golden-image comparisons use the separate `render` project below.
