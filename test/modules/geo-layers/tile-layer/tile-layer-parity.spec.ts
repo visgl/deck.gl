@@ -6,8 +6,12 @@ import {test, expect, vi} from 'vitest';
 import {Deck, OrthographicView, WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
-import {TileLayer, Tileset2D, type TileLoadProps} from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {
+  TileLayer,
+  Tileset2D,
+  type TileLoadProps,
+  _Tile2DLayer as Tile2DLayer
+} from '@deck.gl/geo-layers';
 import {Matrix4} from '@math.gl/core/matrix';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 

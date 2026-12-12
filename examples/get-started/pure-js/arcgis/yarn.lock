@@ -245,8 +245,8 @@ __metadata:
   linkType: hard
 
 "@loaders.gl/core@npm:^5.0.3":
-  version: 5.0.5
-  resolution: "@loaders.gl/core@npm:5.0.5"
+  version: 5.0.7
+  resolution: "@loaders.gl/core@npm:5.0.7"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geometry": "npm:^5.0.6"
@@ -262,13 +262,13 @@ __metadata:
   peerDependenciesMeta:
     sharp:
       optional: true
-  checksum: 10c0/fa3f74159acea8698618fb6ada8f78c65775142f1464c530fd39ce1ebc474d585ae663576e5db066e44f38d322fe6df3f18638009e45923cdc14accca2b589ba
+  checksum: 10c0/f5a2b4ca21a339f44b9837b1fe9fe363a170be7e4172121afeecf1850f9c7ed4b31b27d8e008c1fc01291ffa05c74f2985518908d807907a21c013d51b4c6ac9
   languageName: node
   linkType: hard
 
 "@loaders.gl/images@npm:^5.0.3":
-  version: 5.0.5
-  resolution: "@loaders.gl/images@npm:5.0.5"
+  version: 5.0.7
+  resolution: "@loaders.gl/images@npm:5.0.7"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     zod: "npm:^4.1.12"
@@ -278,46 +278,46 @@ __metadata:
   peerDependenciesMeta:
     texture-compressor:
       optional: true
-  checksum: 10c0/9abc0a148174fc9eeb13803b6af42a246d07369f8b34627908258cdd563be9180ab1086c6d4271be8f267d3da0a2f1936789f679ab0fd60de414e9ccdbd1a058
+  checksum: 10c0/059f04066c9199ba3bcfcc3619417dcfc787c4f61a8c631fc12d5fb624920cbbcf5c31fe21bd84a516d65481c887ac8090923a2abe12cb5c228304fb286dd696
   languageName: node
   linkType: hard
 
 "@luma.gl/core@npm:^10.0.0":
-  version: 10.0.2
-  resolution: "@luma.gl/core@npm:10.0.2"
+  version: 10.0.4
+  resolution: "@luma.gl/core@npm:10.0.4"
   dependencies:
-    "@luma.gl/shaders": "npm:10.0.2"
+    "@luma.gl/shaders": "npm:10.0.4"
     "@math.gl/core": "npm:^5.0.6"
     "@types/offscreencanvas": "npm:^2019.7.3"
     "@webgpu/types": "npm:^0.1.69"
     probe.gl: "npm:^5.0.0"
-  checksum: 10c0/8620da4faf740f86fbc5f80ae874de4cacce6acd4fa2b649cd2e722b7b1be86158745fdbaa78545f35fd69e7469f7c0e615a576e3c9fd23974cfdc3b5d1974dc
+  checksum: 10c0/e5fd7143076b5c84732c0f14d5ac9e3bca5b5c7df13275ed002ed935a394762de11c340e69f025fbb23420190989d0933fe11194467dbadf730514484cd8eead
   languageName: node
   linkType: hard
 
 "@luma.gl/engine@npm:^10.0.0":
-  version: 10.0.2
-  resolution: "@luma.gl/engine@npm:10.0.2"
+  version: 10.0.4
+  resolution: "@luma.gl/engine@npm:10.0.4"
   dependencies:
-    "@luma.gl/graph": "npm:10.0.2"
+    "@luma.gl/graph": "npm:10.0.4"
     "@mapbox/tiny-sdf": "npm:^2.0.7"
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geometry": "npm:^5.0.6"
     probe.gl: "npm:^5.0.0"
   peerDependencies:
-    "@luma.gl/core": ~10.0.2
-    "@luma.gl/shaders": ~10.0.2
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/shaders": ~10.0.4
     apache-arrow: ">=17.0.0"
   peerDependenciesMeta:
     apache-arrow:
       optional: true
-  checksum: 10c0/9aacc91889130861acec001e19df798ff0c9dcfd19c181308b27effc8b19547b7cfc65d8693d417e097977858ce3d1fed2b92b59a7da8b28a2f21e53e02c2f04
+  checksum: 10c0/e13c3ba2243bded8b0c0b714f9871bee123e10d1b8670b45874a25af7fda0ad4b2f707e095038ccf6650ae5d27ac914209ef043c6d760374f26a6679503163e7
   languageName: node
   linkType: hard
 
-"@luma.gl/graph@npm:10.0.2, @luma.gl/graph@npm:^10.0.0":
-  version: 10.0.2
-  resolution: "@luma.gl/graph@npm:10.0.2"
+"@luma.gl/graph@npm:10.0.4, @luma.gl/graph@npm:^10.0.0":
+  version: 10.0.4
+  resolution: "@luma.gl/graph@npm:10.0.4"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geometry": "npm:^5.0.6"
@@ -326,22 +326,22 @@ __metadata:
     ml-matrix: "npm:^6.12.1"
     probe.gl: "npm:^5.0.0"
   peerDependencies:
-    "@luma.gl/core": ~10.0.2
-    "@luma.gl/shaders": ~10.0.2
+    "@luma.gl/core": ~10.0.4
+    "@luma.gl/shaders": ~10.0.4
     apache-arrow: ">=17.0.0"
   peerDependenciesMeta:
     apache-arrow:
       optional: true
-  checksum: 10c0/86d078eee5cc5e0a113ba778821176cd2f29ce8bd21083ee62fdbcba9a796bd0b1db5dea25f278bea1d61a2bd10201c2579181eb0b375b5c3733cab8190b70e3
+  checksum: 10c0/d0233a2e92ce72c34c1f6f082b4d56593d02a6b9a4324f09edd5dba9a719a00f5f028d935d6bdf9199c84c34c8a86af94f554d53bec66254a24147471df5027a
   languageName: node
   linkType: hard
 
-"@luma.gl/shaders@npm:10.0.2, @luma.gl/shaders@npm:^10.0.0":
-  version: 10.0.2
-  resolution: "@luma.gl/shaders@npm:10.0.2"
+"@luma.gl/shaders@npm:10.0.4, @luma.gl/shaders@npm:^10.0.0":
+  version: 10.0.4
+  resolution: "@luma.gl/shaders@npm:10.0.4"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
-  checksum: 10c0/f9c421368d52cfd92968c5db811512a57b576280c7ec7b78e6445c12b96fb326a7795402da198d723558a394e41745caf7ae3bd6c69c0236178725bbde4afdf3
+  checksum: 10c0/275a14ead67a8ba1812e7ec6cb5be45f9d008269a42a1857a5378358108973b698d03cfdcb68cf57e968e49a3a58bd48176873909fe042787a158ea4ee9276dc
   languageName: node
   linkType: hard
 

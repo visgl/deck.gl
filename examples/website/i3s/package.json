@@ -11,7 +11,7 @@
   "dependencies": {
     "@deck.gl/geo-layers": "^9.0.0",
     "@deck.gl/react": "^9.0.0",
-    "@loaders.gl/tiles-3d": "^5.0.5",
+    "@loaders.gl/tiles-3d": "~5.0.7",
     "deck.gl": "^9.0.0",
     "maplibre-gl": "^5.0.0",
     "react-map-gl": "^8.0.0"

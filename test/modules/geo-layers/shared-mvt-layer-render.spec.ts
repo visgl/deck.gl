@@ -5,8 +5,11 @@
 import {Deck, MapView, GlobeView} from '@deck.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {expect, test, vi} from 'vitest';
-import {Tileset2D} from '@deck.gl/geo-layers';
-import {MVT2DLayer, Tile2DLayer} from '@deck.gl/proposals/layers';
+import {
+  Tileset2D,
+  _MVT2DLayer as MVT2DLayer,
+  _Tile2DLayer as Tile2DLayer
+} from '@deck.gl/geo-layers';
 import {GeoJsonLayer} from '@deck.gl/layers';
 import {lngLatToWorld} from '@math.gl/geospatial/web-mercator';
 
