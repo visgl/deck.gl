@@ -70,3 +70,17 @@ test('Tileset2D keeps the _requestScheduler when maxRequests or debounceTime cha
   expect(tileIds.length).toBe(tileset.selectedTiles!.length);
   tileset.finalize();
 });
+
+test('Tileset2D still uses a scheduler that replaces the private _requestScheduler field', async () => {
+  // Applications that predate the option (tangram.gl) wrap the private field directly
+  const {scheduler, tileIds} = makeScheduler();
+  const tileset = new Tileset2D({getTileData: () => []});
+  (tileset as unknown as {_requestScheduler: Tileset2DRequestScheduler})._requestScheduler =
+    scheduler;
+
+  tileset.update(VIEWPORT, {zRange: null, modelMatrix: null});
+  await vi.waitFor(() => expect(tileset.isLoaded).toBe(true));
+
+  expect(tileIds.length).toBe(tileset.selectedTiles!.length);
+  tileset.finalize();
+});

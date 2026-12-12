@@ -239,8 +239,12 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
   /** Effective defaults, source metadata, and caller options. */
   protected opts: Required<Tileset2DProps<DataT, ViewStateT>>;
-  /** Scheduler coordinating tile loads for every consumer. */
-  private _scheduler: Tileset2DRequestScheduler;
+  /**
+   * Scheduler coordinating tile loads for every consumer: the `_requestScheduler` option, or one
+   * made from `maxRequests` and `debounceTime`. The field keeps this name because applications
+   * that predate the option replace it directly.
+   */
+  private _requestScheduler: Tileset2DRequestScheduler;
   /** Tile entries keyed by ID and ordered from least to most recently requested. */
   private _cache: Map<string, Tile2DHeader>;
   /** Whether cache changes require rebuilding tile relationships and the sorted tile list. */
@@ -286,7 +290,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
     this.onTileLoad = this._handleTileLoad.bind(this);
 
-    this._scheduler = this._createRequestScheduler();
+    this._requestScheduler = this._createRequestScheduler();
 
     // Maps tile id in string {z}-{x}-{y} to a Tile object
     this._cache = new Map();
@@ -399,7 +403,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       previousDebounceTime !== this.opts.debounceTime ||
       previousRequestScheduler !== this.opts._requestScheduler
     ) {
-      this._scheduler = this._createRequestScheduler();
+      this._requestScheduler = this._createRequestScheduler();
     }
     if (nextSource && sourceChanged) {
       this._initializeTileSource(nextSource, this._sourceMetadataGeneration).catch(() => {});
@@ -1083,7 +1087,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       tile.loadData({
         getData: this.opts.getTileData,
         getRequestPriority: this._getRequestPriority.bind(this),
-        requestScheduler: this._scheduler,
+        requestScheduler: this._requestScheduler,
         onLoad: this.onTileLoad,
         onError: this._handleTileError.bind(this)
       });
