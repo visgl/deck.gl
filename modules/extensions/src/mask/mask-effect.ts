@@ -48,6 +48,7 @@ export default class MaskEffect implements Effect {
   private maskPass?: MaskPass;
   private maskMap?: Texture;
   private lastViewport?: Viewport;
+  /** The owning Deck, to read the app's `layerFilter` when the masks are drawn. */
   private context?: EffectContext;
 
   setup(context: EffectContext) {
