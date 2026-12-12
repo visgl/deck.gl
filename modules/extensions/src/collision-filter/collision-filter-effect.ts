@@ -46,7 +46,6 @@ export default class CollisionFilterEffect implements Effect {
   preRender({
     effects: allEffects,
     layers,
-    layerFilter,
     viewports,
     onViewportActive,
     views,
@@ -76,6 +75,11 @@ export default class CollisionFilterEffect implements Effect {
 
     // Collect layers to render
     const channels = this._groupByCollisionGroup(device, collisionLayers);
+
+    // The collision map holds all collision layers of a group. Do not use the layerFilter of
+    // this draw: an interleaved overlay draws each map slot with a filter for that slot only.
+    // The app's own layerFilter still applies.
+    const layerFilter = this.context!.deck?.props.layerFilter ?? null;
 
     const viewport = viewports[0];
     const viewportChanged =
