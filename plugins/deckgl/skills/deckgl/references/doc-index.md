@@ -45,6 +45,7 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 - `docs/developer-guide/loading-data.md` — [docs](https://deck.gl/docs/developer-guide/loading-data) · [markdown](https://deck.gl/docs/developer-guide/loading-data.md)
 - `docs/developer-guide/using-with-arrow.md` — [docs](https://deck.gl/docs/developer-guide/using-with-arrow) · [markdown](https://deck.gl/docs/developer-guide/using-with-arrow.md)
 - `docs/developer-guide/using-effects.md` — [docs](https://deck.gl/docs/developer-guide/using-effects) · [markdown](https://deck.gl/docs/developer-guide/using-effects.md)
+- `docs/developer-guide/shadows.md` — [docs](https://deck.gl/docs/developer-guide/shadows) · [markdown](https://deck.gl/docs/developer-guide/shadows.md)
 - `docs/developer-guide/performance.md` — [docs](https://deck.gl/docs/developer-guide/performance) · [markdown](https://deck.gl/docs/developer-guide/performance.md)
 - `docs/developer-guide/tips-and-tricks.md` — [docs](https://deck.gl/docs/developer-guide/tips-and-tricks) · [markdown](https://deck.gl/docs/developer-guide/tips-and-tricks.md)
 - `docs/developer-guide/building-apps.md` — [docs](https://deck.gl/docs/developer-guide/building-apps) · [markdown](https://deck.gl/docs/developer-guide/building-apps.md)
@@ -123,6 +124,7 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 - `docs/api-reference/layers/icon-layer.md` — [docs](https://deck.gl/docs/api-reference/layers/icon-layer) · [markdown](https://deck.gl/docs/api-reference/layers/icon-layer.md)
 - `docs/api-reference/layers/line-layer.md` — [docs](https://deck.gl/docs/api-reference/layers/line-layer) · [markdown](https://deck.gl/docs/api-reference/layers/line-layer.md)
 - `docs/api-reference/geo-layers/mvt-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/mvt-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/mvt-layer.md)
+- `docs/api-reference/geo-layers/mvt-2d-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/mvt-2d-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/mvt-2d-layer.md)
 - `docs/api-reference/layers/path-layer.md` — [docs](https://deck.gl/docs/api-reference/layers/path-layer) · [markdown](https://deck.gl/docs/api-reference/layers/path-layer.md)
 - `docs/api-reference/layers/point-cloud-layer.md` — [docs](https://deck.gl/docs/api-reference/layers/point-cloud-layer) · [markdown](https://deck.gl/docs/api-reference/layers/point-cloud-layer.md)
 - `docs/api-reference/layers/polygon-layer.md` — [docs](https://deck.gl/docs/api-reference/layers/polygon-layer) · [markdown](https://deck.gl/docs/api-reference/layers/polygon-layer.md)
@@ -136,6 +138,9 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 - `docs/api-reference/geo-layers/terrain-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/terrain-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/terrain-layer.md)
 - `docs/api-reference/layers/text-layer.md` — [docs](https://deck.gl/docs/api-reference/layers/text-layer) · [markdown](https://deck.gl/docs/api-reference/layers/text-layer.md)
 - `docs/api-reference/geo-layers/tile-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/tile-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/tile-layer.md)
+- `docs/api-reference/geo-layers/tile-2d-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/tile-2d-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/tile-2d-layer.md)
+- `docs/api-reference/geo-layers/tileset-2d.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/tileset-2d) · [markdown](https://deck.gl/docs/api-reference/geo-layers/tileset-2d.md)
+- `docs/api-reference/geo-layers/tile-2d-header.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/tile-2d-header) · [markdown](https://deck.gl/docs/api-reference/geo-layers/tile-2d-header.md)
 - `docs/api-reference/geo-layers/tile-3d-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/tile-3d-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/tile-3d-layer.md)
 - `docs/api-reference/geo-layers/trips-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/trips-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/trips-layer.md)
 - `docs/api-reference/geo-layers/wms-layer.md` — [docs](https://deck.gl/docs/api-reference/geo-layers/wms-layer) · [markdown](https://deck.gl/docs/api-reference/geo-layers/wms-layer.md)
@@ -146,10 +151,6 @@ node plugins/deckgl/scripts/generate-doc-index.mjs
 - `docs/api-reference/proposals/layers.md` — [docs](https://deck.gl/docs/api-reference/proposals/layers) · [markdown](https://deck.gl/docs/api-reference/proposals/layers.md)
 - `docs/api-reference/proposals/arrow-layers.md` — [docs](https://deck.gl/docs/api-reference/proposals/arrow-layers) · [markdown](https://deck.gl/docs/api-reference/proposals/arrow-layers.md)
 - `docs/api-reference/proposals/gpu-layers.md` — [docs](https://deck.gl/docs/api-reference/proposals/gpu-layers) · [markdown](https://deck.gl/docs/api-reference/proposals/gpu-layers.md)
-- `docs/api-reference/proposals/tile-2d-layer.md` — [docs](https://deck.gl/docs/api-reference/proposals/tile-2d-layer) · [markdown](https://deck.gl/docs/api-reference/proposals/tile-2d-layer.md)
-- `docs/api-reference/proposals/mvt-2d-layer.md` — [docs](https://deck.gl/docs/api-reference/proposals/mvt-2d-layer) · [markdown](https://deck.gl/docs/api-reference/proposals/mvt-2d-layer.md)
-- `docs/api-reference/proposals/tileset-2d.md` — [docs](https://deck.gl/docs/api-reference/proposals/tileset-2d) · [markdown](https://deck.gl/docs/api-reference/proposals/tileset-2d.md)
-- `docs/api-reference/proposals/tile-2d-header.md` — [docs](https://deck.gl/docs/api-reference/proposals/tile-2d-header) · [markdown](https://deck.gl/docs/api-reference/proposals/tile-2d-header.md)
 
 ### Aggregation Layers
 
