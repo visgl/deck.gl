@@ -133,40 +133,38 @@ You can find full project setups in the [react get-started example](https://gith
 
 ### Example: reverse controlled
 
-The reverse-controlled option is currently only supported in React when used with the `@visgl/react-google-maps` library. It needs `@deck.gl/react/legacy`; to add deck.gl to a map you create with `@deck.gl/react`, see [Using with maps](../react/using-with-maps.md).
+The reverse-controlled option is supported in React with the `@vis.gl/react-google-maps` library. Render its `Map` in an [`<Html behind>`](../../api-reference/react/html.md) function child and pass it the view state. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps).
 
 ```tsx
 import React from 'react';
 import {APIProvider, Map} from '@vis.gl/react-google-maps';
-import {DeckGL} from '@deck.gl/react/legacy';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {DeckGL, Html} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
 function App() {
-  const layers = [
-    new ScatterplotLayer({
-      id: 'deckgl-circle',
-      data: [
-        {position: [0.45, 51.47]}
-      ],
-      getPosition: d => d.position,
-      getFillColor: [255, 0, 0, 100],
-      getRadius: 1000
-    })
-  ];
-
-  return <APIProvider apiKey="<google_maps_api_key>">
-    <DeckGL
-      initialViewState={{
-        longitude: 0.45,
-        latitude: 51.47,
-        zoom: 11
-      }}
-      controller
-      layers={layers}
-    >
-      <Map mapId="<google_maps_id>" />
-    </DeckGL>
-  </APIProvider>;
+  return (
+    <APIProvider apiKey="<google_maps_api_key>">
+      <DeckGL
+        initialViewState={{
+          longitude: 0.45,
+          latitude: 51.47,
+          zoom: 11
+        }}
+        controller
+      >
+        <Html behind>
+          {viewState => <Map viewState={viewState} mapId="<google_maps_id>" disableDefaultUI />}
+        </Html>
+        <ScatterplotLayer
+          id="deckgl-circle"
+          data={[{position: [0.45, 51.47]}]}
+          getPosition={d => d.position}
+          getFillColor={[255, 0, 0, 100]}
+          getRadius={1000}
+        />
+      </DeckGL>
+    </APIProvider>
+  );
 }
 ```
 
@@ -179,7 +177,7 @@ function App() {
 
 When you choose the interleaved or overlaid option, the `@visgl/react-google-maps` [Map](https://visgl.github.io/react-google-maps/docs/api-reference/components/map) React component acts as the root component, and [GoogleMapsOverlay](../../api-reference/google-maps/google-maps-overlay.md) is used with a `useMemo` hook. 
 
-When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the `@visgl/react-google-maps` [Map](https://visgl.github.io/react-google-maps/docs/api-reference/components/map) is a child. In this case, `Map` will automatically interpret the deck.gl view state (i.e. latitude, longitude, zoom etc), so that deck.gl layers will render as a synchronized geospatial overlay over the underlying map.
+When you choose the reverse-controlled option, the `DeckGL` React component is the root component, and the `@visgl/react-google-maps` [Map](https://visgl.github.io/react-google-maps/docs/api-reference/components/map) renders in [`<Html behind>`](../../api-reference/react/html.md) under the deck.gl canvas. `Map` moves its camera to the deck.gl view state in its `viewState` prop, so the layers stay in step with the map.
 
 
 ### Google Maps Platform API key

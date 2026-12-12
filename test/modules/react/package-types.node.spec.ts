@@ -33,7 +33,7 @@ test('typesVersions maps every exports subpath to its declarations', () => {
     expected[subpath.replace(/^\.\//, '')] = [normalize(entry.types)];
   }
 
-  expect(Object.keys(expected)).toContain('legacy');
+  expect(Object.keys(expected)).toContain('maplibre');
   expect(mappings).toEqual(expected);
   expect(normalize(pkg.types)).toBe(normalize((pkg.exports['.'] as {types: string}).types));
 });

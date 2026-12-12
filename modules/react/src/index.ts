@@ -2,5 +2,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-// The React renderer for deck.gl. The previous API is published as `@deck.gl/react/legacy`.
+// The React renderer for deck.gl.
 export * from './dom/index';

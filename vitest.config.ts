@@ -106,7 +106,6 @@ const aliases = {
   '@deck.gl/mapbox': resolve(rootDir, 'modules/mapbox/src'),
   '@deck.gl/maplibre': resolve(rootDir, 'modules/maplibre/src'),
   '@deck.gl/mesh-layers': resolve(rootDir, 'modules/mesh-layers/src'),
-  '@deck.gl/react/legacy': resolve(rootDir, 'modules/react/src/legacy'),
   // Subpath exports of @deck.gl/react, which do not mirror the src layout
   '@deck.gl/react/mapbox': resolve(rootDir, 'modules/react/src/dom/mapbox.tsx'),
   '@deck.gl/react/maplibre': resolve(rootDir, 'modules/react/src/dom/maplibre.tsx'),

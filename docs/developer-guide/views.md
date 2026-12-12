@@ -976,7 +976,7 @@ When the deck.gl project first started, one of our major use cases was to build 
 
 Widgets do this in any framework. A widget with a `viewId` and `placement: 'fill'` covers that view, and deck.gl calls its `onViewportChange` method as the camera moves, so its content stays in sync with the view. See [Writing Your Own Widget](./custom-widgets/README.md).
 
-The [`DeckGL` component of `@deck.gl/react/legacy`](../api-reference/react/legacy/deckgl.md) can also position React children behind views. The `DeckGL` component of `@deck.gl/react` does not support this yet.
+In React, [`<Html viewId>`](../api-reference/react/html.md) places content in a view's area, and `behind` places it under the canvas.
 
 
 ## Performance Notes
