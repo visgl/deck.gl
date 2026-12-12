@@ -31,7 +31,7 @@ const deckgl = new Deck({
       id: 'google-3d-tiles',
       data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
       loadOptions: {
-        fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+        core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
       },
       pickable: '3d',
       operation: 'terrain+draw'
@@ -54,7 +54,7 @@ function App() {
       id: 'google-3d-tiles',
       data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
       loadOptions: {
-        fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+        core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
       },
       pickable: '3d',
       operation: 'terrain+draw'
@@ -120,7 +120,7 @@ const layers = [
     id: 'google-3d-tiles',
     data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
     loadOptions: {
-      fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+      core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
     },
     pickable: '3d',
     operation: 'terrain+draw'
@@ -151,25 +151,55 @@ Not all layers need to conform to the terrain. Layers without the `TerrainExtens
 
 ## Load Options
 
-For large tilesets, tuning the load options can significantly affect performance and visual quality:
+`loadOptions.core` applies to every request the layer makes, such as the headers that carry an API key. `loadOptions.tileset` is passed to the loaders.gl [Tileset3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d), which decides which tiles to load, draw and keep:
 
 ```ts
 new Tile3DLayer({
   // ...
   loadOptions: {
-    fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}},
+    core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}},
     tileset: {
       maximumScreenSpaceError: 20,
-      maximumMemoryUsage: 512,
+      cacheBytes: 512 * 1024 * 1024,
       memoryAdjustedScreenSpaceError: true
     }
   }
 })
 ```
 
-- **`maximumScreenSpaceError`** - Controls level of detail. Lower values load more detail (at the cost of more tiles).
-- **`maximumMemoryUsage`** - Limits GPU memory consumption in MB.
-- **`memoryAdjustedScreenSpaceError`** - Dynamically adjusts LOD when approaching the memory limit.
+The tileset options that matter most for performance and visual quality:
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `maximumScreenSpaceError` | `8` | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
+| `cacheBytes` | `536870912` (512 MiB) | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
+| `maximumCacheOverflowBytes` | `536870912` (512 MiB) | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
+| `memoryAdjustedScreenSpaceError` | `true` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
+| `foveatedScreenSpaceError` | `true` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
+| `skipLevelOfDetail` | `true` for 3D Tiles | Skips intermediate levels of the tree on the way to the detail the view needs. |
+| `maxRequests` | `64` | The number of tile requests in flight at once. |
+
+See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
+
+### Cameras near the ground
+
+The defaults suit a map seen from above. A first-person camera, or one that follows a moving object close to the surface, differs in two ways:
+
+- **The nearest ground is at the edge of the view.** `foveatedScreenSpaceError` gives the center of the view priority, so the ground under the camera, at the bottom of the frame, is requested last. A camera that never stops moving keeps those requests waiting. Set `foveatedScreenSpaceError: false` to request tiles by screen-space error alone.
+- **Coarse tiles are far from the true surface.** A tile near the root of the tree can be hundreds of meters off, which does not show from above and does from eye height. With `skipLevelOfDetail`, such a tile is drawn while the tiles the view needs are loading. Set `skipLevelOfDetail: false` to refine one level at a time, which makes more requests and draws tiles closer to the wanted detail in the meantime.
+
+```ts
+loadOptions: {
+  tileset: {
+    foveatedScreenSpaceError: false,
+    skipLevelOfDetail: false
+  }
+}
+```
+
+#### Limitations
+
+- While tiles load, a coarse tile can be drawn over finer tiles that have already arrived, and over objects placed on the surface, until the rest of the view has loaded. See [visgl/loaders.gl#4804](https://github.com/visgl/loaders.gl/issues/4804).
 
 ## Displaying Credits
 
@@ -181,7 +211,7 @@ const [credits, setCredits] = useState('');
 const onTraversalComplete = (selectedTiles) => {
   const uniqueCredits = new Set();
   selectedTiles.forEach(tile => {
-    const {copyright} = tile.content.gltf.asset;
+    const {copyright} = tile.content.gltf.json.asset;
     copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
   });
   setCredits([...uniqueCredits].join('; '));
