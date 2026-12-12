@@ -6,8 +6,8 @@ import type {ShaderModule} from '@luma.gl/shaders';
 
 const uniformBlockWGSL = /* wgsl */ `\
 struct SolidPolygonUniforms {
-  extruded: f32,
-  isWireframe: f32,
+  extruded: i32,
+  isWireframe: i32,
   elevationScale: f32,
 };
 
@@ -34,8 +34,8 @@ export const solidPolygonUniforms = {
   vs: uniformBlock,
   fs: uniformBlock,
   uniformTypes: {
-    extruded: 'f32',
-    isWireframe: 'f32',
+    extruded: 'i32',
+    isWireframe: 'i32',
     elevationScale: 'f32'
   }
 } as const satisfies ShaderModule<SolidPolygonProps>;

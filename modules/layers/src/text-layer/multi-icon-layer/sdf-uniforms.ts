@@ -28,7 +28,7 @@ export const sdfUniforms = {
   fs: uniformBlock,
   uniformTypes: {
     gamma: 'f32',
-    enabled: 'f32',
+    enabled: 'i32',
     buffer: 'f32',
     outlineBuffer: 'f32',
     outlineColor: 'vec4<f32>'

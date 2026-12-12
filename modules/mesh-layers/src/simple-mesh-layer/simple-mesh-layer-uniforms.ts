@@ -8,9 +8,9 @@ import type {ShaderModule} from '@luma.gl/shaders';
 const uniformBlockWGSL = /* wgsl */ `\
 struct SimpleMeshUniforms {
   sizeScale: f32,
-  composeModelMatrix: f32,
-  hasTexture: f32,
-  flatShading: f32,
+  composeModelMatrix: i32,
+  hasTexture: i32,
+  flatShading: i32,
   rowIndexOffset: u32,
 };
 
@@ -46,9 +46,9 @@ export const simpleMeshUniforms = {
   fs: uniformBlockGLSL,
   uniformTypes: {
     sizeScale: 'f32',
-    composeModelMatrix: 'f32',
-    hasTexture: 'f32',
-    flatShading: 'f32',
+    composeModelMatrix: 'i32',
+    hasTexture: 'i32',
+    flatShading: 'i32',
     rowIndexOffset: 'u32'
   }
 } as const satisfies ShaderModule<SimpleMeshProps>;

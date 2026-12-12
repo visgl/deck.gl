@@ -53,8 +53,8 @@ export const scatterplotUniforms = {
     lineWidthMaxPixels: 'f32',
     stroked: 'f32',
     filled: 'f32',
-    antialiasing: 'f32',
-    billboard: 'f32',
+    antialiasing: 'i32',
+    billboard: 'i32',
     radiusUnits: 'i32',
     lineWidthUnits: 'i32',
     rowIndexOffset: 'u32'

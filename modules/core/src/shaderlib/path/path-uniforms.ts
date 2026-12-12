@@ -12,7 +12,7 @@ struct PathUniforms {
   jointType: f32,
   capType: f32,
   miterLimit: f32,
-  billboard: f32,
+  billboard: i32,
   widthUnits: i32,
 };
 
@@ -56,7 +56,7 @@ export const pathUniforms = {
     jointType: 'f32',
     capType: 'f32',
     miterLimit: 'f32',
-    billboard: 'f32',
+    billboard: 'i32',
     widthUnits: 'i32'
   }
 } as const satisfies ShaderModule<PathProps>;

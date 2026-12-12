@@ -300,7 +300,7 @@ pathStyle_fillColor = varyings.vFillColor;
 pathStyle_lineAlpha = varyings.vLineColor.a;
 pathStyle_hasFill = varyings.vFillColor.a > 0.0;
 let period = pathStyle_dashArray.x + pathStyle_dashArray.y;
-if (period > 0.0 && textBackground.stroked > 0.5 && varyings.vLineWidth > 0.0) {
+if (period > 0.0 && textBackground.stroked != 0 && varyings.vLineWidth > 0.0) {
   let rounded = any(textBackground.borderRadius != vec4<f32>(0.0));
   var distance = rect(varyings.uv, varyings.dimensions);
   if (rounded) {
