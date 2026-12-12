@@ -48,12 +48,12 @@ export const tripsShaderPluginWGSL: ShaderPlugin = {
     tripsPathProgress = pathPosition.y / pathLength;
   }
   vTime = mix(instanceTimestamps.x, instanceTimestamps.y, tripsPathProgress);
-  if (trips.fadeTrail > 0.5) {
+  if (trips.fadeTrail != 0) {
     (*color).a *= 1.0 - (trips.currentTime - vTime) / trips.trailLength;
   }`,
     'wgsl:fs:DECKGL_FILTER_PATH_COLOR': /* wgsl */ `
   if (vTime > trips.currentTime ||
-      (trips.fadeTrail > 0.5 && vTime < trips.currentTime - trips.trailLength)) {
+      (trips.fadeTrail != 0 && vTime < trips.currentTime - trips.trailLength)) {
     discard;
   }`
   }

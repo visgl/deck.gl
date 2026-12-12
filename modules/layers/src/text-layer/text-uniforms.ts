@@ -62,6 +62,6 @@ export const textUniforms = {
     cutoffPixels: 'vec2<f32>',
     align: 'vec2<i32>',
     fontSize: 'f32',
-    flipY: 'f32'
+    flipY: 'i32'
   }
 } as const satisfies ShaderModule<TextModuleProps, TextUniforms>;

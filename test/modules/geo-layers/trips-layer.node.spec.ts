@@ -5,8 +5,15 @@
 import {expect, test} from 'vitest';
 import {Viewport} from '@deck.gl/core';
 import {TripsLayer} from '@deck.gl/geo-layers';
+import {tripsUniforms} from '@deck.gl/geo-layers/trips-layer/trips-layer-uniforms';
 import {tripsShaderPluginWGSL} from '@deck.gl/geo-layers/trips-layer/trips-layer.wgsl';
 import {resolveShaderPlugins} from '@luma.gl/shaders';
+
+test('TripsLayer packs the GLSL fadeTrail bool as i32 on both backends', () => {
+  expect(tripsUniforms.vs).toContain('bool fadeTrail;');
+  expect(tripsUniforms.uniformTypes.fadeTrail).toBe('i32');
+  expect(tripsUniforms.source).toContain('fadeTrail: i32');
+});
 
 test('TripsLayer GLSL uses zero progress for zero-length segments', () => {
   const layer = new TripsLayer();
