@@ -62,7 +62,7 @@ describe('MVT2DLayer', () => {
   );
 
   it('retains decoded tiles for a staggered consumer and detaches independently', async () => {
-    const fetch = vi.fn(async () => DATA);
+    const fetch = vi.fn<MVT2DLayer['props']['fetch']>(async () => DATA);
     const loader = new MVT2DLayer({data: 'https://example.com/{z}/{x}/{y}.mvt', fetch});
     expect(loader._getTilesetOptions().adapter).toBe(tile2DDeckAdapter);
     const tileset = new Tileset2D({...loader._getTilesetOptions(), maxZoom: 0});
@@ -75,10 +75,13 @@ describe('MVT2DLayer', () => {
       await waitLoaded(second);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(first.selectedTiles![0].content).toBe(second.selectedTiles![0].content);
-      expect(fetch.mock.calls[0][1].loadOptions.mvt).toMatchObject({
-        coordinates: 'local',
-        shape: 'geojson-table',
-        tileIndex: {x: 0, y: 0, z: 0}
+      expect(fetch.mock.calls[0][1].loadOptions).toMatchObject({
+        core: {mimeType: 'application/x-protobuf'},
+        mvt: {
+          coordinates: 'local',
+          shape: 'geojson-table',
+          tileIndex: {x: 0, y: 0, z: 0}
+        }
       });
       first.finalize();
       second.update(viewport);
@@ -188,6 +191,28 @@ it('converts picked geometry and highlights IDs without modifying shared data', 
   } as any);
   expect(picked.object.geometry.coordinates).toEqual([0, 0]);
   expect(feature.geometry.coordinates).toEqual([0.5, 0.5]);
+});
+
+it('decodes an MLT into tile-local features before the cache owner has a context', async () => {
+  const {MLTLoader} = await import('@loaders.gl/tiles/mlt');
+  // MLTWriter point in "place". Only the layer-supplied MIME type identifies the format.
+  const layer = new MVT2DLayer({
+    data: 'data:application/octet-stream;base64,GQEFcGxhY2WAIAEEAhACAQEAE0ICBIAQgCA=',
+    loaders: [MLTLoader],
+    loadOptions: {mlt: {layerProperty: 'source', coordinates: 'wgs84', shape: 'arrow'}}
+  });
+  const data = await layer.getTileData({
+    id: '0-0-0',
+    index: {x: 0, y: 0, z: 0},
+    bbox: {west: -180, east: 180, north: 85, south: -85}
+  });
+  expect(data).toEqual([
+    {
+      type: 'Feature',
+      geometry: {type: 'Point', coordinates: [0.25, 0.5]},
+      properties: {source: 'place'}
+    }
+  ]);
 });
 
 it('decodes an MVT before the cache owner has a deck.gl context', async () => {

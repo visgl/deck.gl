@@ -16,6 +16,7 @@ import {Matrix4} from '@math.gl/core/matrix';
 import {worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import {load} from '@loaders.gl/core';
 import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
+import {getVectorTileLoadOptions} from '../mvt-layer/vector-tile-load-options';
 import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
 import {getURLFromTemplate, type Tile2DHeader, type TileLoadProps} from '../tileset-2d/index';
 
@@ -122,7 +123,7 @@ export class MVT2DLayer extends Tile2DLayer<
 
   /** Always decode locally so the same cache can serve map and globe consumers. */
   async getTileData(tile: TileLoadProps): Promise<MVT2DData> {
-    const {data, fetch, getTileData} = this.props;
+    const {data, fetch, getTileData, loaders} = this.props;
     if (getTileData) {
       return Promise.resolve(getTileData(tile) as MVT2DData);
     }
@@ -130,21 +131,11 @@ export class MVT2DLayer extends Tile2DLayer<
     if (!url) {
       return Promise.reject(new Error('Invalid MVT URL template'));
     }
-    const loadOptions = this.getLoadOptions();
     const tileData = await fetch(url, {
       propName: 'data',
       layer: this,
       signal: tile.signal,
-      loadOptions: {
-        ...loadOptions,
-        core: {...loadOptions?.core, mimeType: 'application/x-protobuf'},
-        mvt: {
-          ...loadOptions?.mvt,
-          shape: 'geojson-table',
-          coordinates: 'local',
-          tileIndex: tile.index
-        }
-      }
+      loadOptions: getVectorTileLoadOptions(loaders, this.getLoadOptions(), tile.index)
     });
     return tileData?.shape === 'geojson-table' ? tileData.features : tileData;
   }

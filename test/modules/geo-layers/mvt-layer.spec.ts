@@ -9,7 +9,9 @@ import {ClipExtension} from '@deck.gl/extensions';
 import {transform} from '@deck.gl/geo-layers/mvt-layer/coordinate-transform';
 import findIndexBinary from '@deck.gl/geo-layers/mvt-layer/find-index-binary';
 import {GeoJsonLayer} from '@deck.gl/layers';
+import {load} from '@loaders.gl/core';
 import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
+import {MLTLoader} from '@loaders.gl/tiles/mlt';
 import {MVTLoader} from '@loaders.gl/tiles/mvt';
 
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -472,6 +474,64 @@ test('MVTLayer#TileJSON', async () => {
     globalThis.fetch = fetch;
   }
 });
+
+// MVTWriter and MLTWriter encoded the same point at [0.25, 0.5] in the "place" layer.
+// The data URLs omit the format so loaders.gl must select the loader by MIME type.
+for (const {id, mimeType, bytes} of [
+  {id: 'mvt', mimeType: 'application/x-protobuf', bytes: 'Ghl4AQoFcGxhY2UogCASCxIAGAEiBQmAEIAg'},
+  {
+    id: 'mlt',
+    mimeType: 'application/vnd.maplibre-tile',
+    bytes: 'GQEFcGxhY2WAIAEEAhACAQEAE0ICBIAQgCA='
+  }
+]) {
+  test.each([true, false])(`MVTLayer#getTileData ${id} binary=%s`, async binary => {
+    const data = `data:application/octet-stream;base64,${bytes}`;
+    const index = {x: 1, y: 2, z: 3};
+    const layer = new MVTLayer({
+      data,
+      binary,
+      ...(id === 'mlt' && {loaders: [MLTLoader]}),
+      loadOptions: {
+        core: {worker: false},
+        [id]: {layerProperty: 'source', coordinates: 'wgs84', shape: 'arrow'}
+      },
+      fetch: (url, {loadOptions}) => {
+        expect(loadOptions.core).toMatchObject({worker: false, mimeType});
+        expect(loadOptions[id]).toEqual({
+          layerProperty: 'source',
+          shape: binary ? 'binary-geometry' : 'geojson-table',
+          coordinates: 'local',
+          tileIndex: index
+        });
+        return load(url, layer.props.loaders, loadOptions);
+      }
+    });
+    layer.state = {...layer.state, data, binary};
+    const result = await layer.getTileData({
+      index,
+      id: '1-2-3',
+      bbox: {west: -135, east: -90, north: 66.51, south: 40.98}
+    });
+    if (binary) {
+      expect(result).toMatchObject({
+        shape: 'binary-feature-collection',
+        points: {
+          positions: {value: new Float32Array([0.25, 0.5])},
+          properties: [{source: 'place'}]
+        }
+      });
+    } else {
+      expect(result).toEqual([
+        {
+          type: 'Feature',
+          geometry: {type: 'Point', coordinates: [0.25, 0.5]},
+          properties: {source: 'place'}
+        }
+      ]);
+    }
+  });
+}
 
 test('MVTLayer#core.worker false disables workers', async () => {
   class TestMVTLayer extends MVTLayer {
