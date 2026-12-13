@@ -1,6 +1,6 @@
 # Tile3DLayer
 
-The `Tile3DLayer` renders 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [ESRI I3S](https://github.com/Esri/i3s-spec), supported by the [Tiles3DLoader](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader).
+The `Tile3DLayer` renders 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [ESRI I3S](https://github.com/Esri/i3s-spec), supported by the [Tiles3DLoader](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader).
 
 Tile3DLayer is a [CompositeLayer](../core/composite-layer.md). Base on each tile type, it uses a [PointCloudLayer](../layers/point-cloud-layer.md), a [ScenegraphLayer](../mesh-layers/scenegraph-layer.md) or [SimpleMeshLayer](../mesh-layers/simple-mesh-layer.md) to render the geometries.
 
@@ -258,9 +258,9 @@ This value is only applied when [tile format](https://github.com/AnalyticalGraph
 
 #### `loader` (object) {#loader}
 
-Default [`Tiles3DLoader`](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader)
+Default [`Tiles3DLoader`](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader)
 
-A loader which is used to decode the fetched tiles. Available options are [`Tiles3DLoader`](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader), [`I3SLoader`](https://loaders.gl/modules/i3s/docs/api-reference/i3s-loader).
+A loader which is used to decode the fetched tiles. Available options are [`Tiles3DLoader`](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader), [`I3SLoader`](https://loaders.gl/docs/modules/tiles-3d/i3s/api-reference/i3s-loader).
 
 Cesium ion tilesets use the default `Tiles3DLoader`. Resolve the tileset url and endpoint credential with `resolveCesiumIonTileset` from `@loaders.gl/tiles-3d/3d-tiles`, then pass them as `data` and `loadOptions.core.credentials`, as in the [example](#load-3d-tiles-from-cesium-ion).
 
@@ -272,7 +272,7 @@ On top of the [default options](../core/layer.md#loadoptions), also support the 
 - `core.fetch`: fetch options, such as request headers
 - `3d-tiles`: options for the `Tiles3DLoader`
 - `i3s`: options for the `I3SLoader`.
-- `tileset`: Forward parameters to the [`Tileset3D`](https://loaders.gl/modules/tiles/docs/api-reference/tileset-3d#constructor-1) instance after fetching the tileset metadata.
+- `tileset`: Forward parameters to the [`Tileset3D`](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor) instance after fetching the tileset metadata. See [Load Options](../../developer-guide/base-maps/using-with-3d-tiles.md#load-options) for the options that matter most.
 
 ```ts
 import {resolveCesiumIonTileset} from '@loaders.gl/tiles-3d/3d-tiles';
@@ -316,13 +316,13 @@ This value is only applied when [tile format](https://github.com/AnalyticalGraph
 
 #### `onTileLoad` (Function, optional) {#ontileload}
 
-`onTileLoad` is a function that is called when a tile in the tileset hierarchy is loaded. [Tile3D](https://loaders.gl/modules/3d-tiles/modules/3d-tiles/docs/api-reference/tile-3d) object is passed in the callback.
+`onTileLoad` is a function that is called when a tile in the tileset hierarchy is loaded. [Tile3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tile-3d) object is passed in the callback.
 
 - Default: `onTileLoad: (tileHeader) => {}`
 
 #### `onTileUnload` (Function, optional) {#ontileunload}
 
-`onTileUnload` is a function that is called when a tile is unloaded. [Tile3D](https://loaders.gl/modules/3d-tiles/modules/3d-tiles/docs/api-reference/tile-3d) object is passed in the callback.
+`onTileUnload` is a function that is called when a tile is unloaded. [Tile3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tile-3d) object is passed in the callback.
 
 - Default: `onTileUnload: (tileHeader) => {}`
 

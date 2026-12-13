@@ -180,7 +180,7 @@ The tileset options that matter most for performance and visual quality:
 | `maximumDrawnScreenSpaceError` | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
 | `maxRequests` | The number of tile requests in flight at once. |
 
-The [Tileset3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d) reference lists the default of each option. Some defaults differ between 3D Tiles and I3S. See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
+The [Tileset3D constructor](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor) reference lists every option and its default. Some defaults differ between 3D Tiles and I3S. See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
 
 ### Cameras near the ground
 
