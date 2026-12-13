@@ -29,7 +29,7 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {attachWebGLContext, getDeviceAdapters} from './device-adapters';
+import {attachWebGLContext, defaultDeviceType, getDeviceAdapters} from './device-adapters';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
@@ -180,7 +180,7 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Use an existing luma.gl GPU device. @note If not supplied, a new device will be created using props.deviceProps */
   device?: Device | null;
 
-  /** A new device will be created using these props, assuming that an existing device is not supplied using props.device) */
+  /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
 
   /** WebGL context @deprecated Use props.deviceProps.webgl. Also note that preserveDrawingBuffers is true by default */
@@ -345,7 +345,10 @@ const defaultProps: DeckProps = {
 function resolveUndefinedProps<PropsT extends DeckProps<any>>(props: PropsT): PropsT {
   const resolvedProps: Record<string, unknown> = {...props};
   for (const key in resolvedProps) {
-    if (resolvedProps[key] === undefined && key in defaultProps) {
+    if (
+      resolvedProps[key] === undefined &&
+      Object.prototype.hasOwnProperty.call(defaultProps, key)
+    ) {
       resolvedProps[key] = defaultProps[key as keyof DeckProps];
     }
   }
@@ -424,6 +427,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     getEventRoot: canvas => this._getEventRoot(canvas)
   });
   private _ownedCanvas: HTMLCanvasElement | null = null;
+  /** Whether the owned canvas is waiting for its first positive measured layout. */
+  private _ownedCanvasNeedsSize = false;
   /** Device wrapper created by Deck, including in-flight initialization. */
   private _createdDevice: CreatedDevice | null = null;
   /** The canvas this Deck renders to, counted so its context isn't released while in use. */
@@ -746,6 +751,19 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (!this.layerManager) {
       // Not yet initialized
       return;
+    }
+    const canvas = this._ownedCanvas;
+    if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
+      const canvasContext = this._canvasContext;
+      if (!canvasContext?.isInitialized || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) {
+        return;
+      }
+      // A positive live layout can appear before the resize observer updates luma’s size.
+      const [width, height] = canvasContext.getCSSSize();
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      this._ownedCanvasNeedsSize = false;
     }
     // Check if we need to redraw
     let redrawReason = this.needsRedraw({clearRedrawFlags: true});
@@ -1260,11 +1278,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       const parent = props.parent || document.body;
       parent.appendChild(canvas);
       this._ownedCanvas = canvas;
+      this._ownedCanvasNeedsSize =
+        typeof props.width !== 'number' || typeof props.height !== 'number';
     } else {
       this._ownedCanvas = null;
     }
 
     Object.assign(canvas.style, props.style);
+    if (canvas === this._ownedCanvas) {
+      this._setCanvasSize(this.props, canvas);
+    }
 
     return canvas;
   }
@@ -1399,8 +1422,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /** Updates canvas width and/or height, if provided as props. */
-  private _setCanvasSize(props: Required<DeckProps<ViewsT>>): void {
-    if (this._isMultiCanvasMode() || !this.canvas) {
+  private _setCanvasSize(
+    props: Required<DeckProps<ViewsT>>,
+    canvas: HTMLCanvasElement | null = this.canvas
+  ): void {
+    if (this._isMultiCanvasMode() || !canvas) {
       return;
     }
 
@@ -1408,13 +1434,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Set size ONLY if props are being provided, otherwise let canvas be layouted freely
     if (width || width === 0) {
       const cssWidth = Number.isFinite(width) ? `${width}px` : (width as string);
-      this.canvas.style.width = cssWidth;
+      canvas.style.width = cssWidth;
     }
     if (height || height === 0) {
       const cssHeight = Number.isFinite(height) ? `${height}px` : (height as string);
       // Note: position==='absolute' required for height 100% to work
-      this.canvas.style.position = props.style?.position || 'absolute';
-      this.canvas.style.height = cssHeight;
+      canvas.style.position = props.style?.position || 'absolute';
+      canvas.style.height = cssHeight;
     }
   }
 
@@ -1595,34 +1621,23 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       _cacheShaders: true,
       _cachePipelines: true,
       ...props.deviceProps,
-      adapters: getDeviceAdapters(props.deviceProps?.adapters),
       debug: getDeviceDebug(props)
     };
 
     const canvas = this._createDeviceCanvas(props);
     // Track who created the canvas directly, including canvases in a different document.
     const ownsCanvas = this._isMultiCanvasMode() || canvas === this._ownedCanvas;
-    const requestedType = deviceProps.type ?? 'webgl';
-    const deviceType =
-      requestedType === 'best-available'
-        ? luma.getBestAvailableAdapterType(deviceProps.adapters)
-        : requestedType;
 
-    // Create the "best" device supported from the registered adapters
     const device = luma.createDevice({
       // luma by default throws if a device is already attached
       // asynchronous device creation could happen after finalize() is called
       // TODO - createDevice should support AbortController?
       _reuseDevices: true,
-      // A supplied WebGL canvas can outlive Deck. Destroy only its luma wrapper by default.
-      ownsHandle: ownsCanvas || deviceType !== 'webgl',
-      // tests can't handle WebGPU devices yet so we force WebGL2 unless overridden
-      type: 'webgl',
       ...deviceProps,
+      type: deviceProps.type ?? defaultDeviceType,
+      adapters: getDeviceAdapters(ownsCanvas, deviceProps.adapters),
       // In deck.gl v10 we may emphasize multi canvas support and unwind this prop wrapping
       createCanvasContext: {
-        // Match the premultiplied colors produced by the WebGPU shaders.
-        alphaMode: deviceType === 'webgpu' ? 'premultiplied' : undefined,
         ...canvasContextProps,
         canvas,
         useDevicePixels: this.props.useDevicePixels,

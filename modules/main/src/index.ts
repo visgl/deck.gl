@@ -122,6 +122,8 @@ export {
   Tile3DLayer,
   TerrainLayer,
   MVTLayer,
+  _Tile2DLayer,
+  _MVT2DLayer,
   GeohashLayer
 } from '@deck.gl/geo-layers';
 
@@ -142,6 +144,7 @@ export {
   DeckGL,
   createDeckGL,
   Html,
+  useAfterRender,
   useDeck,
   useProjection,
   useViewState,
@@ -247,6 +250,10 @@ export type {
 
 export type {
   MVTLayerProps,
+  MVT2DData,
+  MVT2DLayerProps,
+  Tile2DLayerProps,
+  Tile2DLayerPickingInfo,
   QuadkeyLayerProps,
   RefinementStrategy,
   TileLoadProps,

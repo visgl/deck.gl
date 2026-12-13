@@ -77,6 +77,14 @@ new ScatterplotLayer({
 });
 ```
 
+In TypeScript, a layer with an explicit data type takes `MapLibreLayerProps` as its second type argument:
+
+```ts
+import type {MapLibreLayerProps} from '@deck.gl/maplibre';
+
+new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway-label'});
+```
+
 ### Methods
 
 - `setProps(props)` updates the underlying Deck properties. It cannot change `interleaved`.
@@ -98,4 +106,4 @@ new ScatterplotLayer({
 
 MapLibre creates its WebGL context with `antialias: false` by default. In interleaved mode, deck.gl shares that context, so layers whose edges depend on MSAA — including [PathLayer](../layers/path-layer.md), [LineLayer](../layers/line-layer.md), [ArcLayer](../layers/arc-layer.md), and [PointCloudLayer](../layers/point-cloud-layer.md) — render with hard, aliased edges.
 
-Set `antialiasing: true` on those layers to have them compute edge coverage in the shader instead. On composite layers the prop is named `lineAntialiasing` ([GeoJsonLayer](../layers/geojson-layer.md#lineantialiasing), [PolygonLayer](../layers/polygon-layer.md#lineantialiasing)). Alternatively, set `antialias: true` when creating the MapLibre map to enable MSAA for the shared context.
+Set `antialiasing: true` on those layers to have them compute edge coverage in the shader instead. On composite layers the prop is named `lineAntialiasing` ([GeoJsonLayer](../layers/geojson-layer.md#lineantialiasing), [PolygonLayer](../layers/polygon-layer.md#lineantialiasing)). Alternatively, create the MapLibre map with `canvasContextAttributes: {antialias: true}` to enable MSAA for the shared context. In MapLibre 4 the option is `antialias: true`.

@@ -6,6 +6,24 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ## Upgrading to v10
 
+### Default device
+
+If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
+
+On WebGPU, use `onDeviceInitialized` in place of `onWebGLInitialized`. The `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
+
+If you use `ContextMenuWidget` or call `MVTLayer.getRenderedFeatures()`, request WebGL2 on the owning Deck. Both APIs use synchronous picking.
+
+`SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### Experimental Tile2DLayer and MVT2DLayer
+
+For [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md) and [MVT2DLayer](./api-reference/geo-layers/mvt-2d-layer.md), import `Tileset2D` and `Tile2D` from `@loaders.gl/tiles/tileset-2d` (5.0.9 or later). Update external tilesets and `TilesetClass` subclasses to use that implementation. The classic `TileLayer` and `MVTLayer` continue to use deck.gl's tileset.
+
+- Replace `Tile2DHeader` in callbacks with `Tile2D`. Use `tile.isSettled` for completed requests and `tile.contentReady` for successful ones.
+- Read the viewport from `options.viewState` in traversal overrides. Set `lodStrategy` on the layer.
+- In custom [refinement callbacks](./api-reference/geo-layers/tileset-2d.md#refinement), call `setVisible(tile, visible)` instead of assigning `tile.isVisible`.
+
 ### @deck.gl/react
 
 `@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19.2 or later.
@@ -26,6 +44,30 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 </DeckGL>
 ```
 
+### @deck.gl/mapbox
+
+`MapboxOverlay` no longer supports MapLibre GL JS, and throws when it is added to a MapLibre map. Use `MapLibreOverlay` from [`@deck.gl/maplibre`](./api-reference/maplibre/overview.md), which takes the same props. If you pass your own `views`, the view that follows the map has the id `'maplibre'`, where `MapboxOverlay` uses `'mapbox'`:
+
+```ts
+// Before
+import {MapboxOverlay} from '@deck.gl/mapbox';
+map.addControl(new MapboxOverlay({interleaved: true, layers}));
+
+// After
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+map.addControl(new MapLibreOverlay({interleaved: true, layers}));
+```
+
+```ts
+// Before
+views: [new MapView({id: 'mapbox'}), minimapView]
+
+// After
+views: [new MapView({id: 'maplibre'}), minimapView]
+```
+
+Apps that use Mapbox GL JS are not affected.
+
 ### `deck.gl` package
 
 `DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
@@ -33,6 +75,13 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 ### PostProcessEffect
 
 Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
+
+### Shadows
+
+`DirectionalLight` and `SunLight` take [`castShadows`](./api-reference/core/directional-light.md#castshadows) in place of `_shadow`. `_shadow` remains as a deprecated alias and will be removed in v11. `LightingEffect` now renders shadows with luma.gl's `ShadowMapRenderer`, so they have soft edges and also work on WebGPU. The `shadow` shader module and `shadowPlugin` exports are no longer used by `LightingEffect` and are deprecated.
+
+- If you set `_shadow: true` on one of several directional lights, set `castShadows: true` on each light that should cast. Before, one flagged light made every directional light of the effect cast, each at a share of the shadow's strength. Now only flagged lights cast.
+- If a custom layer adds `shadowPlugin` or the `shadow` module, remove it. `LightingEffect` adds shadows to the shaders of every layer through `Layer.getShaders`, and a shader that also includes the legacy module fails with a shader module name collision while a light casts shadows. Models created outside `Layer.getShaders` no longer receive or cast `LightingEffect` shadows.
 
 ### GlobeView
 
@@ -57,9 +106,43 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
+### Custom layer draws
+
+If a custom layer overrides `draw()`, call `getModelDrawOptions()` for each model
+to apply deck.gl's draw-scoped state on WebGL and WebGPU. The inherited
+`Layer.draw()` already does this.
+
+```typescript
+import type {LayerDrawOptions} from '@deck.gl/core';
+
+draw(options: LayerDrawOptions) {
+  const {model} = this.state;
+  model.draw(options.renderPass, this.getModelDrawOptions(model, options));
+}
+```
+
+GPU vector and table models accept these options in `drawBatches()`, and WebGPU
+indirect draws accept them in `drawIndirect()`. Dynamic `renderPassParameters`
+are already active during the layer and extension callbacks. Pass additional
+dynamic overrides to `Model.draw()` when they apply to an individual model.
+Custom code that relies on raw WebGL context state must apply that state explicitly.
+
+### Deprecated `Layer.parameters`
+
+The [`parameters` layer prop](./api-reference/core/layer.md#parameters) is deprecated.
+Existing layer props continue to apply. Custom layers that draw models directly can
+supply pipeline parameters through the model's draw options.
+
+### Deprecated `getPolygonOffset`
+
+Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck.gl's
+automatic offset and preserves any bias set on a model. Fixed offsets can still be
+set through the legacy `parameters` prop. Legacy callbacks remain supported, with
+their units rounded to an integer on both backends.
+
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.2`.
+Update direct luma.gl dependencies to `~10.0.5`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -77,8 +160,8 @@ for font atlases.
 Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which
 replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points.
 Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
-Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations.
-WebGPU evaluator operations use `/gpu-simple-graph/webgpu`.
+Use `@luma.gl/graph/gpgpu` for evaluator operations.
+WebGPU evaluator operations use `/gpgpu/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
 `@luma.gl/core/test-utils`. The Arrow integration is now published,
 so website builds no longer require a pinned luma.gl source checkout.
@@ -118,8 +201,9 @@ Use explicit `ShaderInjection` arrays for ordered injections and
 language-qualified keys for GLSL-only plugins. `Layer.getShaders` still installs
 picking injections when its `modules` includes deck's `picking` module. Custom models
 constructed outside that method must pass `plugins: [pickingPlugin]` from
-`@deck.gl/core` to install the picking module and its injections. Similarly, use
-`shadowPlugin` instead of adding `shadow` alone to a custom model.
+`@deck.gl/core` to install the picking module and its injections. `shadowPlugin` and
+the `shadow` module are deprecated, and `LightingEffect` shadows apply only to models
+created through `Layer.getShaders`; see [Shadows](#shadows).
 
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
@@ -135,7 +219,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `^5.0.5` and math.gl dependencies to `^5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.9` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |
@@ -278,6 +362,49 @@ A few props behaved differently with `undefined`. To keep that behavior, pass th
 | `touchAction` | `'none'` | The `touch-action` value you want, such as `'manipulation'` |
 
 `null` is unchanged. Props without a default are also unchanged.
+
+### @deck.gl/test-utils
+
+This applies if you call `testLayer` or `testLayerAsync` from `@deck.gl/test-utils` with `spies` and without `createSpy` or `resetSpy`. Tape and probe.gl support is removed, so those spies were made or reset with probe.gl's `makeSpy` and `restore()`, which are no longer the defaults; `@probe.gl/test-utils` is no longer a peer dependency. With Vitest, import from `@deck.gl/test-utils/vitest`, which creates spies with `vi.spyOn()`. With another framework, pass both `createSpy` and `resetSpy`; `resetSpy` is now required too, including when you already pass `createSpy: makeSpy`:
+
+```ts
+// Before
+import test from 'tape-promise/tape';
+import {testLayer} from '@deck.gl/test-utils';
+
+test('MyLayer', t => {
+  testLayer({
+    Layer: MyLayer,
+    testCases: [
+      {
+        props: {data},
+        spies: ['updateState'],
+        onAfterUpdate: ({spies}) => t.ok(spies.updateState.called, 'updateState called')
+      }
+    ]
+  });
+  t.end();
+});
+
+// After
+import {test, expect} from 'vitest';
+import {testLayer} from '@deck.gl/test-utils/vitest';
+
+test('MyLayer', () => {
+  testLayer({
+    Layer: MyLayer,
+    testCases: [
+      {
+        props: {data},
+        spies: ['updateState'],
+        onAfterUpdate: ({spies}) => expect(spies.updateState).toHaveBeenCalled()
+      }
+    ]
+  });
+});
+```
+
+The `Spy` type no longer has probe.gl's `restore`, `calls` and `called` fields. Use `mock.calls` or your framework's matchers.
 
 ## Upgrading to v9.4
 
@@ -1111,7 +1238,7 @@ See [View class](./api-reference/core/view.md) documentation for details.
 - Non-breaking Change: The `_JSONConverter` class has been renamed to `JSONConverter` (deprecated alias still available).
 - Non-breaking Change: The `_JSONConverter.convertJson()` method has been renamed to `JSONConverter.convert()`  (deprecated stub still available).
 - Breaking Change: The `_JSONConverter` no longer automatically injects deck.gl `View` classes and enumerations. If required need to import and add these to your `JSONConfiguration`.
-- Removed: The `JSONLayer` is no longer included in this module. The code for this layer has been moved to an example in `/test/apps/json-layer`, and would need to be copied into applications to be used.
+- Removed: The `JSONLayer` is no longer included in this module. The code for this layer has been moved to an example in [`/test/apps/json-layer`](https://github.com/visgl/deck.gl/tree/7.3-release/test/apps/json-layer), and would need to be copied into applications to be used.
 
 
 ## Upgrading from deck.gl v7.1 to v7.2

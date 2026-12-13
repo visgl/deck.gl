@@ -25,6 +25,7 @@ import type {Feature, Geometry} from 'geojson';
 
 import {transform} from './coordinate-transform';
 import findIndexBinary from './find-index-binary';
+import {getVectorTileLoadOptions} from './vector-tile-load-options';
 
 import TileLayer, {TileLayerPickingInfo, TileLayerProps} from '../tile-layer/tile-layer';
 
@@ -241,25 +242,8 @@ export default class MVTLayer<
     if (!url) {
       return Promise.reject('Invalid URL');
     }
-    let loadOptions = this.getLoadOptions();
-    const {fetch} = this.props;
-    loadOptions = {
-      ...loadOptions,
-      core: {
-        ...loadOptions?.core,
-        mimeType: 'application/x-protobuf'
-      },
-      mvt: {
-        ...loadOptions?.mvt,
-        shape: binary ? 'binary-geometry' : 'geojson-table',
-        coordinates: 'local',
-        tileIndex: index
-        // Local worker debug
-        // workerUrl: `modules/mvt/dist/mvt-loader.worker.js`
-        // Set worker to null to skip web workers
-        // workerUrl: null
-      }
-    };
+    const {fetch, loaders} = this.props;
+    const loadOptions = getVectorTileLoadOptions(loaders, this.getLoadOptions(), index, binary);
     const tileData = await fetch(url, {propName: 'data', layer: this, loadOptions, signal});
     // Keep the layer's feature-array contract when loaders.gl returns a GeoJSON table.
     return tileData?.shape === 'geojson-table' ? tileData.features : tileData;

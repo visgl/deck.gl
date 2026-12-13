@@ -21,6 +21,12 @@ new Deck({
 
 The view resolves its CRS descriptor asynchronously using `projectionEngine.getCRS(crs)`. Deck waits for the descriptor before creating its viewport and controller. Resolution errors reach Deck's `onError` callback. For standalone viewport creation, see [CustomProjectionViewport](./custom-projection-viewport.md#usage).
 
+### Tiled layers
+
+- `TileLayer` and experimental `_Tile2DLayer` use the WGS84 bounds of the visible ground to select Web Mercator (OSM) tiles. They use the ground resolution at the view center to choose the tile level. Each tile has a `bbox` in WGS84. A sublayer such as `BitmapLayer` can use these bounds to draw the tile in the view's projection.
+- `MVTLayer` and experimental `_MVT2DLayer` select Web Mercator tiles the same way as `TileLayer`. They clip features to the projected outline of each tile. See [ClipExtension](../extensions/clip-extension.md#clipbounds).
+- `TerrainLayer` builds each tile mesh on the Web Mercator grid of its images. It converts the mesh vertices to the view CRS on the CPU. If you use a single mesh, give its `bounds` in WGS84 longitude and latitude.
+
 ## Constructor
 
 Inherits [View options](./view.md#constructor), including layout, padding and controller settings.
@@ -86,7 +92,9 @@ Limitations:
 
 ## Limitations
 
-- Tiled layers and `WMSLayer` are not supported, including `TileLayer`, `MVTLayer`, `TerrainLayer` and layers built on them.
+- Tiled layers do not support tile matrix sets defined in the view CRS.
+- With `resolution: 0`, `MVTLayer` draws straight feature edges between vertices. This can leave gaps along curved tile edges.
+- `WMSLayer` and layers built on it are not supported.
 - `Tile3DLayer` is not supported. The viewport supplies `getTopDownViewport()` for tile traversal, which needs a loaders.gl version with [visgl/loaders.gl#4533](https://github.com/visgl/loaders.gl/pull/4533). Tile content is not converted to the CRS: meshes and point clouds draw with `meter-offsets` and do not get the grid convergence or scale of the projection.
 - `BitmapLayer` approximates the projection with a triangle mesh. A positive `resolution` creates an interior grid in the source CRS and projects every grid vertex; higher values improve the approximation at a higher processing cost. [`_projectionTolerance`](../layers/bitmap-layer.md#_projectiontolerance) adds adaptive refinement. Image coordinates are linearly interpolated within each triangle. Subdivision cannot correct an image's pixel-to-coordinate mapping when it differs from the declared source CRS.
 - Great-circle paths are not supported by `GreatCircleLayer` or `ArcLayer` with `greatCircle: true`. They fall back to ordinary arcs between projected endpoints, as with `greatCircle: false`. To preserve a great-circle path, sample it in geographic coordinates and render the samples with `PathLayer`.
