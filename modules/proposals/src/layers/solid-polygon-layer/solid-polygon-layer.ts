@@ -69,6 +69,9 @@ struct VertexOutput {
 export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProps> {
   static override layerName = 'StorageSolidPolygonLayer';
 
+  /** The GPU model owned by this polygon layer. */
+  declare state: StorageSolidPolygonLayerState;
+
   override getAttributeManager() {
     return null;
   }
@@ -80,9 +83,7 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as StorageSolidPolygonLayerState).model?.userData[
-      'boundInputs'
-    ] ?? []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     if (
       props.positions !== boundInputs[0] ||
       props.rowIndices !== boundInputs[1] ||
@@ -95,14 +96,14 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
   }
 
   override getModels(): Model[] {
-    const model = (this.state as StorageSolidPolygonLayerState | undefined)?.model;
+    const model = this.state?.model;
     return model ? [model] : [];
   }
 
-  override draw(opts: Pick<LayerDrawOptions, 'renderPass' | 'modelDrawOptions'>): void {
+  override draw(opts: LayerDrawOptions): void {
     const {renderPass} = opts;
-    const {model} = this.state as StorageSolidPolygonLayerState;
-    if (model) model.draw(renderPass, opts.modelDrawOptions);
+    const {model} = this.state;
+    if (model) model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
@@ -151,7 +152,7 @@ export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProp
   }
 
   private destroyModel(): void {
-    const state = this.state as StorageSolidPolygonLayerState | undefined;
+    const state = this.state;
     state?.model?.destroy();
     if (state) this.setState({model: null});
   }

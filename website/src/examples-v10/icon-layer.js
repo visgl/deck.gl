@@ -48,7 +48,7 @@ class IconDemo extends Component {
   static title = 'Meteorites Landings';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/icon`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/icon`;
 
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;

@@ -6,22 +6,22 @@ import React, {Component} from 'react';
 import {readableInteger} from '../utils/format-utils';
 import App, {colorRange} from 'website-examples/3d-heatmap/app';
 
-import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
+import {MAPBOX_STYLES, GITHUB_TREE} from '../constants/defaults';
 
 import {makeExample} from '../components';
 
+/** Connects the hexagon example to the website controls. */
 class HexagonDemo extends Component {
+  /** Title shown above the example controls. */
   static title = 'United Kingdom Road Safety';
 
+  /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
-  static data = {
-    url: `${DATA_URI}/heatmap-data.txt`,
-    worker: '/workers/heatmap-data-decoder.js'
-  };
-
+  /** Source directory for this Arrow example. */
   static code = `${GITHUB_TREE}/examples/website/3d-heatmap`;
 
+  /** Interactive controls and their initial values. */
   static parameters = {
     radius: {displayName: 'Radius', type: 'range', value: 2000, step: 100, min: 500, max: 20000},
     coverage: {displayName: 'Coverage', type: 'range', value: 0.7, step: 0.1, min: 0, max: 1},
@@ -35,9 +35,12 @@ class HexagonDemo extends Component {
     }
   };
 
+  /** Base map style used by the demo. */
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
+    /** Provides color ramp for the example. */
     const colorRamp = colorRange.slice().map(color => `rgb(${color.join(',')})`);
 
     return (
@@ -73,15 +76,16 @@ class HexagonDemo extends Component {
     );
   }
 
+  /** Renders the demo with the current controls and data. */
   render() {
-    const {data, params} = this.props;
+    const {params, onStateChange, mapStyle, device} = this.props;
 
     return (
       <App
-        {...this.props}
-        key={this.props.device?.type}
-        device={this.props.device}
-        data={data}
+        key={device?.type}
+        device={device}
+        mapStyle={mapStyle}
+        onDataLoad={count => onStateChange({count})}
         radius={params.radius.value}
         upperPercentile={params.upperPercentile.value}
         coverage={params.coverage.value}
