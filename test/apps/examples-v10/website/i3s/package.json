@@ -9,7 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/tiles-3d": "~5.0.9",
+    "@loaders.gl/tiles-3d": "~5.0.10",
     "deck.gl": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.0.0",
     "react": "^19.2.0",
