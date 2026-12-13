@@ -65,7 +65,7 @@ const source = createDataSourceSync('/data/places.pmtiles', [PMTilesLoader], {
 const layer = new MVT2DLayer({id: 'places', data: source});
 ```
 
-To share one cache across styles, pass the same `Tileset2D.fromTileSource(source)` instance to each layer. `renderSubLayers` receives the feature array. `tile.content` retains the original table.
+To share one cache across styles, pass the same `Tileset2D.fromTileSource(source)` instance to each layer. In callbacks and picking info, `tile.content` retains the original payload. Import `MVT2DTileContent` from `@deck.gl/geo-layers` for a cache that can contain either `MVT2DData` (a feature array) or a loaders.gl `GeoJSONTable`. Check `Array.isArray(content)` before calling array methods. The `data` prop passed to `renderSubLayers` is always the feature array.
 
 ### `uniqueIdProperty` (string, optional) {#uniqueidproperty}
 

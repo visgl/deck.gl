@@ -37,6 +37,14 @@ async function waitLoaded(view: Tile2DView) {
 }
 
 describe('MVT2DLayer', () => {
+  it('normalizes a custom tile loader table for URL templates', async () => {
+    const layer = new MVT2DLayer({
+      data: 'tiles/{z}/{x}/{y}',
+      getTileData: async () => ({shape: 'geojson-table', type: 'FeatureCollection', features: []})
+    });
+    expect(await layer.getTileData({index: {x: 0, y: 0, z: 0}, id: 'root'} as any)).toEqual([]);
+  });
+
   it('reports unsupported source shapes before rendering', () => {
     const layer = new MVT2DLayer({data: null});
     expect(() => layer.renderSubLayers({data: {shape: 'arrow'}} as any)).toThrow(

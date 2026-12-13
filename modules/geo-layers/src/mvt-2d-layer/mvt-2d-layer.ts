@@ -15,6 +15,7 @@ import {ClipExtension} from '@deck.gl/extensions';
 import {Matrix4} from '@math.gl/core/matrix';
 import {worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import {load} from '@loaders.gl/core';
+import type {GeoJSONTable} from '@loaders.gl/core/schema';
 import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
 import {getVectorTileLoadOptions} from '../mvt-layer/vector-tile-load-options';
 import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
@@ -24,17 +25,21 @@ import {getURLFromTemplate} from '../tileset-2d/index';
 /** GeoJSON features decoded in normalized tile-local coordinates. */
 export type MVT2DData = Array<any>;
 
+/**
+ * Tile-local content stored by MVT2DLayer. A source can cache a GeoJSON table
+ * while renderSubLayers receives just its feature array.
+ */
+export type MVT2DTileContent = MVT2DData | GeoJSONTable;
+
 /** Read a source's tile-local GeoJSON table without replacing its cached content. */
-function getTileFeatures(
-  data: MVT2DData | {shape: 'geojson-table'; features: MVT2DData}
-): MVT2DData {
+function getTileFeatures(data: MVT2DTileContent): MVT2DData {
   if (Array.isArray(data)) return data;
   if (data.shape === 'geojson-table') return data.features;
   throw new Error('MVT2DLayer requires tile-local GeoJSON features or a geojson-table');
 }
 
 /** MVT rendering props. Sources may return tile-local GeoJSON tables or feature arrays. */
-export type MVT2DLayerProps = Tile2DLayerProps<MVT2DData> &
+export type MVT2DLayerProps = Tile2DLayerProps<MVT2DTileContent, MVT2DData> &
   Omit<GeoJsonLayerProps, 'data'> & {
     /** Feature property used to match highlights across tile boundaries. */
     uniqueIdProperty?: string;
@@ -98,11 +103,12 @@ export function getMVTDataInWGS84(
  * @experimental Exported as `_MVT2DLayer`; this API may change.
  */
 export class MVT2DLayer extends Tile2DLayer<
-  MVT2DData,
-  Omit<MVT2DLayerProps, keyof Tile2DLayerProps>
+  MVT2DTileContent,
+  Omit<MVT2DLayerProps, keyof Tile2DLayerProps>,
+  MVT2DData
 > {
   /** Layer-local render mode and feature highlighting state. */
-  declare state: Tile2DLayer<MVT2DData>['state'] & {
+  declare state: Tile2DLayer<MVT2DTileContent>['state'] & {
     /** Whether sublayers currently use WGS84 coordinates. */
     geographic?: boolean;
     /** Whether any scoped view needs globe rendering without planar clipping. */
@@ -136,7 +142,8 @@ export class MVT2DLayer extends Tile2DLayer<
   async getTileData(tile: TileLoadProps): Promise<MVT2DData> {
     const {data, fetch, getTileData, loaders} = this.props;
     if (getTileData) {
-      return Promise.resolve(getTileData(tile) as MVT2DData);
+      const content = await getTileData(tile);
+      return content && getTileFeatures(content);
     }
     const url = getURLFromTemplate(data as string | string[] | null, tile);
     if (!url) {
@@ -180,7 +187,7 @@ export class MVT2DLayer extends Tile2DLayer<
   }
 
   /** Supplies transforms and clipping compatible with all scoped views. */
-  renderSubLayers(props: Parameters<Tile2DLayer<MVT2DData>['renderSubLayers']>[0]) {
+  renderSubLayers(props: Parameters<Tile2DLayer<MVT2DTileContent>['renderSubLayers']>[0]) {
     if (!props.data) return null;
     const features = getTileFeatures(props.data);
     const {x, y, z} = props.tile.index;
@@ -204,7 +211,7 @@ export class MVT2DLayer extends Tile2DLayer<
   }
 
   /** Highlight matching feature IDs across every tile of this consumer. */
-  getSubLayerPropsByTile(tile: Tile2D<MVT2DData>, layer?: Layer): Record<string, any> {
+  getSubLayerPropsByTile(tile: Tile2D<MVT2DTileContent>, layer?: Layer): Record<string, any> {
     const {uniqueIdProperty, highlightedFeatureId} = this.props;
     const state = this.state;
     const explicit = highlightedFeatureId !== null && highlightedFeatureId !== undefined;
