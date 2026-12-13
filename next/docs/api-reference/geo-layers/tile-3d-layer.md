@@ -1,6 +1,6 @@
 # Tile3DLayer
 
-The `Tile3DLayer` renders 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [ESRI I3S](https://github.com/Esri/i3s-spec), supported by the [Tiles3DLoader](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader).
+The `Tile3DLayer` renders 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [ESRI I3S](https://github.com/Esri/i3s-spec), supported by the [Tiles3DLoader](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader).
 
 Tile3DLayer is a [CompositeLayer](https://deck.gl/next/docs/api-reference/core/composite-layer.md). Base on each tile type, it uses a [PointCloudLayer](https://deck.gl/next/docs/api-reference/layers/point-cloud-layer.md), a [ScenegraphLayer](https://deck.gl/next/docs/api-reference/mesh-layers/scenegraph-layer.md) or [SimpleMeshLayer](https://deck.gl/next/docs/api-reference/mesh-layers/simple-mesh-layer.md) to render the geometries.
 
@@ -397,9 +397,9 @@ Global radius of all points in pixels. This value is only applied when [tile for
 
 #### `loader` (object)[​](#loader "Direct link to loader")
 
-Default [`Tiles3DLoader`](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader)
+Default [`Tiles3DLoader`](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader)
 
-A loader which is used to decode the fetched tiles. Available options are [`Tiles3DLoader`](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader), [`I3SLoader`](https://loaders.gl/modules/i3s/docs/api-reference/i3s-loader).
+A loader which is used to decode the fetched tiles. Available options are [`Tiles3DLoader`](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader), [`I3SLoader`](https://loaders.gl/docs/modules/tiles-3d/i3s/api-reference/i3s-loader).
 
 Cesium ion tilesets use the default `Tiles3DLoader`. Resolve the tileset url and endpoint credential with `resolveCesiumIonTileset` from `@loaders.gl/tiles-3d/3d-tiles`, then pass them as `data` and `loadOptions.core.credentials`, as in the [example](#load-3d-tiles-from-cesium-ion).
 
@@ -411,7 +411,7 @@ On top of the [default options](https://deck.gl/next/docs/api-reference/core/lay
 * `core.fetch`: fetch options, such as request headers
 * `3d-tiles`: options for the `Tiles3DLoader`
 * `i3s`: options for the `I3SLoader`.
-* `tileset`: Forward parameters to the [`Tileset3D`](https://loaders.gl/modules/tiles/docs/api-reference/tileset-3d#constructor-1) instance after fetching the tileset metadata.
+* `tileset`: Forward parameters to the [`Tileset3D`](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor) instance after fetching the tileset metadata. See [Load Options](https://deck.gl/next/docs/developer-guide/base-maps/using-with-3d-tiles.md#load-options) for the options that matter most.
 
 ```
 import {resolveCesiumIonTileset} from '@loaders.gl/tiles-3d/3d-tiles';
@@ -469,13 +469,13 @@ The rgba color at the target, in `r, g, b, [a]`. Each component is in the 0-255 
 
 #### `onTileLoad` (Function, optional)[​](#ontileload "Direct link to ontileload")
 
-`onTileLoad` is a function that is called when a tile in the tileset hierarchy is loaded. [Tile3D](https://loaders.gl/modules/3d-tiles/modules/3d-tiles/docs/api-reference/tile-3d) object is passed in the callback.
+`onTileLoad` is a function that is called when a tile in the tileset hierarchy is loaded. [Tile3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tile-3d) object is passed in the callback.
 
 * Default: `onTileLoad: (tileHeader) => {}`
 
 #### `onTileUnload` (Function, optional)[​](#ontileunload "Direct link to ontileunload")
 
-`onTileUnload` is a function that is called when a tile is unloaded. [Tile3D](https://loaders.gl/modules/3d-tiles/modules/3d-tiles/docs/api-reference/tile-3d) object is passed in the callback.
+`onTileUnload` is a function that is called when a tile is unloaded. [Tile3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tile-3d) object is passed in the callback.
 
 * Default: `onTileUnload: (tileHeader) => {}`
 
