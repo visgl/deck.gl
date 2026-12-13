@@ -49,6 +49,9 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
   className = 'deck-widget-context-menu';
   placement = 'fill' as const;
 
+  private canvas: HTMLCanvasElement | null = null;
+  private pendingPick: AbortController | null = null;
+
   menu: {
     items: MenuItem[];
     pickInfo: PickingInfo;
@@ -60,15 +63,55 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
   }
 
   onAdd({deck}: {deck: Deck<any>}) {
-    deck.getCanvas()?.addEventListener('contextmenu', event => this.handleContextMenu(event));
+    this.canvas = deck.getCanvas();
+    this.canvas?.addEventListener('contextmenu', this.onContextMenu);
   }
 
-  handleContextMenu(srcEvent: MouseEvent) {
+  onRemove(): void {
+    this.canvas?.removeEventListener('contextmenu', this.onContextMenu);
+    this.canvas = null;
+    this.hide();
+  }
+
+  private onContextMenu = (event: MouseEvent) => this.handleContextMenu(event);
+
+  /** Suppress the browser menu immediately while picking the object under the pointer. */
+  handleContextMenu(srcEvent: MouseEvent): void {
+    srcEvent.preventDefault();
+    this.hide();
     const targetRect = (srcEvent.target as HTMLElement).getBoundingClientRect();
     const x = srcEvent.clientX - targetRect.x;
     const y = srcEvent.clientY - targetRect.y;
 
-    const pickInfo = this.deck?.pickObject({x, y}) || {
+    const deck = this.deck;
+    if (!deck) return;
+
+    const request = new AbortController();
+    this.pendingPick = request;
+    // A click elsewhere can dismiss the menu before the GPU readback completes.
+    this.canvas?.ownerDocument.addEventListener('mousedown', () => this.hide(), {
+      signal: request.signal
+    });
+    deck
+      .pickObjectAsync({x, y})
+      .then(info => {
+        if (!request.signal.aborted) this.showMenu(info, x, y);
+      })
+      .catch(error => {
+        if (!request.signal.aborted) deck.props.onError?.(error);
+      })
+      .finally(() => {
+        if (this.pendingPick === request) this.cancelPendingPick();
+      });
+  }
+
+  private cancelPendingPick(): void {
+    this.pendingPick?.abort();
+    this.pendingPick = null;
+  }
+
+  private showMenu(info: PickingInfo | null, x: number, y: number): void {
+    const pickInfo = info ?? {
       x,
       y,
       picked: false,
@@ -85,7 +128,6 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
             pickInfo
           }
         : null;
-    srcEvent.preventDefault();
     this.updateHTML();
   }
 
@@ -124,6 +166,7 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
   }
 
   hide() {
+    this.cancelPendingPick();
     this.menu = null;
     this.updateHTML();
   }
