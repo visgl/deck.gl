@@ -207,6 +207,7 @@ test('MapLibreOverlay overlaid uses only public MapLibre APIs', () => {
   container.appendChild(control);
 
   expect(overlay._deck).toBeTruthy();
+  expect(overlay._deck!.props.deviceProps?.type).toBe('webgl');
   expect(overlay._deck!.props.viewState.position).toEqual([0, 0, 125]);
   expect(overlay._deck!.props.views.id).toBe('maplibre');
 

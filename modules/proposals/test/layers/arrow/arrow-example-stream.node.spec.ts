@@ -55,7 +55,12 @@ for (const useColumns of [false, true]) {
     expect(next.props.widths).toBe(previous.props.widths);
     const previousRenderer = previous.renderLayers().renderLayers();
     const nextRenderer = next.renderLayers().renderLayers();
-    nextRenderer.state = {sourceInitialized: true, batches: [], loadVersion: 1};
+    nextRenderer.state = {
+      sourceInitialized: true,
+      batches: [],
+      loadVersion: 1,
+      gpuVectorSourceCache: new Map()
+    };
     const loadSource = vi.spyOn(nextRenderer as any, 'loadSource');
     vi.spyOn(nextRenderer, 'setNeedsRedraw').mockImplementation(() => {});
     nextRenderer.updateState({

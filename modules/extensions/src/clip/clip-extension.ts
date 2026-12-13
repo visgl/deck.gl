@@ -5,9 +5,9 @@
 import {clipInstancePlugin, clipGeometryPlugin, CLIP_POLYGON_SIZE} from './shader-module';
 import {LayerExtension, log, project} from '@deck.gl/core';
 
-import type {Layer} from '@deck.gl/core';
+import type {Layer, Viewport} from '@deck.gl/core';
 import {
-  crossesAntimeridian,
+  spansAntimeridian,
   getBoundsCorners,
   projectBoundsToFlatCommon,
   projectToFlatCommon,
@@ -78,7 +78,17 @@ export default class ClipExtension extends LayerExtension {
     if (project.isCustomProjection(viewport)) {
       // A custom projection can rotate the bounds and bend their edges. Clip to a polygon on the
       // projected outline.
-      const outline = getProjectedOutline(this, clipBounds, OUTLINE_TOLERANCE / viewport.scale);
+      // WebGPU reductions project positions relative to the data center, independent of the camera.
+      const reductionViewport =
+        !this.state.clipByInstance && this.state.aggregatorType === 'webgpu'
+          ? (this.state.aggregatorViewport as Viewport | undefined)
+          : undefined;
+      const outline = getProjectedOutline(
+        this,
+        clipBounds,
+        OUTLINE_TOLERANCE / (reductionViewport ?? viewport).scale,
+        reductionViewport
+      );
       const transform = this.usePositionTransforms().transform;
       setPolygon(
         clipProps,
@@ -164,9 +174,10 @@ function wrapsAtAntimeridian(layer: Layer, south: number, north: number): boolea
 function getProjectedOutline(
   layer: Layer,
   bounds: Readonly<[number, number, number, number]>,
-  tolerance: number
+  tolerance: number,
+  reductionViewport?: Viewport
 ): OutlineVertex[] {
-  if (crossesAntimeridian(layer, bounds) && wrapsAtAntimeridian(layer, bounds[1], bounds[3])) {
+  if (spansAntimeridian(layer, bounds) && wrapsAtAntimeridian(layer, bounds[1], bounds[3])) {
     log.warn(
       'ClipExtension skips clipping when clipBounds cross the antimeridian of a wrapping CRS'
     )();
@@ -176,7 +187,9 @@ function getProjectedOutline(
   /** Projects a source position to flat common space. */
   const getVertex = (position: number[]): OutlineVertex => ({
     position,
-    common: projectToFlatCommon(layer, position)
+    common: reductionViewport
+      ? layer.projectPosition(position, {viewport: reductionViewport})
+      : projectToFlatCommon(layer, position)
   });
   /** Finds the midpoint in source coordinates and projects it. */
   const getMidpoint = (a: OutlineVertex, b: OutlineVertex): OutlineVertex =>

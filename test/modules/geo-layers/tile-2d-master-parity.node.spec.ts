@@ -4,7 +4,8 @@
 
 import {it, vi, expect} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
-import {Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D as ClassicTileset} from '@deck.gl/geo-layers';
+import {Tileset2D, type TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 
 // Recorded by running the unmodified Tileset2D from master c00485314b.
@@ -25,16 +26,18 @@ it.each(['default', 'independent'] as const)(
     for (const refinementStrategy of Object.keys(EXPECTED) as (keyof typeof EXPECTED)[]) {
       const allowed = new Set<number>();
       const pending: {zoom: number; resolve: () => void}[] = [];
-      const tileset = new Tileset2D({
+      const options = {
         refinementStrategy,
-        getTileData: ({index}) =>
+        getTileData: ({index}: TileLoadProps) =>
           allowed.has(index.z)
             ? []
             : new Promise<any[]>(resolve => {
                 pending.push({zoom: index.z, resolve: () => resolve([])});
               })
-      });
-      const view = consumer === 'independent' ? new Tile2DView(tileset) : null;
+      };
+      const classic = consumer === 'default' ? new ClassicTileset(options) : null;
+      const shared = classic ? null : new Tileset2D(options);
+      const view = shared ? new Tile2DView(shared) : null;
       const states: string[][] = [];
       const update = (zoom: number) => {
         const viewport = new WebMercatorViewport({
@@ -44,10 +47,12 @@ it.each(['default', 'independent'] as const)(
           latitude: 0,
           zoom
         });
-        (view || tileset).update(viewport);
+        (view || classic!).update(viewport);
         states.push(
-          tileset.tiles
-            .filter(tile => (view || tileset).isTileVisible(tile))
+          (classic
+            ? classic.tiles.filter(tile => classic.isTileVisible(tile))
+            : shared!.tiles.filter(tile => view!.isTileVisible(tile))
+          )
             .map(tile => tile.id)
             .sort()
         );
@@ -56,7 +61,7 @@ it.each(['default', 'independent'] as const)(
         await vi.waitFor(() => expect(pending.some(p => p.zoom === zoom)).toBe(true));
         allowed.add(zoom);
         pending.splice(0).forEach(request => request.resolve());
-        await vi.waitFor(() => expect((view || tileset).isLoaded).toBe(true));
+        await vi.waitFor(() => expect((view || classic!).isLoaded).toBe(true));
         update(zoom);
       };
       try {
@@ -70,7 +75,7 @@ it.each(['default', 'independent'] as const)(
         expect(states, refinementStrategy).toEqual(EXPECTED[refinementStrategy]);
       } finally {
         view?.finalize();
-        tileset.finalize();
+        (shared || classic!).finalize();
       }
     }
   }

@@ -130,6 +130,19 @@ export function projectBoundsToFlatCommon(
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
 }
 
+/**
+ * Does a longitude interval contain a projection seam in its interior?
+ * Continuous bounds such as [170, 190] already have the right corner order.
+ * An endpoint exactly on the seam is valid for a single-sided polygon.
+ */
+export function spansAntimeridian(layer: Layer, bounds: Readonly<Bounds>): boolean {
+  if (getSourceCoordinateSystem(layer) !== 'lnglat') return false;
+  const left = Math.min(bounds[0], bounds[2]);
+  const right = Math.max(bounds[0], bounds[2]);
+  const nextSeam = 180 + 360 * (Math.floor((left - 180) / 360) + 1);
+  return bounds[0] - bounds[2] > 180 || nextSeam < right;
+}
+
 /** Tests whether longitude/latitude bounds take the shorter arc across the antimeridian. */
 export function crossesAntimeridian(
   layer: Layer,

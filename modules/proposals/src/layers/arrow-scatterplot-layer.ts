@@ -51,6 +51,9 @@ type ArrowScatterplotLayerState = {
 export class ArrowScatterplotLayer extends CompositeLayer<ArrowScatterplotLayerProps> {
   static override layerName = 'ArrowScatterplotLayer';
 
+  /** GPU vectors owned by the Arrow scatterplot adapter. */
+  declare state: ArrowScatterplotLayerState;
+
   override initializeState(): void {
     this.setState({} satisfies ArrowScatterplotLayerState);
   }
@@ -61,7 +64,7 @@ export class ArrowScatterplotLayer extends CompositeLayer<ArrowScatterplotLayerP
       props.getPosition !== oldProps.getPosition ||
       props.getRadius !== oldProps.getRadius ||
       props.getFillColor !== oldProps.getFillColor ||
-      !(this.state as ArrowScatterplotLayerState).positions
+      !this.state.positions
     ) {
       const vectors = this.makeVectors(props);
       this.destroyVectors();
@@ -70,7 +73,7 @@ export class ArrowScatterplotLayer extends CompositeLayer<ArrowScatterplotLayerP
   }
 
   override renderLayers(): GPUScatterplotLayer | null {
-    const state = this.state as ArrowScatterplotLayerState;
+    const state = this.state;
     if (!state.positions) return null;
     const {data, getPosition, getRadius, getFillColor, ...props} = this.props;
     return new GPUScatterplotLayer({
@@ -103,7 +106,7 @@ export class ArrowScatterplotLayer extends CompositeLayer<ArrowScatterplotLayerP
   }
 
   private destroyVectors(): void {
-    destroyLayerGPUVectors(Object.values(this.state as ArrowScatterplotLayerState));
+    destroyLayerGPUVectors(Object.values(this.state));
   }
 }
 

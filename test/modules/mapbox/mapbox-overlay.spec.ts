@@ -65,6 +65,7 @@ test('MapboxOverlay#overlaid passes pixelSizeSource css-dpr', () => {
 
   const deck = overlay._deck;
   expect(deck, 'Deck instance is created').toBeTruthy();
+  expect(deck.props.deviceProps?.type).toBe('webgl');
   expect(
     deck.props.deviceProps?.createCanvasContext?.pixelSizeSource,
     'pixelSizeSource is css-dpr in overlaid mode'
@@ -86,6 +87,8 @@ test('MapboxOverlay#overlaid first frame is drawn at the map size', async () => 
     width: '400px',
     height: '300px'
   });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
   document.body.appendChild(mapContainer);
 
   const frameSizes: [number, number][] = [];
@@ -114,6 +117,111 @@ test('MapboxOverlay#overlaid first frame is drawn at the map size', async () => 
   }
 });
 
+test('MapboxOverlay#overlaid follows a map container shown after it was added', async () => {
+  // Mapbox GL JS takes a hidden container to be 400x300, so a map shown at that size fires no
+  // `resize` event. The overlay must follow the container itself.
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  Object.assign(mapContainer.style, {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '400px',
+    height: '300px',
+    display: 'none'
+  });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
+  document.body.appendChild(mapContainer);
+
+  const frameSizes: [number, number][] = [];
+  const overlay = new MapboxOverlay({
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: [],
+    onLoad: () => map.fire({type: 'render'}),
+    onAfterRender: () => {
+      const canvasContext = overlay._deck.device.getDefaultCanvasContext();
+      frameSizes.push(canvasContext.getDrawingBufferSize());
+    }
+  });
+
+  map.addControl(overlay);
+
+  try {
+    mapContainer.style.display = 'block';
+    await vi.waitFor(() => {
+      map.fire({type: 'render'});
+      expect(frameSizes[frameSizes.length - 1]).toEqual([400, 300]);
+    });
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
+});
+
+test('MapboxOverlay#overlaid keeps the map size until the map resizes', async () => {
+  // An app that resizes the map container calls `map.resize()` itself. Until then the map still
+  // draws at its old size, and Deck must too.
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  Object.assign(mapContainer.style, {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '400px',
+    height: '300px'
+  });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
+  document.body.appendChild(mapContainer);
+
+  const frameSizes: [number, number][] = [];
+  const overlay = new MapboxOverlay({
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: [],
+    onLoad: () => map.fire({type: 'render'}),
+    onAfterRender: () => {
+      const canvasContext = overlay._deck.device.getDefaultCanvasContext();
+      frameSizes.push(canvasContext.getDrawingBufferSize());
+    }
+  });
+
+  map.addControl(overlay);
+
+  try {
+    await vi.waitFor(() => {
+      map.fire({type: 'render'});
+      expect(frameSizes[frameSizes.length - 1]).toEqual([400, 300]);
+    });
+
+    mapContainer.style.width = '600px';
+    for (let i = 0; i < 5; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      map.fire({type: 'render'});
+    }
+    expect(frameSizes[frameSizes.length - 1], 'Deck kept the map size').toEqual([400, 300]);
+
+    // What `map.resize()` does: size the canvas, then fire `resize`.
+    map.getCanvas().style.width = '600px';
+    map.fire({type: 'resize'});
+    await vi.waitFor(() => {
+      map.fire({type: 'render'});
+      expect(frameSizes[frameSizes.length - 1]).toEqual([600, 300]);
+    });
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
+});
+
 test('MapboxOverlay#overlaid first frame after a late insert is drawn at the map size', async () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
@@ -127,6 +235,8 @@ test('MapboxOverlay#overlaid first frame after a late insert is drawn at the map
     width: '400px',
     height: '300px'
   });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
 
   const frameSizes: [number, number][] = [];
   const overlay = new MapboxOverlay({

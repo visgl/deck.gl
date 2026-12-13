@@ -76,7 +76,7 @@ On a strongly curved edge, the outlines of adjacent tiles can differ by more tha
 
 If the CRS wraps at the antimeridian, use two layers to clip a region that crosses it.
 For example, use `[170, -20, 180, 20]` for one layer and `[-180, -20, -170, 20]` for the other layer.
-If the bounds of one layer cross the antimeridian in this CRS, deck.gl logs a warning and skips clipping for that layer.
+If one layer spans the seam, deck.gl warns once and skips clipping for that layer. This applies to both wrapped bounds such as `[170, -20, -170, 20]` and continuous bounds such as `[170, -20, 190, 20]`.
 
 #### `clipByInstance` (boolean, optional) {#clipbyinstance}
 
