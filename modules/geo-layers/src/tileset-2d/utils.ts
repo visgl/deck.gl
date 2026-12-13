@@ -85,6 +85,7 @@ export function getURLFromTemplate(
     template = template[i];
   }
 
+  /** Native matrix names are opaque and may contain URL delimiters. */
   const matrix = tile.tileMatrix ?? index.tileMatrix;
   let url = template;
   for (const key of Object.keys(index)) {
@@ -139,6 +140,16 @@ function getBoundingBox(viewport: Viewport, zRange: number[] | null, extent: Bou
     Math.min(bounds[2], extent[2]),
     Math.min(bounds[3], extent[3])
   ];
+}
+
+/**
+ * Tests whether `getCullBounds` returns bounds in the units of a tile bounding box.
+ * For a geospatial viewport, the cull bounds are longitude and latitude. A `{left, top, right,
+ * bottom}` box from a custom tileset is then in other units, for example projected meters, and
+ * cannot be compared with them.
+ */
+export function canCullTileBoundingBox(viewport: Viewport, bbox: TileBoundingBox): boolean {
+  return 'west' in bbox || !viewport.isGeospatial;
 }
 
 /** Get culling bounds in world space */

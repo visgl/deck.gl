@@ -145,6 +145,7 @@ test('native UTM tiles keep approximate outlines separate from conservative boun
     const [tile] = view.selectedTiles!;
     expect(tile.outline?.length).toBeGreaterThan(0);
     expect(tile.cullBoundingBox).toBeNull();
+    expect(view.isTileVisible(tile, {x: 399, y: 299, width: 2, height: 2})).toBe(true);
     expect(getViewFrame).toHaveBeenCalledTimes(1);
     expect(() => getURLFromTemplate('/{tileMatrix}/{-y}/{x}', tile)).toThrow('require {y}');
   } finally {

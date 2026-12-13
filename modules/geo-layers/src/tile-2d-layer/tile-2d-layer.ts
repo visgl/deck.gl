@@ -736,7 +736,9 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     if (!tileset) {
       return null;
     }
+    /** Source coverage can arrive asynchronously after the first render. */
     const bounds = tileset.sourceMetadata?.boundingBox;
+    /** Flatten the metadata corners for renderers without modifying native tile bounds. */
     const sourceBounds = bounds
       ? ([bounds[0][0], bounds[0][1], bounds[1][0], bounds[1][1]] as const)
       : null;
