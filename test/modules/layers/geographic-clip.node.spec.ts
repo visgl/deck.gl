@@ -706,6 +706,21 @@ test('outlines a full-turn latitude-band hole along its supplied longitudes', ()
   expect(horizontalSpan(-65)).toBe(360);
 });
 
+test('outlines a full-turn loop without turning its closing edge', () => {
+  // After the full turn, the supplied step from 170° to -170° is -340°, and its shortest step is
+  // +20°. The closing edge from -170° to -180° must stay a 10° step, not become a second turn.
+  const ring = [-180, -70, 180, -70, 170, -65, -170, -65, -180, -70];
+  const parts = clipPath(ring, 2, {}, true);
+  let longitudeLength = 0;
+  for (const part of parts) {
+    for (let i = 2; i < part.length; i += 2) {
+      longitudeLength += Math.abs(part[i] - part[i - 2]);
+    }
+  }
+  expect(parts.length).toBe(1);
+  expect(longitudeLength).toBeCloseTo(360 + 10 + 20 + 10, 9);
+});
+
 /** The fill area in square degrees: outer rings minus holes. */
 function getClippedArea(polygons: ReturnType<typeof clipPolygon>): number {
   return polygons.reduce((sum, {positions, holeIndices}) => {

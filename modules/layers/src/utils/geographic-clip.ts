@@ -147,8 +147,14 @@ function hasFullTurnStep(positions: NumericArray, size: number): boolean {
 /**
  * Replace each longitude step with its shortest step, so supplied and shortest edges agree.
  * A step of exactly ±360° stays a full turn, as for the ±180° corners of a pole-closed ring.
+ * With `closeRing`, a closed ring ends on its first longitude again. A path can keep its unrolled
+ * last longitude, which is the same place but keeps the closing step short.
  */
-function unrollShortestLongitudes(positions: NumericArray, size: number): NumericArray {
+function unrollShortestLongitudes(
+  positions: NumericArray,
+  size: number,
+  closeRing = true
+): NumericArray {
   const unrolled = Array.from(positions);
   for (let i = size; i < unrolled.length; i += size) {
     const supplied = positions[i] - positions[i - size];
@@ -163,7 +169,7 @@ function unrollShortestLongitudes(positions: NumericArray, size: number): Numeri
             : delta;
     unrolled[i] = unrolled[i - size] + step;
   }
-  if (isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
+  if (closeRing && isClosedRing(positions, size)) unrolled[unrolled.length - size] = unrolled[0];
   return unrolled;
 }
 
@@ -301,7 +307,9 @@ export function clipPath(
   const isLoop = closed || loop;
   const poleClosed = isLoop && hasPoleClosure(positions, size);
   const fullTurn = isLoop && !poleClosed && hasFullTurnStep(positions, size);
-  const input = fullTurn ? unrollShortestLongitudes(positions, size) : positions;
+  // Keep the unrolled closing vertex: moving it to the first longitude would turn the closing edge
+  // by 360° when another edge was shortened.
+  const input = fullTurn ? unrollShortestLongitudes(positions, size, false) : positions;
   const linearLongitude = poleClosed || fullTurn ? 'supplied' : 'shortest';
   const parts = clipGeographicPolyline(input, getClipOptions(clip, size, linearLongitude)).map(
     part => Array.from(part.positions)
