@@ -375,7 +375,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/core@npm:^5.0.3":
+"@loaders.gl/core@npm:^5.0.3, @loaders.gl/core@npm:~5.0.9":
   version: 5.0.9
   resolution: "@loaders.gl/core@npm:5.0.9"
   dependencies:
@@ -549,7 +549,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tiles@npm:^5.0.3":
+"@loaders.gl/tiles@npm:^5.0.3, @loaders.gl/tiles@npm:~5.0.9":
   version: 5.0.9
   resolution: "@loaders.gl/tiles@npm:5.0.9"
   dependencies:
@@ -1225,6 +1225,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-shared-tile-2d-layer@workspace:."
   dependencies:
+    "@loaders.gl/core": "npm:~5.0.9"
+    "@loaders.gl/tiles": "npm:~5.0.9"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
     deck.gl: "npm:^10.0.0-alpha.2"

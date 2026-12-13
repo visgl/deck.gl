@@ -4,7 +4,8 @@
 
 import {test, expect, vi} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
-import {Tileset2D} from '@deck.gl/geo-layers';
+import {tile2DDeckAdapter} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {Tile2DView} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 
 const CURRENT = new WebMercatorViewport({
@@ -28,6 +29,7 @@ type Request = {id: string; signal?: AbortSignal; resolve: () => void};
 function makeTileset(opts: Record<string, any> = {}) {
   const requests: Request[] = [];
   const tileset = new Tileset2D({
+    adapter: tile2DDeckAdapter,
     getTileData: ({id, signal}) =>
       new Promise<any>(resolve => {
         requests.push({id, signal, resolve: () => resolve({byteLength: 1})});
@@ -39,7 +41,12 @@ function makeTileset(opts: Record<string, any> = {}) {
 
 function getIds(tileset: Tileset2D, viewport: WebMercatorViewport): string[] {
   return tileset
-    .getTileIndices({viewport, zRange: null, maxZoom: tileset.maxZoom, minZoom: tileset.minZoom})
+    .getTileIndices({
+      viewState: viewport,
+      zRange: null,
+      maxZoom: tileset.maxZoom,
+      minZoom: tileset.minZoom
+    })
     .map(index => tileset.getTileId(index));
 }
 
@@ -68,7 +75,7 @@ test('Tileset2D preload: view requests the target tiles first without selecting 
   ).toEqual([targetIds[0]]);
   expect(ids(view.selectedTiles), 'selection is the current view').toEqual([...currentIds].sort());
   for (const tile of tileset.tiles.filter(t => targetIds.includes(t.id))) {
-    expect(tile.isSelected, `${tile.id} not selected`).toBe(false);
+    expect(tileset.selectedTiles.includes(tile), `${tile.id} not selected`).toBe(false);
     expect(view.isTileVisible(tile), `${tile.id} not visible`).toBe(false);
   }
 
@@ -82,11 +89,16 @@ test('Tileset2D preload: view requests the target tiles first without selecting 
 });
 
 test('Tileset2D preload: view requests destination, selected, then coverage tiles', async () => {
-  const {tileset, requests} = makeTileset({lodStrategy: 'coverage', maxRequests: 1});
+  const {tileset, requests} = makeTileset({maxRequests: 1});
   const view = new Tile2DView(tileset);
   const targetIds = getIds(tileset, TARGET);
   const currentIds = getIds(tileset, CURRENT);
-  view.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
+  view.update(CURRENT, {
+    lodStrategy: 'coverage',
+    zRange: null,
+    modelMatrix: null,
+    preloadViewport: TARGET
+  });
   const coverageIds = tileset.tiles
     .map(tile => tile.id)
     .filter(id => !targetIds.includes(id) && !currentIds.includes(id));
@@ -108,7 +120,7 @@ test('Tileset2D preload: view requests destination, selected, then coverage tile
 
 test('Tileset2D preload: without a preload viewport the selected tiles load first', async () => {
   const {tileset, requests} = makeTileset({maxRequests: 1});
-  tileset.update(CURRENT, {zRange: null, modelMatrix: null});
+  new Tile2DView(tileset).update(CURRENT, {zRange: null, modelMatrix: null});
   await settle();
   expect(getIds(tileset, CURRENT)).toContain(requests[0].id);
   expect(tileset.tiles.length, 'no target tiles in the cache').toBe(
@@ -151,7 +163,9 @@ test('Tileset2D preload: queued and loading preload tiles are not aborted', asyn
     'no preload request aborted'
   ).toBe(false);
   for (const tile of tileset.tiles.filter(t => targetIds.includes(t.id))) {
-    expect(tile.isLoading || tile.isLoaded, `${tile.id} still requested`).toBe(true);
+    expect(tile.contentState === 'loading' || tile.isSettled, `${tile.id} still requested`).toBe(
+      true
+    );
   }
 });
 
@@ -230,7 +244,7 @@ test('Tileset2D preload: a cleared set cancels the queued preload requests', asy
   ).toEqual(currentIds);
   const queued = tileset.tiles.filter(t => targetIds.slice(1).includes(t.id));
   expect(
-    queued.every(tile => !tile.isLoaded),
+    queued.every(tile => !tile.isSettled),
     'queued preload tiles never loaded'
   ).toBe(true);
 });
@@ -385,27 +399,35 @@ test('Tileset2D preload: best-available shows a loaded preload tile as a placeho
       tile => targetIds.includes(tile.id) && view.isTileVisible(tile)
     );
     expect(
-      view.selectedTiles!.every(tile => !tile.isLoaded),
+      view.selectedTiles!.every(tile => !tile.isSettled),
       refinementStrategy
     ).toBe(true);
     expect(visible.length, refinementStrategy).toBeGreaterThan(0);
     expect(
-      visible.every(tile => !tile.isSelected),
+      visible.every(tile => !tileset.selectedTiles.includes(tile)),
       refinementStrategy
     ).toBe(true);
   }
 });
 
 test('preloads respect byte budgets and leave room for coverage requests', () => {
-  const {tileset: probe} = makeTileset({lodStrategy: 'coverage'});
+  const {tileset: probe} = makeTileset({});
   const view = new Tile2DView(probe);
-  view.update(CURRENT, {zRange: null, modelMatrix: null});
+  view.update(CURRENT, {lodStrategy: 'coverage', zRange: null, modelMatrix: null});
   const retained = ids(probe.tiles);
   for (const budget of [{maxCacheSize: retained.length}, {maxCacheByteSize: 128}]) {
-    const {tileset} = makeTileset({...budget, lodStrategy: 'coverage'});
+    const {tileset} = makeTileset({...budget});
     const consumer = new Tile2DView(tileset);
-    consumer.update(CURRENT, {zRange: null, modelMatrix: null, preloadViewport: TARGET});
-    expect(ids(tileset.tiles)).toEqual(retained);
+    consumer.update(CURRENT, {
+      lodStrategy: 'coverage',
+      zRange: null,
+      modelMatrix: null,
+      preloadViewport: TARGET
+    });
+    // Before a payload size is known loaders.gl permits one probe within a byte budget.
+    const expected =
+      'maxCacheByteSize' in budget ? [...retained, getIds(tileset, TARGET)[0]].sort() : retained;
+    expect(ids(tileset.tiles)).toEqual(expected);
     consumer.finalize();
     tileset.finalize();
   }
@@ -419,14 +441,19 @@ test('evicted coverage from a stationary consumer leaves space for another view 
   const moving = Symbol('moving');
   tileset.attachConsumer(stationary);
   tileset.attachConsumer(moving);
-  tileset.getTileIndices({viewport: CURRENT, zRange: null, minZoom: undefined, maxZoom: undefined});
+  tileset.getTileIndices({
+    viewState: CURRENT,
+    zRange: null,
+    minZoom: undefined,
+    maxZoom: undefined
+  });
   const coverage = tileset.getTile({x: 0, y: 0, z: 1}, true);
   const selected = tileset.getTile({x: 1, y: 0, z: 1}, true);
-  tileset.updateConsumer(stationary, [selected], [], new Map([[coverage, 0]]));
+  tileset.updateConsumer(stationary, [selected], [], {coverageTiles: new Map([[coverage, 0]])});
   expect(tileset.tiles).toEqual([selected]);
   tileset.setOptions({maxCacheSize: 2});
   const target = {x: 1, y: 1, z: 1};
-  tileset.updateConsumer(moving, [], [], new Map(), [target]);
+  tileset.updateConsumer(moving, [], [], {preloadIndices: [target]});
   expect(tileset.tiles.map(tile => tile.id)).toContain(tileset.getTileId(target));
   tileset.finalize();
 });
