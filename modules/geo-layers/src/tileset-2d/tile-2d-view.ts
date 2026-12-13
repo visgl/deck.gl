@@ -32,6 +32,8 @@ export class Tile2DView<DataT = any> {
   private _tileset: Tileset2D<DataT, Viewport>;
   /** Tiles selected during the latest traversal. */
   private _selectedTiles: Tile2D<DataT>[] | null = null;
+  /** Last visible tiles, including fallback tiles outside the selection. */
+  private _visibleTiles: Tile2D<DataT>[] = [];
   /** Coverage ancestors prefetched for the latest traversal, by request rank. */
   private _prefetchTiles = new Map<Tile2D<DataT>, number>();
   /** Coverage policy belongs to the view sharing this tileset. */
@@ -64,6 +66,7 @@ export class Tile2DView<DataT = any> {
   finalize(): void {
     this._tileset.detachConsumer(this.id);
     this._selectedTiles = null;
+    this._visibleTiles = [];
     this._prefetchTiles = new Map();
     this._state.clear();
   }
@@ -78,9 +81,14 @@ export class Tile2DView<DataT = any> {
     return this._selectedTiles !== null && this._selectedTiles.every(tile => tile.isSettled);
   }
 
-  /** Indicates whether any selected tile needs to be re-requested. */
+  /** Whether the selection or an invalidated fallback needs a fresh request. */
   get needsReload(): boolean {
-    return this._selectedTiles !== null && this._selectedTiles.some(tile => tile.needsReload);
+    if (this._selectedTiles?.some(tile => tile.needsReload)) return true;
+    if (this._visibleTiles.some(tile => tile.contentState === 'expired')) return true;
+    for (const tile of this._prefetchTiles.keys()) {
+      if (tile.contentState === 'expired') return true;
+    }
+    return false;
   }
 
   /** Updates tile selection and visibility for a viewport and returns the current frame number. */
@@ -136,6 +144,9 @@ export class Tile2DView<DataT = any> {
       this._prefetchTiles = this._getCoverageTiles(viewport, this._selectedTiles);
       this._tileset.prepareTiles();
     } else if (this.needsReload) {
+      for (const tile of this._visibleTiles) {
+        if (tile.contentState === 'expired') this._tileset.getTile(tile.index, true);
+      }
       this._selectedTiles = (this._selectedTiles || []).map(tile =>
         this._tileset.getTile(tile.index, true)
       );
@@ -154,7 +165,8 @@ export class Tile2DView<DataT = any> {
           modelMatrixInverse: this._modelMatrixInverse
         })
       : [];
-    this._tileset.updateConsumer(this.id, this._selectedTiles || [], this._getVisibleTiles(), {
+    this._visibleTiles = this._getVisibleTiles();
+    this._tileset.updateConsumer(this.id, this._selectedTiles || [], this._visibleTiles, {
       coverageTiles: this._prefetchTiles,
       preloadIndices
     });

@@ -34,7 +34,7 @@ const VISIBLE = 2;
 
 /** Applies one shared implementation of built-in refinement to any consumer. */
 export function refineTileStates<T extends Tile>(
-  tiles: T[],
+  tiles: readonly T[],
   strategy: 'best-available' | 'no-overlap' | 'never',
   resolveState: (tile: T) => TileRefinementState,
   lodStrategy: LODStrategy = 'none'

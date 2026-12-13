@@ -50,7 +50,7 @@ function getIds(tileset: Tileset2D, viewport: WebMercatorViewport): string[] {
     .map(index => tileset.getTileId(index));
 }
 
-const ids = (tiles: {id: string}[] | null) => (tiles || []).map(tile => tile.id).sort();
+const ids = (tiles: readonly {id: string}[] | null) => (tiles || []).map(tile => tile.id).sort();
 
 async function settle() {
   await new Promise(resolve => setTimeout(resolve, 10));

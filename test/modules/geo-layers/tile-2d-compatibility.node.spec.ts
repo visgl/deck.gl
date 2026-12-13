@@ -116,6 +116,40 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   });
 
+  it.each(['none', 'coverage'] as const)(
+    'refreshes invalidated fallback tiles with %s LOD',
+    async lodStrategy => {
+      const getTileData = vi.fn(async () => ({byteLength: 16}));
+      const tileset = new Tileset2D({getTileData, maxRequests: 0});
+      const view = new Tile2DView(tileset);
+      const current = viewport();
+      const options = {lodStrategy, zRange: null, modelMatrix: null};
+      try {
+        view.update(viewport(0));
+        const root = view.selectedTiles![0];
+        await root.whenReady();
+        view.update(current, options);
+        expect(view.isTileVisible(root)).toBe(true);
+        if (lodStrategy === 'coverage') {
+          await Promise.all(tileset.tiles.map(tile => tile.whenReady()));
+          view.update(current, options);
+          expect(view.isTileVisible(root)).toBe(false);
+        }
+        tileset.invalidateTile(root);
+        expect(view.needsReload).toBe(true);
+        const previous = root.content;
+        view.update(current, options);
+        await root.whenReady();
+        expect(root.contentReady).toBe(true);
+        expect(root.content).not.toBe(previous);
+        expect(view.needsReload).toBe(false);
+      } finally {
+        view.finalize();
+        tileset.finalize();
+      }
+    }
+  );
+
   it('changes coverage on a stationary view without changing other consumers', () => {
     const tileset = new Tileset2D({getTileData: async () => []});
     const first = new Tile2DView(tileset);
