@@ -362,6 +362,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       this._releaseTileset(tileset, ownsTileset);
       tileset = nextTileset;
       ownsTileset = nextOwnsTileset;
+      /** Only metadata changes that affect renderer inputs invalidate cached sublayers. */
+      let sourceBox = nextTileset.sourceMetadata?.boundingBox;
       this.setState({
         tileset,
         tilesetViews: new Map(),
@@ -375,7 +377,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
           onTileUnload: tile => this._getCurrentTilesetLayer()._onTileUnload(tile),
           onUpdate: () => {
             const layer = this._getCurrentTilesetLayer();
-            layer.state.tileLayers.clear();
+            const nextBox = nextTileset.sourceMetadata?.boundingBox;
+            if (sourceBox !== nextBox) {
+              sourceBox = nextBox;
+              layer.state.tileLayers.clear();
+            }
             layer.setNeedsUpdate();
           },
           // External reloadAll and invalidateTile publish stats without a traversal revision.

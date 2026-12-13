@@ -563,6 +563,12 @@ describe('Tileset2D compatibility and independent consumers', () => {
         expect.objectContaining({sourceBounds: null})
       );
 
+      // A traversal-only option update must retain already rendered placeholders.
+      renderSubLayers.mockClear();
+      layer.state.tileset!.setOptions({visibleMaxZoom: 20});
+      layer.renderLayers();
+      expect(renderSubLayers).not.toHaveBeenCalled();
+
       resolveMetadata({boundingBox});
       await vi.waitFor(() =>
         expect(layer.state.tileset?.sourceMetadata?.boundingBox).toEqual(boundingBox)
