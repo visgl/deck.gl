@@ -19,11 +19,15 @@ import {Deck, MapView} from '@deck.gl/core';
 
 import {BitmapLayer} from '@deck.gl/layers';
 
-import {_Tile2DLayer as Tile2DLayer, Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
+
+import type {Viewport} from '@deck.gl/core';
+
+import {_Tile2DLayer as Tile2DLayer, tile2DDeckAdapter} from '@deck.gl/geo-layers';
 
 
 
-const tileset = new Tileset2D<ImageBitmap>({
+const tileset = new Tileset2D<ImageBitmap, Viewport>({
 
   adapter: tile2DDeckAdapter,
 
@@ -142,11 +146,11 @@ const tinted = new Tile2DLayer({
 
 ### `getTileData` (Function, optional)[​](#gettiledata "Direct link to gettiledata")
 
-Called for URL-template data with the same tile load props documented by [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#gettiledata). Import `TileLoadProps` for a typed callback parameter; `_TileLoadProps` remains a deprecated compatibility alias. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
+Called for URL-template data with the same tile load props documented by [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#gettiledata). Import `TileLoadProps` from `@loaders.gl/tiles/tileset-2d`. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
 
 ### `renderSubLayers` (Function, optional)[​](#rendersublayers "Direct link to rendersublayers")
 
-Receives the loaded tile payload as `props.data` and the shared tile header as `props.tile`. Return one layer, an array of layers, or `null`.
+Receives the loaded tile payload as `props.data` and the loaders.gl `Tile2D` as `props.tile`. Return one layer, an array of layers, or `null`.
 
 ### Tile options[​](#tile-options "Direct link to Tile options")
 
@@ -163,14 +167,14 @@ Set the experimental `_preloadTransitionTarget` prop to start loading the tiles 
 Preloading is best effort:
 
 * Destination tiles that do not fit in `maxCacheSize` beside the tiles in use are skipped.
-* With a `maxCacheByteSize`, only destination tiles that are already cached are kept; no new ones load, since a tile's size is unknown until it loads.
+* With a finite `maxCacheByteSize`, loaders.gl admits one speculative request before the first payload size is known. It then reserves space using the largest observed tile size.
 * A request that is slower than the transition finishes after the camera stops.
 
 #### `refinementStrategy` (string | Function, optional)[​](#refinementstrategy "Direct link to refinementstrategy")
 
 * Default: `'best-available'`
 
-Supports the same [strategies and custom callbacks as `TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#refinementstrategy). Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
+Supports the built-in [TileLayer strategies](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#refinementstrategy). For custom refinement, use the loaders.gl [callback](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md#refinement) and its view-local `setVisible` function.
 
 ### Callbacks[​](#callbacks "Direct link to Callbacks")
 
@@ -210,15 +214,15 @@ Custom `Tileset2D` subclass used for layer-owned URL-template and TileSource cac
 
 Keep externally owned tilesets stable across React renders and layer reconstruction. Style/accessor updates invalidate only this layer's rendered sublayers. They do not reload shared content. `getTileData` update triggers affect layer-owned caches only; use `tileset.reloadAll()` to reload an externally owned cache for every consumer.
 
-Configure source zoom bounds, refinement, cache size, and request limits on an external tileset, not on its layers. Layers never replace those settings. `viewIds`, `modelMatrix`, and `zRange` remain layer-local traversal settings. Do not share a tileset between incompatible decoders, coordinate conventions, or authentication/load options.
+Configure source zoom bounds, refinement, cache size, and request limits on an external tileset, not on its layers. Layers never replace those settings. `lodStrategy`, `viewIds`, `modelMatrix`, and `zRange` remain layer-local traversal settings. Do not share a tileset between incompatible decoders, coordinate conventions, or authentication/load options.
 
 Removing a layer detaches only its consumers. The owner must call `tileset.finalize()` after all consumers are removed. Dispose source-specific resources, such as `ImageBitmap.close()`, in the owner's unload and teardown handling; finalizing the tileset aborts requests but does not dispose application content.
 
 ## Migration[​](#migration "Direct link to Migration")
 
-For the common URL-template path, change the import and constructor from `TileLayer` to `Tile2DLayer`. `renderSubLayers`, tile callbacks, tile-index hooks, and picking fields retain their familiar shapes. New layers never write sublayers into `tile.layers`; subclasses should use the layer-local rendering hooks rather than mutate shared headers.
+For the common URL-template path, change the import and constructor from `TileLayer` to `Tile2DLayer`. `renderSubLayers`, tile callbacks, tile-index hooks, and picking fields retain their familiar shapes. New layers never write sublayers into `tile.layers`; subclasses should use the layer-local rendering hooks rather than mutate shared tiles.
 
-Use the compatibility `TileLayer` for existing subclasses that depend on its internal render cache or default-view flags. A tileset's `tile.isSelected` and `tile.isVisible` describe only its legacy default view, not the new per-view consumers. Use tileset stats to inspect the union across consumers.
+Use the compatibility `TileLayer` for existing subclasses that depend on its internal render cache or default-view flags. Loaders.gl tiles keep selection and visibility in the view. Use tileset stats to inspect the union across consumers.
 
 ## Picking[​](#picking "Direct link to Picking")
 

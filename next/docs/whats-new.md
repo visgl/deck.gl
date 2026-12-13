@@ -89,7 +89,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Tile Layers[​](#tile-layers "Direct link to Tile Layers")
 
-* [`_Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md) to share loaded tiles across layers and views.
+* [`_Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md) from `@loaders.gl/tiles/tileset-2d` to share loaded tiles across layers and views.
 
 * [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 

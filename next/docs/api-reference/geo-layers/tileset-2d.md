@@ -1,29 +1,21 @@
 # Tileset2D
 
-`Tileset2D` manages tile loading and caching for both the new [Tile2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) and the compatibility `TileLayer`. One instance can serve multiple layers and views. It owns [tile headers](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-header.md), content, scheduling, cache eviction, `TileSource` metadata, stats, and subscriptions. New layers keep independent selection and visibility state per view.
+[Tile2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) and [MVT2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md) use `Tileset2D` from `@loaders.gl/tiles/tileset-2d`. One instance shares content, requests and cache limits across layers and views. Each view selects and refines tiles independently.
 
-The previous `_Tileset2D` export is a compatibility alias for this same class. Its `update(viewport)`, `selectedTiles`, `isLoaded`, and `isTileVisible()` APIs retain the legacy default-view behavior. Subclasses retain their tile-index, parent-index, ID, zoom, and metadata hooks.
-
-When only registered consumers use the cache, `selectedTiles` reports their union. `visibleTiles` and stats combine the default view and registered consumers. New consumers never overwrite the default view's `tile.isSelected` or `tile.isVisible` flags.
-
-The consumer cache defaults to a 100-tile high-water mark and evicts unused tiles in LRU order. Selected tiles, including unfinished requests, and visible placeholders are protected. The cache can exceed the high-water mark when every entry is needed. The default-view compatibility path retains its viewport-scaled cache default when no limit is specified.
+The `Tileset2D` and `_Tileset2D` exports from `@deck.gl/geo-layers` remain the deck.gl class for [TileLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md) and its subclasses. Pass a loaders.gl instance to the experimental layers.
 
 An adapter maps a viewport to the tile indices and geographic bounds it covers. The cache itself stays independent of deck.gl views. Use `tile2DDeckAdapter` for standard deck.gl viewports; custom adapters can traverse a different tile scheme or view representation. Shared layers install the standard adapter automatically.
 
 ```
-import {
+import {tile2DDeckAdapter} from '@deck.gl/geo-layers';
 
-  Tileset2D,
+import {Tileset2D, type Tileset2DProps} from '@loaders.gl/tiles/tileset-2d';
 
-  tile2DDeckAdapter
-
-} from '@deck.gl/geo-layers';
-
-import type {Tileset2DProps} from '@deck.gl/geo-layers';
+import type {Viewport} from '@deck.gl/core';
 
 
 
-const props: Tileset2DProps<ImageBitmap> = {
+const props: Tileset2DProps<ImageBitmap, Viewport> = {
 
   adapter: tile2DDeckAdapter,
 
@@ -49,7 +41,7 @@ const tileset = new Tileset2D(props);
 ## Construction[​](#construction "Direct link to Construction")
 
 ```
-import {Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 
 import type {
 
@@ -63,7 +55,7 @@ import type {
 
   Tileset2DTraversalContext
 
-} from '@deck.gl/geo-layers';
+} from '@loaders.gl/tiles/tileset-2d';
 
 
 
@@ -72,37 +64,37 @@ new Tileset2D<TileDataT, ViewStateT>(props: Tileset2DProps<TileDataT, ViewStateT
 Tileset2D.fromTileSource<TileDataT>(tileSource, props);
 ```
 
-Provide either `getTileData` or `tileSource`. Standard deck.gl viewports work without an adapter. `Tile2DLayer` installs `tile2DDeckAdapter` automatically; custom view representations require a custom adapter.
+Provide either `getTileData` or `source`. `Tile2DLayer` installs `tile2DDeckAdapter` automatically; custom view representations require a custom adapter.
 
 ## Options[​](#options "Direct link to Options")
 
-| Option                                      | Default            | Behavior                                                                                                                                                                           |
-| ------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getTileData`                               | Returns `null`     | Receives `{id, index, bbox, url?, signal?}`; returns content, `null`, or a promise                                                                                                 |
-| `tileSource`                                | None               | Uses `source.getTileData(loadProps)` instead of `getTileData`                                                                                                                      |
-| `adapter`                                   | `null`             | Optional index/bounds adapter; omitted for standard deck.gl viewports                                                                                                              |
-| `tileSize`                                  | `512`              | Source tile size in pixels, used during zoom selection                                                                                                                             |
-| `minZoom`, `maxZoom`                        | `null`             | Requested source zoom bounds; min rounds up, max rounds down                                                                                                                       |
-| `extent`                                    | `null`             | Source bounds as `[west, south, east, north]`                                                                                                                                      |
-| `maxCacheSize`                              | `null`             | New consumers use a 100-entry high-water mark; legacy default view uses five times its selected count                                                                              |
-| `maxCacheByteSize`                          | `null`             | Optional byte high-water mark; counts finite `content.byteLength` values                                                                                                           |
-| `maxRequests`                               | `6`                | Concurrency budget across all consumers; nonpositive values disable concurrency throttling                                                                                         |
-| `debounceTime`                              | `0`                | Quiet period in milliseconds before queued requests start                                                                                                                          |
-| `zoomOffset`                                | `0`                | Adjustment applied before source-zoom rounding                                                                                                                                     |
-| `visibleMinZoom`, `visibleMaxZoom`          | `null`             | View zoom range where selection and rendering are enabled                                                                                                                          |
-| `refinementStrategy`                        | `'best-available'` | Placeholder policy described below                                                                                                                                                 |
-| `lodStrategy`                               | `'none'`           | `'coverage'` also requests lower resolution ancestors of each view's selection; see [TileLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) |
-| `zRange`                                    | `null`             | Optional elevation bounds for traversal                                                                                                                                            |
-| `onTileLoad`, `onTileUnload`, `onTileError` | No-op              | Owner callbacks for cache events; layers also subscribe independently                                                                                                              |
+| Option                                      | Default                   | Behavior                                                                                   |
+| ------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `getTileData`                               | Required without a source | Receives `{id, index, bbox, url?, signal?}`; returns content, `null`, or a promise         |
+| `source`                                    | None                      | Uses `source.getTileData(loadProps)` instead of `getTileData`                              |
+| `adapter`                                   | `null`                    | Optional index/bounds adapter; omitted for standard deck.gl viewports                      |
+| `tileSize`                                  | `512`                     | Source tile size in pixels, used during zoom selection                                     |
+| `minZoom`, `maxZoom`                        | `null`                    | Requested source zoom bounds; min rounds up, max rounds down                               |
+| `extent`                                    | `null`                    | Source bounds as `[west, south, east, north]`                                              |
+| `maxCacheSize`                              | `100`                     | Entry high-water mark for the shared cache                                                 |
+| `maxCacheByteSize`                          | `null`                    | Optional byte high-water mark; counts finite `content.byteLength` values                   |
+| `maxRequests`                               | `6`                       | Concurrency budget across all consumers; nonpositive values disable concurrency throttling |
+| `debounceTime`                              | `0`                       | Quiet period in milliseconds before queued requests start                                  |
+| `zoomOffset`                                | `0`                       | Adjustment applied before source-zoom rounding                                             |
+| `visibleMinZoom`, `visibleMaxZoom`          | `null`                    | View zoom range where selection and rendering are enabled                                  |
+| `refinementStrategy`                        | `'best-available'`        | Placeholder policy described below                                                         |
+| `onTileLoad`, `onTileUnload`, `onTileError` | No-op                     | Owner callbacks for cache events; layers also subscribe independently                      |
 
 Byte accounting is an estimate of CPU tile content, not GPU memory. Objects without `byteLength`, including `ImageBitmap` and GeoJSON arrays, contribute zero. Set a count limit when byte sizes are not supplied. Both limits preserve required tiles rather than cause holes in visible coverage.
 
 ## TileSource metadata[​](#tilesource-metadata "Direct link to TileSource metadata")
 
-When created from a loaders.gl `TileSource`, `Tileset2D` calls `getMetadata()` asynchronously and adopts supported `minZoom`, `maxZoom`, and `boundingBox` metadata. Explicit tileset options win over metadata. Replacing the `tileSource` ignores late metadata from the previous source.
+When created from a loaders.gl `TileSource`, `Tileset2D` calls `getMetadata()` asynchronously and adopts supported `minZoom`, `maxZoom`, and `boundingBox` metadata. Explicit tileset options win over metadata. Replacing the `source` ignores late metadata from the previous source.
 
 ```
-import {_Tile2DLayer as Tile2DLayer, Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
+
+import {_Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
 
 
 
@@ -122,7 +114,7 @@ An external `Tileset2D` can be passed to one or more `Tile2DLayer` instances. Th
 * `tiles`, `selectedTiles`, `visibleTiles`, `loadingTiles`, `unloadedTiles`, and `cacheByteSize` expose current cache state. `unloadedTiles` lists requests that have not settled; it is distinct from the cumulative `Unloaded Tiles` stat.
 * `stats` is a `probe.gl/stats` `Stats` object with tile cache, visibility, loading, eviction, and consumer counters.
 * `setOptions()` updates effective tileset options. Pass `{replace: true}` as the second argument to replace prior caller options instead of merging them.
-* `reloadAll()` marks required tiles stale and drops unused cached tiles. The compatibility-only default view retains its existing render list until a later traversal rebuilds it, preserving legacy reload rendering.
+* `reloadAll()` marks required tiles stale and drops unused cached tiles.
 * `subscribe()` listens for tile load, tile error, tile unload, metadata/config update, metadata error, and stats change events.
 * `finalize()` aborts in-flight requests and clears the shared cache.
 
@@ -130,14 +122,18 @@ An external `Tileset2D` can be passed to one or more `Tile2DLayer` instances. Th
 
 `'best-available'` shows loaded selected tiles, falling back to the closest loaded ancestor or loaded descendants while a request is pending. `'no-overlap'` suppresses descendants while a visible ancestor covers them. `'never'` shows only directly selected tiles, so gaps may appear during loading.
 
-Custom refinement callbacks receive all cached tiles through view-local facades with `isSelected`, `isVisible`, `state`, `parent`, and `children` flags/links for that consumer. Only `isVisible` is copied back after the callback; selection remains controlled by traversal. Facades are recreated on every call, so do not use object identity to retain callback state. Content, `userData`, and other shared objects still belong to the shared tile: mutating them affects every consumer. Do not mutate content, IDs, or tile metadata in these callbacks.
+Custom callbacks receive cached tiles and a view-local `setVisible(tile, visible)` function. Selected tiles start visible. This example hides them until their requests succeed.
 
 ```
 tileset.setOptions({
 
-  refinementStrategy: tiles => {
+  refinementStrategy: (tiles, setVisible) => {
 
-    for (const tile of tiles) tile.isVisible = tile.isSelected && tile.isLoaded;
+    for (const tile of tiles) {
+
+      if (!tile.contentReady) setVisible(tile, false);
+
+    }
 
   }
 
@@ -146,7 +142,7 @@ tileset.setOptions({
 
 ## Stats and Subscriptions[​](#stats-and-subscriptions "Direct link to Stats and Subscriptions")
 
-`stats` is stable for the tileset's lifetime. Counters are recomputed when selection, requests, cache contents, or consumers change; `onStatsChange` runs only when a counter value changes.
+`stats` is stable for the tileset's lifetime. Counters are recomputed when selection, requests, cache contents, or consumers change.
 
 | Stat             | Meaning                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------- |
@@ -156,7 +152,7 @@ tileset.setOptions({
 | `Selected Tiles` | Unique tiles directly selected across consumers                                                         |
 | `Loading Tiles`  | Entries with an active or queued load                                                                   |
 | `Unloaded Tiles` | Cumulative cache evictions/unloads, not unfinished requests                                             |
-| `Consumers`      | Registered per-layer/per-view consumers; excludes the compatibility default view                        |
+| `Consumers`      | Registered per-layer/per-view consumers                                                                 |
 
 ```
 const unsubscribe = tileset.subscribe({
@@ -182,14 +178,10 @@ unsubscribe();
 
 `subscribe(listener)` returns an unsubscribe function. Besides stats, listeners support `onTileLoad(tile)`, `onTileUnload(tile)`, `onTileError(error, tile)`, `onUpdate()` for configuration/metadata changes, and `onError(error)` for metadata failures. These callbacks observe the cache once, unlike per-layer callbacks that each observe the same shared event.
 
-## Compatibility and Adapters[​](#compatibility-and-adapters "Direct link to Compatibility and Adapters")
+## Adapters and coverage[​](#adapters-and-coverage "Direct link to Adapters and coverage")
 
-Legacy `update(viewport, {zRange, modelMatrix})` drives one default consumer and returns its visibility revision. `selectedTiles`, `isLoaded`, and `isTileVisible(tile, cullRect, modelMatrix)` retain that consumer's behavior. When no legacy update has run, `selectedTiles` instead exposes registered consumers' union; the new layers compute their own loaded state.
+The `tile2DDeckAdapter` exported from `@deck.gl/geo-layers` maps a deck.gl viewport to tile indices and bounds. A custom adapter can supply a different hierarchy, zoom ranks and projected bounds. Its `viewState` receives the current viewport.
 
-Standard applications do not need a custom adapter. `Tileset2DAdapter<ViewStateT>` is useful when a source has a different tile pyramid or an application uses a non-deck view representation. Its `getTileIndices(context)` selects indices, and `getTileBoundingBox(context, index)` supplies geographic or planar bounds. The public `tile2DDeckAdapter` delegates to the same traversal utility as the compatibility layers.
-
-Low-level `attachConsumer(id)`, `updateConsumer(id, selectedTiles, visibleTiles, prefetchTiles?, preloadIndices?)`, and `detachConsumer(id)` control retention for custom consumers. `getTile(index, true)` starts or reuses a request; `getPrefetchTiles(viewport, selectedTiles)` starts or reuses the coverage requests of a view; `prepareTiles()` synchronizes the tile tree before refinement. Normal `Tile2DLayer` applications must not call these methods themselves.
-
-The experimental `_getRequestPriority(tile)` returns the request priority of a tile across consumers: lower values load first, and negative values mean that no consumer needs the tile.
+Set `lodStrategy: 'coverage'` on each layer that needs ancestor placeholders. The view chooses coverage levels, then uses `getCoverageTiles` and `updateConsumer` to request and retain ancestors. The tileset schedules requests and handles eviction.
 
 See the [shared-tileset example](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) for ownership, subscriptions, and multiple consumers in one application.
