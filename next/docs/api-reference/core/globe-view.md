@@ -22,6 +22,8 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 
 * Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
 
+* [`ScatterplotLayer`](https://deck.gl/next/docs/api-reference/layers/scatterplot-layer.md) draws each circle as a flat disc, so a large circle does not follow the curve of the globe. To draw one that does, use a circle polygon (for example from turf's `circle`) in a [`GeoJsonLayer`](https://deck.gl/next/docs/api-reference/layers/geojson-layer.md) and set `resolution`.
+
 * A layer shared across views prepares one set of geometry using the first viewport in which it is eligible to draw during a non-picking pass. To prepare geometry separately for a map and a globe, use separate layer instances with distinct IDs and filter each to its own viewport using [`layerFilter`](https://deck.gl/next/docs/api-reference/core/deck.md#layerfilter).
 
 * These layers currently do not work in this view:
