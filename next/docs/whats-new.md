@@ -45,7 +45,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 * **Non Web Mercator projections** — [`CustomProjectionView`](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md) renders longitude/latitude data in a planar projection specified by an EPSG code or PROJ string.
 * [**Source data CRS**](https://deck.gl/next/docs/developer-guide/coordinate-systems.md#positions) is preserved during loading and projected automatically
 * **Curved geometry** — Set [`resolution`](https://deck.gl/next/docs/api-reference/core/view.md#resolution) to subdivide paths, polygons, and bitmaps so they follow the projection’s curves.
-* [**Tiled layers**](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md#tiled-layers) — `TileLayer` and `MVTLayer` support Web Mercator tiles in `CustomProjectionView`.
+* [**Tiled layers**](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md#tiled-layers) — `TileLayer`, `MVTLayer` and `TerrainLayer` support Web Mercator tiles in `CustomProjectionView`.
 
 ### Colors[​](#colors "Direct link to Colors")
 
