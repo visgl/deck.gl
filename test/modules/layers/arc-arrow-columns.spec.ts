@@ -205,8 +205,8 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     const {tableFromArrays} = await import('apache-arrow');
     const {default: AnimatedArcLayer} =
       backend === 'webgpu'
-        ? await import('../../../examples-v10/website/globe/animated-arc-layer')
-        : await import('../../../examples-v10/website/maplibre/animated-arc-layer');
+        ? await import('../../apps/examples-v10/website/globe/animated-arc-layer')
+        : await import('../../apps/examples-v10/website/maplibre/animated-arc-layer');
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const data = tableFromArrays({x: [-20], y: [20], start: [0], arrival: [10]});

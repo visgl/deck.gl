@@ -31,6 +31,31 @@ def _to_js_item(item):
         return str(item)
 
 
+# Accessor props whose names do not start with "get", e.g. highlight_color=[255, "object.v", 0]
+_OTHER_ACCESSOR_NAMES = {"highlight_color", "highlightColor"}
+
+
+def _is_accessor_name(name):
+    """True for accessor props, e.g. get_fill_color, getFillColor or highlight_color."""
+    if name in _OTHER_ACCESSOR_NAMES:
+        return True
+    return name.startswith("get_") or (name.startswith("get") and name[3:4].isupper())
+
+
+def _is_list_accessor(name, value):
+    """Whether a list prop should be written as a JS expression.
+
+    A list starting with a string, like ["lng", "lat"], is an expression. A list
+    mixing constants and expressions, like [255, "lng", 0], is one only for accessor
+    props: other props such as filter_categories=[0, "office"] stay plain arrays.
+    """
+    if not value:
+        return False
+    if isinstance(value[0], str):
+        return True
+    return _is_accessor_name(name) and any(isinstance(item, str) for item in value)
+
+
 class Layer(JSONMixin):
     def __init__(self, type, data=None, id=None, use_binary_transport=None, **kwargs):
         """Configures a deck.gl layer for rendering on a map. Parameters passed
@@ -116,9 +141,9 @@ class Layer(JSONMixin):
                 elif isinstance(v, str):
                     # Have @deck.gl/json treat strings values as functions
                     kwargs[k] = FUNCTION_IDENTIFIER + v
-                elif isinstance(v, list) and any(isinstance(item, str) for item in v):
+                elif isinstance(v, list) and _is_list_accessor(k, v):
                     # Allows the user to pass lists e.g. to specify coordinates,
-                    # including lists mixing constants and expressions like [255, "lng", 0]
+                    # including accessors mixing constants and expressions like [255, "lng", 0]
                     array_as_str = ", ".join(_to_js_item(item) for item in v)
                     kwargs[k] = "{}[{}]".format(FUNCTION_IDENTIFIER, array_as_str)
                 elif isinstance(v, Function):

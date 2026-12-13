@@ -18,7 +18,7 @@ class ArcDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/arc`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/arc`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

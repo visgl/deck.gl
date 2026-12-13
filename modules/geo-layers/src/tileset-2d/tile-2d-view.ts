@@ -6,7 +6,9 @@ import {type Viewport} from '@deck.gl/core';
 import {Matrix4, equals, type NumericArray} from '@math.gl/core/matrix';
 
 import {memoize} from '../tileset-2d/memoize';
-import {STRATEGY_DEFAULT, Tile2DHeader, type Tileset2D} from '../tileset-2d/index';
+import {STRATEGY_DEFAULT, type Tile2D, type Tileset2D} from '@loaders.gl/tiles/tileset-2d';
+import type {LODStrategy} from './tileset-2d';
+import {getCoverageFloors} from './coverage';
 import {getCullBounds, tile2DDeckAdapter, transformBox} from '../tileset-2d/deck-tileset-adapter';
 
 import {refineTileStates} from './refinement';
@@ -29,9 +31,13 @@ export class Tile2DView<DataT = any> {
   /** Shared tileset queried by this view. */
   private _tileset: Tileset2D<DataT, Viewport>;
   /** Tiles selected during the latest traversal. */
-  private _selectedTiles: Tile2DHeader<DataT>[] | null = null;
+  private _selectedTiles: Tile2D<DataT>[] | null = null;
+  /** Last visible tiles, including fallback tiles outside the selection. */
+  private _visibleTiles: Tile2D<DataT>[] = [];
   /** Coverage ancestors prefetched for the latest traversal, by request rank. */
-  private _prefetchTiles = new Map<Tile2DHeader<DataT>, number>();
+  private _prefetchTiles = new Map<Tile2D<DataT>, number>();
+  /** Coverage policy belongs to the view sharing this tileset. */
+  private _lodStrategy: LODStrategy = 'none';
   /** Incremented whenever this view's visible tile set changes. */
   private _frameNumber = 0;
   /** Last viewport used to compute tile selection. */
@@ -43,7 +49,7 @@ export class Tile2DView<DataT = any> {
   /** Inverse of the current model matrix. */
   private _modelMatrixInverse = new Matrix4();
   /** Per-tile visibility and selection flags for this view. */
-  private _state = new Map<Tile2DHeader<DataT>, TileViewState>();
+  private _state = new Map<Tile2D<DataT>, TileViewState>();
   /** Last observed traversal configuration revision. */
   private _traversalRevision = -1;
 
@@ -60,23 +66,29 @@ export class Tile2DView<DataT = any> {
   finalize(): void {
     this._tileset.detachConsumer(this.id);
     this._selectedTiles = null;
+    this._visibleTiles = [];
     this._prefetchTiles = new Map();
     this._state.clear();
   }
 
   /** Tiles selected for the last viewport update. */
-  get selectedTiles(): Tile2DHeader<DataT>[] | null {
+  get selectedTiles(): Tile2D<DataT>[] | null {
     return this._selectedTiles;
   }
 
   /** Indicates whether all selected tiles are fully loaded for this view. */
   get isLoaded(): boolean {
-    return this._selectedTiles !== null && this._selectedTiles.every(tile => tile.isLoaded);
+    return this._selectedTiles !== null && this._selectedTiles.every(tile => tile.isSettled);
   }
 
-  /** Indicates whether any selected tile needs to be re-requested. */
+  /** Whether the selection or an invalidated fallback needs a fresh request. */
   get needsReload(): boolean {
-    return this._selectedTiles !== null && this._selectedTiles.some(tile => tile.needsReload);
+    if (this._selectedTiles?.some(tile => tile.needsReload)) return true;
+    if (this._visibleTiles.some(tile => tile.contentState === 'expired')) return true;
+    for (const tile of this._prefetchTiles.keys()) {
+      if (tile.contentState === 'expired') return true;
+    }
+    return false;
   }
 
   /** Updates tile selection and visibility for a viewport and returns the current frame number. */
@@ -85,7 +97,8 @@ export class Tile2DView<DataT = any> {
     {
       zRange,
       modelMatrix,
-      preloadViewport
+      preloadViewport,
+      lodStrategy = 'none'
     }: {
       /** Minimum and maximum elevations considered during this view's traversal. */
       zRange: [number, number] | null;
@@ -96,6 +109,8 @@ export class Tile2DView<DataT = any> {
        * load first without being selected. Null or omitted clears the preload set.
        */
       preloadViewport?: Viewport | null;
+      /** Whether this view requests ancestor placeholders. */
+      lodStrategy?: LODStrategy;
     } = {zRange: null, modelMatrix: null}
   ): number {
     const modelMatrixAsMatrix4 = modelMatrix ? new Matrix4(modelMatrix) : new Matrix4();
@@ -103,6 +118,7 @@ export class Tile2DView<DataT = any> {
 
     if (
       !this._viewport ||
+      lodStrategy !== this._lodStrategy ||
       this._traversalRevision !== this._tileset.traversalRevision ||
       !viewport.equals(this._viewport) ||
       !equals(this._zRange, zRange) ||
@@ -113,10 +129,10 @@ export class Tile2DView<DataT = any> {
         this._modelMatrix = modelMatrixAsMatrix4;
       }
       this._viewport = viewport;
+      this._lodStrategy = lodStrategy;
       this._traversalRevision = this._tileset.traversalRevision;
       this._zRange = zRange;
       const tileIndices = this._tileset.getTileIndices({
-        viewport,
         viewState: viewport,
         maxZoom: this._tileset.maxZoom,
         minZoom: this._tileset.minZoom,
@@ -125,32 +141,35 @@ export class Tile2DView<DataT = any> {
         modelMatrixInverse: this._modelMatrixInverse
       });
       this._selectedTiles = tileIndices.map(index => this._tileset.getTile(index, true));
-      this._prefetchTiles = this._tileset.getPrefetchTiles(viewport, this._selectedTiles);
+      this._prefetchTiles = this._getCoverageTiles(viewport, this._selectedTiles);
       this._tileset.prepareTiles();
     } else if (this.needsReload) {
+      for (const tile of this._visibleTiles) {
+        if (tile.contentState === 'expired') this._tileset.getTile(tile.index, true);
+      }
       this._selectedTiles = (this._selectedTiles || []).map(tile =>
         this._tileset.getTile(tile.index, true)
       );
-      this._prefetchTiles = this._tileset.getPrefetchTiles(viewport, this._selectedTiles);
+      this._prefetchTiles = this._getCoverageTiles(viewport, this._selectedTiles);
       this._tileset.prepareTiles();
     }
 
     const changed = this._updateTileStates();
     const preloadIndices = preloadViewport
-      ? this._tileset.getPreloadIndices(
-          preloadViewport,
+      ? this._tileset.getPreloadIndices({
+          viewState: preloadViewport,
+          maxZoom: this._tileset.maxZoom,
+          minZoom: this._tileset.minZoom,
           zRange,
-          this._modelMatrix,
-          this._modelMatrixInverse
-        )
+          modelMatrix: this._modelMatrix,
+          modelMatrixInverse: this._modelMatrixInverse
+        })
       : [];
-    this._tileset.updateConsumer(
-      this.id,
-      this._selectedTiles || [],
-      this._getVisibleTiles(),
-      this._prefetchTiles,
+    this._visibleTiles = this._getVisibleTiles();
+    this._tileset.updateConsumer(this.id, this._selectedTiles || [], this._visibleTiles, {
+      coverageTiles: this._prefetchTiles,
       preloadIndices
-    );
+    });
 
     if (changed) {
       this._frameNumber++;
@@ -158,9 +177,16 @@ export class Tile2DView<DataT = any> {
     return this._frameNumber;
   }
 
+  /** Let the viewport choose the levels and the tileset resolve and rank ancestors. */
+  private _getCoverageTiles(viewport: Viewport, selected: Tile2D<DataT>[]) {
+    return this._lodStrategy === 'coverage'
+      ? this._tileset.getCoverageTiles(selected, getCoverageFloors(viewport, this._tileset.minZoom))
+      : new Map<Tile2D<DataT>, number>();
+  }
+
   /** Tests whether a tile should render in the current viewport and culling rectangle. */
   isTileVisible(
-    tile: Tile2DHeader<DataT>,
+    tile: Tile2D<DataT>,
     cullRect?: {
       /** Horizontal screen-space origin. */
       x: number;
@@ -190,8 +216,8 @@ export class Tile2DView<DataT = any> {
   }
 
   /** Collects tiles currently marked visible for this view. */
-  private _getVisibleTiles(): Tile2DHeader<DataT>[] {
-    const result: Tile2DHeader<DataT>[] = [];
+  private _getVisibleTiles(): Tile2D<DataT>[] {
+    const result: Tile2D<DataT>[] = [];
     for (const tile of this._tileset.tiles) {
       if (this._state.get(tile)?.isVisible) {
         result.push(tile);
@@ -207,7 +233,7 @@ export class Tile2DView<DataT = any> {
   private _updateTileStates(): boolean {
     const refinementStrategy = this._tileset.refinementStrategy || STRATEGY_DEFAULT;
     const allTiles = this._tileset.tiles;
-    const previousVisibility = new Map<Tile2DHeader<DataT>, boolean>();
+    const previousVisibility = new Map<Tile2D<DataT>, boolean>();
     const retainedTiles = new Set(allTiles);
     for (const tile of this._state.keys()) {
       if (!retainedTiles.has(tile)) this._state.delete(tile);
@@ -227,28 +253,16 @@ export class Tile2DView<DataT = any> {
     }
 
     if (typeof refinementStrategy === 'function') {
-      const facades = new Map<Tile2DHeader, Tile2DHeader>();
-      for (const tile of allTiles) {
-        const facade = Object.create(tile) as Tile2DHeader;
-        Object.assign(facade, getTileState(this._state, tile));
-        facades.set(tile, facade);
-      }
-      for (const tile of allTiles) {
-        const facade = facades.get(tile)!;
-        facade.parent = tile.parent ? facades.get(tile.parent) || null : null;
-        facade.children = (tile.children || []).map(child => facades.get(child)!).filter(Boolean);
-      }
-      refinementStrategy(Array.from(facades.values()));
-      for (const tile of allTiles) {
-        const facade = facades.get(tile)!;
-        getTileState(this._state, tile).isVisible = facade.isVisible;
-      }
+      // A callback may sort its input. Keep the shared tileset's render order intact.
+      refinementStrategy(allTiles.slice(), (tile, visible) => {
+        getTileState(this._state, tile).isVisible = visible;
+      });
     } else {
       refineTileStates(
         allTiles,
         refinementStrategy,
         tile => getTileState(this._state, tile),
-        this._tileset.lodStrategy
+        this._lodStrategy
       );
     }
 
@@ -264,7 +278,7 @@ export class Tile2DView<DataT = any> {
 
   /** Tests one tile against one culling bounds rectangle. */
   private _tileOverlapsBounds(
-    tile: Tile2DHeader<DataT>,
+    tile: Tile2D<DataT>,
     [minX, minY, maxX, maxY]: [number, number, number, number],
     modelMatrix?: Matrix4 | null
   ): boolean {
@@ -278,7 +292,7 @@ export class Tile2DView<DataT = any> {
   }
 
   /** Applies model-matrix transforms to non-geospatial tile bounds when needed. */
-  private _getTileBoundingBox(tile: Tile2DHeader<DataT>, modelMatrix?: Matrix4 | null) {
+  private _getTileBoundingBox(tile: Tile2D<DataT>, modelMatrix?: Matrix4 | null) {
     const {bbox} = tile;
     if ('west' in bbox || !modelMatrix || Matrix4.IDENTITY.equals(modelMatrix)) {
       return bbox;
@@ -292,10 +306,7 @@ export class Tile2DView<DataT = any> {
 }
 
 /** Returns view state for a tile, creating a default record when needed. */
-function getTileState(
-  stateMap: Map<Tile2DHeader, TileViewState>,
-  tile: Tile2DHeader
-): TileViewState {
+function getTileState(stateMap: Map<Tile2D, TileViewState>, tile: Tile2D): TileViewState {
   let tileState = stateMap.get(tile);
   if (!tileState) {
     tileState = {isSelected: false, isVisible: false, state: 0};

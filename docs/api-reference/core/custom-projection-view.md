@@ -23,7 +23,7 @@ The view resolves its CRS descriptor asynchronously using `projectionEngine.getC
 
 ### Tiled layers
 
-- `TileLayer` uses the WGS84 bounds of the visible ground to select Web Mercator (OSM) tiles. It uses the ground resolution at the view center to choose the tile level. Each tile has a `bbox` in WGS84. A sublayer such as `BitmapLayer` can use these bounds to draw the tile in the view's projection.
+- `TileLayer` and experimental `_Tile2DLayer` use the WGS84 bounds of the visible ground to select Web Mercator (OSM) tiles. They use the ground resolution at the view center to choose the tile level. Each tile has a `bbox` in WGS84. A sublayer such as `BitmapLayer` can use these bounds to draw the tile in the view's projection.
 
 ## Constructor
 
