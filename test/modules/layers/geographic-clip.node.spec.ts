@@ -688,6 +688,24 @@ test('outlines a polar rectangle with a full-turn pole edge along its supplied l
   expect(horizontalSpan(-90)).toBe(360);
 });
 
+test('outlines a full-turn latitude-band hole along its supplied longitudes', () => {
+  // The fill keeps the ±360° edges of this hole of a pole-closed polygon. Its outline goes to
+  // clipPath alone, without a pole edge, and must keep the two full-turn edges too.
+  const hole = [-180, -70, 180, -70, 180, -65, -180, -65, -180, -70];
+  const parts = clipPath(hole, 2, {}, true);
+  const horizontalSpan = (latitude: number) =>
+    parts.reduce((sum, part) => {
+      for (let i = 2; i < part.length; i += 2) {
+        if (part[i + 1] === latitude && part[i - 1] === latitude) {
+          sum += Math.abs(part[i] - part[i - 2]);
+        }
+      }
+      return sum;
+    }, 0);
+  expect(horizontalSpan(-70)).toBe(360);
+  expect(horizontalSpan(-65)).toBe(360);
+});
+
 /** The fill area in square degrees: outer rings minus holes. */
 function getClippedArea(polygons: ReturnType<typeof clipPolygon>): number {
   return polygons.reduce((sum, {positions, holeIndices}) => {
