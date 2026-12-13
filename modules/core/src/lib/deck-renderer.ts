@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {CanvasContext, Device, PresentationContext} from '@luma.gl/core';
-import {Framebuffer} from '@luma.gl/core';
+import type {CanvasContext, Device, PresentationContext, TextureFormatColor} from '@luma.gl/core';
+import {Framebuffer, Texture} from '@luma.gl/core';
 import debug from '../debug/index';
 import DrawLayersPass from '../passes/draw-layers-pass';
 import PickLayersPass from '../passes/pick-layers-pass';
@@ -19,6 +19,9 @@ const TRACE_RENDER_LAYERS = 'deckRenderer.renderLayers';
 
 type LayerFilter = ((context: FilterContext) => boolean) | null;
 
+/** Color formats supported by deck.gl's postprocess intermediate buffers. */
+export type PostProcessColorFormat = Extract<TextureFormatColor, 'rgba8unorm' | 'rgba16float'>;
+
 export default class DeckRenderer {
   device: Device;
   layerFilter: LayerFilter;
@@ -33,6 +36,7 @@ export default class DeckRenderer {
   private _needsRedraw: string | false;
   private renderBuffers: Framebuffer[];
   private lastPostProcessEffect: string | null;
+  private postProcessColorFormat: PostProcessColorFormat;
 
   constructor(device: Device, opts: {stats?: Stats} = {}) {
     this.device = device;
@@ -45,11 +49,13 @@ export default class DeckRenderer {
     this._needsRedraw = 'Initial render';
     this.renderBuffers = [];
     this.lastPostProcessEffect = null;
+    this.postProcessColorFormat = 'rgba8unorm';
   }
 
   setProps(props: {
     layerFilter: LayerFilter;
     drawPickingColors: boolean;
+    postProcessColorFormat?: PostProcessColorFormat;
     normalizedColors?: boolean;
   }) {
     const normalizedColors = props.normalizedColors ?? false;
@@ -66,6 +72,13 @@ export default class DeckRenderer {
     if (this.drawPickingColors !== props.drawPickingColors) {
       this.drawPickingColors = props.drawPickingColors;
       this._needsRedraw = 'drawPickingColors changed';
+    }
+
+    const postProcessColorFormat = props.postProcessColorFormat || 'rgba8unorm';
+    if (this.postProcessColorFormat !== postProcessColorFormat) {
+      this.postProcessColorFormat = postProcessColorFormat;
+      this._deleteRenderBuffers();
+      this._needsRedraw = 'postProcessColorFormat changed';
     }
   }
 
@@ -137,6 +150,11 @@ export default class DeckRenderer {
   }
 
   finalize() {
+    this._deleteRenderBuffers();
+  }
+
+  /** Releases intermediate framebuffers when the color format changes or the renderer closes. */
+  private _deleteRenderBuffers(): void {
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
       buffer.destroy();
@@ -174,22 +192,39 @@ export default class DeckRenderer {
     const size = canvasContext.getDrawingBufferSize();
     const [width, height] = size;
     if (renderBuffers.length === 0) {
-      [0, 1].map(i => {
+      const {postProcessColorFormat} = this;
+      const capabilities = this.device.getTextureFormatCapabilities(postProcessColorFormat);
+      if (!capabilities.render || !capabilities.filter) {
+        throw new Error(
+          `Postprocess color format ${postProcessColorFormat} must be renderable and filterable on this device`
+        );
+      }
+      for (let i = 0; i < 2; i++) {
         const texture = this.device.createTexture({
+          format: postProcessColorFormat,
+          usage: Texture.RENDER | Texture.SAMPLE,
           sampler: {minFilter: 'linear', magFilter: 'linear'},
           width,
           height
         });
-        renderBuffers.push(
-          this.device.createFramebuffer({
+        try {
+          const framebuffer = this.device.createFramebuffer({
             id: `deck-renderbuffer-${i}`,
+            width,
+            height,
             colorAttachments: [texture],
             ...(this.device.type === 'webgpu'
               ? {depthStencilAttachment: 'depth24plus' as const}
               : {})
-          })
-        );
-      });
+          });
+          framebuffer.adopt(texture);
+          renderBuffers.push(framebuffer);
+        } catch (error) {
+          texture.destroy();
+          this._deleteRenderBuffers();
+          throw error;
+        }
+      }
     }
     for (const buffer of renderBuffers) {
       buffer.resize(size);
