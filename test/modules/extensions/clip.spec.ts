@@ -21,6 +21,7 @@ import {
 import {GeoJsonLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {getLayerUniforms, testLayer, device} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Matrix4} from '@math.gl/core/matrix';
 import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
@@ -428,6 +429,7 @@ function getPolygonRing([west, south, east, north]: number[]): number[][] {
 
 webglTest('ClipExtension#CustomProjectionView clips to the projected bounds', async () => {
   const deck = new Deck({
+    deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
     width: 400,
     height: 400,
     useDevicePixels: false,
@@ -554,6 +556,7 @@ webglTest.for([
     });
     const warn = vi.spyOn(log, 'warn');
     const deck = new Deck({
+      deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
       width: 400,
       height: 400,
       useDevicePixels: false,
@@ -615,6 +618,7 @@ webglTest.for([
     });
 
     const deck = new Deck({
+      deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
       width: 256,
       height: 256,
       useDevicePixels: false,
@@ -685,6 +689,7 @@ webglTest(
     const fineBounds: [number, number, number, number] = [-90, 80, -45, 85];
     const viewState = {center: [-45, 80, 0] as [number, number, number], zoom: 4};
     const deck = new Deck({
+      deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
       width: 400,
       height: 400,
       useDevicePixels: false,
@@ -736,6 +741,7 @@ webglTest('ClipExtension#CustomProjectionView follows an S-shaped projected edge
   // diagonal is an S-shaped curve. Its midpoint is on the chord, but its quarter points are not.
   const clipBounds: [number, number, number, number] = [-60, 0, 60, 10];
   const deck = new Deck({
+    deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
     width: 400,
     height: 400,
     useDevicePixels: false,

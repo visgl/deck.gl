@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {type Viewport} from '@deck.gl/core';
+import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {Matrix4, equals, type NumericArray} from '@math.gl/core/matrix';
 
 import {memoize} from '../tileset-2d/memoize';
@@ -10,6 +10,7 @@ import {STRATEGY_DEFAULT, type Tile2D, type Tileset2D} from '@loaders.gl/tiles/t
 import type {LODStrategy} from './tileset-2d';
 import {getCoverageFloors} from './coverage';
 import {getCullBounds, tile2DDeckAdapter, transformBox} from '../tileset-2d/deck-tileset-adapter';
+import {canCullTileBoundingBox} from '../tileset-2d/utils';
 
 import {refineTileStates} from './refinement';
 
@@ -204,7 +205,12 @@ export class Tile2DView<DataT = any> {
       return false;
     }
 
-    if (!cullRect || !this._viewport) {
+    if (!cullRect || !this._viewport) return true;
+    // A projected tile's native bounds may be in meters. Only use a conservative
+    // geographic box where the pick rectangle also has conservative geographic bounds.
+    const geographicBox =
+      this._viewport instanceof WebMercatorViewport ? tile.cullBoundingBox : null;
+    if (!geographicBox && !canCullTileBoundingBox(this._viewport, tile.bbox)) {
       return true;
     }
     const boundsArr = this._getCullBounds({
@@ -212,6 +218,17 @@ export class Tile2DView<DataT = any> {
       z: this._zRange,
       cullRect
     });
+    if (geographicBox) {
+      const {west, east, south, north} = geographicBox;
+      if (![west, east, south, north].every(Number.isFinite)) return true;
+      const right = east < west ? east + 360 : east;
+      return boundsArr.some(([minX, minY, maxX, maxY]) => {
+        if (south >= maxY || north <= minY) return false;
+        // Use the first world copy whose eastern edge reaches the pick rectangle.
+        const shift = 360 * Math.ceil((minX - right) / 360);
+        return west + shift <= maxX;
+      });
+    }
     return boundsArr.some(bounds => this._tileOverlapsBounds(tile, bounds, modelMatrix));
   }
 
