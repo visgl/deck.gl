@@ -148,7 +148,7 @@ function DeckGLWithRef<ViewsT extends ViewOrViews = null>(
   const thisRef = _thisRef.current;
   // DOM refs
   const containerRef = useRef(null);
-  const canvasRef = useRef(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // extract any deck.gl layers masquerading as react elements from props.children
   const jsxProps = useMemo(
@@ -225,6 +225,19 @@ function DeckGLWithRef<ViewsT extends ViewOrViews = null>(
     return forwardProps;
   }, [props]);
 
+  // A shared device draws to its own canvas instead of `canvasRef`. If that canvas is not in the
+  // page yet, put it where the hidden placeholder is, so that it stacks between the maps and the
+  // other children. A canvas the app already placed is left where it is, as `Deck` does.
+  useIsomorphicLayoutEffect(() => {
+    const deviceCanvas = props.device?.getDefaultCanvasContext().canvas;
+    const placeholder = canvasRef.current;
+    if (!(deviceCanvas instanceof HTMLCanvasElement) || !placeholder || deviceCanvas.isConnected) {
+      return undefined;
+    }
+    placeholder.after(deviceCanvas);
+    return () => deviceCanvas.remove();
+  }, [props.device]);
+
   useEffect(() => {
     const DeckClass = props.Deck || Deck;
 
@@ -281,7 +294,7 @@ function DeckGLWithRef<ViewsT extends ViewOrViews = null>(
 
     // Render the background elements (typically react-map-gl instances)
     // using the view descriptors
-    const childrenUnderViews = positionChildrenUnderViews({
+    const {maps, children: childrenUnderViews} = positionChildrenUnderViews({
       children: jsxProps.children,
       deck: thisRef.deck,
       ContextProvider
@@ -291,7 +304,8 @@ function DeckGLWithRef<ViewsT extends ViewOrViews = null>(
       key: 'canvas',
       id: id || 'deckgl-overlay',
       ref: canvasRef,
-      style: canvasStyle
+      // With a shared device, the placeholder only marks where the device canvas goes
+      style: props.device ? {...canvasStyle, display: 'none'} : canvasStyle
     });
 
     const eventRoot = createElement(
@@ -301,7 +315,7 @@ function DeckGLWithRef<ViewsT extends ViewOrViews = null>(
         className: 'deck-events-root',
         style: {width, height}
       },
-      [canvas, childrenUnderViews]
+      [maps, canvas, childrenUnderViews]
     );
 
     const widgetRoot = createElement('div', {

@@ -17,11 +17,13 @@ import {
 import {GeoJsonLayer} from '@deck.gl/layers';
 import {LayersList} from '@deck.gl/core';
 
+import {TileFrameBudget} from './tile-frame-budget';
 import type {TileLoadProps, ZRange} from '../tileset-2d/index';
 import {
   Tileset2D,
   Tile2DHeader,
   RefinementStrategy,
+  LODStrategy,
   STRATEGY_DEFAULT,
   Tileset2DProps
 } from '../tileset-2d/index';
@@ -63,12 +65,14 @@ const defaultProps: DefaultProps<TileLayerProps> = {
   maxCacheSize: null,
   maxCacheByteSize: null,
   refinementStrategy: STRATEGY_DEFAULT,
+  lodStrategy: 'none',
   zRange: null,
   maxRequests: 6,
   debounceTime: 0,
   zoomOffset: 0,
   visibleMinZoom: null,
-  visibleMaxZoom: null
+  visibleMaxZoom: null,
+  _maxNewTilesPerFrame: {type: 'number', value: Number.MAX_SAFE_INTEGER, min: 1}
 };
 
 /** All props supported by the TileLayer */
@@ -143,6 +147,13 @@ type _TileLayerProps<DataT> = {
    */
   refinementStrategy?: RefinementStrategy;
 
+  /**
+   * Whether lower resolution ancestors of the tiles in view are prefetched as coverage.
+   *
+   * @default 'none'
+   */
+  lodStrategy?: LODStrategy;
+
   /** Range of minimum and maximum heights in the tile. */
   zRange?: ZRange | null;
 
@@ -184,6 +195,15 @@ type _TileLayerProps<DataT> = {
    * @default null
    */
   visibleMaxZoom?: number | null;
+
+  /**
+   * (Experimental) Maximum number of tiles that get sublayers per frame. Visible tiles are always
+   * created and count toward the limit; hidden tiles, such as prefetched coverage, wait for later
+   * frames, at least one of them created per frame.
+   *
+   * @default no limit
+   */
+  _maxNewTilesPerFrame?: number;
 };
 
 export type TileLayerPickingInfo<
@@ -218,6 +238,8 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     frameNumber?: number;
     /** Color convention applied to the cached default renderers. */
     normalizedTileColors?: boolean;
+    /** Per-frame budget shared by successive render passes. */
+    tileFrameBudget?: TileFrameBudget;
   };
 
   initializeState() {
@@ -228,6 +250,7 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   finalizeState() {
+    this.state?.tileFrameBudget?.finalize();
     this.state?.tileset?.finalize();
   }
 
@@ -292,6 +315,7 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       maxCacheSize,
       maxCacheByteSize,
       refinementStrategy,
+      lodStrategy,
       extent,
       maxZoom,
       minZoom,
@@ -309,6 +333,7 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       minZoom,
       tileSize,
       refinementStrategy,
+      lodStrategy,
       extent,
       maxRequests,
       debounceTime,
@@ -429,6 +454,27 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     info.sourceTileSubLayer.updateAutoHighlight(info);
   }
 
+  /** Returns the hidden tiles whose sublayers wait for a later frame to stay within `_maxNewTilesPerFrame` */
+  private _getDeferredTiles(): Set<Tile2DHeader> | null {
+    const {_maxNewTilesPerFrame} = this.props;
+    if (_maxNewTilesPerFrame === Number.MAX_SAFE_INTEGER) {
+      return null;
+    }
+    const tileset = this.state.tileset!;
+    const newTiles = tileset.tiles.filter(tile => (tile.isLoaded || tile.content) && !tile.layers);
+    // Visible tiles are always created, so that pacing never opens a hole. At least one hidden
+    // tile is created too, so that hidden tiles advance while visible ones fill the limit.
+    const hiddenTiles = newTiles.filter(tile => !tile.isVisible);
+    const budget = (this.state.tileFrameBudget ??= new TileFrameBudget());
+    return budget.getDeferredTiles(
+      _maxNewTilesPerFrame,
+      newTiles.length - hiddenTiles.length,
+      hiddenTiles,
+      tile => tileset._getRequestPriority(tile),
+      () => this.getCurrentLayer()?.setNeedsUpdate()
+    );
+  }
+
   renderLayers(): Layer | null | LayersList {
     const {visibleMinZoom, visibleMaxZoom, extent} = this.props;
     const tileset = this.state.tileset!;
@@ -449,10 +495,11 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       }
       return [];
     }
+    const deferredTiles = this._getDeferredTiles();
     return tileset.tiles.map((tile: Tile2DHeader) => {
       const subLayerProps = this.getSubLayerPropsByTile(tile);
       // cache the rendered layer in the tile
-      if (!tile.isLoaded && !tile.content) {
+      if ((!tile.isLoaded && !tile.content) || deferredTiles?.has(tile)) {
         // nothing to show
       } else if (!tile.layers) {
         const layers = this.renderSubLayers({

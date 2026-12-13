@@ -8,7 +8,7 @@ import {StoragePathLayer} from '@deck.gl/proposals/layers/path-layer';
 import {StoragePolygonLayer} from '@deck.gl/proposals/layers/polygon-layer';
 import {Buffer, Texture} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {GPUVector, type VertexList} from '@luma.gl/graph/gpu-data';
+import {GPUVector, type VertexList} from '@luma.gl/graph/api';
 import {makeGPUVectorFromArrow} from '@luma.gl/graph/arrow';
 import {Field, FixedSizeList, Float32, List, Uint32, vectorFromArray} from 'apache-arrow';
 import {expect, test} from 'vitest';
@@ -178,6 +178,10 @@ test.for([false, true])(
       expect(stroke?.sourceLayer?.id).toBe('polygon-stroke');
       expect([fill?.index, stroke?.index]).toEqual(raw ? [0, 0] : [7, 7]);
       expect(await deck.pickObjectAsync({x: 64, y: 64})).toBeNull();
+      const fillLayer = layer.getSubLayers().find(sublayer => sublayer.id === 'polygon-fill');
+      expect(fillLayer).toBeDefined();
+      fillLayer?.disablePickingIndex(raw ? 0 : 7);
+      expect(await deck.pickObjectAsync({x: 86, y: 64})).toBeNull();
     } finally {
       deck.finalize();
       parent.remove();

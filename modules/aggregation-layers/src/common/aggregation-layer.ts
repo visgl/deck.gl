@@ -25,7 +25,7 @@ import type {Aggregator} from './aggregator/aggregator';
 import type {WebGPUAggregatorOptions} from './aggregator/webgpu-aggregator/webgpu-aggregator';
 import {AttributeWithScale} from './utils/scale-utils';
 import {CPUAggregator} from './aggregator/cpu-aggregator/cpu-aggregator';
-import {GPUConstant, GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import {Buffer, type BufferLayout, type VertexFormat} from '@luma.gl/core';
 
 /** Low position components for directly bound float32 positions. */

@@ -42,6 +42,14 @@ export type TransitionProps = {
 const DEFAULT_EASING = t => t;
 const DEFAULT_INTERRUPTION = TRANSITION_EVENTS.BREAK;
 
+/** Destination of an active view state transition. Experimental. */
+export type TransitionTarget = {
+  /** View state at the end of the transition, normalized like the view states that it emits. */
+  viewState: Record<string, any>;
+  /** Milliseconds of timeline time until the transition ends. */
+  remainingTime: number;
+};
+
 type TransitionSettings = BaseTransitionSettings & {
   interpolator: TransitionInterpolator;
   easing: (t: number) => number;
@@ -85,6 +93,18 @@ export default class TransitionManager<ControllerState extends IViewState<Contro
   // Returns current transitioned viewport.
   getViewportInTransition(): Record<string, any> | null {
     return this.propsInTransition;
+  }
+
+  /** Experimental. The destination of the active transition, or null when none runs. */
+  getTransitionTarget(): TransitionTarget | null {
+    const {transition} = this;
+    if (!transition.inProgress) {
+      return null;
+    }
+    const settings = transition.settings as unknown as TransitionSettings;
+    const {duration} = settings;
+    const viewState = this._getInterpolatedViewState(settings, 1);
+    return {viewState, remainingTime: Math.max(0, duration - transition.time)};
   }
 
   // Process the vewiport change, either ignore or trigger a new transition.
@@ -225,24 +245,19 @@ export default class TransitionManager<ControllerState extends IViewState<Contro
     };
   }
 
-  _onTransitionUpdate = transition => {
-    // NOTE: Be cautious re-ordering statements in this function.
-    const {
-      time,
-      settings: {interpolator, startProps, endProps, duration, easing}
-    } = transition;
-    const t = easing(time / duration);
-    const viewport = interpolator.interpolateProps(startProps, endProps, t);
-
-    // This gurantees all props (e.g. bearing, longitude) are normalized
-    // So when viewports are compared they are in same range.
-    this.propsInTransition = this.getControllerState(
-      {
-        ...this.props,
-        ...viewport
-      },
+  /** Interpolates and normalizes a view state through the controller's constraints. */
+  private _getInterpolatedViewState(settings: TransitionSettings, progress: number) {
+    const {interpolator, startProps, endProps, easing} = settings;
+    const viewport = interpolator.interpolateProps(startProps, endProps, easing(progress));
+    return this.getControllerState(
+      {...this.props, ...viewport},
       PRESERVE_CONSTRAINT_CONTEXT
     ).getViewportProps();
+  }
+
+  _onTransitionUpdate = transition => {
+    const {time, settings} = transition;
+    this.propsInTransition = this._getInterpolatedViewState(settings, time / settings.duration);
 
     this.onViewStateChange({
       viewState: this.propsInTransition,

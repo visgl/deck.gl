@@ -10,7 +10,7 @@ import {
   PostProcessEffect
 } from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import type {ShaderPass} from '@luma.gl/shaders';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect, test} from 'vitest';
@@ -22,13 +22,20 @@ const webglTest = navigator.userAgent.includes('jsdom') ? test.skip : test;
 /** A post-processing pass that inverts colors, so its effect is easy to read back. */
 const invert = {
   name: 'invert',
-  fs: /* glsl */ `\
+  passes: [
+    {
+      kind: 'filter',
+      module: {
+        name: 'invert',
+        fs: /* glsl */ `\
 vec4 invert_filterColor_ext(vec4 color, vec2 texSize, vec2 texCoord) {
   return vec4(1.0 - color.rgb, color.a);
 }
-`,
-  passes: [{filter: true}]
-} as unknown as ShaderPass;
+`
+      }
+    }
+  ]
+} satisfies EffectDefinition;
 
 function createLayer(radius = 2e6) {
   return new ScatterplotLayer<[number, number]>({
@@ -65,9 +72,11 @@ webglTest('the effects prop applies, keeps and removes deck.gl effects', async (
   const render = (effects: Effect[], radius = 2e6) =>
     reactRoot.render(
       <DeckGL
+        deviceProps={{type: 'webgl'}}
         effects={effects}
         initialViewState={{latitude: 0, longitude: 0, zoom: 0}}
         onAfterRender={({gl}) => {
+          if (!gl) throw new Error('Expected WebGL context');
           // Read the center pixel before the frame is presented.
           const pixel = new Uint8Array(4);
           gl.readPixels(
@@ -156,9 +165,11 @@ webglTest('<deckEffect> elements apply and remove effects alongside the effects 
   const render = (invertInJsx: boolean) =>
     reactRoot.render(
       <DeckGL
+        deviceProps={{type: 'webgl'}}
         effects={[lighting]}
         initialViewState={{latitude: 0, longitude: 0, zoom: 0}}
         onAfterRender={({gl}) => {
+          if (!gl) throw new Error('Expected WebGL context');
           const pixel = new Uint8Array(4);
           gl.readPixels(
             gl.drawingBufferWidth / 2,

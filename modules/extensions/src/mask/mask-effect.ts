@@ -293,7 +293,7 @@ export default class MaskEffect implements Effect {
 
   cleanup(): void {
     if (this.dummyMaskMap) {
-      this.dummyMaskMap.delete();
+      this.dummyMaskMap.destroy();
       this.dummyMaskMap = undefined;
     }
 

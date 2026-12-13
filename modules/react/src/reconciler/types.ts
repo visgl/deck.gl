@@ -23,6 +23,9 @@ export type Type = string;
  * global store for all reconciler operations.
  */
 export interface Container {
+  /** The root is running effect cleanups before finalizing its Deck. */
+  unmounting?: boolean;
+
   /** Root store managing deck.gl state */
   store: Store;
 
@@ -226,6 +229,9 @@ export interface ReconcilerRoot {
 
   /** React Fiber root container (internal reconciler state) */
   container: Fiber;
+
+  /** @internal Host container used for reconciler commits and teardown. */
+  containerInfo: Container;
 
   /** Renders React elements into the deck.gl scene */
   render: (element: ReactNode) => void;

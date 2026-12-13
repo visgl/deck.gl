@@ -322,6 +322,17 @@ Apps may define a custom `refinementStrategy` by supplying its own callback func
 
 When called, the function receives an array of [Tile](#tile) instances representing every tile that is currently in the cache. It is an opportunity to manipulate `tile.isVisible` before sub layers are rendered. `isVisible` is initially set to the value of `isSelected` (equivalent to `refinementStrategy: 'never'`).
 
+#### `lodStrategy` (string, optional) {#lodstrategy}
+
+Whether the layer also loads lower resolution tiles to show while the tiles in view load.
+
+* `'none'`: Load only the tiles in view.
+* `'coverage'`: Also load the parent of each tile in view and its ancestor at `minZoom`, which is the single world tile at the default `minZoom`. In a `GlobeView`, the coarsest ancestors are at zoom 6 and 4. These tiles load after the tiles in view and stay in the cache longer than other tiles.
+
+Use `'coverage'` when the camera moves quickly, as in fly-to transitions, and blank areas matter more than extra requests. With the default `refinementStrategy: 'best-available'`, a pending tile shows a loaded ancestor until it loads.
+
+- Default: `'none'`
+
 #### `maxRequests` (number, optional) {#maxrequests}
 
 The maximum number of concurrent `getTileData` calls.
@@ -378,6 +389,14 @@ This prop currently only has effect when used with a geospatial view.
 Affects both rendering and tile fetching to produce a transformed tile layer.  Note that this can result in tiles being fetched outside the `extent` prop, for example if the `modelMatrix` defines a rotation.
 
 - Default: `null`
+
+#### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
+
+Experimental. Limits how many loaded tiles get sublayers in one frame. Creating sublayers builds attributes and uploads them to the GPU, so many tiles loading at once can drop frames, for example the coverage tiles of [`lodStrategy`](#lodstrategy).
+
+Visible tiles are always created right away and count toward the limit. Hidden tiles wait for later frames, highest request priority first, with at least one created per frame.
+
+- Default: no limit
 
 ### Callbacks
 

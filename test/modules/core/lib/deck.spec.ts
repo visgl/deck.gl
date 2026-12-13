@@ -8,7 +8,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
-import {Device} from '@luma.gl/core';
+import {Device, luma} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
@@ -74,6 +74,34 @@ function finalizeOwnedDeck(deck: Deck): void {
   ownedDevice?.loseDevice();
   ownedDevice?.destroy();
 }
+
+test.each(['resolves', 'rejects'])('Deck#finalize before device creation %s', async outcome => {
+  const pendingDevice = createDeferred<Device>();
+  const createDevice = vi.spyOn(luma, 'createDevice').mockReturnValueOnce(pendingDevice.promise);
+  const onLoad = vi.fn();
+  const onError = vi.fn();
+  const deck = new Deck({width: 1, height: 1, onLoad, onError});
+  createDevice.mockRestore();
+  const animationLoop = deck['animationLoop']!;
+  const start = vi.spyOn(animationLoop, 'start');
+  try {
+    deck.finalize();
+
+    if (outcome === 'resolves') {
+      pendingDevice.resolve(device);
+    } else {
+      pendingDevice.reject(new Error('Device creation failed'));
+    }
+    await sleep(0);
+
+    expect(start).not.toHaveBeenCalled();
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    animationLoop.stop();
+    start.mockRestore();
+  }
+});
 
 const webglTest = device.type === 'webgl' ? test : test.skip;
 
@@ -194,6 +222,8 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
       expect(onWebGLInitialized).toHaveBeenCalledExactlyOnceWith(gl);
+      deck.setProps({width: 64, height: 32});
+      expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
     } finally {
       deck.finalize();
     }
@@ -1619,6 +1649,72 @@ test('Deck#props explicitly undefined use defaults', async () => {
       }
     });
   });
+});
+
+test('Deck#setProps layers undefined removes the layers', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [new ScatterplotLayer({id: 'points', data: []})]
+  });
+
+  try {
+    await waitForRender(deck);
+    // @ts-expect-error Accessing protected member
+    expect(deck.layerManager.getLayers().length, 'layer added').toBe(1);
+
+    deck.setProps({layers: undefined});
+    expect(deck.props.layers, 'layers falls back to default').toEqual([]);
+    // Layer changes are applied on the next update
+    await waitForRender(deck);
+    // @ts-expect-error Accessing protected member
+    expect(deck.layerManager.getLayers().length, 'layers removed').toBe(0);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#props effects undefined initializes without throwing', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    effects: undefined
+  });
+
+  try {
+    await waitForRender(deck);
+    expect(deck.props.effects, 'effects falls back to default').toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#props undefined inherited keys are not resolved to defaults', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    // `toString` is inherited by `defaultProps`, not one of its own keys
+    // @ts-expect-error not a Deck prop
+    toString: undefined
+  });
+
+  try {
+    expect(deck.props.toString, 'constructor keeps undefined').toBeUndefined();
+
+    // @ts-expect-error not a Deck prop
+    deck.setProps({toString: undefined});
+    expect(deck.props.toString, 'setProps keeps undefined').toBeUndefined();
+  } finally {
+    deck.finalize();
+  }
 });
 
 test('Deck waits for asynchronous viewports before initializing and updating layers', async () => {

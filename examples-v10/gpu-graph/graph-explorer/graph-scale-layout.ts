@@ -4,27 +4,27 @@
 
 import type {Binding} from '@luma.gl/core';
 import {Computation} from '@luma.gl/engine';
-import type {GPUCommandGraph, GraphBufferUse, GraphDataView} from '@luma.gl/graph/gpu-core';
+import type {GPUCommandGraph, GPUGraphBufferUse, GPUGraphDataView} from '@luma.gl/graph/api';
 import type {GPUGraphAlgorithmsForceLayout} from '@luma.gl/graph/gpu-graph-algorithms';
 
 const WORKGROUP_SIZE = 256;
 const REPULSION_SAMPLE_COUNT = 4;
 
-type SampledView = GraphDataView<'uint32'> | GraphDataView<'float32x2'>;
-type SampledBinding = {view: SampledView; usage: GraphBufferUse['usage']};
+type SampledView = GPUGraphDataView<'uint32'> | GPUGraphDataView<'float32x2'>;
+type SampledBinding = {view: SampledView; usage: GPUGraphBufferUse['usage']};
 type SampledState = {
   layout: GPUGraphAlgorithmsForceLayout;
   vertexCount: number;
-  positions: GraphDataView<'float32x2'>;
-  velocities: GraphDataView<'float32x2'>;
-  forwardOffsets: GraphDataView<'uint32'>;
-  forwardNeighbors: GraphDataView<'uint32'>;
-  overflow: GraphDataView<'uint32'>;
-  reverseOffsets?: GraphDataView<'uint32'>;
-  reverseNeighbors?: GraphDataView<'uint32'>;
-  reverseOverflow?: GraphDataView<'uint32'>;
-  pinned?: GraphDataView<'uint32'>;
-  reset?: GraphDataView<'uint32'>;
+  positions: GPUGraphDataView<'float32x2'>;
+  velocities: GPUGraphDataView<'float32x2'>;
+  forwardOffsets: GPUGraphDataView<'uint32'>;
+  forwardNeighbors: GPUGraphDataView<'uint32'>;
+  overflow: GPUGraphDataView<'uint32'>;
+  reverseOffsets?: GPUGraphDataView<'uint32'>;
+  reverseNeighbors?: GPUGraphDataView<'uint32'>;
+  reverseOverflow?: GPUGraphDataView<'uint32'>;
+  pinned?: GPUGraphDataView<'uint32'>;
+  reset?: GPUGraphDataView<'uint32'>;
 };
 
 /**
