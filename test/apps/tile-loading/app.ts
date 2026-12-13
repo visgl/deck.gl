@@ -222,7 +222,7 @@ function isDestinationLoaded(): boolean {
   /** The tiles the tileset holds, by `z/x/y`. */
   const loaded = new Set<string>();
   for (const tile of liveLayer?.state?.tileset?.tiles ?? []) {
-    if (tile.isLoaded) {
+    if (tile.contentReady) {
       loaded.add(`${tile.index.z}/${tile.index.x}/${tile.index.y}`);
     }
   }
