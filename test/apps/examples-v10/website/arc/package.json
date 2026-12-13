@@ -9,8 +9,8 @@
     "build": "vite build --config ../../../../../examples/vite.config.v10.local.mjs"
   },
   "dependencies": {
-    "@loaders.gl/core": "~5.0.8",
-    "@loaders.gl/tables": "~5.0.8",
+    "@loaders.gl/core": "~5.0.9",
+    "@loaders.gl/tables": "~5.0.9",
     "@math.gl/core": "~5.0.6",
     "@math.gl/sql": "~5.0.6",
     "@types/react": "^19.0.0",
@@ -28,9 +28,9 @@
   },
   "resolutions": {
     "tar": "8.0.2",
-    "@loaders.gl/core": "~5.0.8"
+    "@loaders.gl/core": "~5.0.9"
   },
   "overrides": {
-    "@loaders.gl/core": "~5.0.8"
+    "@loaders.gl/core": "~5.0.9"
   }
 }
