@@ -404,19 +404,27 @@ export default class MVTLayer<
     return -1;
   }
 
-  private _pickObjects(maxObjects: number | null): PickingInfo[] {
-    const {deck, viewport} = this.context;
-    const width = viewport.width;
-    const height = viewport.height;
-    const x = viewport.x;
-    const y = viewport.y;
-    const layerIds = [this.id];
-    return deck!.pickObjects({x, y, width, height, layerIds, maxObjects});
+  private _getPickingOptions(maxObjects: number | null) {
+    const {x, y, width, height} = this.context.viewport;
+    return {x, y, width, height, layerIds: [this.id], maxObjects};
   }
 
-  /** Get the rendered features in the current viewport. */
+  /** Get rendered features synchronously on WebGL2. Use getRenderedFeaturesAsync on WebGPU. */
   getRenderedFeatures(maxFeatures: number | null = null): Feature[] {
-    const features = this._pickObjects(maxFeatures);
+    const picks = this.context.deck!.pickObjects(this._getPickingOptions(maxFeatures));
+    return this._getUniqueFeatures(picks);
+  }
+
+  /**
+   * Get rendered GeoJSON features in the current viewport on WebGPU or WebGL2.
+   * @param maxFeatures Maximum number of picks before deduplication, or null for no limit.
+   */
+  async getRenderedFeaturesAsync(maxFeatures: number | null = null): Promise<Feature[]> {
+    const picks = await this.context.deck!.pickObjectsAsync(this._getPickingOptions(maxFeatures));
+    return this._getUniqueFeatures(picks);
+  }
+
+  private _getUniqueFeatures(features: PickingInfo[]): Feature[] {
     const featureCache = new Set();
     const renderedFeatures: Feature[] = [];
 

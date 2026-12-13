@@ -1034,3 +1034,22 @@ test('MVTLayer#GeoJsonLayer.defaultProps', () => {
 
   testLayer({Layer: TestMVTLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
+
+test('MVTLayer rendered features use the viewport and deduplicate picks on both paths', async () => {
+  const layer = new MVTLayer({id: 'roads', data: '/{z}/{x}/{y}.pbf', uniqueIdProperty: 'roadId'});
+  const first = {id: 1, properties: {roadId: 0}};
+  const duplicate = {id: 2, properties: {roadId: 0}};
+  const unidentified = {properties: {}};
+  const picks = [first, duplicate, unidentified, unidentified].map(object => ({object}));
+  const pickObjects = vi.fn().mockReturnValue(picks);
+  const pickObjectsAsync = vi.fn().mockResolvedValue(picks);
+  const viewport = {x: 5, y: 10, width: 100, height: 80};
+  Object.assign(layer, {context: {deck: {pickObjects, pickObjectsAsync}, viewport}});
+
+  const expected = [first, unidentified, unidentified];
+  await expect(layer.getRenderedFeaturesAsync(4)).resolves.toEqual(expected);
+  expect(pickObjectsAsync).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: 4});
+  expect(pickObjects).not.toHaveBeenCalled();
+  expect(layer.getRenderedFeatures()).toEqual(expected);
+  expect(pickObjects).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: null});
+});
