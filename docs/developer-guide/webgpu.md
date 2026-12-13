@@ -12,7 +12,7 @@ For composite and wrapper layers, statuses are based on their default or general
 
 ## Device selection and migration
 
-When Deck creates its own device, it asks luma.gl for the best available adapter. The standard build includes WebGPU and WebGL2. luma.gl prefers WebGPU and uses WebGL2 when the WebGPU API is unavailable or the browser returns no WebGPU adapter. An explicit WebGPU request reports the error if no adapter is available. Device creation errors after acquiring an adapter are reported for either selection mode. An application-supplied device or WebGL context takes precedence.
+When Deck creates its own device, it asks luma.gl for the best available adapter. The standard build includes WebGPU and WebGL2. luma.gl prefers WebGPU and uses WebGL2 when the WebGPU API is unavailable or the browser returns no WebGPU adapter. An explicit WebGPU request reports the error if no adapter is available. Automatic selection can also fall back after repeated WebGPU device loss during startup. Other initialization errors are reported through `onError`. An application-supplied device or WebGL context takes precedence.
 
 To request a specific backend, pass `deviceProps.type`:
 
@@ -114,7 +114,7 @@ The table below covers the public effect classes exported by `@deck.gl/core`.
 
 | Module | Effect | WebGL | WebGPU | Notes |
 | --- | --- | --- | --- | --- |
-| `@deck.gl/core` | [`LightingEffect`](../api-reference/core/lighting-effect.md) | ✅ | ✅ | Material lighting works on both backends. The legacy `DirectionalLight._shadow` option is WebGL-only and will remain so. |
+| `@deck.gl/core` | [`LightingEffect`](../api-reference/core/lighting-effect.md) | ✅ | ✅ | Material lighting and [`castShadows`](../api-reference/core/directional-light.md#castshadows) shadows work on both backends. |
 | `@deck.gl/core` | [`PostProcessEffect`](../api-reference/core/post-process-effect.md) | ✅ | ✅ | WebGPU requires effect passes with WGSL source. |
 | `@deck.gl/core` | [`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) | ❌ | ✅ | Provides soft, cascaded shadows for one directional light and one viewport with a finite, positive camera depth range. |
 

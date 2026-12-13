@@ -13,6 +13,8 @@ struct ScenegraphUniforms {
   sizeMaxPixels: f32,
   sceneModelMatrix: mat4x4<f32>,
   composeModelMatrix: f32,
+  zUp: f32,
+  viewDirection: vec3<f32>,
 };
 
 @group(0) @binding(auto)
@@ -27,6 +29,8 @@ layout(std140) uniform scenegraphUniforms {
   float sizeMaxPixels;
   mat4 sceneModelMatrix;
   float composeModelMatrix;
+  float zUp;
+  vec3 viewDirection;
 } scenegraph;
 `;
 
@@ -37,6 +41,10 @@ export type ScenegraphProps = {
   sizeMaxPixels: number;
   sceneModelMatrix: Matrix4;
   composeModelMatrix: number;
+  /** Whether the common space of a flat view is +Z up. */
+  zUp: number;
+  /** Surface-to-eye vector in orthographic views, or zero for perspective views. */
+  viewDirection: [number, number, number];
 };
 
 export const scenegraphUniforms = {
@@ -50,6 +58,8 @@ export const scenegraphUniforms = {
     sizeMinPixels: 'f32',
     sizeMaxPixels: 'f32',
     sceneModelMatrix: 'mat4x4<f32>',
-    composeModelMatrix: 'f32'
+    composeModelMatrix: 'f32',
+    zUp: 'f32',
+    viewDirection: 'vec3<f32>'
   }
 } as const satisfies ShaderModule<ScenegraphProps>;

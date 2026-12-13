@@ -4,7 +4,7 @@
 
 import type {Vector} from 'apache-arrow';
 
-import {cellsToMultiPolygon, H3IndexInput} from 'h3-js';
+import {cellsToMultiPolygon, h3IndexToSplitLong, H3IndexInput} from 'h3-js';
 
 import {
   Accessor,
@@ -71,8 +71,18 @@ export default class H3ClusterLayer<DataT = any, ExtraProps extends {} = {}> ext
       const {iterable, objectInfo} = createIterable(data);
       for (const object of iterable) {
         objectInfo.index++;
-        const hexagons = getCellValue(getHexagons, object, objectInfo);
-        const multiPolygon = cellsToMultiPolygon(hexagons, true);
+        const hexagons: H3IndexInput[] | null | undefined = getCellValue(
+          getHexagons,
+          object,
+          objectInfo
+        );
+        // h3-js requires unique cells, even when the same index uses different representations.
+        const uniqueHexagons = new Map<string, H3IndexInput>();
+        for (const hexagon of hexagons ?? []) {
+          const [lower, upper] = h3IndexToSplitLong(hexagon);
+          uniqueHexagons.set(`${upper >>> 0}:${lower >>> 0}`, hexagon);
+        }
+        const multiPolygon = cellsToMultiPolygon(Array.from(uniqueHexagons.values()), true);
 
         for (const polygon of multiPolygon) {
           // Normalize polygons to prevent wrapping over the anti-meridian

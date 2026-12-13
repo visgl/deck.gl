@@ -87,7 +87,7 @@ test('Contour compute reads borrowed GPU columns and updates row prefixes', asyn
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
   const {Buffer} = await import('@luma.gl/core');
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const buffer = device.createBuffer({
     data: new Float32Array([1, 1, 2, 2, 2, 3]),
     usage: Buffer.STORAGE | Buffer.COPY_SRC

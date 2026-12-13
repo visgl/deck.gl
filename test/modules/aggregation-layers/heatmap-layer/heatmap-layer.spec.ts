@@ -497,7 +497,7 @@ test('HeatmapLayer#WebGPU binary positions', async ({skip}) => {
 test('Heatmap borrows GPU columns and updates row prefixes', async ({skip}) => {
   const webgpuDevice = await getWebGPUTestDevice();
   if (!webgpuDevice) return skip();
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const buffer = webgpuDevice.createBuffer({
     data: new Float32Array([999, 999, 999, 999, -122.4, 37.8, 0, 2, -122.3, 37.7, 0, 3]),
     usage: Buffer.VERTEX | Buffer.COPY_DST
@@ -648,7 +648,7 @@ for (const borrowed of [false, true]) {
   }) => {
     const gpu = await getWebGPUTestDevice();
     if (!gpu) return skip();
-    const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+    const {GPUVector} = await import('@luma.gl/graph/api');
     const points = [
       [-122, 38, 0, 1],
       [-121.98, 38, 0, 100]
@@ -731,7 +731,7 @@ for (const borrowed of [false, true]) {
 test('Heatmap accumulates weights using borrowed numeric DataFilter columns', async ({skip}) => {
   const gpu = await getWebGPUTestDevice();
   if (!gpu) return skip();
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const buffer = gpu.createBuffer({
     data: new Float32Array([-122, 38, 0, 1, 2, -121.98, 38, 0, 100, 9]),
     usage: Buffer.VERTEX

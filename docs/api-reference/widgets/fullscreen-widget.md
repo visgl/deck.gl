@@ -92,7 +92,7 @@ Tooltip message displayed while hovering a mouse over the widget when out of ful
 
 * Default: value of `enterLabel`
 
-Custom tooltip content for the enter fullscreen button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the enter fullscreen button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `exitLabel` (string, optional) {#exitlabel}
 
@@ -104,7 +104,7 @@ Tooltip message displayed while hovering a mouse over the widget when fullscreen
 
 * Default: value of `exitLabel`
 
-Custom tooltip content for the exit fullscreen button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the exit fullscreen button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `onFullscreenChange` (Function, optional) {#onfullscreenchange}
 

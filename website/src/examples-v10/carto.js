@@ -25,7 +25,7 @@ class CartoSQLDemo extends Component {
   static title = 'CARTO Spatial Features — USA';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/carto-sql`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/carto-sql`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

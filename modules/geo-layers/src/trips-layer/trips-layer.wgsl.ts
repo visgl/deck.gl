@@ -43,7 +43,11 @@ export const tripsShaderPluginWGSL: ShaderPlugin = {
   interStageVariables: {vTime: {type: 'f32'}},
   injections: {
     'wgsl:vs:DECKGL_FILTER_PATH_COLOR_VERTEX': /* wgsl */ `
-  vTime = mix(instanceTimestamps.x, instanceTimestamps.y, pathPosition.y / pathLength);
+  var tripsPathProgress = 0.0;
+  if (pathLength > 0.0) {
+    tripsPathProgress = pathPosition.y / pathLength;
+  }
+  vTime = mix(instanceTimestamps.x, instanceTimestamps.y, tripsPathProgress);
   if (trips.fadeTrail > 0.5) {
     (*color).a *= 1.0 - (trips.currentTime - vTime) / trips.trailLength;
   }`,
