@@ -86,7 +86,7 @@ Overrides URL-template loading. Return tile-local GeoJSON arrays, not geographic
 
 ### `loadOptions` (Object, optional)[​](#loadoptions "Direct link to loadoptions")
 
-Passes options to loaders.gl for URL-template loading. The layer enforces `mvt.coordinates: 'local'`, `mvt.shape: 'geojson-table'`, and the requested `mvt.tileIndex`, then normalizes the decoded table to its feature array. Supply decoding options on the shared cache owner's loader rather than on each consumer.
+Passes options to loaders.gl for URL-template loading. The layer enforces `coordinates: 'local'`, `shape: 'geojson-table'`, and the requested `tileIndex` under the options key of the tile loader: `mvt` for `MVTLoader` (the default) and `mlt` for `MLTLoader`, given in the `loaders` prop for MapLibre Tile (MLT) data. It then normalizes the decoded table to its feature array. Supply decoding options on the shared cache owner's loader rather than on each consumer.
 
 ## Multiple Views[​](#multiple-views "Direct link to Multiple Views")
 

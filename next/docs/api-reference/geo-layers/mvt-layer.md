@@ -477,6 +477,7 @@ If `uniqueIdProperty` is provided, value within that feature property will be us
 On top of the [default options](https://deck.gl/next/docs/api-reference/core/layer.md#loadoptions), also accepts options for the following loaders:
 
 * [MVTLoader](https://loaders.gl/modules/mvt/docs/api-reference/mvt-loader)
+* [MLTLoader](https://loaders.gl/docs/modules/tiles/mlt/api-reference/mlt-loader), for MapLibre Tile (MLT) data. Add it to the `loaders` prop, and put its options under the `mlt` key. As for `MVTLoader`, the layer sets `coordinates`, `shape` and `tileIndex`.
 
 Note that by default, the `MVTLoader` parses data using web workers, with code loaded from a [CDN](https://unpkg.com). To change this behavior, see [loaders and workers](https://deck.gl/next/docs/developer-guide/loading-data.md#loaders-and-web-workers).
 
