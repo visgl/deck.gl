@@ -3,7 +3,13 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, OrthographicView, WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {
+  Deck,
+  GlobeViewport,
+  OrthographicView,
+  WebMercatorViewport,
+  type Viewport
+} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {
@@ -20,6 +26,74 @@ const TILE_LAYERS = [
   {name: 'TileLayer', Layer: TileLayer},
   {name: 'Tile2DLayer', Layer: Tile2DLayer}
 ];
+
+test('Tile2DLayer honors source zoom limits on an underzoomed globe', async () => {
+  const viewport = new GlobeViewport({
+    width: 800,
+    height: 600,
+    longitude: 0,
+    latitude: 0,
+    zoom: -1.2
+  });
+  for (const minZoom of [0, 1]) {
+    const getTileData = vi.fn(async () => [{position: [0, 0]}]);
+    const tileset = new SharedTileset({minZoom, getTileData});
+    try {
+      await testLayerAsync({
+        Layer: Tile2DLayer,
+        viewport,
+        onError: error => {
+          throw error;
+        },
+        testCases: [
+          {
+            props: {data: tileset, renderSubLayers: props => new ScatterplotLayer(props)},
+            onAfterUpdate: ({layer, subLayers}) => {
+              if (layer.isLoaded) expect(subLayers).toHaveLength(minZoom === 0 ? 1 : 0);
+            }
+          }
+        ]
+      });
+      expect(getTileData).toHaveBeenCalledTimes(minZoom === 0 ? 1 : 0);
+    } finally {
+      tileset.finalize();
+    }
+  }
+});
+
+test.each(TILE_LAYERS)('$name requests only the root on an underzoomed globe', async ({Layer}) => {
+  const viewport = new GlobeViewport({
+    width: 800,
+    height: 600,
+    longitude: 167.79,
+    latitude: 76.15,
+    zoom: -1.16
+  });
+  const requests: TileLoadProps['index'][] = [];
+  await testLayerAsync<TileLayer | Tile2DLayer>({
+    Layer,
+    viewport,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          data: '/{z}/{x}/{y}',
+          getTileData: ({index}) => {
+            requests.push(index);
+            return [{position: [167.79, 76.15]}];
+          },
+          renderSubLayers: props => new ScatterplotLayer(props)
+        },
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (layer.isLoaded) expect(subLayers).toHaveLength(1);
+        }
+      }
+    ]
+  });
+  expect(requests).toMatchObject([{x: 0, y: 0, z: 0}]);
+});
 
 test.each(TILE_LAYERS)(
   '$name updates default GeoJSON tile colors without refetching',
@@ -117,7 +191,7 @@ test.each(TILE_LAYERS)(
         width: 128,
         height: 128,
         useDevicePixels: false,
-        deviceProps: {adapters: [webgl2Adapter], _reuseDevices: false},
+        deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
         views: new OrthographicView({id: 'ortho'}),
         initialViewState: {target: [256, 256, 0], zoom: 0},
         layers: [activeTileLayer],

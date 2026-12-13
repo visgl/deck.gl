@@ -113,6 +113,10 @@ test('native minZoom skips a coarse unbounded view before enumerating finer tile
   };
   expect(native.getTileIndices(context)).toHaveLength(4);
   expect(native.getTileIndices({...context, minZoom: 1})).toEqual([]);
+  // Validate native options even when the unadjusted viewport is below minZoom.
+  expect(() => native.getTileIndices({...context, minZoom: 1, zoomOffset: 0.5})).toThrow(
+    'zoomOffset must be an integer'
+  );
   expect(native.getTileIndices({...context, minZoom: 1, extent: [0, 0, 256, 256]})).toHaveLength(1);
 });
 
