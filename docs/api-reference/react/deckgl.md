@@ -35,7 +35,7 @@ Same as [`Deck`'s `getTooltip`](../core/deck.md#gettooltip), but it can also ret
 
 #### `onDeckChange` (Function, optional) {#ondeckchange}
 
-Called with the root's instance after deck.gl creates it, and with `null` when the root is cleaned up. The instance is `Deck` on the standalone root and the overlay on a map root. When a map root creates a new overlay, `onDeckChange` receives `null` and then the new instance. Passing a new function on each render does not recreate the root.
+Called with the root's instance after deck.gl creates it, and with `null` when the root is cleaned up (see [Hiding with `Activity`](#activity) for when). The instance is `Deck` on the standalone root and the overlay on a map root. When a map root creates a new overlay, `onDeckChange` receives `null` and then the new instance. Passing a new function on each render does not recreate the root.
 
 #### `ref` (Ref, optional) {#ref}
 
@@ -113,6 +113,21 @@ Without a [`canvas`](../core/deck.md#canvas) prop, the standalone root renders t
 - [`style`](../core/deck.md#style) applies to the wrapper, except `mixBlendMode`, which applies to the canvas.
 
 With `canvas`, the root renders no DOM and passes `width`, `height` and `style` to deck.gl. `canvas` takes an `HTMLCanvasElement` or the id of a `<canvas>` element, which can render in the same commit as `DeckGL`. An id that names no mounted `<canvas>` throws. The root keeps the element it found at mount, so to switch to another element with the same id, pass the element itself or remount `DeckGL` with a new `key`.
+
+## Hiding with `Activity` {#activity}
+
+React's [`<Activity mode="hidden">`](https://react.dev/reference/react/Activity) hides its children and keeps their state, but runs their effect cleanups. When the standalone root renders its own canvas, `DeckGL` keeps its `Deck` while an `Activity` hides it and uses it again when it is shown, as when the app hides the canvas with CSS. Everything deck.gl keeps itself survives: the camera that started from `initialViewState`, widget state such as a `ToggleWidget` that the user checked, loaded data and tiles, and layer state. `onDeckChange` and `ref` are not called. A Strict Mode effect replay keeps the `Deck` the same way.
+
+A hidden `Deck` keeps its WebGL context and GPU memory. Browsers limit how many WebGL contexts a page can hold at once (about 16 in Chrome), so unmount a hidden `DeckGL` that will not be shown again.
+
+A layout cleanup cannot tell whether `DeckGL` is hidden or unmounted, so a root that renders its own canvas is released once React finishes the commit that unmounted it. `onDeckChange(null)` and the `ref` cleanup run then, after the commit rather than during it.
+
+Other roots are released when an `Activity` hides them, and created again when it shows them, so state that deck.gl keeps itself is lost:
+
+- With [`canvas`](#root-dom-and-sizing), the app owns the canvas, and `DeckGL` cannot tell whether it will be shown again.
+- A [map root](#provider-roots) removes its overlay from the map and adds a new one when shown. The map keeps the camera, but the map's own component, such as React Map GL's `<Map>`, may also run its cleanup when hidden.
+
+To keep state across a hide with these roots, keep it in React state, for example with a controlled `viewState` and a widget's `onChange`, or hide the root with CSS instead of an `Activity`.
 
 ## Errors and debugging
 

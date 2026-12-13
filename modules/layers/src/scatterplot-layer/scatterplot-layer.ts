@@ -458,11 +458,11 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
         model,
         this.context.renderPass,
         offset => model.shaderInputs.setProps({scatterplot: {rowIndexOffset: offset}}),
-        opts.modelDrawOptions,
+        this.getModelDrawOptions(model, opts),
         this.getNumInstances()
       );
     } else {
-      model.draw(this.context.renderPass, opts.modelDrawOptions);
+      model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 

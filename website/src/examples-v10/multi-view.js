@@ -14,7 +14,7 @@ class MultiViewDemo extends Component {
   static title = 'Radio Stations in the United States';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/radio`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/radio`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

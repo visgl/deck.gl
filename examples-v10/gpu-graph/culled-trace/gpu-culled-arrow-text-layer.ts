@@ -68,7 +68,8 @@ export class GPUCulledArrowTextLayer extends ArrowTextLayer {
     if (!culledDraw || renderer.resolvedModel !== 'storage-row-indexed') return;
     const model = renderer.model;
     model.setAttributes({compactGlyphVertexData: culledDraw.selectedGlyphRecords});
-    model.drawIndirect(renderPass, culledDraw.drawCommands.buffer, 0, opts?.modelDrawOptions);
+    const drawOptions = opts && this.getModelDrawOptions(model, opts);
+    model.drawIndirect(renderPass, culledDraw.drawCommands.buffer, 0, drawOptions);
   }
 }
 

@@ -312,10 +312,10 @@ export default class PointCloudLayer<DataT = any, ExtraPropsT extends {} = {}> e
         model,
         this.context.renderPass,
         offset => model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}}),
-        opts.modelDrawOptions,
+        this.getModelDrawOptions(model, opts),
         this.getNumInstances()
       );
-    } else model.draw(this.context.renderPass, opts.modelDrawOptions);
+    } else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): GPUVectorModel {

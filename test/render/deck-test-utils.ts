@@ -309,6 +309,14 @@ export async function captureAndDiffScreenshot(
     createDiffImage: true
   };
 
+  // Wait until the GPU has done the submitted work. A large WebGPU pipeline (for example fp64 on
+  // software WebGPU in CI) can take more than 20 s to compile. Without this wait, that time falls
+  // into the 30 s timeout of `page.screenshot`, which waits for the next frame.
+  const device = ctx.device;
+  if (device?.type === 'webgpu' && !device.isLost) {
+    await (device.handle as GPUDevice).queue.onSubmittedWorkDone();
+  }
+
   const result = await commands.captureAndDiffScreen(diffOptions);
 
   expect(result.success, `${name}: ${result.error || `match: ${result.matchPercentage}%`}`).toBe(
