@@ -172,9 +172,9 @@ The tileset options that matter most for performance and visual quality:
 | Option | Default | Effect |
 | --- | --- | --- |
 | `maximumScreenSpaceError` | `8` | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
-| `cacheBytes` | `536870912` (512 MiB) | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
-| `maximumCacheOverflowBytes` | `536870912` (512 MiB) | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
-| `memoryAdjustedScreenSpaceError` | `true` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
+| `cacheBytes` | `536870912` (512 MiB) for 3D Tiles | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
+| `maximumCacheOverflowBytes` | `536870912` (512 MiB) for 3D Tiles | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
+| `memoryAdjustedScreenSpaceError` | `true` for 3D Tiles | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
 | `foveatedScreenSpaceError` | `true` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
 | `skipLevelOfDetail` | `true` for 3D Tiles | Skips intermediate levels of the tree on the way to the detail the view needs. |
 | `maximumDrawnScreenSpaceError` | `64` for 3D Tiles | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
