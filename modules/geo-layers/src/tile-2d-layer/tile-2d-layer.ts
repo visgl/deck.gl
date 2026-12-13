@@ -157,7 +157,7 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   data: URLTemplate | Tileset2D<DataT, any> | TileSource;
   /** View IDs that select and render tiles; null includes every active view. */
   viewIds?: string[] | null;
-  /** Tileset class used when the layer creates its own internal tileset. */
+  /** Subclass of Tileset2D from @loaders.gl/tiles/tileset-2d for layer-owned caches. */
   TilesetClass?: typeof Tileset2D;
   /** Sub-layer factory invoked for each loaded tile. */
   renderSubLayers?: (

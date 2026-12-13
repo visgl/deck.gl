@@ -457,7 +457,7 @@ Properties:
 
 ## Tileset2D
 
-Class that manages loading and purging of tile data. This class caches recently visited tiles and only creates new tiles if they are present.
+`TileLayer` and `MVTLayer` use the [deck.gl Tileset2D](./tileset-2d.md#classic-layers) to load and cache tiles. The experimental 2D layers use a separate loaders.gl class.
 
 To implement a custom indexing scheme, extend `Tileset2D` and implement the following interface:
 
@@ -470,7 +470,7 @@ To implement a custom indexing scheme, extend `Tileset2D` and implement the foll
 For example, to index using [quadkeys](https://docs.microsoft.com/en-us/bingmaps/articles/bing-maps-tile-system#tile-coordinates-and-quadkeys):
 
 ```ts
-import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@deck.gl/geo-layers';
 class QuadkeyTileset2D extends Tileset2D {
   getTileIndices(opts) {
     // Quadkeys and OSM tiles share the layout, leverage existing algorithm

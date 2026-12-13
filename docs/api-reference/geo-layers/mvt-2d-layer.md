@@ -91,6 +91,6 @@ A change in the aggregate rendering mode invalidates rendered geometry but does 
 
 ## Compatibility
 
-Binary MVT data, TileJSON URL resolution, and `getRenderedFeatures` are not yet supported by `MVT2DLayer`. Resolve TileJSON to tile templates before creating the layer. Continue using [MVTLayer](./mvt-layer.md) when an existing app requires those APIs. Migration for the common URL-template path is an import/constructor change; review these differences before replacing a specialized subclass.
+Binary MVT data, TileJSON URL resolution, and `getRenderedFeatures` are not yet supported by `MVT2DLayer`. Resolve TileJSON to tile templates before creating the layer. Continue using [MVTLayer](./mvt-layer.md) when an existing app requires those APIs. For callbacks, picking and custom tilesets, follow the [Tile2DLayer migration guide](./tile-2d-layer.md#migration). The tile passed to these callbacks is a loaders.gl `Tile2D`.
 
 Geometry conversion supports GeoJSON geometry collections. Buffered geometry is preserved on globes; the layer does not add far-side label occlusion. Owners remain responsible for source attribution. The raster [shared-tileset example](./tile-2d-layer.md) demonstrates the same cache ownership and multi-view architecture used here.
