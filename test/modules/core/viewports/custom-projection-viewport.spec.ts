@@ -344,6 +344,29 @@ test('fovy matches WebMercatorViewport and the top-down copy keeps it', () => {
   expect(viewport.getTopDownViewport().fovy).toBe(map.fovy);
 });
 
+test('a supplied field of view sets fovy and the top-down copy keeps it', () => {
+  for (const fov of [{fovy: 60}, {fovyRadians: Math.PI / 3}]) {
+    const viewport = new CustomProjectionViewport({...options, zoom: 12, pitch: 45, ...fov});
+    const map = new WebMercatorViewport({width: 800, height: 600, zoom: 12, pitch: 45, fovy: 60});
+    expect(viewport.fovy, JSON.stringify(fov)).toBeCloseTo(60, 10);
+    expect(viewport.projectionMatrix[5], JSON.stringify(fov)).toBeCloseTo(
+      map.projectionMatrix[5],
+      10
+    );
+
+    const topDown = viewport.getTopDownViewport();
+    const flat = new CustomProjectionViewport({
+      ...options,
+      zoom: 12,
+      pitch: 0,
+      center: [topDown.position[0], topDown.position[1], 0],
+      fovy: 60
+    });
+    expect(topDown.fovy, JSON.stringify(fov)).toBeCloseTo(60, 10);
+    expect(Array.from(topDown.projectionMatrix)).toEqual(Array.from(flat.projectionMatrix));
+  }
+});
+
 test('getTopDownViewport keeps an orthographic camera', () => {
   const pitched = new CustomProjectionViewport({
     ...options,

@@ -9,6 +9,7 @@ import {
   getViewMatrix,
   getProjectionParameters,
   altitudeToFovy,
+  fovyToAltitude,
   pixelsToWorld
 } from '@math.gl/geospatial/web-mercator';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
@@ -67,8 +68,11 @@ export default class CustomProjectionViewport extends Viewport {
     ];
     const height = opts.height || 1,
       width = opts.width || 1;
-    const altitude = 1.5,
-      fovy = altitudeToFovy(altitude);
+    // Use the field of view of the options, as WebMercatorViewport does. The default matches it.
+    const fovy = opts.fovyRadians
+      ? (opts.fovyRadians * 180) / Math.PI
+      : opts.fovy || altitudeToFovy(1.5);
+    const altitude = fovyToAltitude(fovy);
     const {top = 0, bottom = 0} = opts.padding || {};
     const offset: [number, number] = [
       0,
@@ -84,6 +88,8 @@ export default class CustomProjectionViewport extends Viewport {
       distanceScales: {unitsPerWorldUnit, unitsPerMeter},
       zoom,
       fovy,
+      // `fovy` carries the field of view. Viewport would prefer a stale `fovyRadians`.
+      fovyRadians: undefined,
       viewMatrix: getViewMatrix({height, pitch, bearing, scale: 2 ** zoom, altitude}),
       ...getProjectionParameters({
         width,
@@ -127,8 +133,19 @@ export default class CustomProjectionViewport extends Viewport {
    * because it cannot rebuild this viewport from longitude, latitude and zoom.
    */
   getTopDownViewport(): CustomProjectionViewport {
-    const {id, crs, resolution, width, height, padding, position, zoom, bearing, orthographic} =
-      this;
+    const {
+      id,
+      crs,
+      resolution,
+      width,
+      height,
+      padding,
+      position,
+      zoom,
+      bearing,
+      fovy,
+      orthographic
+    } = this;
     return new CustomProjectionViewport({
       id,
       crs,
@@ -140,6 +157,7 @@ export default class CustomProjectionViewport extends Viewport {
       zoom,
       bearing,
       pitch: 0,
+      fovy,
       orthographic
     });
   }
