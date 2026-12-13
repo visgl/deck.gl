@@ -65,6 +65,7 @@ test('MapboxOverlay#overlaid passes pixelSizeSource css-dpr', () => {
 
   const deck = overlay._deck;
   expect(deck, 'Deck instance is created').toBeTruthy();
+  expect(deck.props.deviceProps?.type).toBe('webgl');
   expect(
     deck.props.deviceProps?.createCanvasContext?.pixelSizeSource,
     'pixelSizeSource is css-dpr in overlaid mode'

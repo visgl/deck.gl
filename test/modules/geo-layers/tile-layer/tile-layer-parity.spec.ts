@@ -117,7 +117,7 @@ test.each(TILE_LAYERS)(
         width: 128,
         height: 128,
         useDevicePixels: false,
-        deviceProps: {adapters: [webgl2Adapter], _reuseDevices: false},
+        deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
         views: new OrthographicView({id: 'ortho'}),
         initialViewState: {target: [256, 256, 0], zoom: 0},
         layers: [activeTileLayer],
