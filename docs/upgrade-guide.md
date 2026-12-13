@@ -6,6 +6,24 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ## Upgrading to v10
 
+### Default device
+
+If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
+
+On WebGPU, use `onDeviceInitialized` in place of `onWebGLInitialized`. The `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
+
+If you use `ContextMenuWidget` or call `MVTLayer.getRenderedFeatures()`, request WebGL2 on the owning Deck. Both APIs use synchronous picking.
+
+`SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### Experimental Tile2DLayer and MVT2DLayer
+
+For [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md) and [MVT2DLayer](./api-reference/geo-layers/mvt-2d-layer.md), import `Tileset2D` and `Tile2D` from `@loaders.gl/tiles/tileset-2d` (5.0.9 or later). Update external tilesets and `TilesetClass` subclasses to use that implementation. The classic `TileLayer` and `MVTLayer` continue to use deck.gl's tileset.
+
+- Replace `Tile2DHeader` in callbacks with `Tile2D`. Use `tile.isSettled` for completed requests and `tile.contentReady` for successful ones.
+- Read the viewport from `options.viewState` in traversal overrides. Set `lodStrategy` on the layer.
+- In custom [refinement callbacks](./api-reference/geo-layers/tileset-2d.md#refinement), call `setVisible(tile, visible)` instead of assigning `tile.isVisible`.
+
 ### @deck.gl/react
 
 `@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19.2 or later.
@@ -58,6 +76,13 @@ Apps that use Mapbox GL JS are not affected.
 
 Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
 
+### Shadows
+
+`DirectionalLight` and `SunLight` take [`castShadows`](./api-reference/core/directional-light.md#castshadows) in place of `_shadow`. `_shadow` remains as a deprecated alias and will be removed in v11. `LightingEffect` now renders shadows with luma.gl's `ShadowMapRenderer`, so they have soft edges and also work on WebGPU. The `shadow` shader module and `shadowPlugin` exports are no longer used by `LightingEffect` and are deprecated.
+
+- If you set `_shadow: true` on one of several directional lights, set `castShadows: true` on each light that should cast. Before, one flagged light made every directional light of the effect cast, each at a share of the shadow's strength. Now only flagged lights cast.
+- If a custom layer adds `shadowPlugin` or the `shadow` module, remove it. `LightingEffect` adds shadows to the shaders of every layer through `Layer.getShaders`, and a shader that also includes the legacy module fails with a shader module name collision while a light casts shadows. Models created outside `Layer.getShaders` no longer receive or cast `LightingEffect` shadows.
+
 ### GlobeView
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
@@ -81,32 +106,43 @@ as layer binary attributes. For direct buffer access, use `getGPUVectorData(vect
 from `@luma.gl/graph/api` and read its `buffer`, `byteOffset`, and `byteStride`
 instead of the former descriptor's `buffer`, `offset`, and `stride` fields.
 
-### Custom WebGPU layer draws
+### Custom layer draws
 
-If a custom WebGPU layer overrides `draw()`, forward deck.gl's pipeline parameters
-to each model. The inherited `Layer.draw()` already forwards them.
+If a custom layer overrides `draw()`, call `getModelDrawOptions()` for each model
+to apply deck.gl's draw-scoped state on WebGL and WebGPU. The inherited
+`Layer.draw()` already does this.
 
 ```typescript
 import type {LayerDrawOptions} from '@deck.gl/core';
 
 draw(options: LayerDrawOptions) {
   const {model} = this.state;
-  model.draw(options.renderPass, options.modelDrawOptions);
+  model.draw(options.renderPass, this.getModelDrawOptions(model, options));
 }
 ```
 
-The draw options include the layer polygon offset. luma.gl applies depth bias to
-WebGPU triangle pipelines and ignores it for points and lines. GPU vector and
-table models also accept these options in `drawBatches()`, and WebGPU indirect
-draws accept them in `drawIndirect()`.
+GPU vector and table models accept these options in `drawBatches()`, and WebGPU
+indirect draws accept them in `drawIndirect()`. Dynamic `renderPassParameters`
+are already active during the layer and extension callbacks. Pass additional
+dynamic overrides to `Model.draw()` when they apply to an individual model.
+Custom code that relies on raw WebGL context state must apply that state explicitly.
 
-Dynamic `renderPassParameters` are already active during the layer and extension
-callbacks. Pass additional dynamic overrides to `Model.draw()` when they apply to
-an individual model.
+### Deprecated `Layer.parameters`
+
+The [`parameters` layer prop](./api-reference/core/layer.md#parameters) is deprecated.
+Existing layer props continue to apply. Custom layers that draw models directly can
+supply pipeline parameters through the model's draw options.
+
+### Deprecated `getPolygonOffset`
+
+Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck.gl's
+automatic offset and preserves any bias set on a model. Fixed offsets can still be
+set through the legacy `parameters` prop. Legacy callbacks remain supported, with
+their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `^10.0.3`.
+Update direct luma.gl dependencies to `~10.0.5`.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -124,8 +160,8 @@ for font atlases.
 Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which
 replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points.
 Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
-Use `@luma.gl/graph/gpu-simple-graph` for the legacy evaluator operations.
-WebGPU evaluator operations use `/gpu-simple-graph/webgpu`.
+Use `@luma.gl/graph/gpgpu` for evaluator operations.
+WebGPU evaluator operations use `/gpgpu/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
 `@luma.gl/core/test-utils`. The Arrow integration is now published,
 so website builds no longer require a pinned luma.gl source checkout.
@@ -165,8 +201,9 @@ Use explicit `ShaderInjection` arrays for ordered injections and
 language-qualified keys for GLSL-only plugins. `Layer.getShaders` still installs
 picking injections when its `modules` includes deck's `picking` module. Custom models
 constructed outside that method must pass `plugins: [pickingPlugin]` from
-`@deck.gl/core` to install the picking module and its injections. Similarly, use
-`shadowPlugin` instead of adding `shadow` alone to a custom model.
+`@deck.gl/core` to install the picking module and its injections. `shadowPlugin` and
+the `shadow` module are deprecated, and `LightingEffect` shadows apply only to models
+created through `Layer.getShaders`; see [Shadows](#shadows).
 
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
@@ -182,7 +219,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `^5.0.5` and math.gl dependencies to `^5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.9` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |

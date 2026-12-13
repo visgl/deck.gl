@@ -387,7 +387,9 @@ export default abstract class AggregationLayer<
       this.state.aggregatorViewport &&
       !this.state.clipByInstance &&
       // Globe clipping already uses camera-independent Mercator bounds from ClipExtension.
-      !(this.state.aggregatorViewport instanceof GlobeViewport)
+      !(this.state.aggregatorViewport instanceof GlobeViewport) &&
+      // ClipExtension projects the entire custom outline, including its fallback bounds.
+      !project.isCustomProjection(this.state.aggregatorViewport)
     ) {
       const bounds = (this.props as this['props'] & {clipBounds: number[]}).clipBounds;
       if (bounds) {

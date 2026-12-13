@@ -32,6 +32,7 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 - With `_cameraRelative`, a `'lnglat-offsets'` layer (or a `'lnglat'` layer with a nonzero `coordinateOrigin`) adds its `coordinateOrigin` to each position in 32-bit floats before the camera-relative projection. Near the camera, these positions can be off by up to about 1 meter.
 - Supports layers in `'lnglat'` (the default value of the `coordinateSystem` prop) and `'meter-offsets'` coordinates.
 - Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
+- [`ScatterplotLayer`](../layers/scatterplot-layer.md) draws each circle as a flat disc, so a large circle does not follow the curve of the globe. To draw one that does, use a circle polygon (for example from turf's `circle`) in a [`GeoJsonLayer`](../layers/geojson-layer.md) and set `resolution`.
 - A layer shared across views prepares one set of geometry using the first viewport in which it is eligible to draw during a non-picking pass. To prepare geometry separately for a map and a globe, use separate layer instances with distinct IDs and filter each to its own viewport using [`layerFilter`](./deck.md#layerfilter).
 - These layers currently do not work in this view:
   + Aggregation layers: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer`, `ScreenGridLayer`
