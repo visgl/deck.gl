@@ -257,6 +257,9 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       } else if (
         this.constant ||
         !this.buffer ||
+        // A noAlloc updater can reuse a buffer whose external layout had a different size.
+        // Only setData restores the declared component count and stride.
+        (noAlloc && this.getAccessor().size !== this.size) ||
         this.buffer.byteLength < (this.value as TypedArray).byteLength + this.byteOffset
       ) {
         if (this.constant) {

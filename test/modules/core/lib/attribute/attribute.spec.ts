@@ -605,6 +605,34 @@ test('Attribute#updateBuffer#noAlloc', () => {
   attribute.delete();
 });
 
+test('Attribute#updateBuffer restores XYZ after an external XY buffer', () => {
+  const positions = new Attribute(device, {
+    id: 'positions',
+    size: 3,
+    type: 'float64',
+    fp64: true,
+    noAlloc: true,
+    update: attribute => {
+      attribute.value = new Float64Array([1, 2, 0, 3, 4, 0]);
+    }
+  });
+
+  try {
+    // The first XYZ upload grows the buffer. The second reuses it.
+    for (let pass = 0; pass < 2; pass++) {
+      positions.setExternalBuffer({size: 2, value: new Float64Array([1, 2, 3, 4])});
+      expect(positions.getBufferLayout().byteStride).toBe(16);
+
+      positions.setExternalBuffer();
+      positions.setNeedsUpdate();
+      positions.updateBuffer({numInstances: 2, data: [], props: {}, context: null});
+      expect(positions.getBufferLayout().byteStride).toBe(24);
+    }
+  } finally {
+    positions.delete();
+  }
+});
+
 test('Attribute#standard accessor - variable width', () => {
   const TEST_PROPS = {
     data: [
