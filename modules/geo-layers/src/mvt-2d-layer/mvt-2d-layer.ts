@@ -18,7 +18,8 @@ import {load} from '@loaders.gl/core';
 import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
 import {getVectorTileLoadOptions} from '../mvt-layer/vector-tile-load-options';
 import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
-import {getURLFromTemplate, type Tile2DHeader, type TileLoadProps} from '../tileset-2d/index';
+import type {Tile2D, TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
+import {getURLFromTemplate} from '../tileset-2d/index';
 
 /** GeoJSON features decoded in normalized tile-local coordinates. */
 export type MVT2DData = Array<any>;
@@ -192,7 +193,7 @@ export class MVT2DLayer extends Tile2DLayer<
   }
 
   /** Highlight matching feature IDs across every tile of this consumer. */
-  getSubLayerPropsByTile(tile: Tile2DHeader<MVT2DData>, layer?: Layer): Record<string, any> {
+  getSubLayerPropsByTile(tile: Tile2D<MVT2DData>, layer?: Layer): Record<string, any> {
     const {uniqueIdProperty, highlightedFeatureId} = this.props;
     const state = this.state;
     const explicit = highlightedFeatureId !== null && highlightedFeatureId !== undefined;

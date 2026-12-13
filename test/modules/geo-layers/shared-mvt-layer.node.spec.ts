@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
 import {
-  Tileset2D,
   tile2DDeckAdapter,
   _MVT2DLayer as MVT2DLayer,
   _Tile2DLayer as Tile2DLayer

@@ -2,15 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {Tileset2D, type Tileset2DAdapter} from '@loaders.gl/tiles/tileset-2d';
 import {OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {
-  Tile2DHeader,
-  Tileset2D,
-  tile2DDeckAdapter,
-  type Tileset2DAdapter,
-  _Tile2DLayer as Tile2DLayer
-} from '@deck.gl/geo-layers';
+import {Tile2DHeader, tile2DDeckAdapter, _Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
 import {RequestScheduler, type TileSource} from '@loaders.gl/core/loader-utils';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {describe, expect, it} from 'vitest';
@@ -286,13 +281,13 @@ describe('Tile2DLayer', () => {
     });
 
     const tilesetOptions = (layer as any)._getTilesetOptions();
-    expect(tilesetOptions.tileSource).toBe(source);
+    expect(tilesetOptions.source).toBe(source);
     expect(tilesetOptions.getTileData).toBeUndefined();
     expect(tilesetOptions).not.toHaveProperty('minZoom');
     expect(tilesetOptions).not.toHaveProperty('maxZoom');
   });
 
-  it('forwards lodStrategy to the owned tileset', () => {
+  it('keeps lodStrategy on the layer for per-view coverage', () => {
     const data = 'https://example.com/{z}/{x}/{y}.json';
     const coverageLayer = new Tile2DLayer({
       id: 'shared-tile-coverage',
@@ -301,7 +296,8 @@ describe('Tile2DLayer', () => {
     });
     const defaultLayer = new Tile2DLayer({id: 'shared-tile-default', data});
 
-    expect((coverageLayer as any)._getTilesetOptions().lodStrategy).toBe('coverage');
+    expect(coverageLayer.props.lodStrategy).toBe('coverage');
+    expect((coverageLayer as any)._getTilesetOptions()).not.toHaveProperty('lodStrategy');
     expect((defaultLayer as any)._getTilesetOptions()).not.toHaveProperty('lodStrategy');
   });
 
@@ -413,7 +409,7 @@ describe('Tile2DLayer', () => {
         viewState: 'missing-adapter',
         zRange: null
       })
-    ).toThrow('Tileset2D requires an adapter for non-viewport traversal.');
+    ).toThrow('Tileset2D requires an adapter');
 
     tileset.finalize();
   });
@@ -556,7 +552,9 @@ describe('Tile2DLayer', () => {
     await waitFor(() => view.isLoaded, 'expected errored tiles to settle');
 
     expect(errors).toBeGreaterThan(0);
-    expect(view.selectedTiles?.every(tile => tile.isLoaded && tile.content === null)).toBe(true);
+    expect(
+      view.selectedTiles?.every(tile => tile.contentState === 'failed' && tile.content === null)
+    ).toBe(true);
 
     view.finalize();
     tileset.finalize();

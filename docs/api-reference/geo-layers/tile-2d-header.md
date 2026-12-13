@@ -1,6 +1,6 @@
 # Tile2DHeader
 
-`Tile2DHeader<DataT>` is a cache entry owned by [Tileset2D](./tileset-2d.md). The same header and decoded `content` are reused by every [Tile2DLayer](./tile-2d-layer.md) or [MVT2DLayer](./mvt-2d-layer.md) consumer selecting that tile. Applications normally receive it in `renderSubLayers`, tile callbacks, or picking info rather than instantiate it themselves.
+`Tile2DHeader<DataT>` is a cache entry used by the classic [TileLayer](./tile-layer.md). The experimental [Tile2DLayer](./tile-2d-layer.md) and [MVT2DLayer](./mvt-2d-layer.md) receive `Tile2D` from `@loaders.gl/tiles/tileset-2d` in callbacks, picking info and sublayer props. See [Tileset2D](./tileset-2d.md).
 
 ```ts
 import type {Tile2DHeader} from '@deck.gl/geo-layers';
@@ -29,7 +29,7 @@ The `_Tile2DHeader` compatibility export references the same class. Its legacy r
 | `parent`, `children` | Nearest retained ancestor and descendant links rebuilt by the tileset |
 | `userData` | Optional source/application metadata |
 
-`bbox` is a deprecated structured-bounds alias; use `boundingBox` in new code. `isSelected`, `isVisible`, `state`, and `layers` are compatibility **default-view** fields. They do not describe new layers' independent views. Custom refinement callbacks receive view-local facades carrying their own mutable flags. Use tileset stats for shared visibility counts, not these legacy flags.
+`bbox` is a deprecated structured-bounds alias; use `boundingBox` in new code. `isSelected`, `isVisible`, `state`, and `layers` are compatibility **default-view** fields. They do not describe new layers' independent views. For loaders.gl tiles, use the [view-local visibility setter](./tileset-2d.md#refinement) in custom refinement callbacks.
 
 ## Ownership
 

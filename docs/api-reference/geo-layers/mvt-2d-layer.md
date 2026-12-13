@@ -16,7 +16,8 @@ Import this layer as `_MVT2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its 
 Decoded tiles always use normalized local coordinates. Map consumers apply a tile transform; globe consumers and low-zoom map extrusions use WGS84 geometry so heights scale at each vertex's latitude. Switching views does not invalidate decoded content or fetch a tile again while it remains cached. Each consumer retains its own rendering layers and GPU attributes.
 
 ```typescript
-import {_MVT2DLayer as MVT2DLayer, Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
+import {_MVT2DLayer as MVT2DLayer} from '@deck.gl/geo-layers';
 import type {MVT2DData} from '@deck.gl/geo-layers';
 
 const loader = new MVT2DLayer({
