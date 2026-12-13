@@ -169,18 +169,18 @@ new Tile3DLayer({
 
 The tileset options that matter most for performance and visual quality:
 
-| Option | Default | Effect |
-| --- | --- | --- |
-| `maximumScreenSpaceError` | `8` | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
-| `cacheBytes` | `536870912` (512 MiB) for 3D Tiles | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
-| `maximumCacheOverflowBytes` | `536870912` (512 MiB) for 3D Tiles | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
-| `memoryAdjustedScreenSpaceError` | `true` for 3D Tiles | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
-| `foveatedScreenSpaceError` | `true` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
-| `skipLevelOfDetail` | `true` for 3D Tiles | Skips intermediate levels of the tree on the way to the detail the view needs. |
-| `maximumDrawnScreenSpaceError` | `64` for 3D Tiles | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
-| `maxRequests` | `64` | The number of tile requests in flight at once. |
+| Option | Effect |
+| --- | --- |
+| `maximumScreenSpaceError` | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
+| `cacheBytes` | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
+| `maximumCacheOverflowBytes` | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
+| `memoryAdjustedScreenSpaceError` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
+| `foveatedScreenSpaceError` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
+| `skipLevelOfDetail` | Skips intermediate levels of the tree on the way to the detail the view needs. |
+| `maximumDrawnScreenSpaceError` | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
+| `maxRequests` | The number of tile requests in flight at once. |
 
-See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
+The [Tileset3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d) reference lists the default of each option. Some defaults differ between 3D Tiles and I3S. See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
 
 ### Cameras near the ground
 
@@ -198,7 +198,7 @@ loadOptions: {
 }
 ```
 
-While tiles load, a coarse tile stands in for the finer tiles that replace it. Near the camera its surface can cover finer tiles that have already arrived, and objects placed on the ground. From loaders.gl 5.0.8, `maximumDrawnScreenSpaceError` leaves out a tile that has children when its error is above 64 pixels, so that part of the view stays empty until finer tiles arrive. Lower values leave out more. Set it to `Infinity` to always draw the coarse tile, which suits a map seen from above where a gap shows more than a coarse surface.
+While tiles load, a coarse tile stands in for the finer tiles that replace it. Near the camera its surface can cover finer tiles that have already arrived, and objects placed on the ground. From loaders.gl 5.0.8, `maximumDrawnScreenSpaceError` leaves out a tile that has children when its error in pixels is above the limit, so that part of the view stays empty until finer tiles arrive. Lower values leave out more. Set it to `Infinity` to always draw the coarse tile, which suits a map seen from above where a gap shows more than a coarse surface.
 
 ## Displaying Credits
 
