@@ -13,6 +13,8 @@ import {Matrix4} from '@math.gl/core/matrix';
 import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 import {getGeographicBounds} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-traversal';
 import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D as SharedTileset} from '@loaders.gl/tiles/tileset-2d';
+import {Tile2DView} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 import {createTestViewport} from '../../core/viewports/test-crs';
 
 import {
@@ -599,6 +601,28 @@ test('Tileset2D#CustomProjectionView does not cull tiles when a screen corner ha
     tiles.filter(tile => tileset.isTileVisible(tile, smallRect)).length,
     'a small rectangle culls tiles'
   ).toBeLessThan(tiles.length);
+  const shared = new SharedTileset({getTileData: () => null, zoomOffset: 2});
+  const view = new Tile2DView(shared);
+  try {
+    view.update(viewport);
+    await vi.waitFor(() => expect(view.isLoaded).toBe(true));
+    view.update(viewport);
+    const ids = (rect: typeof cullRect) =>
+      view
+        .selectedTiles!.filter(tile => view.isTileVisible(tile, rect))
+        .map(tile => tile.id)
+        .sort();
+    expect(ids(cullRect)).toEqual(tiles.map(tile => tile.id).sort());
+    expect(ids(smallRect)).toEqual(
+      tiles
+        .filter(tile => tileset.isTileVisible(tile, smallRect))
+        .map(tile => tile.id)
+        .sort()
+    );
+  } finally {
+    view.finalize();
+    shared.finalize();
+  }
   tileset.finalize();
 });
 

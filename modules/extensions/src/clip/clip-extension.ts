@@ -7,7 +7,7 @@ import {LayerExtension, log, project} from '@deck.gl/core';
 
 import type {Layer} from '@deck.gl/core';
 import {
-  crossesAntimeridian,
+  spansAntimeridian,
   getBoundsCorners,
   projectBoundsToFlatCommon,
   projectToFlatCommon,
@@ -166,7 +166,7 @@ function getProjectedOutline(
   bounds: Readonly<[number, number, number, number]>,
   tolerance: number
 ): OutlineVertex[] {
-  if (crossesAntimeridian(layer, bounds) && wrapsAtAntimeridian(layer, bounds[1], bounds[3])) {
+  if (spansAntimeridian(layer, bounds) && wrapsAtAntimeridian(layer, bounds[1], bounds[3])) {
     log.warn(
       'ClipExtension skips clipping when clipBounds cross the antimeridian of a wrapping CRS'
     )();

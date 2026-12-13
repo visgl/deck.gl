@@ -10,7 +10,7 @@ import {
   PolygonLayer,
   ScatterplotLayer
 } from '@deck.gl/layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {_Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import {MaskExtension} from '@deck.gl/extensions';
 

@@ -89,6 +89,9 @@ test.for([
     expect(west.bounds[2]).toBeLessThan(centerX);
     expect(east.bounds[0]).toBeGreaterThan(centerX);
     expect(warn).toHaveBeenCalledTimes(1);
+    // The same interval can be supplied continuously in either world copy.
+    expect(getClipUniforms(projectPosition, [170, -20, 190, 20]).polygonSize).toBe(-1);
+    expect(getClipUniforms(projectPosition, [-190, -20, -170, 20]).polygonSize).toBe(-1);
   } finally {
     warn.mockRestore();
   }

@@ -19,7 +19,7 @@ class PlotDemo extends Component {
   static title = '3D Surface Explorer';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/plot`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/plot`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
