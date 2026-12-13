@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {Tile2D, Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
-import {Tileset2D, _Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
-import {MVT2DLayer, Tile2DLayer} from '@deck.gl/proposals/layers';
+import {
+  _Tileset2D,
+  tile2DDeckAdapter,
+  _MVT2DLayer as MVT2DLayer,
+  _Tile2DLayer as Tile2DLayer
+} from '@deck.gl/geo-layers';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 
 const viewport = (zoom = 4, longitude = 0) =>
@@ -32,7 +37,7 @@ describe('Tileset2D compatibility and independent consumers', () => {
       for (const tile of tileset.tiles) {
         expect(tileset.getTile(tile.index)).toBe(tile);
         (tileset as any)._getNearestAncestor(tile);
-        expect((tileset as any)._getRequestPriority(tile)).toBe(0);
+        expect(tileset.getTileRequestPriority(tile)).toBe(1);
       }
       expect(stats).not.toHaveBeenCalled();
       expect(selected).not.toHaveBeenCalled();
@@ -43,7 +48,7 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   });
 
-  it('publishes eviction stats once per batch without rescanning bytes per tile', async () => {
+  it('publishes eviction stats once per batch and releases cached bytes', async () => {
     const tileset = new Tileset2D({maxCacheSize: 100, getTileData: async () => ({byteLength: 16})});
     const view = new Tile2DView(tileset);
     try {
@@ -53,11 +58,11 @@ describe('Tileset2D compatibility and independent consumers', () => {
         view.update(viewport(5, longitude));
       }
       const stats = vi.spyOn(tileset as any, '_updateStats');
-      const bytes = vi.spyOn(tileset as any, '_updateTileByteSize');
+      const bytes = tileset.cacheByteSize;
       tileset.setOptions({maxCacheSize: 1});
       view.update(viewport(5, 120));
       expect(stats.mock.calls.length).toBeLessThanOrEqual(2);
-      expect(bytes).not.toHaveBeenCalled();
+      expect(tileset.cacheByteSize).toBeLessThan(bytes);
       expect(tileset.stats.get('Unloaded Tiles').count).toBeGreaterThan(1);
       expect(tileset.stats.get('Tiles In Cache').count).toBe(tileset.tiles.length);
       expect(tileset.cacheByteSize).toBe(tileset.tiles.length * 16);
@@ -70,45 +75,120 @@ describe('Tileset2D compatibility and independent consumers', () => {
   it('notifies stationary consumers of reloads and counts replacement bytes', async () => {
     const getTileData = vi.fn(async () => ({byteLength: 16}));
     const tileset = new Tileset2D({getTileData});
-    const view = new Tile2DView(tileset);
-    const currentViewport = viewport();
-    const onUpdate = vi.fn(() => view.update(currentViewport));
-    const unsubscribe = tileset.subscribe({onUpdate});
+    const current = viewport();
+    const layer = new Tile2DLayer({data: tileset});
+    layer.context = {viewport: current, layerManager: {getViewports: () => [current]}} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
     try {
-      view.update(currentViewport);
-      await vi.waitFor(() => expect(view.isLoaded).toBe(true));
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
       const tileCount = getTileData.mock.calls.length;
       expect(tileset.cacheByteSize).toBe(tileCount * 16);
       getTileData.mockResolvedValue({byteLength: 32});
+      vi.mocked(layer.setNeedsUpdate).mockClear();
       tileset.reloadAll();
-      expect(onUpdate).toHaveBeenCalledOnce();
+      expect(layer.setNeedsUpdate).toHaveBeenCalledOnce();
+      layer.updateState({changeFlags: {}} as any);
       await vi.waitFor(() => expect(tileset.cacheByteSize).toBe(tileCount * 32));
       expect(getTileData).toHaveBeenCalledTimes(tileCount * 2);
     } finally {
-      unsubscribe();
-      view.finalize();
+      layer.finalizeState();
       tileset.finalize();
     }
   });
 
-  it('uses one class and cache for legacy updates and new consumers', async () => {
-    expect(Tileset2D).toBe(_Tileset2D);
-    const getTileData = vi.fn(async ({id}) => ({id, byteLength: 16}));
-    const tileset = new Tileset2D({getTileData});
-    const view = new Tile2DView(tileset);
+  it.each([Tile2DLayer, MVT2DLayer])('creates a loaders.gl tileset for $layerName', async Layer => {
+    const current = viewport();
+    const layer = new Layer({data: 'tiles/{z}/{x}/{y}', getTileData: async () => []});
+    layer.context = {viewport: current, layerManager: {getViewports: () => [current]}} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
     try {
-      tileset.update(viewport());
-      view.update(viewport());
-      await vi.waitFor(() => expect(view.isLoaded && tileset.isLoaded).toBe(true));
-      tileset.update(viewport());
-      view.update(viewport());
-      expect(getTileData).toHaveBeenCalledTimes(tileset.selectedTiles!.length);
-      expect(view.selectedTiles![0]).toBe(tileset.selectedTiles![0]);
-      expect(tileset.tiles.some(tile => tile.isVisible)).toBe(true);
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      expect(layer.state.tileset).toBeInstanceOf(Tileset2D);
+      await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+      expect(layer.state.tileset!.selectedTiles[0]).toBeInstanceOf(Tile2D);
+    } finally {
+      layer.finalizeState();
+    }
+  });
+
+  it.each(['none', 'coverage'] as const)(
+    'refreshes invalidated fallback tiles with %s LOD',
+    async lodStrategy => {
+      const getTileData = vi.fn(async () => ({byteLength: 16}));
+      const tileset = new Tileset2D({getTileData, maxRequests: 0});
+      const view = new Tile2DView(tileset);
+      const current = viewport();
+      const options = {lodStrategy, zRange: null, modelMatrix: null};
+      try {
+        view.update(viewport(0));
+        const root = view.selectedTiles![0];
+        await root.whenReady();
+        view.update(current, options);
+        expect(view.isTileVisible(root)).toBe(true);
+        if (lodStrategy === 'coverage') {
+          await Promise.all(tileset.tiles.map(tile => tile.whenReady()));
+          view.update(current, options);
+          expect(view.isTileVisible(root)).toBe(false);
+        }
+        tileset.invalidateTile(root);
+        expect(view.needsReload).toBe(true);
+        const previous = root.content;
+        view.update(current, options);
+        await root.whenReady();
+        expect(root.contentReady).toBe(true);
+        expect(root.content).not.toBe(previous);
+        expect(view.needsReload).toBe(false);
+      } finally {
+        view.finalize();
+        tileset.finalize();
+      }
+    }
+  );
+
+  it('changes coverage on a stationary view without changing other consumers', () => {
+    const tileset = new Tileset2D({getTileData: async () => []});
+    const first = new Tile2DView(tileset);
+    const second = new Tile2DView(tileset);
+    const current = viewport();
+    try {
+      first.update(current);
+      second.update(current);
+      expect(tileset.tiles.every(tile => tile.zoom === 4)).toBe(true);
+      first.update(current, {lodStrategy: 'coverage', zRange: null, modelMatrix: null});
+      const root = tileset.getTile({x: 0, y: 0, z: 0});
+      expect(root?.contentState).toBe('loading');
+      expect(second.selectedTiles?.every(tile => tile.zoom === 4)).toBe(true);
+      first.update(current);
+      expect(root?.contentState).toBe('unloaded');
+    } finally {
+      first.finalize();
+      second.finalize();
+      tileset.finalize();
+    }
+  });
+
+  it('shares a loaders.gl cache across new consumers while keeping the classic class separate', async () => {
+    expect(Tileset2D).not.toBe(_Tileset2D);
+    const getTileData = vi.fn(async () => []);
+    const tileset = new Tileset2D({getTileData});
+    const first = new Tile2DView(tileset);
+    const second = new Tile2DView(tileset);
+    try {
+      first.update(viewport());
+      second.update(viewport());
+      await vi.waitFor(() => expect(first.isLoaded && second.isLoaded).toBe(true));
+      expect(getTileData).toHaveBeenCalledTimes(tileset.selectedTiles.length);
+      expect(first.selectedTiles![0]).toBe(second.selectedTiles![0]);
       expect(new Tile2DLayer({data: tileset}).props.data).toBe(tileset);
       expect(new MVT2DLayer({data: tileset}).props.data).toBe(tileset);
     } finally {
-      view.finalize();
+      first.finalize();
+      second.finalize();
       tileset.finalize();
     }
   });
@@ -167,7 +247,7 @@ describe('Tileset2D compatibility and independent consumers', () => {
         allowed.has(index.z)
           ? Promise.resolve([])
           : new Promise<any[]>(resolve => pending.push(() => resolve([])));
-      const legacy = new Tileset2D({getTileData, refinementStrategy});
+      const legacy = new _Tileset2D({getTileData, refinementStrategy});
       const shared = new Tileset2D({getTileData, refinementStrategy});
       const view = new Tile2DView(shared);
       const assertParity = (nextViewport: WebMercatorViewport) => {
@@ -207,7 +287,7 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   );
 
-  it('isolates callback refinement flags between views and the default consumer', async () => {
+  it('isolates callback refinement flags between views', async () => {
     const tileset = new Tileset2D({getTileData: async () => []});
     const first = new Tile2DView(tileset);
     const second = new Tile2DView(tileset);
@@ -217,15 +297,17 @@ describe('Tileset2D compatibility and independent consumers', () => {
       await vi.waitFor(() => expect(first.isLoaded).toBe(true));
       second.update(viewport());
       const tile = second.selectedTiles![0];
+      const order = tileset.tiles.map(entry => entry.id);
       tileset.setOptions({
-        refinementStrategy: tiles => {
-          for (const t of tiles) t.isVisible = false;
+        refinementStrategy: (tiles, setVisible) => {
+          for (const t of tiles.reverse()) setVisible(t, false);
         }
       });
       first.update(viewport());
+      expect(tileset.tiles.map(entry => entry.id)).toEqual(order);
       expect(first.isTileVisible(tile)).toBe(false);
       expect(second.isTileVisible(tile)).toBe(true);
-      expect(tile.isVisible).toBe(false);
+      expect(tile).not.toHaveProperty('isVisible');
     } finally {
       first.finalize();
       second.finalize();
@@ -254,11 +336,15 @@ describe('Tileset2D compatibility and independent consumers', () => {
   });
 
   it('shares tile selection with the standard adapter, including fractional offsets', () => {
-    const tileset = new Tileset2D({getTileData: async () => [], zoomOffset: -0.5});
+    const tileset = new Tileset2D({
+      adapter: tile2DDeckAdapter,
+      getTileData: async () => [],
+      zoomOffset: -0.5
+    });
     const fixedViewport = viewport(3.5);
     const context = {viewState: fixedViewport, tileSize: 512, zRange: null, zoomOffset: -0.5};
     expect(tile2DDeckAdapter.getTileIndices(context)).toEqual(
-      tileset.getTileIndices({viewport: fixedViewport, zRange: null})
+      tileset.getTileIndices({viewState: fixedViewport, zRange: null})
     );
     tileset.finalize();
   });
@@ -398,11 +484,11 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   });
 
-  it('passes the compatibility viewport field to subclass traversal hooks', () => {
+  it('passes the viewport as viewState to subclass traversal hooks', () => {
     const fixedViewport = viewport();
     class CustomTileset extends Tileset2D {
       getTileIndices(options: Parameters<Tileset2D['getTileIndices']>[0]) {
-        expect(options.viewport).toBe(fixedViewport);
+        expect(options.viewState).toBe(fixedViewport);
         return super.getTileIndices(options);
       }
     }

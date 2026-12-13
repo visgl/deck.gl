@@ -14,7 +14,7 @@ class Google3dTilesDemo extends Component {
   static title = 'Photorealistic 3D Tiles';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/google-3d-tiles`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/google-3d-tiles`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
