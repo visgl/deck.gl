@@ -217,7 +217,7 @@ If supplied, `getTileData` is called to retrieve the data of each tile. It recei
 
 It should return either the tile data or a Promise that resolves to the tile data.
 
-This prop is not required if `data` points to a supported format (JSON or image by default). Additional formats may be added by registering [loaders.gl](https://loaders.gl/modules/core/docs/api-reference/register-loaders) modules.
+This prop is not required if `data` points to a supported format (JSON or image by default). Additional formats may be added by registering [loaders.gl](https://loaders.gl/docs/modules/core/api-reference/register-loaders) modules.
 
 It is recommended to pass `signal` to any `fetch` calls and check its `aborted` property before doing any expensive computation. If `signal` is aborted, then throw or return falsy from `getTileData` so the data is not cached; do not return incomplete data. If `signal` is aborted, but `getTileData` still returns a truthy response, then its data will be cached.
 
