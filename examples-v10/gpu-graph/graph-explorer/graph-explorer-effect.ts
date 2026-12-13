@@ -531,7 +531,7 @@ export class GraphExplorerEffect implements Effect {
         buffer,
         format: 'uint32',
         length: values.length,
-        ownsBuffer: false
+        bufferOwnership: 'borrow'
       });
     });
     const vector = new GPUVector<'uint32'>({

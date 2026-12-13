@@ -46,14 +46,6 @@ export class Tile2DHeader<DataT = any> {
   zoom!: number; // assigned _always_ with result of `getTileZoom`
   /** Optional application metadata associated with this tile. */
   userData?: Record<string, any>; // _may be_ assigned with result of `getTileMetadata`
-  /** Native matrix identifier when using a TileMatrix adapter. */
-  tileMatrix?: string;
-  /** Approximate longitude/latitude ring for request priority. */
-  outline?: number[][] | null;
-  /** Native coordinate reference system of the tile bounds. */
-  crs?: string;
-  /** Logical width and height of a native tile in pixels. */
-  tileSize?: readonly [number, number];
   /** Bounds in the form [[minX, minY], [maxX, maxY]]. */
   boundingBox!: [min: number[], max: number[]]; // assigned _always_ with bbox from `getTileMetadata`
 
@@ -107,11 +99,6 @@ export class Tile2DHeader<DataT = any> {
         [value.west, value.south],
         [value.east, value.north]
       ];
-    } else if (this.index.tileMatrix !== undefined) {
-      this.boundingBox = [
-        [value.left, value.bottom],
-        [value.right, value.top]
-      ];
     } else {
       this.boundingBox = [
         [value.left, value.top],
@@ -159,13 +146,12 @@ export class Tile2DHeader<DataT = any> {
     onLoad,
     onError
   }: TileLoadDataProps<DataT>): Promise<void> {
-    const {index, id, bbox, userData, zoom, tileMatrix, crs, tileSize} = this;
+    const {index, id, bbox, userData, zoom} = this;
     const loaderId = this._loaderId;
 
     this._abortController = new AbortController();
     const {signal} = this._abortController;
 
-    // @ts-expect-error (2345) loaders.gl's RequestScheduler callback type is too narrow.
     const requestToken = await requestScheduler.scheduleRequest(this, getRequestPriority);
 
     if (!requestToken) {
@@ -181,15 +167,7 @@ export class Tile2DHeader<DataT = any> {
     let tileData: DataT | null = null;
     let error;
     try {
-      tileData = await getData({
-        index,
-        id,
-        bbox,
-        userData,
-        zoom,
-        signal,
-        ...(tileMatrix !== undefined && {tileMatrix, crs, tileSize})
-      });
+      tileData = await getData({index, id, bbox, userData, zoom, signal});
     } catch (err) {
       error = err || true;
     } finally {

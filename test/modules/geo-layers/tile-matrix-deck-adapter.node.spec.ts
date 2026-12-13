@@ -5,14 +5,16 @@
 import {expect, test, vi} from 'vitest';
 import {OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
 import {
-  createTileMatrixDeckAdapter,
-  Tileset2D,
-  _Tile2DView as Tile2DView,
-  _getURLFromTemplate as getURLFromTemplate,
-  type TileLoadProps
+  _createTileMatrixDeckAdapter as createTileMatrixDeckAdapter,
+  _Tile2DLayer as Tile2DLayer,
+  _getURLFromTemplate as getURLFromTemplate
 } from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
-import type {TileMatrixSelectionGrid} from '@loaders.gl/tiles/tileset-2d';
+import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
+import {
+  Tileset2D,
+  type TileLoadProps,
+  type TileMatrixSelectionGrid
+} from '@loaders.gl/tiles/tileset-2d';
 
 const grid: TileMatrixSelectionGrid = {
   tileMatrixSet: {
@@ -52,17 +54,15 @@ test('TileMatrix headers, source requests, URL templates and refinement retain n
     adapter,
     getTileData
   });
-  const tileset = new Tileset2D({
-    adapter,
-    getTileData: (request: TileLoadProps) => layer.getTileData(request)
-  });
+  const tileset = new Tileset2D(layer._getTilesetOptions());
+  const view = new Tile2DView(tileset);
 
   try {
-    tileset.update(viewport);
-    const [tile] = tileset.selectedTiles!;
+    view.update(viewport);
+    const [tile] = view.selectedTiles!;
     const {index} = tile;
     expect(tileset.getTile({...index, x: 1}, true)).toBe(tile);
-    await tile.data;
+    await tile.whenReady();
     expect(tile.boundingBox).toEqual([
       [100, 198],
       [108, 200]
@@ -83,6 +83,7 @@ test('TileMatrix headers, source requests, URL templates and refinement retain n
     tileset.prepareTiles();
     expect(tile.parent).toBe(parent);
   } finally {
+    view.finalize();
     tileset.finalize();
   }
 });
@@ -115,7 +116,7 @@ test('native minZoom skips a coarse unbounded view before enumerating finer tile
   expect(native.getTileIndices({...context, minZoom: 1, extent: [0, 0, 256, 256]})).toHaveLength(1);
 });
 
-test('native bounds keep visible tiles pickable and use geographic outlines for request priority', () => {
+test('native UTM tiles keep approximate outlines separate from conservative bounds', () => {
   const viewState = new WebMercatorViewport({
     width: 800,
     height: 600,
@@ -140,15 +141,11 @@ test('native bounds keep visible tiles pickable and use geographic outlines for 
   });
   const view = new Tile2DView(tileset);
   try {
-    tileset.update(viewState);
-    const [tile] = tileset.selectedTiles!;
-    const pick = {x: 0, y: 0, width: 800, height: 600};
-    expect(tileset.isTileVisible(tile, pick)).toBe(true);
-    expect(tileset._getRequestPriority(tile)).toBe(0);
-    expect(getViewFrame).toHaveBeenCalledTimes(1);
     view.update(viewState);
-    expect(view.isTileVisible(tile, pick)).toBe(true);
-    expect(getViewFrame).toHaveBeenCalledTimes(2);
+    const [tile] = view.selectedTiles!;
+    expect(tile.outline?.length).toBeGreaterThan(0);
+    expect(tile.cullBoundingBox).toBeNull();
+    expect(getViewFrame).toHaveBeenCalledTimes(1);
     expect(() => getURLFromTemplate('/{tileMatrix}/{-y}/{x}', tile)).toThrow('require {y}');
   } finally {
     view.finalize();
@@ -156,20 +153,35 @@ test('native bounds keep visible tiles pickable and use geographic outlines for 
   }
 });
 
-test('coverage and refinement stop when an adapter returns a parent at the same level', () => {
-  const tileset = new Tileset2D({
-    adapter: {...adapter, getParentIndex: index => index},
-    lodStrategy: 'coverage',
-    getTileData: () => null
-  });
-  const view = new Tile2DView(tileset);
-  try {
-    view.update(viewport);
-    expect(view.selectedTiles).toHaveLength(1);
-    expect(view.selectedTiles![0].parent).toBeNull();
-    expect(tileset.tiles).toHaveLength(1);
-  } finally {
-    view.finalize();
-    tileset.finalize();
-  }
+test('native geographic grids forward conservative bounds from loaders.gl', () => {
+  const native = createTileMatrixDeckAdapter(
+    {
+      tileMatrixSet: {
+        crs: 'EPSG:4326',
+        matrices: [
+          {
+            id: 'root',
+            resolution: 1,
+            origin: [0, 10],
+            cornerOfOrigin: 'topLeft',
+            tileSize: [2, 2],
+            matrixSize: [1, 1]
+          }
+        ]
+      }
+    },
+    {
+      cacheNamespace: 'geographic',
+      getViewFrame: () => ({crs: 'EPSG:4326', extent: [0, 8, 2, 10], resolution: 1}),
+      toLngLat: ([x, y]) => [x, y]
+    }
+  );
+  const context = {viewState: viewport, tileSize: 2};
+  const [index] = native.getTileIndices(context);
+  const box = native.getTileCullBoundingBox!(context, index)!;
+  // loaders.gl expands the box slightly to avoid dropping points on the boundary.
+  expect(box.west).toBeCloseTo(0, 8);
+  expect(box.south).toBeCloseTo(8, 8);
+  expect(box.east).toBeCloseTo(2, 8);
+  expect(box.north).toBeCloseTo(10, 8);
 });

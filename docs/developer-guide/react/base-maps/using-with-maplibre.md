@@ -20,8 +20,8 @@ guide covers the same integration without `@deck.gl/react`.
   See deck.gl's
   [interleaved mode](../../base-maps/using-with-maplibre.md#interleaved)
   description.
-- **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside
-  the MapLibre controls container. See deck.gl's
+- **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas directly
+  above the map, below MapLibre's markers, popups and controls. See deck.gl's
   [overlaid mode](../../base-maps/using-with-maplibre.md#overlaid)
   description.
 - **Reverse controlled:** map roots do not support this mode. See

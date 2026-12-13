@@ -285,6 +285,10 @@ function createShadowUniforms(
   return uniforms;
 }
 
+/**
+ * Legacy single-map shadow module.
+ * @deprecated `LightingEffect` no longer uses this module. Removed in v11.
+ */
 const shadowModule = {
   name: 'shadow',
   dependencies: [project],
@@ -326,7 +330,10 @@ type NumberArray16 = [
   number
 ];
 
-/** Shadow injection target contributions and uniforms for custom model assembly. */
+/**
+ * Shadow injection target contributions and uniforms for custom model assembly.
+ * @deprecated `LightingEffect` no longer uses this module. Removed in v11.
+ */
 export const shadowPlugin: ShaderPlugin = {
   name: 'shadow',
   module: shadowModule,

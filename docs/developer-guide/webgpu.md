@@ -112,7 +112,7 @@ The table below covers the public effect classes exported by `@deck.gl/core`.
 
 | Module | Effect | WebGL | WebGPU | Notes |
 | --- | --- | --- | --- | --- |
-| `@deck.gl/core` | [`LightingEffect`](../api-reference/core/lighting-effect.md) | ✅ | ✅ | Material lighting works on both backends. The legacy `DirectionalLight._shadow` option is WebGL-only and will remain so. |
+| `@deck.gl/core` | [`LightingEffect`](../api-reference/core/lighting-effect.md) | ✅ | ✅ | Material lighting and [`castShadows`](../api-reference/core/directional-light.md#castshadows) shadows work on both backends. |
 | `@deck.gl/core` | [`PostProcessEffect`](../api-reference/core/post-process-effect.md) | ✅ | ✅ | WebGPU requires effect passes with WGSL source. |
 | `@deck.gl/core` | [`ShadowMapEffect`](../api-reference/core/shadow-map-effect.md) | ❌ | ✅ | Provides soft, cascaded shadows for one directional light and one viewport with a finite, positive camera depth range. |
 

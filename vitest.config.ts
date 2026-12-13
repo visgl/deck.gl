@@ -127,13 +127,6 @@ const aliases = {
 // Linked private luma.gl peers must share resource classes and Arrow types with deck.gl.
 const linkedPeerDedupe = ['@luma.gl/core', '@luma.gl/engine', '@luma.gl/graph', '@luma.gl/shaders', 'apache-arrow'];
 
-// Browser aliases - redirect @deck.gl/test-utils to vitest entry for backwards compatibility
-// until all tests are migrated to import from @deck.gl/test-utils/vitest explicitly
-const browserAliases = {
-  ...aliases,
-  '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src/vitest.ts')
-};
-
 // Shared coverage configuration
 const coverageConfig: TestUserConfig["coverage"] = {
   provider: 'v8' as const,
@@ -238,7 +231,10 @@ const projects = [
           testTimeout: 30000,
           typecheck: {
             enabled: true,
-            include: ['test/modules/react/fiber/**/*.test-d.{ts,tsx}'],
+            include: [
+              'test/modules/react/fiber/**/*.test-d.{ts,tsx}',
+              'test/modules/layers/**/*.test-d.ts'
+            ],
             tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },
           sequence: {groupOrder: 1}
@@ -260,27 +256,12 @@ const projects = [
         }
       },
 
-      // Tape compatibility project - verifies the legacy @deck.gl/test-utils entry point
-      {
-        extends: true,
-        resolve: {alias: aliases},
-        test: {
-          name: 'tape-compat',
-          environment: 'node',
-          include: ['test/smoke/**/*.tape.spec.js'],
-          globals: false,
-          testTimeout: 30000,
-          setupFiles: ['./test/setup/vitest-node-setup.ts'],
-          sequence: {groupOrder: 0}
-        }
-      },
-
       // Headless project - unit tests in headless browser
       // Used by test-headless and test-ci
       {
         extends: true,
         define: {...renderTestDefine},
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -323,7 +304,7 @@ const projects = [
       // Used by test-browser
       {
         extends: true,
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -355,7 +336,7 @@ const projects = [
       {
         extends: true,
         define: renderTestDefine,
-        resolve: {alias: browserAliases},
+        resolve: {alias: aliases},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,

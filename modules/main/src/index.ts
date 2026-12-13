@@ -116,13 +116,15 @@ export {
   Tileset2D,
   Tile2DHeader,
   tile2DDeckAdapter,
-  createTileMatrixDeckAdapter,
+  _createTileMatrixDeckAdapter,
   /** @deprecated Use Tileset2D. */
   _Tileset2D,
   TripsLayer,
   Tile3DLayer,
   TerrainLayer,
   MVTLayer,
+  _Tile2DLayer,
+  _MVT2DLayer,
   GeohashLayer
 } from '@deck.gl/geo-layers';
 
@@ -139,7 +141,19 @@ export type {MapLibreOverlayProps} from '@deck.gl/maplibre';
 // REACT BINDINGS PACKAGE
 //
 
-export {default, DeckGL} from '@deck.gl/react/legacy';
+export {
+  DeckGL,
+  createDeckGL,
+  Html,
+  useAfterRender,
+  useDeck,
+  useProjection,
+  useViewState,
+  createEffectComponent,
+  createLayerComponent,
+  createViewComponent,
+  createWidgetComponent
+} from '@deck.gl/react';
 
 //
 // WIDGETS PACKAGE
@@ -237,6 +251,10 @@ export type {
 
 export type {
   MVTLayerProps,
+  MVT2DData,
+  MVT2DLayerProps,
+  Tile2DLayerProps,
+  Tile2DLayerPickingInfo,
   QuadkeyLayerProps,
   RefinementStrategy,
   TileLoadProps,
@@ -249,7 +267,14 @@ export type {
   TileLayerProps
 } from '@deck.gl/geo-layers';
 
-export type {DeckGLProps, DeckGLRef, DeckGLContextValue} from '@deck.gl/react/legacy';
+export type {
+  DeckGLProps,
+  DeckGLRootProps,
+  OnDeckChange,
+  HtmlProps,
+  Projection,
+  WidgetComponentOptions
+} from '@deck.gl/react';
 
 export type {
   FullscreenWidgetProps,

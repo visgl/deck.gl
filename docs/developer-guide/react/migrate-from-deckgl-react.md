@@ -119,11 +119,16 @@ function child of `<Html>` receives the view state of its view, like the `viewSt
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
   <MapView id="minimap" x="75%" width="25%" height="25%" />
-  <Html viewId="minimap">
+  <Html viewId="minimap" pointerEvents="none">
     {viewState => <span className="label">Zoom {viewState.zoom.toFixed(1)}</span>}
   </Html>
 </DeckGL>
 ```
+
+Content in `<Html>` takes pointer input, so buttons and links work. That input no longer reaches
+deck.gl, as it did in `@deck.gl/react` 9: a pan or zoom does not start on the content, and the
+hover ends when the pointer moves onto it. Set `pointerEvents="none"` on content that only shows
+something, such as a label or a marker.
 
 To pin content to a position, which needed `viewport.project` in a function child, use the
 `position` prop. It moves with the camera without a React render:
@@ -139,10 +144,29 @@ To pin content to a position, which needed `viewport.project` in a function chil
 
 // After
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-  <Html position={[-122.45, 37.78]}>
+  <Html position={[-122.45, 37.78]} pointerEvents="none">
     <div className="marker" />
   </Html>
 </DeckGL>
+```
+
+### Read events on a map root
+
+On a map root the map receives input first, which changes two things for an app that had `<Map>`
+as a child of `DeckGL`:
+
+- A callback's `event.srcEvent` is the map's event. The browser event is
+  `event.srcEvent.originalEvent` on Mapbox and MapLibre, and `event.srcEvent.domEvent` on Google
+  Maps.
+- The map's own gestures run. Shift-drag starts a box zoom on Mapbox and MapLibre, for example;
+  turn a gesture off with the map's prop, such as `boxZoom={false}`.
+
+```tsx
+// Before
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />
+
+// After
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.originalEvent.shiftKey)} />
 ```
 
 ### Remove unsupported children

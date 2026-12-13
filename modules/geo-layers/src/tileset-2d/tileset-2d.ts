@@ -15,13 +15,7 @@ import {Matrix4, equals, NumericArray} from '@math.gl/core/matrix';
 
 import {Tile2DHeader} from './tile-2d-header';
 
-import {
-  getTileIndices,
-  tileToBoundingBox,
-  getCullBounds,
-  transformBox,
-  unwrapTileOutline
-} from './utils';
+import {getTileIndices, tileToBoundingBox, getCullBounds, transformBox} from './utils';
 import {Bounds, TileBoundingBox, TileIndex, ZRange} from './types';
 import {TileLoadProps} from './types';
 import {memoize} from './memoize';
@@ -513,8 +507,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     }
 
     if (cullRect && this._viewport) {
-      if (this._viewport.isGeospatial && tile.tileMatrix !== undefined && !('west' in tile.bbox))
-        return true;
       const boundsArr = this._getCullBounds({
         viewport: this._viewport,
         z: this._zRange,
@@ -616,7 +608,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
 
   /** Returns unique string key for a tile index */
   getTileId(index: TileIndex) {
-    return this.opts.adapter?.getTileId?.(index) ?? `${index.x}-${index.y}-${index.z}`;
+    return `${index.x}-${index.y}-${index.z}`;
   }
 
   /** Returns a zoom level for a tile index */
@@ -628,15 +620,10 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   getTileMetadata(index: TileIndex): Record<string, any> {
     const {tileSize} = this.opts;
     const viewport = this._tileViewport || this._viewport!;
-    const context = {viewState: viewport as ViewStateT, tileSize};
     return {
       bbox: this.opts.adapter
-        ? this.opts.adapter.getTileBoundingBox(context, index)
-        : tileToBoundingBox(viewport, index.x, index.y, index.z, tileSize),
-      ...this.opts.adapter?.getTileMetadata?.(context, index),
-      ...(this.opts.adapter?.getTileOutline && {
-        outline: this.opts.adapter.getTileOutline(context, index)
-      })
+        ? this.opts.adapter.getTileBoundingBox({viewState: viewport as ViewStateT, tileSize}, index)
+        : tileToBoundingBox(viewport, index.x, index.y, index.z, tileSize)
     };
   }
 
@@ -658,11 +645,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       const indices = getCoverageTileIndices(
         selectedTiles.map(tile => tile.index),
         getCoverageFloors(viewport, this._minZoom),
-        {
-          getTileId: index => this.getTileId(index),
-          getTileZoom: index => this.getTileZoom(index),
-          getParentIndex: index => this._getParentIndex(index)
-        }
+        this
       );
       for (const {index, rank} of indices.values()) {
         prefetchTiles.set(this._getTile(index, true), rank);
@@ -848,27 +831,9 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     }
 
     try {
-      const outline = this._viewport.isGeospatial && unwrapTileOutline(tile.outline);
+      const points = this._getTileScreenCorners(tile.bbox);
       const center: [number, number] = [width / 2, height / 2];
-      let points: [number, number][];
-      if (outline) {
-        const [centerLongitude] = this._viewport.unproject(center);
-        const {coordinates, bounds} = outline;
-        const outlineLongitude = (bounds.west + bounds.east) / 2;
-        const offset = Number.isFinite(centerLongitude)
-          ? 360 * Math.round((centerLongitude - outlineLongitude) / 360)
-          : 0;
-        points = this._projectTileCoordinates(
-          offset
-            ? coordinates.map(([longitude, latitude]) => [longitude + offset, latitude])
-            : coordinates
-        );
-      } else {
-        if (this._viewport.isGeospatial && tile.tileMatrix !== undefined && !('west' in tile.bbox))
-          return MAX_TILE_DISTANCE_PRIORITY;
-        points = this._getTileScreenCorners(tile.bbox);
-      }
-      if (points.length >= (outline ? 3 : 4)) {
+      if (points.length === 4) {
         if (this._isPointInPolygon(center, points)) {
           return 0;
         }
@@ -904,11 +869,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
             [bbox.left, bbox.bottom]
           ];
 
-    return this._projectTileCoordinates(coordinates);
-  }
-
-  /** Projects tile coordinates into the default view and keeps finite screen positions. */
-  private _projectTileCoordinates(coordinates: number[][]): [number, number][] {
     return coordinates
       .map(coordinate => this._viewport!.project(coordinate))
       .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)) as [number, number][];
@@ -1060,7 +1020,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   private _getTile(index: TileIndex, create?: false): Tile2DHeader | undefined;
   /** Compatibility lookup used by default-view traversal and subclass helpers. */
   private _getTile(index: TileIndex, create?: boolean): Tile2DHeader | undefined {
-    index = this.opts.adapter?.resolveTileIndex?.(index) ?? index;
     const id = this.getTileId(index);
     let tile = this._cache.get(id);
     let needsReload = false;
@@ -1090,22 +1049,13 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     return tile;
   }
 
-  /** Resolves a native parent when the adapter owns the tile hierarchy. */
-  private _getParentIndex(index: TileIndex): TileIndex | null {
-    if (!this.opts.adapter?.getParentIndex) return this.getParentIndex(index);
-    const parent = this.opts.adapter.getParentIndex(index);
-    return parent && this.getTileZoom(parent) < this.getTileZoom(index) ? parent : null;
-  }
-
   /** Finds the closest retained ancestor of a tile. */
   _getNearestAncestor(tile: Tile2DHeader): Tile2DHeader | null {
     const {_minZoom = 0} = this;
 
     let index = tile.index;
     while (this.getTileZoom(index) > _minZoom) {
-      const parentIndex = this._getParentIndex(index);
-      if (!parentIndex) return null;
-      index = parentIndex;
+      index = this.getParentIndex(index);
       const parent = this._getTile(index);
       if (parent) {
         return parent;
@@ -1156,11 +1106,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Whether ancestors of selected tiles are prefetched as coverage. */
   get lodStrategy(): LODStrategy {
     return this.opts.lodStrategy || 'none';
-  }
-
-  /** Effective source bounds in the coordinates used for traversal. */
-  get extent(): Bounds | null {
-    return (this.opts.extent as Bounds | null) ?? null;
   }
 
   /** Adapter currently used for traversal and tile metadata. */
@@ -1271,7 +1216,6 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
         tileSource.getTileData(loadProps) as Promise<DataT | null> | DataT | null;
     }
 
-    if (resolvedOpts.extent) resolvedOpts.adapter?.validateExtent?.(resolvedOpts.extent);
     this.opts = resolvedOpts;
     this._maxZoom =
       typeof this.opts.maxZoom === 'number' && Number.isFinite(this.opts.maxZoom)
@@ -1297,11 +1241,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
     if (!this._explicitOptionKeys.has('maxZoom') && Number.isFinite(metadata.maxZoom)) {
       overrides.maxZoom = metadata.maxZoom;
     }
-    if (
-      this._baseOpts.adapter?.useSourceExtent !== false &&
-      !this._explicitOptionKeys.has('extent') &&
-      metadata.boundingBox
-    ) {
+    if (!this._explicitOptionKeys.has('extent') && metadata.boundingBox) {
       overrides.extent = [
         metadata.boundingBox[0][0],
         metadata.boundingBox[0][1],

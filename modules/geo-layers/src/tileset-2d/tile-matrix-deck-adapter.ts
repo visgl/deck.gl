@@ -10,7 +10,7 @@ import {
   type TileMatrixViewFrame
 } from '@loaders.gl/tiles/tileset-2d';
 import {selectTileMatrix} from '@math.gl/geospatial/tiles';
-import type {Tileset2DTileContext, Tileset2DAdapter} from './adapter';
+import type {Tileset2DTileContext, Tileset2DAdapter} from '@loaders.gl/tiles/tileset-2d';
 
 /** Configuration for selecting a native tile matrix from a Deck viewport. */
 export type TileMatrixDeckAdapterOptions = TileMatrixTileset2DAdapterOptions & {
@@ -62,6 +62,8 @@ export function createTileMatrixDeckAdapter(
     getTileMetadata: (context, index) =>
       adapter.getTileMetadata?.(tileContext(context), index) ?? {},
     getTileOutline: (context, index) =>
-      adapter.getTileOutline?.(tileContext(context), index) ?? null
+      adapter.getTileOutline?.(tileContext(context), index) ?? null,
+    getTileCullBoundingBox: (context, index) =>
+      adapter.getTileCullBoundingBox?.(tileContext(context), index) ?? null
   };
 }

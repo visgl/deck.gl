@@ -9,7 +9,7 @@ import {
   _PickLayersPass as PickLayersPass
 } from '@deck.gl/core';
 import type {TerrainCover} from './terrain-cover';
-import {Parameters} from '@luma.gl/core';
+import type {Parameters, RenderPassParameters} from '@luma.gl/core';
 
 export type TerrainPickingPassRenderOptions = LayersPassRenderOptions & {
   pickZ: boolean;
@@ -23,7 +23,10 @@ export class TerrainPickingPass extends PickLayersPass {
    * so that a picked color can be decoded back to the correct layer.
    * Updated in getRenderableLayers which is called in TerrainEffect.preRender
    */
-  drawParameters: Record<string, any> = {};
+  drawParameters: Record<
+    string,
+    {layerParameters: Parameters; renderPassParameters?: RenderPassParameters}
+  > = {};
 
   getRenderableLayers(viewport: Viewport, opts: TerrainPickingPassRenderOptions): Layer[] {
     const {layers} = opts;
@@ -35,7 +38,7 @@ export class TerrainPickingPass extends PickLayersPass {
       const layer = layers[i];
       if (!layer.isComposite && drawParamsByIndex[i].shouldDrawLayer) {
         result.push(layer);
-        this.drawParameters[layer.id] = drawParamsByIndex[i].layerParameters;
+        this.drawParameters[layer.id] = drawParamsByIndex[i];
       }
     }
 
@@ -62,7 +65,7 @@ export class TerrainPickingPass extends PickLayersPass {
     // At pixels where no layer renders in the cover (e.g. mesh gaps at tile edges),
     // this ensures the pixel still maps to the terrain layer instead of MISS.
     const terrainParams = this.drawParameters[terrainLayer.id];
-    const terrainAlpha = terrainParams?.blendConstant?.[3] ?? terrainParams?.blendColor?.[3] ?? 0;
+    const terrainAlpha = terrainParams?.renderPassParameters?.blendConstant?.[3] ?? 0;
 
     this.render({
       ...opts,
@@ -82,7 +85,7 @@ export class TerrainPickingPass extends PickLayersPass {
   protected getLayerParameters(layer: Layer, layerIndex: number, viewport: Viewport): Parameters {
     let parameters: any;
     if (this.drawParameters[layer.id]) {
-      parameters = this.drawParameters[layer.id];
+      parameters = this.drawParameters[layer.id].layerParameters;
     } else {
       parameters = super.getLayerParameters(layer, layerIndex, viewport);
       parameters.blend = true;
@@ -91,6 +94,12 @@ export class TerrainPickingPass extends PickLayersPass {
     // in the alpha channel. The main picking pass uses 'one' for terrain+draw layers to
     // pass through the cover alpha, but the cover itself needs proper encoding.
     return {...parameters, depthCompare: 'always', blendAlphaSrcFactor: 'constant'};
+  }
+
+  /** Reuses the full picking pass's layer codes when drawing a filtered terrain cover. */
+  protected override getLayerRenderPassParameters(layer: Layer, viewport: Viewport) {
+    const saved = this.drawParameters[layer.id];
+    return saved ? saved.renderPassParameters : super.getLayerRenderPassParameters(layer, viewport);
   }
 
   getShaderModuleProps(layer: Layer, effects: any, otherShaderModuleProps: Record<string, any>) {

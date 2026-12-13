@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["./**/*.test-d.ts", "./**/*.test-d.tsx"]
+  "include": ["./**/*.test-d.ts", "./**/*.test-d.tsx", "../../layers/**/*.test-d.ts"]
 }
