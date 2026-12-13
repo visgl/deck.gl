@@ -14,6 +14,7 @@ import {TerrainLayer, TileLayer} from '@deck.gl/geo-layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {TerrainLoader} from '@loaders.gl/raster/terrain';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 const TEST_TERRAIN_MESH = {
   header: {
@@ -250,6 +251,8 @@ for (const {title, crs, viewState, span} of [
       pickable: true
     });
     const deck = new Deck({
+      // This test picks synchronously and releases a WebGL context, so it needs a WebGL device.
+      deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
       width: 400,
       height: 300,
       useDevicePixels: false,
