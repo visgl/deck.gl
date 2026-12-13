@@ -28,6 +28,27 @@ function getClipUniforms(
   return new ClipExtension().getAggregationShaderProps.call(layer).clip;
 }
 
+test('ClipExtension projects WebGPU geometry into the aggregation viewport', () => {
+  const viewport = {projectionMode: PROJECTION_MODE.CUSTOM_GEOSPATIAL, scale: 1};
+  const aggregatorViewport = {...viewport, scale: 8};
+  const layer = {
+    props: {clipBounds: [0, 0, 4, 4]},
+    context: {viewport},
+    internalState: {sourceCrs: WGS84_CRS},
+    state: {clipByInstance: false, aggregatorType: 'webgpu', aggregatorViewport},
+    projectPosition: ([x, y]: number[], options?: {viewport?: unknown}) =>
+      options?.viewport === aggregatorViewport ? [x - 10, y - 20, 0] : [x, y, 0],
+    usePositionTransforms: () => ({transform: null})
+  } as unknown as Layer<Required<ClipExtensionProps>>;
+  const {clip} = new ClipExtension().getAggregationShaderProps.call(layer);
+  expect(clip.polygonSize).toBe(4);
+  expect(clip.polygon.slice(0, 2)).toEqual([
+    [-10, -20, -6, -20],
+    [-6, -16, -10, -16]
+  ]);
+  expect(clip.bounds).toEqual([-10, -20, -6, -16]);
+});
+
 test.each([NaN, Infinity])('ClipExtension drops an outline vertex with %s', invalid => {
   const clip = getClipUniforms(position => {
     const [x, y] = position;
