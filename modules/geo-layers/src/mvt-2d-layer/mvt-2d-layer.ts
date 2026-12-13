@@ -23,7 +23,17 @@ import {getURLFromTemplate} from '../tileset-2d/index';
 
 /** GeoJSON features decoded in normalized tile-local coordinates. */
 export type MVT2DData = Array<any>;
-/** MVT rendering props; external tilesets must contain tile-local GeoJSON. */
+
+/** Read a source's tile-local GeoJSON table without replacing its cached content. */
+function getTileFeatures(
+  data: MVT2DData | {shape: 'geojson-table'; features: MVT2DData}
+): MVT2DData {
+  if (Array.isArray(data)) return data;
+  if (data.shape === 'geojson-table') return data.features;
+  throw new Error('MVT2DLayer requires tile-local GeoJSON features or a geojson-table');
+}
+
+/** MVT rendering props. Sources may return tile-local GeoJSON tables or feature arrays. */
 export type MVT2DLayerProps = Tile2DLayerProps<MVT2DData> &
   Omit<GeoJsonLayerProps, 'data'> & {
     /** Feature property used to match highlights across tile boundaries. */
@@ -138,7 +148,7 @@ export class MVT2DLayer extends Tile2DLayer<
       signal: tile.signal,
       loadOptions: getVectorTileLoadOptions(loaders, this.getLoadOptions(), tile.index)
     });
-    return tileData?.shape === 'geojson-table' ? tileData.features : tileData;
+    return tileData && getTileFeatures(tileData);
   }
 
   /** View changes invalidate render geometry, never the shared decoded cache. */
@@ -172,6 +182,7 @@ export class MVT2DLayer extends Tile2DLayer<
   /** Supplies transforms and clipping compatible with all scoped views. */
   renderSubLayers(props: Parameters<Tile2DLayer<MVT2DData>['renderSubLayers']>[0]) {
     if (!props.data) return null;
+    const features = getTileFeatures(props.data);
     const {x, y, z} = props.tile.index;
     const scale = WORLD_SIZE / 2 ** z;
     const geographic = this._usesGeographicCoordinates();
@@ -184,7 +195,7 @@ export class MVT2DLayer extends Tile2DLayer<
     return super.renderSubLayers({
       ...props,
       autoHighlight: false,
-      data: geographic ? getMVTDataInWGS84(props.data, props.tile.index) : props.data,
+      data: geographic ? getMVTDataInWGS84(features, props.tile.index) : features,
       modelMatrix: geographic ? new Matrix4() : new Matrix4().scale([scale, scale, 1]),
       coordinateOrigin: geographic ? [0, 0, 0] : [scale * x, scale * y, 0],
       coordinateSystem: geographic ? 'lnglat' : 'OSMTile512',
@@ -198,7 +209,9 @@ export class MVT2DLayer extends Tile2DLayer<
     const state = this.state;
     const explicit = highlightedFeatureId !== null && highlightedFeatureId !== undefined;
     const featureId = explicit ? highlightedFeatureId : state.hoveredFeatureId;
-    const data = Array.isArray(layer?.props.data) ? layer.props.data : tile.content || [];
+    const data = Array.isArray(layer?.props.data)
+      ? layer.props.data
+      : getTileFeatures(tile.content || []);
     const highlightedObjectIndex =
       featureId === null || featureId === undefined
         ? -1

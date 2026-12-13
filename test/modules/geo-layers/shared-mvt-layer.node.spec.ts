@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {createDataSourceSync} from '@loaders.gl/core';
+import {PMTilesLoader, PMTilesWriter} from '@loaders.gl/tiles/pmtiles/bundled';
 import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
@@ -35,6 +37,53 @@ async function waitLoaded(view: Tile2DView) {
 }
 
 describe('MVT2DLayer', () => {
+  it('reports unsupported source shapes before rendering', () => {
+    const layer = new MVT2DLayer({data: null});
+    expect(() => layer.renderSubLayers({data: {shape: 'arrow'}} as any)).toThrow(
+      'MVT2DLayer requires tile-local GeoJSON'
+    );
+  });
+
+  // Both fixtures encode one point at (0.25, 0.5) in the root tile.
+  it.each([
+    ['mvt', 'Ghl4AQoFcGxhY2UogCASCxIAGAEiBQmAEIAg'],
+    ['mlt', 'GQEFcGxhY2WAIAEEAhACAQEAE0ICBIAQgCA=']
+  ] as const)(
+    'renders a tile-local PMTiles %s source in map and globe views',
+    async (tileType, bytes) => {
+      const data = Uint8Array.from(atob(bytes), ch => ch.charCodeAt(0));
+      const archive = await PMTilesWriter.encode([{x: 0, y: 0, z: 0, data}], {
+        pmtiles: {tileType, metadata: {vector_layers: [{id: 'place', fields: {}}]}}
+      });
+      const source = createDataSourceSync(new Blob([archive]), [PMTilesLoader], {
+        core: {worker: false},
+        pmtiles: {shape: 'geojson-table', coordinates: 'local'}
+      });
+      const layer = new MVT2DLayer({data: source, highlightedFeatureId: 42});
+      layer.context = {viewport} as any;
+      layer.initializeState();
+      const tileset = new Tileset2D(layer._getTilesetOptions());
+      const view = new Tile2DView(tileset);
+      try {
+        view.update(viewport);
+        await waitLoaded(view);
+        const tile = view.selectedTiles![0];
+        expect(tile.content).toMatchObject({shape: 'geojson-table'});
+        const props = {data: tile.content, tile} as any;
+        const mapLayer = layer.renderSubLayers(props) as GeoJsonLayer;
+        expect(mapLayer.props.data).toMatchObject([{geometry: {coordinates: [0.25, 0.5]}}]);
+        expect(layer.getSubLayerPropsByTile(tile).highlightedObjectIndex).toBe(-1);
+        layer.context.viewport = new GlobeViewport({width: 128, height: 128, zoom: 0});
+        const globeLayer = layer.renderSubLayers(props) as GeoJsonLayer;
+        expect(globeLayer.props.data).toMatchObject([{geometry: {coordinates: [-90, 0]}}]);
+        expect(tile.content).toMatchObject({features: mapLayer.props.data});
+      } finally {
+        view.finalize();
+        tileset.finalize();
+      }
+    }
+  );
+
   it.each(['map-globe', 'globe-map', 'low-high', 'high-low'])(
     'uses geographic sublayers independent of viewport order: %s',
     order => {
