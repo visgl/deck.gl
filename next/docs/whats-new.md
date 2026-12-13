@@ -20,7 +20,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
   ![Nine tall pillars over North America on a GlobeView at 22:00 UTC. Each casts a soft shadow toward the east, longer where the sun is lower.](/next/assets/images/sunlight-globe-wide-7c90902ee2f49c2f17b133f7abcc9811.png)
 
-* [**WebGPU**](https://deck.gl/next/docs/developer-guide/webgpu.md) 🚧 — WebGPU is now the default renderer with full feature support.
+* [**WebGPU by default**](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration) — Standalone Deck instances prefer WebGPU and fall back to WebGL2 when a WebGPU adapter is unavailable.
 
 * [**Arc height**](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
 

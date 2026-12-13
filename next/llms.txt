@@ -205,9 +205,9 @@ The same data can be drawn differently to screen based on what projection method
 
 #### webgpu
 
-WebGPU support in deck.gl v9 is still a work in progress and is not production ready.
+Standalone Deck v10 prefers WebGPU. The tables below describe support by layer, extension, and feature.
 
-- [WebGPU](https://deck.gl/next/docs/developer-guide/webgpu.md): WebGPU support in deck.gl v9 is still a work in progress and is not production ready.
+- [WebGPU](https://deck.gl/next/docs/developer-guide/webgpu.md): Standalone Deck v10 prefers WebGPU. The tables below describe support by layer, extension, and feature.
 
 #### zoom-dependent-layers
 
