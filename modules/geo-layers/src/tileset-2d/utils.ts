@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Viewport, _CustomProjectionViewport} from '@deck.gl/core';
+import {GlobeViewport, Viewport, _CustomProjectionViewport} from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 import {getGeographicBounds, getGroundPositions, getOSMTileIndices} from './tile-2d-traversal';
@@ -134,6 +134,16 @@ function getBoundingBox(viewport: Viewport, zRange: number[] | null, extent: Bou
     Math.min(bounds[2], extent[2]),
     Math.min(bounds[3], extent[3])
   ];
+}
+
+/**
+ * Tests whether `getCullBounds` returns bounds in the units of a tile bounding box.
+ * For a geospatial viewport, the cull bounds are longitude and latitude. A `{left, top, right,
+ * bottom}` box from a custom tileset is then in other units, for example projected meters, and
+ * cannot be compared with them.
+ */
+export function canCullTileBoundingBox(viewport: Viewport, bbox: TileBoundingBox): boolean {
+  return 'west' in bbox || !viewport.isGeospatial;
 }
 
 /** Get culling bounds in world space */
@@ -269,6 +279,11 @@ function getIdentityTileIndices(
   return indices;
 }
 
+/** Whether an underzoomed globe can use the single world tile. */
+export function canUseGlobeRootTile(viewport: Viewport, minZoom: number | undefined): boolean {
+  return minZoom === 0 && viewport instanceof GlobeViewport;
+}
+
 /**
  * Returns the zoom at which Web Mercator tiles match the ground resolution of the viewport.
  * A projected CRS does not have the latitude-dependent scale of Web Mercator, so the zoom of
@@ -285,8 +300,9 @@ function getWebMercatorZoom(viewport: Viewport): number {
 
 /**
  * Returns all tile indices in the current viewport. If the current zoom level is smaller
- * than minZoom, return an empty array. If the current zoom level is greater than maxZoom,
- * return tiles that are on maxZoom. Custom projections use level 0 as the lowest tile level.
+ * than minZoom, return an empty array unless an extent is defined or a globe can use
+ * its root tile. Custom projections use level 0 as the lowest tile level.
+ * If the current zoom level is greater than maxZoom, return tiles at maxZoom.
  */
 // eslint-disable-next-line complexity
 export function getTileIndices({
@@ -324,7 +340,7 @@ export function getTileIndices({
     z = 0;
   }
   if (typeof minZoom === 'number' && Number.isFinite(minZoom) && z < minZoom) {
-    if (!extent) {
+    if (!extent && !canUseGlobeRootTile(viewport, minZoom)) {
       return [];
     }
     z = minZoom;

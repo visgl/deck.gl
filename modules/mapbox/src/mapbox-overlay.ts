@@ -137,6 +137,8 @@ export default class MapboxOverlay implements IControl {
       parent: container,
       deviceProps: {
         ...this._props.deviceProps,
+        // Overlay picking APIs are synchronous.
+        type: this._props.deviceProps?.type ?? 'webgl',
         createCanvasContext: {
           ...(typeof this._props.deviceProps?.createCanvasContext === 'object'
             ? this._props.deviceProps.createCanvasContext
