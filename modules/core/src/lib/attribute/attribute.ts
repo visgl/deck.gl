@@ -85,6 +85,8 @@ type AttributeInternalState = {
   constantValue: TypedArray | null;
   /** Legacy: external binary supplied via attribute name */
   lastExternalBuffer: TypedArray | Buffer | BinaryAttribute | null;
+  /** Whether the storage layout and buffer come from `setExternalBuffer`. `setData` clears it. */
+  externalLayout: boolean;
   /** External binary supplied via accessor name */
   binaryValue: TypedArray | Buffer | BinaryAttribute | GPUVector | null;
   binaryAccessor: Accessor<any, any> | null;
@@ -108,6 +110,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       startIndices: null,
       constantValue: null,
       lastExternalBuffer: null,
+      externalLayout: false,
       binaryValue: null,
       binaryAccessor: null,
       needsUpdate: true,
@@ -257,9 +260,9 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       } else if (
         this.constant ||
         !this.buffer ||
-        // A noAlloc updater can reuse a buffer whose external layout had a different size.
-        // Only setData restores the declared component count and stride.
-        (noAlloc && this.getAccessor().size !== this.size) ||
+        // After an external buffer, the accessor keeps its size, stride, offset, vertex offset and
+        // buffer. Only setData restores the declared layout and the attribute's own buffer.
+        (noAlloc && this.state.externalLayout) ||
         this.buffer.byteLength < (this.value as TypedArray).byteLength + this.byteOffset
       ) {
         if (this.constant) {
@@ -335,6 +338,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     data: Parameters<DataColumn<AttributeOptions, AttributeInternalState>['setData']>[0]
   ): boolean {
     const wasConstant = this.isConstant;
+    this.state.externalLayout = false;
     if (ArrayBuffer.isView(data) || data instanceof Buffer || !data.constant) {
       const hasChanged = super.setData(data);
       this.state.constantValue = null;
@@ -404,6 +408,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     state.lastExternalBuffer = buffer;
     this.setNeedsRedraw();
     this.setData(buffer);
+    state.externalLayout = true;
     return true;
   }
 

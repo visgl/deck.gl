@@ -618,7 +618,8 @@ test('Attribute#updateBuffer restores XYZ after an external XY buffer', () => {
   });
 
   try {
-    // The first XYZ upload grows the buffer. The second reuses it.
+    // The XY upload allocates 64 bytes, which holds the 48-byte XYZ value. So a check of the
+    // buffer size alone would reuse the buffer on both passes.
     for (let pass = 0; pass < 2; pass++) {
       positions.setExternalBuffer({size: 2, value: new Float64Array([1, 2, 3, 4])});
       expect(positions.getBufferLayout().byteStride).toBe(16);
@@ -628,6 +629,79 @@ test('Attribute#updateBuffer restores XYZ after an external XY buffer', () => {
       positions.updateBuffer({numInstances: 2, data: [], props: {}, context: null});
       expect(positions.getBufferLayout().byteStride).toBe(24);
     }
+  } finally {
+    positions.delete();
+  }
+});
+
+/** A noAlloc float32 XYZ attribute whose updater writes two vertices. */
+function createXYZAttribute(): Attribute {
+  return new Attribute(device, {
+    id: 'positions',
+    size: 3,
+    type: 'float32',
+    noAlloc: true,
+    update: attribute => {
+      attribute.value = new Float32Array([1, 2, 3, 4, 5, 6]);
+    }
+  });
+}
+
+/** Clears the external buffer and runs the updater, as a layer does. */
+function runUpdater(attribute: Attribute, startRow?: number, endRow?: number): void {
+  attribute.setExternalBuffer();
+  if (startRow === undefined) {
+    attribute.setNeedsUpdate();
+  } else {
+    attribute.setNeedsUpdate('range', {startRow, endRow});
+  }
+  attribute.updateBuffer({numInstances: 2, data: [], props: {}, context: null});
+}
+
+test('Attribute#updateBuffer restores the layout after an external buffer of the same size', () => {
+  const cases = [
+    {name: 'stride', external: {stride: 16}},
+    {name: 'vertexOffset', external: {vertexOffset: 1}},
+    {name: 'offset', external: {offset: 4}}
+  ];
+  for (const {name, external} of cases) {
+    const positions = createXYZAttribute();
+    try {
+      positions.setExternalBuffer({size: 3, value: new Float32Array(16), ...external});
+      runUpdater(positions);
+      expect(positions.getBufferLayout().byteStride, name).toBe(12);
+      expect(positions.byteOffset, name).toBe(0);
+      expect(positions.getAccessor().offset ?? 0, name).toBe(0);
+    } finally {
+      positions.delete();
+    }
+  }
+});
+
+test('Attribute#updateBuffer uses its own buffer after an external GPU buffer', () => {
+  const positions = createXYZAttribute();
+  const external = device.createBuffer({byteLength: 1024});
+  try {
+    runUpdater(positions);
+    positions.setExternalBuffer(external);
+    expect(positions.getBuffer()).toBe(external);
+    runUpdater(positions);
+    expect(positions.getBuffer()).toBe(positions.buffer);
+    expect(positions.getBuffer()).not.toBe(external);
+  } finally {
+    positions.delete();
+    external.destroy();
+  }
+});
+
+test('Attribute#updateBuffer writes sub-ranges again after the layout is restored', () => {
+  const positions = createXYZAttribute();
+  try {
+    positions.setExternalBuffer({size: 3, value: new Float32Array(16), stride: 16});
+    runUpdater(positions);
+    const setData = vi.spyOn(positions, 'setData');
+    runUpdater(positions, 0, 1);
+    expect(setData).not.toHaveBeenCalled();
   } finally {
     positions.delete();
   }
