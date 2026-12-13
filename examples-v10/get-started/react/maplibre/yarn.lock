@@ -106,8 +106,8 @@ __metadata:
   linkType: hard
 
 "@loaders.gl/core@npm:^5.0.3":
-  version: 5.0.8
-  resolution: "@loaders.gl/core@npm:5.0.8"
+  version: 5.0.9
+  resolution: "@loaders.gl/core@npm:5.0.9"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geometry": "npm:^5.0.6"
@@ -123,13 +123,13 @@ __metadata:
   peerDependenciesMeta:
     sharp:
       optional: true
-  checksum: 10c0/939a14f945ccd95c4f90fdb830bfd239b1846af995d040192862a0e46dc959c4e902ff79e32bf508b45a287354384bf39b31e125e4e3784d206212bb7ef69293
+  checksum: 10c0/eb8ac8140bff09a6f627cda372d0a20f2475c2fbf438249e4a9941c3b63f70da51f9e56920c69e7c2729767c1ee14ff35679cc4672a03f6fb5dedba31fbf76ab
   languageName: node
   linkType: hard
 
 "@loaders.gl/images@npm:^5.0.3":
-  version: 5.0.8
-  resolution: "@loaders.gl/images@npm:5.0.8"
+  version: 5.0.9
+  resolution: "@loaders.gl/images@npm:5.0.9"
   dependencies:
     "@math.gl/core": "npm:^5.0.6"
     zod: "npm:^4.1.12"
@@ -139,7 +139,7 @@ __metadata:
   peerDependenciesMeta:
     texture-compressor:
       optional: true
-  checksum: 10c0/5c2971c3d0d4d5dfc2f0409fa83016a325efd2463019134a81746a49f531f937abbe6469c84175649628534f0447ff828e48478f959e9a8feda3dcf333097303
+  checksum: 10c0/c776780af990e22983bb1b9feefff0d7f13fffdb5db7eb28ff8d511c01feb58e127a2450447e77933b572771a28127fdb9d41c964ed7e0d6180486a0f1a4c680
   languageName: node
   linkType: hard
 
