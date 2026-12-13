@@ -18,11 +18,9 @@ map working together.
 * **[Scripting](./get-started/scripting)** HTML single-file examples that can be opened directly in a browser.
 
 
-### [Website Examples](./website)
+### [Website Test Apps](../test/apps/examples-v10/website)
 
-These are stand-alone versions of the examples in the [deck.gl
-website](https://deck.gl), with smaller uncompressed data sets to make it easy to understand
-how they work.
+The [local v10 test catalog](../test/apps/examples-v10) runs these standalone apps against the current workspace.
 
 
 ### [Playground](./playground)

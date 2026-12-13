@@ -6,6 +6,7 @@ import {test, expect, vi} from 'vitest';
 import {_Tileset2D as Tileset2D, Tile2DHeader} from '@deck.gl/geo-layers';
 import {WebMercatorViewport, OrthographicView, Viewport, GlobeViewport} from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
+import {Tileset2D as SharedTileset} from '@loaders.gl/tiles/tileset-2d';
 import {Tile2DView} from '../../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 
 const testViewState = {
@@ -214,19 +215,18 @@ test('Tileset2D#lodStrategy does not abort coverage requests', () => {
 });
 
 test('Tileset2D#lodStrategy unions coverage across views', () => {
-  const tileset = new Tileset2D({
+  const tileset = new SharedTileset({
     getTileData: () => new Promise(() => {}),
-    lodStrategy: 'coverage',
     maxRequests: 1
   });
   const flatView = new Tile2DView(tileset);
   const globeView = new Tile2DView(tileset);
-  const abort = vi.spyOn(Tile2DHeader.prototype, 'abort');
-  flatView.update(new WebMercatorViewport(testViewState));
-  globeView.update(new GlobeViewport(testViewState));
-  expect(abort, 'coverage requests of both views continue').not.toHaveBeenCalled();
-  abort.mockRestore();
-  const priority = (id: string) => (tileset as any)._getRequestPriority(tileset._cache.get(id));
+  const options = {lodStrategy: 'coverage' as const, zRange: null, modelMatrix: null};
+  flatView.update(new WebMercatorViewport(testViewState), options);
+  globeView.update(new GlobeViewport(testViewState), options);
+  expect(tileset.tiles.every(tile => tile.contentState === 'loading')).toBe(true);
+  const priority = (id: string) =>
+    tileset.getTileRequestPriority(tileset.tiles.find(tile => tile.id === id)!);
 
   expect(
     globeView.selectedTiles!.map(tile => tile.id),
@@ -259,21 +259,33 @@ test('Tileset2D#lodStrategy unions coverage across views', () => {
 });
 
 test('Tileset2D#lodStrategy evicts stale tiles before coverage', () => {
-  const tileset = new Tileset2D({
+  const tileset = new SharedTileset({
     getTileData: () => new Promise(() => {}),
-    lodStrategy: 'coverage',
     maxCacheSize: 5
   });
+  const options = {lodStrategy: 'coverage' as const, zRange: null, modelMatrix: null};
   const staticView = new Tile2DView(tileset);
   const movingView = new Tile2DView(tileset);
-  staticView.update(testViewport);
-  movingView.update(new WebMercatorViewport({...testViewState, longitude: -100, latitude: 80}));
+  staticView.update(testViewport, options);
+  movingView.update(
+    new WebMercatorViewport({...testViewState, longitude: -100, latitude: 80}),
+    options
+  );
   // The moving view leaves its tiles, which were requested after the static view's coverage
-  movingView.update(new WebMercatorViewport({...testViewState, longitude: 100, latitude: -30}));
+  movingView.update(
+    new WebMercatorViewport({...testViewState, longitude: 100, latitude: -30}),
+    options
+  );
 
-  expect(tileset._cache.has('585-783-11'), 'coverage of the static view is kept').toBe(true);
+  expect(
+    tileset.tiles.some(tile => tile.id === '585-783-11'),
+    'coverage of the static view is kept'
+  ).toBe(true);
   for (const id of ['910-459-12', '455-229-11']) {
-    expect(tileset._cache.has(id), `stale ${id} is evicted`).toBe(false);
+    expect(
+      tileset.tiles.some(tile => tile.id === id),
+      `stale ${id} is evicted`
+    ).toBe(false);
   }
 
   staticView.finalize();
@@ -284,32 +296,43 @@ test('Tileset2D#lodStrategy evicts stale tiles before coverage', () => {
 for (const consumer of ['default', 'independent']) {
   test(`Tileset2D#lodStrategy keeps loaded tiles above coverage (${consumer})`, async () => {
     const pendingZooms = new Set<number>();
-    const tileset = new Tileset2D({
-      getTileData: ({index}) => (pendingZooms.has(index.z) ? new Promise(() => {}) : {}),
-      lodStrategy: 'coverage',
-      maxRequests: 0
-    });
-    const view = consumer === 'independent' ? new Tile2DView(tileset) : null;
-    const update = (zoom: number) =>
-      (view || tileset).update(
-        new WebMercatorViewport({...testViewState, width: 256, height: 256, zoom})
-      );
+    const getTileData = ({index}: {index: {z: number}}) =>
+      pendingZooms.has(index.z) ? new Promise(() => {}) : {};
+    const classic =
+      consumer === 'default'
+        ? new Tileset2D({getTileData, lodStrategy: 'coverage', maxRequests: 0})
+        : null;
+    const shared = classic ? null : new SharedTileset({getTileData, maxRequests: 0});
+    const view = shared ? new Tile2DView(shared) : null;
+    const update = (zoom: number) => {
+      const viewport = new WebMercatorViewport({...testViewState, width: 256, height: 256, zoom});
+      if (classic) classic.update(viewport);
+      else view!.update(viewport, {lodStrategy: 'coverage', zRange: null, modelMatrix: null});
+    };
     update(13);
-    await vi.waitFor(() => expect(tileset.tiles.every(tile => tile.isLoaded)).toBe(true));
+    await vi.waitFor(() =>
+      expect(
+        classic
+          ? classic.tiles.every(tile => tile.isLoaded)
+          : shared!.tiles.every(tile => tile.isSettled)
+      ).toBe(true)
+    );
 
     // Zoom out past the prefetched parents while the new tiles load
     pendingZooms.add(11);
     update(11);
-    const visibleIds = tileset.tiles
-      .filter(tile => (view || tileset).isTileVisible(tile))
-      .map(tile => tile.id);
+    const visibleIds = (
+      classic
+        ? classic.tiles.filter(tile => classic.isTileVisible(tile))
+        : shared!.tiles.filter(tile => view!.isTileVisible(tile))
+    ).map(tile => tile.id);
     expect(visibleIds, 'loaded zoom 12 tile is shown above the zoom 0 coverage').toEqual([
       '0-0-0',
       '1171-1566-12'
     ]);
 
     view?.finalize();
-    tileset.finalize();
+    (shared || classic!).finalize();
   });
 }
 

@@ -14,7 +14,7 @@ class MapLibreDemo extends React.Component {
   static title = 'MapLibre Integration';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/maplibre`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/maplibre`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
