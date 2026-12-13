@@ -156,7 +156,12 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
       className={showStats ? 'shared-tiles-demo' : 'shared-tiles-demo shared-tiles-demo--website'}
       aria-label="Shared tileset comparison"
     >
-      <DeckGL viewState={viewState} onViewStateChange={onViewStateChange} getTooltip={getTooltip}>
+      <DeckGL
+        deviceProps={{type: 'webgl'}}
+        viewState={viewState}
+        onViewStateChange={onViewStateChange}
+        getTooltip={getTooltip}
+      >
         <MapView id="left" width="50%" controller={true} />
         <MapView id="right" x="50%" width="50%" controller={true} />
         <MapView
