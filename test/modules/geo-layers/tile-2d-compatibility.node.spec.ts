@@ -263,12 +263,14 @@ describe('Tileset2D compatibility and independent consumers', () => {
       await vi.waitFor(() => expect(first.isLoaded).toBe(true));
       second.update(viewport());
       const tile = second.selectedTiles![0];
+      const order = tileset.tiles.map(entry => entry.id);
       tileset.setOptions({
         refinementStrategy: (tiles, setVisible) => {
-          for (const t of tiles) setVisible(t, false);
+          for (const t of tiles.reverse()) setVisible(t, false);
         }
       });
       first.update(viewport());
+      expect(tileset.tiles.map(entry => entry.id)).toEqual(order);
       expect(first.isTileVisible(tile)).toBe(false);
       expect(second.isTileVisible(tile)).toBe(true);
       expect(tile).not.toHaveProperty('isVisible');

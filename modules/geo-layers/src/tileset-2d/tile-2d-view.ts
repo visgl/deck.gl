@@ -241,7 +241,8 @@ export class Tile2DView<DataT = any> {
     }
 
     if (typeof refinementStrategy === 'function') {
-      refinementStrategy(allTiles, (tile, visible) => {
+      // A callback may sort its input. Keep the shared tileset's render order intact.
+      refinementStrategy(allTiles.slice(), (tile, visible) => {
         getTileState(this._state, tile).isVisible = visible;
       });
     } else {
