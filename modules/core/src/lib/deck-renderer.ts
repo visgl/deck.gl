@@ -4,6 +4,7 @@
 
 import type {CanvasContext, Device, PresentationContext} from '@luma.gl/core';
 import {Framebuffer} from '@luma.gl/core';
+import {WebGLDevice} from '@luma.gl/core/webgl';
 import debug from '../debug/index';
 import DrawLayersPass from '../passes/draw-layers-pass';
 import PickLayersPass from '../passes/pick-layers-pass';
@@ -32,6 +33,7 @@ export default class DeckRenderer {
   private renderCount: number;
   private _needsRedraw: string | false;
   private renderBuffers: Framebuffer[];
+  private multisampleBuffer?: Framebuffer;
   private lastPostProcessEffect: string | null;
 
   constructor(device: Device, opts: {stats?: Stats} = {}) {
@@ -104,7 +106,9 @@ export default class DeckRenderer {
       this._preRender(renderOpts.effects, renderOpts);
     }
 
-    const outputBuffer = this.lastPostProcessEffect ? this.renderBuffers[0] : renderOpts.target;
+    const outputBuffer = this.lastPostProcessEffect
+      ? (this.multisampleBuffer ?? this.renderBuffers[0])
+      : renderOpts.target;
 
     if (this.lastPostProcessEffect) {
       renderOpts.clearColor = [0, 0, 0, 0];
@@ -137,6 +141,8 @@ export default class DeckRenderer {
   }
 
   finalize() {
+    this.multisampleBuffer?.destroy();
+    this.multisampleBuffer = undefined;
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
       buffer.destroy();
@@ -165,34 +171,62 @@ export default class DeckRenderer {
     }
 
     if (this.lastPostProcessEffect) {
-      this._resizeRenderBuffers(opts.canvasContext);
+      this._resizeRenderBuffers(opts);
     }
   }
 
-  private _resizeRenderBuffers(canvasContext = this.device.canvasContext!) {
-    const {renderBuffers} = this;
+  private _resizeRenderBuffers({
+    canvasContext = this.device.canvasContext!,
+    target
+  }: LayersPassRenderOptions) {
+    const {device, renderBuffers, multisampleBuffer} = this;
     const size = canvasContext.getDrawingBufferSize();
     const [width, height] = size;
+    const multisample =
+      device instanceof WebGLDevice &&
+      (target?.props.samples === 4 ||
+        ((target ?? canvasContext.getCurrentFramebuffer()) ===
+          device.canvasContext.getCurrentFramebuffer() &&
+          device.gl.getContextAttributes()?.antialias));
+
+    if (
+      multisampleBuffer &&
+      (!multisample || multisampleBuffer.width !== width || multisampleBuffer.height !== height)
+    ) {
+      multisampleBuffer.destroy();
+      this.multisampleBuffer = undefined;
+    }
+
     if (renderBuffers.length === 0) {
-      [0, 1].map(i => {
-        const texture = this.device.createTexture({
+      for (const i of [0, 1]) {
+        const texture = device.createTexture({
           sampler: {minFilter: 'linear', magFilter: 'linear'},
           width,
           height
         });
-        renderBuffers.push(
-          this.device.createFramebuffer({
-            id: `deck-renderbuffer-${i}`,
-            colorAttachments: [texture],
-            ...(this.device.type === 'webgpu'
-              ? {depthStencilAttachment: 'depth24plus' as const}
-              : {})
-          })
-        );
-      });
+        const buffer = device.createFramebuffer({
+          id: `deck-renderbuffer-${i}`,
+          colorAttachments: [texture],
+          ...(device.type === 'webgpu' ? {depthStencilAttachment: 'depth24plus' as const} : {})
+        });
+        buffer.adopt(texture);
+        renderBuffers.push(buffer);
+      }
     }
     for (const buffer of renderBuffers) {
       buffer.resize(size);
+    }
+
+    if (multisample && !this.multisampleBuffer) {
+      // Luma resolves scene color into the first single-sample post-process buffer at pass end.
+      this.multisampleBuffer = device.createFramebuffer({
+        id: 'deck-renderbuffer-msaa',
+        width,
+        height,
+        samples: 4,
+        colorAttachments: [renderBuffers[0].colorAttachments[0]],
+        depthStencilAttachment: 'depth24plus'
+      });
     }
   }
 

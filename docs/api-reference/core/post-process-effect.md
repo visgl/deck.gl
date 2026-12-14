@@ -62,9 +62,17 @@ const deckgl = new Deck({
 
 ### Antialiasing
 
-Adding a post-processing effect redirects layer rendering into an offscreen framebuffer, which is not multisampled. Layers whose edges depend on the canvas' MSAA — including [PathLayer](../layers/path-layer.md), [LineLayer](../layers/line-layer.md), [ArcLayer](../layers/arc-layer.md), and [PointCloudLayer](../layers/point-cloud-layer.md) — therefore render with hard, aliased edges once any effect is added, even though the canvas itself was created with `antialias: true`. See [#10404](https://github.com/visgl/deck.gl/issues/10404).
+On WebGL, post-processing preserves multisample antialiasing (MSAA) when the canvas was
+created with antialiasing enabled or the supplied render target is multisampled. The scene
+renders into a four-sample offscreen framebuffer, and luma.gl resolves its color before the
+first post-processing pass. See [#10404](https://github.com/visgl/deck.gl/issues/10404).
 
-Set `antialiasing: true` on those layers to have them compute edge coverage in the shader instead. On composite layers the prop is named `lineAntialiasing` ([GeoJsonLayer](../layers/geojson-layer.md#lineantialiasing), [PolygonLayer](../layers/polygon-layer.md#lineantialiasing)).
+For single-sample rendering, set `antialiasing: true` on [PathLayer](../layers/path-layer.md),
+[LineLayer](../layers/line-layer.md), [ArcLayer](../layers/arc-layer.md), or
+[PointCloudLayer](../layers/point-cloud-layer.md) to compute edge coverage in the shader.
+On composite layers the prop is named `lineAntialiasing`
+([GeoJsonLayer](../layers/geojson-layer.md#lineantialiasing),
+[PolygonLayer](../layers/polygon-layer.md#lineantialiasing)).
 
 ## Source
 
