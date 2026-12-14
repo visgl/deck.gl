@@ -88,9 +88,9 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Tile Layers
 
-- Experimental `_Tile2DLayer` supports [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) for projected WMTS services.
-
 - [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) from `@loaders.gl/tiles/tileset-2d` to share loaded tiles across layers and views.
+
+- Experimental `_Tile2DLayer` supports [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) for projected WMTS services.
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
 

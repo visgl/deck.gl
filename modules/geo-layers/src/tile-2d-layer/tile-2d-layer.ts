@@ -158,10 +158,10 @@ const TILE2D_LAYER_DEFAULT_OPTION_VALUES = {
 export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   /** URL template, shared tileset, or loaders.gl TileSource backing the layer. */
   data: URLTemplate | Tileset2D<DataT, any> | TileSource;
-  /** Traversal adapter for a layer-owned tileset. External tilesets retain their own adapter. */
-  adapter?: Tileset2DAdapter<Viewport> | null;
   /** View IDs that select and render tiles; null includes every active view. */
   viewIds?: string[] | null;
+  /** Traversal adapter for a layer-owned tileset. External tilesets retain their own adapter. */
+  adapter?: Tileset2DAdapter<Viewport> | null;
   /** Subclass of Tileset2D from @loaders.gl/tiles/tileset-2d for layer-owned caches. */
   TilesetClass?: typeof Tileset2D;
   /** Sub-layer factory invoked for each loaded tile. */
