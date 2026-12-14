@@ -166,6 +166,41 @@ Called as `onTileError(error, tile)` when a tile fails to load. See [`TileLayer.
 
 Custom `Tileset2D` subclass used for layer-owned URL-template and TileSource caches. Ignored when `data` is already a tileset. Tile-index, parent-index, ID, zoom, and metadata hooks remain available for custom pyramids.
 
+### `adapter` (Object, optional) {#adapter}
+
+* Default: `null`
+
+A loaders.gl `Tileset2DAdapter<Viewport>` for a layer-owned tileset. Replacing it creates a new tileset. For a shared tileset, set the adapter on the tileset itself. See [Native tile matrix grids](#native-tile-matrix-grids).
+
+## Native tile matrix grids
+
+Use `_createTileMatrixDeckAdapter` for a WMTS service with a projected grid and named resolution levels. The grid must include complete tile matrix geometry. This orthographic example assumes the viewport already uses the grid's coordinates and one world unit per pixel at zoom zero.
+
+```ts
+import {_createTileMatrixDeckAdapter, _Tile2DLayer} from '@deck.gl/geo-layers';
+
+const adapter = _createTileMatrixDeckAdapter(grid, {
+  cacheNamespace: 'orthophoto-v1',
+  getViewFrame: viewport => ({
+    crs: grid.tileMatrixSet.crs,
+    extent: viewport.getBounds(),
+    resolution: 2 ** -viewport.zoom
+  })
+});
+
+const layer = new _Tile2DLayer({
+  data: 'https://example.com/tiles/{tileMatrix}/{y}/{x}.png',
+  adapter,
+  renderSubLayers
+});
+```
+
+`{tileMatrix}` is the URL-encoded native identifier. Use `{y}` for the native row. The XYZ inversion `{-y}` is unavailable for these grids. `minZoom` and `maxZoom` refer to coarse-to-fine matrix ranks. `visibleMinZoom` and `visibleMaxZoom` still refer to the Deck viewport zoom. Change the namespace when grid geometry or content changes. Supply a custom `getViewFrame` for other projections and render the tile using its native `tile.bbox`. Nonidentity model matrices and elevation ranges are unsupported.
+
+For vector tiles in a projected grid, use `Tile2DLayer` with a renderer that understands the grid CRS. The built-in `MVT2DLayer` transform assumes Web Mercator XYZ coordinates.
+
+The renderer receives `sourceBounds` as `[minX, minY, maxX, maxY]` from source metadata or `null` when unavailable. Convert these bounds to the grid CRS before clipping if the source reports geographic coordinates.
+
 ## Ownership and Updates
 
 Keep externally owned tilesets stable across React renders and layer reconstruction. Style/accessor updates invalidate only this layer's rendered sublayers. They do not reload shared content. `getTileData` update triggers affect layer-owned caches only; use `tileset.reloadAll()` to reload an externally owned cache for every consumer.

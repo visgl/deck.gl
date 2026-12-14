@@ -22,7 +22,7 @@ import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
 import {getVectorTileLoadOptions} from '../mvt-layer/vector-tile-load-options';
 import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
 import type {Tile2D, TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
-import {getURLFromTemplate} from '../tileset-2d/index';
+import {getTile2DURLFromTemplate} from '../tileset-2d/utils';
 
 /** GeoJSON features decoded in normalized tile-local coordinates. */
 export type MVT2DData = Array<any>;
@@ -147,7 +147,7 @@ export class MVT2DLayer extends Tile2DLayer<
       const content = await getTileData(tile);
       return content && getTileFeatures(content);
     }
-    const url = getURLFromTemplate(data as string | string[] | null, tile);
+    const url = getTile2DURLFromTemplate(data as string | string[] | null, tile);
     if (!url) {
       return Promise.reject(new Error('Invalid MVT URL template'));
     }
