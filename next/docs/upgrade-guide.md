@@ -153,7 +153,7 @@ Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck
 
 ### luma.gl v10[​](#lumagl-v10 "Direct link to luma.gl v10")
 
-Update direct luma.gl dependencies to `~10.0.5`.
+Update direct luma.gl dependencies to `~10.0.6`. For custom canvas integrations, handle a null return from `getCurrentFramebuffer()` when the canvas is empty.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and `@luma.gl/core/webgpu`. WebGL debugging tools move to `@luma.gl/core/webgl-debug`. Use string-valued GPU parameters in deck.gl.
 
