@@ -5,7 +5,11 @@
 import {Tileset2D, type Tileset2DAdapter} from '@loaders.gl/tiles/tileset-2d';
 import {OrthographicViewport, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {Tile2DHeader, tile2DDeckAdapter, _Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
+import {
+  _Tile2DHeader as Tile2DHeader,
+  tile2DDeckAdapter,
+  _Tile2DLayer as Tile2DLayer
+} from '@deck.gl/geo-layers';
 import {RequestScheduler, type TileSource} from '@loaders.gl/core/loader-utils';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {describe, expect, it} from 'vitest';

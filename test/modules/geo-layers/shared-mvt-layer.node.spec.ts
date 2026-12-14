@@ -6,7 +6,7 @@ import {createDataSourceSync} from '@loaders.gl/core';
 import {PMTilesLoader, PMTilesWriter} from '@loaders.gl/tiles/pmtiles/bundled';
 import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
-import {WebMercatorViewport, GlobeViewport} from '@deck.gl/core';
+import {WebMercatorViewport, GlobeViewport, log} from '@deck.gl/core';
 import {
   tile2DDeckAdapter,
   _MVT2DLayer as MVT2DLayer,
@@ -16,6 +16,16 @@ import {ClipExtension} from '@deck.gl/extensions';
 import type {GeoJsonLayer} from '@deck.gl/layers';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 import {getMVTDataInWGS84} from '../../../modules/geo-layers/src/mvt-2d-layer/mvt-2d-layer';
+
+const MVT_POINT = 'Ghl4AQoFcGxhY2UogCASCxIAGAEiBQmAEIAg';
+
+/** Encodes a single root tile with one vector layer for PMTiles source tests. */
+async function makeArchive(tileType: 'mvt' | 'mlt', bytes: string) {
+  const data = Uint8Array.from(atob(bytes), ch => ch.charCodeAt(0));
+  return PMTilesWriter.encode([{x: 0, y: 0, z: 0, data}], {
+    pmtiles: {tileType, metadata: {vector_layers: [{id: 'place', fields: {}}]}}
+  });
+}
 
 const DATA = [
   {
@@ -45,6 +55,37 @@ describe('MVT2DLayer', () => {
     expect(await layer.getTileData({index: {x: 0, y: 0, z: 0}, id: 'root'} as any)).toEqual([]);
   });
 
+  it.each([undefined, 'wgs84', 'local'] as const)(
+    'checks PMTiles coordinates %s when the source changes',
+    async coordinates => {
+      const archive = await makeArchive('mvt', MVT_POINT);
+      const source = createDataSourceSync(new Blob([archive]), [PMTilesLoader], {
+        pmtiles: {shape: 'geojson-table', coordinates}
+      });
+      const tileset = Tileset2D.fromTileSource(source);
+      const layer = new MVT2DLayer({data: tileset});
+      layer.context = {viewport} as any;
+      layer.initializeState();
+      layer.state.tileset = tileset;
+      const baseUpdate = vi
+        .spyOn(Tile2DLayer.prototype, 'updateState')
+        .mockImplementation(() => {});
+      const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+      try {
+        layer.updateState({changeFlags: {dataChanged: 'initial'}} as any);
+        layer.updateState({changeFlags: {viewportChanged: true}} as any);
+        expect(warn).toHaveBeenCalledTimes(coordinates === 'local' ? 0 : 1);
+        if (coordinates !== 'local') {
+          expect(warn).toHaveBeenCalledWith(expect.stringContaining('pmtiles.coordinates'));
+        }
+      } finally {
+        warn.mockRestore();
+        baseUpdate.mockRestore();
+        tileset.finalize();
+      }
+    }
+  );
+
   it('reports unsupported source shapes before rendering', () => {
     const layer = new MVT2DLayer({data: null});
     expect(() => layer.renderSubLayers({data: {shape: 'arrow'}} as any)).toThrow(
@@ -54,15 +95,12 @@ describe('MVT2DLayer', () => {
 
   // Both fixtures encode one point at (0.25, 0.5) in the root tile.
   it.each([
-    ['mvt', 'Ghl4AQoFcGxhY2UogCASCxIAGAEiBQmAEIAg'],
+    ['mvt', MVT_POINT],
     ['mlt', 'GQEFcGxhY2WAIAEEAhACAQEAE0ICBIAQgCA=']
   ] as const)(
     'renders a tile-local PMTiles %s source in map and globe views',
     async (tileType, bytes) => {
-      const data = Uint8Array.from(atob(bytes), ch => ch.charCodeAt(0));
-      const archive = await PMTilesWriter.encode([{x: 0, y: 0, z: 0, data}], {
-        pmtiles: {tileType, metadata: {vector_layers: [{id: 'place', fields: {}}]}}
-      });
+      const archive = await makeArchive(tileType, bytes);
       const source = createDataSourceSync(new Blob([archive]), [PMTilesLoader], {
         core: {worker: false},
         pmtiles: {shape: 'geojson-table', coordinates: 'local'}

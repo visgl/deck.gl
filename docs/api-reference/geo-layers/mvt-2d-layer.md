@@ -52,7 +52,7 @@ For URL templates, the layer owns its tileset and uses the default MVT loader. A
 
 #### PMTiles archives {#pmtiles}
 
-For an MVT or MLT archive, use loaders.gl 5.0.10 or later and request both tile-local coordinates and a GeoJSON table. PMTiles defaults to WGS84 and Arrow.
+For an MVT or MLT archive, use loaders.gl 5.0.10 or later and request both tile-local coordinates and a GeoJSON table. PMTiles defaults to WGS84 and Arrow. If you request a GeoJSON table without local coordinates, the layer warns because it would interpret longitude and latitude as tile-local positions.
 
 ```ts
 import {createDataSourceSync} from '@loaders.gl/core';
@@ -108,6 +108,6 @@ A change in the aggregate rendering mode invalidates rendered geometry but does 
 
 ## Compatibility
 
-Binary MVT data, TileJSON URL resolution, and `getRenderedFeatures` are not yet supported by `MVT2DLayer`. Resolve TileJSON to tile templates before creating the layer. Continue using [MVTLayer](./mvt-layer.md) when an existing app requires those APIs. Migration for the common URL-template path is an import/constructor change; review these differences before replacing a specialized subclass.
+Binary MVT data, TileJSON URL resolution, and `getRenderedFeatures` are not yet supported by `MVT2DLayer`. Resolve TileJSON to tile templates before creating the layer. Continue using [MVTLayer](./mvt-layer.md) when an existing app requires those APIs. For callbacks, picking and custom tilesets, follow the [Tile2DLayer migration guide](./tile-2d-layer.md#migration). The tile passed to these callbacks is a loaders.gl `Tile2D`.
 
 Geometry conversion supports GeoJSON geometry collections. Buffered geometry is preserved on globes; the layer does not add far-side label occlusion. Owners remain responsible for source attribution. The raster [shared-tileset example](./tile-2d-layer.md) demonstrates the same cache ownership and multi-view architecture used here.

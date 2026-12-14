@@ -6,7 +6,11 @@ import {test, expect} from 'vitest';
 import {GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {generateLayerTests, testLayerAsync, testLayer} from '@deck.gl/test-utils/vitest';
-import {TileLayer, type Tile2DHeader, type TileLoadProps} from '@deck.gl/geo-layers';
+import {
+  TileLayer,
+  type _Tile2DHeader as Tile2DHeader,
+  type _TileLoadProps as TileLoadProps
+} from '@deck.gl/geo-layers';
 
 const DUMMY_DATA =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/test-data/geojson-point.json';

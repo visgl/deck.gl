@@ -209,7 +209,12 @@ export class Tile2DView<DataT = any> {
     // geographic box where the pick rectangle also has conservative geographic bounds.
     const geographicBox =
       this._viewport instanceof WebMercatorViewport ? tile.cullBoundingBox : null;
-    if (!geographicBox && !canCullTileBoundingBox(this._viewport, tile.bbox)) {
+    // A tile with a conservative box that this view cannot use is kept: its plain bbox
+    // can miss the tile, for example near a pole in GlobeView.
+    if (
+      !geographicBox &&
+      (tile.cullBoundingBox || !canCullTileBoundingBox(this._viewport, tile.bbox))
+    ) {
       return true;
     }
     const boundsArr = this._getCullBounds({

@@ -4,6 +4,7 @@
 
 import {
   GlobeViewport,
+  log,
   type GetPickingInfoParams,
   type UpdateParameters,
   type Layer,
@@ -16,6 +17,7 @@ import {Matrix4} from '@math.gl/core/matrix';
 import {worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import {load} from '@loaders.gl/core';
 import type {GeoJSONTable} from '@loaders.gl/core/schema';
+import type {PMTilesSourceLoaderOptions} from '@loaders.gl/tiles/pmtiles';
 import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
 import {getVectorTileLoadOptions} from '../mvt-layer/vector-tile-load-options';
 import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
@@ -168,6 +170,16 @@ export class MVT2DLayer extends Tile2DLayer<
       this.state.globe = globe;
     }
     super.updateState(params);
+    if (params.changeFlags.dataChanged) {
+      // Read the resolved source for both direct sources and application-owned tilesets.
+      const source = this.state.tileset?.source as {options?: PMTilesSourceLoaderOptions} | null;
+      const pmtiles = source?.options?.pmtiles;
+      if (pmtiles?.shape === 'geojson-table' && pmtiles.coordinates !== 'local') {
+        log.warn(
+          "MVT2DLayer requires tile-local coordinates. Set pmtiles.coordinates to 'local'."
+        )();
+      }
+    }
   }
 
   /** Returns all active views scoped to this layer, independent of activation order. */
