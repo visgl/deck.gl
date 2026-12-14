@@ -21,6 +21,16 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-beta.1] - Dec 14 2026
+
+- Prefer WebGPU by default for standalone Deck instances (#11317).
+- Publish the experimental 2D tile layers and add native TileMatrix traversal, tile readiness reporting, Cartesian vector rendering, and tile-local PMTiles support (#11614, #11658, #11474, #11671, #11666).
+- Support Web Mercator tile selection, MVT tile clipping, and terrain rendering in CustomProjectionView (#11380, #11589, #11590).
+- Add asynchronous feature queries to MVTLayer with `getRenderedFeaturesAsync` (#11659).
+- Preserve Deck instances when hidden by React Activity and size overlaid MapboxOverlay instances to their map containers (#11611, #11636).
+- Report Tile3DLayer loading failures through `onError` and pick context menu targets asynchronously (#11605, #11660).
+- Upgrade luma.gl to ~10.0.6 and loaders.gl to ~5.0.10 (#11677, #11664).
+
 #### deck.gl [v10.0.0-alpha.4] - Dec 10 2026
 
 - Upgrade luma.gl to ^10.0.3 (#11471, #11499, #11572) and @math.gl/sql to ^5.0.6 (#11592).
