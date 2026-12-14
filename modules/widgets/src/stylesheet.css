@@ -3,24 +3,44 @@
   box-sizing: border-box;
 }
 
-/* When a widget is inside a basemap control container (e.g. MapboxOverlay with viewId: 'mapbox'),
-   the map already provides spacing between controls, so remove the widget's own margin. */
-.deck-widget-ctrl .deck-widget {
+/* MapboxOverlay puts the widgets with viewId: 'mapbox' of each corner in one element among the
+   map's controls. It floats and keeps the same 10px spacing as Mapbox GL JS's own controls. */
+.deck-widget-ctrl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  float: left;
+  clear: both;
+}
+.deck-widget-ctrl-top-left {
+  margin: 10px 0 0 10px;
+}
+.deck-widget-ctrl-top-right {
+  margin: 10px 10px 0 0;
+  float: right;
+  align-items: flex-end;
+}
+.deck-widget-ctrl-bottom-left {
+  margin: 0 0 10px 10px;
+}
+.deck-widget-ctrl-bottom-right {
+  margin: 0 10px 10px 0;
+  float: right;
+  align-items: flex-end;
+}
+.deck-widget-ctrl > .deck-widget {
   margin: 0;
 }
 
-/* Fill widgets (placement: 'fill') are appended to a map-sized element in the map container
-   instead of the control div, so the control div is empty. Hide it to prevent it from taking up space in the corner. */
-.deck-widget-ctrl-fill {
+/* Widgets that draw nothing, such as an idle LoadingWidget, take no space in a corner, and
+   neither does a corner element with nothing to show, such as the one for fill widgets. */
+.deck-widget-ctrl:empty,
+.deck-widget-ctrl > .deck-widget:empty {
   display: none;
 }
-
-/* Prevent the basemap's control hover/active styles from leaking into deck widget buttons.
-   .mapboxgl-ctrl / .maplibregl-ctrl applies `background-color: rgba(0,0,0,5%)` on hover/active
-   with higher specificity than deck's button background. Reset it to deck's own background. */
-.deck-widget-ctrl button:not(:disabled):hover,
-.deck-widget-ctrl button:not(:disabled):active {
-  background-color: var(--button-background, #fff);
+.deck-widget-ctrl:not(:has(> .deck-widget:not(:empty))) {
+  display: none;
 }
 
 /* Common button container styles */
@@ -452,6 +472,8 @@
 /* Popup styles */
 .deck-widget.deck-widget-popover {
   margin: 0 !important;
+  /* Above the widgets next to it, such as a GeocoderWidget (z-index 1) below a SelectorWidget */
+  z-index: 100;
 }
 .deck-widget-popup-marker {
   position: absolute;

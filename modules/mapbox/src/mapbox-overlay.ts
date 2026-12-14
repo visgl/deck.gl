@@ -18,9 +18,15 @@ import {DeckWidgetControl} from './deck-widget-control';
 
 import type {Map, IControl, MapMouseEvent, ControlPosition} from './types';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
-import type {DeckProps, LayersList, Viewport, Widget} from '@deck.gl/core';
+import type {DeckProps, LayersList, Viewport, Widget, WidgetPlacement} from '@deck.gl/core';
 
 import {resolveLayerGroups} from './resolve-layer-groups';
+
+/**
+ * Class of the element that holds every widget of an overlay. ThemeWidget in `@deck.gl/widgets`
+ * applies its theme to the closest such element.
+ */
+const WIDGET_THEME_ROOT_CLASS = 'deck-widget-theme-root';
 
 export type MapboxOverlayProps = Omit<
   DeckProps,
@@ -59,8 +65,12 @@ export default class MapboxOverlay implements IControl {
   private _controlContainer?: HTMLDivElement;
   private _interleaved: boolean;
   private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
-  /** IControl wrappers for widgets with viewId: 'mapbox' */
-  private _widgetControls: DeckWidgetControl[] = [];
+  /**
+   * The map controls that hold the widgets with `viewId: 'mapbox'`, one for each placement in
+   * use. A control stays on the map until the overlay is removed, so its widgets keep their slot
+   * among the map's controls when the widgets change.
+   */
+  private _widgetControls: Partial<Record<WidgetPlacement, DeckWidgetControl>> = {};
 
   constructor(props: MapboxOverlayProps) {
     const {interleaved = false} = props;
@@ -116,6 +126,9 @@ export default class MapboxOverlay implements IControl {
   onAdd(map: unknown): HTMLDivElement {
     assertMapboxMap(map as Map);
     this._map = map as Map;
+    // Widgets with viewId: 'mapbox' sit in the map's control corners, outside deck.gl's widget
+    // container. ThemeWidget themes this element instead, as it holds every widget.
+    this._map.getContainer().classList.add(WIDGET_THEME_ROOT_CLASS);
     return this._interleaved ? this._onAddInterleaved(map as Map) : this._onAddOverlaid(map as Map);
   }
 
@@ -219,59 +232,29 @@ export default class MapboxOverlay implements IControl {
   }
 
   /**
-   * Process widgets and wrap those with viewId: 'mapbox' as IControls.
-   * This enables deck widgets to be positioned in Mapbox's control container
-   * alongside native map controls, preventing overlap.
-   *
-   * Matches widgets by id (like WidgetManager) to handle new instances with same id.
-   * Only recreates controls when placement changes to avoid orphaning the widget's
-   * rootElement when the container is removed from the DOM.
+   * Puts the widgets with `viewId: 'mapbox'` in the map's control corners. Sets the `_container`
+   * prop of each to the control for its placement, so that WidgetManager mounts it there. The
+   * control is added to the map the first time a widget uses its placement.
    */
-  private _processWidgets(widgets: Widget<any>[] | undefined): void {
+  private _processWidgets(widgets: (Widget<any> | null | undefined)[] | undefined): void {
     const map = this._map;
     if (!map) return;
 
-    const mapboxWidgets = widgets?.filter(w => w && w.viewId === 'mapbox') ?? [];
-
-    // Build a map of existing controls by widget id
-    const existingControlsById = new Map<string, DeckWidgetControl>();
-    for (const control of this._widgetControls) {
-      existingControlsById.set(control.widget.id, control);
-    }
-
-    const newControls: DeckWidgetControl[] = [];
-
-    for (const widget of mapboxWidgets) {
-      const existingControl = existingControlsById.get(widget.id);
-
-      if (existingControl && existingControl.widget.placement === widget.placement) {
-        // Same id and placement - reuse existing control to preserve container
-        // Set _container on the new widget instance so WidgetManager uses it
-        widget.props._container = existingControl.widget.props._container;
-        // Update the control's widget reference to the new instance
-        existingControl.setWidget(widget);
-        newControls.push(existingControl);
-        existingControlsById.delete(widget.id);
-      } else {
-        // New widget or placement changed - need a new control
-        if (existingControl) {
-          // Placement changed - remove old control first
-          map.removeControl(existingControl);
-          existingControlsById.delete(widget.id);
-        }
-        const control = new DeckWidgetControl(widget);
-        // Add to map - this calls onAdd() synchronously, setting _container
-        map.addControl(control, control.getDefaultPosition());
-        newControls.push(control);
+    for (const widget of widgets ?? []) {
+      if (widget?.viewId !== MAPBOX_VIEW_ID) {
+        continue;
       }
+      // WidgetManager's default placement
+      const {placement = 'top-left'} = widget;
+      let control = this._widgetControls[placement];
+      if (!control) {
+        control = new DeckWidgetControl(placement);
+        // Calls control.onAdd, which creates the control's widget container
+        map.addControl(control, control.getDefaultPosition());
+        this._widgetControls[placement] = control;
+      }
+      widget.props._container = control.widgetContainer;
     }
-
-    // Remove controls for widgets that are no longer present
-    for (const control of existingControlsById.values()) {
-      map.removeControl(control);
-    }
-
-    this._widgetControls = newControls;
   }
 
   /** Called when the control is removed from a map */
@@ -279,20 +262,28 @@ export default class MapboxOverlay implements IControl {
     const map = this._map;
 
     if (map) {
-      // Mapbox/MapLibre remove the overlay from their control list before calling
-      // onRemove(), except during map.remove(), which iterates the list directly.
-      // Do not mutate that list while it is being iterated.
+      // Mapbox removes the overlay from its control list before calling onRemove(), except
+      // during map.remove(), which iterates the list directly and removes the widget controls
+      // itself. Do not mutate that list while it is being iterated.
       if (!map.hasControl(this)) {
-        for (const control of this._widgetControls) {
+        for (const control of Object.values(this._widgetControls)) {
           map.removeControl(control);
         }
       }
-      this._widgetControls = [];
+      this._widgetControls = {};
+      map.getContainer().classList.remove(WIDGET_THEME_ROOT_CLASS);
 
       if (this._interleaved) {
         this._onRemoveInterleaved(map);
       } else {
         this._onRemoveOverlaid(map);
+      }
+
+      // The controls are gone, so a widget passed to another Deck later must not mount in them
+      for (const widget of this._props.widgets ?? []) {
+        if (widget?.viewId === MAPBOX_VIEW_ID) {
+          widget.props._container = null;
+        }
       }
     }
 

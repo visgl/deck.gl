@@ -23,6 +23,8 @@ import {device} from '@deck.gl/test-utils/vitest';
 import {nullAdapter} from '@luma.gl/core/test-utils';
 import {WebGLDevice} from '@luma.gl/core/webgl';
 
+import widgetStyles from '../../../modules/widgets/src/stylesheet.css?inline';
+
 import MockMapboxMap from './mapbox-gl-mock/map';
 import {DEFAULT_PARAMETERS, approxDeepEqual} from './fixtures';
 
@@ -1071,12 +1073,20 @@ webglTest('MapboxOverlay#renderLayersInGroups - setProps', async () => {
 
 // Widget support tests
 
-test('MapboxOverlay#widgets - regular widgets render in deck container', () => {
-  const map = new MockMapboxMap({
+/** The controls that hold the overlay's widgets with viewId 'mapbox', one per placement. */
+function getWidgetControls(overlay: MapboxOverlay): any[] {
+  return Object.values((overlay as any)._widgetControls);
+}
+
+function createMap(): MockMapboxMap {
+  return new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
     zoom: 14
   });
+}
 
+test('MapboxOverlay#widgets - regular widgets render in deck container', () => {
+  const map = createMap();
   const widget = new TestWidget({id: 'regular-widget', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1087,19 +1097,16 @@ test('MapboxOverlay#widgets - regular widgets render in deck container', () => {
   map.addControl(overlay);
 
   expect(overlay._deck, 'Deck instance is created').toBeTruthy();
-  expect(overlay._widgetControls.length, 'No widget controls for regular widgets').toBe(0);
+  expect(getWidgetControls(overlay).length, 'No widget controls for regular widgets').toBe(0);
+  expect(widget.props._container, 'Widget _container is not set').toBeFalsy();
   expect(overlay._deck.props.widgets.includes(widget), 'Widget is passed to Deck').toBeTruthy();
 
   map.removeControl(overlay);
   expect(overlay._deck, 'Deck instance is finalized').toBeFalsy();
 });
 
-test('MapboxOverlay#widgets - viewId:mapbox widgets wrapped as IControl', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - viewId:mapbox widgets go in a map control', async () => {
+  const map = createMap();
   const widget = new TestWidget({id: 'mapbox-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1108,61 +1115,88 @@ test('MapboxOverlay#widgets - viewId:mapbox widgets wrapped as IControl', () => 
   });
 
   map.addControl(overlay);
+  await sleep(0);
 
-  expect(overlay._deck, 'Deck instance is created').toBeTruthy();
-  expect(overlay._widgetControls.length, 'Widget control is created').toBe(1);
-  expect(map.hasControl(overlay._widgetControls[0]), 'Widget control is added to map').toBeTruthy();
-  expect(widget.props._container, 'Widget _container is set').toBeTruthy();
-  expect(
-    overlay._deck.props.widgets.includes(widget),
-    'Widget is still passed to Deck for events'
-  ).toBeTruthy();
+  const [control] = getWidgetControls(overlay);
+  expect(getWidgetControls(overlay).length, 'One widget control is created').toBe(1);
+  expect(map.hasControl(control), 'Widget control is added to map').toBeTruthy();
+  expect(map._controls.find(c => c.control === control).position, 'Control position').toBe(
+    'top-right'
+  );
+  expect(widget.props._container, 'Widget _container is the control element').toBe(
+    control.widgetContainer
+  );
+  expect(widget.props._container, 'Container is an HTMLDivElement').toBeInstanceOf(HTMLDivElement);
+  expect(widget.props._container.className, 'Control element classes').toBe(
+    'deck-widget-ctrl deck-widget-ctrl-top-right'
+  );
+  expect(widget.rootElement?.parentElement, 'Widget is mounted in the control').toBe(
+    widget.props._container
+  );
+  expect(overlay._deck.props.widgets.includes(widget), 'Widget is passed to Deck').toBeTruthy();
 
   map.removeControl(overlay);
-  expect(overlay._widgetControls.length, 'Widget controls are cleaned up').toBe(0);
+  expect(getWidgetControls(overlay).length, 'Widget controls are cleaned up').toBe(0);
+  expect(map.hasControl(control), 'Widget control is removed from map').toBeFalsy();
+  expect(control.widgetContainer, 'Control element is released').toBeNull();
   expect(overlay._deck, 'Deck instance is finalized').toBeFalsy();
 });
 
-test('MapboxOverlay#widgets - mixed widgets', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const regularWidget = new TestWidget({id: 'regular', placement: 'top-left'});
-  const mapboxWidget1 = new TestWidget({id: 'mapbox1', viewId: 'mapbox', placement: 'top-right'});
-  const mapboxWidget2 = new TestWidget({
-    id: 'mapbox2',
-    viewId: 'mapbox',
-    placement: 'bottom-right'
-  });
-
+test('MapboxOverlay#widgets - widgets of one placement share a control', async () => {
+  const map = createMap();
+  const regular = new TestWidget({id: 'regular', placement: 'top-right'});
+  const first = new TestWidget({id: 'first', viewId: 'mapbox', placement: 'top-right'});
+  const second = new TestWidget({id: 'second', viewId: 'mapbox', placement: 'top-right'});
+  const other = new TestWidget({id: 'other', viewId: 'mapbox', placement: 'bottom-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
     layers: [new ScatterplotLayer()],
-    widgets: [regularWidget, mapboxWidget1, mapboxWidget2]
+    widgets: [regular, first, second, other]
+  });
+
+  map.addControl(overlay);
+  await sleep(0);
+
+  expect(getWidgetControls(overlay).length, 'One control per placement').toBe(2);
+  expect(regular.props._container, 'Regular widget _container is not set').toBeFalsy();
+  expect(second.props._container, 'Same placement, same control').toBe(first.props._container);
+  expect(other.props._container, 'Other placement, other control').not.toBe(first.props._container);
+  const container = first.props._container as HTMLDivElement;
+  expect([...container.children], 'Widgets in array order').toEqual([
+    first.rootElement,
+    second.rootElement
+  ]);
+  expect(overlay._deck.props.widgets.length, 'All widgets passed to Deck').toBe(4);
+
+  map.removeControl(overlay);
+});
+
+test('MapboxOverlay#widgets - getDefaultPosition maps placement correctly', () => {
+  const map = createMap();
+  const topRight = new TestWidget({id: 'w1', viewId: 'mapbox', placement: 'top-right'});
+  const bottomLeft = new TestWidget({id: 'w2', viewId: 'mapbox', placement: 'bottom-left'});
+  const fillWidget = new TestWidget({id: 'w3', viewId: 'mapbox', placement: 'fill'});
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()],
+    widgets: [topRight, bottomLeft, fillWidget]
   });
 
   map.addControl(overlay);
 
-  expect(overlay._deck, 'Deck instance is created').toBeTruthy();
-  expect(overlay._widgetControls.length, 'Two widget controls for mapbox widgets').toBe(2);
-  expect(regularWidget.props._container, 'Regular widget _container is not set').toBeFalsy();
-  expect(mapboxWidget1.props._container, 'Mapbox widget1 _container is set').toBeTruthy();
-  expect(mapboxWidget2.props._container, 'Mapbox widget2 _container is set').toBeTruthy();
-
-  // All widgets passed to Deck
-  expect(overlay._deck.props.widgets.length, 'All widgets passed to Deck').toBe(3);
+  const positions = map._controls.filter(c => c.control !== overlay).map(c => c.position);
+  expect(positions, 'Positions match widget placements').toEqual([
+    'top-right',
+    'bottom-left',
+    // 'fill' is not a corner; its control element stays hidden
+    'top-left'
+  ]);
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - setProps updates widget controls', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - setProps keeps controls and their slots', async () => {
+  const map = createMap();
   const widget1 = new TestWidget({id: 'widget1', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1171,31 +1205,31 @@ test('MapboxOverlay#widgets - setProps updates widget controls', () => {
   });
 
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Initial widget control created').toBe(1);
+  await sleep(0);
+  const [topRight] = getWidgetControls(overlay);
+  const container = widget1.props._container as HTMLDivElement;
 
   const widget2 = new TestWidget({id: 'widget2', viewId: 'mapbox', placement: 'bottom-left'});
-  overlay.setProps({
-    widgets: [widget2]
-  });
+  overlay.setProps({widgets: [widget2]});
+  await sleep(0);
 
-  expect(overlay._widgetControls.length, 'Widget control count updated').toBe(1);
+  expect(getWidgetControls(overlay).length, 'A control is added for the new placement').toBe(2);
+  expect(map.hasControl(topRight), 'The emptied control stays on the map').toBeTruthy();
+  expect(container.children.length, 'The emptied control holds no widget').toBe(0);
   expect(widget2.props._container, 'New widget _container is set').toBeTruthy();
 
-  // Clear all widgets
-  overlay.setProps({
-    widgets: []
-  });
-  expect(overlay._widgetControls.length, 'Widget controls cleared').toBe(0);
+  // A widget added later goes back to the control's slot
+  const widget3 = new TestWidget({id: 'widget3', viewId: 'mapbox', placement: 'top-right'});
+  overlay.setProps({widgets: [widget3]});
+  await sleep(0);
+  expect(widget3.props._container, 'Same control element').toBe(container);
+  expect(widget3.rootElement?.parentElement, 'Mounted in the same control').toBe(container);
 
   map.removeControl(overlay);
 });
 
 test('MapboxOverlay#widgets - setProps preserves container for same widget instance', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new TestWidget({id: 'widget1', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1204,29 +1238,20 @@ test('MapboxOverlay#widgets - setProps preserves container for same widget insta
   });
 
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Widget control created').toBe(1);
   const originalContainer = widget.props._container;
-  expect(originalContainer, 'Widget _container is set').toBeTruthy();
-  const originalControl = overlay._widgetControls[0];
+  const [originalControl] = getWidgetControls(overlay);
 
-  // Call setProps with the same widget instance
-  overlay.setProps({
-    widgets: [widget]
-  });
+  overlay.setProps({widgets: [widget]});
+  overlay.setProps({widgets: [widget]});
 
-  expect(overlay._widgetControls.length, 'Still one widget control').toBe(1);
-  expect(overlay._widgetControls[0], 'Same control instance preserved').toBe(originalControl);
-  expect(widget.props._container, 'Container preserved - not recreated').toBe(originalContainer);
+  expect(getWidgetControls(overlay), 'Same control').toEqual([originalControl]);
+  expect(widget.props._container, 'Container preserved').toBe(originalContainer);
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - setProps preserves container for new widget instance with same id', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - setProps preserves container for new widget instance with same id', async () => {
+  const map = createMap();
   const widget1 = new TestWidget({id: 'my-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1235,53 +1260,26 @@ test('MapboxOverlay#widgets - setProps preserves container for new widget instan
   });
 
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Widget control created').toBe(1);
+  await sleep(0);
   const originalContainer = widget1.props._container;
-  expect(originalContainer, 'Widget _container is set').toBeTruthy();
-  const originalControl = overlay._widgetControls[0];
+  const rootElement = widget1.rootElement;
 
-  // Call setProps with a NEW widget instance but same id and placement (React pattern)
+  // A new instance with the same id and placement, as React apps pass on each render
   const widget2 = new TestWidget({id: 'my-widget', viewId: 'mapbox', placement: 'top-right'});
-  overlay.setProps({
-    widgets: [widget2]
-  });
+  overlay.setProps({widgets: [widget2]});
+  await sleep(0);
 
-  expect(overlay._widgetControls.length, 'Still one widget control').toBe(1);
-  expect(overlay._widgetControls[0], 'Same control instance preserved').toBe(originalControl);
-  expect(widget2.props._container, 'New widget gets existing container').toBe(originalContainer);
+  expect(getWidgetControls(overlay).length, 'Still one widget control').toBe(1);
+  expect(widget2.props._container, 'New widget gets the same container').toBe(originalContainer);
+  expect(rootElement?.parentElement, 'The mounted widget stays in its control').toBe(
+    originalContainer
+  );
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - interleaved mode', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget = new TestWidget({id: 'mapbox-widget', viewId: 'mapbox', placement: 'top-right'});
-  const overlay = new MapboxOverlay({
-    interleaved: true,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget]
-  });
-
-  map.addControl(overlay);
-
-  expect(overlay._deck, 'Deck instance is created').toBeTruthy();
-  expect(overlay._widgetControls.length, 'Widget control is created in interleaved mode').toBe(1);
-  expect(widget.props._container, 'Widget _container is set').toBeTruthy();
-
-  map.removeControl(overlay);
-  expect(overlay._widgetControls.length, 'Widget controls are cleaned up').toBe(0);
-});
-
-test('MapboxOverlay#widgets - placement change recreates control', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - placement change moves the widget to another control', async () => {
+  const map = createMap();
   const widget = new TestWidget({id: 'my-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1290,67 +1288,86 @@ test('MapboxOverlay#widgets - placement change recreates control', () => {
   });
 
   map.addControl(overlay);
-  expect(overlay._widgetControls.length).toBe(1);
-  const originalControl = overlay._widgetControls[0];
-  const originalContainer = widget.props._container;
+  await sleep(0);
+  const originalContainer = widget.props._container as HTMLDivElement;
 
-  // Same id but different placement - should recreate the control
   const widget2 = new TestWidget({id: 'my-widget', viewId: 'mapbox', placement: 'bottom-left'});
-  overlay.setProps({
-    widgets: [widget2]
-  });
+  overlay.setProps({widgets: [widget2]});
+  await sleep(0);
 
-  expect(overlay._widgetControls.length, 'Still one widget control').toBe(1);
-  expect(
-    overlay._widgetControls[0] !== originalControl,
-    'New control instance created'
-  ).toBeTruthy();
-  expect(widget2.props._container, 'New widget has _container set').toBeTruthy();
-  expect(
-    widget2.props._container !== originalContainer,
-    'New container created for new placement'
-  ).toBeTruthy();
-  expect(map.hasControl(originalControl), 'Old control removed from map').toBeFalsy();
-  expect(map.hasControl(overlay._widgetControls[0]), 'New control added to map').toBeTruthy();
+  const container = widget2.props._container as HTMLDivElement;
+  expect(container.className, 'Bottom-left control').toContain('deck-widget-ctrl-bottom-left');
+  expect(widget2.rootElement?.parentElement, 'Mounted in the new control').toBe(container);
+  expect(originalContainer.children.length, 'Old control is empty').toBe(0);
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - setWidget updates control widget reference', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget1 = new TestWidget({id: 'my-widget', viewId: 'mapbox', placement: 'top-right'});
+test('MapboxOverlay#widgets - widgets sharing an id leave no widget behind', async () => {
+  const map = createMap();
+  // Two widgets with the same id - a user error that should not leave anything behind
+  const widget1 = new TestWidget({id: 'dup-id', viewId: 'mapbox', placement: 'top-right'});
+  const widget2 = new TestWidget({id: 'dup-id', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
     layers: [new ScatterplotLayer()],
-    widgets: [widget1]
+    widgets: [widget1, widget2]
   });
 
   map.addControl(overlay);
-  const control = overlay._widgetControls[0];
-  expect(control.widget, 'Control initially references widget1').toBe(widget1);
+  await sleep(0);
+  const container = widget1.props._container as HTMLDivElement;
+  expect(getWidgetControls(overlay).length, 'One control').toBe(1);
+  expect(container.children.length, 'Only the first widget with the id is mounted').toBe(1);
 
-  // New instance with same id and placement - control is reused
-  const widget2 = new TestWidget({id: 'my-widget', viewId: 'mapbox', placement: 'top-right'});
-  overlay.setProps({
-    widgets: [widget2]
+  overlay.setProps({widgets: []});
+  await sleep(0);
+  expect(container.children.length, 'Nothing is left in the control').toBe(0);
+
+  map.removeControl(overlay);
+  expect(getWidgetControls(overlay).length, 'All controls cleaned up').toBe(0);
+});
+
+test('MapboxOverlay#widgets - null widgets in array are filtered', () => {
+  const map = createMap();
+  const widget = new TestWidget({id: 'valid-widget', viewId: 'mapbox', placement: 'top-right'});
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()],
+    widgets: [null as any, widget, undefined as any]
   });
 
-  expect(overlay._widgetControls[0], 'Same control instance reused').toBe(control);
-  expect(control.widget, 'Control widget reference updated to widget2').toBe(widget2);
+  map.addControl(overlay);
+
+  expect(overlay._deck, 'Deck instance is created').toBeTruthy();
+  expect(getWidgetControls(overlay).length, 'Only valid mapbox widget creates a control').toBe(1);
+  expect(widget.props._container, 'Valid widget _container is set').toBeTruthy();
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - onRemove clears widget _container', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
+test('MapboxOverlay#widgets - the map container is the theme root while the overlay is added', () => {
+  const map = createMap();
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()]
   });
 
+  map.addControl(overlay);
+  expect(
+    map.getContainer().classList.contains('deck-widget-theme-root'),
+    'ThemeWidget themes the map container'
+  ).toBeTruthy();
+
+  map.removeControl(overlay);
+  expect(
+    map.getContainer().classList.contains('deck-widget-theme-root'),
+    'Class removed with the overlay'
+  ).toBeFalsy();
+});
+
+test('MapboxOverlay#widgets - onRemove clears widget _container', () => {
+  const map = createMap();
   const widget = new TestWidget({id: 'mapbox-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1366,11 +1383,7 @@ test('MapboxOverlay#widgets - onRemove clears widget _container', () => {
 });
 
 test('MapboxOverlay#widgets - map removal cleans up later controls', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new TestWidget({id: 'mapbox-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1388,67 +1401,14 @@ test('MapboxOverlay#widgets - map removal cleans up later controls', async () =>
   map.addControl(overlay);
   map.addControl(laterControl);
   await sleep(0);
+  const [control] = getWidgetControls(overlay);
   map.remove();
 
   expect(laterControlRemoveCount, 'Later control is removed exactly once').toBe(1);
+  expect(control.widgetContainer, 'Widget control element is removed').toBeNull();
   expect(widget.props._container, 'Widget _container is cleared').toBeFalsy();
-  expect(overlay._widgetControls.length, 'Widget controls are cleaned up').toBe(0);
+  expect(getWidgetControls(overlay).length, 'Widget controls are cleaned up').toBe(0);
   expect(overlay._deck, 'Deck instance is finalized').toBeFalsy();
-});
-
-test('MapboxOverlay#widgets - getDefaultPosition maps placement correctly', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const topRight = new TestWidget({id: 'w1', viewId: 'mapbox', placement: 'top-right'});
-  const bottomLeft = new TestWidget({id: 'w2', viewId: 'mapbox', placement: 'bottom-left'});
-  const fillWidget = new TestWidget({id: 'w3', viewId: 'mapbox', placement: 'fill'});
-
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [topRight, bottomLeft, fillWidget]
-  });
-
-  map.addControl(overlay);
-  expect(overlay._widgetControls.length).toBe(3);
-
-  // Check that mock map recorded the correct positions
-  const controlEntries = map._controls.filter(
-    c => c.control !== overlay // exclude the overlay itself
-  );
-  const positions = controlEntries.map(c => c.position);
-  expect(positions, 'Positions match widget placements').toEqual([
-    'top-right',
-    'bottom-left',
-    'top-left' // 'fill' falls back to 'top-left'
-  ]);
-
-  map.removeControl(overlay);
-});
-
-test('MapboxOverlay#widgets - null widgets in array are filtered', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget = new TestWidget({id: 'valid-widget', viewId: 'mapbox', placement: 'top-right'});
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [null as any, widget, undefined as any]
-  });
-
-  map.addControl(overlay);
-
-  expect(overlay._deck, 'Deck instance is created').toBeTruthy();
-  expect(overlay._widgetControls.length, 'Only valid mapbox widget creates a control').toBe(1);
-  expect(widget.props._container, 'Valid widget _container is set').toBeTruthy();
-
-  map.removeControl(overlay);
 });
 
 // Edge case tests for widget control lifecycle
@@ -1485,43 +1445,8 @@ class LifecycleTestWidget extends Widget<{placement?: WidgetPlacement; viewId?: 
   }
 }
 
-test('MapboxOverlay#widgets - widget rootElement is inside control container', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget = new TestWidget({id: 'dom-widget', viewId: 'mapbox', placement: 'top-right'});
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget]
-  });
-
-  map.addControl(overlay);
-  await sleep(0);
-
-  const control = overlay._widgetControls[0];
-  const container = widget.props._container;
-  expect(container, 'Container is set').toBeTruthy();
-  expect(container.className, 'Container has deck-widget-ctrl class').toContain('deck-widget-ctrl');
-
-  // The widget's rootElement should be a child of the control's container
-  expect(widget.rootElement, 'Widget rootElement is created').toBeTruthy();
-  expect(
-    widget.rootElement!.parentElement,
-    'Widget rootElement is appended to control container'
-  ).toBe(container);
-
-  map.removeControl(overlay);
-});
-
 test('MapboxOverlay#widgets - widget onAdd/onRemove lifecycle called', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new LifecycleTestWidget({
     id: 'lifecycle-widget',
     viewId: 'mapbox',
@@ -1544,11 +1469,7 @@ test('MapboxOverlay#widgets - widget onAdd/onRemove lifecycle called', async () 
 });
 
 test('MapboxOverlay#widgets - onRemove called when widget removed via setProps', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new LifecycleTestWidget({
     id: 'removal-widget',
     viewId: 'mapbox',
@@ -1564,20 +1485,15 @@ test('MapboxOverlay#widgets - onRemove called when widget removed via setProps',
   await sleep(0);
   expect(widget.onAddCalls, 'Widget onAdd is called').toBe(1);
 
-  // Remove widget via setProps
   overlay.setProps({widgets: []});
-  expect(overlay._widgetControls.length, 'Widget controls cleared').toBe(0);
   expect(widget.onRemoveCalls, 'Widget onRemove is called when removed via setProps').toBe(1);
+  expect(widget.rootElement, 'Widget is unmounted').toBeFalsy();
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - viewId change from mapbox to null removes control', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - viewId change from mapbox to null leaves the control', async () => {
+  const map = createMap();
   const widget1 = new TestWidget({id: 'change-view', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1586,26 +1502,26 @@ test('MapboxOverlay#widgets - viewId change from mapbox to null removes control'
   });
 
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Initial control created').toBe(1);
-  const originalControl = overlay._widgetControls[0];
-  expect(map.hasControl(originalControl), 'Control is on map').toBeTruthy();
+  await sleep(0);
+  const container = widget1.props._container as HTMLDivElement;
 
   // Change viewId from 'mapbox' to null (new instance, same id)
   const widget2 = new TestWidget({id: 'change-view', viewId: null, placement: 'top-right'});
   overlay.setProps({widgets: [widget2]});
+  await sleep(0);
 
-  expect(overlay._widgetControls.length, 'Control removed for non-mapbox widget').toBe(0);
-  expect(map.hasControl(originalControl), 'Old control removed from map').toBeFalsy();
+  expect(widget2.props._container, 'Widget _container is not set').toBeFalsy();
+  expect(container.children.length, 'The control holds no widget').toBe(0);
+  expect(
+    widget2.rootElement?.closest('.deck-widget-ctrl'),
+    'Widget is in deck.gl widget container'
+  ).toBeFalsy();
 
   map.removeControl(overlay);
 });
 
 test('MapboxOverlay#widgets - viewId change from null to mapbox creates control', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget1 = new TestWidget({id: 'to-mapbox', viewId: null, placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1614,25 +1530,22 @@ test('MapboxOverlay#widgets - viewId change from null to mapbox creates control'
   });
 
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'No control for non-mapbox widget').toBe(0);
+  expect(getWidgetControls(overlay).length, 'No control for non-mapbox widget').toBe(0);
 
   // Change viewId from null to 'mapbox' (new instance, same id)
   const widget2 = new TestWidget({id: 'to-mapbox', viewId: 'mapbox', placement: 'top-right'});
   overlay.setProps({widgets: [widget2]});
 
-  expect(overlay._widgetControls.length, 'Control created for mapbox widget').toBe(1);
-  expect(widget2.props._container, 'New widget _container is set').toBeTruthy();
-  expect(map.hasControl(overlay._widgetControls[0]), 'New control added to map').toBeTruthy();
+  const [control] = getWidgetControls(overlay);
+  expect(control, 'Control created for mapbox widget').toBeTruthy();
+  expect(widget2.props._container, 'New widget _container is set').toBe(control.widgetContainer);
+  expect(map.hasControl(control), 'New control added to map').toBeTruthy();
 
   map.removeControl(overlay);
 });
 
 test('MapboxOverlay#widgets - setProps before addControl defers widget processing', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new TestWidget({id: 'deferred-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1641,22 +1554,17 @@ test('MapboxOverlay#widgets - setProps before addControl defers widget processin
 
   // Call setProps before addControl - should not process widgets (no map yet)
   overlay.setProps({widgets: [widget]});
-  expect(overlay._widgetControls.length, 'No controls before addControl').toBe(0);
+  expect(getWidgetControls(overlay).length, 'No controls before addControl').toBe(0);
 
-  // Now addControl - should process widgets
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Controls created on addControl').toBe(1);
+  expect(getWidgetControls(overlay).length, 'Controls created on addControl').toBe(1);
   expect(widget.props._container, 'Widget _container is set on addControl').toBeTruthy();
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - re-add overlay after removal recreates controls', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - re-add overlay after removal recreates controls', async () => {
+  const map = createMap();
   const widget = new TestWidget({id: 'readd-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1664,30 +1572,29 @@ test('MapboxOverlay#widgets - re-add overlay after removal recreates controls', 
     widgets: [widget]
   });
 
-  // First add
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Controls created on first add').toBe(1);
-  const firstControl = overlay._widgetControls[0];
+  const [firstControl] = getWidgetControls(overlay);
 
-  // Remove
   map.removeControl(overlay);
-  expect(overlay._widgetControls.length, 'Controls cleared on remove').toBe(0);
+  expect(getWidgetControls(overlay).length, 'Controls cleared on remove').toBe(0);
 
-  // Re-add
+  // Like React StrictMode, add the same overlay again
   map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Controls recreated on re-add').toBe(1);
-  expect(overlay._widgetControls[0], 'New control instance').not.toBe(firstControl);
-  expect(widget.props._container, 'Widget _container is set on re-add').toBeTruthy();
+  await sleep(0);
+  const [control] = getWidgetControls(overlay);
+  expect(control, 'New control instance').not.toBe(firstControl);
+  expect(widget.props._container, 'Widget _container is set on re-add').toBe(
+    control.widgetContainer
+  );
+  expect(widget.rootElement?.parentElement, 'Widget is mounted again').toBe(
+    control.widgetContainer
+  );
 
   map.removeControl(overlay);
 });
 
 test('MapboxOverlay#widgets - finalize removes controls and deck', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new TestWidget({id: 'finalize-widget', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -1696,50 +1603,17 @@ test('MapboxOverlay#widgets - finalize removes controls and deck', () => {
   });
 
   map.addControl(overlay);
-  const control = overlay._widgetControls[0];
+  const [control] = getWidgetControls(overlay);
   expect(map.hasControl(control), 'Control is on map').toBeTruthy();
 
   overlay.finalize();
   expect(overlay._deck, 'Deck is finalized').toBeFalsy();
-  expect(overlay._widgetControls.length, 'Widget controls cleared').toBe(0);
+  expect(getWidgetControls(overlay).length, 'Widget controls cleared').toBe(0);
   expect(map.hasControl(control), 'Control removed from map').toBeFalsy();
 });
 
-test('MapboxOverlay#widgets - widget removed then re-added creates new control', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget1 = new TestWidget({id: 'readd-ctrl', viewId: 'mapbox', placement: 'top-right'});
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget1]
-  });
-
-  map.addControl(overlay);
-  expect(overlay._widgetControls.length, 'Initial control').toBe(1);
-
-  // Remove widget
-  overlay.setProps({widgets: []});
-  expect(overlay._widgetControls.length, 'Controls cleared').toBe(0);
-
-  // Re-add widget with same id
-  const widget2 = new TestWidget({id: 'readd-ctrl', viewId: 'mapbox', placement: 'top-right'});
-  overlay.setProps({widgets: [widget2]});
-  expect(overlay._widgetControls.length, 'New control created').toBe(1);
-  expect(widget2.props._container, 'New widget _container set').toBeTruthy();
-
-  map.removeControl(overlay);
-});
-
 test('MapboxOverlay#widgets - map.remove() calls widget onRemove', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new LifecycleTestWidget({
     id: 'map-remove-widget',
     viewId: 'mapbox',
@@ -1758,131 +1632,12 @@ test('MapboxOverlay#widgets - map.remove() calls widget onRemove', async () => {
   map.remove();
   expect(widget.onAddCalls, 'Widget onAdd still once').toBe(1);
   expect(widget.onRemoveCalls, 'Widget onRemove called on map.remove()').toBe(1);
-  expect(overlay._widgetControls.length, 'Widget controls cleared').toBe(0);
+  expect(getWidgetControls(overlay).length, 'Widget controls cleared').toBe(0);
   expect(overlay._deck, 'Deck is finalized').toBeFalsy();
 });
 
-test('MapboxOverlay#widgets - container is an HTMLDivElement', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget = new TestWidget({id: 'container-type', viewId: 'mapbox', placement: 'top-right'});
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget]
-  });
-
-  map.addControl(overlay);
-  expect(widget.props._container, 'Container is set').toBeTruthy();
-  expect(widget.props._container, 'Container is an HTMLDivElement').toBeInstanceOf(HTMLDivElement);
-
-  map.removeControl(overlay);
-});
-
-test('MapboxOverlay#widgets - all widgets passed to Deck including mapbox ones', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const regular = new TestWidget({id: 'reg', placement: 'top-left'});
-  const mapbox1 = new TestWidget({id: 'mb1', viewId: 'mapbox', placement: 'top-right'});
-  const mapbox2 = new TestWidget({id: 'mb2', viewId: 'mapbox', placement: 'bottom-left'});
-
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [regular, mapbox1, mapbox2]
-  });
-
-  map.addControl(overlay);
-
-  // All widgets should be in deck.props.widgets so they receive events
-  const deckWidgets = overlay._deck.props.widgets;
-  expect(deckWidgets.length, 'All 3 widgets passed to Deck').toBe(3);
-  expect(deckWidgets.includes(regular), 'Regular widget in Deck').toBeTruthy();
-  expect(deckWidgets.includes(mapbox1), 'Mapbox widget1 in Deck').toBeTruthy();
-  expect(deckWidgets.includes(mapbox2), 'Mapbox widget2 in Deck').toBeTruthy();
-
-  map.removeControl(overlay);
-});
-
-test('MapboxOverlay#widgets - duplicate widget ids create orphaned controls', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  // Two widgets with the same id - this is a user error but should not crash
-  const widget1 = new TestWidget({id: 'dup-id', viewId: 'mapbox', placement: 'top-right'});
-  const widget2 = new TestWidget({id: 'dup-id', viewId: 'mapbox', placement: 'top-right'});
-
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget1, widget2]
-  });
-
-  map.addControl(overlay);
-
-  // Both controls are created and added to the map
-  expect(overlay._widgetControls.length, 'Both controls created').toBe(2);
-  expect(map.hasControl(overlay._widgetControls[0]), 'First control on map').toBeTruthy();
-  expect(map.hasControl(overlay._widgetControls[1]), 'Second control on map').toBeTruthy();
-
-  // Both widgets should have _container set
-  expect(widget1.props._container, 'Widget1 _container set').toBeTruthy();
-  expect(widget2.props._container, 'Widget2 _container set').toBeTruthy();
-  expect(
-    widget1.props._container !== widget2.props._container,
-    'Different containers for duplicate ids'
-  ).toBeTruthy();
-
-  // Clean up should remove both
-  map.removeControl(overlay);
-  expect(overlay._widgetControls.length, 'All controls cleaned up').toBe(0);
-});
-
-test('MapboxOverlay#widgets - setProps with same widget instances is safe', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget = new TestWidget({id: 'same-instance', viewId: 'mapbox', placement: 'top-right'});
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget]
-  });
-
-  map.addControl(overlay);
-  await sleep(0);
-  expect(overlay._widgetControls.length, 'Initial control').toBe(1);
-  const originalControl = overlay._widgetControls[0];
-  const originalContainer = widget.props._container;
-
-  // Call setProps multiple times with the same widget instance
-  overlay.setProps({widgets: [widget]});
-  overlay.setProps({widgets: [widget]});
-  overlay.setProps({widgets: [widget]});
-
-  expect(overlay._widgetControls.length, 'Still one control').toBe(1);
-  expect(overlay._widgetControls[0], 'Same control preserved').toBe(originalControl);
-  expect(widget.props._container, 'Same container preserved').toBe(originalContainer);
-
-  map.removeControl(overlay);
-});
-
 test('MapboxOverlay#widgets - interleaved widget lifecycle', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget = new LifecycleTestWidget({
     id: 'interleaved-lifecycle',
     viewId: 'mapbox',
@@ -1896,61 +1651,22 @@ test('MapboxOverlay#widgets - interleaved widget lifecycle', async () => {
 
   map.addControl(overlay);
   await sleep(0);
+  expect(getWidgetControls(overlay).length, 'Widget control is created').toBe(1);
+  expect(widget.rootElement?.parentElement, 'Widget is mounted in its control').toBe(
+    widget.props._container
+  );
   expect(widget.onAddCalls, 'Widget onAdd called in interleaved mode').toBe(1);
 
   map.removeControl(overlay);
   expect(widget.onRemoveCalls, 'Widget onRemove called in interleaved mode').toBe(1);
-  expect(overlay._widgetControls.length, 'Controls cleaned up').toBe(0);
+  expect(getWidgetControls(overlay).length, 'Controls cleaned up').toBe(0);
 });
 
 // Fill widget tests - these widgets use placement: 'fill' and need to span the full map
 
-test('MapboxOverlay#widgets - fill widget uses map container, not control div', () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - fill widget uses a map-sized element in the map container', async () => {
+  const map = createMap();
   const widget = new TestWidget({id: 'fill-widget', viewId: 'mapbox', placement: 'fill'});
-  const overlay = new MapboxOverlay({
-    device: overlaidTestDevice,
-    layers: [new ScatterplotLayer()],
-    widgets: [widget]
-  });
-
-  map.addControl(overlay);
-
-  expect(overlay._widgetControls.length, 'Control is created').toBe(1);
-  const control = overlay._widgetControls[0];
-
-  // The control div should be hidden (has deck-widget-ctrl-fill class)
-  expect(
-    control['_container']?.classList.contains('deck-widget-ctrl-fill'),
-    'Control div has fill class'
-  ).toBeTruthy();
-
-  // The widget's _container is a map-sized wrapper in the map container, not the control div
-  const fillContainer = widget.props._container as HTMLDivElement;
-  expect(fillContainer.parentElement, 'Fill container is in the map container').toBe(
-    map.getContainer()
-  );
-  expect(fillContainer.style.pointerEvents, 'Fill container lets the map get input').toBe('none');
-  expect(
-    widget.props._container !== control['_container'],
-    'Widget _container is not the control div'
-  ).toBeTruthy();
-
-  map.removeControl(overlay);
-  expect(widget.props._container, 'Widget _container cleared on remove').toBeFalsy();
-});
-
-test('MapboxOverlay#widgets - fill widget rootElement is in map container', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
-  const widget = new TestWidget({id: 'fill-dom', viewId: 'mapbox', placement: 'fill'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
     layers: [new ScatterplotLayer()],
@@ -1960,21 +1676,31 @@ test('MapboxOverlay#widgets - fill widget rootElement is in map container', asyn
   map.addControl(overlay);
   await sleep(0);
 
-  // Widget rootElement should be in the fill container, a child of the map container
-  expect(widget.rootElement, 'Widget rootElement is created').toBeTruthy();
-  expect(
-    widget.rootElement!.parentElement!.parentElement,
-    'Widget rootElement is in map container'
-  ).toBe(map.getContainer());
+  const [control] = getWidgetControls(overlay);
+  const controlElement = control._container as HTMLDivElement;
+  expect(controlElement.className, 'Control element class').toBe(
+    'deck-widget-ctrl deck-widget-ctrl-fill'
+  );
+  expect(controlElement.children.length, 'Control element stays empty').toBe(0);
+
+  const fillContainer = widget.props._container as HTMLDivElement;
+  expect(fillContainer, 'Widget _container is not the control element').not.toBe(controlElement);
+  expect(fillContainer.parentElement, 'Fill container is in the map container').toBe(
+    map.getContainer()
+  );
+  expect(fillContainer.style.pointerEvents, 'Fill container lets the map get input').toBe('none');
+  expect(fillContainer.style.zIndex, 'Fill container is under the map corners').toBe('1');
+  expect(widget.rootElement?.parentElement, 'Widget is mounted in the fill container').toBe(
+    fillContainer
+  );
 
   map.removeControl(overlay);
+  expect(fillContainer.isConnected, 'Fill container removed').toBeFalsy();
+  expect(widget.props._container, 'Widget _container cleared on remove').toBeFalsy();
 });
 
 test('MapboxOverlay#widgets - fill widget stays under the map controls', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
+  const map = createMap();
   // Like Mapbox, hold the control corners (z-index 2) in a control container
   const controlContainer = document.createElement('div');
   controlContainer.className = 'mapboxgl-control-container';
@@ -1991,20 +1717,15 @@ test('MapboxOverlay#widgets - fill widget stays under the map controls', async (
   await sleep(0);
 
   const fillContainer = widget.props._container as HTMLDivElement;
-  expect(
-    fillContainer.nextElementSibling,
-    'Fill container comes before the controls, so they draw on top'
-  ).toBe(controlContainer);
+  expect(fillContainer.nextElementSibling, 'Fill container comes before the controls').toBe(
+    controlContainer
+  );
 
   map.removeControl(overlay);
 });
 
 test('MapboxOverlay#widgets - fill and corner widgets coexist', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const fillWidget = new TestWidget({id: 'fill', viewId: 'mapbox', placement: 'fill'});
   const cornerWidget = new TestWidget({id: 'corner', viewId: 'mapbox', placement: 'top-right'});
   const overlay = new MapboxOverlay({
@@ -2016,31 +1737,15 @@ test('MapboxOverlay#widgets - fill and corner widgets coexist', async () => {
   map.addControl(overlay);
   await sleep(0);
 
-  expect(overlay._widgetControls.length, 'Two controls created').toBe(2);
-
-  const fillControl = overlay._widgetControls[0];
-  const cornerControl = overlay._widgetControls[1];
-
-  // Fill widget uses map container
+  expect(getWidgetControls(overlay).length, 'Two controls created').toBe(2);
   expect(
     (fillWidget.props._container as HTMLDivElement).parentElement,
     'Fill widget uses map container'
   ).toBe(map.getContainer());
   expect(
-    fillControl['_container'].classList.contains('deck-widget-ctrl-fill'),
-    'Fill control div is hidden'
-  ).toBeTruthy();
-
-  // Corner widget uses its own control div (not hidden)
-  expect(
-    cornerControl['_container'].classList.contains('deck-widget-ctrl-fill'),
-    'Corner control is not hidden'
-  ).toBeFalsy();
-  expect(cornerWidget.props._container, 'Corner widget uses its control div').toBe(
-    cornerControl['_container']
-  );
-
-  // Both root elements exist
+    (cornerWidget.props._container as HTMLDivElement).className,
+    'Corner widget uses its control element'
+  ).toBe('deck-widget-ctrl deck-widget-ctrl-top-right');
   expect(fillWidget.rootElement, 'Fill widget rootElement exists').toBeTruthy();
   expect(cornerWidget.rootElement, 'Corner widget rootElement exists').toBeTruthy();
 
@@ -2048,11 +1753,7 @@ test('MapboxOverlay#widgets - fill and corner widgets coexist', async () => {
 });
 
 test('MapboxOverlay#widgets - fill widget container preserved on setProps', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+  const map = createMap();
   const widget1 = new TestWidget({id: 'fill-preserve', viewId: 'mapbox', placement: 'fill'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -2062,31 +1763,20 @@ test('MapboxOverlay#widgets - fill widget container preserved on setProps', asyn
 
   map.addControl(overlay);
   await sleep(0);
-  expect(overlay._widgetControls.length, 'Initial control').toBe(1);
-  const originalControl = overlay._widgetControls[0];
   const originalContainer = widget1.props._container;
 
   // New instance, same id and placement
   const widget2 = new TestWidget({id: 'fill-preserve', viewId: 'mapbox', placement: 'fill'});
   overlay.setProps({widgets: [widget2]});
 
-  expect(overlay._widgetControls.length, 'Still one control').toBe(1);
-  expect(overlay._widgetControls[0], 'Same control preserved').toBe(originalControl);
+  expect(getWidgetControls(overlay).length, 'Still one control').toBe(1);
   expect(widget2.props._container, 'Fill container preserved').toBe(originalContainer);
-  expect(
-    (widget2.props._container as HTMLDivElement).parentElement,
-    'Still in the map container'
-  ).toBe(map.getContainer());
 
   map.removeControl(overlay);
 });
 
-test('MapboxOverlay#widgets - changing placement from fill to corner recreates control', async () => {
-  const map = new MockMapboxMap({
-    center: {lng: -122.45, lat: 37.78},
-    zoom: 14
-  });
-
+test('MapboxOverlay#widgets - changing placement from fill to corner', async () => {
+  const map = createMap();
   const widget1 = new TestWidget({id: 'change-fill', viewId: 'mapbox', placement: 'fill'});
   const overlay = new MapboxOverlay({
     device: overlaidTestDevice,
@@ -2096,26 +1786,61 @@ test('MapboxOverlay#widgets - changing placement from fill to corner recreates c
 
   map.addControl(overlay);
   await sleep(0);
-  expect(
-    (widget1.props._container as HTMLDivElement).parentElement,
-    'Fill widget uses map container'
-  ).toBe(map.getContainer());
 
-  // Change to corner placement
   const widget2 = new TestWidget({id: 'change-fill', viewId: 'mapbox', placement: 'top-right'});
   overlay.setProps({widgets: [widget2]});
+  await sleep(0);
 
-  expect(overlay._widgetControls.length, 'Still one control').toBe(1);
   expect(
-    widget2.props._container !== map.getContainer(),
-    'Corner widget does not use map container'
-  ).toBeTruthy();
-  expect(
-    widget2.props._container?.classList.contains('deck-widget-ctrl'),
-    'Corner widget uses control div'
-  ).toBeTruthy();
+    (widget2.props._container as HTMLDivElement).className,
+    'Corner widget uses its control element'
+  ).toBe('deck-widget-ctrl deck-widget-ctrl-top-right');
+  expect(widget2.rootElement?.parentElement, 'Mounted in the corner control').toBe(
+    widget2.props._container
+  );
 
   map.removeControl(overlay);
+});
+
+test('MapboxOverlay#widgets - empty widgets and controls take no space', async () => {
+  const style = document.createElement('style');
+  style.textContent = widgetStyles;
+  document.head.append(style);
+  const map = createMap();
+  // Computed styles need the map in the document
+  document.body.append(map.getContainer());
+  const shown = new TestWidget({id: 'shown', viewId: 'mapbox', placement: 'top-right'});
+  const empty = new TestWidget({id: 'empty', viewId: 'mapbox', placement: 'bottom-right'});
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()],
+    widgets: [shown, empty]
+  });
+
+  try {
+    map.addControl(overlay);
+    await sleep(0);
+    // A widget that draws nothing, such as an idle LoadingWidget
+    empty.rootElement!.textContent = '';
+    const display = (element: Element) => getComputedStyle(element).display;
+
+    expect(display(shown.props._container as HTMLDivElement), 'Control with a widget').toBe('flex');
+    expect(display(empty.rootElement!), 'Empty widget is hidden').toBe('none');
+    expect(
+      display(empty.props._container as HTMLDivElement),
+      'Control with only empty widgets is hidden'
+    ).toBe('none');
+
+    overlay.setProps({widgets: []});
+    await sleep(0);
+    expect(display(shown.props._container as HTMLDivElement), 'Emptied control is hidden').toBe(
+      'none'
+    );
+  } finally {
+    map.removeControl(overlay);
+    map.getContainer().remove();
+    style.remove();
+  }
 });
 
 test('MapboxLayerGroup#external Deck lifecycle', async () => {

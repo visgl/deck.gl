@@ -2,84 +2,77 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {Widget} from '@deck.gl/core';
+import type {WidgetPlacement} from '@deck.gl/core';
 import type {IControl, ControlPosition, Map} from './types';
 
 /**
- * Wraps a deck.gl Widget as a Mapbox/MapLibre IControl.
+ * A Mapbox IControl that holds the deck.gl widgets of one widget placement.
  *
- * This enables deck widgets to be positioned alongside native map controls
- * in the same DOM container, preventing overlap issues.
+ * `MapboxOverlay` adds one for each placement that its widgets with `viewId: 'mapbox'` use, and
+ * sets the `_container` prop of those widgets to its `widgetContainer`. The widgets of a corner
+ * then sit together in one slot of the map's control corner, next to native controls such as
+ * `NavigationControl`, instead of overlapping them.
  *
  * @internal Used by MapboxOverlay for widgets with `viewId: 'mapbox'`.
  */
 export class DeckWidgetControl implements IControl {
-  /** The wrapped widget. */
-  private _widget: Widget<any>;
-  /** The control element that the map places in its corner for the widget's placement. */
+  /** The placement of the widgets that this control holds. */
+  readonly placement: WidgetPlacement;
+  /** The control element that the map places in its corner. */
   private _container: HTMLDivElement | null = null;
   /**
-   * For `placement: 'fill'`, a map-sized element that holds the widget in place of the control
+   * For `placement: 'fill'`, a map-sized element that holds the widgets in place of the control
    * element, which stays empty and hidden.
    */
   private _fillContainer: HTMLDivElement | null = null;
 
-  /** Wraps `widget` so that it can be added to a map with `map.addControl`. */
-  constructor(widget: Widget<any>) {
-    this._widget = widget;
+  /** Creates a control for the widgets with `placement`. */
+  constructor(placement: WidgetPlacement) {
+    this.placement = placement;
+  }
+
+  /** The element that the widgets go in, or `null` while the control is not on a map. */
+  get widgetContainer(): HTMLDivElement | null {
+    return this._fillContainer || this._container;
   }
 
   /**
-   * Called when the control is added to the map.
-   * Creates a container element that will be positioned by Mapbox/MapLibre,
-   * and sets the widget's _container prop so WidgetManager appends the widget here.
+   * Called when the control is added to the map. Creates the element that the map places in the
+   * control corner for this placement.
    *
-   * For widgets with `placement: 'fill'` (e.g. TimelineWidget, SplitterWidget,
-   * ScrollbarWidget), the widget needs to span the entire map. The basemap's
-   * control container applies `transform: translate(0)` which makes it a small
-   * containing block, breaking `position: absolute; left: 0; right: 0`. To fix
-   * this, the widget goes in a map-sized element in the map's container element
-   * (which has `position: relative`), while the control div stays empty and
-   * hidden for IControl compliance. Like deck.gl's own widget container, that element
-   * ignores pointer events, so only the widget's interactive parts block the map.
+   * Fill widgets, such as TimelineWidget, span the map. A control corner is only as large as its
+   * controls, so fill widgets go in a map-sized element in the map's container instead, and the
+   * control element stays empty and hidden. Like deck.gl's own widget container, that element
+   * ignores pointer events, so only the widgets' interactive parts block the map.
    */
   onAdd(map: Map): HTMLElement {
     this._container = document.createElement('div');
-    this._container.className = 'maplibregl-ctrl mapboxgl-ctrl deck-widget-ctrl';
+    this._container.className = `deck-widget-ctrl deck-widget-ctrl-${this.placement}`;
 
-    if (this._widget.placement === 'fill') {
-      this._container.classList.add('deck-widget-ctrl-fill');
+    if (this.placement === 'fill') {
       this._fillContainer = document.createElement('div');
       Object.assign(this._fillContainer.style, {
         position: 'absolute',
         inset: '0',
         pointerEvents: 'none',
-        zIndex: '2'
+        // Under the map's control corners (z-index 2) and deck.gl's own widget corners, so
+        // widgets and popovers there stay on top
+        zIndex: '1'
       });
-      // Insert before the map's controls, so its corners (also z-index 2) stay on top.
       const mapContainer = map.getContainer();
-      const controlContainer = mapContainer.querySelector(
-        ':scope > .mapboxgl-control-container, :scope > .maplibregl-control-container'
-      );
+      const controlContainer = mapContainer.querySelector(':scope > .mapboxgl-control-container');
       if (controlContainer) {
         controlContainer.before(this._fillContainer);
       } else {
         mapContainer.append(this._fillContainer);
       }
-      this._widget.props._container = this._fillContainer;
-    } else {
-      this._widget.props._container = this._container;
     }
 
     return this._container;
   }
 
-  /**
-   * Called when the control is removed from the map.
-   */
+  /** Called when the control is removed from the map. Removes the elements it added. */
   onRemove(): void {
-    // Clear the _container reference (either the control div or the fill container)
-    this._widget.props._container = null;
     this._container?.remove();
     this._container = null;
     this._fillContainer?.remove();
@@ -87,29 +80,10 @@ export class DeckWidgetControl implements IControl {
   }
 
   /**
-   * Returns the default position for this control.
-   * Uses the widget's placement, which conveniently matches Mapbox control positions.
-   * Note: 'fill' placement is not supported by Mapbox controls, defaults to 'top-left'.
+   * Returns the map control corner for the placement. 'fill' is not a corner, and its control
+   * element stays hidden, so it goes in the top-left corner.
    */
   getDefaultPosition(): ControlPosition {
-    const placement = this._widget.placement;
-    // 'fill' is not a valid Mapbox control position
-    if (!placement || placement === 'fill') {
-      return 'top-left';
-    }
-    return placement;
-  }
-
-  /** Returns the wrapped widget */
-  get widget(): Widget<any> {
-    return this._widget;
-  }
-
-  /**
-   * Updates the wrapped widget reference.
-   * Used when reusing this control for a new widget instance with the same id.
-   */
-  setWidget(widget: Widget<any>): void {
-    this._widget = widget;
+    return this.placement === 'fill' ? 'top-left' : this.placement;
   }
 }
