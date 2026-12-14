@@ -221,7 +221,7 @@ layer and extension draws.
 
 ### loaders.gl and math.gl v5
 
-Update direct loaders.gl dependencies to `~5.0.9` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
+Update direct loaders.gl dependencies to `~5.0.10` and math.gl dependencies to `~5.0.6`. Several packages are consolidated; update imports and declare the containing package as a dependency:
 
 | Previous import | Replacement import |
 | --- | --- |
@@ -250,6 +250,19 @@ Update direct loaders.gl dependencies to `~5.0.9` and math.gl dependencies to `~
 | `@math.gl/polygon`, `@math.gl/culling` | `@math.gl/geometry/polygon`, `@math.gl/geometry/culling` |
 | `@math.gl/projection` | `@math.gl/geospatial/projection` |
 | `@math.gl/sun` | `@math.gl/earth/sun` |
+
+Loader options shared by all loaders move under `core`. Pass request options as `loadOptions.core.fetch`: a top-level `loadOptions.fetch` is no longer applied, so headers such as an API key are not sent.
+
+```ts
+new Tile3DLayer({
+  loadOptions: {
+    // Before: fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+    core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
+  }
+});
+```
+
+For `Tile3DLayer`, replace `loadOptions.tileset.maximumMemoryUsage`, in megabytes, with `cacheBytes`, in bytes. The old option is ignored. See [Load Options](./developer-guide/base-maps/using-with-3d-tiles.md#load-options).
 
 Import vector and matrix namespaces such as `vec3` and `mat4` from `@math.gl/core/matrix`; their old subpaths are removed. Replace `WINDING.CLOCKWISE` and `WINDING.COUNTER_CLOCKWISE` with `'clockwise'` and `'counter-clockwise'`.
 

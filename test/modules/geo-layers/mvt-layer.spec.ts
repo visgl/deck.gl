@@ -1053,3 +1053,21 @@ test('MVTLayer rendered features use the viewport and deduplicate picks on both 
   expect(layer.getRenderedFeatures()).toEqual(expected);
   expect(pickObjects).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: null});
 });
+
+test('MVTLayer distinguishes a missing unique property from an unset uniqueIdProperty', async () => {
+  const first = {id: 1, properties: {}};
+  const second = {id: 1, properties: {name: 'Main'}};
+  const noProperties = {id: 2, properties: null};
+  const picks = [first, second, noProperties, noProperties].map(object => ({object}));
+  const deck = {
+    pickObjects: vi.fn().mockReturnValue(picks),
+    pickObjectsAsync: vi.fn().mockResolvedValue(picks)
+  };
+  for (const uniqueIdProperty of ['', 'roadId']) {
+    const layer = new MVTLayer({data: '/{z}/{x}/{y}.pbf', uniqueIdProperty});
+    Object.assign(layer, {context: {deck, viewport: {x: 0, y: 0, width: 100, height: 80}}});
+    const expected = uniqueIdProperty ? [first, second, noProperties] : [first, noProperties];
+    expect(layer.getRenderedFeatures()).toEqual(expected);
+    await expect(layer.getRenderedFeaturesAsync()).resolves.toEqual(expected);
+  }
+});

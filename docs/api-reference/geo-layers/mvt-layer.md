@@ -330,7 +330,9 @@ Returns a promise for an array of GeoJSON features rendered in the current viewp
 const features = await layer.getRenderedFeaturesAsync(100);
 ```
 
-The optional `maxFeatures` argument limits the number of picks before deduplication. It defaults to `null` (no limit). Features with the same `uniqueIdProperty` value are returned once. Without that property, the layer uses the GeoJSON feature ID. Features without an identifier are kept.
+The optional `maxFeatures` argument limits the number of picks before deduplication. It defaults to `null` (no limit). By default, the layer returns each GeoJSON feature ID once. Features without an ID are kept.
+
+If you set `uniqueIdProperty`, the layer deduplicates by that property. For example, with `uniqueIdProperty: 'roadId'`, two features with the same `id` but no `roadId` in their `properties` objects are both kept. If the entire `properties` object is missing or null, the layer uses the GeoJSON feature ID.
 
 Picking the entire viewport is expensive. Query after tiles load or debounce queries during interaction.
 
