@@ -193,7 +193,7 @@ function stripNever(schema) {
 }
 
 const cwd = __dirname;
-const rootDir = path.resolve(cwd, '..', '..');
+const rootDir = path.resolve(cwd, '../../../..');
 const schemaPath = path.resolve(cwd, 'src/schema.ts');
 const outPath = path.resolve(cwd, 'schema.generated.json');
 

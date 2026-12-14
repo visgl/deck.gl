@@ -182,7 +182,7 @@ const config = {
             '@deck.gl/maplibre': resolve('../modules/maplibre/dist'),
             '@deck.gl/mesh-layers': resolve('../modules/mesh-layers/dist'),
             '@deck.gl/widgets': resolve('../modules/widgets/dist'),
-            'proposal-examples': resolve('../examples-v10/proposals'),
+            'proposal-examples': resolve('../test/apps/examples-v10/proposals'),
             'examples-root': resolve('../examples'),
             'website-examples': resolve('../examples/website'),
             'v10-website-examples': resolve('../test/apps/examples-v10/website'),

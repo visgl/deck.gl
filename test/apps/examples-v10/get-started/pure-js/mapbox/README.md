@@ -1,4 +1,4 @@
-## Example: Use deck.gl with react-map-gl and Mapbox
+## Example: Use deck.gl with Mapbox
 
 Uses [Vite](https://vitejs.dev/) to bundle and serve files.
 
@@ -10,9 +10,9 @@ To run this example, you need a [Mapbox access token](https://docs.mapbox.com/he
 export MapboxAccessToken=<mapbox_access_token>
 ```
 
-Or set `MAPBOX_TOKEN` directly in `app.tsx`.
+Or set `MAPBOX_TOKEN` directly in `app.ts`.
 
-Other options can be found at [Using with Mapbox](../../../../docs/developer-guide/react/base-maps/using-with-mapbox.md).
+Other options can be found at [using with Mapbox GL](../../../../../../docs/developer-guide/base-maps/using-with-mapbox.md).
 
 To install dependencies:
 

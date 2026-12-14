@@ -5,9 +5,9 @@
   "license": "MIT",
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../../../examples-v10/vite.config.local.mjs",
+    "start-local": "vite --config ../../../../examples/vite.config.v10.local.mjs",
     "build": "vite build",
-    "build-local": "vite build --config ../../../../examples-v10/vite.config.local.mjs"
+    "build-local": "vite build --config ../../../../examples/vite.config.v10.local.mjs"
   },
   "dependencies": {
     "@arcgis/core": "5.2.12",

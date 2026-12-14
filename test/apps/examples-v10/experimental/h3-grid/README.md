@@ -6,7 +6,7 @@ This example uses a private proposal layer from the deck.gl checkout. Run from t
 
 ```bash
 yarn
-cd examples-v10/experimental/h3-grid
+cd test/apps/examples-v10/experimental/h3-grid
 yarn
 yarn start
 ```
