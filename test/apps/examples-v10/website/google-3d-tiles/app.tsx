@@ -108,7 +108,7 @@ export default function App({
             core: {fetch: {headers: {'X-GOOG-API-KEY': GOOGLE_MAPS_API_KEY}}},
             tileset: {
               maximumScreenSpaceError: 20,
-              maximumMemoryUsage: 512,
+              cacheBytes: 512 * 1024 * 1024,
               memoryAdjustedScreenSpaceError: true,
               onTraversalComplete
             }

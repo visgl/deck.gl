@@ -12,9 +12,21 @@ If your application creates a standalone Deck without supplying a device or cont
 
 On WebGPU, use `onDeviceInitialized` in place of `onWebGLInitialized`. The `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
-If you use `ContextMenuWidget` or call `MVTLayer.getRenderedFeatures()`, request WebGL2 on the owning Deck. Both APIs use synchronous picking.
+Replace `MVTLayer.getRenderedFeatures()` with `await layer.getRenderedFeaturesAsync()` on WebGPU. The synchronous method requires WebGL2.
+
+If you use `ContextMenuWidget`, request WebGL2 on the owning Deck.
 
 `SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### Controller transitions
+
+Replace `Controller.getTransitionTarget()` from v10 alpha with the experimental [Controller._getTransitionTarget()](./api-reference/core/controller.md#_gettransitiontarget). The original method is deprecated.
+
+### Classic tile imports in v10 alpha
+
+If you adopted the unprefixed deck.gl tileset exports during the v10 alpha, restore the leading underscore for `TileLayer` and `MVTLayer`. The 9.x names `_Tileset2D`, `_Tile2DHeader`, `_Tileset2DProps` and `_TileLoadProps` remain supported. For example, use `import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers'` to keep an existing subclass unchanged.
+
+The alpha-only classic helper types also use an underscore in `@deck.gl/geo-layers` and `deck.gl`. These are `_Tileset2DAdapter`, `_Tileset2DListener`, `_Tileset2DTileContext`, `_Tileset2DTraversalContext` and `_RefinementStrategy`. See [Tileset2D](./api-reference/geo-layers/tileset-2d.md) for the corresponding layer and package.
 
 ### Experimental Tile2DLayer and MVT2DLayer
 
@@ -248,6 +260,19 @@ Update direct loaders.gl dependencies to `~5.0.10` and math.gl dependencies to `
 | `@math.gl/polygon`, `@math.gl/culling` | `@math.gl/geometry/polygon`, `@math.gl/geometry/culling` |
 | `@math.gl/projection` | `@math.gl/geospatial/projection` |
 | `@math.gl/sun` | `@math.gl/earth/sun` |
+
+Loader options shared by all loaders move under `core`. Pass request options as `loadOptions.core.fetch`: a top-level `loadOptions.fetch` is no longer applied, so headers such as an API key are not sent.
+
+```ts
+new Tile3DLayer({
+  loadOptions: {
+    // Before: fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+    core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
+  }
+});
+```
+
+For `Tile3DLayer`, replace `loadOptions.tileset.maximumMemoryUsage`, in megabytes, with `cacheBytes`, in bytes. The old option is ignored. See [Load Options](./developer-guide/base-maps/using-with-3d-tiles.md#load-options).
 
 Import vector and matrix namespaces such as `vec3` and `mat4` from `@math.gl/core/matrix`; their old subpaths are removed. Replace `WINDING.CLOCKWISE` and `WINDING.COUNTER_CLOCKWISE` with `'clockwise'` and `'counter-clockwise'`.
 

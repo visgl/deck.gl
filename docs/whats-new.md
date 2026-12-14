@@ -20,6 +20,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
   ![Nine tall pillars over North America on a GlobeView at 22:00 UTC. Each casts a soft shadow toward the east, longer where the sun is lower.](/images/shadows/sunlight-globe-wide.png)
 
 - [**WebGPU by default**](./developer-guide/webgpu.md#device-selection-and-migration) — Standalone Deck instances prefer WebGPU and fall back to WebGL2 when a WebGPU adapter is unavailable.
+- [**MVTLayer**](./api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync) — Query rendered features on WebGPU or WebGL2 with `await layer.getRenderedFeaturesAsync()`.
 - [**Arc height**](./api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
 - [**GPU vectors**](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) — Layers now accept chunked GPU buffers enabling integration with luma.gl’s new GPU Graph. Arc, Line, Column, and GridCell accept packed XY position buffers.
 

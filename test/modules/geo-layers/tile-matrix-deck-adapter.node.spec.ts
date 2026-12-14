@@ -9,6 +9,7 @@ import {
   _Tile2DLayer as Tile2DLayer,
   _getURLFromTemplate as getURLFromTemplate
 } from '@deck.gl/geo-layers';
+import {getTile2DURLFromTemplate} from '../../../modules/geo-layers/src/tileset-2d/utils';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 import {
   Tileset2D,
@@ -45,6 +46,11 @@ const viewport = new OrthographicViewport({width: 100, height: 100});
 const adapter = createTileMatrixDeckAdapter(grid, {
   cacheNamespace: 'orthophoto',
   getViewFrame: () => ({crs: 'EPSG:32631', extent: [100, 198, 108, 200], resolution: 2})
+});
+
+test('classic templates retain custom index substitution and XYZ inversion', () => {
+  const tile = {id: 'custom', index: {x: 0, y: 0, z: 1, tileMatrix: 'detail a'}};
+  expect(getURLFromTemplate('/{tileMatrix}/{-y}/{x}', tile)).toBe('/detail a/1/0');
 });
 
 test('TileMatrix headers, source requests, URL templates and refinement retain native identity', async () => {
@@ -151,7 +157,7 @@ test('native UTM tiles keep approximate outlines separate from conservative boun
     expect(tile.cullBoundingBox).toBeNull();
     expect(view.isTileVisible(tile, {x: 399, y: 299, width: 2, height: 2})).toBe(true);
     expect(getViewFrame).toHaveBeenCalledTimes(1);
-    expect(() => getURLFromTemplate('/{tileMatrix}/{-y}/{x}', tile)).toThrow('require {y}');
+    expect(() => getTile2DURLFromTemplate('/{tileMatrix}/{-y}/{x}', tile)).toThrow('require {y}');
   } finally {
     view.finalize();
     tileset.finalize();

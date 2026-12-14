@@ -102,7 +102,7 @@ const tinted = new Tile2DLayer({
 
 ### `getTileData` (Function, optional) {#gettiledata}
 
-Called for URL-template data with the same tile load props documented by [`TileLayer`](./tile-layer.md#gettiledata). Import `TileLoadProps` from `@loaders.gl/tiles/tileset-2d`. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
+For URL templates, the callback receives `TileLoadProps` from `@loaders.gl/tiles/tileset-2d`, including `index`, `url`, `bbox` and `signal`. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
 
 ### `renderSubLayers` (Function, optional) {#rendersublayers}
 
@@ -162,7 +162,7 @@ Called as `onTileError(error, tile)` when a tile fails to load. See [`TileLayer.
 
 ### `TilesetClass` (Constructor, optional) {#tilesetclass}
 
-- Default: `Tileset2D`
+- Default: `Tileset2D` from `@loaders.gl/tiles/tileset-2d`
 
 Custom `Tileset2D` subclass used for layer-owned URL-template and TileSource caches. Ignored when `data` is already a tileset. Tile-index, parent-index, ID, zoom, and metadata hooks remain available for custom pyramids.
 
@@ -209,10 +209,14 @@ Removing a layer detaches only its consumers. The owner must call `tileset.final
 
 ## Migration
 
-For the common URL-template path, change the import and constructor from `TileLayer` to `Tile2DLayer`. `renderSubLayers`, tile callbacks, tile-index hooks, and picking fields retain their familiar shapes. New layers never write sublayers into `tile.layers`; subclasses should use the layer-local rendering hooks rather than mutate shared tiles.
+For URL templates, import `_Tile2DLayer as Tile2DLayer` from `@deck.gl/geo-layers` and change the layer constructor. If you use callbacks, picking or a custom tileset, update these parts too.
 
-Use the compatibility `TileLayer` for existing subclasses that depend on its internal render cache or default-view flags. Loaders.gl tiles keep selection and visibility in the view. Use tileset stats to inspect the union across consumers.
+- `renderSubLayers`, tile callbacks and picking info receive a loaders.gl `Tile2D`. Replace `tile.isLoaded` with `tile.isSettled` to include failed requests or `tile.contentReady` to check for success.
+- Each view tracks selection and visibility. Use [view-local refinement](./tileset-2d.md#refinement) instead of mutating `tile.isVisible` or `tile.isSelected`. Keep rendered sublayers in the layer. Shared tiles have no `layers` field.
+- Extend `Tileset2D` from `@loaders.gl/tiles/tileset-2d` for `TilesetClass`. Read the viewport from `options.viewState` in `getTileIndices`.
+
+Keep [TileLayer](./tile-layer.md) for subclasses that depend on `Tile2DHeader` or the classic render cache.
 
 ## Picking
 
-Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, matching `TileLayerPickingInfo`.
+Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, with loaders.gl tiles in the `tile` and `sourceTile` fields.

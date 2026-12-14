@@ -30,7 +30,8 @@ import {
   type Tileset2DAdapter,
   type Tileset2DProps
 } from '@loaders.gl/tiles/tileset-2d';
-import {getURLFromTemplate, urlType, type LODStrategy, type URLTemplate} from '../tileset-2d/index';
+import {getTile2DURLFromTemplate} from '../tileset-2d/utils';
+import {urlType, type LODStrategy, type URLTemplate} from '../tileset-2d/index';
 import {Tile2DView} from '../tileset-2d/tile-2d-view';
 import {tile2DDeckAdapter} from '../tileset-2d/deck-tileset-adapter';
 import {TileFrameBudget} from '../tile-layer/tile-frame-budget';
@@ -161,7 +162,7 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   adapter?: Tileset2DAdapter<Viewport> | null;
   /** View IDs that select and render tiles; null includes every active view. */
   viewIds?: string[] | null;
-  /** Tileset class used when the layer creates its own internal tileset. */
+  /** Subclass of Tileset2D from @loaders.gl/tiles/tileset-2d for layer-owned caches. */
   TilesetClass?: typeof Tileset2D;
   /** Sub-layer factory invoked for each loaded tile. */
   renderSubLayers?: (
@@ -648,7 +649,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     if (!isURLTemplate(data)) {
       return null;
     }
-    tile.url = getURLFromTemplate(data, tile);
+    tile.url = getTile2DURLFromTemplate(data, tile);
     if (getTileData) {
       return getTileData(tile);
     }
