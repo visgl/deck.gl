@@ -75,14 +75,14 @@ export default class ClipExtension extends LayerExtension {
       polygon: EMPTY_POLYGON,
       polygonSize: 0
     } as ClipModuleProps;
+    // WebGPU reductions project positions relative to the data center, independent of the camera.
+    const reductionViewport =
+      !this.state.clipByInstance && this.state.aggregatorType === 'webgpu'
+        ? (this.state.aggregatorViewport as Viewport | undefined)
+        : undefined;
     if (project.isCustomProjection(viewport)) {
       // A custom projection can rotate the bounds and bend their edges. Clip to a polygon on the
       // projected outline.
-      // WebGPU reductions project positions relative to the data center, independent of the camera.
-      const reductionViewport =
-        !this.state.clipByInstance && this.state.aggregatorType === 'webgpu'
-          ? (this.state.aggregatorViewport as Viewport | undefined)
-          : undefined;
       const outline = getProjectedOutline(
         this,
         clipBounds,
@@ -117,7 +117,11 @@ export default class ClipExtension extends LayerExtension {
       // Rotation or shear can put opposite corners on the same axis. Preserve the full outline.
       setPolygon(
         clipProps,
-        getBoundsCorners(this, clipBounds).map(corner => projectToFlatCommon(this, corner))
+        getBoundsCorners(this, clipBounds).map(corner =>
+          reductionViewport
+            ? this.projectPosition(corner, {viewport: reductionViewport})
+            : projectToFlatCommon(this, corner)
+        )
       );
     } else {
       // Pairs with project_common_position_to_flat_continuous() in the vertex shader
