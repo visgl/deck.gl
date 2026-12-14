@@ -113,10 +113,8 @@ export {
   H3ClusterLayer,
   H3HexagonLayer,
   TileLayer,
-  Tileset2D,
-  Tile2DHeader,
+  _Tile2DHeader,
   tile2DDeckAdapter,
-  /** @deprecated Use Tileset2D. */
   _Tileset2D,
   TripsLayer,
   Tile3DLayer,
@@ -255,13 +253,13 @@ export type {
   Tile2DLayerProps,
   Tile2DLayerPickingInfo,
   QuadkeyLayerProps,
-  RefinementStrategy,
-  TileLoadProps,
-  Tileset2DAdapter,
-  Tileset2DListener,
-  Tileset2DProps,
-  Tileset2DTileContext,
-  Tileset2DTraversalContext,
+  _RefinementStrategy,
+  _TileLoadProps,
+  _Tileset2DAdapter,
+  _Tileset2DListener,
+  _Tileset2DProps,
+  _Tileset2DTileContext,
+  _Tileset2DTraversalContext,
   TileLayerProps
 } from '@deck.gl/geo-layers';
 

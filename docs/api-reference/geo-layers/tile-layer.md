@@ -234,7 +234,7 @@ getTileData: ({url, signal}) => {
 
 #### `TilesetClass` (class, optional) {#tilesetclass}
 
-- Default: `Tileset2D`
+- Default: `_Tileset2D` from `@deck.gl/geo-layers`
 
 Tileset class that `TileLayer` uses for tile indexing. Extend [Tileset2D](#tileset2d) to implement a custom indexing scheme.
 
@@ -470,7 +470,7 @@ To implement a custom indexing scheme, extend `Tileset2D` and implement the foll
 For example, to index using [quadkeys](https://docs.microsoft.com/en-us/bingmaps/articles/bing-maps-tile-system#tile-coordinates-and-quadkeys):
 
 ```ts
-import {Tileset2D} from '@deck.gl/geo-layers';
+import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers';
 class QuadkeyTileset2D extends Tileset2D {
   getTileIndices(opts) {
     // Quadkeys and OSM tiles share the layout, leverage existing algorithm

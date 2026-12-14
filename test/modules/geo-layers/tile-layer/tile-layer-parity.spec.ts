@@ -14,8 +14,8 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {
   TileLayer,
-  Tileset2D,
-  type TileLoadProps,
+  _Tileset2D as Tileset2D,
+  type _TileLoadProps as TileLoadProps,
   _Tile2DLayer as Tile2DLayer
 } from '@deck.gl/geo-layers';
 import {Tileset2D as SharedTileset} from '@loaders.gl/tiles/tileset-2d';

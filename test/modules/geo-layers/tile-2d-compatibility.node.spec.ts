@@ -8,7 +8,6 @@ import {WebMercatorViewport} from '@deck.gl/core';
 import {
   TileLayer,
   MVTLayer,
-  Tileset2D as ClassicTileset,
   _Tileset2D,
   tile2DDeckAdapter,
   _MVT2DLayer as MVT2DLayer,
@@ -29,9 +28,8 @@ const viewport = (zoom = 4, longitude = 0) =>
 describe('Tileset2D compatibility and independent consumers', () => {
   it('keeps each layer family on its own TilesetClass', () => {
     const data = 'tiles/{z}/{x}/{y}';
-    expect(_Tileset2D).toBe(ClassicTileset);
-    expect(new TileLayer({data}).props.TilesetClass).toBe(ClassicTileset);
-    expect(new MVTLayer({data}).props.TilesetClass).toBe(ClassicTileset);
+    expect(new TileLayer({data}).props.TilesetClass).toBe(_Tileset2D);
+    expect(new MVTLayer({data}).props.TilesetClass).toBe(_Tileset2D);
     expect(new Tile2DLayer({data}).props.TilesetClass).toBe(Tileset2D);
     expect(new MVT2DLayer({data}).props.TilesetClass).toBe(Tileset2D);
   });

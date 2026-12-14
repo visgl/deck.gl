@@ -2,20 +2,20 @@
 
 Choose the tileset that matches your layer. The two classes have the same name but different tile objects, traversal hooks and cache ownership.
 
-| Layers | Import `Tileset2D` and related types from | Tile passed to callbacks |
+| Layers | Tileset import | Tile passed to callbacks |
 | --- | --- | --- |
-| [TileLayer](./tile-layer.md), [MVTLayer](./mvt-layer.md) | `@deck.gl/geo-layers` | [Tile2DHeader](./tile-2d-header.md) |
-| [_Tile2DLayer](./tile-2d-layer.md), [_MVT2DLayer](./mvt-2d-layer.md) | `@loaders.gl/tiles/tileset-2d` | `Tile2D` |
+| [TileLayer](./tile-layer.md), [MVTLayer](./mvt-layer.md) | `_Tileset2D` from `@deck.gl/geo-layers` | [`_Tile2DHeader`](./tile-2d-header.md) |
+| [_Tile2DLayer](./tile-2d-layer.md), [_MVT2DLayer](./mvt-2d-layer.md) | `Tileset2D` from `@loaders.gl/tiles/tileset-2d` | `Tile2D` |
 
 ## Classic layers
 
-`TileLayer` and `MVTLayer` create their own deck.gl tilesets. Existing applications can keep their imports and subclasses. `_Tileset2D` is a deprecated alias of the same deck.gl class.
+`TileLayer` and `MVTLayer` create their own deck.gl tilesets. Keep the 9.x imports for existing subclasses. Use `_Tileset2DProps` and `_TileLoadProps` for classic tileset options and requests.
 
 ```ts
-import {TileLayer, Tileset2D, type TileLoadProps} from '@deck.gl/geo-layers';
+import {TileLayer, _Tileset2D, type _TileLoadProps} from '@deck.gl/geo-layers';
 
-class CustomTileset extends Tileset2D {
-  override getTileId({x, y, z}: TileLoadProps['index']) {
+class CustomTileset extends _Tileset2D {
+  override getTileId({x, y, z}: _TileLoadProps['index']) {
     return String(z) + '/' + x + '/' + y;
   }
 }
@@ -23,7 +23,7 @@ class CustomTileset extends Tileset2D {
 const layer = new TileLayer({data: 'tiles/{z}/{x}/{y}.json', TilesetClass: CustomTileset});
 ```
 
-For a custom hierarchy, see [TileLayer's indexing hooks](./tile-layer.md#tileset2d). `getTileIndices` receives `viewport`. The layer passes [tile options](./tile-layer.md#properties) to the constructor as `Tileset2DProps`.
+For a custom hierarchy, see [TileLayer's indexing hooks](./tile-layer.md#tileset2d). `getTileIndices` receives `viewport`. The layer passes [tile options](./tile-layer.md#properties) to the constructor as `_Tileset2DProps`.
 
 ### Runtime API
 
