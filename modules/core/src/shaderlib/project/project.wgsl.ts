@@ -50,6 +50,7 @@ struct ProjectUniforms {
   pseudoMeters: i32,
   sizeScaleSize: i32,
   sizeScaleTransform: vec4<f32>,
+  meterOffsetsMatrix: vec4<f32>,
 };
 
 @group(0) @binding(auto)
@@ -148,6 +149,14 @@ fn project_external_size_scale() -> vec3<f32> {
 
 #endif
 
+// Apply grid convergence before scaling the offset to common space.
+fn project_meter_offset_(meters: vec2<f32>) -> vec2<f32> {
+  if (project.projectionMode == PROJECTION_MODE_METER_OFFSETS) {
+    return mat2x2<f32>(project.meterOffsetsMatrix.xy, project.meterOffsetsMatrix.zw) * meters;
+  }
+  return meters;
+}
+
 // Overloads to scale offsets (meters to world units)
 fn project_size_float(meters: f32) -> f32 {
 #ifdef USE_EXTERNAL_PROJECTION
@@ -156,18 +165,23 @@ fn project_size_float(meters: f32) -> f32 {
   return meters * project.commonUnitsPerMeter.z * project_size();
 }
 
-fn project_size_vec2(meters: vec2<f32>) -> vec2<f32> {
+// Scale each axis independently for screen-aligned sizes.
+fn project_scale_size_xy_(meters: vec2<f32>) -> vec2<f32> {
 #ifdef USE_EXTERNAL_PROJECTION
   if (project.projectionMode == PROJECTION_MODE_CUSTOM_GEOSPATIAL) { return meters * project_external_size_scale().xy; }
 #endif
   return meters * project.commonUnitsPerMeter.xy * project_size();
 }
 
+fn project_size_vec2(meters: vec2<f32>) -> vec2<f32> {
+  return project_scale_size_xy_(project_meter_offset_(meters));
+}
+
 fn project_size_vec3(meters: vec3<f32>) -> vec3<f32> {
 #ifdef USE_EXTERNAL_PROJECTION
   if (project.projectionMode == PROJECTION_MODE_CUSTOM_GEOSPATIAL) { return meters * project_external_size_scale(); }
 #endif
-  return meters * project.commonUnitsPerMeter * project_size();
+  return vec3<f32>(project_meter_offset_(meters.xy), meters.z) * project.commonUnitsPerMeter * project_size();
 }
 
 fn project_size_vec4(meters: vec4<f32>) -> vec4<f32> {
@@ -176,7 +190,8 @@ fn project_size_vec4(meters: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(meters.xyz * project_external_size_scale(), meters.w);
   }
 #endif
-  return vec4<f32>(meters.xyz * project.commonUnitsPerMeter, meters.w);
+  let offset = vec3<f32>(project_meter_offset_(meters.xy), meters.z);
+  return vec4<f32>(offset * project.commonUnitsPerMeter, meters.w);
 }
 
 // Returns a rotation matrix aligning the z‑axis with the given up vector.
@@ -215,7 +230,8 @@ fn project_needs_rotation(commonPosition: vec3<f32>) -> RotationResult {
 // Projects a normal vector from the current coordinate system to world space.
 fn project_normal(vector: vec3<f32>) -> vec3<f32> {
   let normal_modelspace = project.modelMatrix * vec4<f32>(vector, 0.0);
-  var n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
+  let normal_offset = vec3<f32>(project_meter_offset_(normal_modelspace.xy), normal_modelspace.z);
+  var n = normalize(normal_offset * project.commonUnitsPerMeter);
   let rotResult = project_needs_rotation(geometry.position.xyz);
   if (rotResult.needsRotation) {
     n = rotResult.transform * n;
@@ -225,9 +241,10 @@ fn project_normal(vector: vec3<f32>) -> vec3<f32> {
 
 // Applies a scale offset based on y-offset (dy)
 fn project_offset_(offset: vec4<f32>) -> vec4<f32> {
-  let dy: f32 = offset.y;
+  let xy = project_meter_offset_(offset.xy);
+  let dy: f32 = xy.y;
   let commonUnitsPerWorldUnit = project.commonUnitsPerWorldUnit + project.commonUnitsPerWorldUnit2 * dy;
-  return vec4<f32>(offset.xyz * commonUnitsPerWorldUnit, offset.w);
+  return vec4<f32>(vec3<f32>(xy, offset.z) * commonUnitsPerWorldUnit, offset.w);
 }
 
 // Projects lng/lat coordinates to a unit tile [0,1]
@@ -407,6 +424,10 @@ fn project_pixel_size_to_clipspace(pixels: vec2<f32>) -> vec2<f32> {
 
 fn project_meter_size_to_pixel(meters: f32) -> f32 {
   return project_size_float(meters) * project.scale;
+}
+
+fn project_meter_size_to_pixel_vec2(meters: vec2<f32>) -> vec2<f32> {
+  return project_scale_size_xy_(meters) * project.scale;
 }
 
 fn project_unit_size_to_pixel(size: f32, unit: i32) -> f32 {

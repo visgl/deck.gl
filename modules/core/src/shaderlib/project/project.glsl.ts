@@ -40,6 +40,7 @@ layout(std140) uniform projectUniforms {
   bool pseudoMeters;
   int sizeScaleSize;
   vec4 sizeScaleTransform;
+  vec4 meterOffsetsMatrix;
 } project;
 
 
@@ -116,6 +117,14 @@ float project_size_at_latitude(float meters, float lat) {
   return meters * project.commonUnitsPerMeter.z * project_size_at_latitude(lat);
 }
 
+// Apply grid convergence before scaling the offset to common space.
+vec2 project_meter_offset_(vec2 meters) {
+  if (project.projectionMode == PROJECTION_MODE_METER_OFFSETS) {
+    return mat2(project.meterOffsetsMatrix.xy, project.meterOffsetsMatrix.zw) * meters;
+  }
+  return meters;
+}
+
 //
 // Scaling offsets - scales meters to "world distance"
 // The scalar overload preserves aspect ratio; vector overloads support per-axis scales.
@@ -128,25 +137,31 @@ float project_size(float meters) {
   return meters * project.commonUnitsPerMeter.z * project_size();
 }
 
-vec2 project_size(vec2 meters) {
+// Scale each axis independently for screen-aligned sizes.
+vec2 project_scale_size_xy_(vec2 meters) {
 #ifdef USE_EXTERNAL_PROJECTION
   if (project.projectionMode == PROJECTION_MODE_CUSTOM_GEOSPATIAL) return meters * project_external_size_scale().xy;
 #endif
   return meters * project.commonUnitsPerMeter.xy * project_size();
 }
 
+vec2 project_size(vec2 meters) {
+  return project_scale_size_xy_(project_meter_offset_(meters));
+}
+
 vec3 project_size(vec3 meters) {
 #ifdef USE_EXTERNAL_PROJECTION
   if (project.projectionMode == PROJECTION_MODE_CUSTOM_GEOSPATIAL) return meters * project_external_size_scale();
 #endif
-  return meters * project.commonUnitsPerMeter * project_size();
+  return vec3(project_meter_offset_(meters.xy), meters.z) * project.commonUnitsPerMeter * project_size();
 }
 
 vec4 project_size(vec4 meters) {
 #ifdef USE_EXTERNAL_PROJECTION
   if (project.projectionMode == PROJECTION_MODE_CUSTOM_GEOSPATIAL) return vec4(meters.xyz * project_external_size_scale(), meters.w);
 #endif
-  return vec4(meters.xyz * project.commonUnitsPerMeter, meters.w);
+  vec3 offset = vec3(project_meter_offset_(meters.xy), meters.z);
+  return vec4(offset * project.commonUnitsPerMeter, meters.w);
 }
 
 // Get rotation matrix that aligns the z axis with the given up vector
@@ -183,6 +198,7 @@ bool project_needs_rotation(vec3 commonPosition, out mat3 transform) {
 vec3 project_normal(vec3 vector) {
   // Apply model matrix
   vec4 normal_modelspace = project.modelMatrix * vec4(vector, 0.0);
+  normal_modelspace.xy = project_meter_offset_(normal_modelspace.xy);
   vec3 n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
   mat3 rotation;
   if (project_needs_rotation(geometry.position.xyz, rotation)) {
@@ -192,6 +208,7 @@ vec3 project_normal(vec3 vector) {
 }
 
 vec4 project_offset_(vec4 offset) {
+  offset.xy = project_meter_offset_(offset.xy);
   float dy = offset.y;
   vec3 commonUnitsPerWorldUnit = project.commonUnitsPerWorldUnit + project.commonUnitsPerWorldUnit2 * dy;
   return vec4(offset.xyz * commonUnitsPerWorldUnit, offset.w);
@@ -393,7 +410,7 @@ float project_size_to_pixel(float meters) {
   return project_size(meters) * project.scale;
 }
 vec2 project_size_to_pixel(vec2 meters) {
-  return project_size(meters) * project.scale;
+  return project_scale_size_xy_(meters) * project.scale;
 }
 float project_size_to_pixel(float size, int unit) {
   if (unit == UNIT_METERS) return project_size_to_pixel(size);

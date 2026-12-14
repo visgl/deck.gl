@@ -79,8 +79,8 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   pixelOffset = pixelOffset + attributes.instancePixelOffsets;
   pixelOffset.y = pixelOffset.y * -1.0;
 
-  var xy = project_size_vec2(attributes.instanceClipRect.xy) * project.scale;
-  let wh = project_size_vec2(attributes.instanceClipRect.zw) * project.scale;
+  var xy = project_meter_size_to_pixel_vec2(attributes.instanceClipRect.xy);
+  let wh = project_meter_size_to_pixel_vec2(attributes.instanceClipRect.zw);
   if (text.flipY > 0.5) {
     xy.y = -xy.y - wh.y;
   }

@@ -95,6 +95,8 @@ vec4 project_size(vec4 meters)
 
 Converts the size of a geometry from the world space (meters if geospatial, and absolute units otherwise) to the common space.
 
+For meter offsets in a custom projection, the vector overloads use the local projection Jacobian at `coordinateOrigin`. Scalar sizes use the local meter scale.
+
 ### project_size_to_pixel
 
 ```glsl
@@ -149,6 +151,8 @@ vec3 project_normal(vec3 vector)
 ```
 
 Converts position deltas from the world space to normalized vector in the common space. In `GlobeView`, deltas point east, north and up at `geometry.position`; with `coordinateSystem: 'meter-offsets'`, at the coordinate origin, as the positions do.
+
+For meter offsets in a custom projection, the horizontal components follow the same grid convergence as positions and vector offsets.
 
 
 ### project_common_position_to_clipspace

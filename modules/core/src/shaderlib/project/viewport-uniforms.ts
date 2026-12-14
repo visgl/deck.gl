@@ -26,7 +26,15 @@ const ZERO_VECTOR: Vec4 = [0, 0, 0, 0];
 // 4x4 matrix that drops 4th component of vector
 const VECTOR_TO_POINT_MATRIX: Matrix4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
 const IDENTITY_MATRIX: Matrix4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** Identity matrix for horizontal meter offsets. */
+const IDENTITY_METER_OFFSETS_MATRIX: Vec4 = [1, 0, 0, 1];
 const DEFAULT_COORDINATE_ORIGIN: Vec3 = [0, 0, 0];
+/** Converts degrees to radians. */
+const DEGREES_TO_RADIANS = Math.PI / 180;
+/** Semi-major axis of the WGS84 ellipsoid, in meters. */
+const WGS84_SEMI_MAJOR_AXIS = 6378137;
+/** First eccentricity squared of the WGS84 ellipsoid. */
+const WGS84_ECCENTRICITY_SQUARED = 6.69437999014e-3;
 
 /** Uniform frame of normalized, packed attributes. */
 export function getShaderCoordinateFrame(coordinateSystem: string, viewport: Viewport): number {
@@ -77,6 +85,89 @@ function getShaderProjectionMode(projectionMode: number, coordinateSystem: strin
 }
 
 const getMemoizedViewportUniforms = memoize(calculateViewportUniforms);
+/** `calculateMeterOffsetsJacobian`, recomputed only when the viewport or the origin changes. */
+const getMemoizedMeterOffsetsJacobian = memoize(calculateMeterOffsetsJacobian);
+
+/**
+ * Samples `viewport.projectPosition` one meter east, west, north and south of `coordinateOrigin`,
+ * on the WGS84 ellipsoid, and returns the projected change per meter east and per meter north
+ * (`[eastX, eastY, northX, northY]`). Returns null at a pole, where a sample wraps or clamps, or
+ * where the two columns are parallel.
+ */
+function calculateMeterOffsetsJacobian({
+  viewport,
+  coordinateOrigin
+}: {
+  viewport: Viewport;
+  coordinateOrigin: number[];
+}): Vec4 | null {
+  const [longitude, latitude, altitude = 0] = coordinateOrigin;
+  const phi = latitude * DEGREES_TO_RADIANS;
+  const w2 = 1 - WGS84_ECCENTRICITY_SQUARED * Math.sin(phi) ** 2;
+  const primeVerticalRadius = WGS84_SEMI_MAJOR_AXIS / Math.sqrt(w2);
+  const meridianRadius = (primeVerticalRadius * (1 - WGS84_ECCENTRICITY_SQUARED)) / w2;
+  // Central differences over one meter on each side of the anchor
+  const dLng = 1 / (primeVerticalRadius * Math.cos(phi) * DEGREES_TO_RADIANS);
+  const dLat = 1 / (meridianRadius * DEGREES_TO_RADIANS);
+  // East is undefined at the poles
+  if (!(Math.abs(dLng) < 1)) {
+    return null;
+  }
+  let center: number[];
+  let east: number[];
+  let west: number[];
+  let north: number[];
+  let south: number[];
+  try {
+    center = viewport.projectPosition([longitude, latitude, altitude]);
+    east = viewport.projectPosition([longitude + dLng, latitude, altitude]);
+    west = viewport.projectPosition([longitude - dLng, latitude, altitude]);
+    north = viewport.projectPosition([longitude, latitude + dLat, altitude]);
+    south = viewport.projectPosition([longitude, latitude - dLat, altitude]);
+  } catch {
+    return null;
+  }
+  const jacobian: Vec4 = [
+    (east[0] - west[0]) / 2,
+    (east[1] - west[1]) / 2,
+    (north[0] - south[0]) / 2,
+    (north[1] - south[1]) / 2
+  ];
+  // The two one-sided differences agree where the projection is smooth. They do not
+  // agree where a sample wraps or clamps, for example across the antimeridian.
+  const tolerance = 1e-3 * Math.hypot(...jacobian);
+  const isSmooth = [
+    [east, west],
+    [north, south]
+  ].every(([after, before]) =>
+    [0, 1].every(i => Math.abs(after[i] + before[i] - 2 * center[i]) <= tolerance)
+  );
+  // A sample that clamps, for example at the latitude limit of Web Mercator, can give a
+  // zero or a parallel column, which collapses offsets onto a line.
+  const [eastX, eastY, northX, northY] = jacobian;
+  const isRegular =
+    Math.abs(eastX * northY - eastY * northX) >
+    1e-3 * Math.hypot(eastX, eastY) * Math.hypot(northX, northY);
+  return isSmooth && isRegular ? jacobian : null;
+}
+
+/**
+ * Returns the column-major horizontal meter-offset matrix at a WGS84 anchor.
+ * The matrix followed by `unitsPerMeter` gives the local projection Jacobian.
+ * Uses the identity matrix when the projection cannot be sampled.
+ */
+export function getMeterOffsetsMatrix(
+  viewport: Viewport,
+  coordinateOrigin: Vec3,
+  unitsPerMeter: Vec3
+): Vec4 {
+  const jacobian = getMemoizedMeterOffsetsJacobian({viewport, coordinateOrigin});
+  const [scaleX, scaleY] = unitsPerMeter;
+  if (!jacobian || !(scaleX > 0 && scaleY > 0)) {
+    return IDENTITY_METER_OFFSETS_MATRIX;
+  }
+  return [jacobian[0] / scaleX, jacobian[1] / scaleY, jacobian[2] / scaleX, jacobian[3] / scaleY];
+}
 
 export function getOffsetOrigin(
   viewport: Viewport,
@@ -288,6 +379,8 @@ export type ProjectUniforms = {
 
   viewProjectionMatrix: Matrix4Like;
   modelMatrix: Matrix4Like;
+  /** Column-major 2×2 matrix applied to horizontal meter offsets before per-axis scaling. */
+  meterOffsetsMatrix: Vec4;
 
   // This is for lighting calculations
   cameraPosition: Vec3;
@@ -438,6 +531,7 @@ function calculateViewportUniforms({
 
     viewProjectionMatrix,
     modelMatrix: IDENTITY_MATRIX,
+    meterOffsetsMatrix: IDENTITY_METER_OFFSETS_MATRIX,
 
     // This is for lighting calculations
     cameraPosition: cameraPosCommon
@@ -456,6 +550,11 @@ function calculateViewportUniforms({
         uniforms.commonUnitsPerWorldUnit2 = distanceScalesAtOrigin.unitsPerMeter2;
         if (viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL) {
           uniforms.commonUnitsPerMeter = distanceScalesAtOrigin.unitsPerMeter;
+          uniforms.meterOffsetsMatrix = getMeterOffsetsMatrix(
+            viewport,
+            coordinateOrigin,
+            distanceScalesAtOrigin.unitsPerMeter
+          );
         }
         break;
 
