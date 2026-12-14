@@ -27,7 +27,7 @@ If the canvas you pass to Deck already has a WebGL2 context, set `deviceProps: {
 The [WebGL-only build](https://deck.gl/next/docs/developer-guide/building-apps.md) defaults to WebGL2. Read `device.type` in `onDeviceInitialized` to see which backend a running application uses.
 
 * **Render callbacks.** Use `onDeviceInitialized` for either backend. WebGPU skips `onWebGLInitialized` and supplies no `gl` to `onBeforeRender` or `onAfterRender`.
-* **Picking.** WebGPU requires asynchronous picking and rejects `pickAsync: 'sync'`. Use `await deck.pickObjectAsync(...)` for one object and `await deck.pickObjectsAsync(...)` for a rectangle. Request WebGL2 for synchronous or multi-depth picking, including when using [ContextMenuWidget](https://deck.gl/next/docs/api-reference/widgets/context-menu-widget.md) or `MVTLayer.getRenderedFeatures()`.
+* **Picking.** WebGPU requires asynchronous picking and rejects `pickAsync: 'sync'`. Use `await deck.pickObjectAsync(...)` for one object and `await deck.pickObjectsAsync(...)` for a rectangle. Request WebGL2 for synchronous or multi-depth picking, including when using [ContextMenuWidget](https://deck.gl/next/docs/api-reference/widgets/context-menu-widget.md).
 * **Layers and effects.** Check the tables below for the layers, transitions and effects your application uses. Some CARTO layers, attribute transitions, shadows and postprocessing have backend-specific limitations.
 * **Custom shaders and binary data.** Custom layers need WGSL implementations and compatible extension hooks. Test application-supplied buffer layouts on WebGPU, especially external float64 buffers and packed attributes.
 * **Map integrations.** Mapbox, MapLibre and Google Maps overlays default to WebGL2 when creating their own device to support synchronous picking. Interleaved integrations use the rendering context supplied by the host map.
@@ -36,47 +36,47 @@ The [WebGL-only build](https://deck.gl/next/docs/developer-guide/building-apps.m
 
 The table below covers the public layer exports from the layer packages. It is derived from the current source tree rather than the website badges, which may lag behind in-tree ports.
 
-| Module                        | Layer               | WebGL | WebGPU                                                          |
-| ----------------------------- | ------------------- | ----- | --------------------------------------------------------------- |
-| `@deck.gl/layers`             | `ArcLayer`          | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `BitmapLayer`       | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `IconLayer`         | ✅    | ✅ v9.3                                                         |
-| `@deck.gl/layers`             | `LineLayer`         | ✅    | ✅ v9.2                                                         |
-| `@deck.gl/layers`             | `PointCloudLayer`   | ✅    | ✅ v9.2                                                         |
-| `@deck.gl/layers`             | `ScatterplotLayer`  | ✅    | ✅ v9.2                                                         |
-| `@deck.gl/layers`             | `ColumnLayer`       | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `GridCellLayer`     | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `PathLayer`         | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `PolygonLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `GeoJsonLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `TextLayer`         | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/layers`             | `SolidPolygonLayer` | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/aggregation-layers` | `ScreenGridLayer`   | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/aggregation-layers` | `HexagonLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/aggregation-layers` | `ContourLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/aggregation-layers` | `GridLayer`         | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/aggregation-layers` | `HeatmapLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/mesh-layers`        | `SimpleMeshLayer`   | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/mesh-layers`        | `ScenegraphLayer`   | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `A5Layer`           | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `GreatCircleLayer`  | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `S2Layer`           | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `QuadkeyLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `TileLayer`         | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `TripsLayer`        | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `H3ClusterLayer`    | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `H3HexagonLayer`    | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `Tile3DLayer`       | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `TerrainLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/geo-layers`         | `MVTLayer`          | ✅    | ✅ v9.4 for rendering. `getRenderedFeatures()` requires WebGL2. |
-| `@deck.gl/geo-layers`         | `GeohashLayer`      | ✅    | ✅ v9.4                                                         |
-| `@deck.gl/carto`              | `ClusterTileLayer`  | ✅    | ❌                                                              |
-| `@deck.gl/carto`              | `H3TileLayer`       | ✅    | ❌                                                              |
-| `@deck.gl/carto`              | `HeatmapTileLayer`  | ✅    | ❌                                                              |
-| `@deck.gl/carto`              | `PointLabelLayer`   | ✅    | 🚧                                                              |
-| `@deck.gl/carto`              | `QuadbinTileLayer`  | ✅    | ❌                                                              |
-| `@deck.gl/carto`              | `RasterTileLayer`   | ✅    | ❌                                                              |
-| `@deck.gl/carto`              | `VectorTileLayer`   | ✅    | ❌                                                              |
+| Module                        | Layer               | WebGL | WebGPU                                                                                                                                              |
+| ----------------------------- | ------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@deck.gl/layers`             | `ArcLayer`          | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `BitmapLayer`       | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `IconLayer`         | ✅    | ✅ v9.3                                                                                                                                             |
+| `@deck.gl/layers`             | `LineLayer`         | ✅    | ✅ v9.2                                                                                                                                             |
+| `@deck.gl/layers`             | `PointCloudLayer`   | ✅    | ✅ v9.2                                                                                                                                             |
+| `@deck.gl/layers`             | `ScatterplotLayer`  | ✅    | ✅ v9.2                                                                                                                                             |
+| `@deck.gl/layers`             | `ColumnLayer`       | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `GridCellLayer`     | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `PathLayer`         | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `PolygonLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `GeoJsonLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `TextLayer`         | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/layers`             | `SolidPolygonLayer` | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/aggregation-layers` | `ScreenGridLayer`   | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/aggregation-layers` | `HexagonLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/aggregation-layers` | `ContourLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/aggregation-layers` | `GridLayer`         | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/aggregation-layers` | `HeatmapLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/mesh-layers`        | `SimpleMeshLayer`   | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/mesh-layers`        | `ScenegraphLayer`   | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `A5Layer`           | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `GreatCircleLayer`  | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `S2Layer`           | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `QuadkeyLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `TileLayer`         | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `TripsLayer`        | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `H3ClusterLayer`    | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `H3HexagonLayer`    | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `Tile3DLayer`       | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `TerrainLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/geo-layers`         | `MVTLayer`          | ✅    | ✅ Use [getRenderedFeaturesAsync](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync) on either backend. |
+| `@deck.gl/geo-layers`         | `GeohashLayer`      | ✅    | ✅ v9.4                                                                                                                                             |
+| `@deck.gl/carto`              | `ClusterTileLayer`  | ✅    | ❌                                                                                                                                                  |
+| `@deck.gl/carto`              | `H3TileLayer`       | ✅    | ❌                                                                                                                                                  |
+| `@deck.gl/carto`              | `HeatmapTileLayer`  | ✅    | ❌                                                                                                                                                  |
+| `@deck.gl/carto`              | `PointLabelLayer`   | ✅    | 🚧                                                                                                                                                  |
+| `@deck.gl/carto`              | `QuadbinTileLayer`  | ✅    | ❌                                                                                                                                                  |
+| `@deck.gl/carto`              | `RasterTileLayer`   | ✅    | ❌                                                                                                                                                  |
+| `@deck.gl/carto`              | `VectorTileLayer`   | ✅    | ❌                                                                                                                                                  |
 
 `GeoJsonLayer` supports polygon, line, and text point rendering on WebGPU. `TextLayer` supports glyph rendering and text backgrounds. The `PointLabelLayer` render suite covers label backgrounds and collision filtering on WebGPU.
 
