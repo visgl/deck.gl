@@ -499,9 +499,7 @@ describe('duplicate id warnings', () => {
 describe('merging props with JSX elements that have generated ids', () => {
   /** An effect as the effect components build it, marked for an id from its path. */
   function createInvert() {
-    return markGeneratedEffectId(
-      new PostProcessEffect({fs: '', name: 'invert', passes: []} as never, {} as never)
-    );
+    return markGeneratedEffectId(new PostProcessEffect({name: 'invert', passes: []}));
   }
 
   /** Renders `jsx` with `effects` and `widgets` props in a new test root. */

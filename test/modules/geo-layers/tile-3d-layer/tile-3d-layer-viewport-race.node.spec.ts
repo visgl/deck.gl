@@ -123,7 +123,7 @@ function selectTilesCallsFor(spy: ReturnType<typeof spyOnSelectTiles>, tileset3d
 function selectTilesCalledWith(
   spy: ReturnType<typeof spyOnSelectTiles>,
   tileset3d: unknown,
-  viewport: unknown
+  viewport: WebMercatorViewport
 ) {
   return selectTilesCallsFor(spy, tileset3d).some(
     call => Array.isArray(call[0]) && call[0].includes(viewport)
@@ -199,7 +199,6 @@ test('reloads with a static camera still select tiles', async () => {
 
   // `data` changes while the camera does not move: no new activateViewport calls.
   // The real updateState path starts the reload; the spy only captures the promise.
-  // @ts-expect-error Observing the private loader for test-only validation.
   const loadSpy = vi.spyOn(layer, '_loadTileset');
   const newProps = {...layer.props, data: `${baseUrl}/3d-tiles/tileset.json?reload=1`};
   layer.updateState({props: newProps, oldProps: layer.props, changeFlags: {}} as never);
@@ -233,7 +232,6 @@ test('a stale overlapping load does not select or replace the current tileset', 
 
   // `data` changes: load B starts (50ms) and finishes before A (400ms)
   const newProps = {...layer.props, data: `${baseUrl}/3d-tiles/tileset.json?fast=1`};
-  // @ts-expect-error Observing the private loader for test-only validation.
   const loadSpy = vi.spyOn(layer, '_loadTileset');
   layer.updateState({props: newProps, oldProps: layer.props, changeFlags: {}} as never);
   expect(loadSpy, 'updateState started load B').toHaveBeenCalledTimes(1);
@@ -263,7 +261,6 @@ test('a stale overlapping load does not select or replace the current tileset', 
 test('a discarded load destroy fires no unload callback and keeps the live layer map', async () => {
   const onTileUnload = vi.fn();
   const layer = makeLayer(`${baseUrl}/3d-tiles/tileset.json?hold=1`, {onTileUnload});
-  // @ts-expect-error Observing the prototype for test-only validation.
   const destroySpy = vi.spyOn(Tileset3D.prototype, 'destroy');
 
   // Load A starts; the server holds its tileset.json response until released below
@@ -278,7 +275,6 @@ test('a discarded load destroy fires no unload callback and keeps the live layer
 
   // Load B starts (fast) and becomes the current tileset
   const newProps = {...layer.props, data: `${baseUrl}/3d-tiles/tileset.json?fast=1`};
-  // @ts-expect-error Observing the private loader for test-only validation.
   const loadSpy = vi.spyOn(layer, '_loadTileset');
   layer.updateState({props: newProps, oldProps: layer.props, changeFlags: {}} as never);
   await loadSpy.mock.results[0].value;
@@ -352,13 +348,12 @@ test('stale detection survives layer re-creation via _transferState', async () =
   } as never);
 
   // Re-render recreates the layer: layer2 receives layer1's state via _transferState
-  const layer2 = new Tile3DLayer({
+  const layer2: Tile3DLayer = new Tile3DLayer({
     id: 'tile-3d-viewport-race-real',
     data: `${baseUrl}/3d-tiles/tileset.json?fast=1`
   });
   layer2.context = layer1.context;
   layer2.internalState = layer1.internalState;
-  // @ts-expect-error Driving the real lifecycle method for test-only validation.
   layer2._transferState(layer1);
 
   // layer2's first update starts load B on the shared state
@@ -392,7 +387,6 @@ test('a load that resolves after finalizeState is destroyed without storing', as
   const onTilesetLoad = vi.fn();
   const onTileUnload = vi.fn();
   const layer = makeLayer(`${baseUrl}/3d-tiles/tileset.json`, {onTilesetLoad, onTileUnload});
-  // @ts-expect-error Observing the prototype for test-only validation.
   const destroySpy = vi.spyOn(Tileset3D.prototype, 'destroy');
 
   // @ts-expect-error Calling the private loader for test-only validation.

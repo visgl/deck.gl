@@ -14,11 +14,16 @@ describe('native entrypoint export matrix', () => {
     // package.json maps `.` to this module.
     expect(Object.keys(dom).sort()).toEqual([
       'DeckGL',
+      'Html',
       'createDeckGL',
       'createEffectComponent',
       'createLayerComponent',
       'createViewComponent',
-      'createWidgetComponent'
+      'createWidgetComponent',
+      'useAfterRender',
+      'useDeck',
+      'useProjection',
+      'useViewState'
     ]);
     expect(dom).not.toHaveProperty('Deckgl');
   });

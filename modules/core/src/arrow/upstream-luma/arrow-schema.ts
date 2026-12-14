@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import type {DataType, FixedSizeList, Type} from 'apache-arrow';
-import type {GPUVectorFormat} from '@luma.gl/graph/gpu-data';
+import type {GPUVectorFormat} from '@luma.gl/graph/api';
 import type {ArrowConverterOptions} from './arrow-converter';
 
 // Arrow IPC type IDs allow schema checks without loading the optional Arrow runtime.

@@ -13,10 +13,18 @@ const {getSwcLoaderOptions, rspack} = require('@docusaurus/faster');
 const {resolve} = require('path');
 const {createRequire} = require('node:module');
 const exampleCatalogs = require('./scripts/example-catalogs.cjs');
+const includeV10TestCatalog = exampleCatalogs.some(({id}) => id === 'examples-v10');
 const websiteBaseUrl = process.env.WEBSITE_BASE_URL || '/';
 const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
 const websiteBasePath =
   websiteBasePathSegments.length === 0 ? '' : `/${websiteBasePathSegments.join('/')}`;
+
+/**
+ * The `examples/` directory with forward slashes. The trailing slash keeps similarly named directories out
+ * of the rule that resolves `@deck.gl/react` to `/legacy` for these apps.
+ */
+const EXAMPLES_DIR = `${resolve('../examples').replaceAll('\\', '/')}/`;
+const MODERN_POINT_CLOUD_DIR = `${EXAMPLES_DIR}website/point-cloud/`;
 
 /** Prefix a site-relative route with the configured website base path (staging builds). */
 function prefixWebsiteRoute(route) {
@@ -39,6 +47,7 @@ const config = {
   organizationName: 'visgl', // Usually your GitHub org/user name.
   projectName: 'deck.gl', // Usually your repo name.
   trailingSlash: false,
+  staticDirectories: includeV10TestCatalog ? ['static', '.v10-test-static'] : ['static'],
   future: {
     v4: {
       removeLegacyPostBuildHeadAttribute: true
@@ -99,6 +108,7 @@ const config = {
   ],
 
   plugins: [
+    ...(!includeV10TestCatalog ? ['./scripts/exclude-legacy-v10-test-assets.cjs'] : []),
     // Publishes /llms.txt (a curated Markdown index of the documentation) and a raw
     // Markdown sibling for every docs page (e.g. /docs/api-reference/json/overview.md),
     // so coding agents can read current deck.gl documentation at inference time.
@@ -134,7 +144,7 @@ const config = {
           includeVersionedDocs: false,
           includeGeneratedIndex: true,
           // Exclude the example catalogs and internal test tracker.
-          excludeRoutes: [...exampleCatalogs.map(({id}) => `/${id}/**`), '/docs/TEST-STATUS'].map(
+          excludeRoutes: [...exampleCatalogs.map(({route}) => `/${route}/**`), '/docs/TEST-STATUS'].map(
             prefixWebsiteRoute
           )
         }
@@ -171,16 +181,11 @@ const config = {
             '@deck.gl/mapbox': resolve('../modules/mapbox/dist'),
             '@deck.gl/maplibre': resolve('../modules/maplibre/dist'),
             '@deck.gl/mesh-layers': resolve('../modules/mesh-layers/dist'),
-            // `examples/` imports the package root, which is the React 19 renderer in v10. The
-            // website runs React 18 and shows the current API, so the bare root resolves to
-            // `/legacy` until the v10 examples replace those apps.
-            '@deck.gl/react$': resolve('../modules/react/dist/legacy'),
-            '@deck.gl/react': resolve('../modules/react/dist'),
             '@deck.gl/widgets': resolve('../modules/widgets/dist'),
             'proposal-examples': resolve('../examples-v10/proposals'),
             'examples-root': resolve('../examples'),
             'website-examples': resolve('../examples/website'),
-            'v10-website-examples': resolve('../examples-v10/website'),
+            'v10-website-examples': resolve('../test/apps/examples-v10/website'),
             // Use the same Arrow runtime for website loaders and workspace layer queries.
             'apache-arrow$': resolve('../node_modules/apache-arrow/Arrow.dom.mjs'),
             react: resolve('node_modules/react'),
@@ -202,6 +207,20 @@ const config = {
           rules: [
             // Match Vite asset imports used by standalone examples.
             {resourceQuery: /\?url$/, type: 'asset/resource'},
+            // The 9.x apps in `examples/` import the `@deck.gl/react` root, which is the React 19
+            // renderer in v10. Resolve it to `/legacy` for those apps only. Everything else
+            // resolves `@deck.gl/react` and its subpaths through the package exports.
+            // The promoted point cloud app imports the v10 React renderer from the package root.
+            {
+              // Compare with forward slashes on both sides, so the prefix also matches on Windows.
+              include: resource => {
+                const path = resource.replaceAll('\\', '/');
+                return path.startsWith(EXAMPLES_DIR) && !path.startsWith(MODERN_POINT_CLOUD_DIR);
+              },
+              resolve: {
+                alias: {'@deck.gl/react$': resolve('../modules/react/dist/legacy')}
+              }
+            },
             // https://github.com/Esri/calcite-components/issues/2865
             {
               test: /\.m?js/,
@@ -213,12 +232,12 @@ const config = {
         }
       }
     ],
-    ...exampleCatalogs.map(({id}) => [
+    ...exampleCatalogs.map(({id, route}) => [
       '@docusaurus/plugin-content-docs',
       {
         id,
         path: `./src/${id}`,
-        routeBasePath: id,
+        routeBasePath: route,
         sidebarPath: resolve(`./src/${id}-sidebar.js`),
         breadcrumbs: false,
         docItemComponent: resolve('./src/components/example/doc-item-component.jsx')
@@ -237,8 +256,8 @@ const config = {
           srcDark: 'images/visgl-logo-light.png'
         },
         items: [
-          ...exampleCatalogs.map(({id, label}) => ({
-            to: `/${id}`,
+          ...exampleCatalogs.filter(({label}) => label).map(({route, label}) => ({
+            to: `/${route}`,
             position: 'left',
             label
           })),

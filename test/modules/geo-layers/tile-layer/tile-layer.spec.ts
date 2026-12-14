@@ -3,27 +3,29 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {WebMercatorViewport} from '@deck.gl/core';
+import {GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {generateLayerTests, testLayerAsync, testLayer} from '@deck.gl/test-utils/vitest';
-import {TileLayer} from '@deck.gl/geo-layers';
+import {
+  TileLayer,
+  type _Tile2DHeader as Tile2DHeader,
+  type _TileLoadProps as TileLoadProps
+} from '@deck.gl/geo-layers';
 
 const DUMMY_DATA =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/test-data/geojson-point.json';
 
-test('TileLayer updates default GeoJSON tile colors without refetching', async () => {
-  let requests = 0;
-  let initialRequests = 0;
-  const viewport = new WebMercatorViewport({width: 100, height: 100, zoom: 0});
-  /** Verify the cached tile renders the expected color after loading. */
-  const checkColor = ({layer, subLayers}, color) => {
-    if (layer.isLoaded) {
-      expect(subLayers.length).toBeGreaterThan(0);
-      const pointLayer = subLayers[0].getSubLayers()[0];
-      expect(pointLayer.props.getFillColor).toEqual(color);
-    }
-  };
-
+test('TileLayer loads and displays the root tile on an underzoomed globe', async () => {
+  const viewport = new GlobeViewport({
+    width: 800,
+    height: 600,
+    longitude: 167.79,
+    latitude: 76.15,
+    zoom: -1.16,
+    pitch: 30
+  });
+  const requestedTiles: TileLoadProps['index'][] = [];
+  let cachedRootTile: Tile2DHeader | undefined;
   await testLayerAsync({
     Layer: TileLayer,
     viewport,
@@ -33,37 +35,62 @@ test('TileLayer updates default GeoJSON tile colors without refetching', async (
     testCases: [
       {
         props: {
-          data: [],
-          getFillColor: [1, 0.5, 0, 0],
-          getTileData: () => {
-            requests++;
-            return [
-              {
-                type: 'Feature',
-                properties: {},
-                geometry: {type: 'Point', coordinates: [0, 0]}
-              }
-            ];
-          }
+          getTileData: ({index: {x, y, z}}) => {
+            requestedTiles.push({x, y, z});
+            return [{position: [167.79, 76.15]}];
+          },
+          renderSubLayers: props => new ScatterplotLayer(props)
         },
-        onAfterUpdate: update => {
-          checkColor(update, [1, 0.5, 0, 0]);
-          if (update.layer.isLoaded) initialRequests = requests;
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (layer.isLoaded) {
+            expect(subLayers).toHaveLength(1);
+            cachedRootTile = layer.state.tileset!.tiles[0];
+            expect(cachedRootTile.layers).toHaveLength(1);
+          }
         }
       },
       {
-        onBeforeUpdate: ({layer}) => layer.context.layerManager.setProps({normalizedColors: true}),
-        onAfterUpdate: update => {
-          checkColor(update, [255, 128, 0, 0]);
-          expect(initialRequests).toBeGreaterThan(0);
-          expect(requests).toBe(initialRequests);
+        viewport: new GlobeViewport({
+          width: 800,
+          height: 600,
+          longitude: 167.79,
+          latitude: 76.15,
+          zoom: -1.2,
+          pitch: 30
+        }),
+        onBeforeUpdate: ({layer}) => layer.state.tileset!.setOptions({minZoom: 2}),
+        onAfterUpdate: ({layer, subLayers}) => {
+          expect(layer.props.minZoom).toBe(0);
+          expect(layer.state.tileset!.minZoom).toBe(2);
+          expect(subLayers).toHaveLength(0);
+          expect(cachedRootTile?.layers).toBeNull();
         }
-      },
+      }
+    ]
+  });
+  expect(requestedTiles).toEqual([{x: 0, y: 0, z: 0}]);
+});
+
+test('TileLayer uses a fractional minimum zoom for visibility', async () => {
+  const viewport = new WebMercatorViewport({width: 100, height: 100, zoom: 0.7});
+  await testLayerAsync({
+    Layer: TileLayer,
+    viewport,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
       {
-        onBeforeUpdate: ({layer}) => layer.context.layerManager.setProps({normalizedColors: false}),
-        onAfterUpdate: update => {
-          checkColor(update, [1, 0.5, 0, 0]);
-          expect(requests).toBe(initialRequests);
+        props: {
+          minZoom: 0.5,
+          getTileData: () => [],
+          renderSubLayers: props => new ScatterplotLayer(props)
+        },
+        onAfterUpdate: ({layer, subLayers}) => {
+          if (layer.isLoaded) {
+            expect(layer.state.tileset!.minZoom).toBe(1);
+            expect(subLayers).toHaveLength(4);
+          }
         }
       }
     ]
@@ -406,6 +433,43 @@ test('TileLayer#debounceTime', async () => {
       props: {debounceTime: 25, getTileData: () => sleep(10)},
       onAfterUpdate: ({layer}) => {
         expect(layer.state.tileset.opts.debounceTime, 'assigns tileset#debounceTime = 25').toBe(25);
+      }
+    }
+  ];
+
+  testLayer({
+    Layer: TileLayer,
+    viewport: testViewport,
+    testCases,
+    onError: err => {
+      throw err;
+    }
+  });
+});
+
+test('TileLayer#lodStrategy', () => {
+  const testViewport = new WebMercatorViewport({width: 1200, height: 400, zoom: 8});
+  const testCases = [
+    {
+      title: 'lodStrategy = none',
+      props: {getTileData: () => new Promise(() => {})},
+      onAfterUpdate: ({layer}) => {
+        const {tileset} = layer.state;
+        expect(tileset.opts.lodStrategy, 'assigns tileset#lodStrategy').toBe('none');
+        expect(tileset.tiles.length, 'requests the selected tiles').toBe(
+          tileset.selectedTiles.length
+        );
+      }
+    },
+    {
+      title: 'lodStrategy = coverage',
+      updateProps: {lodStrategy: 'coverage'},
+      onAfterUpdate: ({layer}) => {
+        const {tileset} = layer.state;
+        expect(tileset.opts.lodStrategy, 'assigns tileset#lodStrategy').toBe('coverage');
+        expect(tileset.tiles.length, 'requests coverage ancestors').toBeGreaterThan(
+          tileset.selectedTiles.length
+        );
       }
     }
   ];

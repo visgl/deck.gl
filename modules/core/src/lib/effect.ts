@@ -6,12 +6,14 @@ import type Deck from './deck';
 import type Layer from './layer';
 import type {LayersPassRenderOptions} from '../passes/layers-pass';
 import type {Device} from '@luma.gl/core';
-import type {Framebuffer} from '@luma.gl/core';
+import type {Framebuffer, Texture} from '@luma.gl/core';
 
 export type PreRenderOptions = LayersPassRenderOptions;
 export type PostRenderOptions = LayersPassRenderOptions & {
   inputBuffer: Framebuffer;
   swapBuffer: Framebuffer;
+  /** Borrowed depth texture of Deck's scene, before any color post-processing. */
+  depthTexture?: Texture;
 };
 export type EffectContext = {
   deck: Deck<any>;
