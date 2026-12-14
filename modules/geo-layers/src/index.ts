@@ -36,7 +36,7 @@ export type {TerrainLayerProps} from './terrain-layer/terrain-layer';
 export type {Tile3DLayerProps} from './tile-3d-layer/tile-3d-layer';
 export type {MVTLayerProps, MVTLayerPickingInfo} from './mvt-layer/mvt-layer';
 export type {Tile2DLayerProps, Tile2DLayerPickingInfo} from './tile-2d-layer/tile-2d-layer';
-export type {MVT2DData, MVT2DLayerProps} from './mvt-2d-layer/mvt-2d-layer';
+export type {MVT2DData, MVT2DLayerProps, MVT2DTileContent} from './mvt-2d-layer/mvt-2d-layer';
 export type {GeoCellLayerProps as _GeoCellLayerProps} from './geo-cell-layer/GeoCellLayer';
 export type {GeohashLayerProps} from './geohash-layer/geohash-layer';
 

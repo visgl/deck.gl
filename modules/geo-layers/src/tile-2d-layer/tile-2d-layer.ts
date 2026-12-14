@@ -154,10 +154,13 @@ const TILE2D_LAYER_DEFAULT_OPTION_VALUES = {
   visibleMaxZoom: null
 } as const;
 
-/** Props for {@link Tile2DLayer}. */
-export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
+/** A layer accepting multiple payloads can also read a tileset specialized to just one of them. */
+type SharedTileset<DataT> = DataT extends unknown ? Tileset2D<DataT, any> : never;
+
+/** Props for {@link Tile2DLayer}. RenderDataT is the payload supplied to the sublayer factory. */
+export type Tile2DLayerProps<DataT = unknown, RenderDataT = DataT> = CompositeLayerProps & {
   /** URL template, shared tileset, or loaders.gl TileSource backing the layer. */
-  data: URLTemplate | Tileset2D<DataT, any> | TileSource;
+  data: URLTemplate | Tileset2D<DataT, any> | SharedTileset<DataT> | TileSource;
   /** View IDs that select and render tiles; null includes every active view. */
   viewIds?: string[] | null;
   /** Traversal adapter for a layer-owned tileset. External tilesets retain their own adapter. */
@@ -166,11 +169,11 @@ export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
   TilesetClass?: typeof Tileset2D;
   /** Sub-layer factory invoked for each loaded tile. */
   renderSubLayers?: (
-    props: Tile2DLayerProps<DataT> & {
+    props: Omit<Tile2DLayerProps<DataT, RenderDataT>, 'data'> & {
       /** Stable identifier assigned by the tileset. */
       id: string;
-      /** Content, or a promise resolving to content while loading. */
-      data: DataT;
+      /** Render-ready payload derived from the cached tile. */
+      data: RenderDataT;
       /** Tile-local rendering offset reserved for sublayer compatibility. */
       _offset: number;
       /** Tile cache entry associated with these sublayer props. */
@@ -268,9 +271,11 @@ type Tile2DLayerState<DataT> = {
  *
  * @experimental Exported as `_Tile2DLayer`; this API may change.
  */
-export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends CompositeLayer<
-  ExtraPropsT & Required<Tile2DLayerProps<DataT>>
-> {
+export class Tile2DLayer<
+  DataT = any,
+  ExtraPropsT extends {} = {},
+  RenderDataT = DataT
+> extends CompositeLayer<ExtraPropsT & Required<Tile2DLayerProps<DataT, RenderDataT>>> {
   /** Layer default props consumed by deck.gl prop management. */
   static defaultProps: DefaultProps = defaultProps;
   /** Stable layer name used in logs and devtools. */
@@ -661,11 +666,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Default tile sub-layer renderer, delegating to `renderSubLayers`. */
   renderSubLayers(
-    props: Tile2DLayer['props'] & {
+    props: Omit<Tile2DLayer['props'], 'data'> & {
       /** Stable identifier assigned by the tileset. */
       id: string;
-      /** Content, or a promise resolving to content while loading. */
-      data: DataT;
+      /** Render-ready payload for the sublayer factory. */
+      data: RenderDataT;
       /** Tile-local rendering offset reserved for sublayer compatibility. */
       _offset: number;
       /** Tile cache entry associated with these sublayer props. */

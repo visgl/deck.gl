@@ -297,6 +297,36 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   );
 
+  it('tracks visibility changes within a single frozen tile list', async () => {
+    let show = true;
+    const tileset = new Tileset2D({
+      getTileData: async () => [],
+      refinementStrategy: (tiles, setVisible) => {
+        for (const tile of tiles) setVisible(tile, show);
+      }
+    });
+    const view = new Tile2DView(tileset);
+    try {
+      const current = viewport();
+      view.update(current);
+      await vi.waitFor(() => expect(view.isLoaded).toBe(true));
+      const frame = view.update(current);
+      const snapshot = tileset.tiles;
+      expect(Object.isFrozen(snapshot)).toBe(true);
+      show = false;
+      expect(view.update(current)).toBe(frame + 1);
+      expect(view.update(current)).toBe(frame + 1);
+      expect(tileset.tiles).toBe(snapshot);
+      expect(view.isTileVisible(snapshot[0])).toBe(false);
+      show = true;
+      expect(view.update(current)).toBe(frame + 2);
+      expect(view.isTileVisible(snapshot[0])).toBe(true);
+    } finally {
+      view.finalize();
+      tileset.finalize();
+    }
+  });
+
   it('isolates callback refinement flags between views', async () => {
     const tileset = new Tileset2D({getTileData: async () => []});
     const first = new Tile2DView(tileset);

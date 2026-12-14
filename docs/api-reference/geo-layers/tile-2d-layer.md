@@ -195,7 +195,9 @@ const layer = new _Tile2DLayer({
 });
 ```
 
-`{tileMatrix}` is the URL-encoded native identifier. Use `{y}` for the native row. The XYZ inversion `{-y}` is unavailable for these grids. Zoom limits refer to coarse-to-fine ranks. Change the namespace when grid geometry or content changes. Supply a custom `getViewFrame` for other projections and render the tile using its native `tile.bbox`. Nonidentity model matrices and elevation ranges are unsupported.
+`{tileMatrix}` is the URL-encoded native identifier. Use `{y}` for the native row. The XYZ inversion `{-y}` is unavailable for these grids. `minZoom` and `maxZoom` refer to coarse-to-fine matrix ranks. `visibleMinZoom` and `visibleMaxZoom` still refer to the Deck viewport zoom. Change the namespace when grid geometry or content changes. Supply a custom `getViewFrame` for other projections and render the tile using its native `tile.bbox`. Nonidentity model matrices and elevation ranges are unsupported.
+
+For vector tiles in a projected grid, use `Tile2DLayer` with a renderer that understands the grid CRS. The built-in `MVT2DLayer` transform assumes Web Mercator XYZ coordinates.
 
 The renderer receives `sourceBounds` as `[minX, minY, maxX, maxY]` from source metadata or `null` when unavailable. Convert these bounds to the grid CRS before clipping if the source reports geographic coordinates.
 

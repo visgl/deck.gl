@@ -118,6 +118,12 @@ test('native minZoom skips a coarse unbounded view before enumerating finer tile
     tileSize: 256
   };
   expect(native.getTileIndices(context)).toHaveLength(4);
+  // View visibility uses the viewport zoom (-6), independent of the chosen matrix rank (0).
+  expect(native.getTileIndices({...context, visibleMinZoom: -5})).toEqual([]);
+  expect(native.getTileIndices({...context, visibleMaxZoom: -7})).toEqual([]);
+  expect(native.getTileIndices({...context, visibleMinZoom: -6, visibleMaxZoom: -6})).toHaveLength(
+    4
+  );
   expect(native.getTileIndices({...context, minZoom: 1})).toEqual([]);
   // Validate native options even when the unadjusted viewport is below minZoom.
   expect(() => native.getTileIndices({...context, minZoom: 1, zoomOffset: 0.5})).toThrow(
