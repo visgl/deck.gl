@@ -24,13 +24,14 @@ yarn test
 
 deck.gl uses [Vitest](https://vitest.dev/) with browser mode for testing. Tests are organized into three projects:
 
-| Command              | Description                                              | Use Case                             |
-| -------------------- | -------------------------------------------------------- | ------------------------------------ |
-| `yarn test`          | Full test suite (node + headless browser + render tests) | CI validation                        |
-| `yarn test-fast`     | Lint + node smoke tests only                             | Pre-commit hook (fast)               |
-| `yarn test-headless` | Browser unit tests in headless Chromium                  | Quick browser test validation        |
-| `yarn test-browser`  | Browser unit + interaction tests in headed Chromium      | Local debugging with visible browser |
-| `yarn test-ci`       | Full suite with coverage                                 | CI pipeline                          |
+| Command                   | Description                                              | Use Case                                    |
+| ------------------------- | -------------------------------------------------------- | ------------------------------------------- |
+| `yarn test`               | Full test suite (node + headless browser + render tests) | CI validation                               |
+| `yarn test-fast`          | Lint + node smoke tests only                             | Pre-commit hook (fast)                      |
+| `yarn test-headless`      | Browser unit tests in headless Chromium                  | Quick browser test validation               |
+| `yarn test-browser`       | Browser unit + interaction tests in headed Chromium      | Local debugging with visible browser        |
+| `yarn test-ci`            | Full suite with coverage                                 | CI pipeline                                 |
+| `yarn test-canvas-sizing` | Canvas sizing QA across integrations and pixel ratios    | Changes to canvas, device or overlay sizing |
 
 ### Test Projects[​](#test-projects "Direct link to Test Projects")
 
