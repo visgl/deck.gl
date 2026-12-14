@@ -61,7 +61,7 @@ Takes a single parameter as a map of attribute descriptor objects:
 
   <!-- -->
 
-  * luma.gl [accessor parameters](https://luma.gl/docs/api-reference-legacy/classes/accessor):
+  * luma.gl accessor parameters:
 
     <!-- -->
 

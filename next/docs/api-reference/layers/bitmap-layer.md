@@ -323,7 +323,7 @@ Maximum sampled projection error in meters when a preprojecting view bends the i
 
 On top of the [default options](https://deck.gl/next/docs/api-reference/core/layer.md#loadoptions), also accepts options for the following loaders:
 
-* [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) if the `image` prop is an URL
+* [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) if the `image` prop is an URL
 
 #### `textureParameters` (object)[​](#textureparameters "Direct link to textureparameters")
 

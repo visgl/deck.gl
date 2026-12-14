@@ -395,7 +395,7 @@ Format time value for display.
 
 #### `timeline` (Timeline, optional)[​](#timeline "Direct link to timeline")
 
-A [Timeline](https://luma.gl/docs/api-reference/engine/animation/timeline) instance that is manipulated by this widget.
+A [Timeline](https://luma.gl/docs/packages/engine/api/animation/timeline) instance that is manipulated by this widget.
 
 ## Methods[​](#methods "Direct link to Methods")
 

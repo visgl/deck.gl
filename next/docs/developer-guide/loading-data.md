@@ -53,7 +53,7 @@ new ScatterplotLayer({
 
 ### Example: Override the default image loading options[​](#example-override-the-default-image-loading-options "Direct link to Example: Override the default image loading options")
 
-deck.gl uses [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) to read common image formats. The default loader options are:
+deck.gl uses [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) to read common image formats. The default loader options are:
 
 ```
 {
@@ -65,7 +65,7 @@ deck.gl uses [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/
 }
 ```
 
-The image is decoded into an [ImageBitmap](https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/createImageBitmap) if the browser supports it (Firefox, Chrome, Edge) for better performance. You can override the default [options](https://loaders.gl/modules/images/docs/api-reference/image-loader#magebitmap-options) for the `createImageBitmap` API as follows:
+The image is decoded into an [ImageBitmap](https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/createImageBitmap) if the browser supports it (Firefox, Chrome, Edge) for better performance. You can override the default [options](https://loaders.gl/docs/modules/images/api-reference/image-loader#imagebitmap-options) for the `createImageBitmap` API as follows:
 
 ```
 new IconLayer({
@@ -121,7 +121,7 @@ new IconLayer({
 
 All layers support a [loaders](https://deck.gl/next/docs/api-reference/core/layer.md#loaders) prop that can be used to add [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders) for parsing a specific input format.
 
-For example, the following code adds the [CSVLoader](https://loaders.gl/modules/csv/docs/api-reference/csv-loader) to support CSV/TSV files:
+For example, the following code adds the [CSVLoader](https://loaders.gl/docs/modules/csv/api-reference/csv-loader) to support CSV/TSV files:
 
 ```
 import {CSVLoader} from '@loaders.gl/tables/csv';
@@ -153,7 +153,7 @@ new HexagonLayer({
 });
 ```
 
-The following code adds the [LASLoader](https://loaders.gl/modules/las/docs/api-reference/las-loader) to support LAS/LAZ files:
+The following code adds the [LASLoader](https://loaders.gl/docs/modules/las/api-reference/las-loader) to support LAS/LAZ files:
 
 ```
 import {LASLoader} from '@loaders.gl/pointclouds/las';
@@ -515,7 +515,7 @@ const layer = new ScenegraphLayer({
 });
 ```
 
-Or more directly, import the [parse](https://loaders.gl/modules/core/docs/api-reference/parse) utility from loaders.gl (already a dependency of deck.gl), which returns a promise:
+Or more directly, import the [parse](https://loaders.gl/docs/modules/core/api-reference/parse) utility from loaders.gl (already a dependency of deck.gl), which returns a promise:
 
 ```
 import {parse} from '@loaders.gl/core';

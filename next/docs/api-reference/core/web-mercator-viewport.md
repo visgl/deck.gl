@@ -173,7 +173,7 @@ Parameters:
 
 * `bounds` (number\[2]\[2]) - Bounding box in `[[longitude, latitude], [longitude, latitude]]`.
 
-* `opts` (object) - See additional options in [@math.gl/geospatial/web-mercator](https://math.gl/modules/web-mercator/docs/api-reference/web-mercator-utils#fitboundsopts)
+* `opts` (object) - See additional options in [@math.gl/geospatial/web-mercator](https://visgl.github.io/math.gl/docs/modules/web-mercator/api-reference/web-mercator-utils)
 
   * `width` (number) - If not supplied, will use the current width of the viewport (default `1`)
   * `height` (number) - If not supplied, will use the current height of the viewport (default `1`)
