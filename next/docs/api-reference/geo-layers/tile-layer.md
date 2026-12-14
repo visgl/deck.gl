@@ -37,19 +37,17 @@ const layer = new TileLayer({
 
 
 
-  renderSubLayers: props => {
+  renderSubLayers: ({data, ...props}) => {
 
-    const {boundingBox} = props.tile;
+    const [[west, south], [east, north]] = props.tile.boundingBox;
 
 
 
     return new BitmapLayer(props, {
 
-      data: null,
+      image: data,
 
-      image: props.data,
-
-      bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      bounds: [west, south, east, north]
 
     });
 
@@ -75,7 +73,7 @@ new Deck({
 
   controller: true,
 
-  getTooltip: ({tile}) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`,
+  getTooltip: ({tile}) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null,
 
   layers: [layer]
 
@@ -85,13 +83,13 @@ new Deck({
 ```
 import {Deck} from '@deck.gl/core';
 
-import {TileLayer, TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import {TileLayer, type TileLayerPickingInfo} from '@deck.gl/geo-layers';
 
 import {BitmapLayer} from '@deck.gl/layers';
 
 
 
-const layer = new TileLayer({
+const layer = new TileLayer<ImageBitmap>({
 
   id: 'TileLayer',
 
@@ -103,19 +101,17 @@ const layer = new TileLayer({
 
 
 
-  renderSubLayers: props => {
+  renderSubLayers: ({data, ...props}) => {
 
-    const {boundingBox} = props.tile;
+    const [[west, south], [east, north]] = props.tile.boundingBox;
 
 
 
     return new BitmapLayer(props, {
 
-      data: null,
+      image: data,
 
-      image: props.data,
-
-      bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      bounds: [west, south, east, north]
 
     });
 
@@ -141,7 +137,7 @@ new Deck({
 
   controller: true,
 
-  getTooltip: ({tile}: TileLayerPickingInfo) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`,
+  getTooltip: ({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null,
 
   layers: [layer]
 
@@ -163,7 +159,7 @@ import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
 
 function App() {
 
-  const layer = new TileLayer({
+  const layer = new TileLayer<ImageBitmap>({
 
     id: 'TileLayer',
 
@@ -175,19 +171,17 @@ function App() {
 
 
 
-    renderSubLayers: props => {
+    renderSubLayers: ({data, ...props}) => {
 
-      const {boundingBox} = props.tile;
+      const [[west, south], [east, north]] = props.tile.boundingBox;
 
 
 
       return new BitmapLayer(props, {
 
-        data: null,
+        image: data,
 
-        image: props.data,
-
-        bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+        bounds: [west, south, east, north]
 
       });
 
@@ -213,7 +207,7 @@ function App() {
 
     controller
 
-    getTooltip={({tile}: TileLayerPickingInfo) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`}
+    getTooltip={({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null}
 
     layers={[layer]}
 
@@ -461,6 +455,8 @@ Renders one or an array of Layer instances with all the `TileLayer` props and th
 * `tile` ([Tile](#tile))
 
 - Default: `props => new GeoJsonLayer(props)`
+
+When rendering an image tile, extract `data` before forwarding the other props to `BitmapLayer`. Pass the image as `image` and use `tile.boundingBox` to set `bounds`.
 
 Note that the following sub layer props are overridden by `TileLayer` internally:
 
