@@ -18,6 +18,9 @@ import log from '../../utils/log';
 
 import type {TypedArray, NumericArray, TypedArrayConstructor} from '../../types/types';
 
+// Avoid a separate WebGPU queue write for large initial uploads.
+const MIN_MAPPED_UPLOAD_BYTES = 64 * 1024;
+
 export type DataType = Exclude<NormalizedDataType, 'float16'>;
 export type LogicalDataType = DataType | 'float64';
 
@@ -460,11 +463,19 @@ export default class DataColumn<Options, State> {
       // A small over allocation is used as safety margin
       // Shader attributes may try to access this buffer with bigger offsets
       const requiredBufferSize = value.byteLength + byteOffset + stride * 2;
-      if (!buffer || buffer.byteLength < requiredBufferSize) {
-        buffer = this._createBuffer(requiredBufferSize);
+      const needsBuffer = !buffer || buffer.byteLength < requiredBufferSize;
+      if (
+        needsBuffer &&
+        this.device.type === 'webgpu' &&
+        value.byteLength >= MIN_MAPPED_UPLOAD_BYTES
+      ) {
+        this._createBuffer(requiredBufferSize, value, byteOffset);
+      } else {
+        if (needsBuffer) {
+          buffer = this._createBuffer(requiredBufferSize);
+        }
+        buffer.write(value, byteOffset);
       }
-
-      buffer.write(value, byteOffset);
     }
 
     this.setAccessor(accessor);
@@ -647,7 +658,7 @@ export default class DataColumn<Options, State> {
     return true;
   }
 
-  protected _createBuffer(byteLength: number): Buffer {
+  protected _createBuffer(byteLength: number, data?: TypedArray, byteOffset = 0): Buffer {
     if (this._buffer) {
       this._buffer.destroy();
     }
@@ -663,7 +674,9 @@ export default class DataColumn<Options, State> {
       // Grouped WebGPU attribute interleave binds vertex attributes as storage buffers.
       usage,
       indexType: isIndexed ? (type as 'uint16' | 'uint32') : undefined,
-      byteLength
+      byteLength,
+      data,
+      byteOffset
     });
 
     return this._buffer;
