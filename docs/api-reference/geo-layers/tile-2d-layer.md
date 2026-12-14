@@ -102,7 +102,7 @@ const tinted = new Tile2DLayer({
 
 ### `getTileData` (Function, optional) {#gettiledata}
 
-Called for URL-template data with the same tile load props documented by [`TileLayer`](./tile-layer.md#gettiledata). Import `TileLoadProps` from `@loaders.gl/tiles/tileset-2d`. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
+For URL templates, the callback receives `TileLoadProps` from `@loaders.gl/tiles/tileset-2d`, including `index`, `url`, `bbox` and `signal`. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
 
 ### `renderSubLayers` (Function, optional) {#rendersublayers}
 
@@ -162,9 +162,44 @@ Called as `onTileError(error, tile)` when a tile fails to load. See [`TileLayer.
 
 ### `TilesetClass` (Constructor, optional) {#tilesetclass}
 
-- Default: `Tileset2D`
+- Default: `Tileset2D` from `@loaders.gl/tiles/tileset-2d`
 
 Custom `Tileset2D` subclass used for layer-owned URL-template and TileSource caches. Ignored when `data` is already a tileset. Tile-index, parent-index, ID, zoom, and metadata hooks remain available for custom pyramids.
+
+### `adapter` (Object, optional) {#adapter}
+
+* Default: `null`
+
+A loaders.gl `Tileset2DAdapter<Viewport>` for a layer-owned tileset. Replacing it creates a new tileset. For a shared tileset, set the adapter on the tileset itself. See [Native tile matrix grids](#native-tile-matrix-grids).
+
+## Native tile matrix grids
+
+Use `_createTileMatrixDeckAdapter` for a WMTS service with a projected grid and named resolution levels. The grid must include complete tile matrix geometry. This orthographic example assumes the viewport already uses the grid's coordinates and one world unit per pixel at zoom zero.
+
+```ts
+import {_createTileMatrixDeckAdapter, _Tile2DLayer} from '@deck.gl/geo-layers';
+
+const adapter = _createTileMatrixDeckAdapter(grid, {
+  cacheNamespace: 'orthophoto-v1',
+  getViewFrame: viewport => ({
+    crs: grid.tileMatrixSet.crs,
+    extent: viewport.getBounds(),
+    resolution: 2 ** -viewport.zoom
+  })
+});
+
+const layer = new _Tile2DLayer({
+  data: 'https://example.com/tiles/{tileMatrix}/{y}/{x}.png',
+  adapter,
+  renderSubLayers
+});
+```
+
+`{tileMatrix}` is the URL-encoded native identifier. Use `{y}` for the native row. The XYZ inversion `{-y}` is unavailable for these grids. `minZoom` and `maxZoom` refer to coarse-to-fine matrix ranks. `visibleMinZoom` and `visibleMaxZoom` still refer to the Deck viewport zoom. Change the namespace when grid geometry or content changes. Supply a custom `getViewFrame` for other projections and render the tile using its native `tile.bbox`. Nonidentity model matrices and elevation ranges are unsupported.
+
+For vector tiles in a projected grid, use `Tile2DLayer` with a renderer that understands the grid CRS. The built-in `MVT2DLayer` transform assumes Web Mercator XYZ coordinates.
+
+The renderer receives `sourceBounds` as `[minX, minY, maxX, maxY]` from source metadata or `null` when unavailable. Convert these bounds to the grid CRS before clipping if the source reports geographic coordinates.
 
 ## Ownership and Updates
 
@@ -176,10 +211,14 @@ Removing a layer detaches only its consumers. The owner must call `tileset.final
 
 ## Migration
 
-For the common URL-template path, change the import and constructor from `TileLayer` to `Tile2DLayer`. `renderSubLayers`, tile callbacks, tile-index hooks, and picking fields retain their familiar shapes. New layers never write sublayers into `tile.layers`; subclasses should use the layer-local rendering hooks rather than mutate shared tiles.
+For URL templates, import `_Tile2DLayer as Tile2DLayer` from `@deck.gl/geo-layers` and change the layer constructor. If you use callbacks, picking or a custom tileset, update these parts too.
 
-Use the compatibility `TileLayer` for existing subclasses that depend on its internal render cache or default-view flags. Loaders.gl tiles keep selection and visibility in the view. Use tileset stats to inspect the union across consumers.
+- `renderSubLayers`, tile callbacks and picking info receive a loaders.gl `Tile2D`. Replace `tile.isLoaded` with `tile.isSettled` to include failed requests or `tile.contentReady` to check for success.
+- Each view tracks selection and visibility. Use [view-local refinement](./tileset-2d.md#refinement) instead of mutating `tile.isVisible` or `tile.isSelected`. Keep rendered sublayers in the layer. Shared tiles have no `layers` field.
+- Extend `Tileset2D` from `@loaders.gl/tiles/tileset-2d` for `TilesetClass`. Read the viewport from `options.viewState` in `getTileIndices`.
+
+Keep [TileLayer](./tile-layer.md) for subclasses that depend on `Tile2DHeader` or the classic render cache.
 
 ## Picking
 
-Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, matching `TileLayerPickingInfo`.
+Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, with loaders.gl tiles in the `tile` and `sourceTile` fields.

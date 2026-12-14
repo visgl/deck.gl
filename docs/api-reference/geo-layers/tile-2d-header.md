@@ -3,14 +3,14 @@
 `Tile2DHeader<DataT>` is a cache entry used by the classic [TileLayer](./tile-layer.md). The experimental [Tile2DLayer](./tile-2d-layer.md) and [MVT2DLayer](./mvt-2d-layer.md) receive `Tile2D` from `@loaders.gl/tiles/tileset-2d` in callbacks, picking info and sublayer props. See [Tileset2D](./tileset-2d.md).
 
 ```ts
-import type {Tile2DHeader} from '@deck.gl/geo-layers';
+import type {_Tile2DHeader as Tile2DHeader} from '@deck.gl/geo-layers';
 
 function describeTile(tile: Tile2DHeader<ImageBitmap>) {
   return {id: tile.id, index: tile.index, loaded: tile.isLoaded, bounds: tile.boundingBox};
 }
 ```
 
-The `_Tile2DHeader` compatibility export references the same class. Its legacy render fields remain available, but new layers store sublayers and per-view flags in their own state.
+Classic layers use `_Tile2DHeader` for render fields. The experimental 2D layers store sublayers and per-view flags in their own state.
 
 ## Properties
 

@@ -404,6 +404,7 @@ export default class MVTLayer<
     return -1;
   }
 
+  /** Restrict picking to this layer and the current viewport, limiting picks before deduplication. */
   private _getPickingOptions(maxObjects: number | null) {
     const {x, y, width, height} = this.context.viewport;
     return {x, y, width, height, layerIds: [this.id], maxObjects};
@@ -424,6 +425,7 @@ export default class MVTLayer<
     return this._getUniqueFeatures(picks);
   }
 
+  /** Keep the first pick for each resolved feature ID and every pick with an undefined ID. */
   private _getUniqueFeatures(features: PickingInfo[]): Feature[] {
     const featureCache = new Set();
     const renderedFeatures: Feature[] = [];

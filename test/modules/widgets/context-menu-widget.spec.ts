@@ -122,6 +122,28 @@ test('ContextMenuWidget ignores superseded and dismissed picks and detaches on r
   expect(getMenuItems).toHaveBeenCalledOnce();
 });
 
+test('ContextMenuWidget ignores failures after hide without closing the next menu', async () => {
+  const onError = vi.fn();
+  const widget = new ContextMenuWidget({menuItems: [{value: 'inspect', label: 'Inspect'}]});
+  testInstance = new WidgetTester({widgets: [widget], onError});
+  await testInstance.idle();
+  const canvas = widget.deck!.getCanvas()!;
+  let rejectPick: (reason: Error) => void;
+  const pending = new Promise<null>((_, reject) => {
+    rejectPick = reject;
+  });
+  vi.spyOn(widget.deck!, 'pickObjectAsync').mockReturnValueOnce(pending).mockResolvedValue(null);
+  canvas.dispatchEvent(new MouseEvent('contextmenu'));
+  widget.hide();
+  canvas.dispatchEvent(new MouseEvent('contextmenu'));
+  await testInstance.idle();
+  expect(widget.menu).not.toBeNull();
+  rejectPick!(new Error('Obsolete readback'));
+  await testInstance.idle();
+  expect(onError).not.toHaveBeenCalled();
+  expect(widget.menu).not.toBeNull();
+});
+
 test('ContextMenuWidget forwards picking failures to Deck', async () => {
   const onError = vi.fn();
   const widget = new ContextMenuWidget({});
@@ -135,34 +157,37 @@ test('ContextMenuWidget forwards picking failures to Deck', async () => {
   expect(widget.menu).toBeNull();
 });
 
-test('ContextMenuWidget picks a rendered point on WebGPU', async context => {
-  if (!(await getWebGPUTestDevice())) return context.skip();
-  const widget = new ContextMenuWidget({menuItems: [{value: 'inspect', label: 'Inspect'}]});
-  const point = {position: [0, 0] as [number, number]};
-  const onAfterRender = vi.fn();
-  testInstance = new WidgetTester({
-    deviceProps: {type: 'webgpu'},
-    initialViewState: {longitude: 0, latitude: 0, zoom: 1},
-    widgets: [widget],
-    layers: [
-      new ScatterplotLayer({
-        data: [point],
-        getPosition: d => d.position,
-        getRadius: 20,
-        radiusUnits: 'pixels',
-        pickable: true
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`ContextMenuWidget picks a rendered point on ${backend}`, async context => {
+    if (backend === 'webgpu' && !(await getWebGPUTestDevice())) return context.skip();
+    const widget = new ContextMenuWidget({menuItems: [{value: 'inspect', label: 'Inspect'}]});
+    const point = {position: [0, 0] as [number, number]};
+    const onAfterRender = vi.fn();
+    testInstance = new WidgetTester({
+      deviceProps: {type: backend},
+      initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+      widgets: [widget],
+      layers: [
+        new ScatterplotLayer({
+          data: [point],
+          getPosition: d => d.position,
+          getRadius: 20,
+          radiusUnits: 'pixels',
+          pickable: true
+        })
+      ],
+      onAfterRender
+    });
+    await vi.waitFor(() => expect(onAfterRender).toHaveBeenCalled(), {timeout: 10000});
+    const canvas = widget.deck!.getCanvas()!;
+    expect(widget.deck!.device.type).toBe(backend);
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2
       })
-    ],
-    onAfterRender
+    );
+    await vi.waitFor(() => expect(widget.menu?.pickInfo.object).toBe(point), {timeout: 10000});
   });
-  await vi.waitFor(() => expect(onAfterRender).toHaveBeenCalled(), {timeout: 10000});
-  const canvas = widget.deck!.getCanvas()!;
-  const rect = canvas.getBoundingClientRect();
-  canvas.dispatchEvent(
-    new MouseEvent('contextmenu', {
-      clientX: rect.left + rect.width / 2,
-      clientY: rect.top + rect.height / 2
-    })
-  );
-  await vi.waitFor(() => expect(widget.menu?.pickInfo.object).toBe(point), {timeout: 10000});
-});
+}

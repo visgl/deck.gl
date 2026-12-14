@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-/* global document */
 import {Widget} from '@deck.gl/core';
 import type {Deck, PickingInfo, WidgetProps} from '@deck.gl/core';
 import {render, type JSX} from 'preact';
@@ -62,11 +61,13 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
     this.setProps(this.props);
   }
 
-  onAdd({deck}: {deck: Deck<any>}) {
+  /** Listen on the canvas for the lifetime of this widget. */
+  onAdd({deck}: {deck: Deck<any>}): void {
     this.canvas = deck.getCanvas();
     this.canvas?.addEventListener('contextmenu', this.onContextMenu);
   }
 
+  /** Detach the canvas listener and discard any pending menu. */
   onRemove(): void {
     this.canvas?.removeEventListener('contextmenu', this.onContextMenu);
     this.canvas = null;
@@ -105,11 +106,13 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
       });
   }
 
+  /** Ignore late results and remove the temporary document listener. */
   private cancelPendingPick(): void {
     this.pendingPick?.abort();
     this.pendingPick = null;
   }
 
+  /** Resolve items for the picked object or an empty canvas location. */
   private showMenu(info: PickingInfo | null, x: number, y: number): void {
     const pickInfo = info ?? {
       x,
@@ -165,7 +168,8 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
     render(ui, rootElement);
   }
 
-  hide() {
+  /** Dismiss the menu, including one still waiting for a pick. */
+  hide(): void {
     this.cancelPendingPick();
     this.menu = null;
     this.updateHTML();

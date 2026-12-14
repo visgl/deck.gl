@@ -6,6 +6,8 @@ import {Tile2D, Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
 import {
+  TileLayer,
+  MVTLayer,
   _Tileset2D,
   tile2DDeckAdapter,
   _MVT2DLayer as MVT2DLayer,
@@ -24,6 +26,14 @@ const viewport = (zoom = 4, longitude = 0) =>
   });
 
 describe('Tileset2D compatibility and independent consumers', () => {
+  it('keeps each layer family on its own TilesetClass', () => {
+    const data = 'tiles/{z}/{x}/{y}';
+    expect(new TileLayer({data}).props.TilesetClass).toBe(_Tileset2D);
+    expect(new MVTLayer({data}).props.TilesetClass).toBe(_Tileset2D);
+    expect(new Tile2DLayer({data}).props.TilesetClass).toBe(Tileset2D);
+    expect(new MVT2DLayer({data}).props.TilesetClass).toBe(Tileset2D);
+  });
+
   it('does not rescan stats or rebuild unions during tile and priority lookups', async () => {
     const tileset = new Tileset2D({getTileData: async () => []});
     const view = new Tile2DView(tileset);
@@ -287,6 +297,36 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   );
 
+  it('tracks visibility changes within a single frozen tile list', async () => {
+    let show = true;
+    const tileset = new Tileset2D({
+      getTileData: async () => [],
+      refinementStrategy: (tiles, setVisible) => {
+        for (const tile of tiles) setVisible(tile, show);
+      }
+    });
+    const view = new Tile2DView(tileset);
+    try {
+      const current = viewport();
+      view.update(current);
+      await vi.waitFor(() => expect(view.isLoaded).toBe(true));
+      const frame = view.update(current);
+      const snapshot = tileset.tiles;
+      expect(Object.isFrozen(snapshot)).toBe(true);
+      show = false;
+      expect(view.update(current)).toBe(frame + 1);
+      expect(view.update(current)).toBe(frame + 1);
+      expect(tileset.tiles).toBe(snapshot);
+      expect(view.isTileVisible(snapshot[0])).toBe(false);
+      show = true;
+      expect(view.update(current)).toBe(frame + 2);
+      expect(view.isTileVisible(snapshot[0])).toBe(true);
+    } finally {
+      view.finalize();
+      tileset.finalize();
+    }
+  });
+
   it('isolates callback refinement flags between views', async () => {
     const tileset = new Tileset2D({getTileData: async () => []});
     const first = new Tile2DView(tileset);
@@ -537,6 +577,48 @@ describe('Tileset2D compatibility and independent consumers', () => {
     } finally {
       current.finalizeState();
       tileset.finalize();
+    }
+  });
+  it('rebuilds cached sublayers when TileSource bounds arrive', async () => {
+    const boundingBox: [[number, number], [number, number]] = [
+      [-12, -12],
+      [12, 12]
+    ];
+    let resolveMetadata: (metadata: {boundingBox: typeof boundingBox}) => void = () => {};
+    const metadata = new Promise<{boundingBox: typeof boundingBox}>(resolve => {
+      resolveMetadata = resolve;
+    });
+    const source = {getMetadata: () => metadata, getTileData: async () => []};
+    const renderSubLayers = vi.fn(() => null);
+    const layer = new Tile2DLayer({data: source as any, maxZoom: 0, renderSubLayers});
+    layer.context = {viewport: viewport()} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
+    try {
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+      layer.renderLayers();
+      expect(renderSubLayers).toHaveBeenLastCalledWith(
+        expect.objectContaining({sourceBounds: null})
+      );
+
+      // A traversal-only option update must retain already rendered placeholders.
+      renderSubLayers.mockClear();
+      layer.state.tileset!.setOptions({visibleMaxZoom: 20});
+      layer.renderLayers();
+      expect(renderSubLayers).not.toHaveBeenCalled();
+
+      resolveMetadata({boundingBox});
+      await vi.waitFor(() =>
+        expect(layer.state.tileset?.sourceMetadata?.boundingBox).toEqual(boundingBox)
+      );
+      layer.renderLayers();
+      expect(renderSubLayers).toHaveBeenLastCalledWith(
+        expect.objectContaining({sourceBounds: [-12, -12, 12, 12]})
+      );
+    } finally {
+      layer.finalizeState();
     }
   });
 });

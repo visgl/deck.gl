@@ -166,7 +166,6 @@ export class Tile2DView<DataT = any> {
           modelMatrixInverse: this._modelMatrixInverse
         })
       : [];
-    this._visibleTiles = this._getVisibleTiles();
     this._tileset.updateConsumer(this.id, this._selectedTiles || [], this._visibleTiles, {
       coverageTiles: this._prefetchTiles,
       preloadIndices
@@ -210,7 +209,12 @@ export class Tile2DView<DataT = any> {
     // geographic box where the pick rectangle also has conservative geographic bounds.
     const geographicBox =
       this._viewport instanceof WebMercatorViewport ? tile.cullBoundingBox : null;
-    if (!geographicBox && !canCullTileBoundingBox(this._viewport, tile.bbox)) {
+    // A tile with a conservative box that this view cannot use is kept: its plain bbox
+    // can miss the tile, for example near a pole in GlobeView.
+    if (
+      !geographicBox &&
+      (tile.cullBoundingBox || !canCullTileBoundingBox(this._viewport, tile.bbox))
+    ) {
       return true;
     }
     const boundsArr = this._getCullBounds({
@@ -232,17 +236,6 @@ export class Tile2DView<DataT = any> {
     return boundsArr.some(bounds => this._tileOverlapsBounds(tile, bounds, modelMatrix));
   }
 
-  /** Collects tiles currently marked visible for this view. */
-  private _getVisibleTiles(): Tile2D<DataT>[] {
-    const result: Tile2D<DataT>[] = [];
-    for (const tile of this._tileset.tiles) {
-      if (this._state.get(tile)?.isVisible) {
-        result.push(tile);
-      }
-    }
-    return result;
-  }
-
   /** Memoized screen-space culling bounds helper. */
   private _getCullBounds = memoize(getCullBounds);
 
@@ -250,46 +243,33 @@ export class Tile2DView<DataT = any> {
   private _updateTileStates(): boolean {
     const refinementStrategy = this._tileset.refinementStrategy || STRATEGY_DEFAULT;
     const allTiles = this._tileset.tiles;
-    const previousVisibility = new Map<Tile2D<DataT>, boolean>();
-    const retainedTiles = new Set(allTiles);
-    for (const tile of this._state.keys()) {
-      if (!retainedTiles.has(tile)) this._state.delete(tile);
-    }
-
-    for (const tile of allTiles) {
-      const existing = this._state.get(tile);
-      previousVisibility.set(tile, existing?.isVisible || false);
-      this._state.set(tile, {isSelected: false, isVisible: false, state: 0});
-    }
+    // One loaders.gl snapshot drives both refinement and the ordered list for this consumer.
+    const nextState = new Map<Tile2D<DataT>, TileViewState>();
 
     for (const tile of this._selectedTiles || []) {
-      const state = this._state.get(tile) || {isSelected: false, isVisible: false, state: 0};
-      state.isSelected = true;
-      state.isVisible = true;
-      this._state.set(tile, state);
+      nextState.set(tile, {isSelected: true, isVisible: true, state: 0});
     }
 
     if (typeof refinementStrategy === 'function') {
       // A callback may sort its input. Keep the shared tileset's render order intact.
       refinementStrategy(allTiles.slice(), (tile, visible) => {
-        getTileState(this._state, tile).isVisible = visible;
+        getTileState(nextState, tile).isVisible = visible;
       });
     } else {
       refineTileStates(
         allTiles,
         refinementStrategy,
-        tile => getTileState(this._state, tile),
+        tile => getTileState(nextState, tile),
         this._lodStrategy
       );
     }
 
-    let changed = false;
-    for (const tile of allTiles) {
-      const state = this._state.get(tile);
-      if (state && state.isVisible !== previousVisibility.get(tile)) {
-        changed = true;
-      }
-    }
+    const visibleTiles = allTiles.filter(tile => nextState.get(tile)?.isVisible);
+    const changed =
+      visibleTiles.length !== this._visibleTiles.length ||
+      visibleTiles.some(tile => !this._state.get(tile)?.isVisible);
+    this._state = nextState;
+    this._visibleTiles = visibleTiles;
     return changed;
   }
 

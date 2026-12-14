@@ -4,7 +4,7 @@
 
 import {it, vi, expect} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
-import {Tileset2D as ClassicTileset} from '@deck.gl/geo-layers';
+import {_Tileset2D as ClassicTileset} from '@deck.gl/geo-layers';
 import {Tileset2D, type TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
 import {Tile2DView} from '../../../modules/geo-layers/src/tileset-2d/tile-2d-view';
 
