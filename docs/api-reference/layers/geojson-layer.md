@@ -194,7 +194,7 @@ The `GeoJSONLayer` accepts any of the following formats passed to the `data` pro
 * A valid GeoJSON `FeatureCollection`, `Feature`, `Geometry` or `GeometryCollection` object.
 * An array of GeoJSON `Feature` objects.
 * An URL or Promise that resolves to the above formats.
-* loaders.gl's [flat GeoJSON format](https://loaders.gl/modules/gis/docs/api-reference/geojson-to-binary).
+* loaders.gl's [flat GeoJSON format](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary).
 
 #### `pointType` (string, optional) {#pointtype}
 
@@ -483,11 +483,11 @@ The GeoJsonLayer renders the following sublayers:
 
 This section is about the special requirements when [supplying attributes directly](../../developer-guide/performance.md#supply-attributes-directly) to a `GeoJsonLayer`.
 
-The most common way to supply binary data is to use the [flat GeoJSON format](https://loaders.gl/modules/gis/docs/api-reference/geojson-to-binary), this is done by default when using the [MVTLayer](../geo-layers/mvt-layer.md). 
+The most common way to supply binary data is to use the [flat GeoJSON format](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary), this is done by default when using the [MVTLayer](../geo-layers/mvt-layer.md). 
 
 ### Binary format details
 
-In general this format is not intended to be human readable, and rather than being edited by hand should be generated with [geojsonToBinary](https://loaders.gl/modules/gis/docs/api-reference/geojson-to-binary). The purpose of this section is to help explain how this format works.
+In general this format is not intended to be human readable, and rather than being edited by hand should be generated with [geojsonToBinary](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary). The purpose of this section is to help explain how this format works.
 
 At the top level the data is grouped by geometry type, into points, lines and polygons:
 
