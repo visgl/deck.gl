@@ -201,3 +201,24 @@ test('ThemeWidget - applies theme to widget container', async () => {
   expect(container.style.getPropertyValue('--button-background')).toBe('rgb(250, 250, 250)');
   expect(container.style.getPropertyValue('--menu-background')).toBe('rgb(240, 240, 240)');
 });
+
+test('ThemeWidget - applies theme to the theme root that holds widgets outside the container', async () => {
+  const darkModeTheme = {'--button-background': 'rgb(10, 10, 10)'};
+  // Like MapboxOverlay: the map container holds a control corner outside deck.gl's container
+  const themeRoot = document.createElement('div');
+  themeRoot.className = 'deck-widget-theme-root';
+  const corner = themeRoot.appendChild(document.createElement('div'));
+  document.body.append(themeRoot);
+
+  try {
+    testInstance = new WidgetTester({
+      widgets: [new ThemeWidget({initialThemeMode: 'dark', darkModeTheme, _container: corner})]
+    });
+    await testInstance.idle();
+
+    expect(corner.querySelector('.deck-widget-theme'), 'Widget is in the corner').toBeTruthy();
+    expect(themeRoot.style.getPropertyValue('--button-background')).toBe('rgb(10, 10, 10)');
+  } finally {
+    themeRoot.remove();
+  }
+});

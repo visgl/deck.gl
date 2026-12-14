@@ -105,8 +105,24 @@ export class FullscreenWidget extends Widget<FullscreenWidgetProps> {
     super.setProps(props);
   }
 
-  getContainer() {
-    return this.props.container || this.deck?.props.parent || this.deck?.getCanvas()?.parentElement;
+  /**
+   * Returns the element to show fullscreen: the `container` prop, or else deck.gl's parent
+   * element. A widget hosted outside that element, as MapboxOverlay hosts widgets in the map's
+   * control corners, gets the closest element that holds both, so its exit button stays visible.
+   */
+  getContainer(): HTMLElement | null | undefined {
+    if (this.props.container) {
+      return this.props.container;
+    }
+    let container: HTMLElement | null | undefined =
+      this.deck?.props.parent || this.deck?.getCanvas()?.parentElement;
+    const {rootElement} = this;
+    if (rootElement?.isConnected) {
+      while (container && !container.contains(rootElement)) {
+        container = container.parentElement;
+      }
+    }
+    return container;
   }
 
   getFullscreen(): boolean {
