@@ -75,10 +75,6 @@ that is stale after a change fails.
 6. Picking at each marker in view returns it.
 7. Nothing is logged through `console.error` or `console.warn`, and `onError` is not called.
 
-A known failure goes in `KNOWN_FAILURES` in the spec, with its issue and the messages it fails with.
-The test then passes only while every failure matches one of them, so a new failure still shows. It
-starts failing once the bug is fixed, so the entry gets removed.
-
 ## Device pixel ratios in headless Chromium
 
 The ratio comes from the Vitest project, not from the test. Two shortcuts don't work:
