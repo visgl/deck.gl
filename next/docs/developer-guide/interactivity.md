@@ -701,7 +701,7 @@ const layer = new ScatterplotLayer({
 
   // Required to enable picking
 
-  pickable: true
+  pickable: true,
 
   // Callback when the pointer enters or leaves an object
 
@@ -747,7 +747,7 @@ const layer = new ScatterplotLayer<DataType>({
 
   // Required to enable picking
 
-  pickable: true
+  pickable: true,
 
   // Callback when the pointer enters or leaves an object
 
