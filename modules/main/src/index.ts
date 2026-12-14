@@ -250,6 +250,7 @@ export type {
   MVTLayerProps,
   MVT2DData,
   MVT2DLayerProps,
+  MVT2DTileContent,
   Tile2DLayerProps,
   Tile2DLayerPickingInfo,
   QuadkeyLayerProps,

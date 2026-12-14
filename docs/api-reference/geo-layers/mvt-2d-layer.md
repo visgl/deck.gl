@@ -48,7 +48,24 @@ Inherits the [Tile2DLayer props](./tile-2d-layer.md#properties) and [GeoJsonLaye
 
 ### `data` (string | string[] | Tileset2D | TileSource, optional) {#data}
 
-For URL templates, the layer owns its tileset and uses the default MVT loader. For an external tileset or TileSource, content must already be an `MVT2DData` array of GeoJSON features in normalized **tile-local** coordinates. Geographic GeoJSON or binary feature tables are not interchangeable with this format. MVT decoding is not applied again to source-owned data.
+For URL templates, the layer owns its tileset and uses the default MVT loader. An external tileset or `TileSource` can supply a GeoJSON feature array or a loaders.gl `geojson-table` in normalized **tile-local** coordinates. The layer reads the features without decoding again or changing the cached payload.
+
+#### PMTiles archives {#pmtiles}
+
+For an MVT or MLT archive, use loaders.gl 5.0.10 or later and request both tile-local coordinates and a GeoJSON table. PMTiles defaults to WGS84 and Arrow. If you request a GeoJSON table without local coordinates, the layer warns because it would interpret longitude and latitude as tile-local positions.
+
+```ts
+import {createDataSourceSync} from '@loaders.gl/core';
+import {PMTilesLoader} from '@loaders.gl/tiles/pmtiles/bundled';
+import {_MVT2DLayer as MVT2DLayer} from '@deck.gl/geo-layers';
+
+const source = createDataSourceSync('/data/places.pmtiles', [PMTilesLoader], {
+  pmtiles: {coordinates: 'local', shape: 'geojson-table'}
+});
+const layer = new MVT2DLayer({id: 'places', data: source});
+```
+
+To share one cache across styles, pass the same `Tileset2D.fromTileSource(source)` instance to each layer. In callbacks and picking info, `tile.content` retains the original payload. Import `MVT2DTileContent` from `@deck.gl/geo-layers` for a cache that can contain either `MVT2DData` (a feature array) or a loaders.gl `GeoJSONTable`. Check `Array.isArray(content)` before calling array methods. The `data` prop passed to `renderSubLayers` is always the feature array.
 
 ### `uniqueIdProperty` (string, optional) {#uniqueidproperty}
 
