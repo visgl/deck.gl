@@ -33,6 +33,7 @@
     "test-webgpu": "RENDER_TEST_DEVICE=webgpu ocular-test headless render",
     "test-ci": "RENDER_TEST_DEVICE=webgl ocular-test node react headless render --coverage",
     "test-browser": "ocular-test browser",
+    "test-canvas-sizing": "vitest run --project headless --project 'canvas-sizing-dpr-*' test/modules/canvas-sizing",
     "test-website": "cd website && yarn && yarn test-build && cd ..",
     "test-docs-snippets": "node scripts/check-docs-snippets.mjs",
     "bench": "vite --config test/bench/vite.config.mjs --open /browser.html",
