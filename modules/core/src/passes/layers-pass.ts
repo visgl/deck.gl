@@ -122,6 +122,9 @@ export default class LayersPass extends Pass {
     this._activatedLayers.clear();
     const {canvasContext = this.device.canvasContext!} = options;
     const framebuffer = options.target ?? canvasContext.getCurrentFramebuffer();
+    if (!framebuffer) {
+      return [];
+    }
     const [width, height] = canvasContext.getDrawingBufferSize();
 
     // Explicitly specify clearColor and clearDepth, overriding render pass defaults.

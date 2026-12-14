@@ -272,7 +272,7 @@ export class Fixture {
       ...this.commonProps(),
       initialViewState: VIEW_STATE,
       controller: false,
-      deviceProps: {webgl: {preserveDrawingBuffer: true}}
+      deviceProps: {type: 'webgl' as const, webgl: {preserveDrawingBuffer: true}}
     };
     if (this.integration === 'deck-canvas') {
       const canvas = document.createElement('canvas');
@@ -289,7 +289,9 @@ export class Fixture {
     const overlay = new OverlayClass({
       ...this.commonProps(),
       interleaved: this.interleaved,
-      deviceProps: this.interleaved ? undefined : {webgl: {preserveDrawingBuffer: true}}
+      deviceProps: this.interleaved
+        ? undefined
+        : {type: 'webgl' as const, webgl: {preserveDrawingBuffer: true}}
     } as any);
     this.map!.addControl(overlay as any);
     this.overlay = overlay;
@@ -314,7 +316,7 @@ export class Fixture {
         ...this.commonProps(),
         initialViewState: VIEW_STATE,
         controller: false,
-        deviceProps: {webgl: {preserveDrawingBuffer: true}}
+        deviceProps: {type: 'webgl' as const, webgl: {preserveDrawingBuffer: true}}
       };
       this.deck = new Deck({...props, canvas});
     } else {
