@@ -439,6 +439,13 @@ it('uses native bounds for projected vector tiles, including reversed rows and n
       }
     }
   ]);
-  expect(layer.getSubLayerPropsByTile(tile as any, sub).clipBounds).toEqual([100, 60, 140, 80]);
+  const props = layer.getSubLayerPropsByTile(tile as any, sub);
+  expect(props.clipBounds).toEqual([100, 60, 140, 80]);
+  const rendered = sub.clone(props);
+  expect(layer.getSubLayerPropsByTile(tile as any, rendered).clipBounds).toBe(props.clipBounds);
+  tile.bbox.right = 160;
+  expect(layer.getSubLayerPropsByTile(tile as any, rendered).clipBounds).toEqual([
+    100, 60, 160, 80
+  ]);
   expect(data[0].geometry.coordinates[1]).toEqual([0.25, 1, 5]);
 });

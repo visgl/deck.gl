@@ -12,7 +12,7 @@ import {
   type PickingInfo
 } from '@deck.gl/core';
 import {GeoJsonLayer, type GeoJsonLayerProps} from '@deck.gl/layers';
-import {ClipExtension} from '@deck.gl/extensions';
+import {ClipExtension, type ClipExtensionProps} from '@deck.gl/extensions';
 import {Matrix4} from '@math.gl/core/matrix';
 import {worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import {load} from '@loaders.gl/core';
@@ -264,18 +264,23 @@ export class MVT2DLayer extends Tile2DLayer<
                 featureId &&
               (explicit || feature.properties?.layerName === state.hoveredFeatureLayerName)
           );
+    const bounds = tile.bbox;
+    let clipBounds: NonNullable<ClipExtensionProps['clipBounds']> = CLIP_BOUNDS;
+    if (layer?.props.coordinateSystem === 'cartesian' && 'left' in bounds) {
+      clipBounds = [
+        Math.min(bounds.left, bounds.right),
+        Math.min(bounds.top, bounds.bottom),
+        Math.max(bounds.left, bounds.right),
+        Math.max(bounds.top, bounds.bottom)
+      ];
+    } else if (layer?.props.coordinateSystem === 'lnglat' && 'west' in bounds) {
+      clipBounds = [bounds.west, bounds.south, bounds.east, bounds.north];
+    }
+    // Tile2DLayer compares props by identity before cloning a cached sublayer.
+    const previous = (layer?.props as ClipExtensionProps | undefined)?.clipBounds;
     return {
       clipBounds:
-        layer?.props.coordinateSystem === 'cartesian' && 'left' in tile.bbox
-          ? [
-              Math.min(tile.bbox.left, tile.bbox.right),
-              Math.min(tile.bbox.top, tile.bbox.bottom),
-              Math.max(tile.bbox.left, tile.bbox.right),
-              Math.max(tile.bbox.top, tile.bbox.bottom)
-            ]
-          : layer?.props.coordinateSystem === 'lnglat' && 'west' in tile.bbox
-            ? [tile.bbox.west, tile.bbox.south, tile.bbox.east, tile.bbox.north]
-            : CLIP_BOUNDS,
+        previous && clipBounds.every((value, i) => value === previous[i]) ? previous : clipBounds,
       highlightedObjectIndex,
       highlightColor: state.highlightColor || this.props.highlightColor
     };
