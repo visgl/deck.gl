@@ -80,7 +80,7 @@ The `FullscreenWidget` accepts the generic [`WidgetProps`](../core/widget.md#wid
 
 * Default: `undefined`
 
-A [compatible DOM element](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullScreen#Compatible_elements) which should be made full screen. By default, the map container element will be made full screen.
+A [compatible DOM element](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullScreen#Compatible_elements) which should be made full screen. By default, the element that holds the deck.gl canvas is made full screen. With [`MapboxOverlay`](../mapbox/mapbox-overlay.md#using-widgets), a widget with `viewId: 'mapbox'` makes the map container full screen.
 
 #### `enterLabel` (string, optional) {#enterlabel}
 

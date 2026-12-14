@@ -181,20 +181,20 @@ deck.gl [widgets](../widgets/overview.md) work with `MapboxOverlay`. The widget'
 
 Widgets without `viewId: 'mapbox'` are drawn in deck.gl's widget container over the map canvas, so they can overlap the map's own controls.
 
-Widgets with `viewId: 'mapbox'` are added to the map as [controls](https://docs.mapbox.com/mapbox-gl-js/api/markers/#icontrol), in the map's corner for their `placement`, so they stack with native controls such as `NavigationControl`. Widgets with `placement: 'fill'` cover the whole map.
+Widgets with `viewId: 'mapbox'` are added to the map's [control](https://docs.mapbox.com/mapbox-gl-js/api/markers/#icontrol) corner for their `placement`, so they stack with native controls such as `NavigationControl`:
+
+- The widgets of a corner sit together in one slot among its controls. The slot is taken when the corner's first widget is added, as with `map.addControl`, and kept while the overlay is on the map.
+- Widgets with `placement: 'fill'`, such as `TimelineWidget`, span the map under the corners.
+- A `ThemeWidget` themes all of the overlay's widgets, in the corners and in deck.gl's widget container.
+- A `FullscreenWidget` makes the map container fullscreen, so the basemap and its controls go fullscreen too.
 
 ```ts
 const overlay = new MapboxOverlay({
   widgets: [
-    // Stacked with the map's controls
-    new ScreenshotWidget({viewId: 'mapbox', placement: 'top-right'}),
-    // Set `container` so the basemap and its controls go fullscreen too
-    new FullscreenWidget({
-      viewId: 'mapbox',
-      placement: 'top-left',
-      container: map.getContainer()
-    }),
-    // Drawn in deck.gl's widget container
+    // In the top-right corner, above the NavigationControl added after the overlay
+    new FullscreenWidget({viewId: 'mapbox', placement: 'top-right'}),
+    new ThemeWidget({viewId: 'mapbox', placement: 'top-right'}),
+    // In deck.gl's widget container
     new PopupWidget({position: [0.45, 51.47], content: 'London'})
   ]
 });
