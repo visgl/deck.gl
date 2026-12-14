@@ -28,6 +28,29 @@ import {resolveLayerGroups} from './resolve-layer-groups';
  */
 const WIDGET_THEME_ROOT_CLASS = 'deck-widget-theme-root';
 
+/** The number of overlays on each map container that mark it as the widget theme root. */
+const themeRootCounts = new WeakMap<HTMLElement, number>();
+
+/** Marks a map container as the widget theme root for one more overlay. */
+function addThemeRoot(container: HTMLElement): void {
+  themeRootCounts.set(container, (themeRootCounts.get(container) ?? 0) + 1);
+  container.classList.add(WIDGET_THEME_ROOT_CLASS);
+}
+
+/**
+ * Drops one overlay's mark on a map container. The class stays while another overlay on the map
+ * still has widgets that ThemeWidget must reach.
+ */
+function removeThemeRoot(container: HTMLElement): void {
+  const count = (themeRootCounts.get(container) ?? 1) - 1;
+  if (count > 0) {
+    themeRootCounts.set(container, count);
+  } else {
+    themeRootCounts.delete(container);
+    container.classList.remove(WIDGET_THEME_ROOT_CLASS);
+  }
+}
+
 export type MapboxOverlayProps = Omit<
   DeckProps,
   | 'width'
@@ -71,6 +94,8 @@ export default class MapboxOverlay implements IControl {
    * among the map's controls when the widgets change.
    */
   private _widgetControls: Partial<Record<WidgetPlacement, DeckWidgetControl>> = {};
+  /** The widgets whose `_container` prop this overlay set to one of its widget controls. */
+  private _widgetsInControls = new Set<Widget<any>>();
 
   constructor(props: MapboxOverlayProps) {
     const {interleaved = false} = props;
@@ -128,7 +153,7 @@ export default class MapboxOverlay implements IControl {
     this._map = map as Map;
     // Widgets with viewId: 'mapbox' sit in the map's control corners, outside deck.gl's widget
     // container. ThemeWidget themes this element instead, as it holds every widget.
-    this._map.getContainer().classList.add(WIDGET_THEME_ROOT_CLASS);
+    addThemeRoot(this._map.getContainer());
     return this._interleaved ? this._onAddInterleaved(map as Map) : this._onAddOverlaid(map as Map);
   }
 
@@ -240,6 +265,7 @@ export default class MapboxOverlay implements IControl {
     const map = this._map;
     if (!map) return;
 
+    const widgetsInControls = new Set<Widget<any>>();
     for (const widget of widgets ?? []) {
       if (widget?.viewId !== MAPBOX_VIEW_ID) {
         continue;
@@ -254,7 +280,18 @@ export default class MapboxOverlay implements IControl {
         this._widgetControls[placement] = control;
       }
       widget.props._container = control.widgetContainer;
+      widgetsInControls.add(widget);
     }
+
+    // A widget that leaves the overlay must not mount in its controls if the app passes it to
+    // another Deck. A live widget replaced by a new instance with its id gets the container back
+    // from the new instance's props.
+    for (const widget of this._widgetsInControls) {
+      if (!widgetsInControls.has(widget)) {
+        widget.props._container = null;
+      }
+    }
+    this._widgetsInControls = widgetsInControls;
   }
 
   /** Called when the control is removed from a map */
@@ -271,7 +308,7 @@ export default class MapboxOverlay implements IControl {
         }
       }
       this._widgetControls = {};
-      map.getContainer().classList.remove(WIDGET_THEME_ROOT_CLASS);
+      removeThemeRoot(map.getContainer());
 
       if (this._interleaved) {
         this._onRemoveInterleaved(map);
@@ -280,11 +317,10 @@ export default class MapboxOverlay implements IControl {
       }
 
       // The controls are gone, so a widget passed to another Deck later must not mount in them
-      for (const widget of this._props.widgets ?? []) {
-        if (widget?.viewId === MAPBOX_VIEW_ID) {
-          widget.props._container = null;
-        }
+      for (const widget of this._widgetsInControls) {
+        widget.props._container = null;
       }
+      this._widgetsInControls.clear();
     }
 
     this._deck = undefined;

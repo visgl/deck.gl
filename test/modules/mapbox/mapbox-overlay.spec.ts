@@ -1216,6 +1216,7 @@ test('MapboxOverlay#widgets - setProps keeps controls and their slots', async ()
   expect(getWidgetControls(overlay).length, 'A control is added for the new placement').toBe(2);
   expect(map.hasControl(topRight), 'The emptied control stays on the map').toBeTruthy();
   expect(container.children.length, 'The emptied control holds no widget').toBe(0);
+  expect(widget1.props._container, 'Removed widget _container is cleared').toBeNull();
   expect(widget2.props._container, 'New widget _container is set').toBeTruthy();
 
   // A widget added later goes back to the control's slot
@@ -1366,6 +1367,50 @@ test('MapboxOverlay#widgets - the map container is the theme root while the over
   ).toBeFalsy();
 });
 
+test('MapboxOverlay#widgets - a widget that leaves the overlay can mount in another Deck', async () => {
+  const map = createMap();
+  const widget = new TestWidget({id: 'moved-widget', viewId: 'mapbox', placement: 'top-right'});
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()],
+    widgets: [widget]
+  });
+
+  map.addControl(overlay);
+  await sleep(0);
+  const container = widget.props._container as HTMLDivElement;
+  overlay.setProps({widgets: []});
+  expect(widget.props._container, 'Widget _container is cleared').toBeNull();
+
+  const parent = document.createElement('div');
+  const deck = new Deck({
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    parent,
+    widgets: [widget]
+  });
+  await sleep(50);
+  expect(parent.contains(widget.rootElement ?? null), 'Widget mounts in the other Deck').toBe(true);
+  expect(container.children.length, 'The map control stays empty').toBe(0);
+
+  deck.finalize();
+  map.removeControl(overlay);
+});
+
+test('MapboxOverlay#widgets - the theme root stays while another overlay is on the map', () => {
+  const map = createMap();
+  const first = new MapboxOverlay({device: overlaidTestDevice, layers: []});
+  const second = new MapboxOverlay({device: overlaidTestDevice, layers: []});
+  const isThemeRoot = () => map.getContainer().classList.contains('deck-widget-theme-root');
+
+  map.addControl(first);
+  map.addControl(second);
+  map.removeControl(first);
+  expect(isThemeRoot(), 'Kept for the second overlay').toBeTruthy();
+
+  map.removeControl(second);
+  expect(isThemeRoot(), 'Removed with the last overlay').toBeFalsy();
+});
+
 test('MapboxOverlay#widgets - onRemove clears widget _container', () => {
   const map = createMap();
   const widget = new TestWidget({id: 'mapbox-widget', viewId: 'mapbox', placement: 'top-right'});
@@ -1511,6 +1556,7 @@ test('MapboxOverlay#widgets - viewId change from mapbox to null leaves the contr
   await sleep(0);
 
   expect(widget2.props._container, 'Widget _container is not set').toBeFalsy();
+  expect(widget1.props._container, 'Old widget _container is cleared').toBeNull();
   expect(container.children.length, 'The control holds no widget').toBe(0);
   expect(
     widget2.rootElement?.closest('.deck-widget-ctrl'),
@@ -1823,8 +1869,9 @@ test('MapboxOverlay#widgets - empty widgets and controls take no space', async (
     // A widget that draws nothing, such as an idle LoadingWidget
     empty.rootElement!.textContent = '';
     const display = (element: Element) => getComputedStyle(element).display;
+    const shownControl = shown.props._container as HTMLDivElement;
 
-    expect(display(shown.props._container as HTMLDivElement), 'Control with a widget').toBe('flex');
+    expect(display(shownControl), 'Control with a widget').toBe('flex');
     expect(display(empty.rootElement!), 'Empty widget is hidden').toBe('none');
     expect(
       display(empty.props._container as HTMLDivElement),
@@ -1833,9 +1880,7 @@ test('MapboxOverlay#widgets - empty widgets and controls take no space', async (
 
     overlay.setProps({widgets: []});
     await sleep(0);
-    expect(display(shown.props._container as HTMLDivElement), 'Emptied control is hidden').toBe(
-      'none'
-    );
+    expect(display(shownControl), 'Emptied control is hidden').toBe('none');
   } finally {
     map.removeControl(overlay);
     map.getContainer().remove();
