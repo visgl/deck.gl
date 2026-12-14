@@ -14,6 +14,16 @@ If you use `ContextMenuWidget`, request WebGL2 on the owning Deck.
 
 `SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
 
+### Controller transitions[​](#controller-transitions "Direct link to Controller transitions")
+
+Replace `Controller.getTransitionTarget()` from v10 alpha with the experimental [Controller.\_getTransitionTarget()](https://deck.gl/next/docs/api-reference/core/controller.md#_gettransitiontarget). The original method is deprecated.
+
+### Classic tile imports in v10 alpha[​](#classic-tile-imports-in-v10-alpha "Direct link to Classic tile imports in v10 alpha")
+
+If you adopted the unprefixed deck.gl tileset exports during the v10 alpha, restore the leading underscore for `TileLayer` and `MVTLayer`. The 9.x names `_Tileset2D`, `_Tile2DHeader`, `_Tileset2DProps` and `_TileLoadProps` remain supported. For example, use `import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers'` to keep an existing subclass unchanged.
+
+The alpha-only classic helper types also use an underscore in `@deck.gl/geo-layers` and `deck.gl`. These are `_Tileset2DAdapter`, `_Tileset2DListener`, `_Tileset2DTileContext`, `_Tileset2DTraversalContext` and `_RefinementStrategy`. See [Tileset2D](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md) for the corresponding layer and package.
+
 ### Experimental Tile2DLayer and MVT2DLayer[​](#experimental-tile2dlayer-and-mvt2dlayer "Direct link to Experimental Tile2DLayer and MVT2DLayer")
 
 For [Tile2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) and [MVT2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md), import `Tileset2D` and `Tile2D` from `@loaders.gl/tiles/tileset-2d` (5.0.9 or later). Update external tilesets and `TilesetClass` subclasses to use that implementation. The classic `TileLayer` and `MVTLayer` continue to use deck.gl's tileset.

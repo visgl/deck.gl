@@ -121,6 +121,12 @@ If `event` is provided, returns `false` if the event is already handled, and mar
 
 Returns `true` if the user is dragging the view.
 
+#### `_getTransitionTarget()`[​](#_gettransitiontarget "Direct link to _gettransitiontarget")
+
+Experimental. Returns `{viewState, remainingTime}` for an active transition or `null` when idle. `remainingTime` is measured in milliseconds. Use [Deck.\_getTransitionTarget](https://deck.gl/next/docs/api-reference/core/deck.md#_gettransitiontarget) to also obtain the destination viewport.
+
+`getTransitionTarget()` is deprecated. Existing controller overrides continue to work.
+
 ## Members[​](#members "Direct link to Members")
 
 #### `events` (string\[])[​](#events "Direct link to events")

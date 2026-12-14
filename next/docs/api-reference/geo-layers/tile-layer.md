@@ -328,7 +328,7 @@ getTileData: ({url, signal}) => {
 
 #### `TilesetClass` (class, optional)[​](#tilesetclass "Direct link to tilesetclass")
 
-* Default: `Tileset2D`
+* Default: `_Tileset2D` from `@deck.gl/geo-layers`
 
 Tileset class that `TileLayer` uses for tile indexing. Extend [Tileset2D](#tileset2d) to implement a custom indexing scheme.
 
@@ -546,7 +546,7 @@ Properties:
 
 ## Tileset2D[​](#tileset2d "Direct link to Tileset2D")
 
-Class that manages loading and purging of tile data. This class caches recently visited tiles and only creates new tiles if they are present.
+`TileLayer` and `MVTLayer` use the [deck.gl Tileset2D](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md#classic-layers) to load and cache tiles. The experimental 2D layers use a separate loaders.gl class.
 
 To implement a custom indexing scheme, extend `Tileset2D` and implement the following interface:
 
