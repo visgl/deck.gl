@@ -940,7 +940,15 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       /* eslint-enable accessor-pairs */
 
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-      this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
+      // Layer instances change while the state and pending requests survive.
+      const {internalState} = this;
+      internalState.onAsyncPropUpdated = () => {
+        const layer = internalState.layer;
+        if (layer) {
+          layer.#diffProps(layer.props, internalState.getOldProps() as typeof layer.props);
+          layer.setNeedsUpdate();
+        }
+      };
 
       // Ensure any async props are updated
       this.internalState.setAsyncProps(this.props);
@@ -2023,13 +2031,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
     this.internalState.needsRedraw = this.internalState.needsRedraw && !opts.clearRedrawFlags;
     return redraw;
-  }
-
-  /** Callback when asyn prop is loaded */
-  #onAsyncPropUpdated(): void {
-    // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-    this.#diffProps(this.props, this.internalState.getOldProps());
-    this.setNeedsUpdate();
   }
 }
 
