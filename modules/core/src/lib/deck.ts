@@ -385,7 +385,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _deviceResizeHandler: {
     device: Device;
     onResize: NonNullable<DeviceProps['onResize']>;
-    syncDrawingBuffer: boolean;
   } | null = null;
 
   /** Internal view state if no callback is supplied */
@@ -1382,16 +1381,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
-  private _setDeviceCanvasContext(device: Device, opts: {syncDrawingBuffer?: boolean} = {}): void {
+  private _setDeviceCanvasContext(device: Device): void {
     const canvasContext = device.getDefaultCanvasContext();
     this._setCanvasContext(canvasContext);
-    this._setDeviceResizeHandler(device, opts);
+    this._setDeviceResizeHandler(device);
   }
 
-  private _setDeviceResizeHandler(device: Device, opts: {syncDrawingBuffer?: boolean} = {}): void {
-    const syncDrawingBuffer = Boolean(opts.syncDrawingBuffer);
+  private _setDeviceResizeHandler(device: Device): void {
     if (this._deviceResizeHandler?.device === device) {
-      this._deviceResizeHandler.syncDrawingBuffer = syncDrawingBuffer;
       return;
     }
 
@@ -1403,14 +1400,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       } else if (canvasContext === this._canvasContext && this._canvasContext) {
         // Deck owns resize handling for the active render CanvasContext. Applications should use
         // DeckProps.onResize instead of the lower-level luma device callback while Deck is active.
-        this._onCanvasContextResize(this._canvasContext, {
-          syncDrawingBuffer: this._deviceResizeHandler?.syncDrawingBuffer
-        });
+        this._onCanvasContextResize(this._canvasContext);
       }
     };
 
     device.props.onResize = onResize;
-    this._deviceResizeHandler = {device, onResize, syncDrawingBuffer};
+    this._deviceResizeHandler = {device, onResize};
   }
 
   private _restoreDeviceResizeHandler(): void {
@@ -1486,8 +1481,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /**
    * Sync Deck viewport dimensions from the active canvas context.
-   * luma.gl owns resize observation, DPR tracking and drawing buffer sizing for Deck-created
-   * canvases. Attached WebGL contexts still need Deck to mirror external drawing-buffer changes.
+   * luma.gl owns resize observation, DPR tracking and drawing buffer sizing, including for attached
+   * WebGL contexts whose canvas another renderer, such as a basemap, sizes.
    */
   private _updateCanvasSize(canvasContext: CanvasContext | null = this._canvasContext): void {
     if (this._isMultiCanvasMode()) {
@@ -1523,14 +1518,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
-  private _onCanvasContextResize(
-    canvasContext: CanvasContext,
-    opts: {syncDrawingBuffer?: boolean} = {}
-  ): void {
-    if (opts.syncDrawingBuffer) {
-      const {width, height} = canvasContext.canvas;
-      canvasContext.setDrawingBufferSize(width, height);
-    }
+  /** Redraws and updates Deck's dimensions after luma.gl reports a canvas resize. */
+  private _onCanvasContextResize(canvasContext: CanvasContext): void {
     // luma owns resize detection; Deck reacts by invalidating redraw and updating view state.
     this._needsRedraw = 'Canvas resized';
     this._updateCanvasSize(canvasContext);
@@ -1792,9 +1781,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    this._setDeviceCanvasContext(device, {
-      syncDrawingBuffer: Boolean(this.props.gl && this.props.device !== device)
-    });
+    this._setDeviceCanvasContext(device);
 
     if (this._isMultiCanvasMode()) {
       this._syncCanvasTargets();
