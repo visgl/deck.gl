@@ -6,6 +6,8 @@ import {Tile2D, Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
 import {
+  TileLayer,
+  MVTLayer,
   _Tileset2D,
   tile2DDeckAdapter,
   _MVT2DLayer as MVT2DLayer,
@@ -24,6 +26,14 @@ const viewport = (zoom = 4, longitude = 0) =>
   });
 
 describe('Tileset2D compatibility and independent consumers', () => {
+  it('keeps each layer family on its own TilesetClass', () => {
+    const data = 'tiles/{z}/{x}/{y}';
+    expect(new TileLayer({data}).props.TilesetClass).toBe(_Tileset2D);
+    expect(new MVTLayer({data}).props.TilesetClass).toBe(_Tileset2D);
+    expect(new Tile2DLayer({data}).props.TilesetClass).toBe(Tileset2D);
+    expect(new MVT2DLayer({data}).props.TilesetClass).toBe(Tileset2D);
+  });
+
   it('does not rescan stats or rebuild unions during tile and priority lookups', async () => {
     const tileset = new Tileset2D({getTileData: async () => []});
     const view = new Tile2DView(tileset);
