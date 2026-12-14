@@ -375,6 +375,107 @@ describe('Tileset2D compatibility and independent consumers', () => {
     }
   });
 
+  it.each([Tile2DLayer, MVT2DLayer])('waits for visible sublayers in $layerName', async Layer => {
+    const current = viewport(0);
+    const onViewportLoad = vi.fn();
+    const layer = new Layer({
+      data: 'tiles/{z}/{x}/{y}',
+      getTileData: async () => [],
+      onViewportLoad,
+      renderSubLayers: () => null
+    });
+    layer.context = {viewport: current} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
+    try {
+      expect(layer.getTileLoadingState()).toBeNull();
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      await vi.waitFor(() => expect(layer.getTileLoadingState()?.pending).toBe(0));
+      layer.updateState({changeFlags: {}} as any);
+      expect(onViewportLoad).toHaveBeenCalledOnce();
+      expect(layer.isLoaded).toBe(false);
+      layer.renderLayers();
+      expect(layer.isLoaded).toBe(true);
+      const tile = layer.state.tileset!.selectedTiles[0];
+      layer.state.tileLayers.set(tile.id, [{isLoaded: false} as any]);
+      expect(layer.isLoaded).toBe(false);
+      layer.state.tileLayers.set(tile.id, [{isLoaded: true} as any]);
+      expect(layer.isLoaded).toBe(true);
+    } finally {
+      layer.finalizeState();
+    }
+  });
+
+  it('counts each shared tile once across views and distinguishes empty, failed and retried loads', async () => {
+    const main = viewport(0);
+    const mini = new WebMercatorViewport({id: 'mini', width: 256, height: 256, zoom: 0});
+    let fail = true;
+    const tileset = new Tileset2D({
+      maxZoom: 0,
+      getTileData: async () => {
+        if (fail) throw new Error('unavailable');
+        return null;
+      }
+    });
+    const layer = new Tile2DLayer({data: tileset, onTileError: () => {}});
+    layer.context = {viewport: main, layerManager: {getViewports: () => [main, mini]}} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
+    try {
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      const failed = {loaded: 0, failed: 1, pending: 0};
+      await vi.waitFor(() => expect(layer.getTileLoadingState()).toEqual(failed));
+      expect(layer.getTileLoadingState('main')).toEqual(failed);
+      expect(layer.getTileLoadingState('mini')).toEqual(failed);
+      expect(layer.isLoaded).toBe(true);
+      fail = false;
+      tileset.reloadAll();
+      expect(layer.getTileLoadingState()).toEqual({loaded: 0, failed: 0, pending: 1});
+      layer.updateState({changeFlags: {}} as any);
+      await vi.waitFor(() =>
+        expect(layer.getTileLoadingState()).toEqual({loaded: 1, failed: 0, pending: 0})
+      );
+      expect(layer.isLoaded).toBe(true);
+    } finally {
+      layer.finalizeState();
+      tileset.finalize();
+    }
+  });
+
+  it('waits for a newly visible cached tile but ignores hidden tiles and other consumers', async () => {
+    let visible = false;
+    const tileset = new Tileset2D({
+      getTileData: async () => [],
+      refinementStrategy: (tiles, setVisible) => {
+        for (const tile of tiles) setVisible(tile, visible && tile.zoom === 0);
+      }
+    });
+    const other = new Tile2DView(tileset);
+    const layer = new Tile2DLayer({data: tileset, renderSubLayers: () => []});
+    layer.context = {viewport: viewport(0)} as any;
+    layer.initializeState();
+    layer.setState = updates => Object.assign(layer.state, updates);
+    layer.setNeedsUpdate = vi.fn();
+    try {
+      other.update(viewport(4));
+      layer.updateState({changeFlags: {dataChanged: true}} as any);
+      await vi.waitFor(() => expect(other.isLoaded && layer.isLoaded).toBe(true));
+      expect(tileset.selectedTiles.length).toBeGreaterThan(1);
+      expect(layer.getTileLoadingState()).toEqual({loaded: 1, failed: 0, pending: 0});
+      visible = true;
+      layer.updateState({changeFlags: {}} as any);
+      expect(layer.isLoaded).toBe(false);
+      layer.renderLayers();
+      expect(layer.isLoaded).toBe(true);
+    } finally {
+      layer.finalizeState();
+      other.finalize();
+      tileset.finalize();
+    }
+  });
+
   it('shares tile selection with the standard adapter, including fractional offsets', () => {
     const tileset = new Tileset2D({
       adapter: tile2DDeckAdapter,
@@ -453,7 +554,7 @@ describe('Tileset2D compatibility and independent consumers', () => {
     const tileset = new Tileset2D({getTileData});
     const main = viewport(4);
     const mini = new WebMercatorViewport({id: 'mini', width: 256, height: 256, zoom: 2});
-    const layer = new Tile2DLayer({data: tileset, viewIds: ['main']});
+    const layer = new Tile2DLayer({data: tileset, viewIds: ['main'], renderSubLayers: () => null});
     layer.context = {viewport: main, layerManager: {getViewports: () => [main, mini]}} as any;
     layer.initializeState();
     layer.setState = updates => Object.assign(layer.state, updates);
@@ -475,7 +576,12 @@ describe('Tileset2D compatibility and independent consumers', () => {
       replacement.setState = updates => Object.assign(replacement!.state, updates);
       replacement.setNeedsUpdate = vi.fn();
       replacement.updateState({changeFlags: {propsOrDataChanged: true}} as any);
-      await vi.waitFor(() => expect(replacement!.isLoaded).toBe(true));
+      await vi.waitFor(() => expect(replacement!.getTileLoadingState('mini')?.pending).toBe(0));
+      expect(replacement.getTileLoadingState('main')).toBeNull();
+      replacement.updateState({changeFlags: {}} as any);
+      expect(replacement.isLoaded).toBe(false);
+      replacement.renderLayers();
+      expect(replacement.isLoaded).toBe(true);
       expect([...replacement.state.tilesetViews.keys()]).toEqual(['mini']);
       expect(tileset.selectedTiles!.every(t => t.zoom === 2)).toBe(true);
       expect(tileset.stats.get('Consumers').count).toBe(1);
@@ -508,6 +614,9 @@ describe('Tileset2D compatibility and independent consumers', () => {
       await vi.waitFor(() => expect(layer.state.tilesetViews.get('mini')!.isLoaded).toBe(true));
       layer.updateState({changeFlags: {}} as any);
       expect(layer.isLoaded).toBe(false);
+      expect(layer.getTileLoadingState('mini')?.pending).toBe(0);
+      expect(layer.getTileLoadingState('main')!.pending).toBeGreaterThan(0);
+      expect(layer.getTileLoadingState()?.pending).toBe(layer.getTileLoadingState('main')?.pending);
       expect(onViewportLoad).toHaveBeenCalledTimes(1);
       expect(onViewportLoad.mock.calls[0][0].every(tile => tile.zoom === 2)).toBe(true);
       expect(onViewportLoad.mock.calls[0][1].id).toBe('mini');

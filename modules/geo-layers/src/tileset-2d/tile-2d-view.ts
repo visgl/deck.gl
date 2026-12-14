@@ -77,6 +77,11 @@ export class Tile2DView<DataT = any> {
     return this._selectedTiles;
   }
 
+  /** Visible tiles including refinement placeholders for this consumer only. */
+  get visibleTiles(): readonly Tile2D<DataT>[] {
+    return this._visibleTiles;
+  }
+
   /** Indicates whether all selected tiles are fully loaded for this view. */
   get isLoaded(): boolean {
     return this._selectedTiles !== null && this._selectedTiles.every(tile => tile.isSettled);

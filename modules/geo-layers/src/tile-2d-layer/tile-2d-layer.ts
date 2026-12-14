@@ -311,23 +311,57 @@ export class Tile2DLayer<
     this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
-  /** Returns whether all visible sub-layers for all tracked views are loaded. */
+  /** Wait for selected requests and the sublayers needed to draw each enabled view. */
   get isLoaded(): boolean {
     const {tilesetViews, tileLayers} = this.state;
-    if (!tilesetViews.size) {
-      return false;
+    if (!tilesetViews.size) return false;
+    for (const view of tilesetViews.values()) {
+      if (!view.isLoaded) return false;
+      // A load can settle between frames, before refinement updates the visible set.
+      if (
+        this.internalState?.needsUpdate &&
+        view.selectedTiles?.some(tile => tile.content != null && !tileLayers.has(tile.id))
+      ) {
+        return false;
+      }
+      for (const tile of view.visibleTiles) {
+        // A missing entry still needs rendering. An empty entry means the renderer returned no layers.
+        if (tile.content != null && !tileLayers.get(tile.id)?.every(layer => layer.isLoaded)) {
+          return false;
+        }
+      }
     }
-    return Boolean(
-      Array.from(tilesetViews.values()).every(tilesetView =>
-        tilesetView.selectedTiles?.every(tile => {
-          const cachedLayers = tileLayers.get(tile.id);
-          return (
-            tile.isSettled &&
-            (!tile.content || !cachedLayers || cachedLayers.every(layer => layer.isLoaded))
-          );
-        })
-      )
-    );
+    return true;
+  }
+
+  /**
+   * Count selected requests in one view, or once per tile across this layer's enabled views.
+   * Returns null before selection or for an inactive view. Empty responses count as loaded.
+   * Canceled or expired requests remain pending until retried or deselected.
+   */
+  getTileLoadingState(viewId?: string): {
+    /** Successful requests, including empty tiles. */
+    loaded: number;
+    /** Requests that settled with an error. */
+    failed: number;
+    /** Selected tiles awaiting a successful response or error. */
+    pending: number;
+  } | null {
+    const views = this.state?.tilesetViews;
+    if (!views?.size || (viewId !== undefined && !views.has(viewId))) return null;
+    const tiles = new Set<Tile2D<DataT>>();
+    for (const [id, view] of views) {
+      if (viewId !== undefined && id !== viewId) continue;
+      if (!view.selectedTiles) return null;
+      for (const tile of view.selectedTiles) tiles.add(tile);
+    }
+    const counts = {loaded: 0, failed: 0, pending: 0};
+    for (const tile of tiles) {
+      if (tile.contentReady) counts.loaded++;
+      else if (tile.contentState === 'failed') counts.failed++;
+      else counts.pending++;
+    }
+    return counts;
   }
 
   /** Triggers updates whenever props, data, or update triggers change. */
@@ -630,8 +664,8 @@ export class Tile2DLayer<
   /** Clears cached sub-layers when a tile loads. */
   _onTileLoad(tile: Tile2D<DataT>): void {
     this.state.tileLayers.delete(tile.id);
-    this.props.onTileLoad(tile);
     this.setNeedsUpdate();
+    this.props.onTileLoad(tile);
   }
 
   /** Clears cached sub-layers when a tile errors. */

@@ -100,9 +100,30 @@ const globeLayer = new MVT2DLayer({id: 'globe-tiles', data: tileset, viewIds: ['
 
 A change in the aggregate rendering mode invalidates rendered geometry but does not decode again while the content remains cached. Map extrusions below zoom 12 use geographic geometry for latitude-correct meter heights, including off-center features.
 
+## Cartesian tiles
+
+For a floor plan or a projected grid in an `OrthographicView`, use a tileset whose bounding boxes have `left`, `top`, `right` and `bottom` in the view’s units. The standard adapter does this in Cartesian views. For example, a local point at `[0.25, 0.5]` in a 512-unit square starting at the origin picks at `[128, 256]`.
+
+```ts
+import {_MVT2DLayer as MVT2DLayer} from '@deck.gl/geo-layers';
+
+const floor = new MVT2DLayer({
+  id: 'floor',
+  data: '/floor/{z}/{x}/{y}.mvt',
+  viewIds: ['floor-plan'],
+  tileSize: 512,
+  minZoom: 0,
+  maxZoom: 0,
+  extent: [0, 0, 512, 512],
+  pickable: true
+});
+```
+
+The layer maps normalized tile coordinates from top to bottom, including grids with decreasing Y. It passes features in grid units to `renderSubLayers` and retains tile-local features in the shared cache. Use separate tilesets for grids with different coordinate systems. This mapping does not reproject a native grid onto a globe.
+
 ## Picking and Highlighting
 
-`getPickingInfo()` returns geographic GeoJSON geometry regardless of whether the picked sublayer uses local or geographic coordinates. It determines conversion from the **picked sublayer**, not the current view, so picks during projection transitions are not converted twice. Decoded content is never mutated by picking or highlighting. Picking info also includes `tile`, `sourceTile`, and `sourceTileSubLayer` from `Tile2DLayer`.
+`getPickingInfo()` returns Cartesian geometry for native Cartesian tiles and geographic geometry for Web Mercator tiles. It determines conversion from the **picked sublayer**, not the current view, so picks during projection transitions are not converted twice. Decoded content is never mutated by picking or highlighting. Picking info also includes `tile`, `sourceTile`, and `sourceTileSubLayer` from `Tile2DLayer`.
 
 `autoHighlight` and `highlightColor` work per consumer. Highlight indices are resolved against the actual sublayer data, including filtered data returned by a custom `renderSubLayers`. Shared feature IDs do not imply shared hover state.
 

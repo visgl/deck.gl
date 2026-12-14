@@ -6,7 +6,7 @@ import {createDataSourceSync} from '@loaders.gl/core';
 import {PMTilesLoader, PMTilesWriter} from '@loaders.gl/tiles/pmtiles/bundled';
 import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {describe, expect, it, vi} from 'vitest';
-import {WebMercatorViewport, GlobeViewport, log} from '@deck.gl/core';
+import {WebMercatorViewport, OrthographicViewport, GlobeViewport, log} from '@deck.gl/core';
 import {
   tile2DDeckAdapter,
   _MVT2DLayer as MVT2DLayer,
@@ -408,4 +408,37 @@ it('keeps one ClipExtension when a caller supplies it', () => {
   } as any) as GeoJsonLayer;
 
   expect(rendered.props.extensions).toEqual([clipExtension]);
+});
+
+it('uses native bounds for projected vector tiles, including reversed rows and nested coordinates', () => {
+  const layer = new MVT2DLayer({data: null, extruded: true});
+  layer.context = {viewport: new OrthographicViewport({width: 100, height: 100})} as any;
+  layer.initializeState();
+  const tile = {index: {x: 0, y: 0, z: 0}, bbox: {left: 100, top: 80, right: 140, bottom: 60}};
+  const data = [
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0, 4],
+          [0.25, 1, 5]
+        ]
+      }
+    }
+  ];
+  const sub = layer.renderSubLayers({tile, data} as any) as GeoJsonLayer;
+  expect(sub.props.coordinateSystem).toBe('cartesian');
+  expect(sub.props.data).toMatchObject([
+    {
+      geometry: {
+        coordinates: [
+          [100, 80, 4],
+          [110, 60, 5]
+        ]
+      }
+    }
+  ]);
+  expect(layer.getSubLayerPropsByTile(tile as any, sub).clipBounds).toEqual([100, 60, 140, 80]);
+  expect(data[0].geometry.coordinates[1]).toEqual([0.25, 1, 5]);
 });

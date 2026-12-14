@@ -54,6 +54,25 @@ const CLIP_BOUNDS = [0, 0, 1, 1] as const;
 
 const geographicTiles = new WeakMap<MVT2DData, Map<string, MVT2DData>>();
 
+/**
+ * Transform nested GeoJSON positions without mutating the shared tile or losing elevation.
+ */
+function transformFeatures(features: MVT2DData, project: (x: number, y: number) => number[]) {
+  const convertCoordinates = (coordinates: any): any => {
+    if (typeof coordinates[0] === 'number') {
+      const [x, y, ...rest] = coordinates;
+      return [...project(x, y), ...rest];
+    }
+    return coordinates.map(convertCoordinates);
+  };
+  const convertGeometry = (geometry: any): any =>
+    geometry &&
+    (geometry.type === 'GeometryCollection'
+      ? {...geometry, geometries: geometry.geometries.map(convertGeometry)}
+      : {...geometry, coordinates: convertCoordinates(geometry.coordinates)});
+  return features.map(feature => ({...feature, geometry: convertGeometry(feature.geometry)}));
+}
+
 /** Converts local tile geometry without mutating shared decoded content. */
 export function getMVTDataInWGS84(
   data: MVT2DData,
@@ -75,25 +94,12 @@ export function getMVTDataInWGS84(
   let converted = cache.get(key);
   if (!converted) {
     const scale = 2 ** index.z;
-    const convertCoordinates = (coordinates: any): any => {
-      if (typeof coordinates[0] === 'number') {
-        const [x, y, ...rest] = coordinates;
-        return [
-          ...worldToLngLat([
-            (WORLD_SIZE * (index.x + x)) / scale,
-            WORLD_SIZE * (1 - (index.y + y) / scale)
-          ]),
-          ...rest
-        ];
-      }
-      return coordinates.map(convertCoordinates);
-    };
-    const convertGeometry = (geometry: any): any =>
-      geometry &&
-      (geometry.type === 'GeometryCollection'
-        ? {...geometry, geometries: geometry.geometries.map(convertGeometry)}
-        : {...geometry, coordinates: convertCoordinates(geometry.coordinates)});
-    converted = data.map(feature => ({...feature, geometry: convertGeometry(feature.geometry)}));
+    converted = transformFeatures(data, (x, y) =>
+      worldToLngLat([
+        (WORLD_SIZE * (index.x + x)) / scale,
+        WORLD_SIZE * (1 - (index.y + y) / scale)
+      ])
+    );
     cache.set(key, converted);
   }
   return converted;
@@ -204,13 +210,31 @@ export class MVT2DLayer extends Tile2DLayer<
     const features = getTileFeatures(props.data);
     const {x, y, z} = props.tile.index;
     const scale = WORLD_SIZE / 2 ** z;
-    const geographic = this._usesGeographicCoordinates();
+    const {bbox} = props.tile;
+    // Native tile rows run from top to bottom, including grids whose Y decreases southward.
+    const cartesian = bbox && 'left' in bbox;
+    const geographic = !cartesian && this._usesGeographicCoordinates();
     const extensions = props.extensions || [];
     const usesGlobe = this._getRenderingViewports().some(
       viewport => viewport instanceof GlobeViewport
     );
     const needsClipExtension =
-      !usesGlobe && !extensions.some(extension => extension instanceof ClipExtension);
+      (cartesian || !usesGlobe) &&
+      !extensions.some(extension => extension instanceof ClipExtension);
+    if (cartesian) {
+      const {left, top, right, bottom} = bbox;
+      return super.renderSubLayers({
+        ...props,
+        autoHighlight: false,
+        data: transformFeatures(features, (u, v) => [
+          left + u * (right - left),
+          top + v * (bottom - top)
+        ]),
+        coordinateSystem: 'cartesian',
+        coordinateOrigin: [0, 0, 0],
+        extensions: needsClipExtension ? [...extensions, new ClipExtension()] : props.extensions
+      });
+    }
     return super.renderSubLayers({
       ...props,
       autoHighlight: false,
@@ -242,9 +266,16 @@ export class MVT2DLayer extends Tile2DLayer<
           );
     return {
       clipBounds:
-        layer?.props.coordinateSystem === 'lnglat' && 'west' in tile.bbox
-          ? [tile.bbox.west, tile.bbox.south, tile.bbox.east, tile.bbox.north]
-          : CLIP_BOUNDS,
+        layer?.props.coordinateSystem === 'cartesian' && 'left' in tile.bbox
+          ? [
+              Math.min(tile.bbox.left, tile.bbox.right),
+              Math.min(tile.bbox.top, tile.bbox.bottom),
+              Math.max(tile.bbox.left, tile.bbox.right),
+              Math.max(tile.bbox.top, tile.bbox.bottom)
+            ]
+          : layer?.props.coordinateSystem === 'lnglat' && 'west' in tile.bbox
+            ? [tile.bbox.west, tile.bbox.south, tile.bbox.east, tile.bbox.north]
+            : CLIP_BOUNDS,
       highlightedObjectIndex,
       highlightColor: state.highlightColor || this.props.highlightColor
     };
@@ -269,7 +300,7 @@ export class MVT2DLayer extends Tile2DLayer<
     });
   }
 
-  /** Return geographic picked geometry without changing the cached local feature. */
+  /** Return Cartesian or geographic picked geometry without changing the cached local feature. */
   getPickingInfo(params: GetPickingInfoParams) {
     const info = super.getPickingInfo(params);
     if (info.object && params.sourceLayer?.props.coordinateSystem === 'OSMTile512') {
