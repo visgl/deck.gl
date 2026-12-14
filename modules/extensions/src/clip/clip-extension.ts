@@ -38,7 +38,7 @@ export type ClipExtensionProps = {
 
 export type ClipModuleProps = {
   bounds: Readonly<[number, number, number, number]>;
-  /** Projected outline of the bounds, two vertices per vec4, for a custom projection */
+  /** Projected outline of the bounds, two vertices per vec4, for a custom projection or transformed grid */
   polygon: Readonly<[number, number, number, number]>[];
   /** Width of one world copy in flat common space; 0 disables wrapping */
   worldWidth: number;
@@ -68,7 +68,7 @@ export default class ClipExtension extends LayerExtension {
 
   /** Supply the same clip bounds to render and accumulation passes. */
   getAggregationShaderProps(this: Layer<Required<ClipExtensionProps>>): {clip: ClipModuleProps} {
-    const {clipBounds} = this.props;
+    const {clipBounds, modelMatrix} = this.props;
     const {viewport} = this.context;
     const clipProps = {
       worldWidth: 0,
@@ -113,6 +113,12 @@ export default class ClipExtension extends LayerExtension {
       } else {
         clipProps.bounds = clipBounds;
       }
+    } else if (!viewport.isGeospatial && modelMatrix && (modelMatrix[1] || modelMatrix[4])) {
+      // Rotation or shear can put opposite corners on the same axis. Preserve the full outline.
+      setPolygon(
+        clipProps,
+        getBoundsCorners(this, clipBounds).map(corner => projectToFlatCommon(this, corner))
+      );
     } else {
       // Pairs with project_common_position_to_flat_continuous() in the vertex shader
       clipProps.bounds = projectBoundsToFlatCommon(this, clipBounds);

@@ -8,6 +8,7 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {expect, test, vi} from 'vitest';
 import {_MVT2DLayer as MVT2DLayer, _Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
 import {GeoJsonLayer} from '@deck.gl/layers';
+import {Matrix4} from '@math.gl/core/matrix';
 import {lngLatToWorld} from '@math.gl/geospatial/web-mercator';
 
 /** Simultaneous projection modes must draw and pick regardless of activation order. */
@@ -474,6 +475,64 @@ test('Cartesian vector tiles render and pick in grid coordinates without changin
       ?.getExtension('WEBGL_lose_context')
       ?.loseContext();
     tileset.finalize();
+    parent.remove();
+  }
+});
+
+test('rotated Cartesian polygons are clipped to the tile diamond', async () => {
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  // Extend beyond all four edges so a bounding rectangle would leak geometry.
+  const feature = {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-1, -1],
+          [2, -1],
+          [2, 2],
+          [-1, 2],
+          [-1, -1]
+        ]
+      ]
+    }
+  };
+  const layer = new MVT2DLayer({
+    id: 'rotated-vector',
+    data: '/{z}/{x}/{y}',
+    getTileData: async ({index}) => (index.x === 0 && index.y === 0 ? [feature] : null),
+    modelMatrix: new Matrix4().rotateZ(Math.PI / 4),
+    extent: [0, 0, 512, 512],
+    minZoom: 0,
+    maxZoom: 0,
+    pickable: true,
+    stroked: false
+  });
+  const deck = new Deck({
+    parent,
+    width: 600,
+    height: 600,
+    useDevicePixels: false,
+    deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
+    views: new OrthographicView(),
+    initialViewState: {target: [0, 256 * Math.SQRT2, 0], zoom: 0},
+    layers: [layer]
+  });
+  try {
+    await vi.waitFor(() => expect(layer.isLoaded && layer.getSubLayers().length > 0).toBe(true), {
+      timeout: 10000
+    });
+    expect(deck.pickObject({x: 440, y: 300})?.layer.id).toBe('rotated-vector');
+    expect(deck.pickObject({x: 530, y: 530})).toBeNull();
+  } finally {
+    const device = deck.device;
+    deck.finalize();
+    device?.destroy();
+    (device?.handle as WebGL2RenderingContext | undefined)
+      ?.getExtension('WEBGL_lose_context')
+      ?.loseContext();
     parent.remove();
   }
 });
