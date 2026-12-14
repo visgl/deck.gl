@@ -6,6 +6,8 @@
 
 Displays a context menu on right-click events with customizable menu items based on picked objects.
 
+The widget prevents the browser menu immediately and picks asynchronously on WebGPU and WebGL2. Only the latest right-click can open the menu. Clicking elsewhere or calling `hide()` dismisses a pending menu.
+
 * JavaScript
 * TypeScript
 * React

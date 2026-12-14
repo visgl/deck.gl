@@ -22,6 +22,8 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 * [**WebGPU by default**](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration) — Standalone Deck instances prefer WebGPU and fall back to WebGL2 when a WebGPU adapter is unavailable.
 
+* [**ContextMenuWidget**](https://deck.gl/next/docs/api-reference/widgets/context-menu-widget.md) — Right-click menus now pick objects asynchronously on WebGPU and WebGL2.
+
 * [**MVTLayer**](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync) — Query rendered features on WebGPU or WebGL2 with `await layer.getRenderedFeaturesAsync()`.
 
 * [**Arc height**](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
