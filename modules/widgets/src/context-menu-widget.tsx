@@ -48,7 +48,9 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
   className = 'deck-widget-context-menu';
   placement = 'fill' as const;
 
+  /** Canvas that owns the listener, retained for removal even after Deck detaches. */
   private canvas: HTMLCanvasElement | null = null;
+  /** Marks stale pick results and removes the temporary dismissal listener on abort. */
   private pendingPick: AbortController | null = null;
 
   menu: {
@@ -74,6 +76,7 @@ export class ContextMenuWidget extends Widget<ContextMenuWidgetProps> {
     this.hide();
   }
 
+  /** Stable callback shared by canvas registration and removal. */
   private onContextMenu = (event: MouseEvent) => this.handleContextMenu(event);
 
   /** Suppress the browser menu immediately while picking the object under the pointer. */
