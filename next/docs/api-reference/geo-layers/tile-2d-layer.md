@@ -182,7 +182,7 @@ Supports the built-in [TileLayer strategies](https://deck.gl/next/docs/api-refer
 
 * Default: `null`
 
-`onViewportLoad(tiles, viewport)` fires independently for each enabled view when its selected requests have settled, or its loaded visible selection changes. `viewport.id` identifies that consumer, including when two views select identical tiles. Existing one-argument callbacks continue to work. It does not wait for the other views. Failed requests count as settled; inspect `tile.content` to distinguish missing content. An unchanged loaded view does not emit the callback repeatedly.
+`onViewportLoad(tiles, viewport)` fires independently for each enabled view when its selected requests have settled, or its loaded visible selection changes. `viewport.id` identifies that consumer, including when two views select identical tiles. Existing one-argument callbacks continue to work. It does not wait for the other views. Failed requests count as settled. Check `tile.contentState` to distinguish failures from successful empty responses. An unchanged loaded view does not emit the callback repeatedly.
 
 The tile callbacks below observe the shared cache. Each subscribed layer receives these events, including loads requested by other consumers. Keep source-level counters on the tileset to count each event once.
 
@@ -256,9 +256,31 @@ const layer = new _Tile2DLayer({
 
 `{tileMatrix}` is the URL-encoded native identifier. Use `{y}` for the native row. The XYZ inversion `{-y}` is unavailable for these grids. `minZoom` and `maxZoom` refer to coarse-to-fine matrix ranks. `visibleMinZoom` and `visibleMaxZoom` still refer to the Deck viewport zoom. Change the namespace when grid geometry or content changes. Supply a custom `getViewFrame` for other projections and render the tile using its native `tile.bbox`. Nonidentity model matrices and elevation ranges are unsupported.
 
-For vector tiles in a projected grid, use `Tile2DLayer` with a renderer that understands the grid CRS. The built-in `MVT2DLayer` transform assumes Web Mercator XYZ coordinates.
+For vector tiles in a Cartesian view, [MVT2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md#cartesian-tiles) can place local features in the native tile bounds. The grid and view must use the same coordinate system.
 
 The renderer receives `sourceBounds` as `[minX, minY, maxX, maxY]` from source metadata or `null` when unavailable. Convert these bounds to the grid CRS before clipping if the source reports geographic coordinates.
+
+## Loading and rendering[​](#loading-and-rendering "Direct link to Loading and rendering")
+
+Use `onViewportLoad` to react when requests settle. For a screenshot, check `layer.isLoaded` in Deck’s `onAfterRender`. A visible tile can still be waiting for its sublayers during the data callback. A renderer that returns `null` or an empty list finishes immediately.
+
+### `getTileLoadingState(viewId?)`[​](#gettileloadingstate "Direct link to gettileloadingstate")
+
+Returns `{loaded, failed, pending}` for the selected tiles of one enabled view. Omit the ID to count each tile once across this layer’s views, excluding other consumers of the shared tileset. Returns `null` before selection or for an inactive view. Successful empty tiles count as loaded. Canceled and expired requests count as pending while selected.
+
+```
+// In onAfterRender, using the current Tile2DLayer or MVT2DLayer instance.
+
+const status = layer.getTileLoadingState('main');
+
+if (status && !status.pending && !status.failed && layer.isLoaded) {
+
+  captureFrame();
+
+}
+```
+
+The counts describe requests. `isLoaded` also waits for visible sublayers across all enabled views. A failed request settles without blocking rendering.
 
 ## Ownership and Updates[​](#ownership-and-updates "Direct link to Ownership and Updates")
 
