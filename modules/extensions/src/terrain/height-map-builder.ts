@@ -63,7 +63,7 @@ export class HeightMapBuilder {
       this.fbo = createRenderTarget(this.device, {
         id: 'height-map',
         float: this.device.type !== 'webgpu',
-        interpolate: this.device.type !== 'webgpu',
+        interpolate: this.device.type === 'webgl' && this.device.features.has('float32-filterable'),
         depth: this.device.type === 'webgpu'
       });
     }
