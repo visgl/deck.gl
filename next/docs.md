@@ -2,21 +2,21 @@
 
 These docs are for  
 
-[![](https://img.shields.io/badge/deck.gl-v9.1-brightgreen.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/9.1-release/docs/README.md)
+[![deck.gl v9.1 documentation](https://img.shields.io/badge/deck.gl-v9.1-brightgreen.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/9.1-release/docs/README.md)
 
 <br />
 
 Looking for an old version?  
 
-[![](https://img.shields.io/badge/deck.gl-v8.x-green.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/8.9-release/docs/README.md)
+[![deck.gl v8.x documentation](https://img.shields.io/badge/deck.gl-v8.x-green.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/8.9-release/docs/README.md)
 
  
 
-[![](https://img.shields.io/badge/deck.gl-v7.x-green.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/7.3-release/docs/README.md)
+[![deck.gl v7.x documentation](https://img.shields.io/badge/deck.gl-v7.x-green.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/7.3-release/docs/README.md)
 
  
 
-[![](https://img.shields.io/badge/deck.gl-v6.x-green.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/6.4-release/docs/README.md)
+[![deck.gl v6.x documentation](https://img.shields.io/badge/deck.gl-v6.x-green.svg?style=flat-square)](https://github.com/visgl/deck.gl/blob/6.4-release/docs/README.md)
 
 deck.gl is designed to simplify high-performance, WebGPU/WebGL2 based visualization of large data sets. Users can quickly get impressive visual results with minimal effort by composing existing layers, or leverage deck.gl's extensible architecture to address custom needs.
 
