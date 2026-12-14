@@ -1945,28 +1945,18 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         const canvasViewports = opts.viewports.filter(
           viewport => this.viewManager!.getCanvasId(viewport.id) === canvasId
         );
-        if (!canvasViewports.length) {
-          const target = this._canvasManager.targets[canvasId];
-          this._resizeForCanvasTarget(canvasId);
-          this.deckRenderer?.renderLayers({
-            ...opts,
-            canvasContext: target.presentationContext,
-            target: target.presentationContext.getCurrentFramebuffer(),
-            viewports: [],
-            clearCanvas: true
-          });
-          target.presentationContext.present();
-          continue;
-        }
-
         const target = this._canvasManager.targets[canvasId];
         this._resizeForCanvasTarget(canvasId);
         const framebuffer = target.presentationContext.getCurrentFramebuffer();
+        if (!framebuffer) {
+          continue;
+        }
         this.deckRenderer?.renderLayers({
           ...opts,
           canvasContext: target.presentationContext,
           target: framebuffer,
-          viewports: canvasViewports
+          viewports: canvasViewports,
+          clearCanvas: canvasViewports.length ? opts.clearCanvas : true
         });
         target.presentationContext.present();
       }
