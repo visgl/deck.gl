@@ -16,15 +16,17 @@
  * - a react-map-gl map that is a child of `DeckGL` moves into `<Html behind>`
  * - HTML elements and text that are children of `DeckGL` move into `<Html>`, with
  *   `pointerEvents="none"` when nothing in them can take input, so a pan still starts on them
- * - `ref.current.deck` becomes `ref.current`, and `DeckGLRef` becomes `Deck` where TypeScript's
- *   checker resolves the name to the import
+ * - `ref.current.deck` becomes `ref.current`, also behind `!` or `as`, through a callback ref
+ *   passed by name, and in a variable or a destructured `deck` read from `ref.current`
+ * - `DeckGLRef` becomes `Deck` where TypeScript's checker resolves the name to the import
  * - a file without `DeckGL` gets the import and type changes too
  * - the `ContextProvider` prop is removed
  *
  * It reports what it leaves for you, with the file and line: function children, expressions and
  * components it does not know among `DeckGL`'s children, maps inside a view, classes used both
- * as JSX and with `new`, classes from `deck.gl` used as JSX, removed exports, and HTML that
- * and callback refs that store something other than their argument.
+ * as JSX and with `new`, classes from `deck.gl` used as JSX, removed exports, refs it can't
+ * follow, callback refs that store something other than their argument, and each `<Html>` it
+ * gives `pointerEvents="none"`.
  *
  * Running it again on its own output changes nothing.
  *
@@ -399,10 +401,37 @@ function transform(file, api) {
     j('<a pointerEvents="none" />').find(j.JSXAttribute).get().node;
   /** HTML elements that take pointer input. */
   const INPUT_ELEMENTS = new Set(['a', 'button', 'input', 'select', 'textarea', 'label']);
+  /** Props that need the pointer: a `title` tooltip, focus, editing and dragging. */
+  const INPUT_PROPS = new Set(['title', 'tabIndex', 'contentEditable', 'draggable']);
+  /** Overflow values that leave nothing to scroll. */
+  const NO_SCROLL = new Set(['visible', 'hidden', 'clip']);
+  /** Whether a JSX attribute needs the pointer: an event handler, or one of {@link INPUT_PROPS}. */
+  const isInputAttribute = attribute => {
+    const name = String(attribute.name.name);
+    return /^on[A-Z]/.test(name) || INPUT_PROPS.has(name) || scrolls(attribute);
+  };
+  /** Whether a `style={{...}}` attribute lets the element scroll, which needs the pointer. */
+  const scrolls = attribute => {
+    const style =
+      attribute.name.name === 'style' &&
+      attribute.value &&
+      attribute.value.type === 'JSXExpressionContainer' &&
+      attribute.value.expression;
+    return Boolean(
+      style &&
+        style.type === 'ObjectExpression' &&
+        style.properties.some(
+          property =>
+            property.key &&
+            /^overflow[XY]?$/.test(property.key.name || property.key.value) &&
+            !NO_SCROLL.has(property.value.value)
+        )
+    );
+  };
   /**
-   * Whether a JSX node may take pointer input: it holds an element that does, an event handler
-   * prop, or content the codemod can't see, which is a component or an expression among the
-   * children, such as `{children}` or `{renderControls()}`.
+   * Whether a JSX node may take pointer input: it holds an element that does, a prop that needs
+   * the pointer, or content the codemod can't see, which is a component or an expression among
+   * the children, such as `{children}` or `{renderControls()}`.
    */
   const mayTakeInput = node =>
     j(node)
@@ -412,9 +441,7 @@ function transform(file, api) {
           p.node.name.type !== 'JSXIdentifier' ||
           !/^[a-z]/.test(p.node.name.name) ||
           INPUT_ELEMENTS.has(p.node.name.name) ||
-          p.node.attributes.some(
-            a => a.type !== 'JSXAttribute' || /^on[A-Z]/.test(String(a.name.name))
-          )
+          p.node.attributes.some(a => a.type !== 'JSXAttribute' || isInputAttribute(a))
       )
       .size() > 0 ||
     j(node)
@@ -448,20 +475,54 @@ function transform(file, api) {
     const text = j(expression).toSource();
     refExpressions.set(text, (refExpressions.get(text) || new Set()).add(owner));
   };
+  /** Expressions that only change the type of the value they wrap: `a!`, `a as T`, `(a)`. */
+  const TYPE_WRAPPER = /^(TSNonNull|TSAs|TSSatisfies|Parenthesized)Expression$|^TSTypeAssertion$/;
+  /** The path of the expression inside any {@link TYPE_WRAPPER} at `path`. */
+  const unwrapPath = path => {
+    while (TYPE_WRAPPER.test(path.node.type)) {
+      path = path.get('expression');
+    }
+    return path;
+  };
+  /**
+   * The callback that the local name `name` holds in `scope`: a function declaration, or a
+   * variable set to a function or to `useCallback(...)`. Null for anything else, such as a ref.
+   */
+  const findLocalCallback = (scope, name) => {
+    const declaringScope = scope && scope.lookup(name);
+    const [binding] = (declaringScope && declaringScope.getBindings()[name]) || [];
+    const declaration = binding && binding.parent.node;
+    if (!declaration) {
+      return null;
+    }
+    if (declaration.type === 'FunctionDeclaration' && declaration.id === binding.node) {
+      return declaration;
+    }
+    const init = declaration.type === 'VariableDeclarator' && declaration.init;
+    const isCallback =
+      init &&
+      (/Function/.test(init.type) ||
+        (init.type === 'CallExpression' &&
+          /^(React\.)?useCallback$/.test(j(init.callee).toSource())));
+    return isCallback && declaration.id === binding.node ? init : null;
+  };
   /**
    * Records the refs in a `ref` value: both sides of `a ?? b`, `a || b` and `c ? a : b`, and what
-   * a callback ref assigns to, as in `instance => { deckRef.current = instance; }`.
+   * a callback ref assigns to, as in `instance => { deckRef.current = instance; }`. `scope` is
+   * where the value is written, to find a callback that is passed by name.
    */
-  const addRefExpressions = (expression, owner) => {
+  const addRefExpressions = (expression, owner, scope) => {
     if (expression.type === 'LogicalExpression') {
-      addRefExpressions(expression.left, owner);
-      addRefExpressions(expression.right, owner);
+      addRefExpressions(expression.left, owner, scope);
+      addRefExpressions(expression.right, owner, scope);
     } else if (expression.type === 'ConditionalExpression') {
-      addRefExpressions(expression.consequent, owner);
-      addRefExpressions(expression.alternate, owner);
+      addRefExpressions(expression.consequent, owner, scope);
+      addRefExpressions(expression.alternate, owner, scope);
     } else if (/Function/.test(expression.type)) {
       /** The callback's parameter, which is the `Deck` instance. */
       const [instance] = expression.params;
+      /** Whether the callback stores its argument, or something else, in a `.current`. */
+      let storesInRef = false;
       j(expression)
         .find(j.AssignmentExpression)
         .filter(
@@ -471,6 +532,7 @@ function transform(file, api) {
             p.node.left.property.name === 'current'
         )
         .forEach(p => {
+          storesInRef = true;
           const {right} = p.node;
           if (instance && right.type === 'Identifier' && right.name === instance.name) {
             addRef(p.node.left.object, owner);
@@ -482,29 +544,39 @@ function transform(file, api) {
             );
           }
         });
-    } else if (expression.type === 'Identifier' || /MemberExpression$/.test(expression.type)) {
+      if (!storesInRef) {
+        // `instance => setDeck(instance)`: the codemod can't follow where the instance goes
+        reportUnknownRef(expression);
+      }
+    } else if (expression.type === 'Identifier') {
       addRef(expression, owner);
-    } else if (
-      /^(TSNonNull|TSAs|TSSatisfies|Parenthesized)Expression$|^TSTypeAssertion$/.test(
-        expression.type
-      )
-    ) {
+      // `const setRef = useCallback(instance => { deckRef.current = instance; }, [])`
+      const callback = findLocalCallback(scope, expression.name);
+      if (callback) {
+        addRefExpressions(callback, owner, scope);
+      }
+    } else if (/MemberExpression$/.test(expression.type)) {
+      addRef(expression, owner);
+    } else if (TYPE_WRAPPER.test(expression.type)) {
       // `ref={deckRef!}`, `ref={deckRef as any}`
-      addRefExpressions(expression.expression, owner);
+      addRefExpressions(expression.expression, owner, scope);
     } else if (
       expression.type === 'CallExpression' &&
       /^(React\.)?useCallback$/.test(j(expression.callee).toSource()) &&
       expression.arguments[0]
     ) {
       // `ref={useCallback(instance => { deckRef.current = instance; }, [])}`
-      addRefExpressions(expression.arguments[0], owner);
+      addRefExpressions(expression.arguments[0], owner, scope);
     } else {
-      report(
-        expression,
-        'The codemod could not tell which ref this DeckGL ref sets. The ref is now the Deck instance; replace ref.current.deck with ref.current where the ref is read.'
-      );
+      reportUnknownRef(expression);
     }
   };
+  /** Reports a `ref` value whose reads the codemod can't find. */
+  const reportUnknownRef = expression =>
+    report(
+      expression,
+      'The codemod could not tell which ref this DeckGL ref sets. The ref is now the Deck instance; replace ref.current.deck with ref.current where the ref is read.'
+    );
   /** Whether the expression at `path` is one of the recorded refs, in the class it was found in. */
   const isRef = path => {
     const owners = refExpressions.get(j(path.node).toSource());
@@ -531,7 +603,7 @@ function transform(file, api) {
         const value = attribute.value;
         if (attribute.name.name === 'ref' && value && value.type === 'JSXExpressionContainer') {
           // `ref={deckRef}`, `ref={this.deckRef}`, `ref={props.ref ?? deckRef}`
-          addRefExpressions(value.expression, classOf(path));
+          addRefExpressions(value.expression, classOf(path), path.scope);
         }
         return attribute.name.name !== 'ContextProvider';
       });
@@ -668,9 +740,15 @@ function transform(file, api) {
         const body = html.flatMap(node => [newline(), node]);
         // Content in `<Html>` takes pointer input, which then does not reach deck.gl. In deck.gl
         // 9 a pan could start on an HTML child, so content that can't take input passes it on.
-        const attributes = html.some(mayTakeInput)
-          ? []
-          : [pointerEventsNone()];
+        const passesInput = !html.some(mayTakeInput);
+        if (passesInput) {
+          // A class name can still make the content scroll or react to `:hover`
+          report(
+            html.find(node => node.loc) || path.node,
+            `<${htmlName} pointerEvents="none"> lets a pan start on this HTML, as in deck.gl 9. Remove pointerEvents if the content scrolls, shows a tooltip or reacts to :hover.`
+          );
+        }
+        const attributes = passesInput ? [pointerEventsNone()] : [];
         children.push(jsx(htmlName, attributes, [...body, newline()]));
         importHtml();
         changed = true;
@@ -681,20 +759,69 @@ function transform(file, api) {
     });
 
   // --- `ref.current.deck` is `ref.current` ----------------------------------------------------
+  /** Whether the expression at `path` is `ref.current` for one of the recorded refs. */
+  const isRefCurrent = path =>
+    /MemberExpression$/.test(path.node.type) &&
+    !path.node.computed &&
+    path.node.property.type === 'Identifier' &&
+    path.node.property.name === 'current' &&
+    isRef(path.get('object'));
+  /** Declarators of variables that hold `ref.current`, as in `const current = deckRef.current`. */
+  const instanceVariables = new Set();
+  root.find(j.VariableDeclarator).forEach(path => {
+    if (!path.node.init || !isRefCurrent(unwrapPath(path.get('init')))) {
+      return;
+    }
+    const {id} = path.node;
+    if (id.type === 'Identifier') {
+      instanceVariables.add(path.node);
+    } else if (id.type === 'ObjectPattern') {
+      /** The `deck` field the pattern reads, as in `const {deck} = deckRef.current`. */
+      const deckField = id.properties.find(
+        property =>
+          /^(Object)?Property$/.test(property.type) &&
+          !property.computed &&
+          property.key.type === 'Identifier' &&
+          property.key.name === 'deck'
+      );
+      if (!deckField) {
+        return;
+      }
+      if (id.properties.length === 1 && deckField.value.type === 'Identifier') {
+        // `const {deck: name} = deckRef.current` is `const name = deckRef.current`
+        path.node.id = j.identifier(deckField.value.name);
+        changed = true;
+      } else {
+        report(
+          path.node,
+          'This reads deck from the DeckGL ref with other fields or a default. The ref is now the Deck instance; read the instance itself in place of its deck field.'
+        );
+      }
+    }
+  });
+  /** Whether the identifier at `path` is a variable that holds `ref.current`. */
+  const isInstanceVariable = path => {
+    if (path.node.type !== 'Identifier') {
+      return false;
+    }
+    const {name} = path.node;
+    const declaringScope = path.scope && path.scope.lookup(name);
+    const bindings = (declaringScope && declaringScope.getBindings()[name]) || [];
+    return bindings.some(binding => instanceVariables.has(binding.parent.node));
+  };
+
   for (const type of [j.MemberExpression, j.OptionalMemberExpression]) {
     root
       .find(type)
       .filter(path => {
-        const {object, property, computed} = path.node;
-        return (
-          !computed &&
-          property.type === 'Identifier' &&
-          property.name === 'deck' &&
-          /MemberExpression$/.test(object.type) &&
-          object.property.type === 'Identifier' &&
-          object.property.name === 'current' &&
-          isRef(path.get('object', 'object'))
-        );
+        const {property, computed} = path.node;
+        if (computed || property.type !== 'Identifier' || property.name !== 'deck') {
+          return false;
+        }
+        // `deckRef.current.deck`, `deckRef.current!.deck`, `(deckRef.current as T).deck`, and
+        // `current.deck` after `const current = deckRef.current`
+        const object = unwrapPath(path.get('object'));
+        return isRefCurrent(object) || isInstanceVariable(object);
       })
       .forEach(path => {
         // `ref.current?.deck.pickObject()` keeps its `?.`, now on the next access
@@ -707,6 +834,13 @@ function transform(file, api) {
           parent.optional = true;
         }
         path.replace(path.node.object);
+        // `deckRef.current!.deck!` is `deckRef.current!`, not `deckRef.current!!`
+        if (
+          path.node.type === 'TSNonNullExpression' &&
+          path.parent.node.type === 'TSNonNullExpression'
+        ) {
+          path.parent.replace(path.node);
+        }
         changed = true;
       });
   }

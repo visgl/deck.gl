@@ -119,12 +119,13 @@ describe('v10 react codemod', () => {
     expect(output).toMatch(
       /<Html pointerEvents="none">\s+<div className="title">Title<\/div>\s+text\s+<\/Html>/
     );
-    expect(reports.map(report => report.replace(/ is a .*$/, ''))).toEqual([
+    expect(reports.map(report => report.replace(/( is a|, as in) .*$/, ''))).toEqual([
       '07-unknown-children.tsx:13 <MyLayer>',
       '07-unknown-children.tsx:14 <EditableGeoJsonLayer>',
       '07-unknown-children.tsx:15 <layers.ScatterplotLayer>',
       '07-unknown-children.tsx:16 <Legend>',
-      '07-unknown-children.tsx:17 A fragment'
+      '07-unknown-children.tsx:17 A fragment',
+      '07-unknown-children.tsx:20 <Html pointerEvents="none"> lets a pan start on this HTML'
     ]);
   });
 
@@ -147,7 +148,8 @@ describe('v10 react codemod', () => {
     expect(reports).toEqual([
       expect.stringMatching(/:2 <ScatterplotLayer> from 'deck\.gl' is a class/),
       expect.stringMatching(/:2 <MapView> from 'deck\.gl' is a class/),
-      expect.stringMatching(/:8 A view has a function child/)
+      expect.stringMatching(/:8 A view has a function child/),
+      expect.stringMatching(/:11 <Html pointerEvents="none"> lets a pan start/)
     ]);
   });
 
@@ -302,6 +304,34 @@ describe('v10 react codemod', () => {
     const {output, reports} = run('react', '21-wrapped-callback-ref.tsx');
     expect(output).toContain('wrapperRef.current.deck.pickObject({x, y})');
     expect(reports).toEqual([expect.stringMatching(/:10 A callback ref of DeckGL stores/)]);
+  });
+
+  it('removes `.deck` behind `!` and `as`, from a destructured field and a variable', () => {
+    const {output, reports} = run('react', '28-ref-reads.tsx');
+    expect(output).toContain('const redraw = () => deckRef.current!.redraw();');
+    expect(output).toContain('(deckRef.current as any).pickObject({x, y})');
+    expect(output).toContain('const deck = deckRef.current;');
+    expect(output).toContain('return current?.width;');
+    // Another component's variable of the same name is not the ref
+    expect(output).toContain('return current.deck;');
+    expect(reports).toEqual([expect.stringMatching(/:17 This reads deck from the DeckGL ref/)]);
+  });
+
+  it('follows a callback ref passed by name, and reports one that stores elsewhere', () => {
+    const {output, reports} = run('react', '29-named-callback-ref.tsx');
+    expect(output).toContain('const redraw = () => deckRef.current?.redraw();');
+    expect(output).toContain('onClick={() => deckRef.current.redraw()}');
+    expect(output).toContain('wrapper.deck.redraw()');
+    expect(reports).toEqual([expect.stringMatching(/:24 The codemod could not tell which ref/)]);
+  });
+
+  it('keeps pointer input for content that scrolls, has a title or takes focus', () => {
+    const {output, reports} = run('react', '30-html-pointer-input.tsx');
+    expect(output!.match(/<Html pointerEvents="none">/g)).toHaveLength(1);
+    expect(output).toContain(
+      '<Html pointerEvents="none">\n        <div style={{overflow: \'hidden\'}}>'
+    );
+    expect(reports).toEqual([expect.stringMatching(/:35 <Html pointerEvents="none"> lets a pan/)]);
   });
 
   it('reports nothing about a map that is already inside <Html>', () => {
