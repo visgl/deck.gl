@@ -132,7 +132,8 @@ function PickOnKey() {
   const deck = useDeck();
   useEffect(() => {
     if (!deck) return undefined;
-    // Log the object at (100, 100) when P is pressed
+    // Log the object at (100, 100) when P is pressed. On a map root, the overlay picks with
+    // `pickObject` instead.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'p') deck.pickObjectAsync({x: 100, y: 100}).then(console.log);
     };

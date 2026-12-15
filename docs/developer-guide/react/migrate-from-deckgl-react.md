@@ -93,8 +93,9 @@ attach the overlay to the map you create. See [Using with maps](using-with-maps.
 `DeckGL` renders with WebGPU where the browser supports it, and with WebGL2 elsewhere. The map
 roots keep WebGL2. On WebGPU:
 
-- Picking is asynchronous. Use `pickObjectAsync` and `pickObjectsAsync` in place of `pickObject`,
-  `pickObjects` and `pickMultipleObjects`.
+- Picking is asynchronous. Use `pickObjectAsync` in place of `pickObject`, and
+  `pickObjectsAsync` in place of `pickObjects`. `pickMultipleObjects`, which picks objects hidden
+  behind each other at a point, has no asynchronous form; request WebGL2 to keep it.
 - `onWebGLInitialized` is not called, and `onBeforeRender` and `onAfterRender` get no `gl`. Use
   `onDeviceInitialized`.
 - Custom layers and extensions need WGSL shaders.
@@ -204,8 +205,9 @@ A layer nested inside a view is drawn in every view, as if it were a child of `D
 </DeckGL>
 
 // After
+// Layers named `minimap-*` draw in the minimap only; other layers draw in every view
 const layerFilter = ({layer, viewport}) =>
-  layer.id.startsWith('minimap-') === (viewport.id === 'minimap');
+  !layer.id.startsWith('minimap-') || viewport.id === 'minimap';
 
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller layerFilter={layerFilter}>
   <MapView id="main" />
