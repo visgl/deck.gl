@@ -6,6 +6,10 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ## Upgrading to v10
 
+### Billboard path widths
+
+`PathLayer` with `billboard: true` now draws the requested width instead of multiplying it by the camera's focal distance. In a default `MapView`, billboard paths previously drew 1.5 times too wide. Remove any `widthScale` compensation for this behavior. `widthMinPixels`, `widthMaxPixels` and `PathStyleExtension` dash units follow the corrected width on both WebGL and WebGPU.
+
 ### Default device
 
 If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
