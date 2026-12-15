@@ -1553,3 +1553,40 @@ test('Color attribute shares opaque RGB defaults without repacking binary inputs
     attribute.delete();
   }
 });
+
+test('Attribute#noAlloc restores the packed layout after an external buffer is dropped', () => {
+  const attribute = new Attribute(device, {
+    id: 'positions',
+    size: 2,
+    noAlloc: true,
+    update: (attr, {data}) => {
+      attr.value = data;
+    }
+  });
+  try {
+    attribute.numInstances = 2;
+    attribute.setExternalBuffer({
+      value: new Float32Array([99, 1, 2, 99, 99, 3, 4, 99]),
+      stride: 16,
+      offset: 4
+    });
+    const buffer = attribute.buffer;
+    expect(attribute.getBufferLayout().byteStride).toBe(16);
+    attribute.setExternalBuffer(null);
+    attribute.setNeedsUpdate();
+    attribute.allocate(2);
+    attribute.updateBuffer({
+      data: new Float32Array([8, -3, 2, 5]),
+      numInstances: 2,
+      props: {},
+      context: null
+    });
+    expect(attribute.buffer).toBe(buffer);
+    const layout = attribute.getBufferLayout();
+    expect.soft(layout.byteStride).toBe(8);
+    expect.soft(layout.attributes[0].byteOffset).toBe(0);
+    expect(attribute.getAccessor().offset ?? 0).toBe(0);
+  } finally {
+    attribute.delete();
+  }
+});
