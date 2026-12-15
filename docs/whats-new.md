@@ -14,6 +14,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 ### GPU
 
+- [**Attribute memory**](./api-reference/core/layer.md#memory) — Set `memory: 'gpu'` to release eligible CPU attribute arrays after upload.
 - [**Post-processing effects**](./api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
 - [**Shadows**](./developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
 

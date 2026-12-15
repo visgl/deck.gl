@@ -714,6 +714,14 @@ return `[factor, units]`. deck.gl rounds the units to an integer on both backend
 `getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses
 the legacy callback.
 
+#### `memory` (string, optional) {#memory}
+
+- Default: `'cpu+gpu'`
+
+Use `memory: 'gpu'` for large, mostly static layers. After upload, deck.gl computes bounds and drops eligible accessor-generated arrays. Their `attribute.value` becomes `null`. The source data stays in memory. Partial changes regenerate the entire discarded attribute, so frequent updates may cost more CPU time.
+
+Retention is per attribute. For example, on a ScatterplotLayer with a radius transition, positions can be released while radii stay available. Constants, binary inputs, custom updaters, WebGPU buffer groups and composite-layer aggregation inputs keep their existing storage. Returning to `'cpu+gpu'` regenerates missing arrays.
+
 #### `transitions` (object, optional) {#transitions}
 
 * Default: `{}`

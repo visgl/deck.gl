@@ -219,6 +219,7 @@ const defaultProps: DefaultProps<LayerProps> = {
 
   parameters: {type: 'object', value: {}, optional: true, compare: 2},
   loadOptions: {type: 'object', value: null, optional: true, ignore: true},
+  memory: 'cpu+gpu',
   transitions: null,
   extensions: [],
   loaders: {type: 'array', value: [], optional: true, ignore: true},

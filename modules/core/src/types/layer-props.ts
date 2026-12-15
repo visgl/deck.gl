@@ -258,6 +258,9 @@ export type LayerProps = {
    * use draw-scoped pipeline parameters.
    */
   parameters?: Parameters;
+  /** Retain generated attribute arrays (default) or release eligible arrays after GPU upload. */
+  memory?: 'cpu+gpu' | 'gpu';
+
   /**
    * Create smooth transitions when prop values update.
    */
