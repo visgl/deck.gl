@@ -18,7 +18,7 @@ import log from '../../utils/log';
 
 import type {TypedArray, NumericArray, TypedArrayConstructor} from '../../types/types';
 
-// Avoid a separate WebGPU queue write for large initial uploads.
+/** Avoid a separate WebGPU queue write for large initial uploads. */
 const MIN_MAPPED_UPLOAD_BYTES = 64 * 1024;
 
 export type DataType = Exclude<NormalizedDataType, 'float16'>;
