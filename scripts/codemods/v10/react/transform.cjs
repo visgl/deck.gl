@@ -766,7 +766,30 @@ function transform(file, api) {
     path.node.property.type === 'Identifier' &&
     path.node.property.name === 'current' &&
     isRef(path.get('object'));
-  /** Declarators of variables that hold `ref.current`, as in `const current = deckRef.current`. */
+  /** Whether the identifier at `path` is bound by the variable declarator `declarator`. */
+  const isBoundBy = (path, declarator) => {
+    const {name} = path.node;
+    const declaringScope = path.scope && path.scope.lookup(name);
+    const bindings = (declaringScope && declaringScope.getBindings()[name]) || [];
+    return bindings.some(binding => binding.parent.node === declarator);
+  };
+  /** Whether the variable that `declarator` declares is assigned again after it is declared. */
+  const isReassigned = declarator => {
+    const {name} = declarator.id;
+    const assigned = root
+      .find(j.AssignmentExpression, {left: {type: 'Identifier', name}})
+      .filter(p => isBoundBy(p.get('left'), declarator))
+      .size();
+    const updated = root
+      .find(j.UpdateExpression, {argument: {type: 'Identifier', name}})
+      .filter(p => isBoundBy(p.get('argument'), declarator))
+      .size();
+    return assigned + updated > 0;
+  };
+  /**
+   * Declarators of variables that hold `ref.current`, as in `const current = deckRef.current`.
+   * A variable assigned again may hold something else, whose `deck` field stays.
+   */
   const instanceVariables = new Set();
   root.find(j.VariableDeclarator).forEach(path => {
     if (!path.node.init || !isRefCurrent(unwrapPath(path.get('init')))) {
@@ -774,7 +797,14 @@ function transform(file, api) {
     }
     const {id} = path.node;
     if (id.type === 'Identifier') {
-      instanceVariables.add(path.node);
+      if (!isReassigned(path.node)) {
+        instanceVariables.add(path.node);
+      } else {
+        report(
+          path.node,
+          `${id.name} holds the DeckGL ref's value and is assigned again. The ref is now the Deck instance, not an object with a deck field; check the reads of ${id.name}.`
+        );
+      }
     } else if (id.type === 'ObjectPattern') {
       /** The `deck` field the pattern reads, as in `const {deck} = deckRef.current`. */
       const deckField = id.properties.find(
@@ -800,15 +830,9 @@ function transform(file, api) {
     }
   });
   /** Whether the identifier at `path` is a variable that holds `ref.current`. */
-  const isInstanceVariable = path => {
-    if (path.node.type !== 'Identifier') {
-      return false;
-    }
-    const {name} = path.node;
-    const declaringScope = path.scope && path.scope.lookup(name);
-    const bindings = (declaringScope && declaringScope.getBindings()[name]) || [];
-    return bindings.some(binding => instanceVariables.has(binding.parent.node));
-  };
+  const isInstanceVariable = path =>
+    path.node.type === 'Identifier' &&
+    [...instanceVariables].some(declarator => isBoundBy(path, declarator));
 
   for (const type of [j.MemberExpression, j.OptionalMemberExpression]) {
     root

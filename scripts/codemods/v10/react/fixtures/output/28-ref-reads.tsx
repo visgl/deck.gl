@@ -17,7 +17,15 @@ export function App({layers}) {
     const {deck, props} = deckRef.current;
     return [deck, props];
   };
-  return <DeckGL ref={deckRef} layers={layers} onClick={() => [redraw, pick, canvas, size, both]} />;
+  const fallback = (wrapper: any) => {
+    // Assigned again, so it may hold the app's own wrapper
+    let current = deckRef.current;
+    current = current ?? wrapper;
+    return current.deck;
+  };
+  return (
+    <DeckGL ref={deckRef} layers={layers} onClick={() => [redraw, pick, canvas, size, both, fallback]} />
+  );
 }
 
 export function Other() {

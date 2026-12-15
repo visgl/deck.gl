@@ -312,9 +312,12 @@ describe('v10 react codemod', () => {
     expect(output).toContain('(deckRef.current as any).pickObject({x, y})');
     expect(output).toContain('const deck = deckRef.current;');
     expect(output).toContain('return current?.width;');
-    // Another component's variable of the same name is not the ref
-    expect(output).toContain('return current.deck;');
-    expect(reports).toEqual([expect.stringMatching(/:17 This reads deck from the DeckGL ref/)]);
+    // A variable assigned again, and another component's variable of the same name, keep `deck`
+    expect(output!.match(/return current\.deck;/g)).toHaveLength(2);
+    expect(reports).toEqual([
+      expect.stringMatching(/:17 This reads deck from the DeckGL ref/),
+      expect.stringMatching(/:22 current holds the DeckGL ref's value and is assigned again/)
+    ]);
   });
 
   it('follows a callback ref passed by name, and reports one that stores elsewhere', () => {
