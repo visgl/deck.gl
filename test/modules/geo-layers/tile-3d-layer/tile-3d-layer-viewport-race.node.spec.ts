@@ -18,9 +18,12 @@ import {Tile3DLayer} from '@deck.gl/geo-layers';
 import {WebMercatorViewport} from '@deck.gl/core';
 import {Tileset3D} from '@loaders.gl/tiles-3d/tileset';
 
+/** Local fixtures served to the real tileset loader. */
 const DATA_ROOT = join(__dirname, '../../../data');
+/** Default delay that leaves time for the first viewport update. */
 const TILESET_DELAY_MS = 200;
 
+/** Content types for the tileset manifest and binary tile fixtures. */
 const MIME: Record<string, string> = {
   '.json': 'application/json',
   '.b3dm': 'application/octet-stream',
@@ -28,14 +31,21 @@ const MIME: Record<string, string> = {
   '.bin': 'application/octet-stream'
 };
 
+/** Loopback server shared by these sequential tests. */
 let server: Server;
+/** Origin assigned when the server binds to an available port. */
 let baseUrl: string;
-let heldResponses: (() => void)[] = [];
+/** Pending responses for the controlled overlap test. */
+const heldResponses: (() => void)[] = [];
+/** Only hold requests while the overlap test is waiting for the second load. */
+let holding = false;
 
+/** Current owner of the state to finalize after each test. */
 let activeLayer: Tile3DLayer | undefined;
 
 /** Release delayed requests even if an assertion interrupted the test. */
 function releaseResponses() {
+  holding = false;
   for (const release of heldResponses.splice(0)) {
     release();
   }
@@ -60,6 +70,7 @@ afterEach(() => {
 beforeAll(async () => {
   server = createServer((req, res) => {
     const path = (req.url || '/').split('?')[0];
+    /** Send the requested fixture when the test releases this response. */
     const serve = async () => {
       try {
         const body = await readFile(join(DATA_ROOT, path));
@@ -72,7 +83,7 @@ beforeAll(async () => {
     };
     if (path.endsWith('tileset.json')) {
       const query = (req.url || '').split('?')[1] || '';
-      if (query.includes('hold') && activeLayer) {
+      if (query.includes('hold') && holding) {
         heldResponses.push(serve);
         return;
       }
@@ -91,6 +102,7 @@ afterAll(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
+/** Initial camera over the sample tileset. */
 const VIEWPORT = new WebMercatorViewport({
   width: 400,
   height: 300,
@@ -99,6 +111,7 @@ const VIEWPORT = new WebMercatorViewport({
   zoom: 12
 });
 
+/** Second camera used to verify selection after a view change. */
 const MOVED_VIEWPORT = new WebMercatorViewport({
   width: 400,
   height: 300,
@@ -282,6 +295,7 @@ test('a discarded load destroy fires no unload callback and keeps the live layer
   const layer = makeLayer(`${baseUrl}/3d-tiles/tileset.json?hold=1`, {onTileUnload});
   const destroySpy = vi.spyOn(Tileset3D.prototype, 'destroy');
 
+  holding = true;
   // Load A starts; the server holds its tileset.json response until released below
   // @ts-expect-error Calling the private loader for test-only validation.
   const loadA = layer._loadTileset(layer.props.data);
