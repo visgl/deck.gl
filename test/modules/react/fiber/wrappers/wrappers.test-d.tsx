@@ -6,11 +6,17 @@ import {AmbientLight, OrthographicView as DeckOrthographicView} from '@deck.gl/c
 import {DataFilterExtension, type DataFilterExtensionProps} from '@deck.gl/extensions';
 import {ScatterplotLayer as DeckScatterplotLayer} from '@deck.gl/layers';
 import type {EffectDefinition} from '@luma.gl/engine';
-import {describe, expect, it} from 'vitest';
+import type {MapboxLayerProps} from '@deck.gl/mapbox';
+import type {MapLibreLayerProps} from '@deck.gl/maplibre';
+import {describe, expect, expectTypeOf, it} from 'vitest';
 
 import '@deck.gl/react/types/jsx';
 import {LightingEffect, MapView, PostProcessEffect} from '@deck.gl/react/wrappers/core';
-import {createLayerComponent, createViewComponent} from '@deck.gl/react/wrappers/factories';
+import {
+  createLayerComponent,
+  createViewComponent,
+  type MapLayerProps
+} from '@deck.gl/react/wrappers/factories';
 import {TileLayer} from '@deck.gl/react/wrappers/geo-layers';
 import {GeoJsonLayer, ScatterplotLayer} from '@deck.gl/react/wrappers/layers';
 import {
@@ -18,8 +24,14 @@ import {
   CompassWidget,
   InfoWidget,
   PopupWidget,
+  ResetViewWidget,
+  SelectorWidget,
+  ToggleWidget,
   ZoomWidget
 } from '@deck.gl/react/wrappers/widgets';
+
+/** A data URL icon for widgets that require one. */
+const ICON = 'data:image/svg+xml,<svg/>';
 
 type Point = {position: [number, number]; size: number};
 const points: Point[] = [{position: [0, 0], size: 1}];
@@ -62,6 +74,27 @@ describe('built-in wrapper types', () => {
     expect(filtered).toBeDefined();
   });
 
+  it("takes the map overlays' layer props without a type argument", () => {
+    const before = <ScatterplotLayer<Point> id="points" beforeId="labels" />;
+    const slotted = <TileLayer id="tiles" slot="middle" />;
+    // With extension props, the map props stay
+    const both = (
+      <ScatterplotLayer<Point, DataFilterExtensionProps<Point>>
+        id="points"
+        beforeId="labels"
+        getFilterValue={d => d.size}
+      />
+    );
+    // @ts-expect-error `slot` is one of Mapbox Standard's slots.
+    const _wrongSlot = <ScatterplotLayer id="points" slot="above" />;
+
+    // The type is declared here so the wrappers don't import the optional map packages
+    expectTypeOf<MapLayerProps>().toEqualTypeOf<MapboxLayerProps>();
+    expectTypeOf<Pick<MapLayerProps, 'beforeId'>>().toEqualTypeOf<MapLibreLayerProps>();
+
+    expect([before, slotted, both]).toBeDefined();
+  });
+
   it('types GeoJSON feature properties', () => {
     type Region = {population: number};
     const regions = (
@@ -92,6 +125,22 @@ describe('built-in wrapper types', () => {
     const _asyncCompass = <CompassWidget tooltip={Promise.resolve(<b>North</b>)} />;
 
     expect([compass, popup, info, infoNode, infoText]).toBeDefined();
+  });
+
+  it("types React content in the other widgets' tooltip props", () => {
+    const zoom = <ZoomWidget zoomInTooltip={<b>In</b>} zoomOutTooltip="Out" />;
+    const toggle = <ToggleWidget icon={ICON} tooltip={<b>Off</b>} onTooltip={false} />;
+    // Generic widget components keep their type arguments
+    const reset = <ResetViewWidget<null> tooltip={<b>Reset</b>} />;
+    const selector = (
+      <SelectorWidget<number> tooltip={<b>Pick</b>} options={[{value: 1, icon: ICON}]} />
+    );
+    // @ts-expect-error Labels stay strings: they are also the buttons' accessible names.
+    const _label = <ZoomWidget zoomInLabel={<b>In</b>} />;
+    // @ts-expect-error Widgets can't wait for a promise.
+    const _async = <ToggleWidget icon={ICON} tooltip={Promise.resolve(<b>Off</b>)} />;
+
+    expect([zoom, toggle, reset, selector]).toBeDefined();
   });
 
   it('types views, widgets and effects', () => {
@@ -140,12 +189,14 @@ describe('component factory types', () => {
     // @ts-expect-error Accessors are checked against the data type argument.
     const _wrong = <Custom<Point> id="custom" getPosition={d => d.missing} />;
 
+    const before = <Custom<Point> id="custom" beforeId="labels" />;
+
     const view = (
       <Orthographic id="main" flipY={false}>
         <Custom id="custom" />
       </Orthographic>
     );
 
-    expect([typed, view]).toBeDefined();
+    expect([typed, before, view]).toBeDefined();
   });
 });

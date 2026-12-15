@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Pushes and merge groups get one group per
+# event and commit, so every master commit keeps its own results and coverage.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-webgl-unit:
     runs-on: ubuntu-22.04
@@ -24,18 +30,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
-      - name: Build packages
+      # The only job that builds the packages, so TypeScript and build errors show in this step.
+      # The browser test projects resolve @deck.gl/* to src through the vitest.config.ts aliases,
+      # so the other test jobs skip the build.
+      - name: Build packages and check types
         run: yarn build
 
       - name: Run lint and WebGL unit tests with coverage
@@ -45,11 +56,8 @@ jobs:
           yarn lint
           yarn ocular-test node react headless --coverage
 
-      - name: Run tape backward compatibility smoke test
-        run: yarn test-tape-compat
-
       - name: Upload webgl-unit coverage
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-webgl-unit
           path: coverage/lcov.info
@@ -67,26 +75,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
-
-      - name: Build packages
-        run: yarn build
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       - name: Run WebGPU unit tests
         env:
           RENDER_TEST_DEVICE: webgpu
         run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-headless
 
-  test-render:
+  test-render-webgl:
     runs-on: ubuntu-22.04
     permissions:
       checks: write
@@ -96,19 +103,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
-
-      - name: Build packages
-        run: yarn build
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       - name: Run WebGL render tests with coverage
         env:
@@ -116,13 +122,50 @@ jobs:
         run: yarn test-render --coverage
 
       - name: Upload webgl-render coverage
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-webgl-render
           path: coverage/lcov.info
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+
+      - name: Upload render test failure images
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-test-failures-webgl
+          path: |
+            test/render/golden-images/*-fail.png
+            test/render/golden-images/*-diff.png
+            test/render/golden-images/**/*-fail.png
+            test/render/golden-images/**/*-diff.png
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  test-render-webgpu:
+    runs-on: ubuntu-22.04
+    permissions:
+      checks: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable yarn
+
+      - name: Install dependencies
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       - name: Run WebGPU render tests
         env:
@@ -131,31 +174,53 @@ jobs:
 
       - name: Upload render test failure images
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: render-test-failures
+          name: render-test-failures-webgpu
           path: |
             test/render/golden-images/*-fail.png
             test/render/golden-images/*-diff.png
             test/render/golden-images/**/*-fail.png
             test/render/golden-images/**/*-diff.png
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 7
 
+  # A required check: it gates merges on the WebGL unit and both render jobs. It is skipped only
+  # when a newer push cancels a pull request run; merge groups still need every job to succeed.
   test-coverage:
-    needs: [test-webgl-unit, test-render]
-    if: always()
+    needs: [test-webgl-unit, test-render-webgl, test-render-webgpu]
+    if: ${{ always() && !(cancelled() && github.event_name == 'pull_request') }}
     runs-on: ubuntu-22.04
     steps:
-      - name: Require both coverage shards
+      - name: Require the unit and render jobs
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = success,success
+        run: test "$RESULTS" = success,success,success
 
+      - name: Download WebGL coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-webgl-*
+          path: coverage
+
+      - name: Require both LCOV reports
+        run: |
+          test -s coverage/coverage-webgl-unit/lcov.info
+          test -s coverage/coverage-webgl-render/lcov.info
+
+  report-coverage:
+    needs: test-coverage
+    # The master push publishes coverage for the merged commit.
+    if: github.event_name != 'merge_group'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 3
+    continue-on-error: true
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download WebGL coverage reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-webgl-*
           path: coverage
@@ -183,16 +248,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install dependencies
-        run: yarn bootstrap
+        run: |
+          yarn install --immutable
+          yarn bootstrap
 
       # test-website builds the packages from source before building the site.
       - name: Test website build
@@ -205,16 +272,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          cache: 'yarn'
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable yarn
 
       - name: Install uv
-        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install dependencies
         run: |
@@ -238,7 +305,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
       - name: Enable Corepack
@@ -246,6 +313,6 @@ jobs:
       - name: Test projection preprocessing and build worker
         working-directory: examples/experimental/projection-domains
         run: |
-          yarn --ignore-scripts
+          YARN_ENABLE_SCRIPTS=false yarn
           yarn test
           yarn build

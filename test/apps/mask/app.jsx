@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-/* global fetch */
+/* global document, fetch */
+/* eslint-disable no-console */
 import React, {useState, useMemo, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import DeckGL from '@deck.gl/react/legacy';
-import {GeoJsonLayer, SolidPolygonLayer} from '@deck.gl/layers';
-import {ScatterplotLayer, ArcLayer} from '@deck.gl/layers';
-import {MVTLayer} from '@deck.gl/geo-layers';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {ArcLayer, GeoJsonLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/react/layers';
+import {MVTLayer} from '@deck.gl/react/geo-layers';
 import {MaskExtension} from '@deck.gl/extensions';
 import {scaleLinear} from 'd3-scale';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 const rectangle = [
   [-175, 80],
@@ -32,14 +33,33 @@ const SOURCE_COLOR = [166, 3, 3];
 // migrate in
 const TARGET_COLOR = [35, 181, 184];
 
+/** The map's starting camera. */
 const INITIAL_VIEW_STATE = {
   longitude: -100,
   latitude: 40.7,
   zoom: 3,
-  maxZoom: 20,
   pitch: 0,
   bearing: 0
 };
+
+/** Fills the window. The map is the app's root element, so it needs its own size. */
+const MAP_SIZE = {width: '100vw', height: '100vh'};
+
+/** Style of the checkbox panel. `zIndex: 2` keeps it above the deck.gl canvas in the map. */
+const PANEL_STYLE = {
+  position: 'absolute',
+  top: 0,
+  zIndex: 2,
+  background: 'white',
+  padding: 10,
+  userSelect: 'none'
+};
+
+/** Extensions of the masked layers. One array, so layers keep their extensions. */
+const MASK_EXTENSIONS = [new MaskExtension()];
+
+/** The rectangle around the USA that the selected state masks. */
+const MASKED_RECTANGLE = [{polygon: rectangle}];
 
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
 
@@ -118,13 +138,26 @@ function getLayerData(data) {
   return {arcs, targets, sources};
 }
 
-/* eslint-disable react/no-deprecated */
-export default function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
+/**
+ * County-to-county migration, clipped by masks. Click a state to use it as the first mask, and
+ * shift-click for the second.
+ * @param props.data The county features.
+ * @param props.strokeWidth Width of the arcs, in pixels.
+ * @param props.mapStyle Style of the base map.
+ */
+export function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
+  /** The map, once it has mounted, for `DeckGL` to attach to. */
+  const [map, setMap] = useState(null);
   const {arcs, targets, sources} = useMemo(() => getLayerData(data), [data]);
+  /** Whether the masks clip the layers. */
   const [maskEnabled, setMaskEnabled] = useState(true);
+  /** Whether the second mask shows what is outside it. */
   const [maskInverted, setMaskInverted] = useState(false);
+  /** Whether the layers render at all. */
   const [showLayers, setShowLayers] = useState(true);
+  /** The state used as the first mask. */
   const [selectedCounty, selectCounty] = useState(null);
+  /** The state used as the second mask. */
   const [selectedCounty2, selectCounty2] = useState(null);
 
   const selectedCounty2Polygons = useMemo(() => {
@@ -135,8 +168,10 @@ export default function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
     return [selectedCounty2.geometry.coordinates];
   }, [selectedCounty2]);
 
+  /** Selects the clicked state as the first mask, or as the second mask with Shift held. */
   const onClickState = useCallback((info, evt) => {
-    if (evt.srcEvent.shiftKey) {
+    // On a map root, `srcEvent` is the map's event; the browser's event is its `originalEvent`
+    if (evt.srcEvent.originalEvent.shiftKey) {
       selectCounty2(info.object);
     } else {
       selectCounty(info.object);
@@ -149,121 +184,125 @@ export default function App({data, strokeWidth = 1, mapStyle = MAP_STYLE}) {
     selectCounty2(california);
   }, []);
 
-  const layers = arcs &&
-    targets && [
-      new GeoJsonLayer({
-        id: 'mask',
-        operation: 'mask',
-        data: selectedCounty || []
-      }),
-      new SolidPolygonLayer({
-        id: 'mask2',
-        operation: 'mask',
-        data: selectedCounty2Polygons,
-        getPolygon: d => d
-      }),
-      // Boundary around USA (masked by selected state)
-      new SolidPolygonLayer({
-        id: 'masked-layer',
-        data: [{polygon: rectangle}],
-        getFillColor: [...TARGET_COLOR, 200],
-        maskId: maskEnabled && 'mask',
-        extensions: [new MaskExtension()]
-      }),
-      new MVTLayer({
-        id: 'mvt-layer',
-        data: 'https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt',
-        maskId: maskEnabled && 'mask',
-        extensions: [new MaskExtension()],
-        maxZoom: 14,
-        getFillColor: [255, 255, 255],
-        getLineColor: [192, 192, 192],
-        getLineWidth: 1,
-        getPointRadius: 2,
-        lineWidthUnits: 'pixels',
-        pointRadiusUnits: 'pixels'
-      }),
-      // US states (used to select & define masks)
-      new GeoJsonLayer({
-        id: 'us-states',
-        data: US_STATES,
-        onDataLoad,
-        opacity: 0.3,
-        stroked: true,
-        filled: true,
-        getFillColor: [201, 210, 203, 80],
-        lineWidthMinPixels: 2,
-        onClick: onClickState,
-        pickable: true,
-        autoHighlight: true,
-        highlightColor: [255, 255, 255, 150]
-      }),
-      // Rings around target (clipped by mask)
-      new ScatterplotLayer({
-        id: 'targets-ring',
-        data: targets,
-        lineWidthMinPixels: 2,
-        filled: true,
-        stroked: true,
-        radiusScale: 100000,
-        getFillColor: [255, 255, 255, 150],
-        getLineColor: [0, 0, 0, 100],
-        parameters: {depthTest: false},
-        extensions: [new MaskExtension()],
-        maskId: maskEnabled && 'mask2',
-        maskByInstance: false,
-        maskInverted
-      }),
-      new ScatterplotLayer({
-        id: 'sources',
-        data: sources,
-        radiusScale: 3000,
-        getFillColor: d => (d.gain > 0 ? TARGET_COLOR : SOURCE_COLOR),
-        extensions: [new MaskExtension()],
-        maskId: maskEnabled && 'mask2',
-        maskInverted
-      }),
-      new ScatterplotLayer({
-        id: 'targets',
-        data: targets,
-        pickable: true,
-        onClick: ({object}) => {
-          console.log(object);
-        },
-        autoHighlight: true,
-        highlightColor: [255, 255, 255, 150],
-        radiusScale: 15000,
-        getFillColor: d => (d.net > 0 ? TARGET_COLOR : SOURCE_COLOR),
-        extensions: [new MaskExtension()],
-        maskId: maskEnabled && 'mask2',
-        maskInverted
-      }),
-      new ArcLayer({
-        id: 'arc',
-        data: arcs,
-        getWidth: strokeWidth,
-        opacity: 0.7,
-        getSourcePosition: d => d.source,
-        getTargetPosition: d => d.target,
-        getSourceColor: SOURCE_COLOR,
-        getTargetColor: TARGET_COLOR,
-        extensions: [new MaskExtension()],
-        maskId: maskEnabled && 'mask',
-        maskByInstance: true
-      })
-    ];
+  /** Whether the layers render: they need the data, and "Show layers" checked. */
+  const layersVisible = Boolean(showLayers && arcs && targets);
 
   return (
     <>
-      <DeckGL
-        layers={showLayers ? layers : []}
+      <Map
+        ref={setMap}
+        reuseMaps
+        mapStyle={mapStyle}
         initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        getTooltip={getTooltip}
+        maxZoom={20}
+        // Shift-click selects the second mask. The map's box zoom would take the Shift-press.
+        boxZoom={false}
+        style={MAP_SIZE}
       >
-        <Map reuseMaps mapStyle={mapStyle} />
-      </DeckGL>
-      <div style={{position: 'absolute', background: 'white', padding: 10, userSelect: 'none'}}>
+        <DeckGL map={map} getTooltip={getTooltip}>
+          {layersVisible && (
+            <>
+              <GeoJsonLayer id="mask" operation="mask" data={selectedCounty || []} />
+              <SolidPolygonLayer
+                id="mask2"
+                operation="mask"
+                data={selectedCounty2Polygons}
+                getPolygon={d => d}
+              />
+              {/* Boundary around USA (masked by selected state) */}
+              <SolidPolygonLayer
+                id="masked-layer"
+                data={MASKED_RECTANGLE}
+                getFillColor={[...TARGET_COLOR, 200]}
+                maskId={maskEnabled && 'mask'}
+                extensions={MASK_EXTENSIONS}
+              />
+              <MVTLayer
+                id="mvt-layer"
+                data="https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt"
+                maskId={maskEnabled && 'mask'}
+                extensions={MASK_EXTENSIONS}
+                maxZoom={14}
+                getFillColor={[255, 255, 255]}
+                getLineColor={[192, 192, 192]}
+                getLineWidth={1}
+                getPointRadius={2}
+                lineWidthUnits="pixels"
+                pointRadiusUnits="pixels"
+              />
+              {/* US states (used to select & define masks) */}
+              <GeoJsonLayer
+                id="us-states"
+                data={US_STATES}
+                onDataLoad={onDataLoad}
+                opacity={0.3}
+                stroked={true}
+                filled={true}
+                getFillColor={[201, 210, 203, 80]}
+                lineWidthMinPixels={2}
+                onClick={onClickState}
+                pickable={true}
+                autoHighlight={true}
+                highlightColor={[255, 255, 255, 150]}
+              />
+              {/* Rings around target (clipped by mask) */}
+              <ScatterplotLayer
+                id="targets-ring"
+                data={targets}
+                lineWidthMinPixels={2}
+                filled={true}
+                stroked={true}
+                radiusScale={100000}
+                getFillColor={[255, 255, 255, 150]}
+                getLineColor={[0, 0, 0, 100]}
+                parameters={{depthTest: false}}
+                extensions={MASK_EXTENSIONS}
+                maskId={maskEnabled && 'mask2'}
+                maskByInstance={false}
+                maskInverted={maskInverted}
+              />
+              <ScatterplotLayer
+                id="sources"
+                data={sources}
+                radiusScale={3000}
+                getFillColor={d => (d.gain > 0 ? TARGET_COLOR : SOURCE_COLOR)}
+                extensions={MASK_EXTENSIONS}
+                maskId={maskEnabled && 'mask2'}
+                maskInverted={maskInverted}
+              />
+              <ScatterplotLayer
+                id="targets"
+                data={targets}
+                pickable={true}
+                onClick={({object}) => {
+                  console.log(object);
+                }}
+                autoHighlight={true}
+                highlightColor={[255, 255, 255, 150]}
+                radiusScale={15000}
+                getFillColor={d => (d.net > 0 ? TARGET_COLOR : SOURCE_COLOR)}
+                extensions={MASK_EXTENSIONS}
+                maskId={maskEnabled && 'mask2'}
+                maskInverted={maskInverted}
+              />
+              <ArcLayer
+                id="arc"
+                data={arcs}
+                getWidth={strokeWidth}
+                opacity={0.7}
+                getSourcePosition={d => d.source}
+                getTargetPosition={d => d.target}
+                getSourceColor={SOURCE_COLOR}
+                getTargetColor={TARGET_COLOR}
+                extensions={MASK_EXTENSIONS}
+                maskId={maskEnabled && 'mask'}
+                maskByInstance={true}
+              />
+            </>
+          )}
+        </DeckGL>
+      </Map>
+      <div style={PANEL_STYLE}>
         <label>
           <input
             type="checkbox"

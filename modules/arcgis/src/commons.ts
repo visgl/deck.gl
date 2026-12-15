@@ -220,7 +220,9 @@ export function render(
       handle: rawScreenFbo,
       width: pixelWidth,
       height: pixelHeight,
-      colorAttachments: [null]
+      colorAttachments: [null],
+      /** ArcGIS owns the render target and resolves its multisample buffers. */
+      resolveMultisampleColors() {}
     };
 
     // The render pass selects draw buffers for the currently bound framebuffer.

@@ -5,7 +5,7 @@
 import {test, expect, describe} from 'vitest';
 import '@luma.gl/core';
 
-import DeckGL from 'deck.gl';
+import {DeckGL} from 'deck.gl';
 import * as deck from 'deck.gl';
 
 import * as layers from '@deck.gl/layers';
@@ -97,9 +97,27 @@ describe('Top-level imports', () => {
     }
   });
 
-  test('deck.gl default import', () => {
-    expect(DeckGL, 'DeckGL symbol imported from /react').toBeTruthy();
+  test('deck.gl React exports', () => {
+    expect(DeckGL, 'DeckGL is the @deck.gl/react renderer').toBe(react.DeckGL);
+    for (const name of [
+      'createDeckGL',
+      'Html',
+      'useAfterRender',
+      'useDeck',
+      'useProjection',
+      'useViewState'
+    ]) {
+      expect(deck[name], `${name} is re-exported from @deck.gl/react`).toBe(react[name]);
+    }
+    expect('default' in deck, 'deck.gl has no default export').toBe(false);
   });
+});
+
+test('deck.gl re-exports experimental 2D tile layers', () => {
+  for (const name of ['_Tile2DLayer', '_MVT2DLayer'] as const) {
+    expect(geoLayers[name]).toBeTypeOf('function');
+    expect(deck[name]).toBe(geoLayers[name]);
+  }
 });
 
 test('deck.gl re-exports', () => {

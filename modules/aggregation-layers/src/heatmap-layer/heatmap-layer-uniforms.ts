@@ -29,7 +29,6 @@ export type WeightProps = {
   radiusPixels: number;
   textureWidth: number;
   weightsScale: number;
-  weightsTexture: Texture;
 };
 
 export const weightUniforms = {

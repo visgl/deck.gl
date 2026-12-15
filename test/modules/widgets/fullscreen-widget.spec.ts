@@ -169,3 +169,26 @@ test('FullscreenWidget - native fullscreen follows browser exit events', async (
     target.remove();
   }
 });
+
+test('FullscreenWidget - default container holds a widget mounted outside deck.gl', () => {
+  // Like MapboxOverlay: deck.gl's parent and a control corner in one map container
+  const mapContainer = document.createElement('div');
+  const deckParent = mapContainer.appendChild(document.createElement('div'));
+  const corner = mapContainer.appendChild(document.createElement('div'));
+  const rootElement = corner.appendChild(document.createElement('div'));
+  document.body.append(mapContainer);
+
+  const widget = new FullscreenWidget();
+  widget.deck = {props: {parent: deckParent}, getCanvas: () => null} as any;
+  try {
+    expect(widget.getContainer(), 'Before mounting, deck.gl parent').toBe(deckParent);
+    widget.rootElement = rootElement;
+    expect(widget.getContainer(), 'Closest element that holds both').toBe(mapContainer);
+
+    // A widget in deck.gl's parent keeps it
+    deckParent.append(rootElement);
+    expect(widget.getContainer(), 'deck.gl parent').toBe(deckParent);
+  } finally {
+    mapContainer.remove();
+  }
+});

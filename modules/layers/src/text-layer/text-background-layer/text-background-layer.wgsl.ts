@@ -7,7 +7,7 @@ struct TextUniforms {
   cutoffPixels: vec2<f32>,
   align: vec2<i32>,
   fontSize: f32,
-  flipY: f32,
+  flipY: i32,
 };
 
 @group(0) @binding(auto) var<uniform> text: TextUniforms;
@@ -81,7 +81,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   var xy = project_size_vec2(attributes.instanceClipRect.xy) * project.scale;
   let wh = project_size_vec2(attributes.instanceClipRect.zw) * project.scale;
-  if (text.flipY > 0.5) {
+  if (text.flipY != 0) {
     xy.y = -xy.y - wh.y;
   }
   if (attributes.instanceClipRect.z >= 0.0) {
@@ -104,7 +104,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     );
   }
 
-  if (textBackground.billboard > 0.5) {
+  if (textBackground.billboard != 0) {
     let anchorCommon = project_position_vec3_f64(attributes.instancePositions, attributes.instancePositions64Low);
     geometry.position = vec4<f32>(anchorCommon, 1.0);
     var position = project_position_to_clipspace(
@@ -129,7 +129,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     varyings.position = position;
   } else {
     var offsetCommon = vec3<f32>(project_pixel_size_vec2(pixelOffset), 0.0);
-    if (text.flipY > 0.5) {
+    if (text.flipY != 0) {
       offsetCommon.y = offsetCommon.y * -1.0;
     }
     DECKGL_FILTER_SIZE(&offsetCommon, geometry);
@@ -201,7 +201,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     if (shapeAlpha == 0.0) {
       discard;
     }
-    if (textBackground.stroked > 0.5) {
+    if (textBackground.stroked != 0) {
       fragColor = get_stroked_frag_color(
         distanceToEdge,
         varyings.vLineWidth,
@@ -212,7 +212,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
       fragColor = varyings.vFillColor;
     }
     fragColor.a = fragColor.a * shapeAlpha;
-  } else if (textBackground.stroked > 0.5) {
+  } else if (textBackground.stroked != 0) {
     let distanceToEdge = rect(varyings.uv, varyings.dimensions);
     fragColor = get_stroked_frag_color(
       distanceToEdge,

@@ -3,31 +3,33 @@
 // Copyright (c) vis.gl contributors
 
 import React, {Component} from 'react';
-import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
+import {MAPBOX_STYLES, GITHUB_TREE} from '../constants/defaults';
 import {readableInteger} from '../utils/format-utils';
 import App from 'website-examples/text/app';
 
 import {makeExample} from '../components';
 
+/** Connects the text example to the website controls. */
 class TextDemo extends Component {
+  /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
+  /** Title shown above the example controls. */
   static title = 'World Cities by Population';
 
-  static data = {
-    url: `${DATA_URI}/geonames.txt`,
-    worker: '/workers/geonames-decoder.js'
-  };
-
+  /** Source directory for this Arrow example. */
   static code = `${GITHUB_TREE}/examples/website/text`;
 
+  /** Interactive controls and their initial values. */
   static parameters = {
     noOverlap: {displayName: 'Prevent overlap', type: 'checkbox', value: true},
     fontSize: {displayName: 'Font Size', type: 'range', value: 32, step: 1, min: 20, max: 80}
   };
 
+  /** Base map style used by the demo. */
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
     return (
       <div>
@@ -48,14 +50,17 @@ class TextDemo extends Component {
     );
   }
 
+  /** Renders the demo with the current controls and data. */
   render() {
-    const {params, data} = this.props;
+    /** Provides params, data for the example. */
+    const {params} = this.props;
 
     return (
       <App
-        {...this.props}
+        device={this.props.device}
+        mapStyle={this.props.mapStyle}
         key={this.props.device?.type}
-        data={data}
+        onDataLoad={count => this.props.onStateChange({count})}
         noOverlap={params.noOverlap.value}
         fontSize={params.fontSize.value}
       />
