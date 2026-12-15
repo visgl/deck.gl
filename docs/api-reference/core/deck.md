@@ -699,7 +699,7 @@ Get all views currently rendered by this `Deck` instance.
 
 Returns:
 
-* An array of [View](./view.md) instances.
+* An array of [View](./view.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 #### `getView` {#getview}
 
@@ -715,7 +715,7 @@ Parameters:
 
 Returns:
 
-* A [View](./view.md) instance, or `undefined` if no view with the given id exists.
+* A [View](./view.md) instance, or `undefined` if no view with the given id exists or the `Deck` is not yet [initialized](#isinitialized).
 
 #### `getViewports` {#getviewports}
 
@@ -736,7 +736,7 @@ Parameters:
 
 Returns:
 
-* An array of [Viewport](./viewport.md) instances.
+* An array of [Viewport](./viewport.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 #### `_getTransitionTarget` {#_gettransitiontarget}
 
