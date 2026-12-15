@@ -27,9 +27,11 @@ import {
   type TileLoadProps,
   type ZRange,
   type RefinementStrategy,
+  type Tileset2DAdapter,
   type Tileset2DProps
 } from '@loaders.gl/tiles/tileset-2d';
-import {getURLFromTemplate, urlType, type LODStrategy, type URLTemplate} from '../tileset-2d/index';
+import {getTile2DURLFromTemplate} from '../tileset-2d/utils';
+import {urlType, type LODStrategy, type URLTemplate} from '../tileset-2d/index';
 import {Tile2DView} from '../tileset-2d/tile-2d-view';
 import {tile2DDeckAdapter} from '../tileset-2d/deck-tileset-adapter';
 import {TileFrameBudget} from '../tile-layer/tile-frame-budget';
@@ -109,6 +111,7 @@ const renderGeoJsonTile = (props: {id: string; data: unknown; _normalizedTileCol
 const defaultProps: DefaultProps<Tile2DLayerProps> = {
   TilesetClass: Tileset2D,
   data: tile2DDataType,
+  adapter: {type: 'object', value: null, optional: true},
   dataComparator: tile2DDataType.equal,
   viewIds: {type: 'array', optional: true, value: null, compare: true},
   renderSubLayers: {type: 'function', value: renderGeoJsonTile},
@@ -151,25 +154,32 @@ const TILE2D_LAYER_DEFAULT_OPTION_VALUES = {
   visibleMaxZoom: null
 } as const;
 
-/** Props for {@link Tile2DLayer}. */
-export type Tile2DLayerProps<DataT = unknown> = CompositeLayerProps & {
+/** A layer accepting multiple payloads can also read a tileset specialized to just one of them. */
+type SharedTileset<DataT> = DataT extends unknown ? Tileset2D<DataT, any> : never;
+
+/** Props for {@link Tile2DLayer}. RenderDataT is the payload supplied to the sublayer factory. */
+export type Tile2DLayerProps<DataT = unknown, RenderDataT = DataT> = CompositeLayerProps & {
   /** URL template, shared tileset, or loaders.gl TileSource backing the layer. */
-  data: URLTemplate | Tileset2D<DataT, any> | TileSource;
+  data: URLTemplate | Tileset2D<DataT, any> | SharedTileset<DataT> | TileSource;
   /** View IDs that select and render tiles; null includes every active view. */
   viewIds?: string[] | null;
-  /** Tileset class used when the layer creates its own internal tileset. */
+  /** Traversal adapter for a layer-owned tileset. External tilesets retain their own adapter. */
+  adapter?: Tileset2DAdapter<Viewport> | null;
+  /** Subclass of Tileset2D from @loaders.gl/tiles/tileset-2d for layer-owned caches. */
   TilesetClass?: typeof Tileset2D;
   /** Sub-layer factory invoked for each loaded tile. */
   renderSubLayers?: (
-    props: Tile2DLayerProps<DataT> & {
+    props: Omit<Tile2DLayerProps<DataT, RenderDataT>, 'data'> & {
       /** Stable identifier assigned by the tileset. */
       id: string;
-      /** Content, or a promise resolving to content while loading. */
-      data: DataT;
+      /** Render-ready payload derived from the cached tile. */
+      data: RenderDataT;
       /** Tile-local rendering offset reserved for sublayer compatibility. */
       _offset: number;
       /** Tile cache entry associated with these sublayer props. */
       tile: Tile2D<DataT>;
+      /** Source metadata bounds in source coordinates, when available. */
+      sourceBounds: readonly [number, number, number, number] | null;
     }
   ) => Layer | null | LayersList;
   /** Optional tile loader used with URL-template data. */
@@ -261,9 +271,11 @@ type Tile2DLayerState<DataT> = {
  *
  * @experimental Exported as `_Tile2DLayer`; this API may change.
  */
-export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends CompositeLayer<
-  ExtraPropsT & Required<Tile2DLayerProps<DataT>>
-> {
+export class Tile2DLayer<
+  DataT = any,
+  ExtraPropsT extends {} = {},
+  RenderDataT = DataT
+> extends CompositeLayer<ExtraPropsT & Required<Tile2DLayerProps<DataT, RenderDataT>>> {
   /** Layer default props consumed by deck.gl prop management. */
   static defaultProps: DefaultProps = defaultProps;
   /** Stable layer name used in logs and devtools. */
@@ -299,23 +311,57 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     this._releaseTileset(this.state.tileset, this.state.ownsTileset);
   }
 
-  /** Returns whether all visible sub-layers for all tracked views are loaded. */
+  /** Wait for selected requests and the sublayers needed to draw each enabled view. */
   get isLoaded(): boolean {
     const {tilesetViews, tileLayers} = this.state;
-    if (!tilesetViews.size) {
-      return false;
+    if (!tilesetViews.size) return false;
+    for (const view of tilesetViews.values()) {
+      if (!view.isLoaded) return false;
+      // A load can settle between frames, before refinement updates the visible set.
+      if (
+        this.internalState?.needsUpdate &&
+        view.selectedTiles?.some(tile => tile.content != null && !tileLayers.has(tile.id))
+      ) {
+        return false;
+      }
+      for (const tile of view.visibleTiles) {
+        // A missing entry still needs rendering. An empty entry means the renderer returned no layers.
+        if (tile.content != null && !tileLayers.get(tile.id)?.every(layer => layer.isLoaded)) {
+          return false;
+        }
+      }
     }
-    return Boolean(
-      Array.from(tilesetViews.values()).every(tilesetView =>
-        tilesetView.selectedTiles?.every(tile => {
-          const cachedLayers = tileLayers.get(tile.id);
-          return (
-            tile.isSettled &&
-            (!tile.content || !cachedLayers || cachedLayers.every(layer => layer.isLoaded))
-          );
-        })
-      )
-    );
+    return true;
+  }
+
+  /**
+   * Count selected requests in one view, or once per tile across this layer's enabled views.
+   * Returns null before selection or for an inactive view. Empty responses count as loaded.
+   * Canceled or expired requests remain pending until retried or deselected.
+   */
+  getTileLoadingState(viewId?: string): {
+    /** Successful requests, including empty tiles. */
+    loaded: number;
+    /** Requests that settled with an error. */
+    failed: number;
+    /** Selected tiles awaiting a successful response or error. */
+    pending: number;
+  } | null {
+    const views = this.state?.tilesetViews;
+    if (!views?.size || (viewId !== undefined && !views.has(viewId))) return null;
+    const tiles = new Set<Tile2D<DataT>>();
+    for (const [id, view] of views) {
+      if (viewId !== undefined && id !== viewId) continue;
+      if (!view.selectedTiles) return null;
+      for (const tile of view.selectedTiles) tiles.add(tile);
+    }
+    const counts = {loaded: 0, failed: 0, pending: 0};
+    for (const tile of tiles) {
+      if (tile.contentReady) counts.loaded++;
+      else if (tile.contentState === 'failed') counts.failed++;
+      else counts.pending++;
+    }
+    return counts;
   }
 
   /** Triggers updates whenever props, data, or update triggers change. */
@@ -356,6 +402,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
       this._releaseTileset(tileset, ownsTileset);
       tileset = nextTileset;
       ownsTileset = nextOwnsTileset;
+      /** Only metadata changes that affect renderer inputs invalidate cached sublayers. */
+      let sourceBox = nextTileset.sourceMetadata?.boundingBox;
       this.setState({
         tileset,
         tilesetViews: new Map(),
@@ -367,7 +415,15 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
           onTileLoad: tile => this._getCurrentTilesetLayer()._onTileLoad(tile),
           onTileError: (error, tile) => this._getCurrentTilesetLayer()._onTileError(error, tile),
           onTileUnload: tile => this._getCurrentTilesetLayer()._onTileUnload(tile),
-          onUpdate: () => this._getCurrentTilesetLayer().setNeedsUpdate(),
+          onUpdate: () => {
+            const layer = this._getCurrentTilesetLayer();
+            const nextBox = nextTileset.sourceMetadata?.boundingBox;
+            if (sourceBox !== nextBox) {
+              sourceBox = nextBox;
+              layer.state.tileLayers.clear();
+            }
+            layer.setNeedsUpdate();
+          },
           // External reloadAll and invalidateTile publish stats without a traversal revision.
           onStatsChange: () => {
             if (nextOwnsTileset) return;
@@ -404,7 +460,11 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     if (nextExternalTileset) {
       return nextExternalTileset;
     }
-    if (currentTileset && ownsCurrentTileset) {
+    if (
+      currentTileset &&
+      ownsCurrentTileset &&
+      currentTileset.adapter === (this.props.adapter ?? tile2DDeckAdapter)
+    ) {
       return currentTileset;
     }
     return new this.props.TilesetClass(this._getTilesetOptions());
@@ -467,7 +527,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     const tileSource = isTileSource(this.props.data) ? this.props.data : undefined;
     const options: Tileset2DProps<DataT, Viewport> = {
       source: tileSource,
-      adapter: tile2DDeckAdapter,
+      adapter: this.props.adapter ?? tile2DDeckAdapter,
       getTileData: tileSource ? undefined : this.getTileData.bind(this)
     };
 
@@ -604,8 +664,8 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
   /** Clears cached sub-layers when a tile loads. */
   _onTileLoad(tile: Tile2D<DataT>): void {
     this.state.tileLayers.delete(tile.id);
-    this.props.onTileLoad(tile);
     this.setNeedsUpdate();
+    this.props.onTileLoad(tile);
   }
 
   /** Clears cached sub-layers when a tile errors. */
@@ -628,7 +688,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     if (!isURLTemplate(data)) {
       return null;
     }
-    tile.url = getURLFromTemplate(data, tile);
+    tile.url = getTile2DURLFromTemplate(data, tile);
     if (getTileData) {
       return getTileData(tile);
     }
@@ -640,15 +700,17 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
 
   /** Default tile sub-layer renderer, delegating to `renderSubLayers`. */
   renderSubLayers(
-    props: Tile2DLayer['props'] & {
+    props: Omit<Tile2DLayer['props'], 'data'> & {
       /** Stable identifier assigned by the tileset. */
       id: string;
-      /** Content, or a promise resolving to content while loading. */
-      data: DataT;
+      /** Render-ready payload for the sublayer factory. */
+      data: RenderDataT;
       /** Tile-local rendering offset reserved for sublayer compatibility. */
       _offset: number;
       /** Tile cache entry associated with these sublayer props. */
       tile: Tile2D<DataT>;
+      /** Source metadata bounds in source coordinates, when available. */
+      sourceBounds: readonly [number, number, number, number] | null;
     }
   ): Layer | null | LayersList {
     const {renderSubLayers} = this.props;
@@ -720,6 +782,12 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
     if (!tileset) {
       return null;
     }
+    /** Source coverage can arrive asynchronously after the first render. */
+    const bounds = tileset.sourceMetadata?.boundingBox;
+    /** Flatten the metadata corners for renderers without modifying native tile bounds. */
+    const sourceBounds = bounds
+      ? ([bounds[0][0], bounds[0][1], bounds[1][0], bounds[1][1]] as const)
+      : null;
     const deferredTiles = this._getDeferredTiles(tileset);
     return tileset.tiles.map(tile => {
       let layers = tileLayers.get(tile.id);
@@ -735,6 +803,7 @@ export class Tile2DLayer<DataT = any, ExtraPropsT extends {} = {}> extends Compo
           }),
           data: tile.content,
           _offset: 0,
+          sourceBounds,
           tile
         });
         layers = this._flattenTileLayers(rendered).map(layer =>

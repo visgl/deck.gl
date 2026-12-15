@@ -12,9 +12,19 @@ If your application creates a standalone Deck without supplying a device or cont
 
 On WebGPU, use `onDeviceInitialized` in place of `onWebGLInitialized`. The `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
-If you use `ContextMenuWidget` or call `MVTLayer.getRenderedFeatures()`, request WebGL2 on the owning Deck. Both APIs use synchronous picking.
+Replace `MVTLayer.getRenderedFeatures()` with `await layer.getRenderedFeaturesAsync()` on WebGPU. The synchronous method requires WebGL2.
 
 `SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### Controller transitions
+
+Replace `Controller.getTransitionTarget()` from v10 alpha with the experimental [Controller._getTransitionTarget()](./api-reference/core/controller.md#_gettransitiontarget). The original method is deprecated.
+
+### Classic tile imports in v10 alpha
+
+If you adopted the unprefixed deck.gl tileset exports during the v10 alpha, restore the leading underscore for `TileLayer` and `MVTLayer`. The 9.x names `_Tileset2D`, `_Tile2DHeader`, `_Tileset2DProps` and `_TileLoadProps` remain supported. For example, use `import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers'` to keep an existing subclass unchanged.
+
+The alpha-only classic helper types also use an underscore in `@deck.gl/geo-layers` and `deck.gl`. These are `_Tileset2DAdapter`, `_Tileset2DListener`, `_Tileset2DTileContext`, `_Tileset2DTraversalContext` and `_RefinementStrategy`. See [Tileset2D](./api-reference/geo-layers/tileset-2d.md) for the corresponding layer and package.
 
 ### Experimental Tile2DLayer and MVT2DLayer
 
@@ -142,7 +152,8 @@ their units rounded to an integer on both backends.
 
 ### luma.gl v10
 
-Update direct luma.gl dependencies to `~10.0.5`.
+Update direct luma.gl dependencies to `~10.0.6`.
+For custom canvas integrations, handle a null return from `getCurrentFramebuffer()` when the canvas is empty.
 
 The WebGL and WebGPU adapters are now part of `@luma.gl/core`. Replace imports from
 `@luma.gl/webgl` and `@luma.gl/webgpu` with `@luma.gl/core/webgl` and
@@ -1036,7 +1047,7 @@ A legacy field `pickingInfo.lngLat` has been removed. Use `pickingInfo.coordinat
 
 ## Upgrading from deck.gl v8.2 to v8.3
 
-- The following is added to the default image loading options: `{imagebitmap: {premultiplyAlpha: 'none'}}` (previously `default`). This generates more visually similar outcome between `ImageBitmap` and `Image` formats (see changes in 8.2 below). You can override this behavior with the `loadOptions` prop of a layer. See [ImageLoader options](https://loaders.gl/modules/images/docs/api-reference/image-loader#options) for more information.
+- The following is added to the default image loading options: `{imagebitmap: {premultiplyAlpha: 'none'}}` (previously `default`). This generates more visually similar outcome between `ImageBitmap` and `Image` formats (see changes in 8.2 below). You can override this behavior with the `loadOptions` prop of a layer. See [ImageLoader options](https://loaders.gl/docs/modules/images/api-reference/image-loader#options) for more information.
 
 
 ## Upgrading from deck.gl v8.1 to v8.2
@@ -1050,7 +1061,7 @@ loadOptions: {
 }
 ```
 
-See [ImageLoader options](https://loaders.gl/modules/images/docs/api-reference/image-loader#options);
+See [ImageLoader options](https://loaders.gl/docs/modules/images/api-reference/image-loader#options);
 
 
 ## Upgrading from deck.gl v8.0 to v8.1
@@ -1064,7 +1075,7 @@ See [ImageLoader options](https://loaders.gl/modules/images/docs/api-reference/i
 ##### Tile3DLayer
 
 - A new prop `loader` needs to be provided, one of `CesiumIonLoader`, `Tiles3DLoader` from (`@loaders.gl/3d-tiles`) or `I3SLoader` from (`@loaders.gl/i3s`).
-- The `loadOptions` prop is now used for passing all loaders.gl options, not just [`Tileset3D`](https://loaders.gl/modules/tiles/docs/api-reference/tileset-3d#constructor-1). To revert back to the 8.0 behavior, use `{tileset: {throttleRequest: true}}`.
+- The `loadOptions` prop is now used for passing all loaders.gl options, not just [`Tileset3D`](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor). To revert back to the 8.0 behavior, use `{tileset: {throttleRequest: true}}`.
 - `_ionAccessId` and `_ionAccesToken` props are removed. To render an ion dataset with `Tile3DLayer`, follow this example:
 
 ```js
@@ -1079,7 +1090,7 @@ const layer = new Tile3DLayer({
   loader: CesiumIonLoader,
   // https://cesium.com/docs/rest-api/
   loadOptions: {
-    // https://loaders.gl/modules/tiles/docs/api-reference/tileset-3d#constructor-1
+    // https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor
     tileset: {
       throttleRequests: true
     },
@@ -1226,7 +1237,7 @@ See [View class](./api-reference/core/view.md) documentation for details.
 #### Core
 
 - `layer.setLayerNeedsUpdate` is renamed to `layer.setNeedsUpdate()` and the old name will be removed in the next major release.
-- Previously deprecated `Layer` class method, `screenToDevicePixels`, is removed. Use luma.gl [utility methods](https://luma.gl/docs/api-reference-legacy/context/device-pixels) instead.
+- Previously deprecated `Layer` class method, `screenToDevicePixels`, is removed. Use luma.gl [utility methods](https://luma.gl/docs/packages/core/api/canvas-context) instead.
 
 #### Layers
 

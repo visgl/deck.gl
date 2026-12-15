@@ -209,7 +209,7 @@ The layer calls `destroy()` on the scene root when it is replaced or the layer i
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [GLTFLoader](https://loaders.gl/modules/gltf/docs/api-reference/gltf-loader) if the `scenegraph` prop is an URL
+- [GLTFLoader](https://loaders.gl/docs/modules/gltf/api-reference/gltf-loader) if the `scenegraph` prop is an URL
 
 
 ### Render Options

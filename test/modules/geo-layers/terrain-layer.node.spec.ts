@@ -10,7 +10,7 @@ import {
   MapView,
   type Viewport
 } from '@deck.gl/core';
-import {TerrainLayer, Tile2DHeader, TileLayer} from '@deck.gl/geo-layers';
+import {TerrainLayer, _Tile2DHeader as Tile2DHeader, TileLayer} from '@deck.gl/geo-layers';
 import type {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import type {MeshAttributes} from '@loaders.gl/core/schema';
 import {NullDevice} from '@luma.gl/core/test-utils';

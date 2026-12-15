@@ -84,13 +84,19 @@ export default class DeckRenderer {
     clearStack?: boolean;
     clearCanvas?: boolean;
   }) {
+    const canvasContext = opts.canvasContext ?? this.device.canvasContext;
+    const target = opts.target ?? canvasContext?.getCurrentFramebuffer();
+    if (!target) {
+      return;
+    }
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
     const renderOpts: LayersPassRenderOptions = {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
       normalizedColors: this.normalizedColors,
-      ...opts
+      ...opts,
+      target
     };
 
     if (!opts.viewports.length) {
@@ -198,7 +204,7 @@ export default class DeckRenderer {
 
   private _postRender(effects: Effect[], opts: LayersPassRenderOptions) {
     const {renderBuffers} = this;
-    const target = opts.target ?? opts.canvasContext?.getCurrentFramebuffer() ?? opts.target;
+    const {target} = opts;
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
