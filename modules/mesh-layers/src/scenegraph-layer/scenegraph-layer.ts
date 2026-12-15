@@ -233,22 +233,12 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   } & Layer['state'];
 
   getShaders() {
-    const defines: {LIGHTING_PBR?: 1; PBR_USE_EXPLICIT_SURFACE?: boolean} = {};
-    let pbr;
-    const isWebGPU = this.context.device?.type === 'webgpu';
+    const defines: {LIGHTING_PBR?: 1; PBR_USE_EXPLICIT_SURFACE: boolean} = {
+      PBR_USE_EXPLICIT_SURFACE: true
+    };
+    if (this.props._lighting === 'pbr') defines.LIGHTING_PBR = 1;
 
-    if (this.props._lighting === 'pbr' || isWebGPU) {
-      pbr = pbrMaterial;
-      defines.PBR_USE_EXPLICIT_SURFACE = true;
-      if (this.props._lighting === 'pbr') defines.LIGHTING_PBR = 1;
-    } else {
-      // The flat GLSL shader declares pbr_baseColorSampler itself. Register a
-      // name-only module so the glTF material binding is still routed to that
-      // sampler without injecting the full PBR lighting module.
-      pbr = {name: 'pbrMaterial'};
-    }
-
-    const modules = [project32, color, picking, scenegraphUniforms, normalTransform, pbr];
+    const modules = [project32, color, picking, scenegraphUniforms, normalTransform, pbrMaterial];
     return super.getShaders({defines, vs, fs, source, modules});
   }
 
