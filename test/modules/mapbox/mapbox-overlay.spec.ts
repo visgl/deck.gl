@@ -1590,6 +1590,33 @@ test('MapboxOverlay#widgets - re-adding recreates controls, and finalize removes
   expect(map.hasControl(control), 'Control removed from map').toBeFalsy();
 });
 
+test('MapboxOverlay#widgets - a failed onAdd removes the widget controls', () => {
+  const map = createMap();
+  const widget = new TestWidget({id: 'failed-add', viewId: 'mapbox', placement: 'top-right'});
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [new ScatterplotLayer()],
+    widgets: [widget]
+  });
+  // Fails after the widget controls and Deck are created
+  const on = map.on.bind(map);
+  vi.spyOn(map, 'on').mockImplementation((type: string, ...args: any[]) => {
+    if (type === 'resize') {
+      throw new Error('onAdd failed');
+    }
+    return on(type, ...args);
+  });
+
+  expect(() => map.addControl(overlay)).toThrow('onAdd failed');
+  expect(map._controls.length, 'No controls are left on the map').toBe(0);
+  expect(widget.props._container, 'Widget _container is cleared').toBeNull();
+  expect(
+    map.getContainer().classList.contains('deck-widget-theme-root'),
+    'Theme root is released'
+  ).toBe(false);
+  expect(overlay._deck, 'Deck is finalized').toBeFalsy();
+});
+
 test('MapboxOverlay#widgets - map.remove() removes widget controls and later controls once', async () => {
   const map = createMap();
   const widget = new LifecycleTestWidget({

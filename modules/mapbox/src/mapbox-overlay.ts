@@ -163,7 +163,26 @@ export default class MapboxOverlay implements IControl {
     // Widgets with viewId: 'mapbox' sit in the map's control corners, outside deck.gl's widget
     // container. ThemeWidget themes this element instead, as it holds every widget.
     addThemeRoot(this._map.getContainer());
-    return this._interleaved ? this._onAddInterleaved(map as Map) : this._onAddOverlaid(map as Map);
+    try {
+      return this._interleaved
+        ? this._onAddInterleaved(map as Map)
+        : this._onAddOverlaid(map as Map);
+    } catch (error) {
+      // The map adds the overlay to its control list only after onAdd returns, so onRemove would
+      // never run to undo what onAdd did
+      this._removeWidgetControls(map as Map);
+      if (this._deck) {
+        if (this._interleaved) {
+          this._onRemoveInterleaved(map as Map);
+        } else {
+          this._onRemoveOverlaid(map as Map);
+        }
+      }
+      this._deck = undefined;
+      this._map = undefined;
+      this._container = undefined;
+      throw error;
+    }
   }
 
   private _onAddOverlaid(map: Map): HTMLDivElement {
@@ -309,34 +328,40 @@ export default class MapboxOverlay implements IControl {
     this._widgetsInControls = widgetsInControls;
   }
 
+  /**
+   * Removes the widget controls from the map and this overlay's mark on the map container, and
+   * releases the widgets that were mounted in the controls.
+   */
+  private _removeWidgetControls(map: Map): void {
+    // Mapbox removes the overlay from its control list before calling onRemove(), except during
+    // map.remove(), which iterates the list directly and removes the widget controls itself. Do
+    // not mutate that list while it is being iterated.
+    const widgetControls = Object.values(this._widgetControls);
+    if (widgetControls.length > 0 && !map.hasControl(this)) {
+      for (const control of widgetControls) {
+        map.removeControl(control);
+      }
+    }
+    this._widgetControls = {};
+    removeThemeRoot(map.getContainer());
+    // The controls are gone, so a widget passed to another Deck later must not mount in them
+    for (const widget of this._widgetsInControls) {
+      widget.props._container = null;
+    }
+    this._widgetsInControls.clear();
+  }
+
   /** Called when the control is removed from a map */
   onRemove(): void {
     const map = this._map;
 
     if (map) {
-      // Mapbox removes the overlay from its control list before calling onRemove(), except
-      // during map.remove(), which iterates the list directly and removes the widget controls
-      // itself. Do not mutate that list while it is being iterated.
-      const widgetControls = Object.values(this._widgetControls);
-      if (widgetControls.length > 0 && !map.hasControl(this)) {
-        for (const control of widgetControls) {
-          map.removeControl(control);
-        }
-      }
-      this._widgetControls = {};
-      removeThemeRoot(map.getContainer());
-
+      this._removeWidgetControls(map);
       if (this._interleaved) {
         this._onRemoveInterleaved(map);
       } else {
         this._onRemoveOverlaid(map);
       }
-
-      // The controls are gone, so a widget passed to another Deck later must not mount in them
-      for (const widget of this._widgetsInControls) {
-        widget.props._container = null;
-      }
-      this._widgetsInControls.clear();
     }
 
     this._deck = undefined;

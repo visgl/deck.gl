@@ -251,3 +251,27 @@ webglTest('MapLibreOverlay#widgets - interleaved widgets go in the map corners',
     cleanup();
   }
 });
+
+test('MapLibreOverlay#widgets - a failed onAdd removes the widget controls', async () => {
+  const {map, cleanup} = await createMap();
+  try {
+    const widget = new TestWidget({id: 'w', viewId: 'maplibre', placement: 'top-right'});
+    const overlay = new MapLibreOverlay({device, layers: [], widgets: [widget]});
+    // Fails after the widget controls and Deck are created
+    const on = map.on.bind(map);
+    vi.spyOn(map, 'on').mockImplementation(((type: string, ...args: any[]) => {
+      if (type === 'resize') {
+        throw new Error('onAdd failed');
+      }
+      return (on as any)(type, ...args);
+    }) as any);
+
+    expect(() => map.addControl(overlay)).toThrow('onAdd failed');
+    expect(getCorner(map, 'top-right').querySelector('.deck-widget-ctrl')).toBeNull();
+    expect(widget.props._container).toBeNull();
+    expect(map.getContainer().classList).not.toContain('deck-widget-theme-root');
+  } finally {
+    vi.restoreAllMocks();
+    cleanup();
+  }
+});

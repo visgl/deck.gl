@@ -90,12 +90,14 @@ export default class Map extends Evented {
   }
 
   addControl(control, position?) {
+    // Like Mapbox, call onAdd before listing the control, place the control element in the map,
+    // and leave removing it to the control
+    const element = control.onAdd(this);
     this._controls.push({
       control,
       position: position || control.getDefaultPosition?.() || 'top-right'
     });
-    // Like Mapbox, place the control element in the map, and leave removing it to the control
-    this._container.append(control.onAdd(this));
+    this._container.append(element);
   }
   removeControl(control) {
     const i = this._controls.findIndex(c => c.control === control);
