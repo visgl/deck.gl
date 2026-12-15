@@ -188,7 +188,8 @@ async function drawTexturedMesh(mesh: Geometry): Promise<{left: number[]; right:
     width: 100,
     height: 100,
     useDevicePixels: false,
-    views: new OrthographicView(),
+    // Keep the square front-facing for the single-sided material.
+    views: new OrthographicView({flipY: false}),
     initialViewState: {target: [0, 0, 0], zoom: 0},
     controller: false,
     layers: [

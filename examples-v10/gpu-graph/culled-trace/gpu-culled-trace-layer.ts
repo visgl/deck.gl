@@ -153,14 +153,15 @@ export class GPUCulledTraceLayer extends Layer<GPUCulledTraceLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({renderPass, shaderModuleProps, modelDrawOptions}: LayerDrawOptions): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, shaderModuleProps} = opts;
     const {model, renderUniforms} = this.state as GPUCulledTraceLayerState;
     if (!model || !renderUniforms) return;
     renderUniforms.write(
       new Float32Array([shaderModuleProps?.picking?.isActive ?? 0, this.props.opacity ?? 1, 0, 0])
     );
     const {drawCommands} = this.props;
-    model.drawIndirect(renderPass, drawCommands.buffer, 0, modelDrawOptions);
+    model.drawIndirect(renderPass, drawCommands.buffer, 0, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {

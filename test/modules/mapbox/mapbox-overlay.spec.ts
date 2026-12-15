@@ -8,6 +8,7 @@ import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
 import mapboxgl from 'mapbox-gl';
+import maplibregl from 'maplibre-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import {
   getDeckInstance,
@@ -64,6 +65,7 @@ test('MapboxOverlay#overlaid passes pixelSizeSource css-dpr', () => {
 
   const deck = overlay._deck;
   expect(deck, 'Deck instance is created').toBeTruthy();
+  expect(deck.props.deviceProps?.type).toBe('webgl');
   expect(
     deck.props.deviceProps?.createCanvasContext?.pixelSizeSource,
     'pixelSizeSource is css-dpr in overlaid mode'
@@ -85,6 +87,8 @@ test('MapboxOverlay#overlaid first frame is drawn at the map size', async () => 
     width: '400px',
     height: '300px'
   });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
   document.body.appendChild(mapContainer);
 
   const frameSizes: [number, number][] = [];
@@ -113,6 +117,111 @@ test('MapboxOverlay#overlaid first frame is drawn at the map size', async () => 
   }
 });
 
+test('MapboxOverlay#overlaid follows a map container shown after it was added', async () => {
+  // Mapbox GL JS takes a hidden container to be 400x300, so a map shown at that size fires no
+  // `resize` event. The overlay must follow the container itself.
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  Object.assign(mapContainer.style, {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '400px',
+    height: '300px',
+    display: 'none'
+  });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
+  document.body.appendChild(mapContainer);
+
+  const frameSizes: [number, number][] = [];
+  const overlay = new MapboxOverlay({
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: [],
+    onLoad: () => map.fire({type: 'render'}),
+    onAfterRender: () => {
+      const canvasContext = overlay._deck.device.getDefaultCanvasContext();
+      frameSizes.push(canvasContext.getDrawingBufferSize());
+    }
+  });
+
+  map.addControl(overlay);
+
+  try {
+    mapContainer.style.display = 'block';
+    await vi.waitFor(() => {
+      map.fire({type: 'render'});
+      expect(frameSizes[frameSizes.length - 1]).toEqual([400, 300]);
+    });
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
+});
+
+test('MapboxOverlay#overlaid keeps the map size until the map resizes', async () => {
+  // An app that resizes the map container calls `map.resize()` itself. Until then the map still
+  // draws at its old size, and Deck must too.
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const mapContainer = map.getContainer();
+  Object.assign(mapContainer.style, {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '400px',
+    height: '300px'
+  });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
+  document.body.appendChild(mapContainer);
+
+  const frameSizes: [number, number][] = [];
+  const overlay = new MapboxOverlay({
+    deviceProps: {type: 'null', adapters: [nullAdapter]},
+    useDevicePixels: false,
+    layers: [],
+    onLoad: () => map.fire({type: 'render'}),
+    onAfterRender: () => {
+      const canvasContext = overlay._deck.device.getDefaultCanvasContext();
+      frameSizes.push(canvasContext.getDrawingBufferSize());
+    }
+  });
+
+  map.addControl(overlay);
+
+  try {
+    await vi.waitFor(() => {
+      map.fire({type: 'render'});
+      expect(frameSizes[frameSizes.length - 1]).toEqual([400, 300]);
+    });
+
+    mapContainer.style.width = '600px';
+    for (let i = 0; i < 5; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      map.fire({type: 'render'});
+    }
+    expect(frameSizes[frameSizes.length - 1], 'Deck kept the map size').toEqual([400, 300]);
+
+    // What `map.resize()` does: size the canvas, then fire `resize`.
+    map.getCanvas().style.width = '600px';
+    map.fire({type: 'resize'});
+    await vi.waitFor(() => {
+      map.fire({type: 'render'});
+      expect(frameSizes[frameSizes.length - 1]).toEqual([600, 300]);
+    });
+  } finally {
+    overlay.onRemove();
+    mapContainer.remove();
+  }
+});
+
 test('MapboxOverlay#overlaid first frame after a late insert is drawn at the map size', async () => {
   const map = new MockMapboxMap({
     center: {lng: -122.45, lat: 37.78},
@@ -126,6 +235,8 @@ test('MapboxOverlay#overlaid first frame after a late insert is drawn at the map
     width: '400px',
     height: '300px'
   });
+  // Mapbox GL JS sizes its canvas in CSS pixels.
+  Object.assign(map.getCanvas().style, {width: '400px', height: '300px'});
 
   const frameSizes: [number, number][] = [];
   const overlay = new MapboxOverlay({
@@ -922,34 +1033,6 @@ for (const {projection, ExpectedView} of PROJECTION_TEST_CASES) {
   });
 }
 
-test('MapboxOverlay#getViewState targets the MapLibre terrain like the MapLibre camera', () => {
-  const TEST_CASES = [
-    {projection: 'mercator', zoom: 10, position: [0, 0, 125]},
-    // MapLibre's globe camera targets sea level, it transitions to Web Mercator from zoom 11 to 12
-    {projection: 'globe', zoom: 10, position: [0, 0, 0]},
-    {projection: 'globe', zoom: 11.5, position: [0, 0, 62.5]},
-    {projection: 'globe', zoom: 12, position: [0, 0, 125]},
-    {projection: 'globe', zoom: 13, position: [0, 0, 125]}
-  ];
-
-  for (const {projection, zoom, position} of TEST_CASES) {
-    // maplibre-gl with terrain
-    const map = {
-      transform: {elevation: 125},
-      getCenter: () => ({lng: 13.47, lat: 48.57}),
-      getZoom: () => zoom,
-      getBearing: () => 0,
-      getPitch: () => 60,
-      getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
-      getRenderWorldCopies: () => true,
-      getTerrain: () => ({source: 'terrain'}),
-      getProjection: () => ({type: projection})
-    } as unknown as Parameters<typeof getViewState>[0];
-
-    expect(getViewState(map).position, `${projection} at zoom ${zoom}`).toEqual(position);
-  }
-});
-
 test('moveMapToViewState converts a zoom from deck.gl back to the mapbox-gl terrain zoom', () => {
   // mapbox-gl v2 with terrain: the camera is above a raised surface, so deck.gl's zoom differs
   const map = {
@@ -1344,16 +1427,33 @@ test('MapboxLayerGroup#afterRender fires onBeforeRender/onAfterRender without no
   });
 });
 
-test('MapboxOverlay#getProjection falls back to mercator before the style is set', () => {
+test('MapboxOverlay#getProjection reads the Mapbox projection name', () => {
   const map = new MockMapboxMap({center: {lng: 0, lat: 0}, zoom: 1});
+  expect(getProjection(map as any)).toBe('mercator');
 
-  map.getProjection = () => {
-    throw new TypeError("Cannot read properties of undefined (reading 'projection')");
-  };
-  expect(getProjection(map as any), 'falls back to mercator when getProjection throws').toBe(
-    'mercator'
-  );
+  map.getProjection = () => ({name: 'globe'});
+  expect(getProjection(map as any)).toBe('globe');
+});
 
-  map.getProjection = () => ({type: 'globe'});
-  expect(getProjection(map as any), 'detects globe once the style is set').toBe('globe');
+test('MapboxOverlay throws for a MapLibre map and names @deck.gl/maplibre', () => {
+  const container = document.createElement('div');
+  Object.assign(container.style, {width: '400px', height: '300px'});
+  document.body.append(container);
+  const map = new maplibregl.Map({
+    attributionControl: false,
+    container,
+    style: {version: 8, sources: {}, layers: []}
+  });
+  try {
+    for (const interleaved of [false, true]) {
+      const overlay = new MapboxOverlay({interleaved, layers: []});
+      expect(
+        () => map.addControl(overlay as unknown as maplibregl.IControl),
+        `interleaved: ${interleaved}`
+      ).toThrow(/MapLibreOverlay from '@deck\.gl\/maplibre'/);
+    }
+  } finally {
+    map.remove();
+    container.remove();
+  }
 });

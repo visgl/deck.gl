@@ -15,7 +15,13 @@ import {Matrix4, equals, NumericArray} from '@math.gl/core/matrix';
 
 import {Tile2DHeader} from './tile-2d-header';
 
-import {getTileIndices, tileToBoundingBox, getCullBounds, transformBox} from './utils';
+import {
+  canCullTileBoundingBox,
+  getTileIndices,
+  tileToBoundingBox,
+  getCullBounds,
+  transformBox
+} from './utils';
 import {Bounds, TileBoundingBox, TileIndex, ZRange} from './types';
 import {TileLoadProps} from './types';
 import {memoize} from './memoize';
@@ -167,7 +173,11 @@ type ConsumerState<DataT = any> = {
   /** Coverage ancestors prefetched for this consumer, by request rank. */
   prefetchTiles: Map<Tile2DHeader<DataT>, number>;
 };
-/** Tile-content cache with a compatibility default view and independent registered consumers. */
+
+/**
+ * Tile cache for TileLayer and MVTLayer. Tile2DLayer and MVT2DLayer use
+ * the separate Tileset2D class from `@loaders.gl/tiles/tileset-2d`.
+ */
 export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Live counters describing shared tileset state. */
   readonly stats: Stats;
@@ -506,7 +516,7 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
       return false;
     }
 
-    if (cullRect && this._viewport) {
+    if (cullRect && this._viewport && canCullTileBoundingBox(this._viewport, tile.bbox)) {
       const boundsArr = this._getCullBounds({
         viewport: this._viewport,
         z: this._zRange,
@@ -1096,6 +1106,12 @@ export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Minimum resolved zoom level after applying metadata and explicit options. */
   get minZoom(): number | undefined {
     return this._minZoom;
+  }
+
+  /** Resolved camera visibility threshold before rounding to a tile level. @internal */
+  get unroundedMinZoom(): number | undefined {
+    const {minZoom} = this.opts;
+    return typeof minZoom === 'number' && Number.isFinite(minZoom) ? minZoom : undefined;
   }
 
   /** Active refinement strategy for placeholder handling. */
