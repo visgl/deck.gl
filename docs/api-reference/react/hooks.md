@@ -134,7 +134,7 @@ function PickOnKey() {
     if (!deck) return undefined;
     // Log the object at (100, 100) when P is pressed
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'p') console.log(deck.pickObject({x: 100, y: 100}));
+      if (event.key === 'p') deck.pickObjectAsync({x: 100, y: 100}).then(console.log);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
