@@ -298,9 +298,9 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
       props.bounds !== oldProps.bounds;
 
     // In a custom projection, the mesh is in the CRS of the view: see convertMeshToCRS.
-    // Key on the CRS only: the view resolution does not change the mesh or its origin.
+    // Key on the conversion only: the view resolution does not change the mesh or its origin.
     const {viewport} = this.context;
-    const crs = viewport instanceof CustomProjectionViewport ? viewport.crs.signature : null;
+    const crs = viewport instanceof CustomProjectionViewport ? viewport.conversionSignature : null;
     if (!this.state.isTiled && (shouldReload || crs !== (this.state.crs ?? null))) {
       // When state.isTiled, elevationData cannot be an array
       const terrain = this.loadTerrain(props as TerrainLoadProps);
@@ -551,7 +551,7 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
           // Drop meshes in the old CRS while the new tiles load.
           id:
             viewport instanceof CustomProjectionViewport
-              ? `${tileProps.id}-${viewport.crs.signature}`
+              ? `${tileProps.id}-${viewport.conversionSignature}`
               : tileProps.id
         },
         {

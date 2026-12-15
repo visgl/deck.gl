@@ -38,7 +38,7 @@ import pickingModule, {
 
 import Component from '../lifecycle/component';
 import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
-import {areCRSEqual, resolveCRS} from '../utils/crs';
+import {areCRSEqual, getProjectionExecutionKey, resolveCRS} from '../utils/crs';
 import {supportsSourceCRS} from '../shaderlib/project/coordinate-systems';
 import LayerState, {ChangeFlags} from './layer-state';
 
@@ -1659,7 +1659,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       internalState.sourceCrs?.signature,
       needsPreprojection
         ? viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL
-          ? viewport.crs?.signature
+          ? getProjectionExecutionKey(viewport.crs!)
           : 'WGS84'
         : null
     ]);
