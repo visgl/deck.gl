@@ -22,7 +22,7 @@ const input = Object.fromEntries(
     section.examples.map(({id, source = `proposals/${id}`}) => [id, resolve(examplesRoot, source, 'index.html')])
   )
 );
-const outDir = resolve(root, 'website/static/v10-examples');
+const outDir = resolve(root, 'website/.v10-test-static/v10-examples');
 await build(mergeConfig(loadedConfig.config, {
   configFile: false,
   root: examplesRoot,

@@ -4,14 +4,13 @@
 
 /* global fetch */
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
 import {createRoot} from 'react-dom/client';
 import {createLayerComponent, DeckGL} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
-import {Tileset2D} from '@deck.gl/geo-layers';
-import {Tile2DLayer as DeckTile2DLayer} from '@deck.gl/proposals/layers';
+import {_Tile2DLayer as DeckTile2DLayer, type Tile2DLayerPickingInfo} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import type {MapViewState, ViewStateChangeParameters} from '@deck.gl/core';
-import type {Tile2DLayerPickingInfo} from '@deck.gl/proposals/layers';
 import './style.css';
 
 /** Live aggregate counters for the caches in the current comparison mode. */
@@ -87,6 +86,7 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
         maxZoom: 19,
         maxRequests: 6,
         maxCacheSize: 100,
+        onTileDiscard: (_tile, image) => image.close(),
         onTileUnload: tile => tile.content?.close(),
         getTileData: async ({index, signal}) => {
           result.requests++;
@@ -105,6 +105,7 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
   }, [shared]);
 
   useEffect(() => {
+    let previous: TileDemoStats | undefined;
     const update = () => {
       const sum = (name: string) =>
         pool.tilesets.reduce((total, tileset) => total + tileset.stats.get(name).count, 0);
@@ -116,6 +117,13 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
         loading: sum('Loading Tiles'),
         consumers: sum('Consumers')
       };
+      // The tileset publishes a snapshot on every traversal, even if no count changed.
+      if (
+        previous &&
+        (Object.keys(next) as (keyof TileDemoStats)[]).every(key => previous?.[key] === next[key])
+      )
+        return;
+      previous = next;
       setStats(next);
       onStatsChange?.(next);
     };
@@ -129,15 +137,7 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
     return () => unsubscribers.forEach(unsubscribe => unsubscribe());
   }, [pool, onStatsChange]);
 
-  useEffect(
-    () => () =>
-      pool.tilesets.forEach(tileset => {
-        const images = tileset.tiles.map(tile => tile.content);
-        tileset.finalize();
-        images.forEach(image => image?.close());
-      }),
-    [pool]
-  );
+  useEffect(() => () => pool.tilesets.forEach(tileset => tileset.finalize()), [pool]);
 
   const onViewStateChange = useCallback(
     ({viewId, viewState: next}: ViewStateChangeParameters<MapViewState>) => {
@@ -156,7 +156,12 @@ export default function App({onStatsChange, showStats = true}: TileDemoProps = {
       className={showStats ? 'shared-tiles-demo' : 'shared-tiles-demo shared-tiles-demo--website'}
       aria-label="Shared tileset comparison"
     >
-      <DeckGL viewState={viewState} onViewStateChange={onViewStateChange} getTooltip={getTooltip}>
+      <DeckGL
+        deviceProps={{type: 'webgl'}}
+        viewState={viewState}
+        onViewStateChange={onViewStateChange}
+        getTooltip={getTooltip}
+      >
         <MapView id="left" width="50%" controller={true} />
         <MapView id="right" x="50%" width="50%" controller={true} />
         <MapView

@@ -26,14 +26,11 @@
           minZoom: 0,
           maxZoom: 19,
 
-          renderSubLayers: props => {
-            const {
-              bbox: {west, south, east, north}
-            } = props.tile;
+          renderSubLayers: ({data, ...props}) => {
+            const [[west, south], [east, north]] = props.tile.boundingBox;
 
             return new BitmapLayer(props, {
-              data: null,
-              image: props.data,
+              image: data,
               bounds: [west, south, east, north]
             });
           }
