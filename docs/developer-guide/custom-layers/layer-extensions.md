@@ -24,7 +24,7 @@ type HighlightProps = {enabled: boolean};
 const highlightUniforms = {
   name: 'highlight',
   fs: uniformBlock, // Only need to add block to fragment stage in this example
-  uniformTypes: {enabled: 'f32'}
+  uniformTypes: {enabled: 'i32'}
 } as const satisfies ShaderModule<HighlightProps>;
 
 class FilteredScatterplotLayer extends ScatterplotLayer {
@@ -215,7 +215,7 @@ type HighlightProps = {enabled: boolean};
 const highlightUniforms = {
   name: 'highlight',
   fs: uniformBlock, // Only need to add block to fragment stage in this example
-  uniformTypes: {enabled: 'f32'}
+  uniformTypes: {enabled: 'i32'}
 } as const satisfies ShaderModule<HighlightProps>;
 
 

@@ -29,7 +29,7 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {attachWebGLContext, getDeviceAdapters} from './device-adapters';
+import {attachWebGLContext, defaultDeviceType, getDeviceAdapters} from './device-adapters';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
@@ -180,7 +180,7 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Use an existing luma.gl GPU device. @note If not supplied, a new device will be created using props.deviceProps */
   device?: Device | null;
 
-  /** A new device will be created using these props, assuming that an existing device is not supplied using props.device) */
+  /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
 
   /** WebGL context @deprecated Use props.deviceProps.webgl. Also note that preserveDrawingBuffers is true by default */
@@ -1621,34 +1621,23 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       _cacheShaders: true,
       _cachePipelines: true,
       ...props.deviceProps,
-      adapters: getDeviceAdapters(props.deviceProps?.adapters),
       debug: getDeviceDebug(props)
     };
 
     const canvas = this._createDeviceCanvas(props);
     // Track who created the canvas directly, including canvases in a different document.
     const ownsCanvas = this._isMultiCanvasMode() || canvas === this._ownedCanvas;
-    const requestedType = deviceProps.type ?? 'webgl';
-    const deviceType =
-      requestedType === 'best-available'
-        ? luma.getBestAvailableAdapterType(deviceProps.adapters)
-        : requestedType;
 
-    // Create the "best" device supported from the registered adapters
     const device = luma.createDevice({
       // luma by default throws if a device is already attached
       // asynchronous device creation could happen after finalize() is called
       // TODO - createDevice should support AbortController?
       _reuseDevices: true,
-      // A supplied WebGL canvas can outlive Deck. Destroy only its luma wrapper by default.
-      ownsHandle: ownsCanvas || deviceType !== 'webgl',
-      // tests can't handle WebGPU devices yet so we force WebGL2 unless overridden
-      type: 'webgl',
       ...deviceProps,
+      type: deviceProps.type ?? defaultDeviceType,
+      adapters: getDeviceAdapters(ownsCanvas, deviceProps.adapters),
       // In deck.gl v10 we may emphasize multi canvas support and unwind this prop wrapping
       createCanvasContext: {
-        // Match the premultiplied colors produced by the WebGPU shaders.
-        alphaMode: deviceType === 'webgpu' ? 'premultiplied' : undefined,
         ...canvasContextProps,
         canvas,
         useDevicePixels: this.props.useDevicePixels,
@@ -1956,28 +1945,18 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         const canvasViewports = opts.viewports.filter(
           viewport => this.viewManager!.getCanvasId(viewport.id) === canvasId
         );
-        if (!canvasViewports.length) {
-          const target = this._canvasManager.targets[canvasId];
-          this._resizeForCanvasTarget(canvasId);
-          this.deckRenderer?.renderLayers({
-            ...opts,
-            canvasContext: target.presentationContext,
-            target: target.presentationContext.getCurrentFramebuffer(),
-            viewports: [],
-            clearCanvas: true
-          });
-          target.presentationContext.present();
-          continue;
-        }
-
         const target = this._canvasManager.targets[canvasId];
         this._resizeForCanvasTarget(canvasId);
         const framebuffer = target.presentationContext.getCurrentFramebuffer();
+        if (!framebuffer) {
+          continue;
+        }
         this.deckRenderer?.renderLayers({
           ...opts,
           canvasContext: target.presentationContext,
           target: framebuffer,
-          viewports: canvasViewports
+          viewports: canvasViewports,
+          clearCanvas: canvasViewports.length ? opts.clearCanvas : true
         });
         target.presentationContext.present();
       }

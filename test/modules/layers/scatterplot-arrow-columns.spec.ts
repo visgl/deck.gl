@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {afterAll, beforeAll, expect, test, vi} from 'vitest';
-import {GPUDataEvaluator} from '@luma.gl/graph/gpu-simple-graph';
+import {GPUDataEvaluator} from '@luma.gl/graph/gpgpu';
 import {GPUVector} from '@luma.gl/graph/api';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {device, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
