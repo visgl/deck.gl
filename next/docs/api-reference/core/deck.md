@@ -791,7 +791,7 @@ Get all views currently rendered by this `Deck` instance.
 
 Returns:
 
-* An array of [View](https://deck.gl/next/docs/api-reference/core/view.md) instances.
+* An array of [View](https://deck.gl/next/docs/api-reference/core/view.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 #### `getView`[​](#getview "Direct link to getview")
 
@@ -807,7 +807,7 @@ Parameters:
 
 Returns:
 
-* A [View](https://deck.gl/next/docs/api-reference/core/view.md) instance, or `undefined` if no view with the given id exists.
+* A [View](https://deck.gl/next/docs/api-reference/core/view.md) instance, or `undefined` if no view with the given id exists or the `Deck` is not yet [initialized](#isinitialized).
 
 #### `getViewports`[​](#getviewports "Direct link to getviewports")
 
@@ -831,7 +831,7 @@ Parameters:
 
 Returns:
 
-* An array of [Viewport](https://deck.gl/next/docs/api-reference/core/viewport.md) instances.
+* An array of [Viewport](https://deck.gl/next/docs/api-reference/core/viewport.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 #### `_getTransitionTarget`[​](#_gettransitiontarget "Direct link to _gettransitiontarget")
 
