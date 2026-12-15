@@ -57,7 +57,6 @@ TypeScript reports most of the changes below. To find the rest, search your sour
 | `pickObject`, `pickObjects`, `pickMultipleObjects`, `onWebGLInitialized`, custom layers | [Choose the GPU device](#choose-the-gpu-device) |
 | `DeckGLRef`, `.current.deck`, `DeckGLContext` | [Replace `DeckGLRef`](#replace-deckglref) |
 | HTML elements, function children and `<Map>` inside `<DeckGL>` or a view | [Replace HTML and function children](#replace-html-and-function-children) |
-| Layers inside a view | [Draw a layer in one view](#draw-a-layer-in-one-view) |
 | `srcEvent` in `DeckGL` callbacks, on a map root | [Read events on a map root](#read-events-on-a-map-root) |
 | `ContextProvider`, `useWidget`, a custom `Deck` class | [Remove unsupported children](#remove-unsupported-children) |
 
@@ -187,36 +186,6 @@ To pin content to a position, which needed `viewport.project` in a function chil
   </Html>
 </DeckGL>
 ```
-
-### Draw a layer in one view
-
-A layer nested inside a view is drawn in every view, as if it were a child of `DeckGL`; only
-`@deck.gl/react` 9 limited it to that view. To draw it in one view, use
-[`layerFilter`](../../api-reference/core/deck.md#layerfilter):
-
-<!-- snippet-check: skip -->
-```tsx
-// Before
-<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-  <MapView id="main" />
-  <MapView id="minimap" x="75%" width="25%" height="25%">
-    <ScatterplotLayer id="minimap-points" data={data} />
-  </MapView>
-</DeckGL>
-
-// After
-// Layers named `minimap-*` draw in the minimap only; other layers draw in every view
-const layerFilter = ({layer, viewport}) =>
-  !layer.id.startsWith('minimap-') || viewport.id === 'minimap';
-
-<DeckGL initialViewState={INITIAL_VIEW_STATE} controller layerFilter={layerFilter}>
-  <MapView id="main" />
-  <MapView id="minimap" x="75%" width="25%" height="25%" />
-  <ScatterplotLayer id="minimap-points" data={data} />
-</DeckGL>
-```
-
-See [Tree shape and deck.gl output](../../api-reference/react/native-elements.md#tree-shape-and-deckgl-output).
 
 ### Read events on a map root
 
