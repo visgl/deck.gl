@@ -11,7 +11,8 @@ import {
   isPentagon,
   gridDistance,
   getHexagonEdgeLengthAvg,
-  H3Index
+  H3Index,
+  H3IndexInput
 } from 'h3-js';
 import {
   AccessorFunction,
@@ -80,12 +81,12 @@ type _H3HexagonLayerProps<DataT> = {
    */
   centerHexagon?: H3Index | null;
   /**
-   * Called for each data object to retrieve the quadkey string identifier.
+   * Returns the H3 cell index as a hexadecimal string or a split long.
    *
    * By default, it reads `hexagon` property of data object.
    * Also accepts an Arrow vector of identifiers or identifier lists in source-feature order.
    */
-  getHexagon?: AccessorFunction<DataT, string> | Vector;
+  getHexagon?: AccessorFunction<DataT, H3IndexInput> | Vector;
   /**
    * Whether to extrude polygons.
    * @default true

@@ -218,7 +218,9 @@ Hexagon radius multiplier, between 0 - 1. When `coverage` = 1, hexagon is render
 
 * Default: `object => object.hexagon`
 
-Method called to retrieve the [H3](https://h3geo.org/) hexagon index of each object. Note that all hexagons within one `H3HexagonLayer` must use the same [resolution](https://h3geo.org/docs/core-library/restable).
+Method called to retrieve the [H3](https://h3geo.org/) hexagon index of each object. The accessor can return a hexadecimal string or a split long, a pair of 32-bit integers in `[lower, upper]` order as returned by `h3IndexToSplitLong` from `h3-js`.
+
+Note that all hexagons within one `H3HexagonLayer` must use the same [resolution](https://h3geo.org/docs/core-library/restable).
 
 Each Arrow row supplies one identifier or a list of identifiers for one source feature. See [cell identifier columns](../../developer-guide/using-with-arrow.md#cell-identifiers) for supported encodings and picking behavior.
 
