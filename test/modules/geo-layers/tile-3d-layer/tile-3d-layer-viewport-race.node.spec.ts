@@ -9,7 +9,7 @@
 // reproducing the interleaved-overlay window from the issue.
 // Tileset3D.prototype.selectTiles is only observed (vi.spyOn), never replaced.
 
-import {test, expect, vi, beforeAll, afterAll} from 'vitest';
+import {test, expect, vi, beforeAll, afterEach, afterAll} from 'vitest';
 import {createServer, Server} from 'http';
 import {readFile} from 'fs/promises';
 import {join, extname} from 'path';
@@ -32,6 +32,31 @@ let server: Server;
 let baseUrl: string;
 let heldResponses: (() => void)[] = [];
 
+let activeLayer: Tile3DLayer | undefined;
+
+/** Release delayed requests even if an assertion interrupted the test. */
+function releaseResponses() {
+  for (const release of heldResponses.splice(0)) {
+    release();
+  }
+}
+
+/** Finalize only the current owner of the shared layer state. */
+function finalizeLayer() {
+  const layer = activeLayer;
+  activeLayer = undefined;
+  layer?.finalizeState(layer.context);
+}
+
+afterEach(() => {
+  try {
+    finalizeLayer();
+  } finally {
+    releaseResponses();
+    vi.restoreAllMocks();
+  }
+});
+
 beforeAll(async () => {
   server = createServer((req, res) => {
     const path = (req.url || '/').split('?')[0];
@@ -45,17 +70,9 @@ beforeAll(async () => {
         res.end('not found');
       }
     };
-    if (path.endsWith('__release')) {
-      // Test-controlled barrier: flush responses held by `?hold=1`
-      const flush = heldResponses;
-      heldResponses = [];
-      for (const release of flush) {
-        release();
-      }
-      res.end('released');
-    } else if (path.endsWith('tileset.json')) {
+    if (path.endsWith('tileset.json')) {
       const query = (req.url || '').split('?')[1] || '';
-      if (query.includes('hold')) {
+      if (query.includes('hold') && activeLayer) {
         heldResponses.push(serve);
         return;
       }
@@ -90,6 +107,7 @@ const MOVED_VIEWPORT = new WebMercatorViewport({
   zoom: 13
 });
 
+/** Initialize a layer with the minimal context used by the loader. */
 function makeLayer(data: string, extraProps: object = {}): Tile3DLayer {
   const layer = new Tile3DLayer({id: 'tile-3d-viewport-race-real', data, ...extraProps});
   layer.context = {
@@ -106,20 +124,23 @@ function makeLayer(data: string, extraProps: object = {}): Tile3DLayer {
     finalize: () => {}
   } as unknown as typeof layer.internalState;
   layer.initializeState();
+  activeLayer = layer;
   return layer;
 }
 
+/** Observe real tile selection without replacing the implementation. */
 function spyOnSelectTiles() {
   const spy = vi.spyOn(Tileset3D.prototype, 'selectTiles');
   spy.mockClear();
   return spy;
 }
 
-// Calls from other tests' tilesets (deferred traversals fire on timers) are excluded by context
+/** Exclude deferred traversals from other tilesets by receiver. */
 function selectTilesCallsFor(spy: ReturnType<typeof spyOnSelectTiles>, tileset3d: unknown) {
   return spy.mock.calls.filter((_, i) => spy.mock.contexts[i] === tileset3d);
 }
 
+/** Check whether a tileset received a particular viewport. */
 function selectTilesCalledWith(
   spy: ReturnType<typeof spyOnSelectTiles>,
   tileset3d: unknown,
@@ -130,6 +151,7 @@ function selectTilesCalledWith(
   );
 }
 
+/** Poll until the condition holds or the assertion deadline expires. */
 async function waitFor(condition: () => boolean, timeoutMs: number): Promise<void> {
   const start = Date.now();
   while (!condition()) {
@@ -173,7 +195,6 @@ test('selects tiles when tileset.json resolves between the consuming update and 
   ).toBe(true);
 
   await vi.waitFor(() => expect(layer.state.frameNumber).toBeDefined(), {timeout: 10000});
-  selectSpy.mockRestore();
 }, 30000);
 
 test('reloads with a static camera still select tiles', async () => {
@@ -211,7 +232,6 @@ test('reloads with a static camera still select tiles', async () => {
     selectTilesCalledWith(selectSpy, secondTileset, VIEWPORT),
     'reloaded tileset selects tiles for the unchanged viewport'
   ).toBe(true);
-  selectSpy.mockRestore();
 }, 30000);
 
 test('a stale overlapping load does not select or replace the current tileset', async () => {
@@ -255,7 +275,6 @@ test('a stale overlapping load does not select or replace the current tileset', 
   );
   expect(staleViewportSelects, 'stale load A did not select tiles').toHaveLength(0);
   expect(layer.state.tileset3d, 'stale load A did not replace the current tileset').toBe(tilesetB);
-  selectSpy.mockRestore();
 }, 30000);
 
 test('a discarded load destroy fires no unload callback and keeps the live layer map', async () => {
@@ -291,13 +310,12 @@ test('a discarded load destroy fires no unload callback and keeps the live layer
 
   // Now let load A resolve. It is discarded: its destroy is resource cleanup only,
   // the user was never told about these tiles, and the live map belongs to B.
-  await fetch(`${baseUrl}/__release`);
+  releaseResponses();
   await loadA;
 
   // The discard must actually destroy the stale tileset (resource cleanup), not leak it
   const destroyedStale = destroySpy.mock.instances.filter(t => t !== layer.state.tileset3d);
   expect(destroyedStale.length, 'discarded load destroyed its tileset').toBeGreaterThan(0);
-  destroySpy.mockRestore();
   expect.soft(onTileUnload, 'discarded load fired no user onTileUnload').not.toHaveBeenCalled();
   expect
     .soft(
@@ -326,7 +344,7 @@ test('destroying a presented tileset still unloads its tiles normally', async ()
   expect(Object.keys(layer.state.layerMap).length, 'layer map populated').toBeGreaterThan(0);
 
   // Normal teardown: the presented tileset unloads surface to the layer and the user
-  layer.finalizeState(layer.context);
+  finalizeLayer();
 
   expect(onTileUnload, 'presented tileset unload fired the user callback').toHaveBeenCalled();
   expect(Object.keys(layer.state.layerMap), 'layer map emptied on unload').toHaveLength(0);
@@ -355,6 +373,7 @@ test('stale detection survives layer re-creation via _transferState', async () =
   layer2.context = layer1.context;
   layer2.internalState = layer1.internalState;
   layer2._transferState(layer1);
+  activeLayer = layer2;
 
   // layer2's first update starts load B on the shared state
   layer2.updateState({
@@ -380,7 +399,6 @@ test('stale detection survives layer re-creation via _transferState', async () =
       call[0].includes(VIEWPORT)
   );
   expect(staleViewportSelects, 'stale load A did not select tiles').toHaveLength(0);
-  selectSpy.mockRestore();
 }, 30000);
 
 test('a load that resolves after finalizeState is destroyed without storing', async () => {
@@ -393,7 +411,7 @@ test('a load that resolves after finalizeState is destroyed without storing', as
   const loadPromise = layer._loadTileset(layer.props.data);
 
   // The layer is finalized while the load is in flight
-  layer.finalizeState(layer.context);
+  finalizeLayer();
 
   await loadPromise;
 
@@ -405,7 +423,6 @@ test('a load that resolves after finalizeState is destroyed without storing', as
   ).not.toHaveBeenCalled();
   // The discard must actually destroy the in-flight tileset, not leak it
   expect(destroySpy, 'discarded tileset destroyed after finalize').toHaveBeenCalled();
-  destroySpy.mockRestore();
 }, 30000);
 
 test('initial load before any draw does not select and does not crash', async () => {
@@ -435,7 +452,6 @@ test('initial load before any draw does not select and does not crash', async ()
     selectTilesCalledWith(selectSpy, layer.state.tileset3d, VIEWPORT),
     'first draw selects tiles'
   ).toBe(true);
-  selectSpy.mockRestore();
 }, 30000);
 
 test('selects again when the viewport changes after a successful selection', async () => {
@@ -470,5 +486,4 @@ test('selects again when the viewport changes after a successful selection', asy
     selectTilesCalledWith(selectSpy, tileset3d, MOVED_VIEWPORT),
     'a viewport change triggers a new selection'
   ).toBe(true);
-  selectSpy.mockRestore();
 }, 30000);
