@@ -76,7 +76,11 @@ views: [new MapView({id: 'mapbox'}), minimapView]
 views: [new MapView({id: 'maplibre'}), minimapView]
 ```
 
-For apps that use Mapbox GL JS, only widgets change. This applies if you pass widgets with `viewId: 'mapbox'` to `MapboxOverlay`: they now go in the map's control corners, next to native controls such as `NavigationControl`, instead of over the map canvas. To keep a widget over the canvas, remove its `viewId`. See [Using Widgets](./api-reference/mapbox/mapbox-overlay.md#using-widgets).
+Apps that use Mapbox GL JS are not affected.
+
+### Widgets in map control corners
+
+Widgets with `viewId: 'mapbox'` in `MapboxOverlay`, or `viewId: 'maplibre'` in `MapLibreOverlay`, now go in the map's control corners, next to native controls such as `NavigationControl`, instead of over the map canvas. To keep a widget over the canvas, remove its `viewId`. See Using Widgets for [Mapbox](./api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](./api-reference/maplibre/overview.md#using-widgets).
 
 ### `deck.gl` package
 

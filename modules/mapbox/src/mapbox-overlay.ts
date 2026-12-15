@@ -317,8 +317,9 @@ export default class MapboxOverlay implements IControl {
       // Mapbox removes the overlay from its control list before calling onRemove(), except
       // during map.remove(), which iterates the list directly and removes the widget controls
       // itself. Do not mutate that list while it is being iterated.
-      if (!map.hasControl(this)) {
-        for (const control of Object.values(this._widgetControls)) {
+      const widgetControls = Object.values(this._widgetControls);
+      if (widgetControls.length > 0 && !map.hasControl(this)) {
+        for (const control of widgetControls) {
           map.removeControl(control);
         }
       }

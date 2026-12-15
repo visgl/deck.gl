@@ -3,8 +3,8 @@
   box-sizing: border-box;
 }
 
-/* MapboxOverlay puts the widgets with viewId: 'mapbox' of each corner in one element among the
-   map's controls. It floats and keeps the same 10px spacing as Mapbox GL JS's own controls. */
+/* MapboxOverlay and MapLibreOverlay put the widgets of each map corner in one element among the
+   map's controls. It floats and keeps the same 10px spacing as the map's own controls. */
 .deck-widget-ctrl {
   display: flex;
   flex-direction: column;

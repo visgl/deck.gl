@@ -123,8 +123,8 @@ export class ThemeWidget extends Widget<ThemeWidgetProps> {
     if (deepEqual(themeStyle, this.appliedTheme, 1)) {
       return;
     }
-    // An overlay that puts widgets outside deck.gl's widget container, as MapboxOverlay does in
-    // the map's control corners, marks an element that holds every widget
+    // An overlay that puts widgets outside deck.gl's widget container, as MapboxOverlay and
+    // MapLibreOverlay do in the map's control corners, marks an element that holds every widget
     const container =
       rootElement.closest<HTMLElement>('.deck-widget-theme-root') ||
       rootElement.closest<HTMLElement>('.deck-widget-container');
