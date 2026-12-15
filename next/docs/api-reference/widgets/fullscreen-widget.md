@@ -96,7 +96,7 @@ The `FullscreenWidget` accepts the generic [`WidgetProps`](https://deck.gl/next/
 
 * Default: `undefined`
 
-A [compatible DOM element](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullScreen#Compatible_elements) which should be made full screen. By default, the map container element will be made full screen.
+A [compatible DOM element](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullScreen#Compatible_elements) which should be made full screen. By default, the element that holds the deck.gl canvas is made full screen. With [`MapboxOverlay`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#using-widgets) or [`MapLibreOverlay`](https://deck.gl/next/docs/api-reference/maplibre/overview.md#using-widgets), a widget with `viewId: 'mapbox'` or `viewId: 'maplibre'` makes the map container full screen. More generally, a widget mounted outside that element, as with [`_container`](https://deck.gl/next/docs/api-reference/core/widget.md#_container), makes the closest element that holds both the canvas and the widget full screen.
 
 #### `enterLabel` (string, optional)[​](#enterlabel "Direct link to enterlabel")
 

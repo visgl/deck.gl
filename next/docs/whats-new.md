@@ -61,6 +61,10 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 The [ArcGIS integration](https://deck.gl/next/docs/api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.x starting with 5.2.12, alongside 4.x.
 
+### Mapbox and MapLibre[​](#mapbox-and-maplibre "Direct link to Mapbox and MapLibre")
+
+`MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or `viewId: 'maplibre'` in the map's control corners, next to native controls such as `NavigationControl`. See Using Widgets for [Mapbox](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](https://deck.gl/next/docs/api-reference/maplibre/overview.md#using-widgets).
+
 ### React[​](#react "Direct link to React")
 
 The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, widgets and effects are React elements.
