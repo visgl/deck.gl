@@ -18,9 +18,6 @@ import log from '../../utils/log';
 
 import type {TypedArray, NumericArray, TypedArrayConstructor} from '../../types/types';
 
-/** Avoid a separate WebGPU queue write for large initial uploads. */
-const MIN_MAPPED_UPLOAD_BYTES = 64 * 1024;
-
 export type DataType = Exclude<NormalizedDataType, 'float16'>;
 export type LogicalDataType = DataType | 'float64';
 
@@ -464,11 +461,9 @@ export default class DataColumn<Options, State> {
       // Shader attributes may try to access this buffer with bigger offsets
       const requiredBufferSize = value.byteLength + byteOffset + stride * 2;
       const needsBuffer = !buffer || buffer.byteLength < requiredBufferSize;
-      if (
-        needsBuffer &&
-        this.device.type === 'webgpu' &&
-        value.byteLength >= MIN_MAPPED_UPLOAD_BYTES
-      ) {
+      // On WebGPU, create a new buffer with its data: luma.gl maps it at creation, so the
+      // upload needs no separate queue write.
+      if (needsBuffer && this.device.type === 'webgpu') {
         this._createBuffer(requiredBufferSize, value, byteOffset);
       } else {
         if (needsBuffer) {
