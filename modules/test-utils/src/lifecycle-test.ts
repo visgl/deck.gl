@@ -127,18 +127,12 @@ export async function testInitializeLayerAsync(
   return null;
 }
 
-/** Spy object compatible with both vitest and probe.gl */
+/** Spy object returned by a `SpyFactory`, e.g. a vitest or Jest mock function */
 export type Spy = {
-  /** Restore the original method (vitest) */
+  /** Restore the original method */
   mockRestore?: () => void;
-  /** Restore the original method (probe.gl) */
-  restore?: () => void;
-  /** Call history (vitest) */
+  /** Call history */
   mock?: {calls: unknown[][]};
-  /** Call history (probe.gl) */
-  calls?: unknown[][];
-  /** Whether the spy was called (probe.gl) */
-  called?: boolean;
 };
 
 /** Factory function to create a spy on an object method */
@@ -206,10 +200,10 @@ export type TestLayerOptions<LayerT extends Layer> = {
   spies?: string[];
   /** Callback if any error is thrown */
   onError?: (error: Error, title: string) => void;
-  /** Factory function to create spies */
-  createSpy: SpyFactory;
-  /** Function to reset/cleanup a spy after each test case */
-  resetSpy: ResetSpy;
+  /** Factory function to create spies. Required if any test case lists `spies`. */
+  createSpy?: SpyFactory;
+  /** Function to reset/cleanup a spy after each test case. Required if any test case lists `spies`. */
+  resetSpy?: ResetSpy;
 };
 
 /**
@@ -219,6 +213,7 @@ export type TestLayerOptions<LayerT extends Layer> = {
 export function testLayer<LayerT extends Layer>(opts: TestLayerOptions<LayerT>): void {
   const {Layer, testCases = [], spies = [], onError = defaultOnError, createSpy, resetSpy} = opts;
 
+  validateSpyOptions(opts);
   const resources = setupLayerTests(`testing ${Layer.layerName}`, opts);
 
   let layer = new Layer();
@@ -227,18 +222,15 @@ export function testLayer<LayerT extends Layer>(opts: TestLayerOptions<LayerT>):
     // Save old state before update
     const oldState = {...layer.state};
 
-    const {layer: newLayer, spyMap} = runLayerTestUpdate(
-      testCase,
-      resources,
-      layer,
-      spies,
-      createSpy
-    );
+    const {layer: newLayer, spyMap} = runLayerTestUpdate(testCase, resources, layer, spies, {
+      createSpy,
+      resetSpy
+    });
 
     runLayerTestPostUpdateCheck(testCase, newLayer, oldState, spyMap);
 
     // Reset spies between test cases
-    Object.keys(spyMap).forEach(k => resetSpy(spyMap[k]));
+    Object.keys(spyMap).forEach(k => resetSpy?.(spyMap[k]));
     layer = newLayer;
   }
 
@@ -257,6 +249,7 @@ export async function testLayerAsync<LayerT extends Layer>(
 ): Promise<void> {
   const {Layer, testCases = [], spies = [], onError = defaultOnError, createSpy, resetSpy} = opts;
 
+  validateSpyOptions(opts);
   const resources = setupLayerTests(`testing ${Layer.layerName}`, opts);
 
   let layer = new Layer();
@@ -266,13 +259,10 @@ export async function testLayerAsync<LayerT extends Layer>(
       // Save old state before update
       const oldState = {...layer.state};
 
-      const {layer: newLayer, spyMap} = runLayerTestUpdate(
-        testCase,
-        resources,
-        layer,
-        spies,
-        createSpy
-      );
+      const {layer: newLayer, spyMap} = runLayerTestUpdate(testCase, resources, layer, spies, {
+        createSpy,
+        resetSpy
+      });
 
       await runLayerTestPostUpdateCheck(testCase, newLayer, oldState, spyMap);
 
@@ -286,7 +276,7 @@ export async function testLayerAsync<LayerT extends Layer>(
       }
 
       // Reset spies between test cases
-      Object.keys(spyMap).forEach(k => resetSpy(spyMap[k]));
+      Object.keys(spyMap).forEach(k => resetSpy?.(spyMap[k]));
       layer = newLayer;
     }
   } finally {
@@ -388,11 +378,29 @@ function getResourceCountDelta(oldResourceCounts: Record<string, number>): Error
   return null;
 }
 
-function injectSpies(layer: Layer, spies: string[], spyFactory: SpyFactory): Record<string, Spy> {
+/** Spy functions supplied by the caller of `testLayer` or `testLayerAsync` */
+type SpyOptions = Pick<TestLayerOptions<Layer>, 'createSpy' | 'resetSpy'>;
+
+/** Throw before any layer is created if spies are requested without the functions to make them */
+function validateSpyOptions<LayerT extends Layer>(opts: TestLayerOptions<LayerT>): void {
+  const {spies = [], testCases = [], createSpy, resetSpy} = opts;
+  // A test case's own `spies` replaces the top-level list, as in runLayerTestUpdate
+  const usesSpies = testCases.some(testCase => (testCase.spies || spies).length > 0);
+  if (usesSpies && !(createSpy && resetSpy)) {
+    throw new Error(
+      'testLayer: pass createSpy and resetSpy to use spies, or import from @deck.gl/test-utils/vitest'
+    );
+  }
+}
+
+/** Wrap the listed methods of the layer's prototype in spies */
+function injectSpies(layer: Layer, spies: string[], {createSpy}: SpyOptions): Record<string, Spy> {
   const spyMap: Record<string, Spy> = {};
-  if (spies) {
+  if (spies?.length) {
+    // validateSpyOptions has checked that createSpy is defined when spies are requested
+    assert(createSpy);
     for (const functionName of spies) {
-      spyMap[functionName] = spyFactory(Object.getPrototypeOf(layer), functionName);
+      spyMap[functionName] = createSpy(Object.getPrototypeOf(layer), functionName);
     }
   }
   return spyMap;
@@ -429,7 +437,7 @@ function runLayerTestUpdate<LayerT extends Layer>(
   {draw, layerManager, deckRenderer}: TestResources,
   layer: LayerT,
   spies: string[],
-  spyFactory: SpyFactory
+  spyOptions: SpyOptions
 ): {
   layer: LayerT;
   spyMap: Record<string, Spy>;
@@ -452,7 +460,7 @@ function runLayerTestUpdate<LayerT extends Layer>(
 
   // Create a map of spies that the test case can inspect
   spies = testCase.spies || spies;
-  const spyMap = injectSpies(layer, spies, spyFactory);
+  const spyMap = injectSpies(layer, spies, spyOptions);
   const drawLayers = () => {
     if (!draw) return;
     deckRenderer.renderLayers({

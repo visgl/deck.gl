@@ -56,6 +56,37 @@ test('DeckRenderer#post processing renders to the supplied canvas framebuffer', 
   framebuffer.destroy();
 });
 
+test('DeckRenderer skips an empty canvas before running effects', () => {
+  const canvasContext = {
+    getCurrentFramebuffer: () => null
+  } as CanvasContext;
+  const deckRenderer = new DeckRenderer(device);
+  let ranEffect = false;
+
+  deckRenderer.renderLayers({
+    pass: 'screen',
+    layers: [],
+    viewports: [new Viewport({id: 'empty-canvas'})],
+    views: {},
+    onViewportActive: () => {},
+    effects: [
+      {
+        id: 'empty-canvas-effect',
+        props: {},
+        setup() {},
+        cleanup() {},
+        preRender() {
+          ranEffect = true;
+        }
+      }
+    ],
+    canvasContext
+  });
+
+  expect(ranEffect).toBe(false);
+  deckRenderer.finalize();
+});
+
 test('DeckRenderer feeds WebGPU scene depth to SSAO and later effects', async ({skip}) => {
   const gpu = await getWebGPUTestDevice();
   if (!gpu) return skip();

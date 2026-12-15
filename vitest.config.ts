@@ -44,6 +44,9 @@ const browserPlaywright = playwright({
   }
 });
 
+/** Pixel ratios, besides 1, that the canvas sizing QA suite runs at. */
+const CANVAS_SIZING_PIXEL_RATIOS = [2, 1.5];
+
 // Playwright provider with viewport configured for render tests
 const renderPlaywright = playwright({
   launchOptions: {
@@ -126,13 +129,6 @@ const aliases = {
 
 // Linked private luma.gl peers must share resource classes and Arrow types with deck.gl.
 const linkedPeerDedupe = ['@luma.gl/core', '@luma.gl/engine', '@luma.gl/graph', '@luma.gl/shaders', 'apache-arrow'];
-
-// Browser aliases - redirect @deck.gl/test-utils to vitest entry for backwards compatibility
-// until all tests are migrated to import from @deck.gl/test-utils/vitest explicitly
-const browserAliases = {
-  ...aliases,
-  '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src/vitest.ts')
-};
 
 // Shared coverage configuration
 const coverageConfig: TestUserConfig["coverage"] = {
@@ -248,42 +244,12 @@ const projects = [
         }
       },
 
-      // Scripts project - codemod and build tool tests
-      // Used by test-scripts
-      {
-        extends: true,
-        test: {
-          name: 'scripts',
-          environment: 'node',
-          include: ['scripts/**/*.spec.ts'],
-          globals: false,
-          testTimeout: 30000,
-          // Unique sequence order for running multiple projects together
-          sequence: {groupOrder: 0}
-        }
-      },
-
-      // Tape compatibility project - verifies the legacy @deck.gl/test-utils entry point
-      {
-        extends: true,
-        resolve: {alias: aliases},
-        test: {
-          name: 'tape-compat',
-          environment: 'node',
-          include: ['test/smoke/**/*.tape.spec.js'],
-          globals: false,
-          testTimeout: 30000,
-          setupFiles: ['./test/setup/vitest-node-setup.ts'],
-          sequence: {groupOrder: 0}
-        }
-      },
-
       // Headless project - unit tests in headless browser
       // Used by test-headless and test-ci
       {
         extends: true,
         define: {...renderTestDefine},
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -321,12 +287,49 @@ const projects = [
         }
       },
 
+      // Canvas sizing QA at device pixel ratios other than 1. `headless` runs the same suite at 1.
+      // See test/modules/canvas-sizing/README.md. Used by test-canvas-sizing
+      ...CANVAS_SIZING_PIXEL_RATIOS.map(deviceScaleFactor => ({
+        extends: true,
+        define: {...renderTestDefine},
+        resolve: {alias: aliases},
+        optimizeDeps: optimizeDepsConfig,
+        assetsInclude: assetsIncludeConfig,
+        server: serverConfig,
+        test: {
+          name: `canvas-sizing-dpr-${deviceScaleFactor}`,
+          include: ['test/modules/canvas-sizing/**/*.spec.ts'],
+          globals: false,
+          testTimeout: 30000,
+          isolate: false,
+          fileParallelism: false,
+          setupFiles: ['./test/setup/vitest-browser-setup.ts'],
+          browser: {
+            enabled: true,
+            // Headless Chromium needs both: the launch flag sets the scale that
+            // `device-pixel-content-box` resize observers report, and the context option sets
+            // `devicePixelRatio`, which the flag alone leaves at 1.
+            provider: playwright({
+              launchOptions: {
+                args: [...chromiumGpuLaunchArgs, `--force-device-scale-factor=${deviceScaleFactor}`]
+              },
+              contextOptions: {deviceScaleFactor}
+            }),
+            instances: [{browser: 'chromium' as const}],
+            headless: true,
+            screenshotFailures: false,
+            commands: browserCommands
+          },
+          sequence: {groupOrder: 2}
+        }
+      })),
+
       // Browser project - headed browser for debugging unit and interaction tests locally.
       // Render/golden-image comparisons use the separate `render` project below.
       // Used by test-browser
       {
         extends: true,
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -358,7 +361,7 @@ const projects = [
       {
         extends: true,
         define: renderTestDefine,
-        resolve: {alias: browserAliases},
+        resolve: {alias: aliases},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,

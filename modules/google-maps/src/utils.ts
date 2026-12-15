@@ -59,6 +59,8 @@ export function createDeckInstance(
     ...(!props.gl && {
       deviceProps: {
         ...props.deviceProps,
+        // Overlay picking APIs are synchronous.
+        type: props.deviceProps?.type ?? 'webgl',
         createCanvasContext: {
           ...(typeof props.deviceProps?.createCanvasContext === 'object'
             ? props.deviceProps.createCanvasContext

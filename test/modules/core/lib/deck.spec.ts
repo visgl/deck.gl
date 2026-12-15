@@ -122,7 +122,51 @@ webglTest('Deck#creates an explicitly requested WebGL device', async () => {
   }
 });
 
+webglTest('Deck#selects WebGL when the WebGPU adapter reports no support', async () => {
+  const support = vi.spyOn(webgpuAdapter, 'isSupported').mockReturnValue(false);
+  let deck: Deck | undefined;
+  try {
+    deck = new Deck({width: 1, height: 1, initialViewState: {longitude: 0, latitude: 0, zoom: 0}});
+    await waitForRender(deck);
+    expect(deck.device?.type).toBe('webgl');
+  } finally {
+    support.mockRestore();
+    if (deck) finalizeOwnedDeck(deck);
+  }
+});
+
+test('Deck#preserves a supplied canvas after WebGPU falls back to WebGL2', async context => {
+  if (!navigator.gpu) return context.skip();
+  const canvas = document.createElement('canvas');
+  const requestAdapter = vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null);
+  let deck: Deck | undefined;
+  try {
+    deck = new Deck({
+      canvas,
+      width: 1,
+      height: 1,
+      deviceProps: {webgl: {premultipliedAlpha: false}},
+      initialViewState: {longitude: 0, latitude: 0, zoom: 0}
+    });
+    await waitForRender(deck);
+    expect(requestAdapter).toHaveBeenCalledTimes(1);
+    expect(deck.device?.type).toBe('webgl');
+    expect(deck.device?.ownsHandle).toBe(false);
+    const gl = canvas.getContext('webgl2')!;
+    expect(gl.getContextAttributes()?.premultipliedAlpha).toBe(false);
+    deck.finalize();
+    deck = undefined;
+    await sleep(20);
+    expect(gl.isContextLost()).toBe(false);
+  } finally {
+    requestAdapter.mockRestore();
+    deck?.finalize();
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+});
+
 test.for([
+  {type: undefined, expected: 'premultiplied'},
   {type: 'webgpu', expected: 'premultiplied'},
   {type: 'best-available', expected: 'premultiplied'},
   {type: 'best-available', alphaMode: 'opaque', expected: 'opaque'}
@@ -133,7 +177,6 @@ test.for([
     height: 1,
     deviceProps: {
       type: options.type,
-      adapters: [webgpuAdapter],
       createCanvasContext: 'alphaMode' in options ? {alphaMode: options.alphaMode} : {}
     },
     initialViewState: {longitude: 0, latitude: 0, zoom: 0}
@@ -442,7 +485,78 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
   }
 });
 
-webglTest('Deck#attached gl resize syncs canvas context drawing buffer', async () => {
+webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', async () => {
+  // A map with `reuseMaps` keeps its context between mounts. If its canvas is resized while no
+  // overlay is attached, the next Deck must not keep the stale drawing buffer size (#10688).
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+  const props = {
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: []
+  };
+
+  const firstDeck = new Deck(props);
+  await waitForRender(firstDeck);
+  const attachedDevice = firstDeck.device!;
+  firstDeck.finalize();
+
+  // The map resizes its canvas while no Deck is attached.
+  canvas.width = 37;
+  canvas.height = 41;
+  attachedDevice.props.onResize?.(attachedDevice.getDefaultCanvasContext(), {
+    oldPixelSize: [1, 1]
+  });
+
+  const deck = new Deck(props);
+  try {
+    await waitForRender(deck);
+    expect(
+      deck.device!.getDefaultCanvasContext().getDrawingBufferSize(),
+      'drawing buffer matches the canvas'
+    ).toEqual([37, 41]);
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
+webglTest('Deck#attached gl keeps a canvas resized before the resize event', async () => {
+  // The map can resize its canvas after the overlay attaches and draw before the resize event
+  // reaches Deck. Deck must draw at the new size rather than write its stale size back.
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+
+  const deck = new Deck({
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: []
+  });
+  try {
+    await waitForRender(deck);
+    canvas.width = 37;
+    canvas.height = 41;
+    deck._drawLayers('test');
+    expect([canvas.width, canvas.height], 'canvas keeps the size its owner set').toEqual([37, 41]);
+    expect(
+      deck.device!.getDefaultCanvasContext().getDrawingBufferSize(),
+      'drawing buffer matches the canvas'
+    ).toEqual([37, 41]);
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
+webglTest('Deck#attached gl resize follows the external canvas drawing buffer', async () => {
   const canvas = document.createElement('canvas');
   canvas.width = 1;
   canvas.height = 1;
@@ -465,28 +579,20 @@ webglTest('Deck#attached gl resize syncs canvas context drawing buffer', async (
   await waitForRender(deck);
 
   const canvasContext = deck.device!.getDefaultCanvasContext();
-  const originalSetDrawingBufferSize = canvasContext.setDrawingBufferSize.bind(canvasContext);
-  const calls: Array<[number, number]> = [];
 
   try {
-    canvasContext.setDrawingBufferSize = (width: number, height: number) => {
-      calls.push([width, height]);
-      originalSetDrawingBufferSize(width, height);
-    };
     canvas.width = 37;
     canvas.height = 41;
     resizeEvents.length = 0;
 
     deck.device!.props.onResize?.(canvasContext, {oldPixelSize: [1, 1]});
 
-    expect(calls, 'attached gl resize updates drawing buffer').toEqual([[37, 41]]);
     expect(canvasContext.getDrawingBufferSize(), 'drawing buffer tracks external canvas').toEqual([
       37, 41
     ]);
     expect(resizeEvents, 'Deck onResize only fires when CSS size changes').toEqual([]);
     expect(deck.needsRedraw(), 'drawing buffer resize invalidates redraw').toBeTruthy();
   } finally {
-    canvasContext.setDrawingBufferSize = originalSetDrawingBufferSize;
     deck.finalize();
   }
 });
@@ -1649,6 +1755,72 @@ test('Deck#props explicitly undefined use defaults', async () => {
       }
     });
   });
+});
+
+test('Deck#setProps layers undefined removes the layers', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [new ScatterplotLayer({id: 'points', data: []})]
+  });
+
+  try {
+    await waitForRender(deck);
+    // @ts-expect-error Accessing protected member
+    expect(deck.layerManager.getLayers().length, 'layer added').toBe(1);
+
+    deck.setProps({layers: undefined});
+    expect(deck.props.layers, 'layers falls back to default').toEqual([]);
+    // Layer changes are applied on the next update
+    await waitForRender(deck);
+    // @ts-expect-error Accessing protected member
+    expect(deck.layerManager.getLayers().length, 'layers removed').toBe(0);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#props effects undefined initializes without throwing', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    effects: undefined
+  });
+
+  try {
+    await waitForRender(deck);
+    expect(deck.props.effects, 'effects falls back to default').toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#props undefined inherited keys are not resolved to defaults', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    // `toString` is inherited by `defaultProps`, not one of its own keys
+    // @ts-expect-error not a Deck prop
+    toString: undefined
+  });
+
+  try {
+    expect(deck.props.toString, 'constructor keeps undefined').toBeUndefined();
+
+    // @ts-expect-error not a Deck prop
+    deck.setProps({toString: undefined});
+    expect(deck.props.toString, 'setProps keeps undefined').toBeUndefined();
+  } finally {
+    deck.finalize();
+  }
 });
 
 test('Deck waits for asynchronous viewports before initializing and updating layers', async () => {

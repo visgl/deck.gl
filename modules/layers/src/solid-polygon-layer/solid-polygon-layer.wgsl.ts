@@ -18,7 +18,7 @@ fn apply_polygon_color(
   normal: vec3<f32>,
   position: vec4<f32>
 ) -> vec4<f32> {
-  if (solidPolygon.extruded > 0.5) {
+  if (solidPolygon.extruded != 0) {
     let lightColor = lighting_getLightColor2(
       colors.rgb,
       project.cameraPosition,
@@ -99,7 +99,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   var outp: Varyings;
 
   var pos = attributes.vertexPositions;
-  if (solidPolygon.extruded > 0.5) {
+  if (solidPolygon.extruded != 0) {
     pos.z += attributes.elevations * solidPolygon.elevationScale;
   }
 
@@ -120,7 +120,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   let colors = select(
     attributes.fillColors,
     attributes.lineColors,
-    solidPolygon.isWireframe > 0.5
+    solidPolygon.isWireframe != 0
   );
   outp.vColor = apply_polygon_color(colors, normal, geometry.position);
   outp.pickingColor = geometry.pickingColor;
@@ -189,7 +189,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   let position64Low = mix(pos64Low, nextPos64Low, attributes.positions.x);
 
   var worldPosition = position;
-  if (solidPolygon.extruded > 0.5) {
+  if (solidPolygon.extruded != 0) {
     worldPosition.z += attributes.elevations * attributes.positions.y * solidPolygon.elevationScale;
   }
 
@@ -214,7 +214,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   let colors = select(
     attributes.fillColors,
     attributes.lineColors,
-    solidPolygon.isWireframe > 0.5
+    solidPolygon.isWireframe != 0
   );
   outp.vColor = apply_polygon_color(colors, normal, geometry.position);
   outp.pickingColor = geometry.pickingColor;

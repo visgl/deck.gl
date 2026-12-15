@@ -19,7 +19,6 @@ Run the example from a deck.gl source checkout. From the repository root:
 ```bash
 yarn
 yarn build
-yarn build-private
 npm --prefix examples-v10/proposals/shared-tile-2d-layer run start-local
 ```
 
@@ -28,7 +27,7 @@ To build the example, run `yarn build-private-examples shared-tile-2d-layer`.
 
 ## Website and Documentation
 
-The standalone website route is `/examples-v10/shared-tile-2d-layer`. The `Tile2DLayer` API page
+On the local development website, open `/test/apps/examples-v10/shared-tile-2d-layer`. The `Tile2DLayer` API page
 embeds the same `App` in a bounded container. The website route disables the app's local
 counters so its existing infobox shows the subscription-driven counters once.
 
@@ -56,4 +55,4 @@ default error handler. Respect the [tile usage policy](https://operations.osmfou
 when adapting this example; public OSM tiles are not a bulk-download or offline service.
 
 For more information, check out the
-[documentation of Tile2DLayer](../../../docs/api-reference/proposals/tile-2d-layer.md).
+[documentation of Tile2DLayer](../../../docs/api-reference/geo-layers/tile-2d-layer.md).
