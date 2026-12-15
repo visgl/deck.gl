@@ -47,6 +47,12 @@ export type ThemeWidgetProps = WidgetProps & {
   onThemeModeChange?: (newMode: 'light' | 'dark') => void;
 };
 
+/**
+ * The ThemeWidgets that themed each element, the most recent last. Several can share one element,
+ * such as the map container of two overlays on one map.
+ */
+const THEMED_WIDGETS = new WeakMap<HTMLElement, ThemeWidget[]>();
+
 export class ThemeWidget extends Widget<ThemeWidgetProps> {
   static defaultProps: Required<ThemeWidgetProps> = {
     ...Widget.defaultProps,
@@ -90,11 +96,26 @@ export class ThemeWidget extends Widget<ThemeWidgetProps> {
 
   /** Removes the theme from the element it was applied to. */
   onRemove(): void {
-    if (this._themedElement) {
-      removeStyles(this._themedElement, this.appliedTheme);
-    }
-    this._themedElement = null;
+    this._releaseThemedElement();
     this.appliedTheme = {};
+  }
+
+  /**
+   * Removes this widget's theme from the element it themed. Another ThemeWidget that themed the
+   * same element gets its theme back on it.
+   */
+  private _releaseThemedElement(): void {
+    const element = this._themedElement;
+    if (!element) return;
+    this._themedElement = null;
+    const widgets = (THEMED_WIDGETS.get(element) ?? []).filter(widget => widget !== this);
+    removeStyles(element, this.appliedTheme);
+    if (widgets.length > 0) {
+      THEMED_WIDGETS.set(element, widgets);
+      applyStyles(element, widgets[widgets.length - 1].appliedTheme);
+    } else {
+      THEMED_WIDGETS.delete(element);
+    }
   }
 
   onRenderHTML(rootElement: HTMLElement): void {
@@ -150,12 +171,16 @@ export class ThemeWidget extends Widget<ThemeWidgetProps> {
       return;
     }
 
-    if (this._themedElement) {
-      removeStyles(this._themedElement, this.appliedTheme);
+    if (container !== this._themedElement) {
+      this._releaseThemedElement();
+    } else {
+      removeStyles(container, this.appliedTheme);
     }
     applyStyles(container, themeStyle);
     this._themedElement = container;
     this.appliedTheme = themeStyle;
+    const widgets = (THEMED_WIDGETS.get(container) ?? []).filter(widget => widget !== this);
+    THEMED_WIDGETS.set(container, [...widgets, this]);
 
     const label = themeMode === 'dark' ? this.props.darkModeLabel : this.props.lightModeLabel;
     log.log(1, `Switched theme to ${label}`, themeStyle)();
