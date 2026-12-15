@@ -1577,6 +1577,28 @@ test('Deck#resourceManager', async () => {
   deck.finalize();
 });
 
+test('Deck#view getters before initialization', () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new MapView({id: 'map'}),
+    viewState: {longitude: 0, latitude: 0, zoom: 12}
+  });
+  try {
+    expect(deck.isInitialized, 'deck is not initialized yet').toBe(false);
+    expect(deck.getViews(), 'getViews returns an empty array').toEqual([]);
+    expect(deck.getView('map'), 'getView returns undefined').toBeUndefined();
+    expect(deck.getViewports(), 'getViewports returns an empty array').toEqual([]);
+    expect(
+      deck.getViewports({x: 0, y: 0}),
+      'getViewports with rect returns an empty array'
+    ).toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
+
 test('Deck#getView with single view', async () => {
   await new Promise<void>((resolve, reject) => {
     const deck = new Deck({

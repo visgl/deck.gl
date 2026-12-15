@@ -786,20 +786,28 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return this.viewManager !== null;
   }
 
-  /** Get a list of views that are currently rendered */
+  /**
+   * Get a list of views that are currently rendered.
+   * @returns The rendered views, or an empty array until {@link Deck.isInitialized} is `true`.
+   */
   getViews(): View[] {
-    assert(this.viewManager);
-    return this.viewManager.views;
+    return this.viewManager?.views ?? [];
   }
 
-  /** Get a view by id */
+  /**
+   * Get a view by id.
+   * @param viewId The id of the view to look up.
+   * @returns The matching view, or `undefined` if no view has this id or
+   * until {@link Deck.isInitialized} is `true`.
+   */
   getView(viewId: string): View | undefined {
-    assert(this.viewManager);
-    return this.viewManager.getView(viewId);
+    return this.viewManager?.getView(viewId);
   }
 
-  /** Get a list of viewports that are currently rendered.
+  /**
+   * Get a list of viewports that are currently rendered.
    * @param rect If provided, only returns viewports within the given bounding box.
+   * @returns The rendered viewports, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   getViewports(rect?: {
     x: number;
@@ -808,8 +816,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     height?: number;
     canvasId?: string;
   }): Viewport[] {
-    assert(this.viewManager);
-    return this.viewManager.getViewports(rect);
+    return this.viewManager?.getViewports(rect) ?? [];
   }
 
   /**
