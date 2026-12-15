@@ -18,7 +18,7 @@ dist.webgl-only/
 dist-bundle.js
 
 examples/winds/data/*.html
-examples-v10/winds/data/*.html
+test/apps/examples-v10/winds/data/*.html
 mapbox-token.js
 TODO
 
@@ -27,7 +27,7 @@ mapbox-gl-dev.js
 
 showcases/**/yarn.lock
 test/**/yarn.lock
-!test/apps/examples-v10/website/*/yarn.lock
+!test/apps/examples-v10/**/yarn.lock
 yarn-error.log
 package-lock.json
 

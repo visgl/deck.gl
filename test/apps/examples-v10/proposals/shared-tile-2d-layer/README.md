@@ -19,7 +19,7 @@ Run the example from a deck.gl source checkout. From the repository root:
 ```bash
 yarn
 yarn build
-npm --prefix examples-v10/proposals/shared-tile-2d-layer run start-local
+npm --prefix test/apps/examples-v10/proposals/shared-tile-2d-layer run start-local
 ```
 
 To build the example, run `yarn build-private-examples shared-tile-2d-layer`.
@@ -55,4 +55,4 @@ default error handler. Respect the [tile usage policy](https://operations.osmfou
 when adapting this example; public OSM tiles are not a bulk-download or offline service.
 
 For more information, check out the
-[documentation of Tile2DLayer](../../../docs/api-reference/geo-layers/tile-2d-layer.md).
+[documentation of Tile2DLayer](../../../../../docs/api-reference/geo-layers/tile-2d-layer.md).

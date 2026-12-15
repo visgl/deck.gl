@@ -31,7 +31,7 @@ describe('optional GPU Graph deck.gl integration package isolation', () => {
   test('keeps deck.gl entirely outside graph production imports and dependencies', () => {
     const packageJson = JSON.parse(
       readFileSync(
-        new URL('../../../../node_modules/@luma.gl/graph/package.json', import.meta.url),
+        new URL('../../../../../../node_modules/@luma.gl/graph/package.json', import.meta.url),
         'utf8'
       )
     ) as {
@@ -57,7 +57,10 @@ describe('optional GPU Graph deck.gl integration package isolation', () => {
 
   test('keeps deck.gl and GPU graph dependencies inside the existing private layers package', () => {
     const packageJson = JSON.parse(
-      readFileSync(new URL('../../../../modules/proposals/package.json', import.meta.url), 'utf8')
+      readFileSync(
+        new URL('../../../../../../modules/proposals/package.json', import.meta.url),
+        'utf8'
+      )
     ) as {
       private?: boolean;
       version?: string;
@@ -167,8 +170,8 @@ describe('GPU Graph native deck.gl resident layers', () => {
 
   test('rebinds same-ID Deck node and edge models after replacing graph allocations', () => {
     for (const path of [
-      '../../../../modules/proposals/src/layers/gpu-graph/gpu-graph-node-layer.ts',
-      '../../../../modules/proposals/src/layers/gpu-graph/gpu-graph-edge-layer.ts'
+      '../../../../../../modules/proposals/src/layers/gpu-graph/gpu-graph-node-layer.ts',
+      '../../../../../../modules/proposals/src/layers/gpu-graph/gpu-graph-edge-layer.ts'
     ]) {
       const source = readFileSync(new URL(path, import.meta.url), 'utf8');
 
