@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {subdivideTriangleMesh} from '@math.gl/geometry/polygon';
+import type {CRSEngine} from '@math.gl/geospatial/projection-core';
 import {projectionEngine} from '@math.gl/geospatial/projection';
 import type {CRSInput, ReadonlyCRSDefinition} from '@math.gl/geospatial/crs';
 import {GPUVector} from '@luma.gl/graph/api';
@@ -32,7 +33,8 @@ export type BitmapMappingProps = {
 /** Generates UVs for a CPU-readable mesh, optionally refining its source-space triangles. */
 export function createMappedBitmapMesh(
   props: BitmapMeshProps & BitmapMappingProps & {bounds: BitmapBoundingBox},
-  resolution?: number
+  resolution?: number,
+  engine: CRSEngine = projectionEngine
 ): BitmapMeshProps {
   const mapping = props.imageMapping;
   if (!mapping) throw new Error('Bitmap subdivision requires imageMapping');
@@ -111,7 +113,7 @@ export function createMappedBitmapMesh(
     positions = refined.sourcePositions;
     indices = refined.indices;
   }
-  const projection = projectionEngine.createProjection({
+  const projection = engine.createProjection({
     from: mapping.positionCRS,
     to: mapping.imageCRS
   });

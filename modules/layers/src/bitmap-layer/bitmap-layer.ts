@@ -340,7 +340,8 @@ export default class BitmapLayer<ExtraPropsT extends {} = {}> extends Layer<
         {
           transform: this.usePositionTransforms().transform?.bind(this),
           fp64: this.use64bitPositions(),
-          resolution: subdivisionStep
+          resolution: subdivisionStep,
+          projectionEngine: this.context.projectionEngine
         },
         () => {
           this.state.typedMesh!.bind(this.state.model!);

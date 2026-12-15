@@ -41,6 +41,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 ### Projections
 
+- [**Projection engines**](./api-reference/core/deck.md#projectionengine) — Supply a math.gl `projectionEngine` per Deck instance to resolve view and layer coordinate systems.
 - **Non Web Mercator projections**  —  [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) 🧪 renders longitude/latitude data in a planar projection specified by an EPSG code, PROJ string or prepared math.gl `CRSDescriptor`. Recreating a descriptor without an execution identity on every frame changes the projection signature each time. Reuse the descriptor to avoid unnecessary reprojection.
 - [**Source data CRS**](./developer-guide/coordinate-systems.md#positions) is preserved during loading and projected automatically
 - **Curved geometry** — Set [`resolution`](./api-reference/core/view.md#resolution) to subdivide paths, polygons, and bitmaps so they follow the projection’s curves.

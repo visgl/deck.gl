@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {CRSEngine} from '@math.gl/geospatial/projection-core';
 import {Buffer, type Device, type BufferLayout, type VertexFormat} from '@luma.gl/core';
 import {DynamicBuffer} from '@luma.gl/graph/api';
 import type {GPUVectorModel} from '@luma.gl/engine';
@@ -48,6 +49,7 @@ export class BitmapLayerMesh {
       transform?: (value: number[]) => readonly number[];
       fp64?: boolean;
       resolution?: number;
+      projectionEngine?: CRSEngine;
     },
     changed: () => void,
     failed: (error: Error) => void
@@ -60,7 +62,8 @@ export class BitmapLayerMesh {
         const {createMappedBitmapMesh} = await import('./bitmap-layer-mapping');
         props = createMappedBitmapMesh(
           {...props, bounds: props.bounds ?? [1, 0, 0, 1]},
-          options.resolution
+          options.resolution,
+          options.projectionEngine
         );
       }
       if (!props.positions || !props.texCoords)

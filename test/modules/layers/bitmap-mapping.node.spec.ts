@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {expect, test} from 'vitest';
+import {projectionEngine} from '@math.gl/geospatial/projection';
+import {expect, test, vi} from 'vitest';
 import {
   Field,
   FixedSizeList,
@@ -174,4 +175,17 @@ test('Bitmap mapping retains view subdivision for bounds footprints', () => {
   expect(mesh.positions!.length).toBeGreaterThan(4);
   const uv = values(mesh.texCoords) as number[][];
   expect(uv.every(([u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1)).toBe(true);
+});
+
+test('Bitmap mapping uses the supplied engine for custom source definitions', () => {
+  const engine = Object.create(projectionEngine);
+  engine.createProjection = vi.fn(() =>
+    projectionEngine.createProjection({from: geographic, to: geographic})
+  );
+  createMappedBitmapMesh(
+    {bounds, imageMapping: {...mapping, positionCRS: 'custom-source'}},
+    undefined,
+    engine
+  );
+  expect(engine.createProjection).toHaveBeenCalledWith({from: 'custom-source', to: geographic});
 });

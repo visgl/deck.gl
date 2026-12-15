@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {CRSEngine} from '@math.gl/geospatial/projection-core';
+import {defaultProjectionEngine} from '../utils/crs';
 import {deepEqual} from '../utils/deep-equal';
 import log from '../utils/log';
 import {flatten} from '../utils/flatten';
@@ -91,6 +93,8 @@ type CanvasDimensions = {
 
 /** Internal view, controller, and canvas-routing properties supplied by Deck. */
 type ViewManagerProps<ViewsT extends ViewOrViews> = {
+  /** Optional CRS resolver. Null restores the shared math.gl engine. */
+  projectionEngine?: CRSEngine | null;
   views: ViewsT;
   viewState: ViewStateObject<ViewsT> | null;
   onViewStateChange?: (params: ViewStateChangeParameters<AnyViewStateOf<ViewsT>>) => void;
@@ -111,6 +115,10 @@ type ViewManagerProps<ViewsT extends ViewOrViews> = {
 export default class ViewManager<ViewsT extends View[]> {
   width: number;
   height: number;
+  /** Active resolver for view initialization and viewport construction. */
+  // Distinguish repeated use of the same engine across pending view initializations.
+  private _engineGeneration = 0;
+  private _projectionEngine: CRSEngine = defaultProjectionEngine;
   views: View[];
   viewState: ViewStateObject<ViewsT>;
   controllers: {[viewId: string]: Controller<any> | null};
@@ -285,7 +293,11 @@ export default class ViewManager<ViewsT extends View[]> {
     const target = view && this.controllers[viewId]?._getTransitionTarget();
     const viewport =
       target &&
-      view.makeViewport({viewState: target.viewState, ...this._getCanvasDimensions(view)});
+      view.makeViewport({
+        projectionEngine: this._projectionEngine,
+        viewState: target.viewState,
+        ...this._getCanvasDimensions(view)
+      });
     return viewport ? {...target, viewport} : null;
   }
 
@@ -328,8 +340,14 @@ export default class ViewManager<ViewsT extends View[]> {
 
   /** Update the manager with new Deck props */
   setProps(props: Partial<ViewManagerProps<ViewsT>>) {
-    if (props.views) {
-      this._setViews(props.views);
+    const engine =
+      'projectionEngine' in props
+        ? (props.projectionEngine ?? defaultProjectionEngine)
+        : this._projectionEngine;
+    const changed = engine !== this._projectionEngine;
+    this._projectionEngine = engine;
+    if (props.views || changed) {
+      this._setViews(props.views ?? this.views, changed);
     }
 
     if (props.viewState) {
@@ -420,7 +438,7 @@ export default class ViewManager<ViewsT extends View[]> {
 
   // Update the view descriptor list and set change flag if needed
   // Does not actually rebuild the `Viewport`s until `getViewports` is called
-  private _setViews(views: View[]): void {
+  private _setViews(views: View[], engineChanged = false): void {
     views = flatten(views, Boolean);
 
     const previousViews = this.views;
@@ -431,7 +449,7 @@ export default class ViewManager<ViewsT extends View[]> {
     views = matches.map(({item, previous}) =>
       previous && !this._failedViews.has(previous) && previous.equals(item) ? previous : item
     );
-    const viewsChanged = this._diffViews(views, previousViews);
+    const viewsChanged = engineChanged || this._diffViews(views, previousViews);
     if (viewsChanged) {
       warnDuplicates(matches, 'views');
       for (const view of removed) {
@@ -441,22 +459,27 @@ export default class ViewManager<ViewsT extends View[]> {
     }
 
     this.views = views;
+    if (engineChanged) this._engineGeneration++;
+    const generation = this._engineGeneration;
+    const projectionEngine = this._projectionEngine;
     for (const view of views) {
-      if (previousViews.includes(view)) continue;
+      if (!engineChanged && previousViews.includes(view)) continue;
       this._failedViews.delete(view);
       const onError = (error: Error) => {
+        if (generation !== this._engineGeneration) return;
         this._failedViews.add(view);
         if (!this.views.includes(view)) return;
         if (this._eventCallbacks.onError) this._eventCallbacks.onError(error);
         else log.error(String(error))();
       };
       try {
-        const initialization = view.initialize();
+        const initialization = view.initialize({projectionEngine});
         if (initialization) {
           initialization
             .then(() => {
               // Removed or replaced views cannot invalidate their successors.
-              if (this.views.includes(view)) this.setNeedsUpdate('view initialized');
+              if (generation === this._engineGeneration && this.views.includes(view))
+                this.setNeedsUpdate('view initialized');
             })
             .catch(onError);
         }
@@ -599,6 +622,7 @@ export default class ViewManager<ViewsT extends View[]> {
       onStateChange: this._eventCallbacks.onInteractionStateChange,
       makeViewport: viewState =>
         this.getView(view.id)?.makeViewport({
+          projectionEngine: this._projectionEngine,
           viewState,
           ...this._getCanvasDimensions(view)
         }),
@@ -656,7 +680,12 @@ export default class ViewManager<ViewsT extends View[]> {
       const view = views[i];
       const {width, height} = this._getCanvasDimensions(view);
       const viewState = this.getViewState(view);
-      const viewport = view.makeViewport({viewState, width, height});
+      const viewport = view.makeViewport({
+        projectionEngine: this._projectionEngine,
+        viewState,
+        width,
+        height
+      });
       if (matches[i].duplicate) {
         if (viewport) {
           this._viewports.unshift(viewport);
