@@ -289,7 +289,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   static layerName: string = 'Layer';
 
   /** Framework-owned lifecycle state maintained by the layer manager. */
-  internalState: LayerState<this> | null = null;
+  declare internalState: LayerState<this> | null;
 
   /** Tracks the layer’s current lifecycle stage. */
   lifecycle: Lifecycle = LIFECYCLE.NO_STATE; // Helps track and debug the life cycle of the layers
@@ -940,7 +940,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       /* eslint-enable accessor-pairs */
 
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-      this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
 
       // Ensure any async props are updated
       this.internalState.setAsyncProps(this.props);
@@ -952,7 +951,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       for (const extension of this.props.extensions) {
         extension.initializeState.call(this, this.context, extension);
       }
-      // End subclass lifecycle methods
+
+      // Initial overrides define the starting values. Only subsequent writes transition.
+      this.internalState.onEffectivePropsUpdated = (layer, props, oldProps) => {
+        layer.#diffProps(props, oldProps);
+        layer.setNeedsUpdate();
+      };
 
       // initializeState callback tends to clear state
       this.setChangeFlags({
@@ -987,11 +991,23 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // We keep the state ref on old layers to support async actions
     // oldLayer.state = null;
 
-    // Ensure any async props are updated
-    this.internalState.setAsyncProps(this.props);
+    // Synchronous onDataLoad callbacks can publish overrides during ownership transfer.
+    this.internalState.deferDerivedProps = true;
+    try {
+      const previous = this.internalState.getEffectiveProps(oldLayer.props);
+      this.internalState.setAsyncProps(this.props);
 
-    this.#updateAccessorQueries();
-    this.#diffProps(this.props, this.internalState.getOldProps() as Layer<PropsT>['props']);
+      this.#updateAccessorQueries();
+      if (this.internalState.hasOverriddenChanges(this.props)) {
+        this.setChangeFlags({propsChanged: 'overridden input changed'});
+      }
+      this.#diffProps(
+        this.internalState.getEffectiveProps(this.props),
+        this.internalState.getPropsForDiff(previous)
+      );
+    } finally {
+      this.internalState.flushDerivedProps();
+    }
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
@@ -1030,10 +1046,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // Which would make the "active" viewport different from the shared context
     context.viewport = internalState.viewport || currentViewport;
     // Overwrite this.props during update to use in-transition prop values
+    internalState.deferDerivedProps = true;
     this.props = propsInTransition;
 
     try {
-      const updateParams = this.#getUpdateParams();
+      const updateParams = this.#getUpdateParams(propsInTransition);
       const oldModels = this.getModels();
       const coordinateSystemChanged = !areCRSEqual(
         updateParams.props.coordinateSystem,
@@ -1096,6 +1113,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       internalState.needsUpdate = false;
       internalState.preprojectionChanged = false;
       internalState.resetOldProps();
+      internalState.flushDerivedProps();
     }
   }
 
@@ -1142,6 +1160,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // `internalState.propsInTransition` could be missing if `updateState` failed
     // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
     this.props = this.internalState.propsInTransition || currentProps;
+    this.internalState!.deferDerivedProps = true;
 
     try {
       // TODO/ib - hack move to luma Model.draw
@@ -1168,6 +1187,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.#drawWithRenderPassParameters(opts);
     } finally {
       this.props = currentProps;
+      this.internalState!.flushDerivedProps();
     }
 
     // End lifecycle method
@@ -1810,16 +1830,17 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   #updateUniformTransition(): Layer<PropsT>['props'] {
     // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
     const {uniformTransitions} = this.internalState;
+    const baseProps = this.internalState!.getEffectiveProps(this.props);
     if (uniformTransitions.active) {
       // clone props
       const propsInTransition = uniformTransitions.update();
-      const props = Object.create(this.props);
+      const props = Object.create(baseProps);
       for (const key in propsInTransition) {
         Object.defineProperty(props, key, {value: propsInTransition[key]});
       }
       return props;
     }
-    return this.props;
+    return baseProps;
   }
 
   /** Binds changed attribute vectors and grouped buffers to a GPU vector model. */
@@ -1986,14 +2007,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   /** Collects the current inputs for the layer lifecycle update. */
-  #getUpdateParams(): UpdateParameters<Layer<PropsT>> {
+  #getUpdateParams(
+    props = this.internalState!.getEffectiveProps(this.props)
+  ): UpdateParameters<Layer<PropsT>> {
     return {
-      props: this.props,
-      // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-      oldProps: this.internalState.getOldProps() as PropsT,
+      props,
+      oldProps: this.internalState!.getOldEffectiveProps(),
       context: this.context,
-      // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-      changeFlags: this.internalState.changeFlags
+      changeFlags: this.internalState!.changeFlags
     };
   }
 
@@ -2023,13 +2044,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
     this.internalState.needsRedraw = this.internalState.needsRedraw && !opts.clearRedrawFlags;
     return redraw;
-  }
-
-  /** Callback when asyn prop is loaded */
-  #onAsyncPropUpdated(): void {
-    // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-    this.#diffProps(this.props, this.internalState.getOldProps());
-    this.setNeedsUpdate();
   }
 }
 
