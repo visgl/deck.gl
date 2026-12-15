@@ -2,21 +2,21 @@
 
 * **Authors**: Ib Green, Chris Gervang
   * Builds on Ib's `ShadowMapEffect` (#11355) and luma.gl's `ShadowMapRenderer` and hybrid shadow RFC. The later API follows Ib's proposal in the #11363 discussion.
-* **Date**: Nov 2026
-* **Status**: Draft for discussion
+* **Date**: Nov 2026, updated Dec 2026
+* **Status**: The v10 step is implemented in #11575. The later step is a proposal.
 
 References:
 
 * [RFC: Shadow for directional lights](../v7.2/shadow-for-directional-lights.md) (v7.2, approved)
 * luma.gl [RFC: High-Quality Hybrid Shadow System](https://github.com/visgl/luma.gl/blob/master/dev-docs/RFCs/vNext/hybrid-shadow-system-rfc.md)
 * luma.gl [contact shadows](https://github.com/visgl/luma.gl/blob/v10.0.0/docs/api-reference/engine/lighting/contact-shadows.md)
-* #11355 (`ShadowMapEffect`), #11353 (closed WebGPU port of `_shadow`), #11361, trackers #9504 and #10712
+* #11355 (`ShadowMapEffect`), #11353 (closed WebGPU port of `_shadow`), #11361, #11575 (`castShadows`), trackers #9504 and #10712
 
 ## Abstract
 
-luma.gl's `ShadowMapRenderer` gives deck.gl soft, cascaded shadows on WebGPU and WebGL2. This RFC proposes how deck.gl exposes it, in two steps:
+luma.gl's `ShadowMapRenderer` gives deck.gl soft, cascaded shadows on WebGPU and WebGL2. This RFC describes how deck.gl exposes it, in two steps:
 
-* **v10: the v9 API on the new renderer.** Apps keep `LightingEffect` and turn on shadows with a flag on the light. `LightingEffect` renders them with `ShadowMapRenderer` on both backends. This keeps the v10 scope to WebGPU parity with v9.
+* **v10: the v9 API on the new renderer.** Apps keep `LightingEffect` and turn on shadows with a flag on the light. `LightingEffect` renders them with `ShadowMapRenderer` on both backends. This kept the v10 scope to WebGPU parity with v9, and shipped in #11575.
 * **After v10: a `lights` prop and separate shadow effects.** Lights move to a Deck prop, and each shadow method becomes its own effect that reads the lights. The per-light flag keeps its name, so apps don't change it twice.
 
 ## Background
@@ -24,8 +24,9 @@ luma.gl's `ShadowMapRenderer` gives deck.gl soft, cascaded shadows on WebGPU and
 * The v7.2 RFC made `DirectionalLight` the public interface for shadows, with `_shadow: true` and the layer prop `shadowEnabled`.
 * `ShadowMapRenderer` (`@luma.gl/engine/lighting`) owns the shadow maps and records the depth draws an app supplies. It supports cascaded directional lights, spot lights and point lights, up to 4 of each on luma.gl master. It runs on WebGPU and WebGL2.
 * luma.gl also has screen-space contact shadows, a separate pass that reads scene depth. Its hybrid shadow RFC runs shadow maps and contact shadows together.
-* #11353, a WebGPU port of `_shadow`, was closed. #11355 added `ShadowMapEffect`, a WebGPU-only effect with its own `direction`, and shipped in 10.0.0-alpha.3. Per #11361, `_shadow` stays WebGL-only for now.
-* #11317 (open) makes standalone Deck instances prefer WebGPU, and fall back to WebGL2 when no WebGPU adapter is available.
+* #11353, a WebGPU port of `_shadow`, was closed. #11355 added `ShadowMapEffect`, a WebGPU-only effect with its own `direction`, and shipped in 10.0.0-alpha.3. At that point `_shadow` was WebGL-only (#11361).
+* #11575 added `castShadows` on both backends, and made `_shadow` a deprecated alias for it.
+* #11317 makes standalone Deck instances prefer WebGPU, and fall back to WebGL2 when no WebGPU adapter is available.
 * Lighting is not an effect in the render-pipeline sense. Material shaders compute it from an array of light uniforms, and it adds no render stage. Shadows do add stages.
 
 ## Goals
@@ -60,12 +61,18 @@ new Deck({
 }
 ```
 
-* **`castShadows`** (`boolean`, optional) is a new light prop. Default: `false`. Several lights can cast shadows at once, up to the renderer's limits.
-* **`_shadow`** becomes a deprecated alias for `castShadows`, with a warning, and is removed in v11.
-* **`LightingEffect`** creates a `ShadowMapRenderer` when any of its lights casts shadows, passes those lights to it each frame, and draws the casters. When no light casts shadows, it renders as it does today. Apps may turn shadows off for a while by clearing the flag.
-* **Both backends.** The caster pass and receiver from #11355 move into `LightingEffect`, with GLSL versions of the WGSL injections for WebGL2.
+Implemented in #11575. The user-facing description is the [shadows guide](../../../docs/developer-guide/shadows.md).
+
+* **`castShadows`** (`boolean`, optional) is a light prop on `DirectionalLight` and `SunLight`. Default: `false`.
+* **Each light decides for itself.** A light casts only if it has `castShadows`. In v9, one light with `_shadow` made every directional light of the effect cast.
+* **Up to 4 lights cast at once.** Further casting lights still light the scene but cast no shadows, and deck.gl logs a warning.
+* **Several casting lights share the tint.** The shadow strength is the average over the casting lights: a point in the shadow of one of two casting lights gets half of the `shadowColor` tint.
+* **`_shadow`** is a deprecated alias for `castShadows`, with a warning, and is removed in v11.
+* **`LightingEffect`** creates a `ShadowMapRenderer` when any of its lights casts shadows, passes those lights to it each frame, and draws the casters into cascades. When no light casts shadows, it renders as it did before. Apps may turn shadows off for a while by clearing the flag.
+* **Both backends.** The caster pass and receiver have WGSL and GLSL versions.
 * **`shadowColor`** and the layer prop `shadowEnabled` keep their meaning.
-* **`ShadowMapEffect`** stays experimental in v10, or is removed before the release. See the questions below.
+* **Shadow quality** is the renderer's default. See the questions below.
+* **`ShadowMapEffect`** is still exported, and runs on WebGPU only, for one light and one viewport. It must not be combined with `castShadows`. See the questions below.
 
 ## After v10: `lights` prop and shadow effects
 
@@ -120,25 +127,29 @@ A useful test: two directional lights with different colors, only one casting sh
 
 ## Rendering constraints
 
-These apply to both steps.
+These apply to both steps. Each one says what v10 does.
 
-* **Interleaved mode.** MapLibre and Mapbox interleaved mode uses WebGL2. Deck runs `preRender` once per layer group with that group's `layerFilter`, so each group would build its own shadow map with only its own casters. The RFC needs a v10 scope for interleaved mode.
-* **`SunLight`.** `SunLight` computes its direction per viewport and rotates it on `GlobeView`. The shadow camera must take the projected direction, not a static one.
-* **Attenuation, not tint.** Today the shadow mixes the final color toward `shadowColor`. That also darkens ambient light and faces that already point away from the light. Per-light shadows need the factor inside each light's direct term, as luma.gl does for PBR.
-* **Views.** `ShadowMapEffect` skips `repeat: true` and multi-view setups today. The `LightingEffect` shadow path does not skip them, so v10 must keep that. The RFC needs a support matrix per view type.
+* **Interleaved mode.** MapLibre and Mapbox interleaved mode uses WebGL2. Deck runs `preRender` once per layer group with that group's `layerFilter`. In v10 each group renders its own shadows, so a layer receives shadows only from layers in its own group.
+* **`SunLight`.** `SunLight` computes its direction per viewport and rotates it on `GlobeView`. In v10 the shadow camera takes the projected direction, so shadows follow a `SunLight`, including on `GlobeView`.
+* **Tint, not attenuation.** In v10 the shadow still mixes the final color toward `shadowColor`. That also darkens ambient light, the other lights, and faces that already point away from the light. Per-light shadows need the factor inside each light's direct term, as luma.gl does for PBR. That is left for the later step.
+* **Views.** In v10 shadows are fitted to the first viewport. Other views, and repeated copies of the world in a map view, use the same shadows and are fully lit outside them. `MapView`, `GlobeView` and terrain are supported. `OrbitView` and `OrthographicView` are not: shadows can be missing or misplaced there.
+* **Large pitched maps.** One shadow map over the whole frustum gives coarse edges (#10913, closed). In v10 the cascades of `ShadowMapRenderer` keep shadows sharp both near the camera and far from it, on both backends.
 * **Layer props.** `shadowEnabled` controls only whether a layer casts. `LightingEffect` does not take part in picking.
-* **Cost.** There is no performance budget yet for shadow passes.
+* **Cost.** Every casting layer is drawn again for each cascade of each casting light. There is no performance budget yet for shadow passes.
 
 ## Questions for discussion
 
-1. Where does shadow quality go in v10? `LightingEffect`'s props are a map of lights, so it could be `castShadows: {quality}` on the light, or a separate `LightingEffect` setting.
-2. Does `ShadowMapEffect` stay in v10 as an experimental export, or is it removed before the release and brought back as the later effect?
-3. Does the shadow factor move into each light's direct term in v10, or stay a tint toward `shadowColor` for now?
-4. What is the v10 scope for interleaved mode?
-5. After v10: should `lights` be per-view as well as per-Deck, and should deck.gl expose contact shadows?
+1. Where does shadow quality go? v10 uses the renderer's default, and `LightingEffect` has a TODO that waits on this answer. `LightingEffect`'s props are a map of lights, so it could be `castShadows: {quality}` on the light, or a separate `LightingEffect` setting.
+2. Does `ShadowMapEffect` stay in v10 as an experimental export, or is it removed before the release and brought back as the later effect? Today the only thing it offers over `castShadows` is a `quality` preset.
+3. After v10: does the shadow factor move into each light's direct term, replacing the tint toward `shadowColor`?
+4. After v10: should `lights` be per-view as well as per-Deck, and should deck.gl expose contact shadows?
 
-## Follow-ups that apply to both steps
+Answered by #11575: the v10 scope for interleaved mode, and tint over attenuation for v10. See "Rendering constraints".
 
-* Reset the caster state for the collision pass. See the #11355 review.
-* Rewrite the reference page in the standard prop format, and add a whats-new entry.
-* Add render cases on both backends: one light, a layer with `shadowEnabled: false`, an off-center camera, and the two-light order test above.
+## Follow-ups
+
+* #11566: `shadowEnabled: false` on a composite layer, such as `TextLayer`, does not stop its sublayers from casting. Add a render case with a composite layer.
+* #11567: replacing `LightingEffect` with a new instance draws a wrong frame, and deck.gl does not draw again until another change. Add a render case that replaces the effect between frames.
+* Shadows in `OrbitView` and `OrthographicView`.
+
+Done in #11575: the caster state is reset for passes that do not include the effect, such as the collision pass; the reference pages and a whats-new entry; and render cases for one light, an off-center camera, and the two-light order test above.
