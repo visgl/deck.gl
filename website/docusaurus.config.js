@@ -143,10 +143,8 @@ const config = {
           includeDocs: true,
           includeVersionedDocs: false,
           includeGeneratedIndex: true,
-          // Exclude the example catalogs and internal test tracker.
-          excludeRoutes: [...exampleCatalogs.map(({route}) => `/${route}/**`), '/docs/TEST-STATUS'].map(
-            prefixWebsiteRoute
-          )
+          // Exclude the example catalogs.
+          excludeRoutes: exampleCatalogs.map(({route}) => `/${route}/**`).map(prefixWebsiteRoute)
         }
       }
     ],
