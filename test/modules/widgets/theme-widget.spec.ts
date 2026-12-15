@@ -222,3 +222,29 @@ test('ThemeWidget - applies theme to the theme root that holds widgets outside t
     themeRoot.remove();
   }
 });
+
+test('ThemeWidget - removes its theme from a theme root that outlives it', async () => {
+  const darkModeTheme = {'--button-background': 'rgb(10, 10, 10)'};
+  // Like the map container of MapboxOverlay, which stays after the overlay is removed
+  const themeRoot = document.createElement('div');
+  themeRoot.className = 'deck-widget-theme-root';
+  const corner = themeRoot.appendChild(document.createElement('div'));
+  document.body.append(themeRoot);
+  const widget = new ThemeWidget({initialThemeMode: 'dark', darkModeTheme, _container: corner});
+
+  try {
+    testInstance = new WidgetTester({widgets: [widget]});
+    await testInstance.idle();
+    expect(themeRoot.style.getPropertyValue('--button-background')).toBe('rgb(10, 10, 10)');
+
+    testInstance.setProps({widgets: []});
+    expect(themeRoot.style.getPropertyValue('--button-background'), 'Theme removed').toBe('');
+
+    // The same instance, added again, themes the root again
+    testInstance.setProps({widgets: [widget]});
+    await testInstance.idle();
+    expect(themeRoot.style.getPropertyValue('--button-background')).toBe('rgb(10, 10, 10)');
+  } finally {
+    themeRoot.remove();
+  }
+});

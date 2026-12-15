@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {log, _deepEqual as deepEqual, _applyStyles as applyStyles} from '@deck.gl/core';
+import {
+  log,
+  _deepEqual as deepEqual,
+  _applyStyles as applyStyles,
+  _removeStyles as removeStyles
+} from '@deck.gl/core';
 import {Widget, type WidgetProps, type WidgetPlacement} from '@deck.gl/core';
 import {render} from 'preact';
 // import {useCallback} from 'preact/hooks';
@@ -63,6 +68,12 @@ export class ThemeWidget extends Widget<ThemeWidgetProps> {
   placement: WidgetPlacement = 'top-left';
   themeMode: 'light' | 'dark' = 'dark';
   appliedTheme: DeckWidgetTheme = {};
+  /**
+   * The element that `appliedTheme` was written to. It can outlive the widget, as the map
+   * container does with MapboxOverlay and MapLibreOverlay, so the theme is removed from it when
+   * the widget is removed.
+   */
+  private _themedElement: HTMLElement | null = null;
 
   constructor(props: ThemeWidgetProps = {}) {
     super(props);
@@ -75,6 +86,15 @@ export class ThemeWidget extends Widget<ThemeWidgetProps> {
     this.placement = props.placement ?? this.placement;
     this.viewId = props.viewId ?? this.viewId;
     super.setProps(props);
+  }
+
+  /** Removes the theme from the element it was applied to. */
+  onRemove(): void {
+    if (this._themedElement) {
+      removeStyles(this._themedElement, this.appliedTheme);
+    }
+    this._themedElement = null;
+    this.appliedTheme = {};
   }
 
   onRenderHTML(rootElement: HTMLElement): void {
@@ -120,17 +140,21 @@ export class ThemeWidget extends Widget<ThemeWidgetProps> {
   /** Apply theme styling without changing internal state */
   _applyTheme(themeMode: 'light' | 'dark', rootElement: HTMLElement) {
     const themeStyle = themeMode === 'dark' ? this.props.darkModeTheme : this.props.lightModeTheme;
-    if (deepEqual(themeStyle, this.appliedTheme, 1)) {
-      return;
-    }
     // An overlay that puts widgets outside deck.gl's widget container, as MapboxOverlay and
     // MapLibreOverlay do in the map's control corners, marks an element that holds every widget
     const container =
       rootElement.closest<HTMLElement>('.deck-widget-theme-root') ||
       rootElement.closest<HTMLElement>('.deck-widget-container');
     if (!container) return;
+    if (container === this._themedElement && deepEqual(themeStyle, this.appliedTheme, 1)) {
+      return;
+    }
 
+    if (this._themedElement) {
+      removeStyles(this._themedElement, this.appliedTheme);
+    }
     applyStyles(container, themeStyle);
+    this._themedElement = container;
     this.appliedTheme = themeStyle;
 
     const label = themeMode === 'dark' ? this.props.darkModeLabel : this.props.lightModeLabel;
