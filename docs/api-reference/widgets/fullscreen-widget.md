@@ -80,7 +80,7 @@ The `FullscreenWidget` accepts the generic [`WidgetProps`](../core/widget.md#wid
 
 * Default: `undefined`
 
-A [compatible DOM element](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullScreen#Compatible_elements) which should be made full screen. By default, the element that holds the deck.gl canvas is made full screen. With [`MapboxOverlay`](../mapbox/mapbox-overlay.md#using-widgets) or [`MapLibreOverlay`](../maplibre/overview.md#using-widgets), a widget with `viewId: 'mapbox'` or `viewId: 'maplibre'` makes the map container full screen.
+A [compatible DOM element](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullScreen#Compatible_elements) which should be made full screen. By default, the element that holds the deck.gl canvas is made full screen. With [`MapboxOverlay`](../mapbox/mapbox-overlay.md#using-widgets) or [`MapLibreOverlay`](../maplibre/overview.md#using-widgets), a widget with `viewId: 'mapbox'` or `viewId: 'maplibre'` makes the map container full screen. More generally, a widget mounted outside that element, as with [`_container`](../core/widget.md#_container), makes the closest element that holds both the canvas and the widget full screen.
 
 #### `enterLabel` (string, optional) {#enterlabel}
 
