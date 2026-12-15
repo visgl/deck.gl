@@ -25,6 +25,10 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 - [**Arc height**](./api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
 - [**GPU vectors**](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) — Layers now accept chunked GPU buffers enabling integration with luma.gl’s new GPU Graph. Arc, Line, Column, and GridCell accept packed XY position buffers.
 
+### Data loading
+
+- `dataTransform` accepts promises. Loading indicators stay active through the transform and SQL accessor evaluation.
+
 ### Apache Arrow
 
 - [**Arrow data**](./api-reference/core/layer.md#data) — The Layer `data` prop now supports Arrow tables
