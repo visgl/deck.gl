@@ -177,7 +177,7 @@ Import `postProcessGLTF` from `@luma.gl/engine/gltf`; the legacy loaders.gl post
 
 `@luma.gl/shadertools` becomes `@luma.gl/shaders`. The glTF, effects, text, splats, and Arrow rendering integrations move to the corresponding `@luma.gl/engine` subpaths. Use `@luma.gl/engine/text/2d` for the 2D renderer and `@luma.gl/engine/text/fonts` for font atlases.
 
-Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points. Graph inspectors are available from `@luma.gl/graph/api/diagnostics`. Use `@luma.gl/graph/gpgpu` for evaluator operations. WebGPU evaluator operations use `/gpgpu/webgpu`. Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to `@luma.gl/core/test-utils`. The Arrow integration is now published, so website builds no longer require a pinned luma.gl source checkout.
+Import typed GPU columns and command graphs from `@luma.gl/graph/api`, which replaces the `/gpu-data`, `/gpu-tables`, `/gpu-core`, and `/gpu-graph` entry points. Graph inspectors are available from `@luma.gl/graph/api/diagnostics`. Use `@luma.gl/graph/gpgpu` for evaluator operations. WebGPU evaluator operations use `/gpgpu/webgpu`. Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to `@luma.gl/core/test-utils`.
 
 Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. For glTF loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release its shared geometry and materials.
 
@@ -207,9 +207,9 @@ Register `ShaderInjectionTarget` descriptors with `addShaderInjectionTarget`, us
 
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
 
-`RenderPassParameters.colorMask` is removed in alpha.10. Set `colorMask` on layer or model pipeline parameters instead. `LayersPassRenderOptions.colorMask` still applies to layer draws and preserves masked WebGL attachment clears.
+`RenderPassParameters.colorMask` is removed. Set `colorMask` on layer or model pipeline parameters instead. `LayersPassRenderOptions.colorMask` still applies to layer draws and preserves masked WebGL attachment clears.
 
-`RenderPass.withParameters` is removed in alpha.11. For custom render-pass state overrides, save `renderPass.getParameters()`, apply overrides with `setParameters`, and restore the saved parameters in a `finally` block. Deck.gl handles this for layer and extension draws.
+`RenderPass.withParameters` is removed. For custom render-pass state overrides, save `renderPass.getParameters()`, apply overrides with `setParameters`, and restore the saved parameters in a `finally` block. Deck.gl handles this for layer and extension draws.
 
 ### loaders.gl and math.gl v5[​](#loadersgl-and-mathgl-v5 "Direct link to loaders.gl and math.gl v5")
 
