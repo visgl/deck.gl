@@ -128,6 +128,9 @@ export default function App({
             widthMinPixels: 4
           })
       ];
+    },
+    updateTriggers: {
+      renderSubLayers: [showBorder]
     }
   });
 
