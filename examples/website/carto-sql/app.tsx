@@ -47,8 +47,11 @@ function useCameraRotation(mapRef: MapRef | null) {
     if (!mapRef || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return undefined;
     }
+    /** The MapLibre map that owns the camera. */
     const map = mapRef.getMap();
+    /** False once the user has interacted with the map. */
     let rotating = true;
+    /** Starts the next turn of the camera, unless the user has taken over. */
     const rotate = () => {
       if (rotating) {
         map.easeTo({
@@ -58,13 +61,14 @@ function useCameraRotation(mapRef: MapRef | null) {
         });
       }
     };
-    // These fire before MapLibre stops the running `easeTo`, so the next step doesn't start.
+    /** Runs before MapLibre stops the running `easeTo`, so the next step doesn't start. */
     const stopRotation = () => {
       rotating = false;
     };
+    /** Map events that mean the user is moving the camera. */
     const userEvents = ['mousedown', 'touchstart', 'wheel'] as const;
     for (const type of userEvents) map.on(type, stopRotation);
-    // MapLibre has no map event for its keyboard handler
+    /** The map's element. MapLibre has no map event for its keyboard handler. */
     const container = map.getContainer();
     container.addEventListener('keydown', stopRotation, true);
     map.on('moveend', rotate);
