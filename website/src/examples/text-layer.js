@@ -29,6 +29,9 @@ class TextDemo extends Component {
   /** Base map style used by the demo. */
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** This demo's map does not rotate. */
+  static mapTip = null;
+
   /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {
     return (

@@ -844,7 +844,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return this.eventManagers[canvasId] || this.eventManager;
   }
 
-  /** Query the object rendered on top at a given point */
+  /**
+   * Query the object rendered on top at a given point
+   * @returns The picked object's info, or `null` if nothing is found or
+   * until {@link Deck.isInitialized} is `true`.
+   */
   async pickObjectAsync(opts: {
     /** x position in pixels */
     x: number;
@@ -859,6 +863,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If `true`, `info.coordinate` will be a 3D point by unprojecting the `x, y` screen coordinates onto the picked geometry. Default `false`. */
     unproject3D?: boolean;
   }): Promise<PickingInfo | null> {
+    if (!this.deckPicker) {
+      return null;
+    }
     const infos = (await this._pickAsync('pickObjectAsync', 'pickObject Time', opts)).result;
     return infos.length ? infos[0] : null;
   }
@@ -866,6 +873,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Query all objects rendered on top within a bounding box
    * @note Caveat: this method performs multiple async GPU queries, so state could potentially change between calls.
+   * @returns The unique picked objects' infos, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   async pickObjectsAsync(opts: {
     /** Left of the bounding box in pixels */
@@ -883,12 +891,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If specified, limits the number of objects that can be returned. */
     maxObjects?: number | null;
   }): Promise<PickingInfo[]> {
+    if (!this.deckPicker) {
+      return [];
+    }
     return await this._pickAsync('pickObjectsAsync', 'pickObjects Time', opts);
   }
 
   /**
    * Query the object rendered on top at a given point
    * @deprecated WebGL only. Use `pickObjectsAsync` instead
+   * @returns The picked object's info, or `null` if nothing is found or
+   * until {@link Deck.isInitialized} is `true`.
    */
   pickObject(opts: {
     /** x position in pixels */
@@ -904,6 +917,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If `true`, `info.coordinate` will be a 3D point by unprojecting the `x, y` screen coordinates onto the picked geometry. Default `false`. */
     unproject3D?: boolean;
   }): PickingInfo | null {
+    if (!this.deckPicker) {
+      return null;
+    }
     const infos = this._pick('pickObject', 'pickObject Time', opts).result;
     return infos.length ? infos[0] : null;
   }
@@ -911,6 +927,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Query all rendered objects at a given point
    * @deprecated WebGL only. Use `pickObjectsAsync` instead
+   * @returns The picked objects' infos, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   pickMultipleObjects(opts: {
     /** x position in pixels */
@@ -928,6 +945,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If `true`, `info.coordinate` will be a 3D point by unprojecting the `x, y` screen coordinates onto the picked geometry. Default `false`. */
     unproject3D?: boolean;
   }): PickingInfo[] {
+    if (!this.deckPicker) {
+      return [];
+    }
     opts.depth = opts.depth || 10;
     return this._pick('pickObject', 'pickMultipleObjects Time', opts).result;
   }
@@ -935,6 +955,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Query all objects rendered on top within a bounding box
    * @deprecated WebGL only. Use `pickObjectsAsync` instead
+   * @returns The unique picked objects' infos, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   pickObjects(opts: {
     /** Left of the bounding box in pixels */
@@ -952,6 +973,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If specified, limits the number of objects that can be returned. */
     maxObjects?: number | null;
   }): PickingInfo[] {
+    if (!this.deckPicker) {
+      return [];
+    }
     return this._pick('pickObjects', 'pickObjects Time', opts);
   }
 
@@ -1715,9 +1739,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       _pickRequest.canvasId = canvasId;
     }
 
-    if (this.layerManager) {
-      this.layerManager.context.mousePosition = {x: _pickRequest.x, y: _pickRequest.y};
-    }
+    // Also reached by map overlays, which forward the map's pointer events to this method
+    this.layerManager?.setMousePosition({x: _pickRequest.x, y: _pickRequest.y});
 
     _pickRequest.event = event;
   };

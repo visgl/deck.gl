@@ -5,6 +5,7 @@
 import {afterAll, test, expect, vi} from 'vitest';
 
 import {Deck} from '@deck.gl/core';
+import {BrushingExtension} from '@deck.gl/extensions';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
 import mapboxgl from 'mapbox-gl';
@@ -505,6 +506,35 @@ test('MapboxOverlay#overlaid', async () => {
   map.setZoom(4);
   map.triggerRepaint();
   await renderPromise;
+});
+
+test('MapboxOverlay#overlaid redraws brushing layers when the map pointer moves', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14
+  });
+  const overlay = new MapboxOverlay({
+    device: overlaidTestDevice,
+    layers: [
+      new ScatterplotLayer({
+        id: 'brushing',
+        data: [{position: [-122.45, 37.78]}],
+        extensions: [new BrushingExtension()]
+      })
+    ]
+  });
+  map.addControl(overlay);
+  const deck = overlay._deck;
+  // @ts-expect-error layerManager is protected
+  await expect.poll(() => deck.isInitialized && deck.layerManager.getLayers().length).toBe(1);
+
+  for (const type of ['mousemove', 'mouseout']) {
+    deck.needsRedraw({clearRedrawFlags: true});
+    map.fire({type, point: {x: 1, y: 1}, originalEvent: {clientX: 1, clientY: 1}});
+    expect(deck.needsRedraw(), type).toBeTruthy();
+  }
+
+  map.removeControl(overlay);
 });
 
 test('MapboxOverlay#overlaidNoIntitalLayers', async () => {

@@ -1599,6 +1599,26 @@ test('Deck#view getters before initialization', () => {
   }
 });
 
+test('Deck#picking before initialization', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new MapView({id: 'map'}),
+    viewState: {longitude: 0, latitude: 0, zoom: 12}
+  });
+  try {
+    expect(deck.isInitialized, 'deck is not initialized yet').toBe(false);
+    expect(deck.pickObject({x: 0, y: 0}), 'pickObject returns null').toBeNull();
+    expect(deck.pickMultipleObjects({x: 0, y: 0}), 'pickMultipleObjects returns []').toEqual([]);
+    expect(deck.pickObjects({x: 0, y: 0}), 'pickObjects returns []').toEqual([]);
+    expect(await deck.pickObjectAsync({x: 0, y: 0}), 'pickObjectAsync resolves null').toBeNull();
+    expect(await deck.pickObjectsAsync({x: 0, y: 0}), 'pickObjectsAsync resolves []').toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
+
 test('Deck#getView with single view', async () => {
   await new Promise<void>((resolve, reject) => {
     const deck = new Deck({

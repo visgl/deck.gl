@@ -92,7 +92,9 @@ function useSharedDeviceCanvas(device) {
 }
 
 export default function makeExample(DemoComponent, {isInteractive = true, style} = {}) {
-  const {parameters = {}, mapStyle} = DemoComponent;
+  // A base map handles its own gestures: MapLibre rotates on ctrl-drag. Demos whose camera
+  // deck.gl controls set `mapTip`.
+  const {parameters = {}, mapStyle, mapTip = 'Hold down ctrl to rotate'} = DemoComponent;
   const defaultParams = Object.keys(parameters).reduce((acc, name) => {
     acc[name] = normalizeParam(parameters[name]);
     return acc;
@@ -204,7 +206,7 @@ export default function makeExample(DemoComponent, {isInteractive = true, style}
             </InfoPanel>
           )}
 
-          {isInteractive && mapStyle && <MapTip>Hold down shift to rotate</MapTip>}
+          {isInteractive && mapStyle && mapTip && <MapTip>{mapTip}</MapTip>}
         </DemoContainer>
       </ExampleLayout>
     );
