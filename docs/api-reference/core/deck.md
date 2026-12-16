@@ -805,7 +805,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickObjectsAsync` {#pickobjectsasync}
@@ -828,7 +828,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -856,7 +856,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickMultipleObjects` {#pickmultipleobjects}
@@ -881,7 +881,7 @@ Parameters:
 
 Returns:
 
-* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked.
+* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked or until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -911,7 +911,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
