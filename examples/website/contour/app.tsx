@@ -60,7 +60,6 @@ export default function App({
   cellSize?: number;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const getTooltip = (info: PickingInfo) => {
     if (!info.object) {

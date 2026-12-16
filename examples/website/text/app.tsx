@@ -58,7 +58,6 @@ export default function App({
   fontSize?: number;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [zoom, setZoom] = useState<number>(INITIAL_VIEW_STATE.zoom);
 

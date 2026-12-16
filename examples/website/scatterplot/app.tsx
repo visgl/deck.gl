@@ -50,7 +50,6 @@ export default function App({
   const [maleRed, maleGreen, maleBlue, maleAlpha = 255] = maleColor;
   const [femaleRed, femaleGreen, femaleBlue, femaleAlpha = 255] = femaleColor;
 
-  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
 
   return (

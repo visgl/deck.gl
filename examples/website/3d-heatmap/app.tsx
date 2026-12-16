@@ -87,7 +87,6 @@ export default function App({
   device?: Device;
   onDataLoad?: (count: number) => void;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [hasData, setHasData] = useState(false);
   return (
