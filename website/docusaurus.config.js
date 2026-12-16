@@ -20,11 +20,10 @@ const websiteBasePath =
   websiteBasePathSegments.length === 0 ? '' : `/${websiteBasePathSegments.join('/')}`;
 
 /**
- * The `examples/` directory with forward slashes. The trailing slash keeps similarly named directories out
- * of the rule that resolves `@deck.gl/react` to `/legacy` for these apps.
+ * The playground app's directory with forward slashes. The trailing slash keeps similarly named
+ * directories out of the rule that resolves `@deck.gl/react` to `/legacy` for it.
  */
-const EXAMPLES_DIR = `${resolve('../examples').replaceAll('\\', '/')}/`;
-const MODERN_POINT_CLOUD_DIR = `${EXAMPLES_DIR}website/point-cloud/`;
+const PLAYGROUND_DIR = `${resolve('../examples/playground').replaceAll('\\', '/')}/`;
 
 /** Prefix a site-relative route with the configured website base path (staging builds). */
 function prefixWebsiteRoute(route) {
@@ -205,16 +204,12 @@ const config = {
           rules: [
             // Match Vite asset imports used by standalone examples.
             {resourceQuery: /\?url$/, type: 'asset/resource'},
-            // The 9.x apps in `examples/` import the `@deck.gl/react` root, which is the React 19
-            // renderer in v10. Resolve it to `/legacy` for those apps only. Everything else
-            // resolves `@deck.gl/react` and its subpaths through the package exports.
-            // The promoted point cloud app imports the v10 React renderer from the package root.
+            // The playground in `examples/` imports the `@deck.gl/react` root, which is the React 19
+            // renderer in v10, and still uses deck.gl 9's React API. Resolve it to `/legacy` for
+            // that app only.
             {
               // Compare with forward slashes on both sides, so the prefix also matches on Windows.
-              include: resource => {
-                const path = resource.replaceAll('\\', '/');
-                return path.startsWith(EXAMPLES_DIR) && !path.startsWith(MODERN_POINT_CLOUD_DIR);
-              },
+              include: resource => resource.replaceAll('\\', '/').startsWith(PLAYGROUND_DIR),
               resolve: {
                 alias: {'@deck.gl/react$': resolve('../modules/react/dist/legacy')}
               }
