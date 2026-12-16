@@ -144,6 +144,7 @@ export default function App({
   year?: number;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<PickingInfo<Road>>();
   const {incidents, fatalities} = useMemo(() => aggregateAccidents(accidents), [accidents]);

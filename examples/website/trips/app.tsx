@@ -106,6 +106,7 @@ export default function App({
   mapStyle?: string;
   theme?: Theme;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [time, setTime] = useState(0);
 
