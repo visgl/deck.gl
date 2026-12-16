@@ -19,6 +19,9 @@ class MultiViewDemo extends Component {
 
   static code = `${GITHUB_TREE}/examples/website/globe`;
 
+  /** Enables graphics backend selection for this demo. */
+  static hasDeviceTabs = true;
+
   static parameters = {};
 
   static renderInfo(meta) {
@@ -42,7 +45,7 @@ class MultiViewDemo extends Component {
   render() {
     return (
       <div style={{width: '100%', height: '100%', position: 'absolute', background: '#111'}}>
-        <App {...this.props} />
+        <App key={this.props.device?.type} {...this.props} />
       </div>
     );
   }
