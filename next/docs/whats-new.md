@@ -71,7 +71,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 * [**React components**](https://deck.gl/next/docs/api-reference/react/overview.md) 🚧 — Compose views, layers, and widgets in JSX, including custom layers wrapped with component factories.
 * **Map integrations** 🚧 — Use dedicated React entry points for [Mapbox](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-maplibre.md), and [Google Maps](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-google-maps.md).
-* **Migration** — The previous React API stays available from [`@deck.gl/react/legacy`](https://deck.gl/next/docs/api-reference/react/legacy/overview.md). See the [upgrade guide](https://deck.gl/next/docs/upgrade-guide.md#deckglreact).
+* **Migration** — The previous React API is removed. See the [upgrade guide](https://deck.gl/next/docs/upgrade-guide.md#deckglreact) and [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md).
 * [**React widget UI**](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
 * [**View hooks**](https://deck.gl/next/docs/api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](https://deck.gl/next/docs/api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](https://deck.gl/next/docs/api-reference/react/hooks.md#usedeck). [`useAfterRender`](https://deck.gl/next/docs/api-reference/react/hooks.md#useafterrender) runs a callback after each frame without a React render.
 * [**`<Html>`**](https://deck.gl/next/docs/api-reference/react/html.md) 🧪 — Renders HTML inside `DeckGL`: over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame. A [function child](https://deck.gl/next/docs/api-reference/react/html.md#children) gets the view's view state, to control a base map under the canvas.
@@ -366,7 +366,7 @@ Release date: October 7, 2025
   * [TimelineWidget](https://deck.gl/next/docs/api-reference/widgets/timeline-widget.md)
   * ViewSelectorWidget
 
-* Pre-wrapped React components - deck.gl widgets are available via the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/legacy/overview.md) package
+* Pre-wrapped React components - deck.gl widgets are available via the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/overview.md) package
 
 * Custom widgets in pydeck - via the `custom_libraries` parameter, Python users can integrate custom deck.gl widgets seamlessly
 
@@ -421,8 +421,8 @@ deck.gl now works seamlessly with the MapLibre v5 [globe view](https://maplibre.
 
 deck.gl v9.0 added support for widgets, with v9.1 users can now create React components with the same level of deep deck.gl integration.
 
-* All the official deck.gl widgets can now be easily wrapped into React components with the new [`useWidget`](https://deck.gl/next/docs/api-reference/react/legacy/use-widget.md) hook.
-* Pre-wrapped React components for existing widget are available from the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/legacy/overview.md) package.
+* All the official deck.gl widgets can now be easily wrapped into React components with the new `useWidget` hook.
+* Pre-wrapped React components for existing widget are available from the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/overview.md) package.
 * To try it out, check out our [React getting started example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react/basic) for using widgets in React.
 
 ##### Widgets Developer Guide[​](#widgets-developer-guide "Direct link to Widgets Developer Guide")
