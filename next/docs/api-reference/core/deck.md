@@ -902,7 +902,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 #### `pickObjectsAsync`[​](#pickobjectsasync "Direct link to pickobjectsasync")
 
@@ -924,7 +924,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -952,7 +952,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 #### `pickMultipleObjects`[​](#pickmultipleobjects "Direct link to pickmultipleobjects")
 
@@ -976,7 +976,7 @@ Parameters:
 
 Returns:
 
-* An array of [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked.
+* An array of [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked or until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -1005,7 +1005,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
