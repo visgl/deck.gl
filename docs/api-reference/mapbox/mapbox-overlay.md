@@ -92,7 +92,7 @@ function App() {
 }
 ```
 
-See react-map-gl's [useControl](https://visgl.github.io/react-map-gl/docs/api-reference/use-control) hook.
+See react-map-gl's [useControl](https://visgl.github.io/react-map-gl/docs/api-reference/mapbox/use-control) hook.
 
   </TabItem>
 </Tabs>
