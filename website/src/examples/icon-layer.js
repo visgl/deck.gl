@@ -55,6 +55,9 @@ class IconDemo extends Component {
 
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** This demo's map does not rotate. */
+  static mapTip = null;
+
   static renderInfo(meta) {
     return (
       <div>

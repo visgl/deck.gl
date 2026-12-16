@@ -21,6 +21,9 @@ class Google3dTilesDemo extends Component {
 
   static mapStyle = MAPBOX_STYLES.DARK;
 
+  /** deck.gl controls this demo's camera. */
+  static mapTip = 'Hold down shift to rotate';
+
   static renderInfo(meta) {
     return (
       <div>
