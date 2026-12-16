@@ -44,6 +44,7 @@ const LINK_STYLE: React.CSSProperties = {
 
 /** Reports the camera's zoom to the website's controls when it changes. */
 function ZoomReporter({onZoomChange}: {onZoomChange?: (zoom: number) => void}) {
+  /** The camera's zoom, or undefined before the first frame. */
   const zoom = useViewState()?.zoom;
   useEffect(() => {
     if (zoom !== undefined) {

@@ -143,13 +143,7 @@ export default function App({
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={15}
     >
-      <DeckGL
-        map={map}
-        device={device}
-        getTooltip={getTooltip}
-        // The map receives the pointer, so repaint it to update the brushed objects
-        onHover={() => map?.triggerRepaint()}
-      >
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
         {layerData && (
           <>
             <ScatterplotLayer<MigrationFlow, BrushingExtensionProps<MigrationFlow>>
