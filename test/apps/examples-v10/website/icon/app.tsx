@@ -46,12 +46,26 @@ type Meteorite = {
   year: number;
 };
 
+/**
+ * Ref callback for the cluster list. It keeps wheel events on the list from reaching the map,
+ * which would zoom and close the list, so the list scrolls. The listener is native because the
+ * map's own listener runs before React's handlers.
+ */
+function keepWheelFromMap(element: HTMLDivElement | null) {
+  if (!element) {
+    return undefined;
+  }
+  const stopPropagation = (event: WheelEvent) => event.stopPropagation();
+  element.addEventListener('wheel', stopPropagation);
+  return () => element.removeEventListener('wheel', stopPropagation);
+}
+
 function renderTooltip(info: IconClusterLayerPickingInfo<Meteorite>) {
   const {object, objects, x, y} = info;
 
   if (objects) {
     return (
-      <div className="tooltip interactive" style={{left: x, top: y}}>
+      <div className="tooltip interactive" style={{left: x, top: y}} ref={keepWheelFromMap}>
         {objects.map(({name, year, mass, class: meteorClass}) => {
           return (
             <div key={name}>
