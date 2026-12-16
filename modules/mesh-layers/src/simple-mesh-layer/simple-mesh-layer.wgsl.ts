@@ -52,7 +52,9 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     var high = attributes.instancePositions + meshPosition;
     var low = attributes.instancePositions64Low;
     if (project.projectionMode == PROJECTION_MODE_IDENTITY) {
-      let local = abs(attributes.instancePositions) > abs(meshPosition);
+      // Opposite signs within a factor of two cancel exactly in the high part.
+      let threshold = max(abs(meshPosition), -2.0 * sign(attributes.instancePositions) * meshPosition);
+      let local = abs(attributes.instancePositions) > threshold;
       high = select(high, attributes.instancePositions, local);
       low = select(low, attributes.instancePositions64Low + meshPosition, local);
     }
