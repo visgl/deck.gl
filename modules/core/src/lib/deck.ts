@@ -1739,9 +1739,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       _pickRequest.canvasId = canvasId;
     }
 
-    if (this.layerManager) {
-      this.layerManager.context.mousePosition = {x: _pickRequest.x, y: _pickRequest.y};
-    }
+    // Also reached by map overlays, which forward the map's pointer events to this method
+    this.layerManager?.setMousePosition({x: _pickRequest.x, y: _pickRequest.y});
 
     _pickRequest.event = event;
   };
