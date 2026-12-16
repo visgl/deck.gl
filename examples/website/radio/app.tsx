@@ -139,6 +139,7 @@ export default function App({
   mapStyle?: string;
   showMinimap?: boolean;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [viewportBounds, setViewportBounds] = useState<[number, number][][] | null>(null);
   const [highlight, setHighlight] = useState(null);

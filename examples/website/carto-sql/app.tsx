@@ -91,6 +91,7 @@ export default function App({
   tourism?: number;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   useCameraRotation(map);
 
