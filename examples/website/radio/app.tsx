@@ -186,6 +186,7 @@ export default function App({
       minZoom={3}
       onLoad={updateViewportBounds}
       onMove={updateViewportBounds}
+      onResize={updateViewportBounds}
     >
       <DeckGL
         map={map}

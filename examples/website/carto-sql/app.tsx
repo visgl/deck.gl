@@ -64,6 +64,9 @@ function useCameraRotation(mapRef: MapRef | null) {
     };
     const userEvents = ['mousedown', 'touchstart', 'wheel'] as const;
     for (const type of userEvents) map.on(type, stopRotation);
+    // MapLibre has no map event for its keyboard handler
+    const container = map.getContainer();
+    container.addEventListener('keydown', stopRotation, true);
     map.on('moveend', rotate);
     if (map.loaded()) {
       rotate();
@@ -73,6 +76,7 @@ function useCameraRotation(mapRef: MapRef | null) {
     return () => {
       rotating = false;
       for (const type of userEvents) map.off(type, stopRotation);
+      container.removeEventListener('keydown', stopRotation, true);
       map.off('moveend', rotate);
       map.off('load', rotate);
       map.stop();

@@ -11,6 +11,10 @@ import App from 'website-examples/icon/app';
 import {makeExample} from '../components';
 
 const IconDemoContainer = styled.div`
+  /* The map fills this container, so it needs the demo's full size */
+  width: 100%;
+  height: 100%;
+
   .tooltip {
     h5 {
       font-size: 1.1em;
