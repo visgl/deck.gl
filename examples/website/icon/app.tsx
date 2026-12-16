@@ -50,6 +50,7 @@ function keepWheelFromMap(element: HTMLDivElement | null) {
   if (!element) {
     return undefined;
   }
+  /** Ends the wheel event at the list, before the map's listener sees it. */
   const stopPropagation = (event: WheelEvent) => event.stopPropagation();
   element.addEventListener('wheel', stopPropagation);
   return () => element.removeEventListener('wheel', stopPropagation);
