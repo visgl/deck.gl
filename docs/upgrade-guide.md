@@ -317,6 +317,10 @@ To retain an old degree step `d`, set `resolution: 360 / d`; for example, the fo
 
 ### Layer
 
+#### `state.attributeManager`
+
+`layer.state.attributeManager` is removed. Call [`layer.getAttributeManager()`](./api-reference/core/layer.md#getattributemanager) in its place.
+
 #### Coordinate and projection constants
 
 Layer coordinate systems now use CRS strings, allowing applications to declare their data's CRS directly. Pass strings such as `'lnglat'`, `'cartesian'`, or `'meter-offsets'` to `coordinateSystem`; `COORDINATE_SYSTEM` and `_PROJECTION_MODE` are no longer exported.

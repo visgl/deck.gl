@@ -174,7 +174,7 @@ export default MyPointCloudLayer extends PointCloudLayer {
   initializeState() {
     super.initializeState();
 
-    this.state.attributeManager.addInstanced({
+    this.getAttributeManager().addInstanced({
       instanceRadiusPixels: {size: 1, accessor: 'getRadius'}
     });
   }

@@ -782,8 +782,6 @@ The context object stores information that are shared by all layers.
 
 The state object allows a layer to store persistent information cross rendering cycles.
 
-* `attributeManager` ([AttributeManager](./attribute-manager.md)) - The attribute manager of this layer.
-
 #### `props` (object) {#props}
 
 [Properties](./layer.md#constructor) of this layer.
@@ -818,6 +816,10 @@ Arguments:
 #### `setState` {#setstate}
 
 Used to update the layers [`state`](./layer.md#state) object. Calling this method will also cause the layer to rerender.
+
+#### `getAttributeManager` {#getattributemanager}
+
+Returns the layer's [AttributeManager](./attribute-manager.md), or `null` if the layer has none.
 
 #### `setModuleParameters` {#setmoduleparameters}
 
@@ -855,7 +857,7 @@ This method is called only once for each layer to set up the initial state.
   - `context.gl` (`WebGL2RenderingContext`) - gl context
   - ...
 
-deck.gl will already have created the `state` object at this time, and added the `gl` context and the `attributeManager` state.
+deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
 
 #### `shouldUpdateState` {#shouldupdatestate}
 
