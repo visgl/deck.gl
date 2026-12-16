@@ -37,6 +37,7 @@ export default function App({
   mapStyle?: string;
   updateAttributions?: (attributions: any) => void;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [ionTileset, setIonTileset] = useState<CesiumIonTilesetMetadata | null>(null);
 

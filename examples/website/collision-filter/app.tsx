@@ -42,6 +42,7 @@ export default function App({
   collisionEnabled?: boolean;
   pointSpacing?: number;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [roads, setRoads] = useState<FeatureCollection<Geometry, RoadProperties>>();
 

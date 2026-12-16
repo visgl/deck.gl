@@ -117,6 +117,7 @@ export default function App({
 
   const arcs = useMemo(() => calculateArcs(data, selectedCounty), [data, selectedCounty]);
 
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
 
   return (

@@ -117,6 +117,7 @@ export default function App({
   onDataLoad?: (count: number) => void;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [data, setData] = useState(DATA);
   const onDataLoadRef = useRef(onDataLoad);
