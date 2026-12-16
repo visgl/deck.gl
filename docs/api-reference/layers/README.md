@@ -50,6 +50,7 @@ The [Geo Layers](https://www.npmjs.com/package/@deck.gl/geo-layers) collects lay
   - [QuadkeyLayer](../geo-layers/quadkey-layer.md)
   - [S2Layer](../geo-layers/s2-layer.md)
   - [TerrainLayer](../geo-layers/terrain-layer.md)
+  - [Terrain2DLayer (Experimental)](../geo-layers/terrain-2d-layer.md)
   - [TileLayer](../geo-layers/tile-layer.md)
   - [Tile2DLayer (Experimental)](../geo-layers/tile-2d-layer.md)
   - [Tile3DLayer](../geo-layers/tile-3d-layer.md)

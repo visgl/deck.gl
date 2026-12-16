@@ -96,6 +96,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md#loading-and-rendering) reports loaded, failed and pending requests per view and waits for visible sublayers before reporting readiness. [MVT2DLayer](./api-reference/geo-layers/mvt-2d-layer.md#cartesian-tiles) renders and picks vector features in Cartesian grids.
 
 - [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) from `@loaders.gl/tiles/tileset-2d` to share loaded tiles across layers and views. `_MVT2DLayer` can render [PMTiles archives](./api-reference/geo-layers/mvt-2d-layer.md#pmtiles) containing MVT or MLT tiles.
+- [`_Terrain2DLayer`](./api-reference/geo-layers/terrain-2d-layer.md) draws shared Cartesian height fields in orthographic views.
 
 - Experimental `_Tile2DLayer` supports [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) for projected WMTS services.
 
