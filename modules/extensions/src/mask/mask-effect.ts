@@ -48,8 +48,12 @@ export default class MaskEffect implements Effect {
   private maskPass?: MaskPass;
   private maskMap?: Texture;
   private lastViewport?: Viewport;
+  /** The owning Deck, to read the app's `layerFilter` when the masks are drawn. */
+  private context?: EffectContext;
 
-  setup({device}: EffectContext) {
+  setup(context: EffectContext) {
+    this.context = context;
+    const {device} = context;
     this.dummyMaskMap = device.createTexture({
       width: 1,
       height: 1
@@ -61,7 +65,6 @@ export default class MaskEffect implements Effect {
 
   preRender({
     layers,
-    layerFilter,
     viewports,
     onViewportActive,
     views,
@@ -91,6 +94,11 @@ export default class MaskEffect implements Effect {
     // TODO - support multiple views
     const viewport = viewports[0];
     const viewportChanged = !this.lastViewport || !this.lastViewport.equals(viewport);
+
+    // A mask channel holds all mask layers of a group. Do not use the layerFilter of this draw:
+    // an interleaved overlay draws each map slot with a filter for that slot only, and the mask
+    // is drawn again only when it or the viewport changes. The app's own layerFilter still applies.
+    const layerFilter = this.context?.deck?.props.layerFilter ?? null;
 
     for (const maskId in channelMap) {
       const result = this._renderChannel(channelMap[maskId], {

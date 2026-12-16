@@ -44,7 +44,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     (instanceModelMatrix * attributes.positions) * simpleMesh.sizeScale +
     attributes.instanceTranslation;
 
-  if (simpleMesh.composeModelMatrix > 0.5) {
+  if (simpleMesh.composeModelMatrix != 0) {
     DECKGL_FILTER_SIZE(&meshPosition, geometry);
     geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     geometry.worldPosition += meshPosition;
@@ -96,12 +96,12 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   }
 
   var color = varyings.color;
-  if (simpleMesh.hasTexture > 0.5) {
+  if (simpleMesh.hasTexture != 0) {
     color = textureSample(simpleMeshTexture, simpleMeshTextureSampler, varyings.texCoords);
   }
 
   var normal = varyings.normal;
-  if (simpleMesh.flatShading > 0.5) {
+  if (simpleMesh.flatShading != 0) {
     // WebGPU's screen-space Y axis reverses the derivative orientation used by GLSL flat shading.
     normal = normalize(cross(dpdy(varyings.positionCommon), dpdx(varyings.positionCommon)));
   }

@@ -34,13 +34,12 @@ const layer = new TileLayer({
   maxZoom: 19,
   minZoom: 0,
 
-  renderSubLayers: props => {
-    const {boundingBox} = props.tile;
+  renderSubLayers: ({data, ...props}) => {
+    const [[west, south], [east, north]] = props.tile.boundingBox;
 
     return new BitmapLayer(props, {
-      data: null,
-      image: props.data,
-      bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      image: data,
+      bounds: [west, south, east, north]
     });
   },
   pickable: true
@@ -53,7 +52,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({tile}) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`,
+  getTooltip: ({tile}) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null,
   layers: [layer]
 });
 ```
@@ -63,22 +62,21 @@ new Deck({
 
 ```ts
 import {Deck} from '@deck.gl/core';
-import {TileLayer, TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import {TileLayer, type TileLayerPickingInfo} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 
-const layer = new TileLayer({
+const layer = new TileLayer<ImageBitmap>({
   id: 'TileLayer',
   data: 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
   maxZoom: 19,
   minZoom: 0,
 
-  renderSubLayers: props => {
-    const {boundingBox} = props.tile;
+  renderSubLayers: ({data, ...props}) => {
+    const [[west, south], [east, north]] = props.tile.boundingBox;
 
     return new BitmapLayer(props, {
-      data: null,
-      image: props.data,
-      bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      image: data,
+      bounds: [west, south, east, north]
     });
   },
   pickable: true
@@ -91,7 +89,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({tile}: TileLayerPickingInfo) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`,
+  getTooltip: ({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null,
   layers: [layer]
 });
 ```
@@ -107,19 +105,18 @@ import {BitmapLayer} from '@deck.gl/layers';
 import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
 
 function App() {
-  const layer = new TileLayer({
+  const layer = new TileLayer<ImageBitmap>({
     id: 'TileLayer',
     data: 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
     maxZoom: 19,
     minZoom: 0,
 
-    renderSubLayers: props => {
-      const {boundingBox} = props.tile;
+    renderSubLayers: ({data, ...props}) => {
+      const [[west, south], [east, north]] = props.tile.boundingBox;
 
       return new BitmapLayer(props, {
-        data: null,
-        image: props.data,
-        bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+        image: data,
+        bounds: [west, south, east, north]
       });
     },
     pickable: true
@@ -132,7 +129,7 @@ function App() {
       zoom: 11
     }}
     controller
-    getTooltip={({tile}: TileLayerPickingInfo) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`}
+    getTooltip={({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null}
     layers={[layer]}
   />;
 }
@@ -217,7 +214,7 @@ If supplied, `getTileData` is called to retrieve the data of each tile. It recei
 
 It should return either the tile data or a Promise that resolves to the tile data.
 
-This prop is not required if `data` points to a supported format (JSON or image by default). Additional formats may be added by registering [loaders.gl](https://loaders.gl/modules/core/docs/api-reference/register-loaders) modules.
+This prop is not required if `data` points to a supported format (JSON or image by default). Additional formats may be added by registering [loaders.gl](https://loaders.gl/docs/modules/core/api-reference/register-loaders) modules.
 
 It is recommended to pass `signal` to any `fetch` calls and check its `aborted` property before doing any expensive computation. If `signal` is aborted, then throw or return falsy from `getTileData` so the data is not cached; do not return incomplete data. If `signal` is aborted, but `getTileData` still returns a truthy response, then its data will be cached.
 
@@ -234,7 +231,7 @@ getTileData: ({url, signal}) => {
 
 #### `TilesetClass` (class, optional) {#tilesetclass}
 
-- Default: `Tileset2D`
+- Default: `_Tileset2D` from `@deck.gl/geo-layers`
 
 Tileset class that `TileLayer` uses for tile indexing. Extend [Tileset2D](#tileset2d) to implement a custom indexing scheme.
 
@@ -262,7 +259,7 @@ The max zoom level of the layer's data. When overzoomed (i.e. `zoom > maxZoom`),
 
 #### `minZoom` (number, optional) {#minzoom}
 
-The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`), the layer will not display any tiles unless `extent` is defined, to avoid issuing too many tile requests.
+The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`), the layer will not display any tiles unless `extent` is defined, to avoid issuing too many tile requests. On a `GlobeView` whose tileset starts at zoom 0, the requested tile zoom is clamped to 0 when it would otherwise fall below the root. Explicit visibility bounds still apply.
 
 - Default: 0
 
@@ -324,12 +321,12 @@ When called, the function receives an array of [Tile](#tile) instances represent
 
 #### `lodStrategy` (string, optional) {#lodstrategy}
 
-Whether the layer prefetches lower resolution tiles that cover the viewport while sharper tiles load, for example during camera transitions.
+Whether the layer also loads lower resolution tiles to show while the tiles in view load.
 
-* `'none'`: Only request the tiles in the current viewport.
-* `'coverage'`: Also request the parent of each tile in the viewport and its ancestor at `minZoom`. In a `GlobeView`, that ancestor is at zoom 6, with a fallback at zoom 4. These tiles are requested after the tiles in view, their requests are not aborted while they are needed, and they are evicted from the cache after other unused tiles. With `refinementStrategy: 'best-available'`, a pending tile shows its nearest loaded ancestor, with loaded descendants drawn on top.
+* `'none'`: Load only the tiles in view.
+* `'coverage'`: Also load the parent of each tile in view and its ancestor at `minZoom`, which is the single world tile at the default `minZoom`. In a `GlobeView`, the coarsest ancestors are at zoom 6 and 4. These tiles load after the tiles in view and stay in the cache longer than other tiles.
 
-Use `'coverage'` when the camera moves often and visual continuity matters more than the number of requests. It is designed for geospatial views, where tiles follow a power-of-2 hierarchy.
+Use `'coverage'` when the camera moves quickly, as in fly-to transitions, and blank areas matter more than extra requests. With the default `refinementStrategy: 'best-available'`, a pending tile shows a loaded ancestor until it loads.
 
 - Default: `'none'`
 
@@ -371,6 +368,8 @@ Renders one or an array of Layer instances with all the `TileLayer` props and th
 
 - Default: `props => new GeoJsonLayer(props)`
 
+When rendering an image tile, extract `data` before forwarding the other props to `BitmapLayer`. Pass the image as `image` and use `tile.boundingBox` to set `bounds`.
+
 Note that the following sub layer props are overridden by `TileLayer` internally:
 
 - `visible` (toggled based on tile visibility)
@@ -392,9 +391,11 @@ Affects both rendering and tile fetching to produce a transformed tile layer.  N
 
 #### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
 
-- Default: no limit
+Experimental. Limits how many loaded tiles get sublayers in one frame. Creating sublayers builds attributes and uploads them to the GPU, so many tiles loading at once can drop frames, for example the coverage tiles of [`lodStrategy`](#lodstrategy).
 
-Maximum number of loaded tiles that get sublayers per frame. Creating sublayers generates their attributes and uploads them to the GPU, so many tiles loading at once can stall a frame. Visible tiles are always created right away and count toward the limit. Hidden tiles, such as those prefetched by [`lodStrategy`](#lodstrategy), are created on later frames in request order. At least one hidden tile is created per frame, even when visible tiles use up the limit.
+Visible tiles are always created right away and count toward the limit. Hidden tiles wait for later frames, highest request priority first, with at least one created per frame.
+
+- Default: no limit
 
 ### Callbacks
 
@@ -455,7 +456,7 @@ Properties:
 
 ## Tileset2D
 
-Class that manages loading and purging of tile data. This class caches recently visited tiles and only creates new tiles if they are present.
+`TileLayer` and `MVTLayer` use the [deck.gl Tileset2D](./tileset-2d.md#classic-layers) to load and cache tiles. The experimental 2D layers use a separate loaders.gl class.
 
 To implement a custom indexing scheme, extend `Tileset2D` and implement the following interface:
 

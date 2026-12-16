@@ -654,9 +654,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/compression@npm:5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/compression@npm:5.0.5"
+"@loaders.gl/compression@npm:5.0.10":
+  version: 5.0.10
+  resolution: "@loaders.gl/compression@npm:5.0.10"
   dependencies:
     compress-utils: "npm:^0.12.0"
   peerDependencies:
@@ -683,7 +683,7 @@ __metadata:
       optional: true
     zstd-codec:
       optional: true
-  checksum: 10c0/f9bee0fac7b99843aec015c8505cd6f658ced932d9bdcc6611d30f4ee4d7c87699111e40114370fe635be2e89a9ce26ee955081d7241492912a4040814e3c14d
+  checksum: 10c0/a766bbcab9d7f1720daaf2db032136a943876043ec3cff07a68332a753c3fae7d6c107b6104af6b7fd96152e7bcc1fe54920426d64e00c37a791595639c2995c
   languageName: node
   linkType: hard
 
@@ -713,12 +713,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/documents@npm:5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/documents@npm:5.0.5"
+"@loaders.gl/documents@npm:5.0.10":
+  version: 5.0.10
+  resolution: "@loaders.gl/documents@npm:5.0.10"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/b7f3681c846e16ee1c58b4dbc9485381dfd9601015e99d96a1615a4597cac09374e724aff7155df1af563ccb78f9ec191d6fd2bb7e806c7af924aadd5f173a38
+  checksum: 10c0/18a190acd4495f9508ad22d1bcfca71625b83e52114e02ec4b06ccb782c248a7a1856738e312477f77703d876b7180aeec09356cfb8ee9ab8fd52faf92d24a1c
   languageName: node
   linkType: hard
 
@@ -860,19 +860,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@loaders.gl/tables@npm:^5.0.5":
-  version: 5.0.5
-  resolution: "@loaders.gl/tables@npm:5.0.5"
+"@loaders.gl/tables@npm:~5.0.10":
+  version: 5.0.10
+  resolution: "@loaders.gl/tables@npm:5.0.10"
   dependencies:
-    "@loaders.gl/compression": "npm:5.0.5"
-    "@loaders.gl/documents": "npm:5.0.5"
+    "@loaders.gl/compression": "npm:5.0.10"
+    "@loaders.gl/documents": "npm:5.0.10"
     "@math.gl/core": "npm:^5.0.6"
     "@math.gl/geospatial": "npm:^5.0.6"
     apache-arrow: "npm:>= 17.0.0"
     probe.gl: "npm:^5.0.0"
   peerDependencies:
     "@loaders.gl/core": ~5.0.0-alpha.0
-  checksum: 10c0/8c6acb1068be1f8fdab1db4679068730fba5d05f1344ea8e68178c600eae18fc9d4eab8e6546e60ab71effd60d762d7852a1325d217f0c32128782a6b1db4c31
+  checksum: 10c0/0475a8371da7dfc87d6cd95e5baedfc2223fecac5fc6c47986b8655e324e5d00c1b0cdd68e86475ef732a2126b25dc773add53e6e834349bd7d11be30fd58ffd
   languageName: node
   linkType: hard
 
@@ -2060,7 +2060,7 @@ __metadata:
     "@deck.gl/react": "npm:^9.0.0"
     "@emotion/react": "npm:^11.14.0"
     "@emotion/styled": "npm:^11.14.1"
-    "@loaders.gl/tables": "npm:^5.0.5"
+    "@loaders.gl/tables": "npm:~5.0.10"
     "@mui/icons-material": "npm:^9.6.0"
     "@mui/material": "npm:^9.6.0"
     "@types/react": "npm:^18.0.0"
