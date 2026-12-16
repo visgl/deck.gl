@@ -123,6 +123,7 @@ export default function App({
   opacity?: number;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const layerData = useMemo(() => getLayerData(data), [data]);
   const radiusScale = useMemo(() => {

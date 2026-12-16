@@ -28,6 +28,7 @@ export default function App({
   data = TILESET_URL,
   mapStyle = 'https://tiles.openfreemap.org/styles/dark'
 }: AppProps) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
 
   return (

@@ -152,6 +152,7 @@ export default function App({
   onDataLoad?: (count: number) => void;
   onBandChange?: (band: string) => void;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [zoom, setZoom] = useState(INITIAL_VIEW_STATE.zoom);
   const [trees, setTrees] = useState<Trees | null>(null);

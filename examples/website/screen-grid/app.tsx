@@ -54,6 +54,7 @@ export default function App({
   mapStyle?: string;
   device?: Device;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
 
   return (

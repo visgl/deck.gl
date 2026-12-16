@@ -94,6 +94,7 @@ export default function App({
   data?: Earthquake[];
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [filter, setFilter] = useState<[start: number, end: number] | null>(null);
 
