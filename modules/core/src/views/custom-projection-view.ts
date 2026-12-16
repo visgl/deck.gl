@@ -3,9 +3,18 @@
 // Copyright (c) vis.gl contributors
 
 import View from './view';
-import {getProjectionExecutionKey, isCRSDescriptor, resolveCRS} from '../utils/crs';
+import {
+  defaultProjectionEngine,
+  getProjectionExecutionKey,
+  isCRSDescriptor,
+  resolveCRS
+} from '../utils/crs';
 import {deepEqual} from '../utils/deep-equal';
-import type {CRSDescriptor, TypeScriptCRSInput} from '@math.gl/geospatial/projection-core';
+import type {
+  CRSEngine,
+  CRSDescriptor,
+  TypeScriptCRSInput
+} from '@math.gl/geospatial/projection-core';
 import type {CommonViewProps, CommonViewState} from './view';
 import CustomProjectionViewport from '../viewports/custom-projection-viewport';
 import type {CustomProjectionViewportOptions} from '../viewports/custom-projection-viewport';
@@ -46,8 +55,10 @@ export default class CustomProjectionView extends View<
 > {
   static displayName = 'CustomProjectionView';
   // Private slots can hold async state even though View seals its public properties.
-  #crs?: CRSDescriptor;
-  #initialization?: Promise<void>;
+  /** Independent targets for a view shared by Deck instances with different engines. */
+  #targets = new WeakMap<CRSEngine, CRSDescriptor | Promise<void>>();
+  /** Standalone viewport calls use the most recently initialized engine. */
+  #engine: CRSEngine = defaultProjectionEngine;
   constructor(props: CustomProjectionViewProps) {
     super(props);
   }
@@ -74,22 +85,31 @@ export default class CustomProjectionView extends View<
     }
     return !isCRSDescriptor(otherCrs) && deepEqual(crs, otherCrs, -1);
   }
-  /** Resolve the target CRS once for this view before creating its synchronous viewport. */
-  initialize(): void | Promise<void> {
-    if (this.#crs) return;
-    if (this.#initialization) return this.#initialization;
+  /** Resolve the target CRS once per engine. Standalone calls default to math.gl. */
+  initialize({
+    projectionEngine = defaultProjectionEngine
+  }: {
+    projectionEngine?: CRSEngine;
+  } = {}): void | Promise<void> {
+    this.#engine = projectionEngine;
+    const target = this.#targets.get(projectionEngine);
+    if (target) return target instanceof Promise ? target : undefined;
     const {crs} = this.props;
-    const resolved = isCRSDescriptor(crs) ? crs : resolveCRS(crs);
+    const resolved = isCRSDescriptor(crs) ? crs : resolveCRS(crs, projectionEngine);
     const setCrs = (crs: CRSDescriptor | null) => {
       if (!crs || crs.coordinateFrame !== 'projected') {
         throw new Error('CustomProjectionView requires a projected CRS');
       }
       getProjectionExecutionKey(crs);
-      this.#crs = crs;
+      this.#targets.set(projectionEngine, crs);
     };
     if (resolved instanceof Promise) {
-      this.#initialization = resolved.then(setCrs);
-      return this.#initialization;
+      const pending = resolved.then(setCrs).catch(error => {
+        this.#targets.delete(projectionEngine);
+        throw error;
+      });
+      this.#targets.set(projectionEngine, pending);
+      return pending;
     }
     setCrs(resolved);
   }
@@ -99,10 +119,18 @@ export default class CustomProjectionView extends View<
   get ControllerType() {
     return CustomProjectionController;
   }
-  makeViewport(options: {width: number; height: number; viewState: CustomProjectionViewState}) {
+  /** Use the specified engine, or the one most recently passed to initialize. */
+  makeViewport(options: {
+    width: number;
+    height: number;
+    viewState: CustomProjectionViewState;
+    projectionEngine?: CRSEngine;
+  }) {
+    const target = this.#targets.get(options.projectionEngine ?? this.#engine);
     const viewState = this.filterViewState(options.viewState);
     const dimensions = this.getDimensions(options);
-    if (!dimensions.width || !dimensions.height || !this.#crs) return null;
+    if (!dimensions.width || !dimensions.height || !target || target instanceof Promise)
+      return null;
     const {crs, ...viewportProps} = this.props;
     return new CustomProjectionViewport({
       ...viewState,
@@ -110,7 +138,7 @@ export default class CustomProjectionView extends View<
       // Spreading props drops the default `id`, which lives on the prototype
       id: this.id,
       ...dimensions,
-      crs: this.#crs,
+      crs: target,
       padding: dimensions.padding
     });
   }

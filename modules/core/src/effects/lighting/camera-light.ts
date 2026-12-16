@@ -16,6 +16,7 @@ export default class CameraLight extends PointLight {
     const {cameraPosition} = getUniformsFromViewport({
       viewport,
       modelMatrix: modelMatrix as NumberArray16,
+      sourceCrs: layer.internalState?.sourceCrs,
       coordinateSystem,
       coordinateOrigin
     });

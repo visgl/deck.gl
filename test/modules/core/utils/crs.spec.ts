@@ -271,3 +271,21 @@ test('CRS equality compares definitions without resolving them', () => {
     stringify.mockRestore();
   }
 });
+
+test('custom engines share pending definitions only within one engine and preserve built-ins', async () => {
+  const methods = {
+    createProjection: projectionEngine.createProjection.bind(projectionEngine),
+    createProjectionAsync: projectionEngine.createProjectionAsync.bind(projectionEngine)
+  };
+  const a = {...methods, getCRS: vi.fn(async () => WGS84_CRS)};
+  const b = {...methods, getCRS: vi.fn(async () => GLOBE_CRS)};
+  for (const id of ['OSMTile512', GLOBE_CRS.signature, 'WGS84', 'cartesian']) {
+    expect(resolveCRS(id, a)).toBe(resolveCRS(id));
+  }
+  expect(a.getCRS).not.toHaveBeenCalled();
+  const pending = resolveCRS('custom', a);
+  expect(resolveCRS('custom', a)).toBe(pending);
+  expect(await pending).toBe(WGS84_CRS);
+  expect(await resolveCRS('custom', b)).toBe(GLOBE_CRS);
+  expect(a.getCRS).toHaveBeenCalledTimes(1);
+});

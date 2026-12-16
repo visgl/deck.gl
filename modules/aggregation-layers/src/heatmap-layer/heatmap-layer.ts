@@ -961,19 +961,16 @@ export default class HeatmapLayer<
     };
     const {viewport, devicePixelRatio, coordinateSystem, coordinateOrigin} = moduleSettings;
     const {modelMatrix} = this.props;
-    weightsTransform.model.shaderInputs.setProps({
-      project: {
-        viewport,
-        devicePixelRatio,
-        modelMatrix,
-        coordinateSystem,
-        sourceCrs: this.internalState!.sourceCrs,
-        coordinateOrigin,
-        sizeScale: this.context.layerManager.projectionScaleResources.get(viewport)
-      },
-      weight: weightProps
-    });
-    const projectProps = {viewport, coordinateSystem, coordinateOrigin, modelMatrix};
+    const projectProps = {
+      viewport,
+      devicePixelRatio,
+      modelMatrix,
+      coordinateSystem,
+      sourceCrs: this.internalState!.sourceCrs,
+      coordinateOrigin,
+      sizeScale: this.context.layerManager.projectionScaleResources.get(viewport)
+    };
+    weightsTransform.model.shaderInputs.setProps({project: projectProps, weight: weightProps});
     if (mask) weightsTransform.model.shaderInputs.setProps({mask});
     for (const extension of this.props.extensions) {
       if (isClipExtension(extension) && !this._clipsSourcePoints()) continue;

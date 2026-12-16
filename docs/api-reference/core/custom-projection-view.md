@@ -19,7 +19,7 @@ new Deck({
 });
 ```
 
-For a CRS definition, the view resolves its descriptor asynchronously using `projectionEngine.getCRS(crs)`. Deck waits for the descriptor before creating its viewport and controller. Resolution errors reach Deck's `onError` callback. For standalone viewport creation, see [CustomProjectionViewport](./custom-projection-viewport.md#usage).
+For a CRS definition, the view resolves its descriptor asynchronously using the [Deck projection engine](./deck.md#projectionengine). Deck waits for the descriptor before creating its viewport and controller. Resolution errors reach Deck's `onError` callback. For standalone viewport creation, see [CustomProjectionViewport](./custom-projection-viewport.md#usage).
 
 Pass a prepared math.gl `CRSDescriptor` as `crs` to use an application-supplied converter, such as proj4js. The descriptor must describe a projected CRS with linear axes and a WGS84 converter. Deck uses the descriptor directly, including its rendering bounds. Treat descriptors as immutable and provide an execution identity that distinguishes backend, version, operation, and relevant resources. Without an identity, deck.gl only reuses the same descriptor object. Layers that cache CPU-converted positions should use `viewport.projectionSignature` as the cache key instead of `crs.signature`.
 
@@ -49,7 +49,7 @@ The descriptor supplies conversion functions, WGS84 normalization, target-coordi
 
 ### `initialize()`
 
-Returns a promise when resolving a definition asynchronously. A prepared descriptor initializes synchronously. Deck calls this automatically. When using the view directly, await `initialize()` before calling `makeViewport()`; the latter returns `null` while the descriptor is unavailable.
+Returns a promise when resolving a definition asynchronously. A prepared descriptor initializes synchronously. Deck calls this automatically. When sharing a view across engines, pass the same `projectionEngine` option to `initialize` and `makeViewport`. When using the view directly, await `initialize()` before calling `makeViewport()`; the latter returns `null` while the descriptor is unavailable.
 
 ## View State
 

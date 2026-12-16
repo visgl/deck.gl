@@ -5,6 +5,7 @@
 import {getCRSExecutionKey} from '@math.gl/geospatial/crs';
 import {projectionEngine} from '@math.gl/geospatial/projection';
 import type {
+  CRSEngine,
   CRSConversion,
   CRSDescriptor,
   TypeScriptCRSInput
@@ -40,11 +41,26 @@ export const WGS84_CRS: CRSDescriptor = {
   converter: {WGS84: {from: identity, to: identity, normalize: identity}}
 };
 
-const resolvedCRS = new Map<string, CRSDescriptor | Promise<CRSDescriptor>>([
+/** Shared engine used when Deck has no override. */
+export const defaultProjectionEngine = projectionEngine;
+
+/** Check the resolver before replacing any live views or layers. */
+export function getProjectionEngine(engine?: CRSEngine | null): CRSEngine {
+  if (engine != null && typeof engine.getCRS !== 'function') {
+    throw new Error('projectionEngine requires getCRS');
+  }
+  return engine ?? projectionEngine;
+}
+
+/** Built-in descriptors take precedence for every engine. */
+const builtins = new Map<string, CRSDescriptor | Promise<CRSDescriptor>>([
   [WGS84_CRS.signature, WGS84_CRS],
   [GLOBE_CRS.signature, GLOBE_CRS],
   [OSM_TILE_CRS.signature, OSM_TILE_CRS]
 ]);
+
+/** Pending and completed definitions scoped to their engine. */
+const resolutions = new WeakMap<CRSEngine, Map<string, CRSDescriptor | Promise<CRSDescriptor>>>();
 
 /** Compare supplied CRS definitions synchronously, using the resolver's key convention. */
 export function areCRSEqual(a: TypeScriptCRSInput, b: TypeScriptCRSInput): boolean {
@@ -59,7 +75,8 @@ export function areCRSEqual(a: TypeScriptCRSInput, b: TypeScriptCRSInput): boole
  * Cartesian positions and meter offsets do not declare an absolute source CRS.
  */
 export function resolveCRS(
-  coordinateSystem: TypeScriptCRSInput
+  coordinateSystem: TypeScriptCRSInput,
+  engine: CRSEngine = projectionEngine
 ): CRSDescriptor | Promise<CRSDescriptor> | null {
   let definition = coordinateSystem;
   switch (typeof coordinateSystem === 'string' ? coordinateSystem.toLowerCase() : null) {
@@ -81,9 +98,14 @@ export function resolveCRS(
   }
   // Key structured definitions by their contents so newly allocated equivalent inputs share loading.
   const key = typeof definition === 'string' ? definition : JSON.stringify(definition);
-  const existing = resolvedCRS.get(key);
+  let resolvedCRS = resolutions.get(engine);
+  if (!resolvedCRS) {
+    resolvedCRS = new Map();
+    resolutions.set(engine, resolvedCRS);
+  }
+  const existing = builtins.get(key) ?? resolvedCRS.get(key);
   if (existing) return existing;
-  const pending = projectionEngine.getCRS(definition).then(
+  const pending = engine.getCRS(definition).then(
     crs => {
       resolvedCRS.set(key, crs);
       resolvedCRS.set(crs.signature, crs);

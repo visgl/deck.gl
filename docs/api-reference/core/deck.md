@@ -67,6 +67,12 @@ Notes:
 
 Use `deck.getCanvasContext(viewId)` to access the presentation context assigned to a view. Canvas identifiers remain an internal presentation-target detail; Deck APIs that associate resources with a view accept its view id.
 
+#### `projectionEngine` (object, optional) {#projectionengine}
+
+Supply a math.gl `CRSEngine` to resolve [custom views](./custom-projection-view.md) and layer coordinate systems. The default is math.gl's shared projection engine. Built-in coordinate systems and prepared descriptors bypass the engine. Layers whose `coordinateSystem` equals a prepared descriptor's signature also use that descriptor.
+
+Keep the engine stable while its configuration is unchanged. Replace it with `deck.setProps({projectionEngine})` to reload definitions, or pass `null` to restore the default. Your application owns the engine and its resources. Custom layers can access it through `this.context.projectionEngine`.
+
 #### `device` ([Device](https://luma.gl/docs/api-reference/core/device)) {#device}
 
 luma.gl Device used to manage the application's connection with the GPU. Will be auto-created if not supplied.
