@@ -293,6 +293,10 @@ To retain an old degree step `d`, set `resolution: 360 / d`; for example, the fo
 
 ### Layer[​](#layer "Direct link to Layer")
 
+#### `state.attributeManager`[​](#state "Direct link to state")
+
+`layer.state.attributeManager` is removed. Call [`layer.getAttributeManager()`](https://deck.gl/next/docs/api-reference/core/layer.md#getattributemanager) in its place.
+
 #### Coordinate and projection constants[​](#coordinate-and-projection-constants "Direct link to Coordinate and projection constants")
 
 Layer coordinate systems now use CRS strings, allowing applications to declare their data's CRS directly. Pass strings such as `'lnglat'`, `'cartesian'`, or `'meter-offsets'` to `coordinateSystem`; `COORDINATE_SYSTEM` and `_PROJECTION_MODE` are no longer exported.

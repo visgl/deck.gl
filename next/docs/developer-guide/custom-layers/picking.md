@@ -65,7 +65,7 @@ class MyLayer extends Layer {
 
   initializeState() {
 
-    this.state.attributeManager.add({
+    this.getAttributeManager().add({
 
       rowIndexes: {
 

@@ -122,7 +122,7 @@ It is sometimes desirable to have a single layer render using multiple geometry 
 
 A layer should also define its attributes during initialization. This allows the [`attribute manager`](https://deck.gl/next/docs/api-reference/core/attribute-manager.md) to do the heavy lifting for [Attribute Management](https://deck.gl/next/docs/developer-guide/custom-layers/attribute-management.md).
 
-Define attributes by calling [`attributeManager.add`](https://deck.gl/next/docs/api-reference/core/attribute-manager.md#add):
+Define attributes by calling [`getAttributeManager().add`](https://deck.gl/next/docs/api-reference/core/attribute-manager.md#add):
 
 ```
 initializeState() {
@@ -137,7 +137,7 @@ initializeState() {
 
 
 
-  this.state.attributeManager.add({
+  this.getAttributeManager().add({
 
     /* this attribute is automatically filled by the return value of `props.getPosition` */
 

@@ -831,8 +831,6 @@ The context object stores information that are shared by all layers.
 
 The state object allows a layer to store persistent information cross rendering cycles.
 
-* `attributeManager` ([AttributeManager](https://deck.gl/next/docs/api-reference/core/attribute-manager.md)) - The attribute manager of this layer.
-
 #### `props` (object)[​](#props "Direct link to props")
 
 [Properties](https://deck.gl/next/docs/api-reference/core/layer.md#constructor) of this layer.
@@ -866,6 +864,10 @@ Arguments:
 #### `setState`[​](#setstate "Direct link to setstate")
 
 Used to update the layers [`state`](https://deck.gl/next/docs/api-reference/core/layer.md#state) object. Calling this method will also cause the layer to rerender.
+
+#### `getAttributeManager`[​](#getattributemanager "Direct link to getattributemanager")
+
+Returns the layer's [AttributeManager](https://deck.gl/next/docs/api-reference/core/attribute-manager.md), or `null` if the layer has none.
 
 #### `setModuleParameters`[​](#setmoduleparameters "Direct link to setmoduleparameters")
 
@@ -901,7 +903,7 @@ This method is called only once for each layer to set up the initial state.
   * `context.gl` (`WebGL2RenderingContext`) - gl context
   * ...
 
-deck.gl will already have created the `state` object at this time, and added the `gl` context and the `attributeManager` state.
+deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
 
 #### `shouldUpdateState`[​](#shouldupdatestate "Direct link to shouldupdatestate")
 
