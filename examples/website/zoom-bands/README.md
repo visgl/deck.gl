@@ -12,9 +12,8 @@ the MapLibre pattern of zoom-dependent layers driven by
 - All layers stay in the layer list. Layers with zero opacity are hidden with `visible: false`,
   which keeps their aggregation results, so zooming never re-aggregates the data.
 - Only the dominant band is `pickable`.
-- All layers read positions from one shared `Float64Array`, supplied as a binary attribute. Each
-  layer still uploads its own GPU copy. The array is 64-bit because that is the layout GridLayer's
-  GPU aggregation expects for `getPosition`.
+- The scatterplot loads a CSV as Arrow and uses SQL to build a `position` column. Each grid
+  band reads that same column directly. The coordinates use 64-bit precision for GPU aggregation.
 - Aggregation runs once per band, the first time the band becomes visible. Later zooming only
   changes `opacity`, which is cheap.
 
@@ -35,8 +34,9 @@ npm start
 
 Sample data is stored in [deck.gl Example Data](https://github.com/visgl/deck.gl-data/tree/master/examples/scatterplot), showing ~200,000 street trees in Paris. [Source](https://opendata.paris.fr/explore/dataset/les-arbres/)
 
-To use your own data, fill `positions` with `[longitude, latitude, 0]` triplets and adjust
-`CELL_SIZES` and `INITIAL_VIEW_STATE`. The pattern works best with data that spans a wide zoom
+To use your own data, point `DATA_URL` at a CSV and update the SQL query to produce a
+`position` column of `[longitude, latitude, 0]` triplets. Adjust `CELL_SIZES` and
+`INITIAL_VIEW_STATE` for your dataset. The pattern works best with data that spans a wide zoom
 range, e.g. millions of points from the [NYC TLC trip records](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 or [Overture Places](https://docs.overturemaps.org/guides/places/). Note that `GridLayer` GPU
 aggregation allocates a bin for every cell within the data bounds, so the finest band's cell size

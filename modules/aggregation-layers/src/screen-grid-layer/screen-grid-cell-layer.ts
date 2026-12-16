@@ -115,7 +115,7 @@ export default class ScreenGridCellLayer<ExtraPropsT extends {} = {}> extends La
 
     const screenGridProps: Partial<ScreenGridProps> = {colorDomain};
     model.shaderInputs.setProps({screenGrid: screenGridProps});
-    model.draw(this.context.renderPass, opts.modelDrawOptions);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   // Private Methods

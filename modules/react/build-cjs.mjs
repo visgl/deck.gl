@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 
 // ocular's build-cjs bundles every `require` entry on its own, so code that two entries import
-// (such as the `/legacy` implementation the root re-exports) would be inlined into both bundles,
+// would be inlined into both bundles,
 // each with its own React context. This rebuilds the CommonJS entries so that an import of another
 // entry's file becomes a `require` of that entry's bundle, and each module is loaded once.
 

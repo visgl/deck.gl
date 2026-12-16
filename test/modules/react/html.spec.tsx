@@ -25,7 +25,6 @@ import {
 import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {createPlaced, placeElement} from '../../../modules/react/src/dom/html';
 import {createDeckConnection, readCanvasBox} from '../../../modules/react/src/dom/deck-connection';
-import {watchDeckStartup} from './deck-startup-diagnostics';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -96,10 +95,24 @@ test('Html#renders beside the canvas with context from above DeckGL', async () =
   const button = () => document.querySelector<HTMLButtonElement>('#counter-x');
   await vi.waitUntil(() => button()?.textContent === 'x:app:0', {timeout: 5000});
 
-  const element = button()!.parentElement!;
+  const element = button()!.closest<HTMLElement>('[data-deck-html]')!;
   const canvas = app.container.querySelector('canvas')!;
   expect(element.previousElementSibling, 'after the canvas').toBe(canvas);
-  expect(element.style.pointerEvents, 'lets input through').toBe('none');
+  expect(element.style.pointerEvents, 'the element lets input through').toBe('none');
+  expect(getComputedStyle(button()!).pointerEvents, 'the content takes input').toBe('auto');
+  // The element covers the canvas, but only the content is hit.
+  // The content is hidden until deck.gl has drawn the view
+  await vi.waitUntil(() => button()!.offsetWidth > 0, {timeout: 5000});
+  const box = button()!.getBoundingClientRect();
+  const canvasBox = canvas.getBoundingClientRect();
+  expect(
+    document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+    'a click on the content reaches it'
+  ).toBe(button());
+  expect(
+    document.elementFromPoint(canvasBox.right - 5, canvasBox.bottom - 5),
+    'a click beside the content reaches the canvas'
+  ).toBe(canvas);
   expect(element.style.width, "the canvas's width").toBe(`${canvas.offsetWidth}px`);
 
   act(() => button()!.click());
@@ -109,6 +122,35 @@ test('Html#renders beside the canvas with context from above DeckGL', async () =
 
   await cleanup(app);
   await vi.waitUntil(() => !document.querySelector('#counter-x'));
+});
+
+test('Html#pointerEvents="none" lets input on the content through to the canvas', async () => {
+  function App({pointerEvents}: {pointerEvents?: 'none'}) {
+    return (
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
+        <Html pointerEvents={pointerEvents}>
+          <div id="overlay" style={{width: '100%', height: '100%'}} />
+        </Html>
+      </DeckGL>
+    );
+  }
+  const app = renderInto(<App />);
+  const overlay = () => document.querySelector<HTMLElement>('#overlay');
+  // The content is hidden until deck.gl has drawn the view
+  await vi.waitUntil(() => overlay() && overlay()!.offsetWidth > 0, {timeout: 5000});
+  const canvas = app.container.querySelector('canvas')!;
+  const box = canvas.getBoundingClientRect();
+  /** The element a click at the canvas's center reaches. */
+  const hit = () => document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  expect(hit(), 'content that fills the view takes the input by default').toBe(overlay());
+
+  act(() => app.root.render(<App pointerEvents="none" />));
+  expect(getComputedStyle(overlay()!).pointerEvents, 'the content follows the prop').toBe('none');
+  expect(hit(), 'the canvas gets the input').toBe(canvas);
+
+  act(() => app.root.render(<App />));
+  expect(hit(), 'and the content takes it again without the prop').toBe(overlay());
+  await cleanup(app);
 });
 
 test('Html#places by viewId, position and behind', async () => {
@@ -121,15 +163,12 @@ test('Html#places by viewId, position and behind', async () => {
     seen = useViewState();
     return null;
   }
-  // TEMPORARY: this test once timed out in CI before deck.gl's first frame, so report startup
-  const watch = watchDeckStartup();
   const app = renderInto(
     <DeckGL
       views={views}
       initialViewState={{main: VIEW_STATE, mini: {...VIEW_STATE, zoom: 8}}}
       width={200}
       height={200}
-      {...watch.deckProps}
     >
       <Html viewId="mini">
         <div id="in-mini" />
@@ -145,14 +184,10 @@ test('Html#places by viewId, position and behind', async () => {
   );
   // A failure must not leave this DeckGL in the page that later test files share
   try {
-    await vi
-      .waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000})
-      .catch(async error => {
-        throw await watch.explain(error);
-      });
+    await vi.waitUntil(() => document.querySelector('#in-mini') && seen, {timeout: 5000});
     const canvas = app.container.querySelector('canvas')!;
 
-    const mini = document.querySelector('#in-mini')!.parentElement!;
+    const mini = document.querySelector('#in-mini')!.closest<HTMLElement>('[data-deck-html]')!;
     expect([mini.style.left, mini.style.top, mini.style.width, mini.style.height]).toEqual([
       '100px',
       '20px',
@@ -163,13 +198,13 @@ test('Html#places by viewId, position and behind', async () => {
 
     // The view's center projects to the middle of the 200 x 200 main view. A first frame can
     // still be at the canvas's default size, and placement follows on the next render.
-    const pinned = document.querySelector('#pinned')!.parentElement!;
+    const pinned = document.querySelector('#pinned')!.closest<HTMLElement>('[data-deck-html]')!;
     await vi.waitUntil(
       () => pinned.style.transform === 'translate3d(100px, 100px, 0px) translate(-50%, -50%)',
       {timeout: 5000}
     );
 
-    const behind = document.querySelector('#behind')!.parentElement!;
+    const behind = document.querySelector('#behind')!.closest<HTMLElement>('[data-deck-html]')!;
     expect(behind.nextElementSibling, 'before the canvas').toBe(canvas);
     expect(behind.style.zIndex, 'no stacking context, so map controls can rise above').toBe('');
   } finally {
@@ -178,9 +213,9 @@ test('Html#places by viewId, position and behind', async () => {
 });
 
 test('Html#moves one mounted host across the canvas when behind toggles', async () => {
-  function App({behind, deckProps}: {behind: boolean; deckProps?: Record<string, unknown>}) {
+  function App({behind}: {behind: boolean}) {
     return (
-      <DeckGL initialViewState={VIEW_STATE} width={200} height={200} {...deckProps}>
+      <DeckGL initialViewState={VIEW_STATE} width={200} height={200}>
         <Html>
           <div id="first" />
         </Html>
@@ -190,19 +225,13 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
       </DeckGL>
     );
   }
-  // TEMPORARY: this test once timed out in CI before deck.gl started, so report startup
-  const watch = watchDeckStartup();
-  const app = renderInto(<App behind={false} deckProps={watch.deckProps} />);
+  const app = renderInto(<App behind={false} />);
   const button = () => document.querySelector<HTMLButtonElement>('#counter-toggle');
-  await vi
-    .waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000})
-    .catch(async error => {
-      throw await watch.explain(error);
-    });
+  await vi.waitUntil(() => button() && document.querySelector('#first'), {timeout: 5000});
   const canvas = app.container.querySelector('canvas')!;
   const container = canvas.parentElement!;
-  const host = button()!.parentElement!;
-  const first = document.querySelector('#first')!.parentElement!;
+  const host = button()!.closest<HTMLElement>('[data-deck-html]')!;
+  const first = document.querySelector('#first')!.closest<HTMLElement>('[data-deck-html]')!;
   const order = () =>
     [...container.children].indexOf(host) - [...container.children].indexOf(canvas);
 
@@ -210,13 +239,13 @@ test('Html#moves one mounted host across the canvas when behind toggles', async 
   await vi.waitUntil(() => button()?.textContent === 'toggle:none:1');
   expect(order(), 'foreground: after the canvas').toBeGreaterThan(0);
 
-  act(() => app.root.render(<App behind deckProps={watch.deckProps} />));
+  act(() => app.root.render(<App behind />));
   await vi.waitUntil(() => order() < 0, {timeout: 5000});
   expect(host.nextElementSibling, 'behind: right before the canvas').toBe(canvas);
 
-  act(() => app.root.render(<App behind={false} deckProps={watch.deckProps} />));
+  act(() => app.root.render(<App behind={false} />));
   await vi.waitUntil(() => order() > 0, {timeout: 5000});
-  expect(button()!.parentElement, 'the same host').toBe(host);
+  expect(button()!.closest('[data-deck-html]'), 'the same host').toBe(host);
   expect(button()!.textContent, 'its state survives').toBe('toggle:none:1');
 
   // Later frames leave hosts that are already after the canvas in place
@@ -260,8 +289,8 @@ test('Html#leaves placed behind elements in place across frames, keeping focus',
       {timeout: 5000}
     );
     const canvas = app.container.querySelector('canvas')!;
-    const a = document.querySelector('#behind-a')!.parentElement!;
-    const b = document.querySelector('#behind-b')!.parentElement!;
+    const a = document.querySelector('#behind-a')!.closest<HTMLElement>('[data-deck-html]')!;
+    const b = document.querySelector('#behind-b')!.closest<HTMLElement>('[data-deck-html]')!;
     expect(a.nextElementSibling, 'tree order').toBe(b);
     expect(b.nextElementSibling, 'both before the canvas').toBe(canvas);
 
@@ -306,8 +335,8 @@ test('Html#keeps tree order for elements mounted in one commit, and clears remov
       }
     );
     const canvas = app.container.querySelector('canvas')!;
-    const a = document.querySelector('#order-a')!.parentElement!;
-    const b = document.querySelector('#order-b')!.parentElement!;
+    const a = document.querySelector('#order-a')!.closest<HTMLElement>('[data-deck-html]')!;
+    const b = document.querySelector('#order-b')!.closest<HTMLElement>('[data-deck-html]')!;
     expect(canvas.nextElementSibling, 'first element right after the canvas').toBe(a);
     expect(a.nextElementSibling, 'then the second').toBe(b);
     expect(a.style.background).toBe('red');
@@ -401,7 +430,7 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
     render();
     const button = () => document.querySelector<HTMLButtonElement>('#counter-suspended');
     await vi.waitUntil(() => button(), {timeout: 5000});
-    const host = button()!.parentElement!;
+    const host = button()!.closest<HTMLElement>('[data-deck-html]')!;
     await vi.waitUntil(() => !host.hidden, {timeout: 5000});
     act(() => button()!.click());
     await vi.waitUntil(() => button()?.textContent === 'suspended:none:1');
@@ -417,7 +446,7 @@ test('Html#hides its element while a Suspense boundary shows its fallback', asyn
       await pending;
     });
     await vi.waitUntil(() => !host.hidden, {timeout: 3000});
-    expect(button()!.parentElement, 'the same element').toBe(host);
+    expect(button()!.closest('[data-deck-html]'), 'the same element').toBe(host);
     expect(button()!.textContent, 'its state survives').toBe('suspended:none:1');
     await vi.waitUntil(() => layout.length === 3, {timeout: 3000});
     expect(layout, "the content's effects run again on reveal, with a laid-out box").toEqual([

@@ -170,6 +170,8 @@ test('ViewManager#getTransitionTarget per view', () => {
   expect(viewManager.getTransitionTarget('static'), 'no controller').toBe(null);
   expect(viewManager.getTransitionTarget('missing'), 'unknown view').toBe(null);
 
+  const controller = viewManager.controllers.globe!;
+  expect(controller._getTransitionTarget()).toEqual(controller.getTransitionTarget());
   const target = viewManager.getTransitionTarget('globe')!;
   expect(target.remainingTime).toBe(500);
   expect(target.viewport.id).toBe('globe');
@@ -179,5 +181,8 @@ test('ViewManager#getTransitionTarget per view', () => {
   expect(target.viewport.latitude).toBeCloseTo(20, 6);
   expect(target.viewport.zoom).toBeCloseTo(2, 6);
 
+  // A controller subclass from v10 alpha may override the original method.
+  controller.getTransitionTarget = () => null;
+  expect(viewManager.getTransitionTarget('globe')).toBe(null);
   viewManager.finalize();
 });

@@ -46,7 +46,8 @@ describe.each([false, true])('Html on a MapLibre map (interleaved: %s)', interle
 
       const reactRoot = createRoot(document.createElement('div'));
       /** The marker's host element, once it is in the page. */
-      const host = () => document.querySelector('#marker')?.parentElement ?? null;
+      const host = () =>
+        document.querySelector('#marker')?.closest<HTMLElement>('[data-deck-html]') ?? null;
       /** The marker's position over the map, from its transform. */
       const markerX = () =>
         Number(/translate3d\(([-\d.]+)px/.exec(host()?.style.transform ?? '')?.[1]);
