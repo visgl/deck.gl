@@ -95,6 +95,9 @@ type AttributeInternalState = {
 };
 
 export default class Attribute extends DataColumn<AttributeOptions, AttributeInternalState> {
+  /** GPU layout of a discarded array. Null while CPU storage is available or externally owned. */
+  private releasedDoublePrecision: boolean | null = null;
+
   /** Legacy approach to set attribute value - read `isConstant` instead for attribute state */
   constant: boolean = false;
 
@@ -208,6 +211,37 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     this.state.needsRedraw = this.state.needsRedraw || reason;
   }
 
+  /** Preserve the uploaded high/low layout after dropping the source array. */
+  override get isDoublePrecisionBuffer(): boolean {
+    return this.releasedDoublePrecision ?? super.isDoublePrecisionBuffer;
+  }
+
+  /** @internal Rebuild discarded rows before partial updates or when a CPU consumer returns. */
+  prepareForUpdate(release: boolean): void {
+    if (this.releasedDoublePrecision !== null && (!release || this.needsUpdate())) {
+      this.setNeedsUpdate();
+    }
+  }
+
+  /** @internal Keep bounds and shader layout, dropping only arrays owned by the auto updater. */
+  releaseValue(): void {
+    const {state, settings} = this;
+    if (
+      settings.update !== this._autoUpdater ||
+      !this.value ||
+      this.value !== state.allocatedValue ||
+      state.binaryValue ||
+      state.lastExternalBuffer ||
+      this.isConstant
+    )
+      return;
+
+    this.getBounds();
+    this.releasedDoublePrecision = this.isDoublePrecisionBuffer;
+    // Returning the array to the shared pool would keep its backing store alive.
+    this.value = state.allocatedValue = null;
+  }
+
   allocate(numInstances: number): boolean {
     const {state, settings} = this;
 
@@ -218,6 +252,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     if (settings.update) {
       const wasConstant = this.isConstant;
+      this.releasedDoublePrecision = null;
       super.allocate(numInstances, state.updateRanges !== range.FULL);
       state.layoutChanged ||= wasConstant && this.device.type === 'webgpu';
       return true;
@@ -331,6 +366,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
   override setData(
     data: Parameters<DataColumn<AttributeOptions, AttributeInternalState>['setData']>[0]
   ): boolean {
+    this.releasedDoublePrecision = null;
     const wasConstant = this.isConstant;
     if (ArrayBuffer.isView(data) || data instanceof Buffer || !data.constant) {
       const hasChanged = super.setData(data);

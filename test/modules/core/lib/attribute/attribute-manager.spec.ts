@@ -527,3 +527,94 @@ test('AttributeManager#getGPUVectors wraps packed buffers as interleaved vectors
   expect(column.data[0].byteStride).toBe(8);
   manager.finalize();
 });
+
+test('GPU memory preserves bounds and untouched rows across partial updates, growth and mode changes', async () => {
+  const manager = new AttributeManager(device);
+  manager.add({values: {size: 1, accessor: 'getValue'}});
+  const {values} = manager.attributes;
+  const data = [7, 1, 3];
+  let calls = 0;
+  const getValue = value => {
+    calls++;
+    return value;
+  };
+  const upload = (memory = 'gpu') =>
+    manager.update({
+      data,
+      numInstances: data.length,
+      props: {memory, getValue},
+      buffers: {},
+      transitions: null,
+      context: {}
+    });
+  try {
+    upload();
+    expect(values.value).toBeNull();
+    expect(values.getBounds()).toEqual([[1], [7]]);
+    upload();
+    expect(calls).toBe(3);
+    data[1] = 9;
+    manager.invalidate('getValue', {startRow: 1, endRow: 2});
+    upload();
+    expect(values.getBounds()).toEqual([[3], [9]]);
+    data.push(0, 1, 2, 3, 4, 5, 6, 7);
+    manager.invalidateAll({startRow: 3});
+    upload();
+    const bytes = await values.buffer.readAsync(0, data.length * 4);
+    expect(Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, data.length))).toEqual(data);
+    expect(values.value).toBeNull();
+    upload('cpu+gpu');
+    expect(Array.from(values.value!.slice(0, data.length))).toEqual(data);
+    upload();
+    expect(values.value).toBeNull();
+    data.length = 0;
+    manager.invalidateAll();
+    upload();
+    expect(values.getBounds()).toBeNull();
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('GPU memory preserves fp64 bindings and keeps CPU inputs only where needed', () => {
+  const manager = new AttributeManager(device, {timeline: new Timeline()});
+  manager.addInstanced({
+    positions: {size: 2, type: 'float64', accessor: 'getPosition'},
+    radii: {size: 1, accessor: 'getRadius', transition: true},
+    weights: {size: 1, accessor: 'getWeight'},
+    external: {size: 1, noAlloc: true},
+    custom: {size: 1, update}
+  });
+  const {positions, radii, weights, external, custom} = manager.attributes;
+  const input = new Float32Array([8]);
+  const options = {
+    numInstances: 1,
+    data: [[1.25, -2]],
+    props: {memory: 'gpu', getPosition: d => d, getRadius: () => 3, getWeight: 5},
+    buffers: {external: input},
+    context: {},
+    transitions: null
+  };
+  try {
+    manager.update(options);
+    expect(positions.value).toBeNull();
+    expect(positions.getValue().positions64Low).toBe(positions.buffer);
+    expect(positions.getBounds()).toEqual([
+      [1.25, -2],
+      [1.25, -2]
+    ]);
+    expect(radii.value).toBeNull();
+    expect(weights.value![0]).toBe(5);
+    expect(external.value).toBe(input);
+    expect(custom.value).toBeInstanceOf(Float32Array);
+    manager.update({...options, transitions: {getRadius: 100}});
+    expect(radii.value![0]).toBe(3);
+    expect(positions.value).toBeNull();
+    manager.update(options);
+    expect(radii.value).toBeNull();
+    manager.update({...options, context: {isComposite: true}});
+    expect(positions.value).toBeInstanceOf(Float64Array);
+  } finally {
+    manager.finalize();
+  }
+});

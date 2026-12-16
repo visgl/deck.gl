@@ -168,3 +168,33 @@ test('GeoJsonLayer preserves typed byte point colors when Deck enables normalize
     ]
   });
 });
+
+test('ScatterplotLayer releases positions after upload and restores them without a data change', () => {
+  const data = [{position: [1, 2, 3]}, {position: [-1, 4, 5]}];
+  testLayer({
+    Layer: ScatterplotLayer,
+    testCases: [
+      {
+        props: {data, memory: 'gpu', pickable: true},
+        onAfterUpdate: ({layer}) => {
+          expect(layer.getAttributeManager().attributes.instancePositions.value).toBeNull();
+          expect(layer.getBounds()).toEqual([
+            [-1, 2, 3],
+            [1, 4, 5]
+          ]);
+          layer.restorePickingColors();
+        }
+      },
+      {
+        updateProps: {memory: 'cpu+gpu'},
+        onAfterUpdate: ({layer}) => {
+          const positions = layer.getAttributeManager().attributes.instancePositions;
+          expect(Array.from(positions.value.slice(0, 6))).toEqual([1, 2, 3, -1, 4, 5]);
+        }
+      }
+    ],
+    onError: error => {
+      throw error;
+    }
+  });
+});

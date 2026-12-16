@@ -202,6 +202,13 @@ export default class AttributeManager {
     for (const attributeName in this.attributes) {
       const attribute = this.attributes[attributeName];
       const accessorName = attribute.settings.accessor;
+      // Composite managers may feed CPU aggregators. WebGPU groups need the original rows.
+      const release =
+        props.memory === 'gpu' &&
+        !context.isComposite &&
+        !(attribute.device.type === 'webgpu' && attribute.settings.bufferGroup) &&
+        !attribute.getTransitionSetting(transitions);
+      attribute.prepareForUpdate(release);
       attribute.startIndices = startIndices;
       attribute.numInstances = numInstances;
 
@@ -238,6 +245,7 @@ export default class AttributeManager {
         });
       }
 
+      if (release) attribute.releaseValue();
       this.needsRedraw = this.needsRedraw || attribute.needsRedraw();
     }
 
