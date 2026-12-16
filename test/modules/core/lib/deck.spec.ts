@@ -485,7 +485,78 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
   }
 });
 
-webglTest('Deck#attached gl resize syncs canvas context drawing buffer', async () => {
+webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', async () => {
+  // A map with `reuseMaps` keeps its context between mounts. If its canvas is resized while no
+  // overlay is attached, the next Deck must not keep the stale drawing buffer size (#10688).
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+  const props = {
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: []
+  };
+
+  const firstDeck = new Deck(props);
+  await waitForRender(firstDeck);
+  const attachedDevice = firstDeck.device!;
+  firstDeck.finalize();
+
+  // The map resizes its canvas while no Deck is attached.
+  canvas.width = 37;
+  canvas.height = 41;
+  attachedDevice.props.onResize?.(attachedDevice.getDefaultCanvasContext(), {
+    oldPixelSize: [1, 1]
+  });
+
+  const deck = new Deck(props);
+  try {
+    await waitForRender(deck);
+    expect(
+      deck.device!.getDefaultCanvasContext().getDrawingBufferSize(),
+      'drawing buffer matches the canvas'
+    ).toEqual([37, 41]);
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
+webglTest('Deck#attached gl keeps a canvas resized before the resize event', async () => {
+  // The map can resize its canvas after the overlay attaches and draw before the resize event
+  // reaches Deck. Deck must draw at the new size rather than write its stale size back.
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const gl = canvas.getContext('webgl2');
+  expect(gl, 'WebGL2 context is created').toBeTruthy();
+
+  const deck = new Deck({
+    gl,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: []
+  });
+  try {
+    await waitForRender(deck);
+    canvas.width = 37;
+    canvas.height = 41;
+    deck._drawLayers('test');
+    expect([canvas.width, canvas.height], 'canvas keeps the size its owner set').toEqual([37, 41]);
+    expect(
+      deck.device!.getDefaultCanvasContext().getDrawingBufferSize(),
+      'drawing buffer matches the canvas'
+    ).toEqual([37, 41]);
+  } finally {
+    finalizeOwnedDeck(deck);
+  }
+});
+
+webglTest('Deck#attached gl resize follows the external canvas drawing buffer', async () => {
   const canvas = document.createElement('canvas');
   canvas.width = 1;
   canvas.height = 1;
@@ -508,28 +579,20 @@ webglTest('Deck#attached gl resize syncs canvas context drawing buffer', async (
   await waitForRender(deck);
 
   const canvasContext = deck.device!.getDefaultCanvasContext();
-  const originalSetDrawingBufferSize = canvasContext.setDrawingBufferSize.bind(canvasContext);
-  const calls: Array<[number, number]> = [];
 
   try {
-    canvasContext.setDrawingBufferSize = (width: number, height: number) => {
-      calls.push([width, height]);
-      originalSetDrawingBufferSize(width, height);
-    };
     canvas.width = 37;
     canvas.height = 41;
     resizeEvents.length = 0;
 
     deck.device!.props.onResize?.(canvasContext, {oldPixelSize: [1, 1]});
 
-    expect(calls, 'attached gl resize updates drawing buffer').toEqual([[37, 41]]);
     expect(canvasContext.getDrawingBufferSize(), 'drawing buffer tracks external canvas').toEqual([
       37, 41
     ]);
     expect(resizeEvents, 'Deck onResize only fires when CSS size changes').toEqual([]);
     expect(deck.needsRedraw(), 'drawing buffer resize invalidates redraw').toBeTruthy();
   } finally {
-    canvasContext.setDrawingBufferSize = originalSetDrawingBufferSize;
     deck.finalize();
   }
 });
@@ -1512,6 +1575,48 @@ test('Deck#resourceManager', async () => {
   expect(resourceManager.contains('pins'), 'data resource is removed').toBeFalsy();
 
   deck.finalize();
+});
+
+test('Deck#view getters before initialization', () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new MapView({id: 'map'}),
+    viewState: {longitude: 0, latitude: 0, zoom: 12}
+  });
+  try {
+    expect(deck.isInitialized, 'deck is not initialized yet').toBe(false);
+    expect(deck.getViews(), 'getViews returns an empty array').toEqual([]);
+    expect(deck.getView('map'), 'getView returns undefined').toBeUndefined();
+    expect(deck.getViewports(), 'getViewports returns an empty array').toEqual([]);
+    expect(
+      deck.getViewports({x: 0, y: 0}),
+      'getViewports with rect returns an empty array'
+    ).toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#picking before initialization', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new MapView({id: 'map'}),
+    viewState: {longitude: 0, latitude: 0, zoom: 12}
+  });
+  try {
+    expect(deck.isInitialized, 'deck is not initialized yet').toBe(false);
+    expect(deck.pickObject({x: 0, y: 0}), 'pickObject returns null').toBeNull();
+    expect(deck.pickMultipleObjects({x: 0, y: 0}), 'pickMultipleObjects returns []').toEqual([]);
+    expect(deck.pickObjects({x: 0, y: 0}), 'pickObjects returns []').toEqual([]);
+    expect(await deck.pickObjectAsync({x: 0, y: 0}), 'pickObjectAsync resolves null').toBeNull();
+    expect(await deck.pickObjectsAsync({x: 0, y: 0}), 'pickObjectsAsync resolves []').toEqual([]);
+  } finally {
+    deck.finalize();
+  }
 });
 
 test('Deck#getView with single view', async () => {

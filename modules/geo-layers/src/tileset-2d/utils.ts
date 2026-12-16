@@ -70,12 +70,31 @@ function stringHash(s: string): number {
   return Math.abs(s.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0));
 }
 
+/** Expands classic URL templates using the original index substitutions. */
 export function getURLFromTemplate(
   template: URLTemplate,
+  tile: {index: TileIndex; id: string}
+): string | null {
+  return formatTileURL(template, tile);
+}
+
+/** Expands native matrix identifiers only for loaders.gl-backed 2D layers. */
+export function getTile2DURLFromTemplate(
+  template: URLTemplate,
   tile: {
-    index: TileIndex;
+    index: TileIndex & {tileMatrix?: string};
+    tileMatrix?: string;
     id: string;
   }
+): string | null {
+  return formatTileURL(template, tile, tile.tileMatrix ?? tile.index.tileMatrix);
+}
+
+/** Selects a URL template and substitutes its tile coordinates. */
+function formatTileURL(
+  template: URLTemplate,
+  tile: {index: TileIndex; id: string},
+  matrix?: string
 ): string | null {
   if (!template || !template.length) {
     return null;
@@ -89,8 +108,14 @@ export function getURLFromTemplate(
 
   let url = template;
   for (const key of Object.keys(index)) {
+    if (matrix !== undefined && key === 'tileMatrix') continue;
     const regex = new RegExp(`{${key}}`, 'g');
     url = url.replace(regex, String(index[key]));
+  }
+
+  if (matrix !== undefined) {
+    if (url.includes('{-y}')) throw new Error('Native tile matrix URL templates require {y}.');
+    return url.replaceAll('{tileMatrix}', () => encodeURIComponent(matrix));
   }
 
   // Back-compatible support for {-y}

@@ -613,7 +613,7 @@ Note:
 
 An array of [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders).
 
-Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
+Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
 
 Support for addtional formats can be added by adding loaders to the `loaders` prop. For example, to load data from CSV files:
 
@@ -632,7 +632,7 @@ const layer = new HexagonLayer({
 
 - Default: `null`
 
-Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/modules/core/docs/api-reference/parse#options), as well as loader-specific options targeting a particular format.
+Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/docs/modules/core/api-reference/loader-options), as well as loader-specific options targeting a particular format.
 
 Layers may also include specialized loaders for their own use case, such as images, 3d-tiles, etc. See the documentation of each layer for additional load options that are available.
 

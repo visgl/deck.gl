@@ -66,7 +66,7 @@ fn interpolateFlat(
   let distance = length(source.xy - targetPosition.xy);
   var baseline = 0.0;
   var z: f32;
-  if (arc.absoluteHeight != 0.0) {
+  if (arc.absoluteHeight != 0) {
     baseline = mix(source.z, targetPosition.z, ratio);
     z = 4.0 * ratio * (1.0 - ratio) * project_size_float(height);
   } else {
@@ -114,7 +114,7 @@ fn interpolateGreatCircle(
     ));
   }
 
-  if (arc.absoluteHeight != 0.0) {
+  if (arc.absoluteHeight != 0) {
     let z = mix(source.z, targetPosition.z, ratio) + 4.0 * ratio * (1.0 - ratio) * height;
     return vec3<f32>(longitudeLatitude, z);
   }
@@ -150,7 +150,7 @@ fn vertexMain(
   var nextClip: vec4<f32>;
 
   if (
-    (arc.greatCircle != 0.0 || project.projectionMode == PROJECTION_MODE_GLOBE) &&
+    (arc.greatCircle != 0 || project.projectionMode == PROJECTION_MODE_GLOBE) &&
     project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC && project.projectionMode != PROJECTION_MODE_GEODETIC_OFFSETS
   ) {
     let source = project_globe_(vec3<f32>(attributes.instanceSourcePositions.xy, 0.0));
@@ -229,7 +229,7 @@ fn vertexMain(
   } else {
     var sourceWorld = attributes.instanceSourcePositions;
     var targetWorld = attributes.instanceTargetPositions;
-    if (arc.useShortestPath != 0.0) {
+    if (arc.useShortestPath != 0) {
       sourceWorld.x = ((sourceWorld.x + 180.0) % 360.0) - 180.0;
       targetWorld.x = ((targetWorld.x + 180.0) % 360.0) - 180.0;
       let deltaLongitude = targetWorld.x - sourceWorld.x;
@@ -252,7 +252,7 @@ fn vertexMain(
 
     // Common x at longitude=-180.
     var antimeridianX = 0.0;
-    if (arc.useShortestPath != 0.0) {
+    if (arc.useShortestPath != 0) {
       if ((project.projectionMode == PROJECTION_MODE_WEB_MERCATOR_AUTO_OFFSET || project.projectionMode == PROJECTION_MODE_GEODETIC_OFFSETS)) {
         antimeridianX = -(project.coordinateOrigin.x + 180.0) / 360.0 * TILE_SIZE;
       }
@@ -280,7 +280,7 @@ fn vertexMain(
       attributes.instanceTilts
     );
 
-    if (arc.useShortestPath != 0.0 && nextPosition.x < antimeridianX) {
+    if (arc.useShortestPath != 0 && nextPosition.x < antimeridianX) {
       currentPosition.x += TILE_SIZE;
       nextPosition.x += TILE_SIZE;
     }

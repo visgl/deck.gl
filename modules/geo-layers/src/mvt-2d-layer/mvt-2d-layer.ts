@@ -4,6 +4,7 @@
 
 import {
   GlobeViewport,
+  log,
   type GetPickingInfoParams,
   type UpdateParameters,
   type Layer,
@@ -11,20 +12,36 @@ import {
   type PickingInfo
 } from '@deck.gl/core';
 import {GeoJsonLayer, type GeoJsonLayerProps} from '@deck.gl/layers';
-import {ClipExtension} from '@deck.gl/extensions';
+import {ClipExtension, type ClipExtensionProps} from '@deck.gl/extensions';
 import {Matrix4} from '@math.gl/core/matrix';
 import {worldToLngLat} from '@math.gl/geospatial/web-mercator';
 import {load} from '@loaders.gl/core';
+import type {GeoJSONTable} from '@loaders.gl/core/schema';
+import type {PMTilesSourceLoaderOptions} from '@loaders.gl/tiles/pmtiles';
 import {MVTWorkerLoader} from '@loaders.gl/tiles/mvt';
 import {getVectorTileLoadOptions} from '../mvt-layer/vector-tile-load-options';
 import {Tile2DLayer, type Tile2DLayerProps} from '../tile-2d-layer/tile-2d-layer';
 import type {Tile2D, TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
-import {getURLFromTemplate} from '../tileset-2d/index';
+import {getTile2DURLFromTemplate} from '../tileset-2d/utils';
 
 /** GeoJSON features decoded in normalized tile-local coordinates. */
 export type MVT2DData = Array<any>;
-/** MVT rendering props; external tilesets must contain tile-local GeoJSON. */
-export type MVT2DLayerProps = Tile2DLayerProps<MVT2DData> &
+
+/**
+ * Tile-local content stored by MVT2DLayer. A source can cache a GeoJSON table
+ * while renderSubLayers receives just its feature array.
+ */
+export type MVT2DTileContent = MVT2DData | GeoJSONTable;
+
+/** Read a source's tile-local GeoJSON table without replacing its cached content. */
+function getTileFeatures(data: MVT2DTileContent): MVT2DData {
+  if (Array.isArray(data)) return data;
+  if (data.shape === 'geojson-table') return data.features;
+  throw new Error('MVT2DLayer requires tile-local GeoJSON features or a geojson-table');
+}
+
+/** MVT rendering props. Sources may return tile-local GeoJSON tables or feature arrays. */
+export type MVT2DLayerProps = Tile2DLayerProps<MVT2DTileContent, MVT2DData> &
   Omit<GeoJsonLayerProps, 'data'> & {
     /** Feature property used to match highlights across tile boundaries. */
     uniqueIdProperty?: string;
@@ -36,6 +53,25 @@ const WORLD_SIZE = 512;
 const CLIP_BOUNDS = [0, 0, 1, 1] as const;
 
 const geographicTiles = new WeakMap<MVT2DData, Map<string, MVT2DData>>();
+
+/**
+ * Transform nested GeoJSON positions without mutating the shared tile or losing elevation.
+ */
+function transformFeatures(features: MVT2DData, project: (x: number, y: number) => number[]) {
+  const convertCoordinates = (coordinates: any): any => {
+    if (typeof coordinates[0] === 'number') {
+      const [x, y, ...rest] = coordinates;
+      return [...project(x, y), ...rest];
+    }
+    return coordinates.map(convertCoordinates);
+  };
+  const convertGeometry = (geometry: any): any =>
+    geometry &&
+    (geometry.type === 'GeometryCollection'
+      ? {...geometry, geometries: geometry.geometries.map(convertGeometry)}
+      : {...geometry, coordinates: convertCoordinates(geometry.coordinates)});
+  return features.map(feature => ({...feature, geometry: convertGeometry(feature.geometry)}));
+}
 
 /** Converts local tile geometry without mutating shared decoded content. */
 export function getMVTDataInWGS84(
@@ -58,25 +94,12 @@ export function getMVTDataInWGS84(
   let converted = cache.get(key);
   if (!converted) {
     const scale = 2 ** index.z;
-    const convertCoordinates = (coordinates: any): any => {
-      if (typeof coordinates[0] === 'number') {
-        const [x, y, ...rest] = coordinates;
-        return [
-          ...worldToLngLat([
-            (WORLD_SIZE * (index.x + x)) / scale,
-            WORLD_SIZE * (1 - (index.y + y) / scale)
-          ]),
-          ...rest
-        ];
-      }
-      return coordinates.map(convertCoordinates);
-    };
-    const convertGeometry = (geometry: any): any =>
-      geometry &&
-      (geometry.type === 'GeometryCollection'
-        ? {...geometry, geometries: geometry.geometries.map(convertGeometry)}
-        : {...geometry, coordinates: convertCoordinates(geometry.coordinates)});
-    converted = data.map(feature => ({...feature, geometry: convertGeometry(feature.geometry)}));
+    converted = transformFeatures(data, (x, y) =>
+      worldToLngLat([
+        (WORLD_SIZE * (index.x + x)) / scale,
+        WORLD_SIZE * (1 - (index.y + y) / scale)
+      ])
+    );
     cache.set(key, converted);
   }
   return converted;
@@ -88,11 +111,12 @@ export function getMVTDataInWGS84(
  * @experimental Exported as `_MVT2DLayer`; this API may change.
  */
 export class MVT2DLayer extends Tile2DLayer<
-  MVT2DData,
-  Omit<MVT2DLayerProps, keyof Tile2DLayerProps>
+  MVT2DTileContent,
+  Omit<MVT2DLayerProps, keyof Tile2DLayerProps>,
+  MVT2DData
 > {
   /** Layer-local render mode and feature highlighting state. */
-  declare state: Tile2DLayer<MVT2DData>['state'] & {
+  declare state: Tile2DLayer<MVT2DTileContent>['state'] & {
     /** Whether sublayers currently use WGS84 coordinates. */
     geographic?: boolean;
     /** Whether any scoped view needs globe rendering without planar clipping. */
@@ -126,9 +150,10 @@ export class MVT2DLayer extends Tile2DLayer<
   async getTileData(tile: TileLoadProps): Promise<MVT2DData> {
     const {data, fetch, getTileData, loaders} = this.props;
     if (getTileData) {
-      return Promise.resolve(getTileData(tile) as MVT2DData);
+      const content = await getTileData(tile);
+      return content && getTileFeatures(content);
     }
-    const url = getURLFromTemplate(data as string | string[] | null, tile);
+    const url = getTile2DURLFromTemplate(data as string | string[] | null, tile);
     if (!url) {
       return Promise.reject(new Error('Invalid MVT URL template'));
     }
@@ -138,7 +163,7 @@ export class MVT2DLayer extends Tile2DLayer<
       signal: tile.signal,
       loadOptions: getVectorTileLoadOptions(loaders, this.getLoadOptions(), tile.index)
     });
-    return tileData?.shape === 'geojson-table' ? tileData.features : tileData;
+    return tileData && getTileFeatures(tileData);
   }
 
   /** View changes invalidate render geometry, never the shared decoded cache. */
@@ -151,6 +176,16 @@ export class MVT2DLayer extends Tile2DLayer<
       this.state.globe = globe;
     }
     super.updateState(params);
+    if (params.changeFlags.dataChanged) {
+      // Read the resolved source for both direct sources and application-owned tilesets.
+      const source = this.state.tileset?.source as {options?: PMTilesSourceLoaderOptions} | null;
+      const pmtiles = source?.options?.pmtiles;
+      if (pmtiles?.shape === 'geojson-table' && pmtiles.coordinates !== 'local') {
+        log.warn(
+          "MVT2DLayer requires tile-local coordinates. Set pmtiles.coordinates to 'local'."
+        )();
+      }
+    }
   }
 
   /** Returns all active views scoped to this layer, independent of activation order. */
@@ -170,21 +205,40 @@ export class MVT2DLayer extends Tile2DLayer<
   }
 
   /** Supplies transforms and clipping compatible with all scoped views. */
-  renderSubLayers(props: Parameters<Tile2DLayer<MVT2DData>['renderSubLayers']>[0]) {
+  renderSubLayers(props: Parameters<Tile2DLayer<MVT2DTileContent>['renderSubLayers']>[0]) {
     if (!props.data) return null;
+    const features = getTileFeatures(props.data);
     const {x, y, z} = props.tile.index;
     const scale = WORLD_SIZE / 2 ** z;
-    const geographic = this._usesGeographicCoordinates();
+    const {bbox} = props.tile;
+    // Native tile rows run from top to bottom, including grids whose Y decreases southward.
+    const cartesian = bbox && 'left' in bbox;
+    const geographic = !cartesian && this._usesGeographicCoordinates();
     const extensions = props.extensions || [];
     const usesGlobe = this._getRenderingViewports().some(
       viewport => viewport instanceof GlobeViewport
     );
     const needsClipExtension =
-      !usesGlobe && !extensions.some(extension => extension instanceof ClipExtension);
+      (cartesian || !usesGlobe) &&
+      !extensions.some(extension => extension instanceof ClipExtension);
+    if (cartesian) {
+      const {left, top, right, bottom} = bbox;
+      return super.renderSubLayers({
+        ...props,
+        autoHighlight: false,
+        data: transformFeatures(features, (u, v) => [
+          left + u * (right - left),
+          top + v * (bottom - top)
+        ]),
+        coordinateSystem: 'cartesian',
+        coordinateOrigin: [0, 0, 0],
+        extensions: needsClipExtension ? [...extensions, new ClipExtension()] : props.extensions
+      });
+    }
     return super.renderSubLayers({
       ...props,
       autoHighlight: false,
-      data: geographic ? getMVTDataInWGS84(props.data, props.tile.index) : props.data,
+      data: geographic ? getMVTDataInWGS84(features, props.tile.index) : features,
       modelMatrix: geographic ? new Matrix4() : new Matrix4().scale([scale, scale, 1]),
       coordinateOrigin: geographic ? [0, 0, 0] : [scale * x, scale * y, 0],
       coordinateSystem: geographic ? 'lnglat' : 'OSMTile512',
@@ -193,12 +247,14 @@ export class MVT2DLayer extends Tile2DLayer<
   }
 
   /** Highlight matching feature IDs across every tile of this consumer. */
-  getSubLayerPropsByTile(tile: Tile2D<MVT2DData>, layer?: Layer): Record<string, any> {
+  getSubLayerPropsByTile(tile: Tile2D<MVT2DTileContent>, layer?: Layer): Record<string, any> {
     const {uniqueIdProperty, highlightedFeatureId} = this.props;
     const state = this.state;
     const explicit = highlightedFeatureId !== null && highlightedFeatureId !== undefined;
     const featureId = explicit ? highlightedFeatureId : state.hoveredFeatureId;
-    const data = Array.isArray(layer?.props.data) ? layer.props.data : tile.content || [];
+    const data = Array.isArray(layer?.props.data)
+      ? layer.props.data
+      : getTileFeatures(tile.content || []);
     const highlightedObjectIndex =
       featureId === null || featureId === undefined
         ? -1
@@ -208,11 +264,23 @@ export class MVT2DLayer extends Tile2DLayer<
                 featureId &&
               (explicit || feature.properties?.layerName === state.hoveredFeatureLayerName)
           );
+    const bounds = tile.bbox;
+    let clipBounds: NonNullable<ClipExtensionProps['clipBounds']> = CLIP_BOUNDS;
+    if (layer?.props.coordinateSystem === 'cartesian' && 'left' in bounds) {
+      clipBounds = [
+        Math.min(bounds.left, bounds.right),
+        Math.min(bounds.top, bounds.bottom),
+        Math.max(bounds.left, bounds.right),
+        Math.max(bounds.top, bounds.bottom)
+      ];
+    } else if (layer?.props.coordinateSystem === 'lnglat' && 'west' in bounds) {
+      clipBounds = [bounds.west, bounds.south, bounds.east, bounds.north];
+    }
+    // Tile2DLayer compares props by identity before cloning a cached sublayer.
+    const previous = (layer?.props as ClipExtensionProps | undefined)?.clipBounds;
     return {
       clipBounds:
-        layer?.props.coordinateSystem === 'lnglat' && 'west' in tile.bbox
-          ? [tile.bbox.west, tile.bbox.south, tile.bbox.east, tile.bbox.north]
-          : CLIP_BOUNDS,
+        previous && clipBounds.every((value, i) => value === previous[i]) ? previous : clipBounds,
       highlightedObjectIndex,
       highlightColor: state.highlightColor || this.props.highlightColor
     };
@@ -237,7 +305,7 @@ export class MVT2DLayer extends Tile2DLayer<
     });
   }
 
-  /** Return geographic picked geometry without changing the cached local feature. */
+  /** Return Cartesian or geographic picked geometry without changing the cached local feature. */
   getPickingInfo(params: GetPickingInfoParams) {
     const info = super.getPickingInfo(params);
     if (info.object && params.sourceLayer?.props.coordinateSystem === 'OSMTile512') {
