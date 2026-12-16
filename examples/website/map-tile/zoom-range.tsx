@@ -23,6 +23,7 @@ export function ZoomRange({
   visibleMinZoom?: number;
   visibleMaxZoom?: number;
 }) {
+  /** The camera's zoom, 0 before the first frame. */
   const zoom = useViewState()?.zoom ?? 0;
   const toPercent = (z: number) => (z / RANGE_MAX) * 100;
   const barHeight = 12;

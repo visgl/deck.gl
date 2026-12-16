@@ -37,6 +37,7 @@ const MINIMAP_BOUNDS = {x: 20, y: 20, width: '20%', height: '20%'} as const;
 /** The minimap follows the map's center at a fixed zoom. */
 const MINIMAP_VIEW_STATE = {id: MAP_VIEW_ID, zoom: 1, pitch: 0, bearing: 0};
 
+/** White card with a shadow, drawn under the minimap's layers. */
 const minimapBackgroundStyle = {
   background: '#fefeff',
   boxShadow: '0 0 8px 2px rgba(0,0,0,0.15)'
@@ -116,7 +117,9 @@ function getTooltipText(
 
 /** Corners of the map's visible area as a closed ring, for the minimap outline. */
 function getViewportBounds(map: Pick<MapRef, 'getContainer' | 'unproject'>): [number, number][][] {
+  /** Size of the map's element, in CSS pixels. */
   const {clientWidth: width, clientHeight: height} = map.getContainer();
+  /** The element's corners in pixels, clockwise from the top left and closed. */
   const corners: [number, number][] = [
     [0, 0],
     [width, 0],
@@ -141,6 +144,7 @@ export default function App({
 }) {
   /** The MapLibre map, once react-map-gl has created it. */
   const [map, setMap] = useState<MapRef | null>(null);
+  /** The map's visible area as a polygon, drawn as the minimap's outline. */
   const [viewportBounds, setViewportBounds] = useState<[number, number][][] | null>(null);
   const [highlight, setHighlight] = useState(null);
 
