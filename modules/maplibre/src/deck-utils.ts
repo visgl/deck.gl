@@ -242,21 +242,27 @@ export function drawMapLibreLayerGroup(
     return;
   }
 
-  deck._drawLayers('maplibre-repaint', {
-    viewports: [currentViewport],
-    layerFilter: params => {
-      if (deck.props.layerFilter && !deck.props.layerFilter(params)) {
-        return false;
-      }
+  try {
+    deck._drawLayers('maplibre-repaint', {
+      viewports: [currentViewport],
+      layerFilter: params => {
+        if (deck.props.layerFilter && !deck.props.layerFilter(params)) {
+          return false;
+        }
 
-      const layer = params.layer as Layer<MapLibreLayerProps>;
-      return layer.props.beforeId === group.beforeId;
-    },
-    clearStack,
-    clearCanvas: false,
-    // Widgets redraw once per frame in afterMapLibreRender, with every layer group
-    deferWidgetRedraw: true
-  });
+        const layer = params.layer as Layer<MapLibreLayerProps>;
+        return layer.props.beforeId === group.beforeId;
+      },
+      clearStack,
+      clearCanvas: false,
+      // Widgets redraw once per frame in afterMapLibreRender, with every layer group
+      deferWidgetRedraw: true
+    });
+  } catch (error) {
+    // The map aborts this frame, so start the next one from a new viewport and widget batch
+    (deck.userData as UserData).currentViewport = null;
+    throw error;
+  }
 }
 
 function startWatchingMove(map: MapLibreMap, state: MapLibreDeckState): void {
@@ -304,6 +310,15 @@ function getMapLibreViewport(
 }
 
 function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
+  try {
+    drawNonMapLibreLayers(deck, map);
+  } finally {
+    (deck.userData as UserData).currentViewport = null;
+  }
+}
+
+/** Draws layers and views without a MapLibre layer group, and redraws widgets once for the frame */
+function drawNonMapLibreLayers(deck: Deck, map: MapLibreMap): void {
   const deckLayers = flatten(deck.props.layers, Boolean) as Layer<MapLibreLayerProps>[];
   const hasNonMapLibreLayers = deckLayers.some(
     layer => layer && !map.getLayer(getMapLibreLayerGroupId(layer))
@@ -336,14 +351,15 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
     const gl = device?.gl;
     deck.props.onBeforeRender?.({device, gl});
 
-    // Without layers no pass draws, but widgets still need the empty frame
-    const mapLibreViewport =
-      (deck.userData as UserData).currentViewport || getMapLibreViewport(deck, map);
-    deck._redrawWidgets(mapLibreViewport ? [mapLibreViewport] : []);
+    if ((deck.userData as UserData).currentViewport) {
+      deck._redrawWidgets();
+    } else {
+      // Without layers no pass draws, but widgets still need the empty frame
+      const mapLibreViewport = getMapLibreViewport(deck, map);
+      deck._redrawWidgets(mapLibreViewport ? [mapLibreViewport] : []);
+    }
     deck.props.onAfterRender?.({device, gl});
   }
-
-  (deck.userData as UserData).currentViewport = null;
 }
 
 /**

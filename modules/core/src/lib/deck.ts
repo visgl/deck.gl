@@ -1931,11 +1931,18 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       effects?: Effect[];
       clearStack?: boolean;
       clearCanvas?: boolean;
-      /** Leave widgets for `_redrawWidgets`, for a frame drawn in several screen passes */
+      /**
+       * Leave widgets for `_redrawWidgets`, for a frame drawn in several screen passes.
+       * With `clearStack`, the pass starts a new frame and drops passes left by an unfinished one.
+       */
       deferWidgetRedraw?: boolean;
     }
   ) {
     const {device, gl} = this.layerManager!.context;
+
+    if (renderOptions?.deferWidgetRedraw && renderOptions.clearStack) {
+      this._pendingWidgetRedraw = null;
+    }
 
     this.props.onBeforeRender({device, gl});
 
@@ -2005,22 +2012,23 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Redraws widgets once with every screen pass drawn since they were last redrawn.
    * Integrations that draw a frame in several deferred passes call this at the end of the frame.
-   * @param emptyFrameViewports Viewports to redraw widgets with, with no rendered layers, when no
-   * screen pass was drawn since the last redraw
+   * @param emptyFrameViewports Viewports of a frame that drew no screen pass. Widgets redraw with
+   * them and no rendered layers, and passes left by an unfinished frame are dropped.
    */
   _redrawWidgets(emptyFrameViewports?: Viewport[]): void {
     const pending = this._pendingWidgetRedraw;
-    if (!pending) {
-      if (emptyFrameViewports) {
-        this.widgetManager?.onRedraw({
-          viewports: emptyFrameViewports,
-          layers: this.layerManager?.getLayers() ?? [],
-          renderedLayers: new Map()
-        });
-      }
+    this._pendingWidgetRedraw = null;
+    if (emptyFrameViewports) {
+      this.widgetManager?.onRedraw({
+        viewports: emptyFrameViewports,
+        layers: this.layerManager?.getLayers() ?? [],
+        renderedLayers: new Map()
+      });
       return;
     }
-    this._pendingWidgetRedraw = null;
+    if (!pending) {
+      return;
+    }
 
     const viewports = Array.from(pending.viewports.values());
     const renderedLayers = new Map<Viewport, Set<Layer>>();

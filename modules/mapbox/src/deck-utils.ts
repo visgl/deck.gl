@@ -190,24 +190,30 @@ export function drawLayerGroup(
     return;
   }
 
-  deck._drawLayers('mapbox-repaint', {
-    viewports: [currentViewport],
-    layerFilter: params => {
-      if (deck.props.layerFilter && !deck.props.layerFilter(params)) {
-        return false;
-      }
+  try {
+    deck._drawLayers('mapbox-repaint', {
+      viewports: [currentViewport],
+      layerFilter: params => {
+        if (deck.props.layerFilter && !deck.props.layerFilter(params)) {
+          return false;
+        }
 
-      const layer = params.layer as Layer<MapboxLayerProps>;
-      if (layer.props.beforeId === group.beforeId && layer.props.slot === group.slot) {
-        return true;
-      }
-      return false;
-    },
-    clearStack,
-    clearCanvas: false,
-    // Widgets redraw once per frame in afterRender, with every layer group
-    deferWidgetRedraw: true
-  });
+        const layer = params.layer as Layer<MapboxLayerProps>;
+        if (layer.props.beforeId === group.beforeId && layer.props.slot === group.slot) {
+          return true;
+        }
+        return false;
+      },
+      clearStack,
+      clearCanvas: false,
+      // Widgets redraw once per frame in afterRender, with every layer group
+      deferWidgetRedraw: true
+    });
+  } catch (error) {
+    // The map aborts this frame, so start the next one from a new viewport and widget batch
+    (deck.userData as UserData).currentViewport = null;
+    throw error;
+  }
 }
 
 /**
@@ -349,6 +355,16 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
 }
 
 function afterRender(deck: Deck, map: Map): void {
+  try {
+    drawNonMapboxLayers(deck, map);
+  } finally {
+    // End of render cycle, clear generated viewport
+    (deck.userData as UserData).currentViewport = null;
+  }
+}
+
+/** Draws layers and views without a Mapbox layer group, and redraws widgets once for the frame */
+function drawNonMapboxLayers(deck: Deck, map: Map): void {
   // Draw non-Mapbox layers (layers that don't have a corresponding MapboxLayerGroup on the map)
   const deckLayers = flatten(deck.props.layers, Boolean) as Layer<MapboxLayerProps>[];
   const hasNonMapboxLayers = deckLayers.some(
@@ -384,14 +400,15 @@ function afterRender(deck: Deck, map: Map): void {
     const gl = device?.gl;
     deck.props.onBeforeRender?.({device, gl});
 
-    // Without layers no pass draws, but widgets still need the empty frame
-    const mapboxViewport = (deck.userData as UserData).currentViewport || getViewport(deck, map);
-    deck._redrawWidgets(mapboxViewport ? [mapboxViewport] : []);
+    if ((deck.userData as UserData).currentViewport) {
+      deck._redrawWidgets();
+    } else {
+      // Without layers no pass draws, but widgets still need the empty frame
+      const mapboxViewport = getViewport(deck, map);
+      deck._redrawWidgets(mapboxViewport ? [mapboxViewport] : []);
+    }
     deck.props.onAfterRender?.({device, gl});
   }
-
-  // End of render cycle, clear generated viewport
-  (deck.userData as UserData).currentViewport = null;
 }
 
 function onMapMove(deck: Deck, map: Map): void {
