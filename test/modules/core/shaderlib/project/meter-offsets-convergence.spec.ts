@@ -11,13 +11,21 @@ import {
   project32
 } from '@deck.gl/core';
 import {projectPosition} from '@deck.gl/core/shaderlib/project/project-functions';
-import {getUniformsFromViewport} from '@deck.gl/core/shaderlib/project/viewport-uniforms';
+import {
+  getMeterOffsetsMatrix,
+  getUniformsFromViewport
+} from '@deck.gl/core/shaderlib/project/viewport-uniforms';
 import {device} from '@deck.gl/test-utils/vitest';
 import {Buffer} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Computation} from '@luma.gl/engine';
 import {Matrix4} from '@math.gl/core/matrix';
 import {projectionEngine} from '@math.gl/geospatial/projection';
+import {createProjectionTransformAnalysis} from '@math.gl/geospatial/projection-analysis-transform';
+import {universalTransverseMercator} from '@math.gl/geospatial/projection-projections-utm';
+import {stereographic} from '@math.gl/geospatial/projection-projections-stere';
+import {mercator} from '@math.gl/geospatial/projection-projections-merc';
+import type {MeterJacobianSource} from '@deck.gl/core/viewports/custom-projection-viewport';
 import {OSM_TILE_CRS} from '@deck.gl/core/viewports/web-mercator-util';
 import {createTestViewport} from '../../viewports/test-crs';
 import {runOnGPU, testUniforms} from './project-glsl-test-utils';
@@ -406,3 +414,151 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     expect(result[5], 'normal Y').toBeCloseTo(1, 5);
   });
 }
+
+/** A UTM 32N viewport around `origin`; each call gives a new viewport with an empty cache. */
+function createUTMViewport(projectionAnalysis?: MeterJacobianSource) {
+  return new CustomProjectionViewport({
+    crs,
+    center: origin,
+    zoom: 12,
+    width: 800,
+    height: 600,
+    projectionAnalysis
+  });
+}
+
+/** `getMeterOffsetsMatrix` with the per-axis scale that `getWorldPosition` uses. */
+function getMatrix(testViewport: CustomProjectionViewport, coordinateOrigin: number[]) {
+  const targetOrigin = testViewport.crs.converter.WGS84.from(coordinateOrigin);
+  const {unitsPerMeter} = testViewport.getDistanceScales(targetOrigin);
+  return getMeterOffsetsMatrix(
+    testViewport,
+    coordinateOrigin as [number, number, number],
+    unitsPerMeter
+  );
+}
+
+test('project#meter-offsets matrix cache: two origins in turns and an origin changed in place', () => {
+  const origins = [
+    [11.5, 60, 0],
+    [7, 50, 0]
+  ];
+  // Each expected matrix comes from a new viewport, which has an empty cache
+  const expected = origins.map(o => getMatrix(createUTMViewport(), o));
+  expect(expected[0], 'the two origins have different convergences').not.toEqual(expected[1]);
+
+  const testViewport = createUTMViewport();
+  for (let turn = 0; turn < 3; turn++) {
+    for (let i = 0; i < origins.length; i++) {
+      expect(getMatrix(testViewport, origins[i]), `turn ${turn}, origin ${i}`).toEqual(expected[i]);
+    }
+  }
+
+  // A caller changes the same origin array in place
+  const movingOrigin = [...origins[0]];
+  expect(getMatrix(testViewport, movingOrigin)).toEqual(expected[0]);
+  movingOrigin[0] = origins[1][0];
+  movingOrigin[1] = origins[1][1];
+  expect(getMatrix(testViewport, movingOrigin)).toEqual(expected[1]);
+});
+
+test('project#meter-offsets use the meterJacobian of a projection analysis when it has one', () => {
+  // Projected meters per ground meter: a turn of 30 degrees and different axis scales
+  const turn = 30 * DEGREES_TO_RADIANS;
+  const meterJacobian = [
+    2 * Math.cos(turn),
+    2 * Math.sin(turn),
+    -3 * Math.sin(turn),
+    3 * Math.cos(turn)
+  ];
+  const calls: number[][] = [];
+  const testViewport = createUTMViewport({
+    meterJacobian: (longitude, latitude, result) => {
+      calls.push([longitude, latitude]);
+      result.splice(0, 4, ...meterJacobian);
+      return true;
+    }
+  });
+  const targetOrigin = crs.converter.WGS84.from(origin);
+  const {unitsPerMeter} = testViewport.getDistanceScales(targetOrigin);
+  // EPSG:32632 stores east and north in meters
+  const [scaleX, scaleY] = testViewport.distanceScales.unitsPerWorldUnit;
+  const matrix = getMatrix(testViewport, origin);
+  const expected = [
+    (meterJacobian[0] * scaleX) / unitsPerMeter[0],
+    (meterJacobian[1] * scaleY) / unitsPerMeter[1],
+    (meterJacobian[2] * scaleX) / unitsPerMeter[0],
+    (meterJacobian[3] * scaleY) / unitsPerMeter[1]
+  ];
+  for (let i = 0; i < 4; i++) {
+    expect(matrix[i] / expected[i], `element ${i}`).toBeCloseTo(1, 12);
+  }
+  expect(calls, 'the analysis gets the origin in radians').toEqual([
+    [origin[0] * DEGREES_TO_RADIANS, origin[1] * DEGREES_TO_RADIANS]
+  ]);
+
+  // CPU positions use the same matrix, and the cache answers the second call
+  const anchor = testViewport.projectPosition(origin);
+  const actual = projectPosition([1000, 0, 0], {
+    viewport: testViewport,
+    coordinateSystem: 'meter-offsets',
+    coordinateOrigin: origin,
+    sourceCrs: null,
+    modelMatrix: null,
+    autoOffset: false
+  });
+  expect((actual[0] - anchor[0]) / (1000 * meterJacobian[0] * scaleX)).toBeCloseTo(1, 9);
+  expect((actual[1] - anchor[1]) / (1000 * meterJacobian[1] * scaleY)).toBeCloseTo(1, 9);
+  expect(calls).toHaveLength(1);
+
+  // false from the analysis gives the per-axis scale
+  const unavailableViewport = createUTMViewport({meterJacobian: () => false});
+  expect(getMatrix(unavailableViewport, origin)).toEqual([1, 0, 0, 1]);
+});
+
+const WORLD = {west: -Math.PI, east: Math.PI, south: -Math.PI / 2, north: Math.PI / 2};
+/** WGS84 to `to` analysis, as an application can prepare it once for a view. */
+function createAnalysis(to: string) {
+  return createProjectionTransformAnalysis({
+    to,
+    projections: [universalTransverseMercator, stereographic, mercator],
+    domain: WORLD
+  }) as Promise<MeterJacobianSource>;
+}
+const hasMeterJacobian = typeof (await createAnalysis('EPSG:32632')).meterJacobian === 'function';
+
+// Runs when the installed math.gl has `meterJacobian` (math.gl #819)
+test.skipIf(!hasMeterJacobian)(
+  'project#meter-offsets meterJacobian of math.gl agrees with the sampler',
+  async () => {
+    const polarCRS = '+proj=stere +lat_0=90 +lon_0=0 +datum=WGS84 +units=m';
+    const cases: [string, number[]][] = [
+      ['EPSG:32632', [11.5, 60, 0]],
+      ['EPSG:32632', [7, 50, 0]],
+      [polarCRS, [90, 75, 0]],
+      ['EPSG:3857', [15, 45, 0]]
+    ];
+    for (const [definition, coordinateOrigin] of cases) {
+      const options = {
+        crs: await projectionEngine.getCRS(definition),
+        center: coordinateOrigin as [number, number, number],
+        zoom: 12,
+        width: 800,
+        height: 600
+      };
+      const analysisMatrix = getMatrix(
+        new CustomProjectionViewport({
+          ...options,
+          projectionAnalysis: await createAnalysis(definition)
+        }),
+        coordinateOrigin
+      );
+      const sampled = getMatrix(new CustomProjectionViewport(options), coordinateOrigin);
+      const norm = Math.hypot(...sampled);
+      for (let i = 0; i < 4; i++) {
+        const error = Math.abs(analysisMatrix[i] - sampled[i]) / norm;
+        expect(error, `${definition} ${coordinateOrigin} [${i}]`).toBeLessThan(1e-8);
+      }
+    }
+  }
+);
