@@ -417,6 +417,12 @@ new Deck({
 });
 ```
 
+For a larger standalone TypeScript example, see the multi-canvas cities test app in the [repository](https://github.com/visgl/deck.gl/tree/master/test/apps/multi-canvas-cities). Run it from the repository root after installing dependencies:
+
+```bash
+yarn vite test/apps/multi-canvas-cities --config examples-v10/vite.config.local.mjs
+```
+
 ### Using Multiple Views with View States
 
 When using multiple views, each `View` can either have its own independent view state, or share the same view state as other views. To define the view state of a specific view, add a key to the `viewState` object that matches its view id.
