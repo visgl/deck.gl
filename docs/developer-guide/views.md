@@ -445,11 +445,11 @@ let currentViewState = {
 
 function onViewStateChange({viewId, viewState}) {
   if (viewId === 'main') {
-    // When user moves the camera in the first-person view, the minimap should follow
+    // Keep the minimap centered on the main view
     currentViewState = {
       main: viewState,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         longitude: viewState.longitude,
         latitude: viewState.latitude
       }
@@ -457,9 +457,9 @@ function onViewStateChange({viewId, viewState}) {
   } else {
     // Only allow the user to change the zoom in the minimap
     currentViewState = {
-      main: currentViewStates.main,
+      main: currentViewState.main,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         zoom: viewState.zoom
       }
     };
@@ -473,7 +473,7 @@ const deckInstance = new Deck({
     new MapView({id: 'main', controller: true}),
     new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
   ],
-  viewState: currentViewState
+  viewState: currentViewState,
   onViewStateChange
 });
 ```
@@ -502,15 +502,15 @@ let currentViewState: {
 };
 
 function onViewStateChange({viewId, viewState}: {
-  viewId: 'main' | 'minimap';
+  viewId: string;
   viewState: MapViewState;
 }) {
   if (viewId === 'main') {
-    // When user moves the camera in the first-person view, the minimap should follow
+    // Keep the minimap centered on the main view
     currentViewState = {
       main: viewState,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         longitude: viewState.longitude,
         latitude: viewState.latitude
       }
@@ -518,9 +518,9 @@ function onViewStateChange({viewId, viewState}: {
   } else {
     // Only allow the user to change the zoom in the minimap
     currentViewState = {
-      main: currentViewStates.main,
+      main: currentViewState.main,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         zoom: viewState.zoom
       }
     };
@@ -534,7 +534,7 @@ const deckInstance = new Deck<[MapView, MapView]>({
     new MapView({id: 'main', controller: true}),
     new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
   ],
-  viewState: currentViewState
+  viewState: currentViewState,
   onViewStateChange
 });
 ```
@@ -566,11 +566,11 @@ function App() {
   });
 
   const onViewStateChange = useCallback(({viewId, viewState}: {
-    viewId: 'main' | 'minimap';
+    viewId: string;
     viewState: MapViewState;
   }) => {
     if (viewId === 'main') {
-      // When user moves the camera in the first-person view, the minimap should follow
+      // Keep the minimap centered on the main view
       setViewStates(currentViewStates => ({
         main: viewState,
         minimap: {
@@ -591,16 +591,14 @@ function App() {
     }
   }, []);
 
-  render() {
-    return <DeckGL
-      views={[
-        new MapView({id: 'main', controller: true}),
-        new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
-      ]}
-      viewState={viewStates}
-      onViewStateChange={onViewStateChange}
-    />;
-  }
+  return <DeckGL
+    views={[
+      new MapView({id: 'main', controller: true}),
+      new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
+    ]}
+    viewState={viewStates}
+    onViewStateChange={onViewStateChange}
+  />;
 }
 ```
 
