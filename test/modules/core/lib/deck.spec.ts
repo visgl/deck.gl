@@ -1917,6 +1917,30 @@ test('Deck#_onMetrics measures screen draws without a per-draw subscriber', asyn
   }
 });
 
+test('Deck#_onMetrics reports 0 GPU time per frame without GPU samples', async () => {
+  const queries = fakeTimestampQueries();
+  const reportedGpuTimesPerFrame: number[] = [];
+  const deck = createTimedDeck({
+    _onMetrics: metrics => reportedGpuTimesPerFrame.push(metrics.gpuTimePerFrame)
+  });
+  try {
+    // The first report runs before the first redraw
+    await waitFor(() => reportedGpuTimesPerFrame.length > 0, 'first metrics report');
+    expect(reportedGpuTimesPerFrame[0]).toBe(0);
+
+    // An interval with frames but no completed GPU sample
+    deck.stats.reset();
+    deck['_getFrameStats']();
+    deck['_getMetrics']();
+    expect(deck.metrics.cpuTimePerFrame).toBeGreaterThanOrEqual(0);
+    expect(deck.metrics.gpuTime).toBe(0);
+    expect(deck.metrics.gpuTimePerFrame).toBe(0);
+  } finally {
+    deck.finalize();
+    queries.restore();
+  }
+});
+
 test('Deck#_onFrameTimings delivers samples to the current callback', async () => {
   const queries = fakeTimestampQueries();
   const firstCallback = vi.fn();
