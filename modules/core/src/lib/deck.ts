@@ -1931,18 +1931,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       effects?: Effect[];
       clearStack?: boolean;
       clearCanvas?: boolean;
-      /**
-       * Leave widgets for `_redrawWidgets`, for a frame drawn in several screen passes.
-       * With `clearStack`, the pass starts a new frame and drops passes left by an unfinished one.
-       */
+      /** Leave widgets for `_redrawWidgets`, for a frame drawn in several screen passes */
       deferWidgetRedraw?: boolean;
     }
   ) {
     const {device, gl} = this.layerManager!.context;
-
-    if (renderOptions?.deferWidgetRedraw && renderOptions.clearStack) {
-      this._pendingWidgetRedraw = null;
-    }
 
     this.props.onBeforeRender({device, gl});
 
@@ -2039,6 +2032,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       }
     }
     this.widgetManager?.onRedraw({viewports, layers: pending.layers, renderedLayers});
+  }
+
+  /** Drops screen passes of a frame that the integration aborted, so widgets never receive them */
+  _clearWidgetRedraw(): void {
+    this._pendingWidgetRedraw = null;
   }
 
   /** Adds one screen pass to the next widget redraw */

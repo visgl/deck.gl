@@ -261,6 +261,7 @@ export function drawMapLibreLayerGroup(
   } catch (error) {
     // The map aborts this frame, so start the next one from a new viewport and widget batch
     (deck.userData as UserData).currentViewport = null;
+    deck._clearWidgetRedraw();
     throw error;
   }
 }
