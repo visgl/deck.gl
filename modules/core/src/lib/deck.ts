@@ -763,12 +763,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (this._ownedCanvasNeedsSize && canvas && this.canvas === canvas) {
       const canvasContext = this._canvasContext;
       if (!canvasContext?.isInitialized || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) {
-        return;
+        return false;
       }
       // A positive live layout can appear before the resize observer updates luma’s size.
       const [width, height] = canvasContext.getCSSSize();
       if (width <= 0 || height <= 0) {
-        return;
+        return false;
       }
       this._ownedCanvasNeedsSize = false;
     }
