@@ -1409,6 +1409,82 @@ test('Attribute#updateBuffer', () => {
   attribute.delete();
 });
 
+test('Attribute#getBounds updates when the layout changes in a reused allocation', () => {
+  const attribute = new Attribute(device, {id: 'positions', size: 3, accessor: 'getPosition'});
+  const value = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  try {
+    attribute.numInstances = 2;
+    attribute.setExternalBuffer({value, size: 3, stride: 36});
+    expect(attribute.getBounds()).toEqual([
+      [1, 2, 3],
+      [10, 11, 12]
+    ]);
+    const buffer = attribute.buffer;
+    const createBuffer = vi.spyOn(attribute as any, '_createBuffer');
+
+    // Each step changes one input: offset, then component size, then count.
+    attribute.setExternalBuffer({value, size: 3, stride: 12, offset: 12});
+    expect(attribute.getBounds()).toEqual([
+      [4, 5, 6],
+      [7, 8, 9]
+    ]);
+    attribute.setExternalBuffer({value, size: 2, stride: 12, offset: 12});
+    expect(attribute.getBounds()).toEqual([
+      [4, 5],
+      [7, 8]
+    ]);
+    attribute.numInstances = 3;
+    expect(attribute.getBounds()).toEqual([
+      [4, 5],
+      [10, 11]
+    ]);
+    // Stride last: 8 bytes reads the rows at values 4, 6 and 8.
+    attribute.setExternalBuffer({value, size: 2, stride: 8, offset: 12});
+    expect(attribute.getBounds()).toEqual([
+      [4, 5],
+      [8, 9]
+    ]);
+
+    expect(createBuffer).not.toHaveBeenCalled();
+    expect(attribute.buffer).toBe(buffer);
+  } finally {
+    attribute.delete();
+  }
+});
+
+test('Attribute#getBounds uses the binary position layout', () => {
+  const attribute = new Attribute(device, {id: 'positions', size: 3, accessor: 'getPosition'});
+  try {
+    attribute.numInstances = 2;
+    const bounds = [
+      [-5, 2],
+      [3, 7]
+    ];
+    attribute.setExternalBuffer({value: new Float32Array([3, 2, -5, 7]), size: 2});
+    expect(attribute.getBounds()).toEqual(bounds);
+
+    // The view starts inside the array. Only the first two rows contain positions.
+    const values = new Float32Array([99, 90, 3, 2, 80, 70, -5, 7, 60, 50, 40, 30]);
+    attribute.setExternalBuffer({value: values.subarray(1), size: 2, offset: 4, stride: 16});
+    expect(attribute.getBounds()).toEqual(bounds);
+
+    attribute.numInstances = 1;
+    expect(attribute.getBounds()).toEqual([
+      [3, 2],
+      [3, 2]
+    ]);
+    attribute.numInstances = 2;
+
+    // The last position needs no trailing padding.
+    attribute.setExternalBuffer({value: values.subarray(1, 8), size: 2, offset: 4, stride: 16});
+    expect(attribute.getBounds()).toEqual(bounds);
+    attribute.setExternalBuffer({value: values.subarray(1, 7), size: 2, offset: 4, stride: 16});
+    expect(attribute.getBounds()).toBeNull();
+  } finally {
+    attribute.delete();
+  }
+});
+
 test('Attribute#getGPUVector borrows strided buffers and preserves layout flags', () => {
   const attribute = new Attribute(device, {id: 'positions', size: 2, accessor: 'getPosition'});
   const buffer = device.createBuffer({data: new Float32Array([99, 1, 2, 99, 3, 4])});
@@ -1608,6 +1684,10 @@ test('Attribute#noAlloc restores the packed layout after an external buffer is d
     expect.soft(layout.byteStride).toBe(8);
     expect.soft(layout.attributes[0].byteOffset).toBe(0);
     expect(attribute.getAccessor().offset ?? 0).toBe(0);
+    expect(attribute.getBounds()).toEqual([
+      [2, -3],
+      [8, 5]
+    ]);
   } finally {
     attribute.delete();
   }
