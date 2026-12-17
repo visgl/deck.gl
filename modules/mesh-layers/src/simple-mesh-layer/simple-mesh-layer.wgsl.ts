@@ -33,7 +33,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   geometry.worldPosition = attributes.instancePositions;
   geometry.uv = attributes.texCoords;
-  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
+  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + simpleMesh.rowIndexOffset);
 
   let instanceModelMatrix = mat3x3<f32>(
     attributes.instanceModelMatrixCol0,
@@ -44,13 +44,21 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     (instanceModelMatrix * attributes.positions) * simpleMesh.sizeScale +
     attributes.instanceTranslation;
 
-  if (simpleMesh.composeModelMatrix > 0.5) {
+  if (simpleMesh.composeModelMatrix != 0) {
     DECKGL_FILTER_SIZE(&meshPosition, geometry);
-    geometry.normal = project_normal(instanceModelMatrix * attributes.normals);
+    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     geometry.worldPosition += meshPosition;
+    // Preserve local detail until identity projection subtracts the viewport origin.
+    var high = attributes.instancePositions + meshPosition;
+    var low = attributes.instancePositions64Low;
+    if (project.projectionMode == PROJECTION_MODE_IDENTITY) {
+      let local = abs(attributes.instancePositions) > abs(meshPosition);
+      high = select(high, attributes.instancePositions, local);
+      low = select(low, attributes.instancePositions64Low + meshPosition, local);
+    }
     let projected = project_position_to_clipspace_and_commonspace(
-      attributes.instancePositions + meshPosition,
-      attributes.instancePositions64Low,
+      high,
+      low,
       vec3<f32>(0.0)
     );
     geometry.position = projected.commonPosition;
@@ -64,7 +72,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
       meshPosition
     );
     geometry.position = projected.commonPosition;
-    geometry.normal = project_normal(instanceModelMatrix * attributes.normals);
+    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     varyings.position = projected.clipPosition;
   }
 
@@ -96,16 +104,17 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   }
 
   var color = varyings.color;
-  if (simpleMesh.hasTexture > 0.5) {
+  if (simpleMesh.hasTexture != 0) {
     color = textureSample(simpleMeshTexture, simpleMeshTextureSampler, varyings.texCoords);
   }
 
   var normal = varyings.normal;
-  if (simpleMesh.flatShading > 0.5) {
+  if (simpleMesh.flatShading != 0) {
     // WebGPU's screen-space Y axis reverses the derivative orientation used by GLSL flat shading.
     normal = normalize(cross(dpdy(varyings.positionCommon), dpdx(varyings.positionCommon)));
   }
 
+  DECKGL_FILTER_COLOR_BEFORE_LIGHTING(&color, fragmentGeometry);
   color = vec4<f32>(
     lighting_getLightColor2(color.rgb, project.cameraPosition, varyings.positionCommon, normal),
     color.a * layer.opacity

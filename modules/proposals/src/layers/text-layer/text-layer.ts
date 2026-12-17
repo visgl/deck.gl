@@ -7,32 +7,35 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import type {RenderPass} from '@luma.gl/core';
 import type {Model, ModelProps} from '@luma.gl/engine';
-import {TextRenderer, type GPUTextData} from '@luma.gl/engine/text';
-import {getTextRendererModel} from '@luma.gl/engine/text-experimental';
+import {TextRenderer, type GPUTextData} from '@luma.gl/engine/text/2d';
+import {getTextRendererModel} from '@luma.gl/engine/text/experimental';
 import type {GPUVectorLayerPickingInfo} from '../utils/gpu-vector-picking';
 
 export type {GPUVectorLayerPickingInfo} from '../utils/gpu-vector-picking';
 
 /** GPU-native prepared text props. Input text batches and atlas resources are borrowed. */
-export type GPUTextLayerProps = Omit<LayerProps, 'data'> & {
+export type StorageTextLayerProps = Omit<LayerProps, 'data'> & {
   textData: GPUTextData | readonly GPUTextData[];
   /** Optional Deck-specific shader overrides applied to the prepared text strategy. */
   modelProps?: ModelProps;
 };
 
-type GPUTextLayerState = {
+type StorageTextLayerState = {
   renderer: TextRenderer | null;
-  boundTextData: GPUTextLayerProps['textData'] | null;
+  boundTextData: StorageTextLayerProps['textData'] | null;
   boundModelProps: ModelProps | undefined;
 };
 
 /** Deck host for caller-owned GPUTextData produced by any text adapter. */
-export class GPUTextLayer extends Layer<GPUTextLayerProps> {
-  static override layerName = 'GPUTextLayer';
+export class StorageTextLayer extends Layer<StorageTextLayerProps> {
+  static override layerName = 'StorageTextLayer';
+
+  /** The renderer and text data used by this layer. */
+  declare state: StorageTextLayerState;
 
   override getAttributeManager() {
     return null;
@@ -46,11 +49,11 @@ export class GPUTextLayer extends Layer<GPUTextLayerProps> {
       }),
       boundTextData: this.props.textData,
       boundModelProps: this.props.modelProps
-    } satisfies GPUTextLayerState);
+    } satisfies StorageTextLayerState);
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const state = this.state as GPUTextLayerState;
+    const state = this.state;
     if (props.textData !== state.boundTextData || props.modelProps !== state.boundModelProps) {
       state.renderer?.setProps({data: props.textData, modelProps: props.modelProps});
       this.setState({boundTextData: props.textData, boundModelProps: props.modelProps});
@@ -58,12 +61,17 @@ export class GPUTextLayer extends Layer<GPUTextLayerProps> {
   }
 
   override getModels(): Model[] {
-    const renderer = (this.state as GPUTextLayerState | undefined)?.renderer;
+    const renderer = this.state?.renderer;
     return renderer ? [getTextRendererModel(renderer)] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    (this.state as GPUTextLayerState).renderer?.draw(renderPass);
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
+    const {renderer} = this.state;
+    if (renderer) {
+      const model = getTextRendererModel(renderer);
+      model.draw(renderPass, this.getModelDrawOptions(model, opts));
+    }
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
@@ -85,7 +93,7 @@ export class GPUTextLayer extends Layer<GPUTextLayerProps> {
   }
 
   override finalizeState(context: LayerContext): void {
-    (this.state as GPUTextLayerState | undefined)?.renderer?.destroy();
+    this.state?.renderer?.destroy();
     this.setState({renderer: null, boundTextData: null, boundModelProps: undefined});
     super.finalizeState(context);
   }

@@ -5,12 +5,12 @@
 import {_flatten as flatten} from '@deck.gl/core';
 
 import type {Layer, LayersList} from '@deck.gl/core';
-import type {Map, LayerOverlayProps} from './types';
+import type {Map, MapboxLayerProps} from './types';
 import MapboxLayerGroup from './mapbox-layer-group';
 
 const UNDEFINED_BEFORE_ID = '__UNDEFINED__';
 
-export function getLayerGroupId(layer: Layer<LayerOverlayProps>): string {
+export function getLayerGroupId(layer: Layer<MapboxLayerProps>): string {
   if (layer.props.beforeId) {
     return `deck-layer-group-before:${layer.props.beforeId}`;
   } else if (layer.props.slot) {
@@ -30,11 +30,11 @@ export function resolveLayerGroups(map?: Map, oldLayers?: LayersList, newLayers?
     return;
   }
 
-  const layers = flatten(newLayers, Boolean) as Layer<LayerOverlayProps>[];
+  const layers = flatten(newLayers, Boolean) as Layer<MapboxLayerProps>[];
 
   if (oldLayers !== newLayers) {
     // Step 1: remove "group" layers that no longer exist
-    const prevLayers = flatten(oldLayers, Boolean) as Layer<LayerOverlayProps>[];
+    const prevLayers = flatten(oldLayers, Boolean) as Layer<MapboxLayerProps>[];
     const prevLayerGroupIds = new Set<string>(prevLayers.map(l => getLayerGroupId(l)));
     const newLayerGroupIds = new Set<string>(layers.map(l => getLayerGroupId(l)));
 

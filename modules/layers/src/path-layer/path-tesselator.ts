@@ -4,13 +4,17 @@
 
 import {Tesselator} from '@deck.gl/core';
 import {normalizePath} from './path';
+import {subdividePolyline} from '@math.gl/geometry/polygon';
 
-import type {TypedArray} from '@math.gl/core';
+import type {TypedArray} from '@math.gl/core/matrix';
 import type {PathGeometry, FlatPathGeometry, NormalizedPathGeometry} from './path';
 
 const START_CAP = 1;
 const END_CAP = 2;
 const INVALID = 4;
+
+/** Space for WebGL's final neighbor reads, including high and low XYZ components. */
+export const PATH_POSITION_PADDING = 18;
 
 // This class is set up to allow querying one attribute at a time
 // the way the AttributeManager expects it
@@ -20,6 +24,8 @@ export default class PathTesselator extends Tesselator<
   {
     fp64?: boolean;
     resolution?: number;
+    projectionTolerance?: number;
+    projectionToleranceScale?: [number, number, number];
     wrapLongitude?: boolean;
     loop?: boolean;
     isWebGPU?: boolean;
@@ -29,18 +35,23 @@ export default class PathTesselator extends Tesselator<
     super({
       ...opts,
       attributes: {
-        // Padding covers shaderAttributes for last segment in largest case fp64
-        // additional vertex + hi & low parts, 3 * 6
         positions: {
           size: 3,
-          padding: 18,
-          initialize: true,
+          padding: PATH_POSITION_PADDING,
           type: opts.fp64 ? Float64Array : Float32Array
         },
         // WebGPU vertex inputs use a 4-byte scalar; keep WebGL's compact uint8 buffer unchanged.
         segmentTypes: {size: 1, type: opts.isWebGPU ? Float32Array : Uint8ClampedArray}
       }
     });
+  }
+
+  /** Clear WebGL neighbor padding at the current logical end, which can move on reuse. */
+  protected override _rebuildGeometry(dataRange?: {startRow: number; endRow?: number}): void {
+    super._rebuildGeometry(dataRange);
+    /** First element after the packed XYZ positions. */
+    const positionEnd = this.instanceCount * 3;
+    this.attributes.positions?.fill(0, positionEnd, positionEnd + PATH_POSITION_PADDING);
   }
 
   /** Get packed attribute by name */
@@ -82,11 +93,28 @@ export default class PathTesselator extends Tesselator<
   }
 
   protected prepareGeometry(path: PathGeometry): PathGeometry {
-    return (
+    const prepared = (
       this.normalize
         ? normalizePath(path, this.inputPositionSize, this.opts.resolution, this.opts.wrapLongitude)
         : path
-    ) as PathGeometry;
+    ) as NormalizedPathGeometry;
+    const {projectionTolerance, projectionToleranceScale, transform} = this.opts;
+    if (!projectionTolerance) return prepared as PathGeometry;
+    if (!this.normalize || !transform) {
+      throw new Error('Projection refinement requires normalized, preprojected paths');
+    }
+    const scale = projectionToleranceScale || [1, 1, 1];
+    const refine = (part: FlatPathGeometry) =>
+      subdividePolyline(part, {
+        size: this.inputPositionSize as 2 | 3,
+        targetSize: 3,
+        transform: position => {
+          const projected = transform(Array.from(position));
+          return projected.map((value, index) => value * scale[index]);
+        },
+        tolerance: projectionTolerance
+      }).sourcePositions;
+    return (isCut(prepared) ? prepared.map(refine) : refine(prepared)) as PathGeometry;
   }
 
   /* Implement base Tesselator interface */

@@ -6,7 +6,7 @@ import {test, expect} from 'vitest';
 
 import {JupyterTransportModel} from '@deck.gl/jupyter-widget';
 import {createTestModel} from './mock-widget-base';
-import {VERSION} from '@deck.gl/core';
+import widgetPackage from '../../../modules/jupyter-widget/package.json';
 
 function getDeckModel(state) {
   // Require at runtime, after the environment is polyfilled
@@ -25,9 +25,9 @@ function getDeckModel(state) {
 
 test('jupyter-widget getters should be properly configured', () => {
   expect(JupyterTransportModel.model_module).toBe('@deck.gl/jupyter-widget');
-  expect(JupyterTransportModel.model_module_version).toBe(VERSION);
+  expect(JupyterTransportModel.model_module_version).toBe(widgetPackage.version);
   expect(JupyterTransportModel.view_module).toBe('@deck.gl/jupyter-widget');
-  expect(JupyterTransportModel.view_module_version).toBe(VERSION);
+  expect(JupyterTransportModel.view_module_version).toBe(widgetPackage.version);
   expect(JupyterTransportModel.model_name).toBe('JupyterTransportModel');
   expect(JupyterTransportModel.view_name).toBe('JupyterTransportView');
 });

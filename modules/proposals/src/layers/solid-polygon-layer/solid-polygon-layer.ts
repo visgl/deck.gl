@@ -10,11 +10,11 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import type {RenderPass} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
-import {GPUConstant, type GPUVector, type VertexList} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, type GPUVector, type VertexList} from '@luma.gl/graph/api';
 import {PolygonAttributeModel} from '@luma.gl/engine/models';
 import {
   getGPUVectorPickingProvenance,
@@ -24,14 +24,14 @@ import {
 export type {GPUVectorLayerPickingInfo} from '../utils/gpu-vector-picking';
 
 /** GPUVector-native tessellated filled-polygon props. Input vectors are borrowed. */
-export type GPUSolidPolygonLayerProps = Omit<LayerProps, 'data'> & {
+export type StorageSolidPolygonLayerProps = Omit<LayerProps, 'data'> & {
   positions: GPUVector<VertexList<'float32x4'>>;
   rowIndices: GPUVector<VertexList<'uint32'>>;
   indices: GPUVector<VertexList<'uint32'>>;
-  getFillColor?: Color | GPUVector<VertexList<'unorm8x4'>>;
+  fillColors?: Color | GPUVector<VertexList<'unorm8x4'>>;
 };
 
-type GPUSolidPolygonLayerState = {model: PolygonAttributeModel | null};
+type StorageSolidPolygonLayerState = {model: PolygonAttributeModel | null};
 
 const GPU_SOLID_POLYGON_SHADER = /* wgsl */ `
 struct VertexOutput {
@@ -40,17 +40,12 @@ struct VertexOutput {
   @location(1) @interpolate(flat) pickingColor: vec3<f32>,
 };
 
-fn encodePickingColor(rowIndex: u32) -> vec3<f32> {
-  let value = rowIndex + 1u;
-  return vec3<f32>(f32(value % 256u), f32((value / 256u) % 256u), f32((value / 65536u) % 256u)) / 255.0;
-}
-
 @vertex fn vertexMain(
   @location(0) positions: vec4<f32>,
   @location(1) colors: vec4<f32>,
   @location(2) rowIndices: u32
 ) -> VertexOutput {
-  let pickingColor = encodePickingColor(rowIndices);
+  let pickingColor = picking_getPickingColorFromIndex(rowIndices);
   geometry.worldPosition = positions.xyz;
   geometry.pickingColor = pickingColor;
   var output: VertexOutput;
@@ -61,32 +56,39 @@ fn encodePickingColor(rowIndex: u32) -> vec3<f32> {
 }
 
 @fragment fn fragmentMain(input: VertexOutput) -> @location(0) vec4<f32> {
-  if (picking.isActive > 0.5) { return vec4<f32>(input.pickingColor, 1.0); }
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(input.pickingColor)) {
+      discard;
+    }
+    return vec4<f32>(input.pickingColor, 1.0);
+  }
   return vec4<f32>(input.color.rgb, input.color.a * layer.opacity);
 }`;
 
 /** Deck host for already tessellated polygon GPUVectors. Tessellation belongs in adapters. */
-export class GPUSolidPolygonLayer extends Layer<GPUSolidPolygonLayerProps> {
-  static override layerName = 'GPUSolidPolygonLayer';
+export class StorageSolidPolygonLayer extends Layer<StorageSolidPolygonLayerProps> {
+  static override layerName = 'StorageSolidPolygonLayer';
+
+  /** The GPU model owned by this polygon layer. */
+  declare state: StorageSolidPolygonLayerState;
 
   override getAttributeManager() {
     return null;
   }
 
   override initializeState({device}: LayerContext): void {
-    if (device.type !== 'webgpu') throw new Error('GPUSolidPolygonLayer requires WebGPU');
+    if (device.type !== 'webgpu') throw new Error('StorageSolidPolygonLayer requires WebGPU');
     this.setState({model: null});
     this.createModel();
   }
 
   override updateState({props}: UpdateParameters<this>): void {
-    const boundInputs = ((this.state as GPUSolidPolygonLayerState).model?.userData['boundInputs'] ??
-      []) as unknown[];
+    const boundInputs = (this.state.model?.userData['boundInputs'] ?? []) as unknown[];
     if (
       props.positions !== boundInputs[0] ||
       props.rowIndices !== boundInputs[1] ||
       props.indices !== boundInputs[2] ||
-      props.getFillColor !== boundInputs[3]
+      props.fillColors !== boundInputs[3]
     ) {
       this.destroyModel();
       this.createModel();
@@ -94,12 +96,14 @@ export class GPUSolidPolygonLayer extends Layer<GPUSolidPolygonLayerProps> {
   }
 
   override getModels(): Model[] {
-    const model = (this.state as GPUSolidPolygonLayerState | undefined)?.model;
+    const model = this.state?.model;
     return model ? [model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    (this.state as GPUSolidPolygonLayerState).model?.draw(renderPass);
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
+    const {model} = this.state;
+    if (model) model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
@@ -118,11 +122,16 @@ export class GPUSolidPolygonLayer extends Layer<GPUSolidPolygonLayerProps> {
       modules: [project32, picking],
       source: GPU_SOLID_POLYGON_SHADER
     });
-    const color = isGPUVector(this.props.getFillColor)
-      ? this.props.getFillColor
+    const color = isGPUVector(this.props.fillColors)
+      ? this.props.fillColors
       : new GPUConstant({
           format: 'unorm8x4',
-          value: new Uint8Array(this.props.getFillColor ?? [0, 0, 0, 255])
+          value: new Uint8Array([
+            this.props.fillColors?.[0] ?? 0,
+            this.props.fillColors?.[1] ?? 0,
+            this.props.fillColors?.[2] ?? 0,
+            this.props.fillColors?.[3] ?? 255
+          ])
         });
     const model = new PolygonAttributeModel(this.context.device, {
       ...shaderProps,
@@ -137,13 +146,13 @@ export class GPUSolidPolygonLayer extends Layer<GPUSolidPolygonLayerProps> {
       this.props.positions,
       this.props.rowIndices,
       this.props.indices,
-      this.props.getFillColor
+      this.props.fillColors
     ];
-    this.setState({model} satisfies GPUSolidPolygonLayerState);
+    this.setState({model} satisfies StorageSolidPolygonLayerState);
   }
 
   private destroyModel(): void {
-    const state = this.state as GPUSolidPolygonLayerState | undefined;
+    const state = this.state;
     state?.model?.destroy();
     if (state) this.setState({model: null});
   }

@@ -36,7 +36,7 @@ export default class GridCellLayer<DataT = any, ExtraPropsT extends {} = {}> ext
     this._setFillGeometry(geometry);
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {elevationScale, extruded, offset, coverage, cellSize, angle, radiusUnits} = this.props;
     const fillModel = this.state.fillModel!;
     const columnProps: ColumnProps = {
@@ -53,9 +53,10 @@ export default class GridCellLayer<DataT = any, ExtraPropsT extends {} = {}> ext
       widthUnits: 0,
       widthScale: 0,
       widthMinPixels: 0,
-      widthMaxPixels: 0
+      widthMaxPixels: 0,
+      rowIndexOffset: 0
     };
     fillModel.shaderInputs.setProps({column: columnProps});
-    fillModel.draw(this.context.renderPass);
+    this.drawModel(fillModel, opts);
   }
 }

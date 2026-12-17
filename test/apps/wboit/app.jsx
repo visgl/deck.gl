@@ -2,12 +2,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {PureComponent, Fragment} from 'react';
-import DeckGL from '@deck.gl/react';
-import {AmbientLight, DirectionalLight, LightingEffect} from '@deck.gl/core';
-import {SolidPolygonLayer} from '@deck.gl/layers';
-import WBOITLayer from './wboit-layer/wboit-layer';
+import React, {useState} from 'react';
+import {DeckGL, createLayerComponent} from '@deck.gl/react';
+import {LightingEffect} from '@deck.gl/react/core';
+import {SolidPolygonLayer} from '@deck.gl/react/layers';
+import {AmbientLight, DirectionalLight} from '@deck.gl/core';
+import DeckWBOITLayer from './wboit-layer/wboit-layer';
 
+/** JSX component for the app's `WBOITLayer`. */
+const WBOITLayer = createLayerComponent(DeckWBOITLayer);
+
+/** The starting camera. */
 const INITIAL_VIEW_STATE = {
   latitude: 37.78,
   longitude: -122.45,
@@ -16,6 +21,7 @@ const INITIAL_VIEW_STATE = {
   pitch: 60
 };
 
+/** Three extruded polygons that overlap on screen. */
 const data = [
   {
     type: 'Feature',
@@ -76,114 +82,116 @@ const data = [
   }
 ];
 
-export default class App extends PureComponent {
-  constructor(props) {
-    super(props);
-    this.state = {
-      opacity: 0.5,
-      wireframe: true,
-      lightMode: 2,
-      wboit: true
-    };
+/** White ambient light, for the flat and single-light modes. */
+const AMBIENT_LIGHT = new AmbientLight({
+  color: [255, 255, 255],
+  intensity: 1.0
+});
+
+/** The directional light of the single-light mode. */
+const DIRECTIONAL_LIGHT = new DirectionalLight({
+  color: [255, 255, 255],
+  intensity: 1.0,
+  direction: [1, 1, 0]
+});
+
+/** The lights of each light mode. With no lights, `LightingEffect` uses its defaults. */
+const LIGHTS = {
+  1: {},
+  // Ambient Light only / Flat
+  2: {light1: AMBIENT_LIGHT},
+  // Single Directional
+  3: {light1: AMBIENT_LIGHT, light2: DIRECTIONAL_LIGHT}
+};
+
+/** The material of each light mode. `true` is deck.gl's default material. */
+const MATERIALS = {
+  1: true,
+  // Ambient Light only / Flat
+  2: {
+    ambient: 1.0,
+    diffuse: 0.0,
+    shininess: 32,
+    specularColor: [255, 255, 255]
+  },
+  // Single Directional
+  3: {
+    ambient: 0.5,
+    diffuse: 0.5,
+    shininess: 32,
+    specularColor: [255, 255, 255]
   }
+};
 
-  render() {
-    const {opacity, wireframe, lightMode, wboit} = this.state;
+/**
+ * Translucent extruded polygons drawn with weighted, blended order-independent transparency, to
+ * compare with `SolidPolygonLayer`. The buttons change the opacity, wireframe, lights and layer.
+ */
+export function App() {
+  /** The current value of each setting the buttons change. */
+  const [settings, setSettings] = useState({
+    opacity: 0.5,
+    wireframe: true,
+    lightMode: 2,
+    wboit: true
+  });
+  const {opacity, wireframe, lightMode, wboit} = settings;
 
-    let material = true;
-    let lightingEffect = new LightingEffect();
+  /** Props shared by both layers. */
+  const options = {
+    data,
+    getPolygon: f => f.geometry.coordinates,
+    getFillColor: f => f.properties.fillColor,
+    getLineColor: () => [0, 0, 0, 255],
+    getElevation: f => f.properties.elevation,
+    pickable: false,
+    extruded: true,
+    opacity,
+    wireframe,
+    material: MATERIALS[lightMode]
+  };
 
-    if (lightMode === 2) {
-      // Ambient Light only / Flat
-      material = {
-        ambient: 1.0,
-        diffuse: 0.0,
-        shininess: 32,
-        specularColor: [255, 255, 255]
-      };
+  /**
+   * Renders a button that sets one setting, in bold while the setting has that value.
+   * @param label The button's text.
+   * @param name The setting to change.
+   * @param value The value to set.
+   */
+  const mkButton = (label, name, value) => (
+    <button
+      style={{fontWeight: settings[name] === value ? 'bold' : 'normal'}}
+      onClick={() => setSettings(current => ({...current, [name]: value}))}
+    >
+      {label}
+    </button>
+  );
 
-      lightingEffect = new LightingEffect({
-        light1: new AmbientLight({
-          color: [255, 255, 255],
-          intensity: 1.0
-        })
-      });
-    } else if (lightMode === 3) {
-      // Single Directional
-      material = {
-        ambient: 0.5,
-        diffuse: 0.5,
-        shininess: 32,
-        specularColor: [255, 255, 255]
-      };
+  return (
+    <>
+      <DeckGL initialViewState={INITIAL_VIEW_STATE} controller={true}>
+        <LightingEffect {...LIGHTS[lightMode]} />
+        {wboit ? (
+          <WBOITLayer id="WBOITLayer" {...options} />
+        ) : (
+          <SolidPolygonLayer id="SolidPolygonLayer" {...options} />
+        )}
+      </DeckGL>
+      <div style={{position: 'fixed'}}>
+        {mkButton('Opacity 25%', 'opacity', 0.25)}
+        {mkButton('Opacity 50%', 'opacity', 0.5)}
+        {mkButton('Opacity 75%', 'opacity', 0.75)}
+        {mkButton('Opacity 100%', 'opacity', 1.0)}
 
-      lightingEffect = new LightingEffect({
-        light1: new AmbientLight({
-          color: [255, 255, 255],
-          intensity: 1.0
-        }),
-        light2: new DirectionalLight({
-          color: [255, 255, 255],
-          intensity: 1.0,
-          direction: [1, 1, 0]
-        })
-      });
-    }
+        {mkButton('Wireframe ON', 'wireframe', true)}
+        {mkButton('Wireframe OFF', 'wireframe', false)}
 
-    const options = {
-      data,
-      getPolygon: f => f.geometry.coordinates,
-      getFillColor: f => f.properties.fillColor,
-      getLineColor: f => [0, 0, 0, 255],
-      getElevation: f => f.properties.elevation,
-      pickable: false,
-      extruded: true,
-      opacity,
-      wireframe,
-      material
-    };
+        {mkButton('Default Light', 'lightMode', 1)}
+        {mkButton('Flat Light', 'lightMode', 2)}
+        {mkButton('Single Light', 'lightMode', 3)}
 
-    const layers = [];
-    if (wboit) {
-      layers.push(new WBOITLayer({id: 'WBOITLayer', ...options}));
-    } else {
-      layers.push(new SolidPolygonLayer({id: 'SolidPolygonLayer', ...options}));
-    }
-
-    const mkButton = (label, name, value) => (
-      <button
-        style={{fontWeight: this.state[name] === value ? 'bold' : 'normal'}}
-        onClick={e => this.setState({[name]: value})}
-      >
-        {label}
-      </button>
-    );
-
-    return (
-      <Fragment>
-        <DeckGL
-          initialViewState={INITIAL_VIEW_STATE}
-          controller={true}
-          effects={[lightingEffect]}
-          layers={layers}
-        ></DeckGL>
-        <div style={{position: 'fixed'}}>
-          {mkButton('Opacity 25%', 'opacity', 0.25)}
-          {mkButton('Opacity 50%', 'opacity', 0.5)}
-          {mkButton('Opacity 75%', 'opacity', 0.75)}
-          {mkButton('Opacity 100%', 'opacity', 1.0)}
-
-          {mkButton('Wireframe ON', 'wireframe', true)}
-          {mkButton('Wireframe OFF', 'wireframe', false)}
-
-          {mkButton('Default Light', 'lightMode', 1)}
-          {mkButton('Flat Light', 'lightMode', 2)}
-          {mkButton('Single Light', 'lightMode', 3)}
-
-          {mkButton('WBOITLayer', 'wboit', true)}
-          {mkButton('SolidPolygonLayer', 'wboit', false)}
-        </div>
-      </Fragment>
-    );
-  }
+        {mkButton('WBOITLayer', 'wboit', true)}
+        {mkButton('SolidPolygonLayer', 'wboit', false)}
+      </div>
+    </>
+  );
 }

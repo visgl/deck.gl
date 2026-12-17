@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 /* eslint-disable max-statements, complexity */
-import TransitionManager, {TransitionProps} from './transition-manager';
+import TransitionManager, {TransitionProps, type TransitionTarget} from './transition-manager';
 import LinearInterpolator from '../transitions/linear-interpolator';
 import {IViewState, type ConstraintContext} from './view-state';
 import type {MaxBoundsPadding} from './utils';
@@ -20,7 +20,7 @@ import type {
   MjolnirKeyEvent
 } from 'mjolnir.js';
 import type {Timeline} from '@luma.gl/engine';
-import {worldToPixels} from '@math.gl/web-mercator';
+import {worldToPixels} from '@math.gl/geospatial/web-mercator';
 
 const NO_TRANSITION_PROPS = {
   transitionDuration: 0
@@ -110,6 +110,19 @@ export type ControllerOptions = {
   /** Enables elastic constraints during continuous interaction. Default `false`. */
   rubberBand?: boolean;
 };
+
+/**
+ * The controller options that controller states keep beside the camera. `ViewManager` leaves them
+ * out of the view state it reports to the app, unless the app's view state has them.
+ *
+ * When a controller state starts to keep another option, add it here. The "controller states add
+ * only known keys" test fails until the new key is listed here or as view state.
+ */
+export const CONTROLLER_STATE_OPTIONS = [
+  'maxBounds',
+  'maxBoundsPadding',
+  'rubberBand'
+] as const satisfies readonly (keyof ControllerOptions)[];
 
 export type ControllerProps = {
   /** Identifier of the controller */
@@ -458,6 +471,17 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
 
   updateTransition() {
     this.transitionManager.updateTransition();
+  }
+
+  /** Experimental. Returns the destination and remaining time of the active transition, or null. */
+  _getTransitionTarget(): TransitionTarget | null {
+    // Honor overrides of the method shipped in v10 alpha.
+    return this.getTransitionTarget();
+  }
+
+  /** @deprecated Use _getTransitionTarget() to read the active transition destination. */
+  getTransitionTarget(): TransitionTarget | null {
+    return this.transitionManager.getTransitionTarget();
   }
 
   toggleEvents(eventNames, enabled) {
