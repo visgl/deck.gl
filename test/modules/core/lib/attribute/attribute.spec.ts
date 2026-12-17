@@ -707,6 +707,28 @@ test('Attribute#updateBuffer writes sub-ranges again after the layout is restore
   }
 });
 
+test('Attribute#updateBuffer restores the layout after a same-size external buffer with no allocation', () => {
+  const positions = createXYZAttribute();
+  try {
+    // 24 bytes at stride 24: the same byte size as the 24-byte updater value at stride 12.
+    positions.setExternalBuffer({size: 3, value: new Float32Array(6), stride: 24});
+    expect(positions.getBufferLayout().byteStride).toBe(24);
+    // The external upload allocates the buffer. It is large enough for the updater value.
+    const buffer = positions.buffer;
+    expect(buffer.byteLength).toBeGreaterThanOrEqual(24);
+
+    const createBuffer = vi.spyOn(positions as any, '_createBuffer');
+    runUpdater(positions);
+    expect(createBuffer).not.toHaveBeenCalled();
+    expect(positions.buffer).toBe(buffer);
+    expect(positions.getBufferLayout().byteStride).toBe(12);
+    expect(positions.getAccessor().stride).toBe(12);
+    expect(positions.getAccessor().offset ?? 0).toBe(0);
+  } finally {
+    positions.delete();
+  }
+});
+
 test('Attribute#standard accessor - variable width', () => {
   const TEST_PROPS = {
     data: [
