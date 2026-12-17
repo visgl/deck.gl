@@ -9,12 +9,21 @@ import {HeightMapBuilder} from '../../../../modules/extensions/src/terrain/heigh
 
 /** Returns the sampler filters of the height map color texture on a stub device. */
 function getHeightMapFilters(type: 'webgl' | 'webgpu', features: string[]) {
-  const createTexture = vi.fn((props: Record<string, unknown>) => props);
+  // Like luma.gl, return textures that can change owner and a framebuffer whose color
+  // attachments are views with a `texture` field.
+  const createTexture = vi.fn((props: Record<string, unknown>) => ({
+    ...props,
+    transferOwnershipTo: vi.fn()
+  }));
+  const createFramebuffer = vi.fn((props: {colorAttachments: unknown[]}) => ({
+    ...props,
+    colorAttachments: props.colorAttachments.map(texture => ({texture}))
+  }));
   const device = {
     type,
     features: new Set(features),
     createTexture,
-    createFramebuffer: vi.fn((props: Record<string, unknown>) => props)
+    createFramebuffer
   } as unknown as Device;
   const builder = new HeightMapBuilder(device);
   builder.renderViewport = {} as Viewport;
