@@ -171,9 +171,7 @@ export class HeightMapBuilder {
   }
 
   delete() {
-    if (this.fbo) {
-      this.fbo.colorAttachments[0].texture.destroy();
-      this.fbo.destroy();
-    }
+    // The render target owns its texture (see createRenderTarget)
+    this.fbo?.destroy();
   }
 }
