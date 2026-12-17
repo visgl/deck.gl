@@ -14,8 +14,6 @@ import {
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 
 const NORMALIZATION_SCALE = 512 / 40075016.6855;
-/** Most origins that one viewport keeps a meter-offsets Jacobian for. */
-const MAX_METER_OFFSETS_JACOBIANS = 8;
 const DEGREES_TO_RADIANS = Math.PI / 180;
 /** Semi-major axis of the WGS84 ellipsoid, in meters. */
 const WGS84_SEMI_MAJOR_AXIS = 6378137;
@@ -63,20 +61,6 @@ export default class CustomProjectionViewport extends Viewport {
   readonly sizeScaleSignature: string;
   /** Target-coordinate XY to sampler XY: scale followed by translation. */
   readonly sizeScaleTransform: [number, number, number, number];
-  /**
-   * Meter-offsets Jacobians of this viewport, keyed by the origin values.
-   *
-   * Invalidation contract:
-   * - An entry depends only on this viewport and on the three origin values. A viewport and
-   *   its CRS descriptor do not change after construction, so an entry never becomes stale.
-   *   A new viewport (for example after a view state change) starts with an empty cache, and
-   *   the entries go with the viewport.
-   * - The key is a copy of the origin values, not the array reference. A caller that changes
-   *   an origin array in place gets the matrix for the new values.
-   * - At most `MAX_METER_OFFSETS_JACOBIANS` origins, so layers or views that use different
-   *   origins in turns do not sample again. The least recently used origin goes first.
-   */
-  private readonly meterOffsetsJacobians = new Map<string, Vec4 | null>();
   private readonly projectionAnalysis: MeterJacobianSource | null;
 
   constructor(opts: CustomProjectionViewportOptions) {
@@ -271,7 +255,7 @@ export default class CustomProjectionViewport extends Viewport {
    * With a `projectionAnalysis` that has `meterJacobian`, the matrix comes from math.gl and
    * this viewport only converts it to common units. Otherwise it samples `projectPosition`,
    * because `crs.getRenderingScale` gives the length of each axis but not the turn.
-   * Results are cached on this viewport; see `meterOffsetsJacobians`.
+   * There is no cache: each call computes the matrix for the current origin values.
    */
   getMeterOffsetsJacobian(coordinateOrigin: number[]): Vec4 | null {
     const position: [number, number, number] = [
@@ -279,24 +263,9 @@ export default class CustomProjectionViewport extends Viewport {
       coordinateOrigin[1],
       coordinateOrigin[2] ?? 0
     ];
-    const key = position.join(',');
-    const cache = this.meterOffsetsJacobians;
-    if (cache.has(key)) {
-      const cached = cache.get(key)!;
-      // Move the key to the end of the insertion order: most recently used
-      cache.delete(key);
-      cache.set(key, cached);
-      return cached;
-    }
-    const jacobian =
-      typeof this.projectionAnalysis?.meterJacobian === 'function'
-        ? this._getAnalysisJacobian(position)
-        : this._sampleMeterOffsetsJacobian(position);
-    if (cache.size >= MAX_METER_OFFSETS_JACOBIANS) {
-      cache.delete(cache.keys().next().value!);
-    }
-    cache.set(key, jacobian);
-    return jacobian;
+    return typeof this.projectionAnalysis?.meterJacobian === 'function'
+      ? this._getAnalysisJacobian(position)
+      : this._sampleMeterOffsetsJacobian(position);
   }
 
   /**

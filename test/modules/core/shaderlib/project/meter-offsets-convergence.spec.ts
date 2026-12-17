@@ -415,7 +415,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
   });
 }
 
-/** A UTM 32N viewport around `origin`; each call gives a new viewport with an empty cache. */
+/** A UTM 32N viewport around `origin`; each call gives a new viewport. */
 function createUTMViewport(projectionAnalysis?: MeterJacobianSource) {
   return new CustomProjectionViewport({
     crs,
@@ -438,12 +438,12 @@ function getMatrix(testViewport: CustomProjectionViewport, coordinateOrigin: num
   );
 }
 
-test('project#meter-offsets matrix cache: two origins in turns and an origin changed in place', () => {
+test('project#meter-offsets matrix without a cache: two origins in turns and an origin changed in place', () => {
   const origins = [
     [11.5, 60, 0],
     [7, 50, 0]
   ];
-  // Each expected matrix comes from a new viewport, which has an empty cache
+  // Each expected matrix comes from a new viewport
   const expected = origins.map(o => getMatrix(createUTMViewport(), o));
   expect(expected[0], 'the two origins have different convergences').not.toEqual(expected[1]);
 
@@ -497,7 +497,7 @@ test('project#meter-offsets use the meterJacobian of a projection analysis when 
     [origin[0] * DEGREES_TO_RADIANS, origin[1] * DEGREES_TO_RADIANS]
   ]);
 
-  // CPU positions use the same matrix, and the cache answers the second call
+  // CPU positions use the same matrix. There is no cache: each call asks the analysis again
   const anchor = testViewport.projectPosition(origin);
   const actual = projectPosition([1000, 0, 0], {
     viewport: testViewport,
@@ -509,7 +509,7 @@ test('project#meter-offsets use the meterJacobian of a projection analysis when 
   });
   expect((actual[0] - anchor[0]) / (1000 * meterJacobian[0] * scaleX)).toBeCloseTo(1, 9);
   expect((actual[1] - anchor[1]) / (1000 * meterJacobian[1] * scaleY)).toBeCloseTo(1, 9);
-  expect(calls).toHaveLength(1);
+  expect(calls).toHaveLength(2);
 
   // false from the analysis gives the per-axis scale
   const unavailableViewport = createUTMViewport({meterJacobian: () => false});
