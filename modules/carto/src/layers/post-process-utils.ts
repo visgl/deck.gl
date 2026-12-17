@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Framebuffer, TextureProps} from '@luma.gl/core';
-import type {ShaderPass} from '@luma.gl/shadertools';
+import type {EffectDefinition} from '@luma.gl/engine';
 import {
   _ConstructorOf,
   CompositeLayer,
@@ -12,6 +12,7 @@ import {
   LayerProps,
   LayersList,
   PostProcessEffect,
+  type PostProcessEffectOptions,
   PostRenderOptions
 } from '@deck.gl/core';
 
@@ -98,7 +99,8 @@ export function RTTModifier<T extends _ConstructorOf<Layer>>(BaseLayer: T): T {
  */
 export function PostProcessModifier<T extends Constructor<DrawableCompositeLayer>>(
   BaseLayer: T,
-  effect: any
+  effect: EffectDefinition,
+  getEffectOptions?: (props: InstanceType<T>['props']) => PostProcessEffectOptions
 ): T {
   return class PostProcessLayer extends BaseLayer {
     static layerName = `PostProcess${BaseLayer.layerName}`;
@@ -109,13 +111,16 @@ export function PostProcessModifier<T extends Constructor<DrawableCompositeLayer
       super.initializeState(context);
 
       this._createTextures();
-      this.internalState.postProcess = new PostProcessEffect(effect, this.props);
+      this.internalState.postProcess = new PostProcessEffect(
+        effect,
+        getEffectOptions?.(this.props)
+      );
       this.internalState.postProcess.setup(context);
     }
 
     updateState(this: PostProcessLayer, params: any): void {
       super.updateState(params);
-      this.internalState.postProcess.setProps(this.props);
+      this.internalState.postProcess.setProps(getEffectOptions?.(this.props) ?? {});
     }
 
     renderLayers(): PostProcessLayer | null | LayersList {
@@ -210,7 +215,5 @@ vec4 copy_filterColor_ext(vec4 color, vec2 texSize, vec2 texCoord) {
  */
 export const copy = {
   name: 'copy',
-  fs,
-  getUniforms: () => ({}),
-  passes: [{filter: true}]
-} as const satisfies ShaderPass<{}>;
+  passes: [{kind: 'filter', module: {name: 'copy', fs}}]
+} satisfies EffectDefinition;

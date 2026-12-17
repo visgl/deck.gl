@@ -1,3 +1,5 @@
+import {LightingDemo, ShadowDemo} from '@site/src/doc-demos/effects';
+
 # Using Effects
 
 Effects are part of the render pipeline that affect the visuall of all layers. Deck.gl by default uses a `LightingEffect` to render its 3D geometries. Other effects can be found in `core` and `extensions` modules. Applications may also implement the `Effect` interface to create custom effects.
@@ -8,15 +10,7 @@ The effect system is part of deck.gl's highly extensible architecture. It allows
 
 A lighting effect is a visual approximation of environment illumination based on simplified models to make rendering appear more realistic.
 
-<div style={{position:'relative',height:450}}></div>
-<div style={{position:'absolute',transform:'translateY(-450px)',paddingLeft:'inherit',paddingRight:'inherit',left:0,right:0}}>
-  <iframe height="450" width="100%" scrolling="no" title="deck.gl LightingEffect Demo" src="https://codepen.io/vis-gl/embed/ZZwrZz/?height=450&theme-id=light&default-tab=result" frameborder="no" allowtransparency="true" allowfullscreen="true">
-    See the Pen <a href='https://codepen.io/vis-gl/pen/ZZwrZz/'>deck.gl LightingEffect Demo</a> by vis.gl
-    (<a href='https://codepen.io/vis-gl'>@vis-gl</a>) on <a href='https://codepen.io'>CodePen</a>.
-  </iframe>
-</div>
-
-*Interactive demo of LightingEffect*
+<LightingDemo />
 
 ### Light Settings
 
@@ -30,7 +24,7 @@ import TabItem from '@theme/TabItem';
   <TabItem value="ts" label="TypeScript">
 
 ```js
-import {Deck, AmbientLight, SunLight, LightingEffect} from '@deck.gl/core';
+import {Deck, AmbientLight, _SunLight as SunLight, LightingEffect} from '@deck.gl/core';
 
 // create an ambient light
 const ambientLight = new AmbientLight({
@@ -65,7 +59,7 @@ const deckInstance = new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {AmbientLight, SunLight, LightingEffect} from '@deck.gl/core';
+import {AmbientLight, _SunLight as SunLight, LightingEffect} from '@deck.gl/core';
 
 // create an ambient light
 const ambientLight = new AmbientLight({
@@ -113,18 +107,20 @@ If no LightingEffect is supplied by the user, a default LightingEffect is used.
 
 #### Shadows
 
-`DirectionalLight` and `SunLight` have an experimental option `_shadow`. If enabled, geometries rendered by layers will cast shadows on each other. A layer can opt-out by setting a prop `shadowEnabled: false`.
+Set [`castShadows: true`](../api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to have layers cast shadows on each other, on WebGL2 and WebGPU. Shadows need a layer to fall on, since base maps do not receive them. See the [Shadows](./shadows.md) guide.
+
+<ShadowDemo />
 
 ### Material Settings
 
 Lighting is only applied to 2.5D (e.g. extruded `HexagonLayer` or `PolygonLayer`) or 3D (e.g. `PointCloudLayer`, `SimpleMeshLayer`) layers. 
 Most of these layers support a `material` prop that defines how the layer interacts with the global lighting.
 
-A material is a plain JavaScript object with the following fiields:
+A material is a plain JavaScript object with the following fields:
 - `ambient` (number) Between 0-1. Default `0.35`.
 - `diffuse` (number) Between 0-1. Default `0.6`.
 - `shininess` (number) Larger than 0. Default `32`.
-- `specularColor` (number[3]). RGB color, each channel in 0-1 range. Default `[0.15, 0.15, 0.15]`.
+- `specularColor` (number[3]) RGB color of the highlights, each channel in 0-255 range. Default `[38.25, 38.25, 38.25]`.
 
 Setting a material property to the value `true` will set all properties to their defaults.
 
@@ -137,7 +133,7 @@ new GeoJsonLayer({
   getElevation: f => f.properties.height,
   material: {
     ambient: 0.8,
-    specularColor: [0.3, 0.1, 0.2]
+    specularColor: [77, 26, 51]
   }
 });
 ```
@@ -160,18 +156,17 @@ The post-processing effect applies screen space pixel manipulation effects to th
 *Interactive demo of PostProcessEffect*
 
 
-`@luma.gl/effects` provides a collection of [shader modules](https://luma.gl/docs/api-reference/shadertools/shader-passes/image-processing) that implements some common image processing algorithms. You may also refer to their source code to see how to implement your own.
+`@luma.gl/engine/effects` exports ready-to-use fullscreen effect definitions. Deck supplies scene color and, on WebGPU, [scene depth](../api-reference/core/post-process-effect.md#scene-depth-on-webgpu). Pass any other required textures, such as motion vectors, in `bindings`.
 
 <Tabs groupId="language">
   <TabItem value="js" label="JavaScript">
 
 ```js
-import {brightnessContrast} from '@luma.gl/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 import {Deck, PostProcessEffect} from '@deck.gl/core';
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
-  brightness: 1.0,
-  contrast: 1.0
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
 });
 
 const deckInstance = new Deck({
@@ -190,13 +185,12 @@ const deckInstance = new Deck({
   <TabItem value="ts" label="TypeScript">
 
 ```ts
-import {brightnessContrast, BrightnessContrastProps} from '@luma.gl/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 import {Deck, PostProcessEffect} from '@deck.gl/core';
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
-  brightness: 1.0,
-  contrast: 1.0
-} as BrightnessContrastProps);
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
+});
 
 const deckInstance = new Deck({
   // ...
@@ -210,13 +204,12 @@ const deckInstance = new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {brightnessContrast, BrightnessContrastProps} from '@luma.gl/effects';
+import {brightnessContrastEffect} from '@luma.gl/engine/effects';
 import {PostProcessEffect} from '@deck.gl/core';
 
-const postProcessEffect = new PostProcessEffect(brightnessContrast, {
-  brightness: 1.0,
-  contrast: 1.0
-} as BrightnessContrastProps);
+const postProcessEffect = new PostProcessEffect(brightnessContrastEffect, {
+  uniforms: {brightnessContrast: {brightness: 1.0, contrast: 1.0}}
+});
 
 function App() {
   return <DeckGL

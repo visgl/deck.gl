@@ -4,12 +4,12 @@
 
 import {Deck, OrthographicView} from '@deck.gl/core';
 import {ArcLayer, LineLayer, PathLayer, PointCloudLayer} from '@deck.gl/layers';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
+import {createGpuTimer} from './gpu-timer';
 
 const WIDTH = 3840;
 const HEIGHT = 2160;
 const WARMUP_SAMPLES = 20;
-const QUERY_TIMEOUT = 5000;
 
 const thinPaths = createThinPaths();
 const thickPaths = createThickPaths();
@@ -95,15 +95,17 @@ async function runBenchmark() {
   canvasContainer.replaceChildren();
 
   const deck = await createDeck(backend);
+  let timer;
   try {
     if (!deck.device.features.has('timestamp-query')) {
       throw new Error(`${backend} does not expose GPU timestamp queries on this browser/adapter.`);
     }
 
+    timer = createGpuTimer(deck.device);
     const results = [];
     for (const workload of workloads) {
       statusElement.textContent = `Running ${workload.label}, alternating AA off/on…`;
-      const workloadResults = await runWorkload(deck, workload, sampleCount);
+      const workloadResults = await runWorkload(deck, workload, sampleCount, timer);
       appendResults(workloadResults);
       results.push(...workloadResults);
     }
@@ -112,6 +114,7 @@ async function runBenchmark() {
     statusElement.textContent = `Complete: ${backend}, ${deviceInfo.renderer}, ${WIDTH}×${HEIGHT}, ${sampleCount} samples.`;
     logResults(deviceInfo, sampleCount, results);
   } finally {
+    timer?.destroy();
     deck.finalize();
     controls.querySelector('button').disabled = false;
   }
@@ -132,8 +135,7 @@ async function createDeck(backend) {
       deviceProps: {
         type: backend,
         adapters: backend === 'webgpu' ? [webgpuAdapter] : [],
-        featureLevel: backend === 'webgpu' ? 'max' : undefined,
-        debugGPUTime: true,
+        featureLevel: backend === 'webgpu' ? 'core-max' : undefined,
         webgl: {antialias: false}
       },
       onLoad: resolve,
@@ -146,9 +148,13 @@ async function createDeck(backend) {
   return deck;
 }
 
-async function runWorkload(deck, workload, sampleCount) {
+async function runWorkload(deck, workload, sampleCount, timer) {
   const layers = [false, true].map(antialiasing => workload.createLayer(workload, antialiasing));
   let activeLayerId;
+  const measureFrame = () =>
+    timer.measure(() =>
+      deck.redraw(workload.picking ? 'antialiasing picking benchmark' : 'antialiasing benchmark')
+    );
 
   deck.setProps({layers});
   deck.layerManager.updateLayers();
@@ -160,7 +166,7 @@ async function runWorkload(deck, workload, sampleCount) {
   for (let index = 0; index < WARMUP_SAMPLES; index++) {
     for (const antialiasing of getComparisonOrder(index)) {
       activeLayerId = getLayerId(workload, antialiasing);
-      await measureFrame(deck, workload);
+      await measureFrame();
     }
   }
 
@@ -171,7 +177,7 @@ async function runWorkload(deck, workload, sampleCount) {
   for (let index = 0; index < sampleCount; index++) {
     for (const antialiasing of getComparisonOrder(index)) {
       activeLayerId = getLayerId(workload, antialiasing);
-      samplesByVariant.get(antialiasing).push(await measureFrame(deck, workload));
+      samplesByVariant.get(antialiasing).push(await measureFrame());
     }
   }
   return [false, true].map(antialiasing => {
@@ -247,29 +253,6 @@ function getLayerId(workload, antialiasing) {
 
 function getComparisonOrder(index) {
   return index % 2 === 0 ? [false, true] : [true, false];
-}
-
-async function measureFrame(deck, workload) {
-  deck.device.commandEncoder._gpuTimeMs = undefined;
-  deck.redraw(workload.picking ? 'antialiasing picking benchmark' : 'antialiasing benchmark');
-  return await waitForGpuTime(deck.device);
-}
-
-async function waitForGpuTime(device) {
-  if (device.type === 'webgpu') {
-    return await device._debugGPUTimeQuery.readTimestampDuration(0, 1);
-  }
-
-  const startTime = performance.now();
-  while (performance.now() - startTime < QUERY_TIMEOUT) {
-    const gpuTime = device.commandEncoder._gpuTimeMs;
-    if (Number.isFinite(gpuTime)) {
-      device.commandEncoder._gpuTimeMs = undefined;
-      return gpuTime;
-    }
-    await new Promise(resolve => requestAnimationFrame(resolve));
-  }
-  throw new Error('Timed out waiting for a GPU timestamp query.');
 }
 
 function summarize(samples) {

@@ -7,8 +7,8 @@ import {commands} from 'vitest/browser';
 import {Deck, MapView} from '@deck.gl/core';
 import {luma} from '@luma.gl/core';
 import type {Device} from '@luma.gl/core';
-import {webgl2Adapter} from '@luma.gl/webgl';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {WIDTH, HEIGHT, OS} from './constants';
 
 export type TestDeviceType = 'webgl' | 'webgpu';
@@ -268,10 +268,13 @@ export async function runRenderTest(
 }
 
 /**
- * Captures and diffs a screenshot against a golden image.
- * Used by both runRenderTest and updateDeckForTest.
+ * Captures the deck canvas and diffs it against the test case's golden image.
+ * Used by runRenderTest, updateDeckForTest and specs that create their own Deck.
  */
-async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext): Promise<void> {
+export async function captureAndDiffScreenshot(
+  testCase: Pick<TestCase, 'name' | 'goldenImage' | 'imageDiffOptions'>,
+  ctx: Pick<DeckTestContext, 'deck' | 'device'>
+): Promise<void> {
   const {name, goldenImage, imageDiffOptions} = testCase;
   const goldenImagePath = goldenImage.split('golden-images/').at(-1)!;
   const deviceType = ctx.device?.type ?? 'webgl';
@@ -305,6 +308,14 @@ async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext
     saveOnFail: true,
     createDiffImage: true
   };
+
+  // Wait until the GPU has done the submitted work. A large WebGPU pipeline (for example fp64 on
+  // software WebGPU in CI) can take more than 20 s to compile. Without this wait, that time falls
+  // into the 30 s timeout of `page.screenshot`, which waits for the next frame.
+  const device = ctx.device;
+  if (device?.type === 'webgpu' && !device.isLost) {
+    await (device.handle as GPUDevice).queue.onSubmittedWorkDone();
+  }
 
   const result = await commands.captureAndDiffScreen(diffOptions);
 
