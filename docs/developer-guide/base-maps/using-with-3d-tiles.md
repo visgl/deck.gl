@@ -31,7 +31,7 @@ const deckgl = new Deck({
       id: 'google-3d-tiles',
       data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
       loadOptions: {
-        fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+        core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
       },
       pickable: '3d',
       operation: 'terrain+draw'
@@ -54,7 +54,7 @@ function App() {
       id: 'google-3d-tiles',
       data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
       loadOptions: {
-        fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+        core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
       },
       pickable: '3d',
       operation: 'terrain+draw'
@@ -99,6 +99,10 @@ Without `TerrainController`, the camera will orbit around the sea-level plane, w
 
 ![Top-down synthetic scene. The cyan surface at −300 m is clipped with the default 0 m floor and visible with a −500 m floor.](/images/using-with-3d-tiles/minimum-elevation-comparison.png)
 
+For a fixed-target standalone `MapView` using the standard `MapController`, the third component of `viewState.position` can shift the camera target vertically. For example, use `position: [0, 0, -2000]` for bathymetry around -2000 m. This does not change `longitude`, `latitude` or `zoom`. It does not replace `minimumElevation`: `position` changes the view, while `minimumElevation` controls the clipping floor.
+
+This example is scoped to the standard `MapController`. `TerrainController` can adjust the framing after its first successful depth pick when the initial camera target is below sea level. Also, `position` is a viewport setting, not a tileset or level-of-detail control; tile loading and selection can still change indirectly because the camera view changes.
+
 With an interleaved Mapbox or MapLibre overlay, the base map controls clipping, so configure its camera instead.
 
 ## Integrating Layers with the Terrain
@@ -120,7 +124,7 @@ const layers = [
     id: 'google-3d-tiles',
     data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
     loadOptions: {
-      fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+      core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
     },
     pickable: '3d',
     operation: 'terrain+draw'
@@ -151,25 +155,54 @@ Not all layers need to conform to the terrain. Layers without the `TerrainExtens
 
 ## Load Options
 
-For large tilesets, tuning the load options can significantly affect performance and visual quality:
+`loadOptions.core` applies to every request the layer makes, such as the headers that carry an API key. `loadOptions.tileset` is passed to the loaders.gl [Tileset3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d), which decides which tiles to load, draw and keep:
 
 ```ts
 new Tile3DLayer({
   // ...
   loadOptions: {
-    fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}},
+    core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}},
     tileset: {
       maximumScreenSpaceError: 20,
-      maximumMemoryUsage: 512,
+      cacheBytes: 512 * 1024 * 1024,
       memoryAdjustedScreenSpaceError: true
     }
   }
 })
 ```
 
-- **`maximumScreenSpaceError`** - Controls level of detail. Lower values load more detail (at the cost of more tiles).
-- **`maximumMemoryUsage`** - Limits GPU memory consumption in MB.
-- **`memoryAdjustedScreenSpaceError`** - Dynamically adjusts LOD when approaching the memory limit.
+The tileset options that matter most for performance and visual quality:
+
+| Option | Effect |
+| --- | --- |
+| `maximumScreenSpaceError` | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
+| `cacheBytes` | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
+| `maximumCacheOverflowBytes` | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
+| `memoryAdjustedScreenSpaceError` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
+| `foveatedScreenSpaceError` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
+| `skipLevelOfDetail` | Skips intermediate levels of the tree on the way to the detail the view needs. |
+| `maximumDrawnScreenSpaceError` | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
+| `maxRequests` | The number of tile requests in flight at once. |
+
+The [Tileset3D constructor](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor) reference lists every option and its default. Some defaults differ between 3D Tiles and I3S. See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
+
+### Cameras near the ground
+
+The defaults suit a map seen from above. A first-person camera, or one that follows a moving object close to the surface, differs in two ways:
+
+- **The nearest ground is at the edge of the view.** `foveatedScreenSpaceError` gives the center of the view priority, so the ground under the camera, at the bottom of the frame, is requested last. A camera that never stops moving keeps those requests waiting. Set `foveatedScreenSpaceError: false` to request tiles by screen-space error alone.
+- **Coarse tiles are far from the true surface.** A tile near the root of the tree can be hundreds of meters off, which does not show from above and does from eye height. With `skipLevelOfDetail`, such a tile is drawn while the tiles the view needs are loading. Set `skipLevelOfDetail: false` to refine one level at a time, which makes more requests and draws tiles closer to the wanted detail in the meantime.
+
+```ts
+loadOptions: {
+  tileset: {
+    foveatedScreenSpaceError: false,
+    skipLevelOfDetail: false
+  }
+}
+```
+
+While tiles load, a coarse tile stands in for the finer tiles that replace it. Near the camera its surface can cover finer tiles that have already arrived, and objects placed on the ground. From loaders.gl 5.0.8, `maximumDrawnScreenSpaceError` leaves out a tile that has children when its error in pixels is above the limit, so that part of the view stays empty until finer tiles arrive. Lower values leave out more. Set it to `Infinity` to always draw the coarse tile, which suits a map seen from above where a gap shows more than a coarse surface.
 
 ## Displaying Credits
 
@@ -181,7 +214,7 @@ const [credits, setCredits] = useState('');
 const onTraversalComplete = (selectedTiles) => {
   const uniqueCredits = new Set();
   selectedTiles.forEach(tile => {
-    const {copyright} = tile.content.gltf.asset;
+    const {copyright} = tile.content.gltf.json.asset;
     copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
   });
   setCredits([...uniqueCredits].join('; '));

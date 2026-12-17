@@ -24,7 +24,7 @@ type HighlightProps = {enabled: boolean};
 const highlightUniforms = {
   name: 'highlight',
   fs: uniformBlock, // Only need to add block to fragment stage in this example
-  uniformTypes: {enabled: 'f32'}
+  uniformTypes: {enabled: 'i32'}
 } as const satisfies ShaderModule<HighlightProps>;
 
 class FilteredScatterplotLayer extends ScatterplotLayer {
@@ -188,7 +188,9 @@ Arguments:
 
 ##### `getSubLayerProps` {#getsublayerprops}
 
-Called by composite layers to retrieve the *additional* props that should be passed to its sublayers. Normally, a composite layer only passes through props that it recognizes. If an extension adds new props to a layer, then it is responsible of collecting these props by implementing this method.
+By default, a composite layer forwards the props declared in the extension's static `defaultProps` to its sublayers.
+For props declared with `type: 'accessor'`, it also forwards update triggers and wraps accessor functions for sublayer data.
+Override this method only for custom forwarding. To keep the default behavior, include `super.getSubLayerProps(extension)` in the returned object.
 
 Arguments:
 
@@ -197,71 +199,52 @@ Arguments:
 
 ## Example: Layer Extension
 
-Back to our example use case. We can implement the red filter with the following code that works with all deck.gl layers:
+This WebGL extension declares `highlightRed` in `defaultProps` so that `GeoJsonLayer` forwards it to its sublayers.
+The plugin's `module` supplies a unique name, fragment shader source (`fs`) and `uniformTypes` for the uniform block. Use the same module name when calling `setShaderModuleProps`.
+Return the additional plugin directly. The base `LayerExtension.getShaders()` returns `null`.
 
 ```js
 import {LayerExtension} from '@deck.gl/core';
-import type {ShaderModule} from '@luma.gl/shaders';
+import {GeoJsonLayer} from '@deck.gl/layers';
 
-// Declare uniform block & custom shader module
-const uniformBlock = `\
-uniform highlightUniforms {
-  bool enabled;
-} highlight;
-`;
-
-type HighlightProps = {enabled: boolean};
-
-const highlightUniforms = {
+const highlight = {
   name: 'highlight',
-  fs: uniformBlock, // Only need to add block to fragment stage in this example
-  uniformTypes: {enabled: 'f32'}
-} as const satisfies ShaderModule<HighlightProps>;
-
+  fs: 'layout(std140) uniform highlightUniforms { bool enabled; } highlight;',
+  uniformTypes: {enabled: 'i32'}
+};
 
 class RedFilter extends LayerExtension {
+  static defaultProps = {highlightRed: true};
+
   getShaders() {
-    const shaders = super.getShaders();
-    shaders.plugins = [...(shaders.plugins || []), {
-      name: 'highlight',
-      module: highlightUniforms,
-      injections: {
-        // Standard injection injection target - see "Writing Shaders"
-        'glsl:fs:DECKGL_FILTER_COLOR': `
-        if (highlight.enabled) {
-          if (color.r / max(color.g, 0.001) > 2. && color.r / max(color.b, 0.001) > 2.) {
-            // is red
-            color = vec4(1.0, 0.0, 0.0, 1.0);
-          } else {
-            discard;
-          }
-        }
-      `
-      }
-    }];
-    return shaders;
-  }
-
-  updateState(params) {
-    const {highlightRed = true} = params.props;
-    this.setShaderModuleProps({highlight: {enabled: highlightRed}});
-  }
-
-  getSubLayerProps() {
-    const {highlightRed = true} = this.props;
     return {
-      highlightRed
+      plugins: [{
+        name: 'highlight',
+        module: highlight,
+        injections: {
+          'glsl:fs:DECKGL_FILTER_COLOR': `
+            if (highlight.enabled) {
+              if (color.r <= 2.0 * max(color.g, color.b)) discard;
+              color = vec4(1.0, 0.0, 0.0, 1.0);
+            }
+          `
+        }
+      }]
     };
+  }
+
+  updateState({props}) {
+    this.setShaderModuleProps({highlight: {enabled: props.highlightRed}});
   }
 }
 
 new GeoJsonLayer({
-  ...
-  extensions: [new RedFilter()]
+  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json',
+  getLineColor: [255, 0, 0],
+  extensions: [new RedFilter()],
+  highlightRed: true
 });
 ```
-
-This example is on [codepen](https://codepen.io/vis-gl/pen/bXpNpK).
 
 ## WebGPU shader plugins
 

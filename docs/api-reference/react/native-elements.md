@@ -97,7 +97,7 @@ function App() {
 }
 ```
 
-In TypeScript, the view state props are typed from the `views` prop, as in `@deck.gl/react/legacy`. For views from `<deckView>` children or a widget, name their type to pass one view state per view: `<DeckGL<MapView[]> initialViewState={{left: LEFT_VIEW_STATE, right: RIGHT_VIEW_STATE}}>`.
+In TypeScript, the view state props are typed from the `views` prop. For views from `<deckView>` children or a widget, name their type to pass one view state per view: `<DeckGL<MapView[]> initialViewState={{left: LEFT_VIEW_STATE, right: RIGHT_VIEW_STATE}}>`.
 
 ## `<deckEffect>`
 
@@ -133,7 +133,7 @@ A ref on one of these elements receives its deck.gl instance. Prefer props and R
 
 ## Mixing elements and props
 
-Each element has a matching `DeckGL` prop: `layers`, `views`, `widgets` and `effects`. The root combines the two, as `@deck.gl/react/legacy` does:
+Each element has a matching `DeckGL` prop: `layers`, `views`, `widgets` and `effects`. The root combines the two:
 
 - **Layers.** `<deckLayer>` layers come first and `layers` prop layers after them, so prop layers draw on top. IDs must be unique across both lists.
 - **Views, widgets and effects.** The root merges them by id. A prop entry replaces the element with the same final ID, so `effects={[new LightingEffect()]}` replaces a `<deckEffect>` with a `LightingEffect`, which keeps its ID. An element with a generated ID is replaced only by an entry with that ID. Other prop entries follow the elements.

@@ -9,7 +9,7 @@ Official demos live in `examples/website/`. The v10 test apps live in
 `test/apps/examples-v10/website/`. Shared website components provide layout and controls.
 
 The catalog configuration is in `scripts/example-catalogs.cjs`. The v10 catalog's manifest
-selects embedded demos from `examples-v10/proposals/` and `examples-v10/gpu-graph/`.
+selects embedded demos from `test/apps/examples-v10/proposals/` and `test/apps/examples-v10/gpu-graph/`.
 
 The homepage, Playground, Pydeck, and scripting gallery use `examples/`.
 Run `yarn test-website` from the repository root to validate the published site.

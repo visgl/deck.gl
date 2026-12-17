@@ -59,38 +59,28 @@ import type {MeshAttribute, MeshAttributes} from '@loaders.gl/core/schema';
 import type {Geometry as GeometryType} from '@luma.gl/engine';
 import {getMeshBoundingBox} from '@loaders.gl/core/schema';
 
-/** Mesh attributes given as typed arrays, as `{positions, normals, texCoords, colors}`. */
+/** Unindexed vertex data, with one normal and UV pair per position when supplied. */
 type MeshArrays = {
+  /** XYZ triplets in meters. */
   positions: Float32Array;
+  /** XYZ normal vectors. */
   normals?: Float32Array;
+  /** UV coordinate pairs. */
   texCoords?: Float32Array;
-  /** RGB or RGBA per vertex. */
-  colors?: Float32Array | Uint8Array | Uint8ClampedArray;
 };
 
-/** Wraps attributes given as typed arrays in `{value, size}` objects. */
-function toMeshAttributes(attributes: MeshAttributes | MeshArrays): MeshAttributes {
-  const positions = attributes.positions || (attributes as MeshAttributes).POSITION;
-  if (!ArrayBuffer.isView(positions)) {
-    return attributes as MeshAttributes;
-  }
-  const vertexCount = positions.length / 3;
-  const result: MeshAttributes = {};
-  for (const [name, value] of Object.entries(attributes)) {
-    result[name] = ArrayBuffer.isView(value)
-      ? {
-          value: value as MeshAttribute['value'],
-          size: Math.round((value as Float32Array).length / vertexCount)
-        }
-      : value;
-  }
-  return result;
-}
-
 function normalizeGeometryAttributes(input: MeshAttributes | MeshArrays): MeshAttributes {
-  const attributes = toMeshAttributes(input);
+  let attributes: MeshAttributes;
+  if (input.positions instanceof Float32Array) {
+    const {positions, normals, texCoords} = input as MeshArrays;
+    attributes = {positions: {value: positions, size: 3}};
+    if (normals) attributes.normals = {value: normals, size: 3};
+    if (texCoords) attributes.texCoords = {value: texCoords, size: 2};
+  } else {
+    attributes = input as MeshAttributes;
+  }
   const positionAttribute = attributes.positions || attributes.POSITION;
-  log.assert(positionAttribute, 'no "postions" or "POSITION" attribute in mesh');
+  log.assert(positionAttribute, 'no "positions" or "POSITION" attribute in mesh');
 
   const vertexCount = positionAttribute.value.length / positionAttribute.size;
   let colorAttribute = attributes.COLOR_0 || attributes.colors;
@@ -199,7 +189,10 @@ type _SimpleMeshLayerProps<DataT> = {
   positions?: GPUVector | null;
   /** @experimental GPU-resident column. */
   colors?: GPUVector | null;
-  /** Geometry to instance. The caller retains ownership of a supplied GPUVectorGeometry. */
+  /**
+   * Geometry to instance. For unindexed arrays, supply XYZ positions and optional normals and UVs.
+   * The caller retains ownership of a supplied GPUVectorGeometry.
+   */
   mesh: string | Mesh | Promise<Mesh> | null;
   texture?: string | TextureSource | Promise<TextureSource>;
   /** Customize the [texture parameters](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texParameter). */

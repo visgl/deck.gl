@@ -928,17 +928,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       assert(!(sourceCrs instanceof Promise));
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.context.viewport);
-      // for backwards compatibility with older layers
-      // TODO - remove in next release
-      /* eslint-disable accessor-pairs */
-      Object.defineProperty(this.state, 'attributeManager', {
-        get: () => {
-          log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
-          return attributeManager;
-        }
-      });
-      /* eslint-enable accessor-pairs */
-
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
       this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
 

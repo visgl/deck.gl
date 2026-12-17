@@ -801,9 +801,7 @@ test('pickingTest#unproject3D', async () => {
 test('pickingTest#mask layers', async () => {
   // At zoom 0 with a 500x550 canvas, world [x, 0] draws at screen [250 + x, 275]
   const deck = new Deck({
-    width: 500,
-    height: 550,
-    useDevicePixels: false,
+    ...DECK_PROPS,
     views: new OrthographicView(),
     viewState: {target: [0, 0, 0], zoom: 0}
   });

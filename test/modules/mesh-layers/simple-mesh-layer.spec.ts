@@ -110,6 +110,12 @@ test('SimpleMeshLayer#accepts a mesh of plain typed arrays', () => {
         expect(layer.getModels().length, 'Layer has a model').toBeGreaterThan(0);
         expect((layer.getModels()[0] as any).vertexCount, 'The mesh has 3 vertices').toBe(3);
       }
+    },
+    {
+      updateProps: {mesh: {positions: new Float32Array(0)}},
+      onAfterUpdate: ({layer}) => {
+        expect((layer.getModels()[0] as any).vertexCount).toBe(0);
+      }
     }
   ];
   testLayer({Layer: SimpleMeshLayer, testCases, onError: err => expect(err).toBeFalsy()});
