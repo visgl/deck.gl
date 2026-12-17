@@ -7,9 +7,17 @@ import {cutPolylineByGrid, cutPolylineByMercatorBounds} from '@math.gl/geometry/
 import type {NumericArray} from '@math.gl/core/matrix';
 import type {Position} from '@deck.gl/core';
 
-export type NestedPathGeometry = Position[];
+/**
+ * A path as an array of points. Each point is a `Position` or any array of numbers,
+ * so plain `number[][]` data (e.g. parsed JSON) is accepted without casting.
+ * Read-only arrays are accepted because paths are never mutated.
+ */
+export type NestedPathGeometry = ReadonlyArray<Position | Readonly<number[]>>;
+/** A path as a flat array of coordinates, in the shape of `[x0, y0, z0, x1, y1, z1, ...]` */
 export type FlatPathGeometry = NumericArray;
+/** Any path format accepted by `PathLayer`'s `getPath` accessor */
 export type PathGeometry = NestedPathGeometry | FlatPathGeometry;
+/** A flat path, or a list of flat paths when the input was cut into several parts */
 export type NormalizedPathGeometry = FlatPathGeometry[] | FlatPathGeometry;
 
 /**

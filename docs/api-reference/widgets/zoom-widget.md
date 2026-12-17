@@ -57,7 +57,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import {DeckGL, ZoomWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ZoomWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -81,7 +82,8 @@ function App() {
 
 ```tsx
 import React, {useState, useCallback} from 'react';
-import {DeckGL, ZoomWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ZoomWidget} from '@deck.gl/react/widgets';
 import type {MapViewState} from '@deck.gl/core';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -151,7 +153,7 @@ Tooltip message displayed while hovering a mouse over the zoom in button.
 
 * Default: value of `zoomInLabel`
 
-Custom tooltip content for the zoom in button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the zoom in button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `zoomOutLabel` (string, optional) {#zoomoutlabel}
 
@@ -163,7 +165,7 @@ Tooltip message displayed while hovering a mouse over the zoom out button.
 
 * Default: value of `zoomOutLabel`
 
-Custom tooltip content for the zoom out button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the zoom out button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `transitionDuration` (number, optional) {#transitionduration}
 

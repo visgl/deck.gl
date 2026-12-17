@@ -4,7 +4,7 @@
 
 import type {Attribute, BinaryAttribute} from '@deck.gl/core';
 import type {BufferLayout, Device} from '@luma.gl/core';
-import type {GPUConstant, GPUVector} from '@luma.gl/graph/gpu-data';
+import type {GPUConstant, GPUVector} from '@luma.gl/graph/api';
 import type {ModelProps} from '@luma.gl/engine';
 
 /** Layer-owned shader hooks and current attribute bindings for an aggregator. */

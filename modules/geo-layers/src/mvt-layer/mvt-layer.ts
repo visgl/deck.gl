@@ -25,6 +25,7 @@ import type {Feature, Geometry} from 'geojson';
 
 import {transform} from './coordinate-transform';
 import findIndexBinary from './find-index-binary';
+import {getVectorTileLoadOptions} from './vector-tile-load-options';
 
 import TileLayer, {TileLayerPickingInfo, TileLayerProps} from '../tile-layer/tile-layer';
 
@@ -241,25 +242,8 @@ export default class MVTLayer<
     if (!url) {
       return Promise.reject('Invalid URL');
     }
-    let loadOptions = this.getLoadOptions();
-    const {fetch} = this.props;
-    loadOptions = {
-      ...loadOptions,
-      core: {
-        ...loadOptions?.core,
-        mimeType: 'application/x-protobuf'
-      },
-      mvt: {
-        ...loadOptions?.mvt,
-        shape: binary ? 'binary-geometry' : 'geojson-table',
-        coordinates: 'local',
-        tileIndex: index
-        // Local worker debug
-        // workerUrl: `modules/mvt/dist/mvt-loader.worker.js`
-        // Set worker to null to skip web workers
-        // workerUrl: null
-      }
-    };
+    const {fetch, loaders} = this.props;
+    const loadOptions = getVectorTileLoadOptions(loaders, this.getLoadOptions(), index, binary);
     const tileData = await fetch(url, {propName: 'data', layer: this, loadOptions, signal});
     // Keep the layer's feature-array contract when loaders.gl returns a GeoJSON table.
     return tileData?.shape === 'geojson-table' ? tileData.features : tileData;
@@ -420,19 +404,29 @@ export default class MVTLayer<
     return -1;
   }
 
-  private _pickObjects(maxObjects: number | null): PickingInfo[] {
-    const {deck, viewport} = this.context;
-    const width = viewport.width;
-    const height = viewport.height;
-    const x = viewport.x;
-    const y = viewport.y;
-    const layerIds = [this.id];
-    return deck!.pickObjects({x, y, width, height, layerIds, maxObjects});
+  /** Restrict picking to this layer and the current viewport, limiting picks before deduplication. */
+  private _getPickingOptions(maxObjects: number | null) {
+    const {x, y, width, height} = this.context.viewport;
+    return {x, y, width, height, layerIds: [this.id], maxObjects};
   }
 
-  /** Get the rendered features in the current viewport. */
+  /** Get rendered features synchronously on WebGL2. Use getRenderedFeaturesAsync on WebGPU. */
   getRenderedFeatures(maxFeatures: number | null = null): Feature[] {
-    const features = this._pickObjects(maxFeatures);
+    const picks = this.context.deck!.pickObjects(this._getPickingOptions(maxFeatures));
+    return this._getUniqueFeatures(picks);
+  }
+
+  /**
+   * Get rendered GeoJSON features in the current viewport on WebGPU or WebGL2.
+   * @param maxFeatures Maximum number of picks before deduplication, or null for no limit.
+   */
+  async getRenderedFeaturesAsync(maxFeatures: number | null = null): Promise<Feature[]> {
+    const picks = await this.context.deck!.pickObjectsAsync(this._getPickingOptions(maxFeatures));
+    return this._getUniqueFeatures(picks);
+  }
+
+  /** Keep the first pick for each resolved feature ID and every pick with an undefined ID. */
+  private _getUniqueFeatures(features: PickingInfo[]): Feature[] {
     const featureCache = new Set();
     const renderedFeatures: Feature[] = [];
 

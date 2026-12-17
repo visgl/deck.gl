@@ -10,16 +10,16 @@ import {
   type DeckAggregationInputs
 } from '../common/aggregator/deck-graph/deck-aggregation-inputs-operation';
 import {Buffer, type Device, type CommandEncoder} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
 import {Computation} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {
   GPUGraph,
   GPUGraphCompiler,
-  GPUGraphGroupAggregation,
-  gpuGraph
-} from '@luma.gl/graph/gpu-graph';
-import type {CompiledGPUCommandGraph} from '@luma.gl/graph/gpu-graph';
+  GPUVector,
+  type CompiledGPUCommandGraph,
+  type GPUGraphOperationLowering
+} from '@luma.gl/graph/api';
+import {GPUGroupAggregation} from '@luma.gl/graph/gpu-primitives';
 
 const assignmentSource = (binning: string, filtering: boolean) => `
 @group(0) @binding(auto) var<storage, read> positions: array<f32>;
@@ -164,10 +164,10 @@ export class ScreenGridGraph {
           name === 'keys' ||
           ((name === 'contributions' || name === 'selection') && (!context || !pointCount))
         )
-          program.addInput(name, gpuGraph.vector(format, {length}));
+          program.addInput(name, {type: 'vector', format, length});
         else if (name === 'counts' || name === 'statistics')
-          program.vector(name, format, {length, external: true});
-        else program.addState(name, gpuGraph.vector(format, {length}));
+          program.compiler.vector(name, format, {length, external: true});
+        else program.addState(name, {type: 'vector', format, length});
       }
       if (context && attributes && pointCount) {
         this.extensionInputs = {
@@ -178,25 +178,40 @@ export class ScreenGridGraph {
         };
         program.add(new DeckAggregationInputsOperation(this.extensionInputs));
       }
-      program.add(
-        new GPUGraphGroupAggregation({
-          keys: 'keys',
-          output: 'counts',
-          operation: 'count',
-          mask: context ? 'selection' : undefined
-        })
-      );
-      if (operation !== 4)
-        program.add(
-          new GPUGraphGroupAggregation({
-            keys: 'keys',
-            values: 'contributions',
-            mask: context ? 'selection' : undefined,
-            output: 'statistics',
-            // Reuse the shared row counts and finalizer for MEAN.
-            operation: (['sum', 'sum', 'min', 'max'] as const)[operation]
-          })
-        );
+      program.add({type: 'screen-grid-reductions', id: 'screen-grid-reductions'});
+      /** Lowers the ScreenGrid reduction step to luma.gl group aggregation primitives. */
+      const reductions: GPUGraphOperationLowering = {
+        type: 'screen-grid-reductions',
+        /** Counts selected rows and emits the requested statistic for non-count modes. */
+        lower(_step, {graph, resolveVector}) {
+          /** Dense bin indices assigned to each input row. */
+          const keys = resolveVector<'uint32'>('keys');
+          /** Row selection written by the active filtering extensions, when present. */
+          const mask = context ? resolveVector<'uint32'>('selection') : undefined;
+          graph.add(
+            new GPUGroupAggregation({
+              id: 'screen-grid-counts',
+              keys,
+              output: resolveVector<'uint32'>('counts').data[0],
+              operation: 'count',
+              mask
+            })
+          );
+          if (operation !== 4) {
+            graph.add(
+              new GPUGroupAggregation({
+                id: 'screen-grid-statistics',
+                keys,
+                values: resolveVector<'float32'>('contributions'),
+                output: resolveVector<'float32'>('statistics').data[0],
+                // Reuse the shared row counts and finalizer for MEAN.
+                operation: (['sum', 'sum', 'min', 'max'] as const)[operation],
+                mask
+              })
+            );
+          }
+        }
+      };
       const vectors = Object.fromEntries(
         Object.entries(this.buffers).map(([name, buffer]) => [
           name,
@@ -217,7 +232,8 @@ export class ScreenGridGraph {
         ])
       );
       const compilation = new GPUGraphCompiler(this.device, [
-        deckAggregationInputsLowering
+        deckAggregationInputsLowering,
+        reductions
       ]).compile(program, {vectors});
       this.compiled = compilation.graph.compile();
       this.shape = shape;

@@ -1,0 +1,215 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+/* global window */
+
+import React, {useCallback, useEffect, useImperativeHandle, useRef, useState} from 'react';
+import {Map} from 'react-map-gl/maplibre';
+import {DeckGL as StandaloneDeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {FirstPersonView, MapView, OrbitView} from '@deck.gl/react/core';
+
+import LayerInfo from './components/layer-info';
+import {RenderMetrics} from './render-metrics';
+
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+/** The view of the map root that follows the MapLibre camera. */
+const MAPLIBRE_VIEW_ID = 'maplibre';
+
+const INITIAL_MAP_VIEW_STATE = {
+  latitude: 37.752,
+  longitude: -122.427,
+  zoom: 11.5,
+  pitch: 0,
+  bearing: 0
+};
+
+const INITIAL_INFOVIS_VIEW_STATE = {
+  target: [0, 0, 0],
+  zoom: 3,
+  rotationX: -30,
+  rotationOrbit: 30,
+  orbitAxis: 'Y'
+};
+
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+
+/** Map layers render below the map's labels when interleaved. */
+const BEFORE_ID = 'waterway_line_label';
+
+/** Moves a view state by a small random offset. */
+function shake(viewState) {
+  const offset = () => Math.random() * 0.0002 - 0.0001;
+  if (viewState.target) {
+    const [x, y, z] = viewState.target;
+    return {...viewState, target: [x + offset() * 1000, y + offset() * 1000, z]};
+  }
+  return {
+    ...viewState,
+    latitude: viewState.latitude + offset(),
+    longitude: viewState.longitude + offset()
+  };
+}
+
+/**
+ * Calls `onFrame` on every animation frame while `active` is true.
+ * @param active Whether the loop runs
+ * @param onFrame Called once per frame
+ */
+function useAnimationFrame(active, onFrame) {
+  const callback = useRef(onFrame);
+  callback.current = onFrame;
+
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    let handle = 0;
+    const loop = () => {
+      callback.current();
+      handle = window.requestAnimationFrame(loop);
+    };
+    handle = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(handle);
+  }, [active]);
+}
+
+/**
+ * Deck views for the map root. The view with id 'maplibre' follows the map camera. With
+ * `orthographic`, deck.gl projects it orthographically while the map stays in perspective, so
+ * the two only line up at pitch 0.
+ */
+function renderMapViews({multiview, orthographic}) {
+  const mapView = (
+    <MapView key="maplibre" id={MAPLIBRE_VIEW_ID} orthographic={orthographic} repeat />
+  );
+  if (multiview) {
+    return [
+      mapView,
+      <FirstPersonView
+        key="first-person"
+        id="first-person"
+        height="50%"
+        viewState={{id: MAPLIBRE_VIEW_ID, position: [0, 0, 50]}}
+      />
+    ];
+  }
+  return mapView;
+}
+
+/**
+ * Renders the example layers over a MapLibre map, or in a standalone deck.gl canvas for the
+ * infovis setting, whose orbit camera the map cannot show.
+ *
+ * The `ref` receives `pickObjects` and `pickMultipleObjects`, which log and display their results.
+ */
+export default function DeckMap({ref, layers, effects, settings, shakeCamera, onClick}) {
+  const {infovis, pickingRadius, drawPickingColors, useDevicePixels, interleaved} = settings;
+
+  const [map, setMap] = useState(null);
+  const [hoveredItem, setHoveredItem] = useState(null);
+  const [clickedItem, setClickedItem] = useState(null);
+  const [queriedItems, setQueriedItems] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [viewState, setViewState] = useState(INITIAL_INFOVIS_VIEW_STATE);
+  /** The overlay of the map root or the Deck of the standalone root. Both can pick. */
+  const deckRef = useRef(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      pickObjects(opts) {
+        const infos = deckRef.current?.pickObjects(opts);
+        console.log(infos); // eslint-disable-line
+        setQueriedItems(infos);
+      },
+      pickMultipleObjects(opts) {
+        const infos = deckRef.current?.pickMultipleObjects(opts);
+        console.log(infos); // eslint-disable-line
+        setQueriedItems(infos);
+      }
+    }),
+    []
+  );
+
+  // Shaking the camera forces deck.gl to render every frame.
+  useAnimationFrame(shakeCamera, () => {
+    if (infovis) {
+      setViewState(shake);
+    } else if (map) {
+      const {lng, lat} = map.getCenter();
+      const {latitude, longitude} = shake({latitude: lat, longitude: lng});
+      map.jumpTo({center: [longitude, latitude]});
+    }
+  });
+
+  const onHover = useCallback(info => setHoveredItem(info), []);
+  const onDeckClick = useCallback(
+    info => {
+      if (onClick) {
+        onClick(info);
+      } else {
+        console.log('onClick', info); // eslint-disable-line
+        setClickedItem(info);
+      }
+    },
+    [onClick]
+  );
+  const onMetrics = useCallback(value => setMetrics({...value}), []);
+  const onViewStateChange = useCallback(params => setViewState(params.viewState), []);
+
+  // Only show infovis layers in infovis mode and vice versa
+  const layerFilter = useCallback(
+    ({layer}) => {
+      const isIdentity = layer.props.coordinateSystem === 'cartesian';
+      return infovis ? isIdentity : !isIdentity;
+    },
+    [infovis]
+  );
+
+  const deckProps = {
+    ref: deckRef,
+    effects,
+    layerFilter,
+    pickingRadius,
+    onHover,
+    onClick: onDeckClick,
+    useDevicePixels,
+    debug: true,
+    drawPickingColors,
+    _onMetrics: onMetrics
+  };
+
+  return (
+    <div style={{backgroundColor: '#eeeeee', height: '100vh', width: '100vw'}}>
+      <div style={{position: 'absolute', top: '10px', left: '100px', zIndex: 999}}>
+        <RenderMetrics metrics={metrics} />
+      </div>
+      {infovis ? (
+        <StandaloneDeckGL
+          {...deckProps}
+          viewState={viewState}
+          onViewStateChange={onViewStateChange}
+        >
+          <OrbitView id="infovis" controller fov={50} minZoom={0} maxZoom={20} />
+          {layers.map(layer => (
+            <deckLayer key={layer.id} layer={layer} />
+          ))}
+        </StandaloneDeckGL>
+      ) : (
+        <Map ref={setMap} mapStyle={MAP_STYLE} initialViewState={INITIAL_MAP_VIEW_STATE}>
+          <DeckGL {...deckProps} map={map} interleaved={interleaved}>
+            {/* The interleaved overlay draws only the map's view. */}
+            {!interleaved && renderMapViews(settings)}
+            {layers.map(layer => (
+              <deckLayer key={layer.id} layer={layer.clone({beforeId: BEFORE_ID})} />
+            ))}
+          </DeckGL>
+        </Map>
+      )}
+      <LayerInfo hovered={hoveredItem} clicked={clickedItem} queried={queriedItems} />
+    </div>
+  );
+}

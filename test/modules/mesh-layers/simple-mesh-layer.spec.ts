@@ -62,7 +62,7 @@ test('SimpleMeshLayer#initializes with a WebGPU device', async ({skip}) => {
     layerManager.finalize();
   }
 
-  testTexture.delete();
+  testTexture.destroy();
 });
 
 test('SimpleMeshLayer#tests', () => {

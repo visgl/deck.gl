@@ -83,10 +83,10 @@ export default class WBOITLayer extends SolidPolygonLayer {
       accumulationFramebuffer
     } = this.state;
 
-    accumulationFramebuffer.delete();
-    accumulationTexture.delete();
-    // accumulationDepthTexture.delete();
-    revealageTexture.delete();
+    accumulationFramebuffer.destroy();
+    accumulationTexture.destroy();
+    // accumulationDepthTexture.destroy();
+    revealageTexture.destroy();
   }
 
   draw(opts) {

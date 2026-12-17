@@ -2,12 +2,7 @@
 
 Create a directional light source which emits from a specific direction.A directional light can be considered "infinitely" far away (like the Sun) and does not attenuate with distance. At most 5 directional lights can be supported.
 
-<div align="center">
-  <div>
-    <img src="https://raw.github.com/visgl/deck.gl-data/master/images/whats-new/directional-light.gif" />
-    <p><i>Two spheres with directional light</i></p>
-  </div>
-</div>
+![A red box floats over a ground lit by a red and a green directional light. Both lights cast shadows, so the box has two half-strength shadows, one on each side.](/images/shadows/two-casting-lights.png)
 
 ## Usage
 
@@ -27,13 +22,38 @@ const directionalLight= new DirectionalLight({
 The constructor for the `DirectionalLight` class. Use this to create a new `DirectionalLight`.
 
 ```js
-const directionalLight = new DirectionalLight({color, intensity, direction});
+const directionalLight = new DirectionalLight({color, intensity, direction, castShadows});
 ```
 
-* `color` - (number[3],)  RGB color of directional light source, default value is `[255, 255, 255]`. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](./deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
-* `intensity` - (number) Strength of directional light source, default value is `1.0`.
-* `direction` - (number[3])  3D vector specifies the direction the light comes from, default value is `[0, 0, -1]`.
-* `_shadow` - (boolean, optional) Enable experimental shadow effect, default value is `false`.
+## Options
+
+#### `color` (number[3], optional) {#color}
+
+RGB color of the light. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](./deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
+
+* Default: `[255, 255, 255]`
+
+#### `intensity` (number, optional) {#intensity}
+
+Strength of the light.
+
+* Default: `1.0`
+
+#### `direction` (number[3], optional) {#direction}
+
+3D vector of the direction the light travels, in common space.
+
+* Default: `[0, 0, -1]`
+
+#### `castShadows` (boolean, optional) {#castshadows}
+
+Whether the light casts shadows when it is part of a [`LightingEffect`](./lighting-effect.md#shadows). Up to 4 lights can cast shadows at once, on WebGPU and WebGL2. See the [Shadows](../../developer-guide/shadows.md) guide.
+
+* Default: `false`
+
+#### `_shadow` (boolean, optional) {#_shadow}
+
+Deprecated alias of `castShadows`. Removed in v11.
 
 ## Source
 
