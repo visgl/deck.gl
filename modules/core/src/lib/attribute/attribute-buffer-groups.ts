@@ -34,7 +34,8 @@ type PackedGroupState = {
    * into it in place instead of returning it to the luma.gl buffer pool while it is still bound.
    */
   buffer: Buffer;
-  layoutKey: string;
+  /** Layout of the rows in {@link buffer}, or `null` until a repack into it succeeds. */
+  layoutKey: string | null;
 };
 
 /** Internal bindings produced for explicitly grouped WebGPU attributes. */
@@ -308,27 +309,33 @@ export default class AttributeBufferGroups {
     }
 
     if (upload) {
-      const packed = interleaveTables(
-        ...group.attributes.map(attribute => this._getInterleaveInput(group, attribute))
-      );
-      // Each model of a layer requests bindings with the same changed attributes, so a group is
-      // repacked once per model. Earlier models must keep binding a buffer with valid contents.
-      if (!state || state.buffer.byteLength < packed.byteLength) {
-        state?.buffer.destroy();
-        state = {
-          buffer: this.device.createBuffer({
-            id: `${this.id}-${group.id}`,
-            usage: Buffer.VERTEX | Buffer.STORAGE | Buffer.COPY_DST | Buffer.COPY_SRC,
-            byteLength: packed.byteLength
-          }),
-          layoutKey
-        };
-        this.packedBuffers[group.id] = state;
+      const inputs = group.attributes.map(attribute => this._getInterleaveInput(group, attribute));
+      const packed = interleaveTables(...inputs);
+      try {
+        // Each model of a layer requests bindings with the same changed attributes, so a group is
+        // repacked once per model. Earlier models must keep binding a buffer with valid contents.
+        if (!state || state.buffer.byteLength < packed.byteLength) {
+          state?.buffer.destroy();
+          state = {
+            buffer: this.device.createBuffer({
+              id: `${this.id}-${group.id}`,
+              usage: Buffer.VERTEX | Buffer.STORAGE | Buffer.COPY_DST | Buffer.COPY_SRC,
+              byteLength: packed.byteLength
+            }),
+            layoutKey: null
+          };
+          this.packedBuffers[group.id] = state;
+        }
+        // Mark the contents stale until the repack succeeds, so a failure repacks on the next bind
+        state.layoutKey = null;
+        packed.setTargetBuffer({buffer: state.buffer});
+        cleanEvaluateSync(this.device, packed);
+        state.layoutKey = layoutKey;
+      } finally {
+        // cleanEvaluateSync releases evaluated inputs only on success
+        packed.destroy();
+        inputs.forEach(input => input.destroy());
       }
-      state.layoutKey = layoutKey;
-      packed.setTargetBuffer({buffer: state.buffer});
-      cleanEvaluateSync(this.device, packed);
-      packed.destroy();
     }
 
     if (!state) {

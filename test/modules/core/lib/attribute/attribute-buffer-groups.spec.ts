@@ -6,7 +6,7 @@ import AttributeManager from '@deck.gl/core/lib/attribute/attribute-manager';
 import {Layer, Viewport} from '@deck.gl/core';
 import {IconLayer} from '@deck.gl/layers';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
-import {GPUDataEvaluator} from '@luma.gl/graph/gpu-simple-graph';
+import {GPUDataEvaluator} from '@luma.gl/graph/gpgpu';
 import {beforeAll, test, expect, vi} from 'vitest';
 import {device} from '@deck.gl/test-utils/vitest';
 
@@ -355,6 +355,46 @@ test('AttributeManager buffer groups keep earlier model bindings valid', async (
   ]);
 
   otherAttributeManager.finalize();
+  attributeManager.finalize();
+});
+
+test('AttributeManager buffer groups repack after a failed evaluation', async () => {
+  if (!webgpuDevice) return;
+
+  const attributeManager = new AttributeManager(webgpuDevice);
+  addSimpleGroup(attributeManager);
+  updateSimpleGroup(attributeManager, [
+    {a: 1, b: 2},
+    {a: 3, b: 4}
+  ]);
+
+  let failedEvaluator: GPUDataEvaluator | undefined;
+  const evaluateSpy = vi
+    .spyOn(GPUDataEvaluator.prototype, 'evaluateSync')
+    .mockImplementationOnce(function (this: GPUDataEvaluator) {
+      failedEvaluator = this;
+      throw new Error('evaluation failed');
+    });
+  const destroySpy = vi.spyOn(GPUDataEvaluator.prototype, 'destroy');
+
+  const changedAttributes = attributeManager.getChangedAttributes({clearChangedFlags: true});
+  expect(() =>
+    attributeManager.getBufferGroupBindings(changedAttributes, {isInstanced: true})
+  ).toThrow('evaluation failed');
+  expect(destroySpy.mock.contexts, 'failed evaluator is destroyed').toContain(failedEvaluator);
+
+  evaluateSpy.mockRestore();
+  destroySpy.mockRestore();
+
+  // No attribute changed since the failure, so only the stale layout key triggers the repack
+  const buffer = attributeManager.getBufferGroupBindings({}, {isInstanced: true}).buffers[
+    'group-a'
+  ];
+  const packedBytes = await buffer.readAsync(0, 16);
+  expect(Array.from(new Float32Array(packedBytes.buffer, packedBytes.byteOffset, 4))).toEqual([
+    1, 2, 3, 4
+  ]);
+
   attributeManager.finalize();
 });
 
