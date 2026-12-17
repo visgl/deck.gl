@@ -8,6 +8,7 @@ import {Buffer, BufferLayout, BufferAttributeLayout, vertexFormatDecoder} from '
 import {
   getWebGPUVertexUploadLayout,
   prepareWebGPUVertexUpload,
+  type WebGPUVertexUpload,
   type WebGPUVertexUploadLayout
 } from '@luma.gl/core/webgpu/vertex-upload';
 
@@ -506,9 +507,9 @@ export default class DataColumn<Options, State> {
       const endVertex = Math.ceil((endOffset ?? value.length) / size);
       const source = getVertexUploadSource(accessor);
       const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-      const {data, layout} = prepareWebGPUVertexUpload(
+      const {data, layout} = this._prepareWebGPUUpload(
         bytes.subarray(startVertex * source.byteStride, endVertex * source.byteStride),
-        source
+        accessor
       );
       this.buffer.write(data, startVertex * layout.byteStride + this.byteOffset);
       return;
@@ -603,21 +604,34 @@ export default class DataColumn<Options, State> {
   private _getWebGPUUploadLayout(
     accessor: DataColumnSettings<Options>
   ): WebGPUVertexUploadLayout | null {
+    // The WebGL-only build folds `device.type === 'webgpu'` to false, so it omits the planner
     if (
-      this.device.type !== 'webgpu' ||
-      this.settings.isIndexed ||
-      accessor.size > 4 ||
-      getDataTypeByteLength(accessor.type) >= 4
+      this.device.type === 'webgpu' &&
+      !this.settings.isIndexed &&
+      accessor.size <= 4 &&
+      getDataTypeByteLength(accessor.type) < 4
     ) {
-      return null;
+      return getWebGPUVertexUploadLayout(getVertexUploadSource(accessor));
     }
-    return getWebGPUVertexUploadLayout(getVertexUploadSource(accessor));
+    return null;
+  }
+
+  /** Repacks the rows in `value` for WebGPU. Only valid when `needsWebGPUPadding(accessor)`. */
+  private _prepareWebGPUUpload(
+    value: ArrayBufferView,
+    accessor: DataColumnSettings<Options>
+  ): WebGPUVertexUpload {
+    // As above, the WebGL-only build omits the packer
+    if (this.device.type === 'webgpu') {
+      return prepareWebGPUVertexUpload(value, getVertexUploadSource(accessor));
+    }
+    throw new Error(`Attribute ${this.id}: WebGPU vertex upload on a ${this.device.type} device`);
   }
 
   /** Returns the source view or its repacked WebGPU upload bytes. */
   protected _getUploadValue(value: TypedArray, accessor: DataColumnSettings<Options>): TypedArray {
     return this.needsWebGPUPadding(accessor)
-      ? prepareWebGPUVertexUpload(value, getVertexUploadSource(accessor)).data
+      ? this._prepareWebGPUUpload(value, accessor).data
       : value;
   }
 

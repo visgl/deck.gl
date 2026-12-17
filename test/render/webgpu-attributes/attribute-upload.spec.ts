@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {describe, test, expect, beforeAll} from 'vitest';
+import {describe, test, expect, beforeAll, vi} from 'vitest';
 import {Buffer} from '@luma.gl/core';
 import type {Device} from '@luma.gl/core';
 import Attribute from '@deck.gl/core/lib/attribute/attribute';
@@ -189,6 +189,42 @@ describe.skipIf(!isRenderTestDeviceEnabled('webgpu'))('WebGPU attribute upload',
 
     expect(await readAttribute(attribute, Uint8Array, 12)).toEqual(
       padReference([1, 2, 3, 40, 50, 60, 7, 8, 9], 3, 4, DEFAULT_COLOR)
+    );
+    attributeManager.finalize();
+  });
+
+  test('WebGPU partial update packs and writes only the edited rows', async () => {
+    const rowCount = 10000;
+    const attributeManager = new AttributeManager(device);
+    attributeManager.add({
+      colors: {size: 3, type: 'unorm8', accessor: 'getColor', defaultValue: DEFAULT_COLOR}
+    });
+    const data = Array.from({length: rowCount}, (_, i) => ({color: [i % 256, 0, 0]}));
+    const props = {getColor: (d: {color: number[]}) => d.color};
+    attributeManager.update({data, numInstances: rowCount, props} as any);
+
+    const attribute = attributeManager.getAttributes().colors;
+    const buffer = attribute.getBuffer()!;
+    const writeSpy = vi.spyOn(buffer, 'write');
+    data[5000] = {color: [1, 2, 3]};
+    data[5001] = {color: [4, 5, 6]};
+    attributeManager.invalidate('getColor', {startRow: 5000, endRow: 5002});
+    const error = await getValidationError(device, () =>
+      attributeManager.update({data, numInstances: rowCount, props} as any)
+    );
+    expect(error, 'no WebGPU error during partial update').toBeNull();
+
+    // One write of the two edited rows, padded to 4 bytes each, at their padded position
+    expect(attribute.getBuffer(), 'buffer is updated in place').toBe(buffer);
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+    const [written, byteOffset] = writeSpy.mock.calls[0];
+    expect((written as ArrayBufferView).byteLength).toBe(2 * 4);
+    expect(byteOffset).toBe(5000 * 4);
+    writeSpy.mockRestore();
+
+    const bytes = await buffer.readAsync(4999 * 4, 4 * 4);
+    expect(Array.from(bytes), 'neighboring rows are unchanged').toEqual(
+      padReference([4999 % 256, 0, 0, 1, 2, 3, 4, 5, 6, 5002 % 256, 0, 0], 3, 4, DEFAULT_COLOR)
     );
     attributeManager.finalize();
   });
