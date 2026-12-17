@@ -352,9 +352,9 @@ To fade, resize or filter deck.gl layers by zoom the way MapLibre's `minzoom`, `
 
 All the [examples on this website](https://github.com/visgl/deck.gl/tree/master/examples/website) are implemented using the React integration.
 
-When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component is the root component, and [MapLibreOverlay](https://deck.gl/next/docs/api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
+When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/map) React component is the root component, and [MapLibreOverlay](https://deck.gl/next/docs/api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
 
-When you choose the reverse-controlled option, the `DeckGL` React component is the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) renders in [`<Html behind>`](https://deck.gl/next/docs/api-reference/react/html.md) under the deck.gl canvas and follows deck.gl's camera. See [Reverse-controlled maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
+When you choose the reverse-controlled option, the `DeckGL` React component is the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/map) renders in [`<Html behind>`](https://deck.gl/next/docs/api-reference/react/html.md) under the deck.gl canvas and follows deck.gl's camera. See [Reverse-controlled maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 ### Choosing a map tile service[​](#choosing-a-map-tile-service "Direct link to Choosing a map tile service")
 
@@ -368,7 +368,7 @@ Open source tile schemas include:
 
 * [TileZen schema](https://tilezen.readthedocs.io/en/latest/layers/)
 * [OpenMapTiles schema](https://openmaptiles.org/schema/)
-* [Mapbox Vector Tile Spec](https://www.mapbox.com/developers/vector-tiles/)
+* [Mapbox Vector Tile Spec](https://github.com/mapbox/vector-tile-spec)
 
 Some useful resources for hosting your own map tiles:
 
