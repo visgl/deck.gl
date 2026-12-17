@@ -8,6 +8,7 @@ import type {TestCase} from '../deck-test-utils';
 
 import {
   OrbitView,
+  OrthographicView,
   GlobeView,
   LightingEffect,
   AmbientLight,
@@ -169,6 +170,47 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/simple-mesh-layer-globe-meter-offsets-local-up.png'
+  },
+  {
+    // An OrthographicView maps one world unit to one pixel at zoom 0. All three layers draw the
+    // same 2x2-unit quad at sizeScale 1, which would be 2 px wide; the left layer keeps the
+    // defaults, the middle one raises sizeMinPixels to 40, and the right one scales 100x with
+    // sizeMaxPixels 10.
+    // Golden: a tiny 2 px red square on the left, an 80 px green square in the middle and a
+    // 20 px blue square on the right.
+    name: 'simple-mesh-layer-size-pixels',
+    views: [new OrthographicView()],
+    viewState: {target: [0, 0, 0], zoom: 0},
+    layers: [
+      new SimpleMeshLayer({
+        id: 'simple-mesh-layer-size-default',
+        data: [{position: [-250, 0, 0]}],
+        mesh: groundPlane,
+        coordinateSystem: 'cartesian',
+        getPosition: d => d.position,
+        getColor: [200, 0, 0]
+      }),
+      new SimpleMeshLayer({
+        id: 'simple-mesh-layer-size-min',
+        data: [{position: [0, 0, 0]}],
+        mesh: groundPlane,
+        coordinateSystem: 'cartesian',
+        getPosition: d => d.position,
+        getColor: [0, 160, 60],
+        sizeMinPixels: 40
+      }),
+      new SimpleMeshLayer({
+        id: 'simple-mesh-layer-size-max',
+        data: [{position: [250, 0, 0]}],
+        mesh: groundPlane,
+        coordinateSystem: 'cartesian',
+        getPosition: d => d.position,
+        getColor: [0, 80, 220],
+        sizeScale: 100,
+        sizeMaxPixels: 10
+      })
+    ],
+    goldenImage: './test/render/golden-images/simple-mesh-layer-size-pixels.png'
   },
   {
     name: 'simple-mesh-layer-shading-smooth',

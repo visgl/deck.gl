@@ -260,6 +260,18 @@ If not specified, the layer uses the following defaults to create a linearly smo
 
 Multiplier to scale each geometry by.
 
+#### `sizeMinPixels` (number, optional) {#sizeminpixels}
+
+- Default: `0`
+
+The minimum size in pixels for one unit of the mesh.
+
+#### `sizeMaxPixels` (number, optional) {#sizemaxpixels}
+
+- Default: `Number.MAX_SAFE_INTEGER`
+
+The maximum size in pixels for one unit of the mesh.
+
 #### `wireframe` (boolean, optional) {#wireframe}
 
 - Default: `false`

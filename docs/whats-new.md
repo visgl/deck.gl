@@ -89,6 +89,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
 
+- [`SimpleMeshLayer`](./api-reference/mesh-layers/simple-mesh-layer.md#sizeminpixels) accepts `sizeMinPixels` and `sizeMaxPixels`, like `ScenegraphLayer`, to clamp the pixel size of a mesh unit at every zoom.
+
 - [`TextLayer`](./api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/engine/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.
 
 ### Tile Layers

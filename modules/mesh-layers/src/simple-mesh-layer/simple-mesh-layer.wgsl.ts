@@ -40,8 +40,11 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     attributes.instanceModelMatrixCol1,
     attributes.instanceModelMatrixCol2
   );
+  let originalSize = project_meter_size_to_pixel(simpleMesh.sizeScale);
+  let clampedSize = clamp(originalSize, simpleMesh.sizeMinPixels, simpleMesh.sizeMaxPixels);
+  let sizeRatio = select(0.0, clampedSize / originalSize, originalSize > 0.0);
   var meshPosition =
-    (instanceModelMatrix * attributes.positions) * simpleMesh.sizeScale +
+    (instanceModelMatrix * attributes.positions) * simpleMesh.sizeScale * sizeRatio +
     attributes.instanceTranslation;
 
   if (simpleMesh.composeModelMatrix != 0) {
