@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {FlyToInterpolator} from '@deck.gl/core';
+import {BrushingExtension} from '@deck.gl/extensions';
 import {BitmapLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {device} from '@deck.gl/test-utils';
@@ -207,6 +208,7 @@ test('MapLibreOverlay overlaid uses only public MapLibre APIs', () => {
   container.appendChild(control);
 
   expect(overlay._deck).toBeTruthy();
+  expect(overlay._deck!.props.deviceProps?.type).toBe('webgl');
   expect(overlay._deck!.props.viewState.position).toEqual([0, 0, 125]);
   expect(overlay._deck!.props.views.id).toBe('maplibre');
 
@@ -790,6 +792,81 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS.slice(1)) {
         map.remove();
         container.remove();
         URL.revokeObjectURL(demTileURL);
+      }
+    }
+  );
+}
+
+for (const interleaved of [false, true]) {
+  webglTest(
+    `MapLibreOverlay redraws brushing layers when the map pointer moves, interleaved: ${interleaved}`,
+    async () => {
+      const container = document.createElement('div');
+      Object.assign(container.style, {width: '400px', height: '300px'});
+      document.body.append(container);
+      const map = new MapLibreV6Map({
+        container,
+        style: {version: 8, sources: {}, layers: []},
+        center: [-122.45, 37.78],
+        zoom: 14,
+        attributionControl: false
+      });
+      try {
+        await new Promise<void>(resolve => map.once('load', () => resolve()));
+        const overlay = new MapLibreOverlay({
+          interleaved,
+          layers: [
+            new ScatterplotLayer({
+              id: 'brushing',
+              data: [{position: [-122.45, 37.78]}],
+              extensions: [new BrushingExtension()]
+            })
+          ]
+        });
+        map.addControl(overlay);
+        map.triggerRepaint();
+        const deck = overlay._deck!;
+        // @ts-expect-error layerManager is protected
+        await waitForRender(() => deck.isInitialized && deck.layerManager.getLayers().length === 1);
+
+        // Overlaid: the map has the pointer and the overlay forwards its events.
+        // Interleaved: deck.gl listens on the map's canvas.
+        const movePointer = (type: 'move' | 'leave') => {
+          if (interleaved) {
+            const {left, top} = map.getCanvas().getBoundingClientRect();
+            map.getCanvas().dispatchEvent(
+              new MouseEvent(`mouse${type}`, {
+                clientX: left + 200,
+                clientY: top + 150,
+                bubbles: true
+              })
+            );
+          } else {
+            const mapEventType = type === 'move' ? 'mousemove' : 'mouseout';
+            map.fire(mapEventType, {
+              point: {x: 200, y: 150},
+              originalEvent: new MouseEvent(mapEventType)
+            });
+          }
+        };
+
+        for (const type of ['move', 'leave'] as const) {
+          deck.needsRedraw({clearRedrawFlags: true});
+          movePointer(type);
+          expect(deck.needsRedraw(), type).toBeTruthy();
+        }
+
+        if (interleaved) {
+          // The interleaved Deck draws in the map's frame, so the redraw has to reach the map
+          const triggerRepaint = vi.spyOn(map, 'triggerRepaint');
+          movePointer('move');
+          await expect.poll(() => triggerRepaint.mock.calls.length).toBeGreaterThan(0);
+        }
+
+        map.removeControl(overlay);
+      } finally {
+        map.remove();
+        container.remove();
       }
     }
   );

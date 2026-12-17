@@ -11,8 +11,8 @@ import {
   cleanEvaluateSync,
   GPUDataEvaluator,
   interleave as interleaveTables
-} from '@luma.gl/graph/gpu-simple-graph';
-import {interleave as webgpuInterleave} from '@luma.gl/graph/gpu-simple-graph-webgpu';
+} from '@luma.gl/graph/gpgpu';
+import {interleave as webgpuInterleave} from '@luma.gl/graph/gpgpu/webgpu';
 import type {BufferAttributeLayout, BufferLayout, Device} from '@luma.gl/core';
 
 type ModelInfo = {

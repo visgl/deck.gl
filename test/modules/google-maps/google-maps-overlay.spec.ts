@@ -533,6 +533,7 @@ test('GoogleMapsOverlay#non-interleaved context', async () => {
     expect(overlay._deck, 'Context callback does not replace Deck').toBe(deck);
     expect(deck.props.gl, 'Deck does not use the supplied context').toBeNull();
     await expect.poll(() => deck.isInitialized).toBe(true);
+    expect(deck.device.type).toBe('webgl');
     expect(deck.getCanvas(), 'Deck keeps its own canvas').not.toBe(gl.canvas);
     expect(deck.getCanvas().parentElement.parentElement.id).toBe('deck-gl-google-maps-container');
     expect(

@@ -14,7 +14,7 @@ class CollisionDemo extends Component {
   static title = 'Mexico principals roads';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/collision-filter`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/collision-filter`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

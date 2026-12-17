@@ -9,7 +9,6 @@ import type MapboxLayerGroup from './mapbox-layer-group';
 import type {CameraOptions, MapboxLayerProps, Map} from './types';
 import {getLayerGroupId} from './resolve-layer-groups';
 
-import {clamp} from '@math.gl/core/matrix';
 import {lngLatToWorld, unitsPerMeter} from '@math.gl/geospatial/web-mercator';
 
 export const MAPBOX_VIEW_ID = 'mapbox';
@@ -70,8 +69,6 @@ type UserData = {
 // Mercator constants
 const TILE_SIZE = 512;
 const DEGREES_TO_RADIANS = Math.PI / 180;
-// Zoom range in which maplibre-gl's `globe` projection transitions to Web Mercator
-const MAPLIBRE_GLOBE_TRANSITION_ZOOMS = [11, 12] as const;
 
 // Create an interleaved deck instance.
 export function getDeckInstance({
@@ -211,19 +208,23 @@ export function drawLayerGroup(
   });
 }
 
-export function getProjection(map: Map): 'mercator' | 'globe' {
-  let projection;
-  try {
-    projection = map.getProjection?.();
-  } catch {
-    // maplibre's getProjection() throws before the style is set
-    return 'mercator';
+/**
+ * Throws if `map` is a MapLibre GL JS map, which `@deck.gl/maplibre` supports.
+ * MapLibre names its canvas `maplibregl-canvas`, and Mapbox GL JS `mapboxgl-canvas`.
+ * @param map The map the overlay was added to.
+ */
+export function assertMapboxMap(map: Map): void {
+  if (map.getCanvas?.()?.classList?.contains('maplibregl-canvas')) {
+    throw new Error(
+      "MapboxOverlay does not support MapLibre GL JS. Use MapLibreOverlay from '@deck.gl/maplibre', " +
+        "which takes the same props; its map view has the id 'maplibre'. " +
+        'See https://deck.gl/docs/upgrade-guide'
+    );
   }
-  const type =
-    // maplibre projection spec
-    projection?.type ||
-    // mapbox projection spec
-    projection?.name;
+}
+
+export function getProjection(map: Map): 'mercator' | 'globe' {
+  const type = map.getProjection?.()?.name;
   if (type === 'globe') {
     return 'globe';
   }
@@ -315,30 +316,7 @@ function centerCameraOnTerrain(map: Map, viewState: MapViewState) {
     const surfaceElevation = cameraZ - cameraZFromSurface;
     viewState.position = [0, 0, surfaceElevation / unitsPerMeter(latitude)];
   }
-  // @ts-ignore transform is not typed
-  else if (typeof map.transform.elevation === 'number') {
-    // maplibre-gl
-    // @ts-ignore transform is not typed
-    let elevation: number = map.transform.elevation;
-    if (getProjection(map) === 'globe') {
-      // The globe camera targets sea level and the Web Mercator camera the terrain.
-      // During the transition, maplibre-gl blends the two, which a target in between approximates
-      const [startZoom, endZoom] = MAPLIBRE_GLOBE_TRANSITION_ZOOMS;
-      elevation *= clamp((viewState.zoom! - startZoom) / (endZoom - startZoom), 0, 1);
-    }
-    viewState.position = [0, 0, elevation];
-  }
 }
-
-// Since maplibre-gl@5
-// https://github.com/maplibre/maplibre-gl-js/blob/main/src/style/style_layer/custom_style_layer.ts
-type MaplibreRenderParameters = {
-  farZ: number;
-  nearZ: number;
-  fov: number;
-  modelViewProjectionMatrix: number[];
-  projectionMatrix: number[];
-};
 
 function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport | null {
   const viewState = getViewState(map);
@@ -352,10 +330,9 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
   }
 
   // Get the base map near/far plane
-  // renderParameters is maplibre API but not mapbox
   // Transform is not an official API, properties could be undefined for older versions
-  const nearZ = (renderParameters as MaplibreRenderParameters)?.nearZ ?? map.transform._nearZ;
-  const farZ = (renderParameters as MaplibreRenderParameters)?.farZ ?? map.transform._farZ;
+  const nearZ = map.transform._nearZ;
+  const farZ = map.transform._farZ;
   if (Number.isFinite(nearZ)) {
     viewState.nearZ = nearZ / map.transform.height;
     viewState.farZ = farZ / map.transform.height;

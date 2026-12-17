@@ -613,7 +613,7 @@ Note:
 
 An array of [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders).
 
-Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
+Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
 
 Support for addtional formats can be added by adding loaders to the `loaders` prop. For example, to load data from CSV files:
 
@@ -632,7 +632,7 @@ const layer = new HexagonLayer({
 
 - Default: `null`
 
-Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/modules/core/docs/api-reference/parse#options), as well as loader-specific options targeting a particular format.
+Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/docs/modules/core/api-reference/loader-options), as well as loader-specific options targeting a particular format.
 
 Layers may also include specialized loaders for their own use case, such as images, 3d-tiles, etc. See the documentation of each layer for additional load options that are available.
 
@@ -689,24 +689,30 @@ The function receives two arguments:
 
 #### `parameters` (object, optional) {#parameters}
 
-The `parameters` allows applications to specify values for GPU parameters such as blending mode, depth testing etc. Any `parameters` will be applied temporarily while rendering this layer only.
+Deprecated. Existing values still apply while rendering this layer. Custom layers
+that issue their own model draws can supply draw-scoped pipeline parameters through
+`Model.draw()`.
 
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
 
+#### `autoDepthBias` (Boolean, optional) {#autodepthbias}
+
+* Default: `true`
+
+deck.gl supplies a constant depth bias based on the layer index so that coplanar layers
+can stack in order. Set `autoDepthBias: false` to omit that fallback. A model's own
+bias and any explicit `parameters.depthBias` or `parameters.depthBiasSlopeScale`
+continue to apply. Composite layers forward the setting to sublayers.
+
 #### `getPolygonOffset` (Function, optional) {#getpolygonoffset}
 
-* Default: `({layerIndex}) => [0, -layerIndex * 100]`
-
-When multiple layers are rendered on the same plane, [z-fighting](https://en.wikipedia.org/wiki/Z-fighting) may create undesirable artifacts. To improve the visual quality of composition, deck.gl applies a depth offset. By default, each layer is offset a small amount by its index so that layers are cleanly stacked from bottom to top.
-
-This accessor takes a single parameter `uniform` - an object that contains the current render uniforms, and returns an array of two numbers `factor` and `units`. Negative values pull layer towards the camera, and positive values push layer away from the camera. For more information, refer to the [documentation](https://www.khronos.org/registry/OpenGL-Refpages/es2.0/xhtml/glPolygonOffset.xml) and [FAQ](https://www.opengl.org/archives/resources/faq/technical/polygonoffset.htm).
-
-If the accessor is assigned a falsy value, polygon offset will be set to `[0, 0]`. On WebGPU, `units` is rounded to an integer and the offset applies only to triangle geometry. Explicit `parameters.depthBias` and `parameters.depthBiasSlopeScale` override the accessor.
-
-Remarks:
-
-* While this feature helps mitigate z-fighting, at close up zoom levels the issue might return because of the precision error of 32-bit projection matrices. Try set the `fp64` prop to `true` in this case.
+Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset
+can still be set through the legacy `parameters` prop with `depthBiasSlopeScale` for
+the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and
+return `[factor, units]`. deck.gl rounds the units to an integer on both backends.
+`getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses
+the legacy callback.
 
 #### `transitions` (object, optional) {#transitions}
 
@@ -776,8 +782,6 @@ The context object stores information that are shared by all layers.
 
 The state object allows a layer to store persistent information cross rendering cycles.
 
-* `attributeManager` ([AttributeManager](./attribute-manager.md)) - The attribute manager of this layer.
-
 #### `props` (object) {#props}
 
 [Properties](./layer.md#constructor) of this layer.
@@ -812,6 +816,10 @@ Arguments:
 #### `setState` {#setstate}
 
 Used to update the layers [`state`](./layer.md#state) object. Calling this method will also cause the layer to rerender.
+
+#### `getAttributeManager` {#getattributemanager}
+
+Returns the layer's [AttributeManager](./attribute-manager.md), or `null` if the layer has none.
 
 #### `setModuleParameters` {#setmoduleparameters}
 
@@ -849,7 +857,7 @@ This method is called only once for each layer to set up the initial state.
   - `context.gl` (`WebGL2RenderingContext`) - gl context
   - ...
 
-deck.gl will already have created the `state` object at this time, and added the `gl` context and the `attributeManager` state.
+deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
 
 #### `shouldUpdateState` {#shouldupdatestate}
 

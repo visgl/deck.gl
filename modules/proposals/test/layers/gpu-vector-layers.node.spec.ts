@@ -133,7 +133,14 @@ describe('GPUVector deck layers', () => {
 
     const renderPass = {} as RenderPass;
     const modelDrawOptions = {pipelineParameters: {depthWriteEnabled: false}};
-    layer.draw({renderPass, modelDrawOptions});
+    layer.draw({
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters: {},
+      context: layer.context,
+      modelDrawOptions
+    });
 
     expect(drawBatches).toHaveBeenCalledExactlyOnceWith(
       renderPass,
