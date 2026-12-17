@@ -10,7 +10,6 @@
 
 export {
   VERSION,
-  OPERATION,
   UNIT,
   Deck,
   Layer,

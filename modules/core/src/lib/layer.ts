@@ -453,11 +453,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.props.wrapLongitude;
   }
 
-  /** @deprecated Returns true if the layer is visible in the picking pass */
-  isPickable(): boolean {
-    return this.props.pickable && this.props.visible;
-  }
-
   /** Returns the rendering models used by this layer, including GPU-vector models. */
   getModels(): LumaGPUVectorModel[] {
     const state = this.state as {

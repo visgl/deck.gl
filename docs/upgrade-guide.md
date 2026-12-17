@@ -373,6 +373,14 @@ const commonPosition2 = layer.projectPosition(lnglat, {
 });
 ```
 
+### Removed deprecated APIs
+
+- `OPERATION` is no longer exported. Pass the strings `'draw'`, `'mask'` or `'terrain'` to the `operation` prop.
+- `Layer.isPickable()` is removed. Read `layer.props.pickable && layer.props.visible`.
+- `Tile3DLayer`'s `loader` prop is removed. Pass the loader in [`loaders`](./api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]`.
+- In a custom layer's `defaultProps`, a prop of type `'function'` no longer accepts `compare`. Use `ignore: false` in place of `compare: true`.
+- The internal `_Component` and `_ComponentState` exports of `@deck.gl/core` are removed.
+
 ### PathStyleExtension
 
 With [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) dashes on, `geometry.uv.y` in `PathLayer` shaders is now the geometric distance along the segment, the same as without dashes. Custom shader injections that need the dash coordinate, which also counts Z movement and the parts of the segment removed by camera clipping, should read `vDashSegment.x` (position) and `vDashSegment.y` (segment length) under `#ifdef DASH_ENABLED`.
