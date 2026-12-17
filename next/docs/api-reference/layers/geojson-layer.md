@@ -43,11 +43,13 @@ const layer = new GeoJsonLayer({
 
   getLineColor: f => {
 
-    const hex = f.properties.color;
+    const hex = f.properties.color?.replace(/^#/, '');
 
-    // convert to RGB
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
 
-    return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+    const rgb = parseInt(hex, 16);
+
+    return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
 
   },
 
@@ -85,7 +87,7 @@ new Deck({
 ```
 
 ```
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 
 import {GeoJsonLayer} from '@deck.gl/layers';
 
@@ -123,13 +125,15 @@ const layer = new GeoJsonLayer<PropertiesType>({
 
   getFillColor: [160, 160, 180, 200],
 
-  getLineColor: (f: Feature<Geometry, PropertiesType>) => {
+  getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
 
-    const hex = f.properties.color;
+    const hex = f.properties.color?.replace(/^#/, '');
 
-    // convert to RGB
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
 
-    return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+    const rgb = parseInt(hex, 16);
+
+    return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
 
   },
 
@@ -159,7 +163,7 @@ new Deck({
 
   controller: true,
 
-  getTooltip: ({object}: PickingInfo<Feature<Geometry, PropertiesType>>) => object && object.properties.name,
+  getTooltip: ({object}) => object?.properties.name ?? null,
 
   layers: [layer]
 
@@ -174,8 +178,6 @@ import {DeckGL} from '@deck.gl/react';
 import {GeoJsonLayer} from '@deck.gl/layers';
 
 import type {Feature, Geometry} from 'geojson';
-
-import type {PickingInfo} from '@deck.gl/core';
 
 
 
@@ -211,13 +213,15 @@ function App() {
 
     getFillColor: [160, 160, 180, 200],
 
-    getLineColor: (f: Feature<Geometry, PropertiesType>) => {
+    getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
 
-      const hex = f.properties.color;
+      const hex = f.properties.color?.replace(/^#/, '');
 
-      // convert to RGB
+      if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
 
-      return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+      const rgb = parseInt(hex, 16);
+
+      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
 
     },
 
@@ -247,7 +251,7 @@ function App() {
 
     controller
 
-    getTooltip={({object}: PickingInfo<Feature<Geometry, PropertiesType>>) => object && object.properties.name}
+    getTooltip={({object}) => object?.properties.name ?? null}
 
     layers={[layer]}
 

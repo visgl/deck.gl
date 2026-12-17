@@ -75,7 +75,7 @@ new Deck({
 ```
 import {Deck} from '@deck.gl/core';
 
-import {HexagonLayer, HexagonLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {HexagonLayer} from '@deck.gl/aggregation-layers';
 
 
 
@@ -133,7 +133,7 @@ new Deck({
 
   controller: true,
 
-  getTooltip: ({object}: HexagonLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`,
+  getTooltip: ({object}) => object ? `Count: ${object.elevationValue}` : null,
 
   layers: [layer]
 
@@ -145,7 +145,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {HexagonLayer, HexagonLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {HexagonLayer} from '@deck.gl/aggregation-layers';
 
 
 
@@ -205,7 +205,7 @@ function App() {
 
     controller
 
-    getTooltip={({object}: HexagonLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`}
+    getTooltip={({object}) => object ? `Count: ${object.elevationValue}` : null}
 
     layers={[layer]}
 
@@ -277,7 +277,7 @@ CPU aggregation is used as fallback in the following cases:
 
 ##### Compute aggregation[​](#compute-aggregation "Direct link to Compute aggregation")
 
-On a WebGPU device, HexagonLayer aggregates in compute shaders when `gpuAggregation` is true. Automatic domains, picking, domain callbacks, quantile and ordinal scales and percentiles copy results back to the CPU after each change. Until the copy lands, the previous cells stay visible and cannot be picked. With `colorDomain`, `elevationDomain`, linear or quantize scales and default percentiles, new cells draw without waiting. Extensions work with accessor data and [supported GPU columns](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md#gpu-column-extensions). [GPU column inputs](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md#gpu-column-inputs) also need `dataBounds`. Data over the device buffer limits uses CPU aggregation.
+On a WebGPU device, HexagonLayer aggregates in compute shaders when `gpuAggregation` is true. Automatic domains, picking, domain callbacks, quantile and ordinal scales and percentiles copy results back to the CPU after each change. Until the copy lands, the previous cells stay visible and cannot be picked. With `colorDomain`, `elevationDomain`, linear or quantize scales and default percentiles, new cells draw without waiting. Extensions work with accessor data and [supported GPU columns](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md#gpu-column-extensions). GPU column inputs also need `dataBounds`. Data over the device buffer limits uses CPU aggregation.
 
 #### `radius` (number, optional)[​](#radius "Direct link to radius")
 

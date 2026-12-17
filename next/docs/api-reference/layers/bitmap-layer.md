@@ -419,9 +419,47 @@ The [picking info](https://deck.gl/next/docs/developer-guide/interactivity.md#th
 
 Note that the `bitmap` field can be `null` if on mouse leave or if the bitmap has not yet loaded.
 
-The following code reads the picked pixel color from the bitmap when the layer is clicked:
+This WebGL example copies one RGBA8 pixel into a readback buffer on click. Readback can stall rendering, so avoid doing this on every pointer move. For WebGPU, supply an image texture created with `Texture.COPY_SRC` in its usage flags.
 
 ```
+import {BitmapLayer, type BitmapLayerPickingInfo} from '@deck.gl/layers';
+
+import {Buffer, Texture} from '@luma.gl/core';
+
+
+
+async function readPixel(texture: Texture, [x, y]: [number, number]) {
+
+  const region = {x, y, width: 1, height: 1};
+
+  const {byteLength} = texture.computeMemoryLayout(region);
+
+  const buffer = texture.device.createBuffer({
+
+    byteLength,
+
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+
+  });
+
+  try {
+
+    texture.readBuffer(region, buffer);
+
+    const bytes = await buffer.readAsync();
+
+    return Array.from(bytes.subarray(0, 4));
+
+  } finally {
+
+    buffer.destroy();
+
+  }
+
+}
+
+
+
 new BitmapLayer({
 
   image: './my-image.png',
@@ -430,31 +468,21 @@ new BitmapLayer({
 
   pickable: true,
 
-  onClick: ({bitmap, layer}) => {
+  onClick: info => {
 
-    if (bitmap) {
+    const {bitmap, layer} = info as BitmapLayerPickingInfo;
 
-      const {device} = layer.context;
+    const image = layer instanceof BitmapLayer && layer.props.image;
 
-      const pixelColor = device.readPixelsToArrayWebGL(layer.props.image, {
+    if (bitmap && image instanceof Texture) {
 
-        sourceX: bitmap.pixel[0],
-
-        sourceY: bitmap.pixel[1],
-
-        sourceWidth: 1,
-
-        sourceHeight: 1
-
-      });
-
-      console.log('Color at picked pixel:', pixelColor);
+      readPixel(image, bitmap.pixel).then(console.log).catch(console.error);
 
     }
 
   }
 
-})
+});
 ```
 
 ## Source[​](#source "Direct link to Source")
