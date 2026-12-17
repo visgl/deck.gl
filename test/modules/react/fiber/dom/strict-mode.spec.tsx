@@ -134,15 +134,10 @@ webglTest(
       }
       await waitFor(() => live.isInitialized);
 
-      // StrictMode replays the mount, so it creates at least two Decks. Every Deck but the
-      // last is finalized, and exactly one is live.
-      const created = distinctInstances(decks);
-      expect(created.length).toBeGreaterThanOrEqual(2);
-      expect(created[created.length - 1]).toBe(live);
-      for (const deck of created.slice(0, -1)) {
-        expect(isFinalized(deck)).toBe(true);
-      }
-      expect(created.filter(deck => !isFinalized(deck))).toEqual([live]);
+      // StrictMode replays the mount's effects. The replay keeps the root, as when an
+      // `Activity` hides and shows `DeckGL`, so the one Deck stays live.
+      expect(distinctInstances(decks)).toEqual([live]);
+      expect(isFinalized(live)).toBe(false);
       expect(container.querySelectorAll('canvas')).toHaveLength(1);
 
       expect(live.getViewports().map(viewport => viewport.id)).toEqual(['main']);

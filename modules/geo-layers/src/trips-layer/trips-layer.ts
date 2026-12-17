@@ -28,9 +28,9 @@ out float vTime;
   'glsl:vs:#main-end': `\
 #ifdef DASH_ENABLED
 // Camera clipping shortens the visible geometry, but trip time still follows the original segment.
-float tripsPathProgress = vDashSegment.x / vDashSegment.y;
+float tripsPathProgress = vDashSegment.y > 0.0 ? vDashSegment.x / vDashSegment.y : 0.0;
 #else
-float tripsPathProgress = vPathPosition.y / vPathLength;
+float tripsPathProgress = vPathLength > 0.0 ? vPathPosition.y / vPathLength : 0.0;
 #endif
 vTime = instanceTimestamps + (instanceNextTimestamps - instanceTimestamps) * tripsPathProgress;
 `,

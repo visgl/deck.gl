@@ -282,7 +282,7 @@ export default class ViewManager<ViewsT extends View[]> {
    */
   getTransitionTarget(viewId: string): (TransitionTarget & {viewport: Viewport}) | null {
     const view = this.getView(viewId);
-    const target = view && this.controllers[viewId]?.getTransitionTarget();
+    const target = view && this.controllers[viewId]?._getTransitionTarget();
     const viewport =
       target &&
       view.makeViewport({viewState: target.viewState, ...this._getCanvasDimensions(view)});

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useMemo, useEffect} from 'react';
+import React, {useMemo, useEffect, useReducer} from 'react';
 import {createRoot} from 'react-dom/client';
 import {APIProvider, Map, useMap} from '@vis.gl/react-google-maps';
 import {GeoJsonLayer, ArcLayer} from 'deck.gl';
@@ -45,6 +45,8 @@ function DeckGLOverlay(props: ConstructorParameters<typeof DeckOverlay>[0]) {
 }
 
 function Root() {
+  // Recreate layers when the overlay replaces Deck after a context loss or map fallback.
+  const [, onLoad] = useReducer(count => count + 1, 0);
   const onClick = (info: {object?: {properties: AirportProperties} | null}) => {
     if (info.object) {
       // eslint-disable-next-line
@@ -82,7 +84,7 @@ function Root() {
   return (
     <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
       <Map defaultCenter={{lat: 51.47, lng: 0.45}} defaultZoom={4} mapId={GOOGLE_MAP_ID}>
-        <DeckGLOverlay layers={layers} />
+        <DeckGLOverlay layers={layers} onLoad={onLoad} />
       </Map>
     </APIProvider>
   );

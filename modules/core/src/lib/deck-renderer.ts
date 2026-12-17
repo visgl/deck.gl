@@ -90,6 +90,11 @@ export default class DeckRenderer {
   }
 
   renderLayers(opts: RenderLayersOptions) {
+    const canvasContext = opts.canvasContext ?? this.device.canvasContext;
+    const target = opts.target ?? canvasContext?.getCurrentFramebuffer();
+    if (!target) {
+      return;
+    }
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
     // Only the layers pass is timed, not effect passes, which also receive `renderOpts`
@@ -98,7 +103,8 @@ export default class DeckRenderer {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
       normalizedColors: this.normalizedColors,
-      ...otherOpts
+      ...otherOpts,
+      target
     };
 
     if (!opts.viewports.length) {
@@ -210,7 +216,7 @@ export default class DeckRenderer {
 
   private _postRender(effects: Effect[], opts: LayersPassRenderOptions) {
     const {renderBuffers} = this;
-    const target = opts.target ?? opts.canvasContext?.getCurrentFramebuffer() ?? opts.target;
+    const {target} = opts;
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],

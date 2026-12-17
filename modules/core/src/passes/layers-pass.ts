@@ -27,18 +27,22 @@ import type {PickingProps} from '@luma.gl/shaders';
 
 export type Rect = {x: number; y: number; width: number; height: number};
 
-// WebGPU complication: Matching attachment state of the renderpass requires including a depth buffer
+// The WebGPU layer shaders output premultiplied color.
 const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   // Models retain pipeline state across mask and screen passes.
   colorMask: 0xf,
-  depthWriteEnabled: true,
-  depthCompare: 'less-equal',
   blendColorOperation: 'add',
   blendColorSrcFactor: 'one',
   blendColorDstFactor: 'one-minus-src-alpha',
   blendAlphaOperation: 'add',
   blendAlphaSrcFactor: 'one',
   blendAlphaDstFactor: 'one-minus-src-alpha'
+};
+
+// Picking writes depth to retain the nearest hit when a model disables screen depth writes.
+const PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {
+  depthWriteEnabled: true,
+  depthCompare: 'less-equal'
 };
 
 export type LayersPassRenderOptions = {
@@ -78,6 +82,7 @@ export type DrawLayerParameters = {
   layerRenderIndex: number;
   shaderModuleProps: any;
   layerParameters: Parameters;
+  renderPassParameters?: RenderPassParameters;
 };
 
 export type FilterContext = {
@@ -120,6 +125,9 @@ export default class LayersPass extends Pass {
     this._activatedLayers.clear();
     const {canvasContext = this.device.canvasContext!} = options;
     const framebuffer = options.target ?? canvasContext.getCurrentFramebuffer();
+    if (!framebuffer) {
+      return [];
+    }
     const [width, height] = canvasContext.getDrawingBufferSize();
 
     // Explicitly specify clearColor and clearDepth, overriding render pass defaults.
@@ -320,10 +328,12 @@ export default class LayersPass extends Pass {
           layer.context.device.type === 'webgpu' ? WEBGPU_DEFAULT_DRAW_PARAMETERS : null;
         layerParam.layerParameters = {
           ...defaultParams,
+          ...(isPicking && PICKING_DEPTH_PARAMETERS),
           ...layer.context.deck?.props.parameters,
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
         };
+        layerParam.renderPassParameters = this.getLayerRenderPassParameters(layer, viewport);
         if (colorMask !== undefined) {
           layerParam.layerParameters.colorMask = colorMask;
         }
@@ -445,7 +455,8 @@ export default class LayersPass extends Pass {
         renderStatus.compositeCount++;
       }
       if (layer.isDrawable && drawLayerParameters.shouldDrawLayer) {
-        const {layerRenderIndex, shaderModuleProps, layerParameters} = drawLayerParameters;
+        const {layerRenderIndex, shaderModuleProps, layerParameters, renderPassParameters} =
+          drawLayerParameters;
         // Draw the layer
         renderStatus.visibleCount++;
 
@@ -466,7 +477,9 @@ export default class LayersPass extends Pass {
             renderPass,
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
-            parameters: layerParameters
+            parameters: layerParameters,
+            pipelineParameters: layerParameters,
+            renderPassParameters
           });
         } catch (err) {
           layer.raiseError(err as Error, `drawing ${layer} to ${pass}`);
@@ -493,6 +506,14 @@ export default class LayersPass extends Pass {
 
   protected getLayerParameters(layer: Layer, layerIndex: number, viewport: Viewport): Parameters {
     return layer.props.parameters;
+  }
+
+  /** Returns dynamic render-pass state for the layer in this viewport. */
+  protected getLayerRenderPassParameters(
+    _layer: Layer,
+    _viewport: Viewport
+  ): RenderPassParameters | undefined {
+    return undefined;
   }
 
   /* Private */

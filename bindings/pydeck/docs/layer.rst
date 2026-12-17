@@ -14,6 +14,23 @@ This page will provide more examples of how to utilize the deck.gl catalog in Py
 
 .. autoclass:: pydeck.bindings.layer.Layer
 
+Accessing GeoJSON properties
+----------------------------
+
+Choose the accessor for a ``GeoJsonLayer`` based on how you supply its data.
+
+* For a GeoJSON URL or a plain Python FeatureCollection dictionary, the feature
+  keeps its nested properties. Use ``get_fill_color="properties.color"``.
+* For an object exposing ``__geo_interface__`` (such as a GeoDataFrame), pydeck
+  converts each feature to a record with its properties at the top level.
+  Use ``get_fill_color="color"``.
+
+The conversion adds a ``geometry`` key to each feature's properties and can
+overwrite an existing value. If the object returns shared dictionaries, this
+also changes the original data. To preserve the nested structure and leave
+the input untouched, pass a plain dictionary such as
+``copy.deepcopy(dict(source.__geo_interface__))`` after importing ``copy``.
+
 
 Understanding keyword arguments in pydeck layers
 ------------------------------------------------
