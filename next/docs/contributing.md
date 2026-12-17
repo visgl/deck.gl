@@ -138,7 +138,9 @@ Verify that everything works by running `yarn test`.
 
 It's possible to set up the dev environment in [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/install-win10).
 
-To run the Node tests, you need to set up OpenGL support via X11 forwarding:
+On WSL 2 with [WSLg](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps), Windows already provides an X server. Run `echo "$DISPLAY"` to check the display. If it is unset, run `export DISPLAY=:0`. Skip the external X server setup below.
+
+If you use an external X server instead, configure X11 forwarding:
 
 * Install [VcXsrv](https://sourceforge.net/projects/vcxsrv/).
 
@@ -146,14 +148,14 @@ To run the Node tests, you need to set up OpenGL support via X11 forwarding:
 
 * If working with WSL2, allow WSL to access your X server with [firewall rules](https://github.com/cascadium/wsl-windows-toolbar-launcher#firewall-rules).
 
-* Set the `DISPLAY` environment variable:
+* Set `DISPLAY` using the command for your WSL version:
 
   ```
   # WSL 1
 
   export DISPLAY=localhost:0
 
-  # WSL 2
+  # WSL 2 with an external X server
 
   export DISPLAY=$(grep -m 1 nameserver /etc/resolv.conf | awk '{print $2}'):0.0
   ```
