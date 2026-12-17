@@ -210,11 +210,19 @@ export function drawLayerGroup(
       deferWidgetRedraw: true
     });
   } catch (error) {
-    // The map aborts this frame, so start the next one from a new viewport and widget batch
-    (deck.userData as UserData).currentViewport = null;
-    deck._clearWidgetRedraw();
+    // The map aborts this frame and never fires `render`
+    resetFrameState(deck);
     throw error;
   }
+}
+
+/**
+ * Ends the current map frame: the next layer group starts from a new viewport, and widgets never
+ * receive screen passes left in the batch by a frame that threw
+ */
+function resetFrameState(deck: Deck): void {
+  (deck.userData as UserData).currentViewport = null;
+  deck._clearWidgetRedraw();
 }
 
 /**
@@ -359,8 +367,8 @@ function afterRender(deck: Deck, map: Map): void {
   try {
     drawNonMapboxLayers(deck, map);
   } finally {
-    // End of render cycle, clear generated viewport
-    (deck.userData as UserData).currentViewport = null;
+    // End of render cycle, also when the pass for other layers and views throws
+    resetFrameState(deck);
   }
 }
 

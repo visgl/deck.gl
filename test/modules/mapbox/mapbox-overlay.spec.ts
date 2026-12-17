@@ -1011,6 +1011,59 @@ webglTest('MapboxOverlay#interleaved drops an aborted frame with a second view',
   await renderPromise;
 });
 
+webglTest('MapboxOverlay#interleaved drops a frame whose second view pass throws', async () => {
+  const map = new MockMapboxMap({
+    center: {lng: -122.45, lat: 37.78},
+    zoom: 14,
+    style: {layers: [{id: 'water'}]}
+  });
+  const widget = new RedrawLogWidget({id: 'redraw-log'});
+  const data = [[-122.45, 37.78]];
+  const belowWater = new ScatterplotLayer({
+    id: 'below-water',
+    beforeId: 'water',
+    data,
+    getPosition: d => d
+  });
+  const top = new ScatterplotLayer({id: 'top', data, getPosition: d => d});
+  let abortAtMinimap = false;
+  const overlay = new MapboxOverlay({
+    interleaved: true,
+    // Fixed size: the mock map's Deck can be 1 x 1, where a relative minimap is empty
+    views: [new MapView({id: 'minimap', width: 1, height: 1})],
+    layers: [belowWater, top],
+    layerFilter: ({viewport}) => {
+      if (abortAtMinimap && viewport.id === 'minimap') {
+        throw new Error('abort frame');
+      }
+      return viewport.id !== 'minimap';
+    },
+    widgets: [widget]
+  });
+
+  const renderPromise = waitForRender(map, async () => {
+    await vi.waitUntil(() => widget.redraws.length > 0);
+
+    // Both layer groups draw, then the pass for the minimap throws at the end of the frame
+    abortAtMinimap = true;
+    expect(() => map._render()).toThrow('abort frame');
+    abortAtMinimap = false;
+
+    overlay.setProps({layers: [top]});
+    // Apply the layers now; waiting for Deck's frame would let the map render in between
+    map.__deck.layerManager.updateLayers();
+    widget.redraws.length = 0;
+    map._render();
+    expect(widget.redraws, 'next frame without the removed layer').toEqual([
+      {viewportIds: ['mapbox', 'minimap'], layerIds: ['top']}
+    ]);
+
+    map.removeControl(overlay);
+  });
+  map.addControl(overlay);
+  await renderPromise;
+});
+
 test('MapboxOverlay#interleaved drops useDevicePixels', () => {
   // The base map owns the drawing buffer size in interleaved mode, so useDevicePixels cannot apply
   const interleaved = new MapboxOverlay({interleaved: true, useDevicePixels: 1.5});
