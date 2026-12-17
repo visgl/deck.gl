@@ -140,7 +140,8 @@ export default function App({
           getColor={d => (d.vendor === 0 ? theme.trailColor0 : theme.trailColor1)}
           opacity={0.3}
           widthMinPixels={2}
-          rounded={true}
+          capRounded={true}
+          jointRounded={true}
           trailLength={trailLength}
           currentTime={time}
           shadowEnabled={false}
