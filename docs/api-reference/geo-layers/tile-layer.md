@@ -382,14 +382,20 @@ Note that the following sub layer props are overridden by `TileLayer` internally
 To avoid unnecessary sublayer regeneration, pass sublayer-specific props directly to the sublayer inside `renderSubLayers`, and list any external values they depend on in `updateTriggers.renderSubLayers`:
 
 ```ts title="Bad practice"
+import {TileLayer} from '@deck.gl/geo-layers';
+import {GeoJsonLayer} from '@deck.gl/layers';
+
+// Keep this reference stable between renders.
+const lineColor: [number, number, number] = [0, 128, 255];
+
 new TileLayer({
   data: 'https://example.com/tiles/{z}/{x}/{y}.geojson',
   maxZoom: 14,
 
   // Sublayer-specific props on TileLayer are shallow-compared and invalidate
   // all cached tile sublayers when recreated on each render
-  getLineWidth: f => f.properties.width,
-  getFillColor: f => f.properties.color,
+  getLineWidth: (f: {properties: {width: number}}) => f.properties.width,
+  getFillColor: (f: {properties: {color: number[]}}) => f.properties.color,
   getLineColor: lineColor,
   getPointRadius: 4,
 
@@ -398,6 +404,12 @@ new TileLayer({
 ```
 
 ```ts title="Good practice"
+import {TileLayer} from '@deck.gl/geo-layers';
+import {GeoJsonLayer} from '@deck.gl/layers';
+
+// Keep this reference stable between renders.
+const lineColor: [number, number, number] = [0, 128, 255];
+
 new TileLayer({
   data: 'https://example.com/tiles/{z}/{x}/{y}.geojson',
   maxZoom: 14,
