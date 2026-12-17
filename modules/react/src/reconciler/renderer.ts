@@ -300,6 +300,7 @@ export function unmountAtNode(node: RootElement) {
     log.log(3, 'DeckGL root unmounted')();
     // Commit the unmount now, so the tree's layout and passive effect cleanups run while Deck is
     // still live. On a concurrent root, `updateContainer` would only schedule it.
+    root.containerInfo.unmounting = true;
     renderer.updateContainerSync(null, root.container, null, noop);
     renderer.flushSyncWork();
 
@@ -484,6 +485,7 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
     container,
     createExternalOverlay,
     isExternalOverlay,
+    containerInfo,
     render,
     store
   };

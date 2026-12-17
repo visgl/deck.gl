@@ -225,3 +225,41 @@ test('CollisionFilterEffect#render', () => {
   collisionFilterEffect.cleanup();
   layerManager.finalize();
 });
+
+test('CollisionFilterEffect#render ignores the layerFilter of one draw', () => {
+  const deckLayerFilter = vi.fn(() => true);
+  const collisionFilterEffect = new CollisionFilterEffect();
+  collisionFilterEffect.setup({device, deck: {props: {layerFilter: deckLayerFilter}}} as any);
+
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([TEST_LAYER.clone({id: 'collision-layer-slot-a'})]);
+  layerManager.updateLayers();
+
+  // Create the pass, then spy on the next collision map render
+  collisionFilterEffect.preRender({
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    ...PRERENDEROPTIONS
+  });
+  const spy = vi.spyOn(collisionFilterEffect.collisionFilterPass, 'render');
+
+  // An interleaved overlay draws one map slot with a filter for that slot only
+  const slotLayerFilter = vi.fn(() => false);
+  collisionFilterEffect.preRender({
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport,
+    ...PRERENDEROPTIONS,
+    viewports: [testViewport2],
+    layerFilter: slotLayerFilter
+  });
+
+  expect(spy, 'Collision map renders').toHaveBeenCalledTimes(1);
+  expect(spy.mock.calls[0][0].layerFilter, 'Collision map uses the deck layerFilter').toBe(
+    deckLayerFilter
+  );
+  expect(slotLayerFilter, 'The layerFilter of the draw is not called').not.toHaveBeenCalled();
+  expect(deckLayerFilter, 'The deck layerFilter is called').toHaveBeenCalled();
+
+  collisionFilterEffect.cleanup();
+  layerManager.finalize();
+});

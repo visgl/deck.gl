@@ -82,7 +82,11 @@ components take the same type parameters as the class:
   />
   ```
 
-The types need TypeScript 5.3 or later.
+- Every layer component takes `beforeId` and `slot`, which the Mapbox and MapLibre overlays read
+  in interleaved mode, with no type argument: `<PathLayer id="trails" beforeId="labels" />`. Other
+  roots ignore them. The type is `MapLayerProps` from `@deck.gl/react`.
+
+The types need TypeScript 5.3 or later. Before TypeScript 6.0, also set `skipLibCheck: true` in your `tsconfig.json`.
 
 ## Effects
 
@@ -122,7 +126,7 @@ export const OutlineEffect = createEffectComponent(DeckOutlineEffect);
 | --- | --- | --- |
 | `createLayerComponent(LayerClass)` | A layer class | Keeps the class's type parameters, so `<FlowLayer<Flow> ... />` types the accessors |
 | `createViewComponent(ViewClass)` | A view class | Passes children through |
-| `createWidgetComponent(WidgetClass)` | A widget class whose constructor takes a props object | |
+| `createWidgetComponent(WidgetClass, options?)` | A widget class whose constructor takes a props object | With the experimental `render` option, renders a custom widget's UI with React. See [React Widgets](../../developer-guide/custom-widgets/react-widgets.md) |
 | `createEffectComponent(EffectClass)` | An effect class whose constructor takes a props object | |
 
 React DevTools shows each component under the class's `layerName`, or its class name.

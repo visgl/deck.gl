@@ -68,7 +68,7 @@ Add an attribute for each vertex or instance using the layer's [AttributeManager
 ```js
 class MyLayer extends Layer {
   initializeState() {
-    this.state.attributeManager.add({
+    this.getAttributeManager().add({
       rowIndexes: {
         size: 1,
         type: 'uint32',

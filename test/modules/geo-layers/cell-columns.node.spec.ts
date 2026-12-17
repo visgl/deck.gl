@@ -9,6 +9,10 @@ import {NullDevice} from '@luma.gl/core/test-utils';
 import {h3IndexToSplitLong} from 'h3-js';
 import LayerState from '../../../modules/core/src/lib/layer-state';
 import {
+  getLandcoverQuery,
+  LANDCOVER_LEGEND
+} from '../../../examples/website/global-grids/landcover-palette';
+import {
   H3HexagonLayer,
   H3ClusterLayer,
   S2Layer,
@@ -155,6 +159,13 @@ test('generated rows clear source data hooks', () => {
   expect(child.props._dataDiff).toBeFalsy();
 });
 
+test('Global grid query handles all and no selected categories', () => {
+  expect(getLandcoverQuery(LANDCOVER_LEGEND)).toBeUndefined();
+  expect(getLandcoverQuery(LANDCOVER_LEGEND.map(() => ({selected: false})))).toBe(
+    "SELECT id, value WHERE value IN ('')"
+  );
+});
+
 test('SQL-filtered grid cells preserve leading zeros and generate child geometry', async () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new WebMercatorViewport()});
@@ -171,7 +182,7 @@ test('SQL-filtered grid cells preserve leading zeros and generate child geometry
       },
       csv: {shape: 'arrow-table', dynamicTyping: false}
     },
-    query: "SELECT id, value WHERE value IN ('15')",
+    query: getLandcoverQuery(LANDCOVER_LEGEND.map((_, index) => ({selected: index === 15}))),
     getQuadkey: {sql: 'id'},
     onError
   });

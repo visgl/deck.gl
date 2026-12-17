@@ -60,7 +60,7 @@ Takes a single parameter as a map of attribute descriptor objects:
 
 * keys are attribute names
 * values are objects with attribute definitions:
-  - luma.gl [accessor parameters](https://luma.gl/docs/api-reference-legacy/classes/accessor):
+  - luma.gl accessor parameters:
     * `type` (string, optional) - data type of the attribute, see "Remarks" section below. Default `'float32'`.
     * `size` (number) - number of elements per vertex
   - deck.gl attribute configurations:

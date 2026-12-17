@@ -170,7 +170,7 @@ fn getLineJoinOffset(
   var deltaB3 = nextPoint - currPoint;
 
   let rotationResult = project_needs_rotation(currPoint);
-  if (path.billboard == 0.0 && rotationResult.needsRotation) {
+  if (path.billboard == 0 && rotationResult.needsRotation) {
     deltaA3 = rotationResult.transform * deltaA3;
     deltaB3 = rotationResult.transform * deltaB3;
   }
@@ -209,7 +209,7 @@ fn getLineJoinOffset(
   var dashArcLengthRatio = 1.0;
   var dashPositionOffset = 0.0;
   var dashSegmentLength = pathLength;
-  if (path.billboard != 0.0) {
+  if (path.billboard != 0) {
     // clipLine may shorten the visible screen-space segment. Preserve the corresponding interval
     // of the complete common-space arclength instead of compressing the full dash period into the
     // visible span. Keep dashSegmentLength complete so justification is stable as the camera clips it.
@@ -284,7 +284,7 @@ fn getLineJoinOffset(
   var offset = vec3<f32>(offsetVec * width * isValid, 0.0);
 #endif
 
-  if (path.billboard == 0.0 && rotationResult.needsRotation) {
+  if (path.billboard == 0 && rotationResult.needsRotation) {
     offset = rotationResult.transform * offset;
   }
 
@@ -346,7 +346,7 @@ ${vertexEntry} {
   DECKGL_FILTER_SIZE(&size, geometry);
   widthPixels = size.x;
 
-  if (path.billboard != 0.0) {
+  if (path.billboard != 0) {
 #ifdef DASH_ENABLED
     let prevProjection = project_position_to_clipspace_and_commonspace(
       prevPosition, prevPosition64Low, ZERO_OFFSET

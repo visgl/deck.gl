@@ -236,7 +236,7 @@ export default class FillStyleExtension extends LayerExtension<FillStyleExtensio
             props.fillPatternMapping as ProceduralPatternMapping
           )
         );
-        oldTexture?.delete();
+        oldTexture?.destroy();
       }
       this.getAttributeManager()!.invalidate('getFillPattern');
     }
@@ -272,9 +272,9 @@ export default class FillStyleExtension extends LayerExtension<FillStyleExtensio
 
   finalizeState(this: Layer<FillStyleExtensionProps>) {
     const emptyTexture = this.state.emptyTexture as Texture;
-    emptyTexture?.delete();
+    emptyTexture?.destroy();
     const proceduralPatternTexture = this.state.proceduralPatternTexture as Texture;
-    proceduralPatternTexture?.delete();
+    proceduralPatternTexture?.destroy();
   }
 
   getPatternFrame(this: Layer<FillStyleExtensionProps>, name: string) {

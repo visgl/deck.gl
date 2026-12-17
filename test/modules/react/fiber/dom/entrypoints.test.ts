@@ -14,11 +14,16 @@ describe('native entrypoint export matrix', () => {
     // package.json maps `.` to this module.
     expect(Object.keys(dom).sort()).toEqual([
       'DeckGL',
+      'Html',
       'createDeckGL',
       'createEffectComponent',
       'createLayerComponent',
       'createViewComponent',
-      'createWidgetComponent'
+      'createWidgetComponent',
+      'useAfterRender',
+      'useDeck',
+      'useProjection',
+      'useViewState'
     ]);
     expect(dom).not.toHaveProperty('Deckgl');
   });
@@ -32,10 +37,9 @@ describe('native entrypoint export matrix', () => {
     expect(googleMaps.DeckGL).not.toBe(dom.DeckGL);
   });
 
-  it('publishes only the public entry points and requires only deck.gl core, widgets and React', () => {
+  it('publishes only the public entry points and requires only deck.gl core and React', () => {
     expect(Object.keys(packageJson.exports)).toEqual([
       '.',
-      './legacy',
       './mapbox',
       './maplibre',
       './google-maps',
@@ -53,7 +57,6 @@ describe('native entrypoint export matrix', () => {
     const requiredPeers = Object.keys(packageJson.peerDependencies).filter(
       name => !optionalPeers.includes(name)
     );
-    // `@deck.gl/widgets` stays required for `@deck.gl/react/legacy`.
-    expect(requiredPeers).toEqual(['@deck.gl/core', '@deck.gl/widgets', 'react', 'react-dom']);
+    expect(requiredPeers).toEqual(['@deck.gl/core', 'react', 'react-dom']);
   });
 });

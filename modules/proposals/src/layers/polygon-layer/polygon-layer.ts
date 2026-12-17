@@ -12,7 +12,7 @@ import {
   type Unit
 } from '@deck.gl/core';
 import {ArrowPolygonRenderer, type ArrowPolygonSourceVectors} from '@luma.gl/engine/arrow';
-import {GPUVector, type VertexList} from '@luma.gl/graph/gpu-data';
+import {GPUVector, type VertexList} from '@luma.gl/graph/api';
 import {readArrowLayerGPUVector} from '../arrow-layer-input';
 import {StoragePathLayer} from '../path-layer/path-layer';
 import {StorageSolidPolygonLayer} from '../solid-polygon-layer/solid-polygon-layer';

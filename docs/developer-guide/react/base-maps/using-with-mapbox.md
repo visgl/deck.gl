@@ -20,8 +20,8 @@ guide covers the same integration without `@deck.gl/react`.
   deck.gl's
   [interleaved mode](../../base-maps/using-with-mapbox.md#interleaved)
   description, including its compatibility and limitations.
-- **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside
-  the Mapbox controls container. See deck.gl's
+- **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas directly
+  above the map, below Mapbox's markers, popups and controls. See deck.gl's
   [overlaid mode](../../base-maps/using-with-mapbox.md#overlaid)
   description.
 - **Reverse controlled:** map roots do not support this mode. See
