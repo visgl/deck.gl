@@ -58,7 +58,7 @@ To render a derived geometry per source row, pass a SQL accessor such as
 `getGeometry: {sql: 'ST_PointOnSurface(footprint)'}`. Supply spatial functions with
 `sqlFunctions: POSTGIS_SPATIAL_FUNCTIONS` from `@math.gl/geospatial/st-functions`.
 Styling and picking refer to the source rows. The
-[spatial SQL example](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/geoarrow-sql)
+[spatial SQL example](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals/geoarrow-sql)
 shows centroid, interior point, and envelope expressions.
 
 ```ts
@@ -186,6 +186,6 @@ workspace already receives Arrow through its loaders.gl dependencies.
 ## Examples and integration tests
 
 The original standalone examples and their shared fixtures are available in
-[`examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals). Run `yarn build-private-examples`
+[`test/apps/examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals). Run `yarn build-private-examples`
 after installing workspace dependencies. `yarn test-private` includes the copied
 example integration tests alongside the module tests.

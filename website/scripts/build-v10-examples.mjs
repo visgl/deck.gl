@@ -9,7 +9,7 @@ import {build, loadConfigFromFile, mergeConfig} from 'vite';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const websiteBasePath = `/${(process.env.WEBSITE_BASE_URL || '').split('/').filter(Boolean).join('/')}`;
-const examplesRoot = resolve(root, 'examples-v10');
+const examplesRoot = resolve(root, 'test/apps/examples-v10');
 const sections = JSON.parse(readFileSync(resolve(root, 'website/src/examples-v10/v10/examples.json')));
 const loadedConfig = await loadConfigFromFile(
   {command: 'build', mode: 'production'},
@@ -22,7 +22,7 @@ const input = Object.fromEntries(
     section.examples.map(({id, source = `proposals/${id}`}) => [id, resolve(examplesRoot, source, 'index.html')])
   )
 );
-const outDir = resolve(root, 'website/static/v10-examples');
+const outDir = resolve(root, 'website/.v10-test-static/v10-examples');
 await build(mergeConfig(loadedConfig.config, {
   configFile: false,
   root: examplesRoot,

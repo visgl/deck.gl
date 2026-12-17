@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {normalizeArrowBatch, normalizeArrowSchema} from '../arrow/normalize-arrow-batch';
-import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
-import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isAsyncIterable} from '../utils/iterable-utils';
 import {
   COMPONENT_SYMBOL,
@@ -15,6 +12,11 @@ import {
 } from './constants';
 import type Component from './component';
 import {PropType} from './prop-types';
+
+/** Processes one chunk, returning null for chunks that do not publish data. */
+export type StreamProcessor = (
+  chunk: any
+) => {value: unknown} | null | Promise<{value: unknown} | null>;
 
 const EMPTY_PROPS = Object.freeze({});
 
@@ -160,6 +162,20 @@ export default class ComponentState<ComponentT extends Component> {
   }
 
   /** Reports the accumulated value after an accepted streamed batch. */
+  /** Normalizes a resolved value before applying its prop type. */
+  protected _normalizeAsyncValue(_propName: string, value: unknown): unknown {
+    return value;
+  }
+
+  /** Creates a processor with state scoped to this stream. */
+  protected _createStreamProcessor(_propName: string, _isCurrent: () => boolean): StreamProcessor {
+    let rows: unknown[] = [];
+    return chunk => {
+      rows = rows.concat(chunk);
+      return {value: rows};
+    };
+  }
+
   protected _onProgress(propName: string, value: unknown) {} // eslint-disable-line @typescript-eslint/no-empty-function
 
   protected _onResolve(propName: string, value: any) {} // eslint-disable-line @typescript-eslint/no-empty-function
@@ -232,10 +248,7 @@ export default class ComponentState<ComponentT extends Component> {
 
     const asyncProp = this.asyncProps[propName];
     if (asyncProp) {
-      value = this._postProcessValue(
-        asyncProp,
-        propName === 'data' ? unwrapLoaderArrowResult(value) : value
-      );
+      value = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, value));
       asyncProp.resolvedValue = value;
       asyncProp.pendingLoadCount++;
       asyncProp.resolvedLoadCount = asyncProp.pendingLoadCount;
@@ -279,10 +292,7 @@ export default class ComponentState<ComponentT extends Component> {
           if (propName === 'data' && isAsyncIterable(data)) {
             return this._resolveAsyncIterable(propName, data, loadCount);
           }
-          data = this._postProcessValue(
-            asyncProp,
-            propName === 'data' ? unwrapLoaderArrowResult(data) : data
-          );
+          data = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, data));
           this._setAsyncPropValue(propName, data, loadCount);
           if (this.component && loadCount === asyncProp.pendingLoadCount) {
             this._onResolve(propName, data);
@@ -316,105 +326,39 @@ export default class ComponentState<ComponentT extends Component> {
     if (loadCount !== asyncProp.pendingLoadCount) {
       return;
     }
-    let data: any[] = [];
-    let count = 0;
-    let arrowBatches: import('apache-arrow').RecordBatch[] = [];
-    let lastResult: unknown = data;
-    let chunkKind: 'rows' | 'arrow' | undefined;
+    const isCurrent = () => Boolean(this.component && loadCount === asyncProp.pendingLoadCount);
+    let lastResult: unknown = [];
+    let published = false;
 
     try {
+      const processChunk = this._createStreamProcessor(propName, isCurrent);
       for await (const chunk of iterable) {
-        if (!this.component || loadCount !== asyncProp.pendingLoadCount) {
-          // The layer was finalized or a newer data stream superseded this one.
+        if (!isCurrent()) {
           return;
         }
-
-        // loaders.gl can emit metadata independently of data batches.
-        if (chunk?.batchType === 'metadata' || chunk?.shape === 'metadata') {
-          continue;
+        const result = processChunk(chunk);
+        const update = result instanceof Promise ? await result : result;
+        if (!isCurrent()) {
+          return;
         }
-        // @ts-expect-error (2339) layer-only props are not declared on Component
-        const {dataTransform, _dataLoadOptions = 'auto'} = this.component.props;
-        // Arrow is an optional peer dependency. Import it only for Arrow inputs.
-        const arrow = unwrapLoaderArrowResult(chunk);
-        if (isArrowTable(arrow)) {
-          if (chunkKind === 'rows') {
-            throw new Error('Cannot mix Arrow and row chunks');
+        if (update) {
+          published = true;
+          lastResult = update.value;
+          this._setAsyncPropValue(propName, lastResult, loadCount);
+          if (isCurrent()) {
+            this._onProgress(propName, lastResult);
           }
-          chunkKind = 'arrow';
-          const arrowRuntime = await import('apache-arrow');
-          const {Table, RecordBatch} = arrowRuntime;
-          if (!this.component || loadCount !== asyncProp.pendingLoadCount) {
-            return;
-          }
-          const batches = ('batches' in arrow ? arrow.batches : [arrow]).map(batch => {
-            // Arrow 21.2 recognizes batches from other runtimes through instanceof.
-            if (Object.getPrototypeOf(batch) === RecordBatch.prototype) {
-              return batch;
-            }
-            return normalizeArrowBatch(batch as import('apache-arrow').RecordBatch, arrowRuntime);
-          });
-          if (_dataLoadOptions === 'snapshots') {
-            arrowBatches = [...batches];
-          } else {
-            // Preserve Arrow columnar storage without converting to row objects.
-            arrowBatches.push(...batches);
-          }
-          const table = new Table(
-            batches[0]?.schema ?? normalizeArrowSchema(arrow.schema, arrowRuntime),
-            arrowBatches
-          );
-          lastResult = table;
-          this._setAsyncPropValue(propName, table, loadCount);
-          if (this.component && loadCount === asyncProp.pendingLoadCount) {
-            this._onProgress(propName, table);
-          }
-          continue;
-        }
-        if (_dataLoadOptions === 'snapshots') {
-          throw new Error('snapshots requires Arrow chunks');
-        }
-        if (chunkKind === 'arrow') {
-          throw new Error('Cannot mix Arrow and row chunks');
-        }
-        chunkKind = 'rows';
-        // Row-oriented loaders wrap their arrays in a table batch.
-        const rows =
-          (chunk?.shape === 'object-row-table' ||
-            chunk?.shape === 'array-row-table' ||
-            chunk?.shape === 'unknown') &&
-          Array.isArray(chunk.data)
-            ? chunk.data
-            : chunk;
-        if (dataTransform) {
-          data = dataTransform(rows, data) as any[];
-        } else {
-          data = data.concat(rows);
-        }
-
-        // Used by the default _dataDiff function
-        Object.defineProperty(data, '__diff', {
-          enumerable: false,
-          value: [{startRow: count, endRow: data.length}]
-        });
-
-        count = data.length;
-        lastResult = data;
-        this._setAsyncPropValue(propName, data, loadCount);
-        if (this.component && loadCount === asyncProp.pendingLoadCount) {
-          this._onProgress(propName, data);
         }
       }
 
-      if (this.component && loadCount === asyncProp.pendingLoadCount && !chunkKind) {
-        // An empty replacement stream still clears old data and finishes loading.
-        this._setAsyncPropValue(propName, data, loadCount);
+      if (isCurrent() && !published) {
+        this._setAsyncPropValue(propName, lastResult, loadCount);
       }
-      if (this.component && loadCount === asyncProp.pendingLoadCount) {
+      if (isCurrent()) {
         this._onResolve(propName, lastResult);
       }
     } catch (error) {
-      if (this.component && loadCount === asyncProp.pendingLoadCount) {
+      if (isCurrent()) {
         this._onError(propName, error as Error);
       }
     }

@@ -34,9 +34,9 @@ import {afterAll, vi} from 'vitest';
 import {
   makeArrowLineRecordBatches,
   makeArrowLineSourceData
-} from '../../../../../examples-v10/proposals/shared/arrow/arrow-lines/arrow-line-data';
-import {makeArrowPolygonExampleData} from '../../../../../examples-v10/proposals/shared/arrow/arrow-polygons/arrow-polygon-data';
-import {makeArrowTextSource} from '../../../../../examples-v10/proposals/shared/arrow/arrow-text-2d/arrow-text-data';
+} from '../../../../../test/apps/examples-v10/proposals/shared/arrow/arrow-lines/arrow-line-data';
+import {makeArrowPolygonExampleData} from '../../../../../test/apps/examples-v10/proposals/shared/arrow/arrow-polygons/arrow-polygon-data';
+import {makeArrowTextSource} from '../../../../../test/apps/examples-v10/proposals/shared/arrow/arrow-text-2d/arrow-text-data';
 
 const TEST_VIEWPORT_WIDTH = 640;
 const TEST_VIEWPORT_HEIGHT = 480;

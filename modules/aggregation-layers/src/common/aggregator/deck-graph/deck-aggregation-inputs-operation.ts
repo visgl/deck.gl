@@ -6,7 +6,7 @@ import {_GPUVectorModel as GPUVectorModel} from '@deck.gl/core';
 import {Buffer, Texture} from '@luma.gl/core';
 import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import type {
-  GPUGraphOperationInstance,
+  GPUGraphStep,
   GPUGraphOperationContract,
   GPUGraphOperationLowering
 } from '@luma.gl/graph/api';
@@ -63,7 +63,7 @@ struct Varyings {
 }`;
 
 /** Deck input hooks producing the mask and weights consumed by generic grouped reductions. */
-export class DeckAggregationInputsOperation implements GPUGraphOperationInstance {
+export class DeckAggregationInputsOperation implements GPUGraphStep {
   /** Semantic operation discriminator. */
   readonly type = 'deck-aggregation-inputs';
   /** Stable identifier for the input shader operation. */
