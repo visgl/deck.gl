@@ -39,7 +39,14 @@ async function measureAltitudeError(
   layer: Layer,
   groundAltitude: number
 ): Promise<number> {
-  const deckProps = {width: SIZE, height: SIZE, useDevicePixels: false, ...props};
+  // Deck prefers WebGPU. These cases test the GLSL depth pick, so they ask for WebGL.
+  const deckProps = {
+    width: SIZE,
+    height: SIZE,
+    useDevicePixels: false,
+    deviceProps: {type: 'webgl' as const},
+    ...props
+  };
   const deck = new Deck(deckProps);
   let maxError = 0;
   let hits = 0;
@@ -238,6 +245,8 @@ test('depthPicking#SolidPolygonLayer in a tilted GlobeView at GlobeViewport zoom
     width: SIZE,
     height: SIZE,
     useDevicePixels: false,
+    // This case tests the GLSL depth pick.
+    deviceProps: {type: 'webgl'},
     views: new GlobeView(),
     viewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: GLOBE_ZOOM, pitch: 60, bearing: 30},
     layers: [makeGlobeGridLayer()]
