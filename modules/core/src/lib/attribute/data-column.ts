@@ -460,11 +460,17 @@ export default class DataColumn<Options, State> {
       // A small over allocation is used as safety margin
       // Shader attributes may try to access this buffer with bigger offsets
       const requiredBufferSize = value.byteLength + byteOffset + stride * 2;
-      if (!buffer || buffer.byteLength < requiredBufferSize) {
-        buffer = this._createBuffer(requiredBufferSize);
+      const needsBuffer = !buffer || buffer.byteLength < requiredBufferSize;
+      // On WebGPU, create a new buffer with its data: luma.gl maps it at creation, so the
+      // upload needs no separate queue write.
+      if (needsBuffer && this.device.type === 'webgpu') {
+        this._createBuffer(requiredBufferSize, value, byteOffset);
+      } else {
+        if (needsBuffer) {
+          buffer = this._createBuffer(requiredBufferSize);
+        }
+        buffer.write(value, byteOffset);
       }
-
-      buffer.write(value, byteOffset);
     }
 
     this.setAccessor(accessor);
@@ -647,7 +653,7 @@ export default class DataColumn<Options, State> {
     return true;
   }
 
-  protected _createBuffer(byteLength: number): Buffer {
+  protected _createBuffer(byteLength: number, data?: TypedArray, byteOffset = 0): Buffer {
     if (this._buffer) {
       this._buffer.destroy();
     }
@@ -663,7 +669,9 @@ export default class DataColumn<Options, State> {
       // Grouped WebGPU attribute interleave binds vertex attributes as storage buffers.
       usage,
       indexType: isIndexed ? (type as 'uint16' | 'uint32') : undefined,
-      byteLength
+      byteLength,
+      data,
+      byteOffset
     });
 
     return this._buffer;
