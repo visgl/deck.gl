@@ -30,9 +30,10 @@ const layer = new GeoJsonLayer({
 
   getFillColor: [160, 160, 180, 200],
   getLineColor: f => {
-    const hex = f.properties.color;
-    // convert to RGB
-    return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+    const hex = f.properties.color?.replace(/^#/, '');
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+    const rgb = parseInt(hex, 16);
+    return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
   },
   getLineWidth: 20,
   getPointRadius: 4,
@@ -56,7 +57,7 @@ new Deck({
   <TabItem value="ts" label="TypeScript">
 
 ```ts
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 import {GeoJsonLayer} from '@deck.gl/layers';
 import type {Feature, Geometry} from 'geojson';
 
@@ -75,10 +76,11 @@ const layer = new GeoJsonLayer<PropertiesType>({
   pickable: true,
 
   getFillColor: [160, 160, 180, 200],
-  getLineColor: (f: Feature<Geometry, PropertiesType>) => {
-    const hex = f.properties.color;
-    // convert to RGB
-    return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+  getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+    const hex = f.properties.color?.replace(/^#/, '');
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+    const rgb = parseInt(hex, 16);
+    return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
   },
   getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
   getLineWidth: 20,
@@ -93,7 +95,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({object}: PickingInfo<Feature<Geometry, PropertiesType>>) => object && object.properties.name,
+  getTooltip: ({object}) => object?.properties.name ?? null,
   layers: [layer]
 });
 ```
@@ -106,7 +108,6 @@ import React from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {GeoJsonLayer} from '@deck.gl/layers';
 import type {Feature, Geometry} from 'geojson';
-import type {PickingInfo} from '@deck.gl/core';
 
 type PropertiesType = {
   name: string;
@@ -124,10 +125,11 @@ function App() {
     pickable: true,
 
     getFillColor: [160, 160, 180, 200],
-    getLineColor: (f: Feature<Geometry, PropertiesType>) => {
-      const hex = f.properties.color;
-      // convert to RGB
-      return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+    getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+      const hex = f.properties.color?.replace(/^#/, '');
+      if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+      const rgb = parseInt(hex, 16);
+      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
     },
     getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
     getLineWidth: 20,
@@ -142,7 +144,7 @@ function App() {
       zoom: 11
     }}
     controller
-    getTooltip={({object}: PickingInfo<Feature<Geometry, PropertiesType>>) => object && object.properties.name}
+    getTooltip={({object}) => object?.properties.name ?? null}
     layers={[layer]}
   />;
 }
