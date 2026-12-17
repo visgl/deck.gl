@@ -170,7 +170,8 @@ export const TripsLayerDemo = makeLayerDemo({
     getColor: [253, 128, 93],
     opacity: 0.8,
     widthMinPixels: 8,
-    rounded: true,
+    capRounded: true,
+    jointRounded: true,
     trailLength: 600,
     currentTime: 500
   }`

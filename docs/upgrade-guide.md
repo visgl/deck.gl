@@ -317,6 +317,20 @@ To retain an old degree step `d`, set `resolution: 360 / d`; for example, the fo
 
 ### Layer
 
+#### Deprecated layer props
+
+These props, deprecated since v7 and v8, are removed. Setting one no longer has any effect.
+
+| Layer | Removed | Use |
+| --- | --- | --- |
+| `ScatterplotLayer` | `strokeWidth` | `getLineWidth` |
+| `ScatterplotLayer` | `outline` | `stroked` |
+| `ScatterplotLayer`, `ColumnLayer`, `GridCellLayer` | `getColor` | `getFillColor` and `getLineColor` |
+| `PointCloudLayer` | `radiusPixels` | `pointSize` |
+| `TextLayer` | `backgroundColor` | `background` and `getBackgroundColor` |
+| `PathLayer`, `TripsLayer` | `rounded` | `jointRounded` and `capRounded` |
+| `GeoJsonLayer` | `getRadius` | `getPointRadius` |
+
 #### `state.attributeManager`
 
 `layer.state.attributeManager` is removed. Call [`layer.getAttributeManager()`](./api-reference/core/layer.md#getattributemanager) in its place.

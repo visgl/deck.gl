@@ -301,7 +301,7 @@ type IconLayer = BaseLayerProps &
   };
 
 type PointCloudLayer = BaseLayerProps &
-  Pick<PointCloudLayerProps, 'sizeUnits' | 'pointSize' | 'radiusPixels'> & {
+  Pick<PointCloudLayerProps, 'sizeUnits' | 'pointSize'> & {
     '@@type': 'PointCloudLayer';
     getPosition?: PositionValue | AccessorFunction;
     getNormal?: number[] | AccessorFunction;
@@ -354,7 +354,6 @@ type PathLayer = BaseLayerProps &
     | 'miterLimit'
     | 'billboard'
     | '_pathType'
-    | 'rounded'
   > & {
     '@@type': 'PathLayer';
     getPath?: number[][] | AccessorFunction;
