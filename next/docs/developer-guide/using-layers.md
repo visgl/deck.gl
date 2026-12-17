@@ -763,7 +763,7 @@ function render() {
 
     ...
 
-    getColor: x => x.color, // this creates a new function every render
+    getFillColor: x => x.color, // this creates a new function every render
 
     getRadius: this._getRadius.bind(this) // bind generates a new function every render
 
@@ -774,7 +774,7 @@ function render() {
 }
 ```
 
-In another example, `getColor` is shallowly changed, so would its execution result:
+In another example, `getFillColor` is shallowly changed, so would its execution result:
 
 ```
 const DATA = [...];
@@ -799,7 +799,7 @@ function render() {
 
     ...
 
-    getColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
+    getFillColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
 
   });
 

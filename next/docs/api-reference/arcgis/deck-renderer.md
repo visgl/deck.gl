@@ -55,7 +55,7 @@ const renderer = new DeckRenderer(sceneView, {
 
       getPosition: d => d.position,
 
-      getColor: [255, 0, 0],
+      getFillColor: [255, 0, 0],
 
       radiusMinPixels: 20
 

@@ -432,8 +432,6 @@ The width of the outline of each object, in units specified by `lineWidthUnits` 
 
 An Arrow vector supplies one value per object. See [scalar columns](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#scalars) for requirements.
 
-The default value comes from `strokeWidth` when supplied.
-
 #### `getPixelOffset` ([Accessor\<number\[2\]>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square%22)[​](#getpixeloffset "Direct link to getpixeloffset")
 
 * Default: `[0, 0]`

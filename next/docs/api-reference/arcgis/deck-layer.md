@@ -31,7 +31,7 @@ const layer = new DeckLayer({
 
       getPosition: d => d.position,
 
-      getColor: [255, 0, 0],
+      getFillColor: [255, 0, 0],
 
       radiusMinPixels: 20
 

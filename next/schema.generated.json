@@ -4124,10 +4124,6 @@
                 "description": "Global radius of all points, in units specified by `sizeUnits`",
                 "default": 10
               },
-              "radiusPixels": {
-                "type": "number",
-                "deprecated": "Use `pointSize` instead"
-              },
               "data": {},
               "coordinateSystem": {
                 "anyOf": [
@@ -5039,10 +5035,6 @@
                 ],
                 "description": "(Experimental) If `'loop'` or `'open'`, will skip normalizing the coordinates returned by `getPath` and instead assume all paths are to be loops or open paths. When normalization is disabled, paths must be specified in the format of flat array. Open paths must contain at least 2 vertices and closed paths must contain at least 3 vertices.",
                 "default": null
-              },
-              "rounded": {
-                "type": "boolean",
-                "deprecated": "Use `jointRounded` and `capRounded` instead"
               },
               "data": {},
               "coordinateSystem": {
@@ -9260,10 +9252,6 @@
                 ],
                 "description": "(Experimental) If `'loop'` or `'open'`, will skip normalizing the coordinates returned by `getPath` and instead assume all paths are to be loops or open paths. When normalization is disabled, paths must be specified in the format of flat array. Open paths must contain at least 2 vertices and closed paths must contain at least 3 vertices.",
                 "default": null
-              },
-              "rounded": {
-                "type": "boolean",
-                "deprecated": "Use `jointRounded` and `capRounded` instead"
               },
               "getPath": {
                 "anyOf": [

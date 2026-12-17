@@ -35,7 +35,7 @@ and used to resolve this JSON object–
 
       "data": ...,
 
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
 
       "getRadius": 1
 
@@ -57,7 +57,7 @@ it will replace the layers descriptor with
 
       data: ...,
 
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
 
       getRadius: 1
 
@@ -175,7 +175,7 @@ and used to resolve this JSON object–
 
       "data": ...,
 
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
 
       "getRadius": {
 
@@ -205,7 +205,7 @@ it will replace the layers descriptor with
 
       data: ...,
 
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
 
       getRadius: 8
 
