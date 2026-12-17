@@ -83,14 +83,9 @@ vec3 interpolateFlat(vec3 source, vec3 target, float segmentRatio) {
 /* Great circle interpolation
  * http://www.movable-type.co.uk/scripts/latlong.html
  */
-float getAngularDist (vec2 source, vec2 target) {
-  vec2 sourceRadians = radians(source);
-  vec2 targetRadians = radians(target);
-  vec2 sin_half_delta = sin((sourceRadians - targetRadians) / 2.0);
-  vec2 shd_sq = sin_half_delta * sin_half_delta;
-
-  float a = shd_sq.y + cos(sourceRadians.y) * cos(targetRadians.y) * shd_sq.x;
-  return 2.0 * asin(sqrt(a));
+float greatCircleAngle(vec2 halfSin, float cosProduct) {
+  vec2 squared = halfSin * halfSin;
+  return 2.0 * asin(sqrt(squared.y + cosProduct * squared.x));
 }
 
 float greatCircleHeight(vec3 source, vec3 target, float angularDist, float t) {
@@ -101,41 +96,30 @@ float greatCircleHeight(vec3 source, vec3 target, float angularDist, float t) {
 
 const float MAX_LOCAL_ARC_DEGREES = 0.01;
 
-// Express the target on the unit sphere in an east/north/up frame at source.
-vec3 greatCircleDirection(float sourceLatitude, vec2 delta) {
-  float cosTargetLat = cos(sourceLatitude + delta.y);
-  float sinHalfLon = sin(delta.x * 0.5);
-  float cosLonDifference = 2.0 * sinHalfLon * sinHalfLon;
-  return vec3(
-    cosTargetLat * sin(delta.x),
-    sin(delta.y) + sin(sourceLatitude) * cosTargetLat * cosLonDifference,
-    cos(delta.y) - cos(sourceLatitude) * cosTargetLat * cosLonDifference
-  );
+// Target in the east/north/up frame at source.
+vec3 greatCircleDirection(vec2 lat, float targetCos, vec2 delta, float halfLonSin) {
+  float d = 2.0 * halfLonSin * halfLonSin;
+  return vec3(targetCos * sin(delta.x), sin(delta.y) + lat.x * targetCos * d,
+    cos(delta.y) - lat.y * targetCos * d);
 }
 
-// Retain small angular offsets from source. Normalized lerp follows the same
-// great circle; at this angular scale both parameter and tan/atan errors are cubic.
-vec2 greatCircleOffset(float latitude, vec3 direction, float t) {
-  float s = sin(latitude);
-  float c = cos(latitude);
+// Cancellation-safe offsets; the ratio approximation is only used for short arcs.
+vec2 greatCircleOffset(vec2 lat, vec3 direction, float t) {
   vec3 p = mix(vec3(0.0, 0.0, 1.0), direction, t);
-  float x = c * p.z - s * p.y;
-  float h = length(vec2(x, p.x));
-  // h - x, expressed without subtracting two nearly equal values.
-  float correction = p.x * p.x / (h + x);
-  return degrees(vec2(p.x / x, (p.y - s * correction) / (p.z + c * correction)));
+  float x = lat.y * p.z - lat.x * p.y;
+  float correction = p.x * p.x / (length(vec2(x, p.x)) + x);
+  return degrees(vec2(p.x / x, (p.y - lat.x * correction) / (p.z + lat.y * correction)));
 }
 
 vec4 projectLocalGreatCircle(vec3 source, vec3 target, vec3 sourceLow, vec3 targetLow,
-  float latitude, vec3 direction, float angularDist, float t) {
-  if (t == 0.0) {
-    return vec4(project_position(source, sourceLow), 1.0);
+  vec2 lat, vec3 direction, float angle, float t) {
+  float z = greatCircleHeight(source, target, angle, t);
+  if (t == 0.0 || t == 1.0) {
+    // Align XY exactly without introducing a separate endpoint height rule.
+    return vec4(project_position(vec3(mix(source.xy, target.xy, t), z),
+      mix(sourceLow, targetLow, t)), 1.0);
   }
-  if (t == 1.0) {
-    return vec4(project_position(target, targetLow), 1.0);
-  }
-  vec2 shift = greatCircleOffset(latitude, direction, t);
-  float z = greatCircleHeight(source, target, angularDist, t);
+  vec2 shift = greatCircleOffset(lat, direction, t);
   // Work relative to the projection origin before adding small offsets. Apply
   // the nonlinear projection correction once to the full relative position.
   vec3 relative = (vec3(source.xy, z) - project.coordinateOrigin)
@@ -204,23 +188,29 @@ void main(void) {
       && abs(instanceSourcePositions.y - project.coordinateOrigin.y) < 0.2
       && abs(instanceSourcePositions.y) < 85.0
       && max(abs(delta.x), abs(delta.y)) < MAX_LOCAL_ARC_DEGREES) {
+      vec2 d = radians(delta);
       float latitude = radians(instanceSourcePositions.y);
-      vec3 direction = greatCircleDirection(latitude, radians(delta));
-      float angularDist = length(direction.xy);
+      vec2 lat = vec2(sin(latitude), cos(latitude));
+      float targetCos = cos(latitude + d.y);
+      vec2 halfSin = sin(d * 0.5);
+      vec3 direction = greatCircleDirection(lat, targetCos, d, halfSin.x);
+      float angularDist = greatCircleAngle(halfSin, lat.y * targetCos);
       geometry.position = projectLocalGreatCircle(
         instanceSourcePositions, instanceTargetPositions,
         instanceSourcePositions64Low, instanceTargetPositions64Low,
-        latitude, direction, angularDist, segmentRatio);
+        lat, direction, angularDist, segmentRatio);
       vec4 neighborCommon = projectLocalGreatCircle(
         instanceSourcePositions, instanceTargetPositions,
         instanceSourcePositions64Low, instanceTargetPositions64Low,
-        latitude, direction, angularDist, neighborRatio);
+        lat, direction, angularDist, neighborRatio);
       curr = project_common_position_to_clipspace(geometry.position);
       next = project_common_position_to_clipspace(neighborCommon);
     } else {
       source = project_globe_(vec3(instanceSourcePositions.xy, 0.0));
       target = project_globe_(vec3(instanceTargetPositions.xy, 0.0));
-      float angularDist = getAngularDist(instanceSourcePositions.xy, instanceTargetPositions.xy);
+      vec2 a = radians(instanceSourcePositions.xy);
+      vec2 b = radians(instanceTargetPositions.xy);
+      float angularDist = greatCircleAngle(sin((a - b) * 0.5), cos(a.y) * cos(b.y));
 
       vec3 prevPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, prevSegmentRatio);
       vec3 currPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, segmentRatio);

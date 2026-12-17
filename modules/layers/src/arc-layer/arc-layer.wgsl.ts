@@ -80,14 +80,9 @@ fn interpolateFlat(
 
 // Great circle interpolation
 // http://www.movable-type.co.uk/scripts/latlong.html
-fn getAngularDistance(source: vec2<f32>, targetPosition: vec2<f32>) -> f32 {
-  let sourceRadians = radians(source);
-  let targetRadians = radians(targetPosition);
-  let sinHalfDelta = sin((sourceRadians - targetRadians) / 2.0);
-  let sinHalfDeltaSquared = sinHalfDelta * sinHalfDelta;
-  let a = sinHalfDeltaSquared.y +
-    cos(sourceRadians.y) * cos(targetRadians.y) * sinHalfDeltaSquared.x;
-  return 2.0 * asin(sqrt(a));
+fn greatCircleAngle(halfSin: vec2<f32>, cosProduct: f32) -> f32 {
+  let squared = halfSin * halfSin;
+  return 2.0 * asin(sqrt(squared.y + cosProduct * squared.x));
 }
 
 fn greatCircleHeight(source: vec3<f32>, targetPosition: vec3<f32>, angularDistance: f32, ratio: f32, height: f32) -> f32 {
@@ -99,46 +94,35 @@ fn greatCircleHeight(source: vec3<f32>, targetPosition: vec3<f32>, angularDistan
 
 const MAX_LOCAL_ARC_DEGREES: f32 = 0.01;
 
-// Express the target on the unit sphere in an east/north/up frame at source.
-fn greatCircleDirection(sourceLatitude: f32, delta: vec2<f32>) -> vec3<f32> {
-  let cosTargetLat = cos(sourceLatitude + delta.y);
-  let sinHalfLon = sin(delta.x * 0.5);
-  let cosLonDifference = 2.0 * sinHalfLon * sinHalfLon;
-  return vec3<f32>(
-    cosTargetLat * sin(delta.x),
-    sin(delta.y) + sin(sourceLatitude) * cosTargetLat * cosLonDifference,
-    cos(delta.y) - cos(sourceLatitude) * cosTargetLat * cosLonDifference
-  );
+// Target in the east/north/up frame at source.
+fn greatCircleDirection(lat: vec2<f32>, targetCos: f32, delta: vec2<f32>, halfLonSin: f32) -> vec3<f32> {
+  let d = 2.0 * halfLonSin * halfLonSin;
+  return vec3<f32>(targetCos * sin(delta.x), sin(delta.y) + lat.x * targetCos * d,
+    cos(delta.y) - lat.y * targetCos * d);
 }
 
-// Retain small angular offsets from source. Normalized lerp follows the same
-// great circle; at this angular scale both parameter and tan/atan errors are cubic.
-fn greatCircleOffset(latitude: f32, direction: vec3<f32>, ratio: f32) -> vec2<f32> {
-  let s = sin(latitude);
-  let c = cos(latitude);
-  let p = mix(vec3<f32>(0.0, 0.0, 1.0), direction, ratio);
-  let x = c * p.z - s * p.y;
-  let h = length(vec2<f32>(x, p.x));
-  // h - x, expressed without subtracting two nearly equal values.
-  let correction = p.x * p.x / (h + x);
-  return degrees(vec2<f32>(p.x / x, (p.y - s * correction) / (p.z + c * correction)));
+// Cancellation-safe offsets; the ratio approximation is only used for short arcs.
+fn greatCircleOffset(lat: vec2<f32>, direction: vec3<f32>, t: f32) -> vec2<f32> {
+  let p = mix(vec3<f32>(0.0, 0.0, 1.0), direction, t);
+  let x = lat.y * p.z - lat.x * p.y;
+  let correction = p.x * p.x / (length(vec2<f32>(x, p.x)) + x);
+  return degrees(vec2<f32>(p.x / x, (p.y - lat.x * correction) / (p.z + lat.y * correction)));
 }
 
 fn projectLocalGreatCircle(source: vec3<f32>, targetPosition: vec3<f32>, sourceLow: vec3<f32>,
-  targetLow: vec3<f32>, latitude: f32, direction: vec3<f32>, angularDistance: f32,
-  height: f32, ratio: f32) -> vec4<f32> {
-  if (ratio == 0.0) {
-    return vec4<f32>(project_position_vec3_f64(source, sourceLow), 1.0);
+  targetLow: vec3<f32>, lat: vec2<f32>, direction: vec3<f32>, angle: f32,
+  height: f32, t: f32) -> vec4<f32> {
+  let z = greatCircleHeight(source, targetPosition, angle, t, height);
+  if (t == 0.0 || t == 1.0) {
+    // Align XY exactly without introducing a separate endpoint height rule.
+    return vec4<f32>(project_position_vec3_f64(vec3<f32>(mix(source.xy, targetPosition.xy, t), z),
+      mix(sourceLow, targetLow, t)), 1.0);
   }
-  if (ratio == 1.0) {
-    return vec4<f32>(project_position_vec3_f64(targetPosition, targetLow), 1.0);
-  }
-  let shift = greatCircleOffset(latitude, direction, ratio);
-  let z = greatCircleHeight(source, targetPosition, angularDistance, ratio, height);
+  let shift = greatCircleOffset(lat, direction, t);
   // Work relative to the projection origin before adding small offsets. Apply
   // the nonlinear projection correction once to the full relative position.
   let relative = (vec3<f32>(source.xy, z) - project.coordinateOrigin)
-    + vec3<f32>(sourceLow.xy + shift, mix(sourceLow.z, targetLow.z, ratio));
+    + vec3<f32>(sourceLow.xy + shift, mix(sourceLow.z, targetLow.z, t));
   return project_offset_(vec4<f32>(relative, 1.0));
 }
 
@@ -211,25 +195,28 @@ fn vertexMain(
       && abs(sourcePosition.y - project.coordinateOrigin.y) < 0.2
       && abs(sourcePosition.y) < 85.0
       && max(abs(delta.x), abs(delta.y)) < MAX_LOCAL_ARC_DEGREES) {
+      let d = radians(delta);
       let latitude = radians(sourcePosition.y);
-      let direction = greatCircleDirection(latitude, radians(delta));
-      let angularDistance = length(direction.xy);
+      let lat = vec2<f32>(sin(latitude), cos(latitude));
+      let targetCos = cos(latitude + d.y);
+      let halfSin = sin(d * 0.5);
+      let direction = greatCircleDirection(lat, targetCos, d, halfSin.x);
+      let angularDistance = greatCircleAngle(halfSin, lat.y * targetCos);
       let currentCommon = projectLocalGreatCircle(
         sourcePosition, targetPosition, sourceLow, targetLow,
-        latitude, direction, angularDistance, attributes.instanceHeights, segmentRatio);
+        lat, direction, angularDistance, attributes.instanceHeights, segmentRatio);
       let neighborCommon = projectLocalGreatCircle(
         sourcePosition, targetPosition, sourceLow, targetLow,
-        latitude, direction, angularDistance, attributes.instanceHeights, neighborRatio);
+        lat, direction, angularDistance, attributes.instanceHeights, neighborRatio);
       geometry.position = currentCommon;
       currentClip = project_common_position_to_clipspace(currentCommon);
       nextClip = project_common_position_to_clipspace(neighborCommon);
     } else {
       let source = project_globe_(vec3<f32>(attributes.instanceSourcePositions.xy, 0.0));
       let targetPosition = project_globe_(vec3<f32>(attributes.instanceTargetPositions.xy, 0.0));
-      let angularDistance = getAngularDistance(
-        attributes.instanceSourcePositions.xy,
-        attributes.instanceTargetPositions.xy
-      );
+      let a = radians(attributes.instanceSourcePositions.xy);
+      let b = radians(attributes.instanceTargetPositions.xy);
+      let angularDistance = greatCircleAngle(sin((a - b) * 0.5), cos(a.y) * cos(b.y));
 
       let previousPosition = interpolateGreatCircle(
         attributes.instanceSourcePositions,
