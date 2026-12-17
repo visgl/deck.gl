@@ -73,7 +73,7 @@ const deckgl = new deck.DeckGL({
   onViewStateChange: ({viewState}) => {
     const {longitude, latitude, ...rest} = viewState;
     map.jumpTo({center: [longitude, latitude], ...rest});
-  }
+  },
   controller: true
 });
 ```
