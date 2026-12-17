@@ -592,12 +592,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.stats.get('setProps Time').timeStart();
     props = resolveUndefinedProps(props);
 
-    if ('onLayerHover' in props) {
-      log.removed('onLayerHover', 'onHover')();
-    }
-    if ('onLayerClick' in props) {
-      log.removed('onLayerClick', 'onClick')();
-    }
     if (
       props.initialViewState &&
       // depth = 3 when comparing viewStates: viewId.position.0

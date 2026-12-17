@@ -14,7 +14,6 @@ import {
   GetPickingInfoParams,
   Layer,
   LayersList,
-  log,
   PickingInfo,
   UpdateParameters,
   Viewport,
@@ -131,9 +130,6 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   };
 
   initializeState() {
-    if ('onTileLoadFail' in this.props) {
-      log.removed('onTileLoadFail', 'onTileError')();
-    }
     // prop verification
     this.state = {
       layerMap: {},

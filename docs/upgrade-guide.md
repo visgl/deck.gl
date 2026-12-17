@@ -402,6 +402,19 @@ A few props behaved differently with `undefined`. To keep that behavior, pass th
 
 `null` is unchanged. Props without a default are also unchanged.
 
+### Props removed in earlier releases
+
+deck.gl no longer logs a message when an application sets one of these props, which stopped working in v7 and v8. They are now ignored silently:
+
+- `Deck`: `onLayerHover`, `onLayerClick`. Use `onHover` and `onClick`.
+- Attributes passed as layer props. Pass them in `data.attributes`.
+- `offset` in a `shaderAttributes` definition. Use `vertexOffset` or `elementOffset`.
+- `PolygonLayer`: `getLineDashArray`. Use [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) and `getDashArray`.
+- `Tile3DLayer`: `onTileLoadFail`. Use `onTileError`.
+- `TerrainLayer`: `workerUrl`. Use `loadOptions.terrain.workerUrl`.
+
+`getLineDashArray` and `workerUrl` are also removed from the `PolygonLayerProps` and `TerrainLayerProps` types.
+
 ### @deck.gl/test-utils
 
 This applies if you call `testLayer` or `testLayerAsync` from `@deck.gl/test-utils` with `spies` and without `createSpy` or `resetSpy`. Tape and probe.gl support is removed, so those spies were made or reset with probe.gl's `makeSpy` and `restore()`, which are no longer the defaults; `@probe.gl/test-utils` is no longer a peer dependency. With Vitest, import from `@deck.gl/test-utils/vitest`, which creates spies with `vi.spyOn()`. With another framework, pass both `createSpy` and `resetSpy`; `resetSpy` is now required too, including when you already pass `createSpy: makeSpy`:
