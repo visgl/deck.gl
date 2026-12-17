@@ -21,7 +21,7 @@ import {
 } from '@deck.gl/core';
 import {SolidPolygonLayer} from '@deck.gl/layers';
 
-import {HeatmapProps, heatmap} from './heatmap';
+import {HeatmapProps, heatmap, getHeatmapEffectOptions} from './heatmap';
 import {RTTModifier, PostProcessModifier} from './post-process-utils';
 import QuadbinTileLayer, {QuadbinTileLayerProps} from './quadbin-tile-layer';
 import H3TileLayer, {H3TileLayerProps} from './h3-tile-layer';
@@ -161,10 +161,14 @@ class RTTSolidPolygonLayer extends RTTModifier(SolidPolygonLayer) {
 }
 
 // Modify QuadbinTileLayer to apply heatmap post process effect
-const PostProcessQuadbinTileLayer = PostProcessModifier(QuadbinTileLayer, heatmap);
+const PostProcessQuadbinTileLayer = PostProcessModifier(
+  QuadbinTileLayer,
+  heatmap,
+  getHeatmapEffectOptions
+);
 
 // Modify H3TileLayer to apply heatmap post process effect
-const PostProcessH3TileLayer = PostProcessModifier(H3TileLayer, heatmap);
+const PostProcessH3TileLayer = PostProcessModifier(H3TileLayer, heatmap, getHeatmapEffectOptions);
 
 const defaultProps: DefaultProps<HeatmapTileLayerProps> = {
   data: TilejsonPropType,

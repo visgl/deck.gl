@@ -20,7 +20,7 @@ class MaskExtensionDemo extends Component {
   };
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/mask-extension`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/mask-extension`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

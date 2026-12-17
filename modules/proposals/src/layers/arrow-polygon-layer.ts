@@ -10,6 +10,7 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
 import {
@@ -18,7 +19,6 @@ import {
   type ArrowPolygonRendererProps
 } from '@luma.gl/engine/arrow';
 import {type ArrowColorType} from '@luma.gl/graph/arrow';
-import type {ShaderLayout} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
 import {
   deckArrowViewport,
@@ -29,8 +29,8 @@ import {
   watchDeckArrowModelPipeline
 } from './arrow-layer-types';
 import type {ArrowLayerPickingInfo} from './arrow-layer-types';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
-import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/gpu-tables';
+import {GPUVector} from '@luma.gl/graph/api';
+import {type GPURecordBatchSourceInfo} from '@luma.gl/graph/api';
 import {POLYGON_STORAGE_SHADER_LAYOUT} from '@luma.gl/engine/models';
 import {Vector} from 'apache-arrow';
 import {
@@ -68,14 +68,6 @@ struct PolygonViewportUniforms {
 
 @group(0) @binding(auto) var<uniform> polygonViewport: PolygonViewportUniforms;
 `;
-
-const DECK_POLYGON_STORAGE_SHADER_LAYOUT = {
-  attributes: POLYGON_STORAGE_SHADER_LAYOUT.attributes,
-  bindings: [
-    ...POLYGON_STORAGE_SHADER_LAYOUT.bindings,
-    {name: 'polygonViewport', type: 'uniform', group: 0, location: 3}
-  ]
-} satisfies ShaderLayout;
 
 const DECK_POLYGON_VS = `#version 300 es
 precision highp float;
@@ -161,7 +153,6 @@ ${DECK_ARROW_WGSL_COLOR_UTILS}
 @group(0) @binding(auto) var<storage, read> polygonPositions: array<vec4<f32>>;
 @group(0) @binding(auto) var<storage, read> polygonColors: array<u32>;
 @group(0) @binding(auto) var<storage, read> polygonRowIndices: array<u32>;
-${DECK_POLYGON_RENDERER_VIEWPORT_WGSL}
 
 struct PolygonStorageVertexOutputs {
   @builtin(position) position: vec4<f32>,
@@ -181,7 +172,9 @@ fn unpackStoragePolygonColor(colorWord: u32) -> vec4<f32> {
 @vertex
 fn vertexMain(@builtin(vertex_index) vertexIndex: u32) -> PolygonStorageVertexOutputs {
   var outputs: PolygonStorageVertexOutputs;
-  outputs.position = deck_projectPosition(polygonPositions[vertexIndex].xyz);
+  outputs.position = project_position_to_clipspace(
+    polygonPositions[vertexIndex].xyz, vec3<f32>(0.0), vec3<f32>(0.0)
+  );
   outputs.color = unpackStoragePolygonColor(polygonColors[gpuTable_getRowIndex(
     vertexIndex,
     gpuTableColumns.polygonColorsRowMultiplier
@@ -215,6 +208,9 @@ type ArrowPolygonLayerState = {
 /** deck.gl layer that keeps polygon columns in Arrow-owned GPU vectors. */
 export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   static override layerName = 'ArrowPolygonLayer';
+
+  /** Polygon renderer and the source batches it is drawing. */
+  declare state: ArrowPolygonLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},
     parameters: DECK_ARROW_ALPHA_BLEND_PARAMETERS
@@ -226,7 +222,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
 
   override setShaderModuleProps(props: Parameters<Model['shaderInputs']['setProps']>[0]): void {
     super.setShaderModuleProps(
-      this.context.device.type === 'webgpu'
+      this.context.device.type === 'webgpu' && this.props.model !== 'storage'
         ? {layer: props['layer'], picking: props['picking']}
         : {layer: props['layer'], project: props['project'], picking: props['picking']}
     );
@@ -251,7 +247,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
 
   override updateState(params: UpdateParameters<this>): void {
     const renderer = this.getRenderer();
-    const state = this.getLayerState();
+    const state = this.state;
     const {props, oldProps, changeFlags} = params;
     const sourceChanged =
       !state.sourceInitialized ||
@@ -287,17 +283,32 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     return model ? [model] : [];
   }
 
-  override draw({renderPass, context}: Parameters<Layer<ArrowPolygonLayerProps>['draw']>[0]): void {
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, context} = opts;
     const renderer = this.getRenderer();
     const model = renderer.model;
-    if (model?.device.type === 'webgpu') {
+    if (model?.device.type === 'webgpu' && this.props.model !== 'storage') {
       setDeckArrowViewport(model, context.viewport);
     }
-    renderer.draw(renderPass, {aspect: getViewportAspect(context.viewport)});
+    const props = {aspect: getViewportAspect(context.viewport)};
+    const pipelineParameters = model && this.getModelDrawOptions(model, opts)?.pipelineParameters;
+    if (!model || !pipelineParameters) {
+      renderer.draw(renderPass, props);
+      return;
+    }
+
+    // ArrowPolygonRenderer does not forward draw options to its internal batch draw.
+    const previousParameters = model.parameters;
+    model.setParameters({...previousParameters, ...pipelineParameters});
+    try {
+      renderer.draw(renderPass, props);
+    } finally {
+      model.setParameters(previousParameters);
+    }
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {
-    return addArrowPickingInfo(info, this.getLayerState().sourceInfos);
+    return addArrowPickingInfo(info, this.state.sourceInfos);
   }
 
   override finalizeState(context: LayerContext): void {
@@ -306,7 +317,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
       renderer: null,
       sourceInitialized: true,
       sourceInfos: [],
-      colorResolveVersion: this.getLayerState().colorResolveVersion + 1
+      colorResolveVersion: this.state.colorResolveVersion + 1
     } satisfies ArrowPolygonLayerState);
     super.finalizeState(context);
   }
@@ -347,7 +358,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     props: ArrowPolygonLayerProps
   ): void {
     const colorSource = getArrowLayerInputSource(props.color, isArrowLayerColor);
-    const state = this.getLayerState();
+    const state = this.state;
     const colorResolveVersion = state.colorResolveVersion + 1;
     state.colorResolveVersion = colorResolveVersion;
     if (colorSource instanceof Vector) {
@@ -356,7 +367,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
         .then(colorVector => {
           if (
             this.getRendererOrNull() === renderer &&
-            this.getLayerState().colorResolveVersion === colorResolveVersion
+            this.state.colorResolveVersion === colorResolveVersion
           ) {
             renderer.setProps(
               this.getRendererProps(props, {value: colorVector as Vector as never})
@@ -366,7 +377,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
           }
         })
         .catch(error => {
-          if (this.getLayerState().colorResolveVersion === colorResolveVersion) {
+          if (this.state.colorResolveVersion === colorResolveVersion) {
             if (props.onDataError) props.onDataError(error);
             else this.raiseError(toError(error), `resolving Arrow polygon color in ${this}`);
           }
@@ -385,7 +396,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
           .then(resolution => {
             if (
               this.getRendererOrNull() !== renderer ||
-              this.getLayerState().colorResolveVersion !== colorResolveVersion
+              this.state.colorResolveVersion !== colorResolveVersion
             ) {
               void resolution.cancel();
               return;
@@ -403,7 +414,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
             this.setNeedsRedraw();
           })
           .catch(error => {
-            if (this.getLayerState().colorResolveVersion === colorResolveVersion) {
+            if (this.state.colorResolveVersion === colorResolveVersion) {
               if (props.onDataError) props.onDataError(error);
               else this.raiseError(toError(error), `resolving Arrow polygon color in ${this}`);
             }
@@ -429,7 +440,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
       .then(colorVector => {
         if (
           this.getRendererOrNull() === renderer &&
-          this.getLayerState().colorResolveVersion === colorResolveVersion
+          this.state.colorResolveVersion === colorResolveVersion
         ) {
           renderer.setProps(this.getRendererProps(props, {value: colorVector as Vector as never}));
           this.watchRendererPipeline(renderer);
@@ -437,7 +448,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
         }
       })
       .catch(error => {
-        if (this.getLayerState().colorResolveVersion === colorResolveVersion) {
+        if (this.state.colorResolveVersion === colorResolveVersion) {
           if (props.onDataError) props.onDataError(error);
           else this.raiseError(toError(error), `resolving Arrow polygon color in ${this}`);
         }
@@ -468,9 +479,9 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
         this.context.device.type === 'webgpu'
           ? useStorageModel
             ? {
-                modules: [deckArrowViewport, picking],
+                modules: [project32, picking],
                 source: DECK_POLYGON_STORAGE_WGSL,
-                shaderLayout: DECK_POLYGON_STORAGE_SHADER_LAYOUT
+                shaderLayout: POLYGON_STORAGE_SHADER_LAYOUT
               }
             : {
                 modules: [deckArrowViewport, picking],
@@ -487,7 +498,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
     onDataBatch: ArrowPolygonRendererProps['onDataBatch']
   ): void {
     const sourceInfo = update.preparedBatch.sourceInfo;
-    this.getLayerState().sourceInfos[sourceInfo.sourceBatchIndex] = sourceInfo;
+    this.state.sourceInfos[sourceInfo.sourceBatchIndex] = sourceInfo;
     this.setNeedsRedraw();
     onDataBatch?.(update);
   }
@@ -520,11 +531,7 @@ export class ArrowPolygonLayer extends Layer<ArrowPolygonLayerProps> {
   }
 
   private getRendererOrNull(): ArrowPolygonRenderer | null {
-    return (this.state as ArrowPolygonLayerState | undefined)?.renderer ?? null;
-  }
-
-  private getLayerState(): ArrowPolygonLayerState {
-    return this.state as ArrowPolygonLayerState;
+    return this.state?.renderer ?? null;
   }
 }
 

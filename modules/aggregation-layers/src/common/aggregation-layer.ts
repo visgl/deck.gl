@@ -25,7 +25,7 @@ import type {Aggregator} from './aggregator/aggregator';
 import type {WebGPUAggregatorOptions} from './aggregator/webgpu-aggregator/webgpu-aggregator';
 import {AttributeWithScale} from './utils/scale-utils';
 import {CPUAggregator} from './aggregator/cpu-aggregator/cpu-aggregator';
-import {GPUConstant, GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUConstant, GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import {Buffer, type BufferLayout, type VertexFormat} from '@luma.gl/core';
 
 /** Low position components for directly bound float32 positions. */
@@ -387,7 +387,9 @@ export default abstract class AggregationLayer<
       this.state.aggregatorViewport &&
       !this.state.clipByInstance &&
       // Globe clipping already uses camera-independent Mercator bounds from ClipExtension.
-      !(this.state.aggregatorViewport instanceof GlobeViewport)
+      !(this.state.aggregatorViewport instanceof GlobeViewport) &&
+      // ClipExtension projects the entire custom outline, including its fallback bounds.
+      !project.isCustomProjection(this.state.aggregatorViewport)
     ) {
       const bounds = (this.props as this['props'] & {clipBounds: number[]}).clipBounds;
       if (bounds) {

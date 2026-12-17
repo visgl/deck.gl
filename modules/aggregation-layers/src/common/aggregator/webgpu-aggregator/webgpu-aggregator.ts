@@ -9,7 +9,7 @@ import {snapshotUniformProps} from '../../utils/prop-utils';
 import {getFilterSource} from './filter.wgsl';
 import {Computation, type ModelProps} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
-import {GPUVector, GPUConstant, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUVector, GPUConstant, getGPUVectorData} from '@luma.gl/graph/api';
 import type {Aggregator, AggregationProps} from '../aggregator';
 import {AggregationColumnPreparation} from './column-preparation';
 import {initializeSource, getAggregateSource, finalizeSource} from './reduce.wgsl';
