@@ -45,14 +45,18 @@ for (const backend of ['webgl', 'webgpu'] as const) {
       const left = await deck.pickObjectAsync({x: 32, y: 64});
       const right = await deck.pickObjectAsync({x: 96, y: 64});
       expect(errors).toEqual([]);
-      return [left?.index, right?.index];
+      return {indexes: [left?.index, right?.index], model: layer.getModels()[0]};
     }
 
     try {
-      expect(await pick()).toEqual([0, 1]);
-      expect(await pick([5, 7])).toEqual([5, 7]);
-      expect(await pick([8, 6])).toEqual([8, 6]);
-      expect(await pick()).toEqual([0, 1]);
+      expect((await pick()).indexes).toEqual([0, 1]);
+      const first = await pick([5, 7]);
+      expect(first.indexes).toEqual([5, 7]);
+      // A buffer with the same layout replaces only the values: the model stays.
+      const replaced = await pick([8, 6]);
+      expect(replaced.indexes).toEqual([8, 6]);
+      expect(replaced.model === first.model).toBe(true);
+      expect((await pick()).indexes).toEqual([0, 1]);
     } finally {
       deck.finalize();
       parent.remove();
