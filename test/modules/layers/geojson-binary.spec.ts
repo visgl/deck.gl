@@ -77,6 +77,13 @@ test('binaryToFeatureForAccesor returns the feature id', () => {
   });
 });
 
+test('binaryToFeatureForAccesor keeps the feature id 0', () => {
+  const binary = convertGeojsonToBinaryFeatureCollection([
+    {type: 'Feature', id: 0, properties: {}, geometry: {type: 'Point', coordinates: [0, 0]}}
+  ]);
+  expect(binaryToFeatureForAccesor(binary.points, 0)).toEqual({id: 0, properties: {}});
+});
+
 test('binaryToFeatureForAccesor without feature ids', () => {
   const binary = convertGeojsonToBinaryFeatureCollection([
     {type: 'Feature', properties: {name: 'point'}, geometry: {type: 'Point', coordinates: [0, 0]}}
