@@ -139,6 +139,9 @@ export default function App({
               })
           ];
         }}
+        updateTriggers={{
+          renderSubLayers: [showBorder]
+        }}
       />
       <ZoomReporter onZoomChange={onZoomChange} />
       <Html>
