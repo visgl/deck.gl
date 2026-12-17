@@ -63,7 +63,7 @@ To use pre-bundled scripts:
 
 <!-- or -->
 
-<script src="https://unpkg.com/@deck.gl/core/@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
 
 <script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
 
@@ -79,7 +79,9 @@ To use pre-bundled scripts:
 
 <!-- basemap provider -->
 
-<script src="https://unpkg.com/maplibre-gl/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
+
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 ```
 
 ```
@@ -113,7 +115,7 @@ const deckgl = new deck.DeckGL({
 
     map.jumpTo({center: [longitude, latitude], ...rest});
 
-  }
+  },
 
   controller: true
 

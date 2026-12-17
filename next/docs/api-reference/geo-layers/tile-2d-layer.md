@@ -150,7 +150,7 @@ For URL templates, the callback receives `TileLoadProps` from `@loaders.gl/tiles
 
 ### `renderSubLayers` (Function, optional)[​](#rendersublayers "Direct link to rendersublayers")
 
-Receives the loaded tile payload as `props.data` and the loaders.gl `Tile2D` as `props.tile`. Return one layer, an array of layers, or `null`.
+Receives the loaded tile payload as `props.data` and the loaders.gl `Tile2D` as `props.tile`. Return one layer, an array of layers, or `null`. Pass sublayer-specific props inside `renderSubLayers` with `updateTriggers` rather than on `Tile2DLayer` to avoid invalidating cached sublayers on re-render; see [`TileLayer.renderSubLayers`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#rendersublayers).
 
 ### Tile options[​](#tile-options "Direct link to Tile options")
 

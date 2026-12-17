@@ -19,7 +19,7 @@ The functionality exported by this module must be loaded asynchronously using th
 
 <script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
 
-<script src="https://unpkg.com/@deck.gl/arcgis@^1.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/arcgis@^9.0.0/dist.min.js"></script>
 
 <!-- usage -->
 
@@ -30,7 +30,7 @@ The functionality exported by this module must be loaded asynchronously using th
 </script>
 ```
 
-Note that only [loadArcGISModules](https://deck.gl/next/docs/api-reference/arcgis/load-arcgis-modules.md#usage) is expoted by the standalone bundle. `DeckLayer` and `DeckRenderer` are avalaible when `loadArcGISModule()` is resolved.
+Note that only [loadArcGISModules](https://deck.gl/next/docs/api-reference/arcgis/load-arcgis-modules.md#usage) is exported by the standalone bundle. `DeckLayer` and `DeckRenderer` are available when `loadArcGISModules()` is resolved.
 
 ### Install from NPM[​](#install-from-npm "Direct link to Install from NPM")
 
