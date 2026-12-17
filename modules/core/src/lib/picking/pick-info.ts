@@ -47,7 +47,10 @@ export function getEmptyPickingInfo({
   x: number;
   y: number;
   z?: number;
-  /** CSS position of the device pixel center that `z` was sampled at */
+  /**
+   * CSS position of the device pixel center that `z` was sampled at.
+   * Only the unprojection uses it: `x` and `y` stay the pointer position.
+   */
   depthPixel?: [number, number];
 }): PickingInfo {
   // If more than one viewports are used in the picking pass, locate the viewport that
@@ -95,14 +98,41 @@ export function getEmptyPickingInfo({
   };
 }
 
-/** CSS position of the center of a bottom-left-origin device pixel. */
-export function getDevicePixelCenter(
-  deviceX: number,
-  deviceY: number,
-  deviceHeight: number,
-  pixelRatio: number
-): [number, number] {
-  return [(deviceX + 0.5) / pixelRatio, (deviceHeight - deviceY - 0.5) / pixelRatio];
+/** The device pixel that a depth pick reads, and the CSS position of its center. */
+export type DepthSamplePixel = {
+  /** Bottom-left-origin device pixel column that the depth pass reads */
+  deviceX: number;
+  /** Bottom-left-origin device pixel row that the depth pass reads */
+  deviceY: number;
+  /** Top-left-origin CSS position of the center of that device pixel */
+  center: [number, number];
+};
+
+/**
+ * Selects the device pixel for the depth pick and the CSS position to unproject its depth at.
+ * The pixel is the pixel where the color pick found an object, or else the pointer pixel.
+ * Sync and async picking both call this, so the depth read and the unprojection use the same pixel.
+ */
+export function getDepthSamplePixel({
+  pickInfo,
+  devicePixel,
+  deviceHeight,
+  pixelRatio
+}: {
+  pickInfo: PickedPixel;
+  /** Bottom-left-origin device pixel under the pointer */
+  devicePixel: number[];
+  /** Height of the picking framebuffer in device pixels */
+  deviceHeight: number;
+  pixelRatio: number;
+}): DepthSamplePixel {
+  const deviceX = pickInfo.pickedX ?? devicePixel[0];
+  const deviceY = pickInfo.pickedY ?? devicePixel[1];
+  return {
+    deviceX,
+    deviceY,
+    center: [(deviceX + 0.5) / pixelRatio, (deviceHeight - deviceY - 0.5) / pixelRatio]
+  };
 }
 
 /* eslint-disable max-depth */

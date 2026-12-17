@@ -9,6 +9,7 @@ import {Deck, MapView, _GlobeView as GlobeView, GlobeViewport} from '@deck.gl/co
 import type {DeckProps, Layer} from '@deck.gl/core';
 import {SolidPolygonLayer, BitmapLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {PathStyleExtension} from '@deck.gl/extensions';
+import {getDepthSamplePixel} from '@deck.gl/core/lib/picking/pick-info';
 
 const SIZE = 400;
 const LONGITUDE = -122.4;
@@ -278,4 +279,113 @@ test('depthPicking#SolidPolygonLayer in a tilted GlobeView at GlobeViewport zoom
   // to about 1 m. The picked point is on the ray of the sampled pixel, so its distance from the
   // drawn surface along that ray is this error divided by the cosine of the incidence angle.
   expect(maxError, 'picked altitude is within 2 m of the drawn surface').toBeLessThan(2);
+});
+
+test('depthPicking#getDepthSamplePixel', () => {
+  const devicePixel = [10, 20];
+  const pointerSample = getDepthSamplePixel({
+    pickInfo: {pickedColor: null, pickedObjectIndex: -1},
+    devicePixel,
+    deviceHeight: 100,
+    pixelRatio: 2
+  });
+  expect(pointerSample, 'no picked pixel: samples the pointer pixel').toEqual({
+    deviceX: 10,
+    deviceY: 20,
+    center: [5.25, 39.75]
+  });
+
+  const pickedSample = getDepthSamplePixel({
+    pickInfo: {pickedColor: null, pickedObjectIndex: 0, pickedX: 13, pickedY: 17},
+    devicePixel,
+    deviceHeight: 100,
+    pixelRatio: 2
+  });
+  expect(pickedSample, 'picked pixel: samples the picked pixel').toEqual({
+    deviceX: 13,
+    deviceY: 17,
+    center: [6.75, 41.25]
+  });
+});
+
+// A pick radius finds the polygon a few pixels away from the pointer, so the depth comes from
+// a pixel that is not the pointer pixel.
+test('depthPicking#pick radius unprojects at the sampled pixel center', async () => {
+  // With bearing 0, the west edge of the polygon is the vertical screen line through the center.
+  const layer = new SolidPolygonLayer({
+    id: 'east-half',
+    data: [
+      {
+        polygon: [
+          [LONGITUDE, LATITUDE - 0.2, POLYGON_ALTITUDE],
+          [LONGITUDE + 0.2, LATITUDE - 0.2, POLYGON_ALTITUDE],
+          [LONGITUDE + 0.2, LATITUDE + 0.2, POLYGON_ALTITUDE],
+          [LONGITUDE, LATITUDE + 0.2, POLYGON_ALTITUDE]
+        ]
+      }
+    ],
+    getPolygon: d => d.polygon,
+    getFillColor: [255, 0, 0],
+    pickable: true
+  });
+  const deckProps: TestDeckProps = {
+    width: SIZE,
+    height: SIZE,
+    useDevicePixels: false,
+    // Sync picking needs WebGL.
+    deviceProps: {type: 'webgl'},
+    views: new MapView(),
+    viewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 12, pitch: 60, bearing: 0},
+    layers: [layer]
+  };
+  const deck = new Deck(deckProps);
+  try {
+    await updateDeckProps(deck, deckProps);
+    const pointer = {x: SIZE / 2 - 6, y: SIZE / 2, radius: 10, unproject3D: true};
+
+    const asyncInfo = await deck.pickObjectAsync(pointer);
+    const syncInfo = deck.pickObject(pointer);
+    expect(asyncInfo?.layer?.id, 'the radius reaches the polygon').toBe('east-half');
+    expect(syncInfo?.layer?.id, 'the radius reaches the polygon').toBe('east-half');
+
+    for (const [name, info] of [
+      ['async', asyncInfo!],
+      ['sync', syncInfo!]
+    ] as const) {
+      expect([info.x, info.y], `${name}: x and y are the pointer position`).toEqual([
+        pointer.x,
+        pointer.y
+      ]);
+      expect(info.pixel, `${name}: pixel is the pointer position`).toEqual([pointer.x, pointer.y]);
+
+      const [deviceX, deviceY] = info.devicePixel!;
+      const center = [deviceX + 0.5, SIZE - deviceY - 0.5];
+      expect(
+        Math.abs(center[0] - pointer.x),
+        `${name}: the sampled pixel is not the pointer pixel`
+      ).toBeGreaterThan(3);
+
+      const coordinate = info.coordinate!;
+      expect(coordinate.length, `${name}: the coordinate has a depth`).toBe(3);
+      const [screenX, screenY] = info.viewport!.project(coordinate);
+      expect(screenX, `${name}: the coordinate is on the sampled pixel center`).toBeCloseTo(
+        center[0],
+        2
+      );
+      expect(screenY, `${name}: the coordinate is on the sampled pixel center`).toBeCloseTo(
+        center[1],
+        2
+      );
+      expect(
+        Math.abs(coordinate[2] - POLYGON_ALTITUDE),
+        `${name}: the coordinate is on the polygon`
+      ).toBeLessThan(2);
+    }
+
+    expect(syncInfo!.coordinate, 'sync and async picking give the same coordinate').toEqual(
+      asyncInfo!.coordinate
+    );
+  } finally {
+    deck.finalize();
+  }
 });
