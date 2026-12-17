@@ -102,6 +102,29 @@ describe('Props Type Tests', () => {
     void mapboxDeckRef;
   });
 
+  it('accepts React content from getTooltip on the plain root', () => {
+    const node = createElement(DeckGL, {getTooltip: () => createElement('b', null, 'Card')});
+    const object = createElement(DeckGL, {
+      getTooltip: () => ({element: createElement('b', null, 'Card'), className: 'card'})
+    });
+    const text = createElement(DeckGL, {getTooltip: () => 'Card'});
+    const _async = createElement(DeckGL, {
+      // @ts-expect-error The tooltip can't wait for a promise.
+      getTooltip: async () => createElement('b', null, 'Card')
+    });
+    expect([node, object, text]).toBeDefined();
+  });
+
+  it('accepts React content from getTooltip on the map roots', () => {
+    const mapbox = createElement(MapboxDeckGL, {
+      getTooltip: () => createElement('b', null, 'Card')
+    });
+    const maplibre = createElement(MapLibreDeckGL, {
+      getTooltip: () => ({element: createElement('b', null, 'Card')})
+    });
+    expect([mapbox, maplibre]).toBeDefined();
+  });
+
   it('accepts every root without children', () => {
     const layers = [new ScatterplotLayer({data: [], id: 'points'})];
     const plain = {layers} satisfies ComponentProps<typeof DeckGL>;

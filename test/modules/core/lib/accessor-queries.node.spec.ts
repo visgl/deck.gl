@@ -19,7 +19,6 @@ import {LayerManager, Viewport} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import type {ArrowAccessor, Position} from '@deck.gl/core';
 import Layer from '../../../../modules/core/src/lib/layer';
-import LayerState from '../../../../modules/core/src/lib/layer-state';
 import {evaluateAccessorQueries} from '../../../../modules/core/src/arrow/accessor-queries';
 
 class QueryLayer extends Layer<{getPosition?: ArrowAccessor<unknown, Position>}> {
@@ -31,37 +30,40 @@ class QueryLayer extends Layer<{getPosition?: ArrowAccessor<unknown, Position>}>
 test('SQL accessors resolve through core, keep source rows, and survive cloning', async () => {
   const data = tableFromArrays({x: [1, 2], y: [3, 4], label: ['a', 'b']});
   const parseExpression = vi.fn(sqlParser.parseExpression);
-  const context = {sqlParser: {parseExpression}, layerManager: {setNeedsUpdate() {}}};
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
   const first = new QueryLayer({data, getPosition: {sql: 'FLOAT64x2(x, y)'}});
-  const state = new LayerState({attributeManager: null, layer: first});
-  const update = (layer: QueryLayer) => {
-    Object.assign(layer, {context, internalState: state});
-    state.setAsyncProps(layer.props);
-    layer['_clearChangeFlags']();
-    layer['updateAccessorQueries']();
-  };
 
-  update(first);
-  expect(state.accessorQueries?.pending).toBe(true);
-  await vi.waitFor(() => expect(state.accessorQueries?.pending).toBe(false));
-  const positions = first.props.getPosition as Vector;
-  expect(Array.from(positions.get(1))).toEqual([2, 4]);
-  expect(first.props.data).toBe(data);
+  try {
+    manager.setProps({sqlParser: {parseExpression}});
+    manager.setLayers([first]);
+    expect(first.isLoaded).toBe(false);
+    await vi.waitFor(() => expect(first.isLoaded).toBe(true));
+    manager.updateLayers();
 
-  const cloned = first.clone({});
-  update(cloned);
-  expect(cloned.props.getPosition).toBe(positions);
-  expect(parseExpression).toHaveBeenCalledTimes(1);
+    const positions = first.props.getPosition as Vector;
+    expect(Array.from(positions.get(1))).toEqual([2, 4]);
+    expect(first.props.data).toBe(data);
 
-  const changed = cloned.clone({getPosition: {sql: 'FLOAT64x2(y, x)'}});
-  update(changed);
-  await vi.waitFor(() => expect(state.accessorQueries?.pending).toBe(false));
-  expect(Array.from((changed.props.getPosition as Vector).get(1))).toEqual([4, 2]);
+    const cloned = first.clone({});
+    manager.setLayers([cloned]);
+    expect(cloned.props.getPosition).toBe(positions);
+    expect(parseExpression).toHaveBeenCalledTimes(1);
 
-  const constant = changed.clone({getPosition: [10, 20]});
-  update(constant);
-  expect(constant.props.getPosition).toEqual([10, 20]);
-  expect(state.accessorQueries).toBeUndefined();
+    const changed = cloned.clone({getPosition: {sql: 'FLOAT64x2(y, x)'}});
+    manager.setLayers([changed]);
+    await vi.waitFor(() => expect(changed.isLoaded).toBe(true));
+    manager.updateLayers();
+    expect(Array.from((changed.props.getPosition as Vector).get(1))).toEqual([4, 2]);
+
+    const constant = changed.clone({getPosition: [10, 20]});
+    manager.setLayers([constant]);
+    expect(constant.props.getPosition).toEqual([10, 20]);
+    expect(constant.isLoaded).toBe(true);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
 });
 
 test('SQL accessors evaluate new batches in source order and reuse existing buffers', () => {
@@ -329,6 +331,24 @@ test('SQL color scales accept one-based Arrow list subscripts', () => {
     [255, 0, 0, 255],
     [0, 64, 128, 128],
     [0, 128, 255, 0]
+  ]);
+});
+
+test('SQL color scales share the default SQRT function with plain accessors', () => {
+  const {table} = evaluateAccessorQueries(
+    tableFromArrays({count: [1, 9, 100]}),
+    {
+      getSize: 'SQRT(count)',
+      getColor:
+        "SCALE_COLOR(SQRT(count), DOMAIN(1, 3, 10), PALETTE('#edf8b1', '#7fcdbb', '#2c7fb8'))"
+    },
+    undefined
+  );
+  expect(Array.from(table.getChild('getSize')!)).toEqual([1, 3, 10]);
+  expect(Array.from(table.getChild('getColor')!, color => Array.from(color))).toEqual([
+    [237, 248, 177, 255],
+    [127, 205, 187, 255],
+    [44, 127, 184, 255]
   ]);
 });
 

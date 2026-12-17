@@ -27,7 +27,7 @@ import LayerControls from './components/layer-controls';
 import LAYER_CATEGORIES from './examples';
 import Map from './map';
 
-import {ink} from '@luma.gl/engine/effects';
+import {inkEffect} from '@luma.gl/engine/effects';
 
 const AMBIENT_LIGHT = new AmbientLight({
   color: [255, 255, 255],
@@ -57,7 +57,7 @@ const GLOBAL_LIGHTING_WITH_SHADOW = new LightingEffect({
   DIRECTIONAL_LIGHT_SHADOW
 });
 
-const POST_PROCESS = new PostProcessEffect(ink, {strength: 0.5});
+const POST_PROCESS = new PostProcessEffect(inkEffect, {uniforms: {ink: {strength: 0.5}}});
 
 const LAND_COVER = [
   [

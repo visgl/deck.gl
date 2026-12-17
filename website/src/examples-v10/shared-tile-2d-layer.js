@@ -14,7 +14,7 @@ class Tile2DLayerDemo extends Component {
   static title = 'Shared Tileset';
 
   /** Source link for the standalone app reused by this page. */
-  static code = `${GITHUB_TREE}/examples-v10/proposals/shared-tile-2d-layer`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/proposals/shared-tile-2d-layer`;
 
   /** The app supplies its own raster tiles rather than a separate basemap. */
   static mapStyle = null;

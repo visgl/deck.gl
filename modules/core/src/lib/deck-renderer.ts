@@ -84,13 +84,19 @@ export default class DeckRenderer {
     clearStack?: boolean;
     clearCanvas?: boolean;
   }) {
+    const canvasContext = opts.canvasContext ?? this.device.canvasContext;
+    const target = opts.target ?? canvasContext?.getCurrentFramebuffer();
+    if (!target) {
+      return;
+    }
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
     const renderOpts: LayersPassRenderOptions = {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
       normalizedColors: this.normalizedColors,
-      ...opts
+      ...opts,
+      target
     };
 
     if (!opts.viewports.length) {
@@ -139,7 +145,7 @@ export default class DeckRenderer {
   finalize() {
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
-      buffer.delete();
+      buffer.destroy();
     }
     renderBuffers.length = 0;
   }
@@ -183,7 +189,10 @@ export default class DeckRenderer {
         renderBuffers.push(
           this.device.createFramebuffer({
             id: `deck-renderbuffer-${i}`,
-            colorAttachments: [texture]
+            colorAttachments: [texture],
+            ...(this.device.type === 'webgpu'
+              ? {depthStencilAttachment: 'depth24plus' as const}
+              : {})
           })
         );
       });
@@ -195,11 +204,12 @@ export default class DeckRenderer {
 
   private _postRender(effects: Effect[], opts: LayersPassRenderOptions) {
     const {renderBuffers} = this;
-    const target = opts.target ?? opts.canvasContext?.getCurrentFramebuffer() ?? opts.target;
+    const {target} = opts;
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
-      swapBuffer: renderBuffers[1]
+      swapBuffer: renderBuffers[1],
+      depthTexture: renderBuffers[0]?.depthStencilAttachment?.texture
     };
     for (const effect of effects) {
       if (effect.postRender) {

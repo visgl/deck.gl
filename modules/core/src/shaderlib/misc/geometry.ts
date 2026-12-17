@@ -18,16 +18,6 @@ struct VertexGeometry {
   screenSpaceOffset: vec3<f32>,
 };
 
-var<private> geometry_: VertexGeometry = VertexGeometry(
-  vec4<f32>(0.0, 0.0, 1.0, 0.0),
-  vec3<f32>(0.0, 0.0, 0.0),
-  vec3<f32>(0.0, 0.0, 0.0),
-  vec3<f32>(0.0, 0.0, 0.0),
-  vec2<f32>(0.0, 0.0),
-  vec3<f32>(0.0, 0.0, 0.0),
-  vec3<f32>(0.0, 0.0, 0.0)
-);
-
 struct FragmentGeometry {
   uv: vec2<f32>,
 };
