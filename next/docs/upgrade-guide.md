@@ -385,6 +385,16 @@ const commonPosition2 = layer.projectPosition(lnglat, {
 });
 ```
 
+### Removed deprecated APIs[​](#removed-deprecated-apis "Direct link to Removed deprecated APIs")
+
+| Removed                                                                  | Use                                                                                                                               |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `OPERATION` export                                                       | The strings `'draw'`, `'mask'` or `'terrain'` in the `operation` prop                                                             |
+| `Layer.isPickable()`                                                     | `layer.props.pickable && layer.props.visible`                                                                                     |
+| `Tile3DLayer` `loader` prop                                              | [`loaders`](https://deck.gl/next/docs/api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]` |
+| `compare` on a `'function'` prop in a custom layer's `defaultProps`      | `ignore: false` in place of `compare: true`                                                                                       |
+| `_Component` and `_ComponentState` exports of `@deck.gl/core` (internal) | No replacement                                                                                                                    |
+
 ### PathStyleExtension[​](#pathstyleextension "Direct link to PathStyleExtension")
 
 With [`PathStyleExtension`](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md) dashes on, `geometry.uv.y` in `PathLayer` shaders is now the geometric distance along the segment, the same as without dashes. Custom shader injections that need the dash coordinate, which also counts Z movement and the parts of the segment removed by camera clipping, should read `vDashSegment.x` (position) and `vDashSegment.y` (segment length) under `#ifdef DASH_ENABLED`.
