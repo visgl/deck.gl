@@ -281,7 +281,7 @@ type SharedLayerState = {
 
 /** Base class for deck.gl layers and their rendering lifecycle. */
 export default abstract class Layer<PropsT extends {} = {}> extends Component<
-  PropsT & Required<LayerProps>
+  PropsT & Required<LayerProps<PropsT>>
 > {
   /** Default props inherited by subclasses. */
   static defaultProps: DefaultProps = defaultProps;

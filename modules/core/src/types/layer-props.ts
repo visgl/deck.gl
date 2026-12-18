@@ -151,6 +151,12 @@ export type QueryProps<Props> = {
   readonly [Key in keyof Props as NonNullable<Props[Key]> extends number ? Key : never]?: string;
 };
 
+// Constructors can infer _queryProps as an extension prop. Reject extra keys in that case too.
+type LayerQueryProps<Props, Targets = QueryProps<Props & {opacity?: number}>> = Targets &
+  (Props extends {_queryProps: infer Queries}
+    ? Partial<Record<Exclude<keyof Queries, keyof Targets>, never>>
+    : {});
+
 /** Base layer props, optionally including numeric targets supplied by a layer. */
 export type LayerProps<ExtraProps = Record<string, number>> = {
   /**
@@ -164,7 +170,7 @@ export type LayerProps<ExtraProps = Record<string, number>> = {
   /** SQL executed on an Arrow table or URL supplied to `data`. Requires a SQL parser. */
   query?: string | null;
   /** Experimental scalar aggregates evaluated against the loaded Arrow table. */
-  _queryProps?: QueryProps<ExtraProps & {opacity?: number}> | null;
+  _queryProps?: LayerQueryProps<ExtraProps> | null;
   /** Adds or overrides named Arrow functions for this layer’s SQL accessors. */
   sqlFunctions?: SQLFunctions | null;
   /**
