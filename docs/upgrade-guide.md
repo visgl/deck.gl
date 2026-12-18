@@ -6,6 +6,20 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ## Upgrading to v10
 
+### Switching devices
+
+`Deck.setProps({device})` no longer replaces the active GPU device. Call `deck.finalize()`
+and create a new `Deck` so the previous instance can release its resources.
+
+In React, change the `key` when switching devices. Keep controlled camera state in the parent
+to preserve it across remounts. For a pending device promise, use a stable key such as the
+selected backend.
+
+```tsx
+<DeckGL key={device.id} device={device} viewState={viewState}
+  onViewStateChange={({viewState}) => setViewState(viewState)} />
+```
+
 ### Default device
 
 If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
