@@ -473,6 +473,45 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
     expect(pixelDifference(zeroReference, fittedOutside)).toBeLessThan(0.08);
   });
 
+  it('does not extend the height map edge into a gap between terrain tiles', async () => {
+    // The map ends at x=256. The first tile ends at 300 and the second starts at 400.
+    const tiles = [
+      createTerrain(() => 60).clone({getScale: [2, 2, 1]}),
+      createTerrain(() => 60).clone({id: 'east', getPosition: [550, 0, 0]})
+    ];
+    const reference = await renderFrame(
+      {
+        data: [
+          {
+            path: [
+              [-280, 0, 60],
+              [350, 0, 0]
+            ]
+          }
+        ]
+      },
+      35
+    );
+    const fitted = await renderFrame(
+      {
+        data: [
+          {
+            path: [
+              [-280, 0],
+              [350, 0]
+            ]
+          }
+        ],
+        extensions: [new TerrainExtension()],
+        terrainDrawMode: 'offset'
+      },
+      35,
+      0,
+      tiles
+    );
+    expect(pixelDifference(reference, fitted)).toBeLessThan(0.08);
+  });
+
   it('keeps offset anchors outside a small terrain at elevation 0', async () => {
     // Small terrain spans [-60, 60], so it fits inside the padded viewport and its edge is at z = 60.
     const terrain = createTerrain(() => 60).clone({getScale: [0.4, 0.4, 1]});

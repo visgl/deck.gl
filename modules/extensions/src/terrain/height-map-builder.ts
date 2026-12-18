@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Device, Framebuffer} from '@luma.gl/core';
+import {Device, Framebuffer, type Texture} from '@luma.gl/core';
+import {createFloatParameterTexture} from '../utils/float-parameter-texture';
 import {
   joinLayerBounds,
   getRenderBounds,
@@ -32,6 +33,8 @@ export class HeightMapBuilder {
   bounds: Bounds | null = null;
   /** The union of terrain layers' bounds, in cartesian space */
   terrainBounds: Bounds | null = null;
+  /** One pair of corners per tile, relative to the terrain origin for float precision. */
+  tileBounds: Texture | null = null;
 
   /** Elevation interval in absolute common space, used to order WebGPU depth writes. */
   heightRange: [number, number] = [0, 1];
@@ -92,7 +95,22 @@ export class HeightMapBuilder {
       this.layers = layers;
       this.layersBounds = layers.map(layer => layer.getBounds());
       const referenceViewport = getMercatorReferenceViewport(viewport);
-      this.terrainBounds = joinLayerBounds(layers, referenceViewport);
+      const tiles: Bounds[] = [];
+      this.terrainBounds = joinLayerBounds(layers, referenceViewport, tiles);
+      this.tileBounds?.delete();
+      this.tileBounds = null;
+      if (this.terrainBounds && tiles.length > 1) {
+        const [x, y] = this.terrainBounds;
+        const data = new Float32Array(tiles.length * 4);
+        for (const [i, [left, bottom, right, top]] of tiles.entries()) {
+          data.set([left - x, bottom - y, right - x, top - y], i * 4);
+        }
+        this.tileBounds = createFloatParameterTexture(this.device, {
+          data,
+          width: 2,
+          height: tiles.length
+        });
+      }
       if (this.device.type === 'webgpu') {
         let minHeight = 0;
         let maxHeight = 0;
@@ -171,6 +189,7 @@ export class HeightMapBuilder {
   }
 
   delete() {
+    this.tileBounds?.delete();
     if (this.fbo) {
       this.fbo.colorAttachments[0].delete();
       this.fbo.delete();

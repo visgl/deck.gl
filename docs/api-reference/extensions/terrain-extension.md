@@ -116,8 +116,8 @@ How data should be fitted to the terrain surface. If not specified, will be auto
 ## Limitations
 
 In `terrainDrawMode: 'offset'`, the height map covers only the terrain within the padded viewport.
-Anchors inside the terrain layers' bounds but outside the height map clamp to the nearest height
-map edge, while anchors outside the terrain layers' bounds stay at elevation `0`. When the terrain
+Anchors outside the height map clamp to its nearest edge only if they fall within an individual
+terrain layer's bounds. Anchors in gaps between those bounds stay at elevation `0`. When the terrain
 is larger than the padded viewport, the height map bounds move with the camera, so an off-screen
 vertex picks up a different edge height after each pan and the visible part of a long segment can
 tilt slightly while panning.

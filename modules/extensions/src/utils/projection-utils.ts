@@ -182,7 +182,9 @@ export function joinLayerBounds(
   /** The layers to combine */
   layers: Layer[],
   /** A Viewport instance that is used to determine the type of the view */
-  viewport: Viewport
+  viewport: Viewport,
+  /** Optional output for callers that also need the individual projected rectangles. */
+  projectedBounds?: Bounds[]
 ): Bounds | null {
   // Join the bounds of layer data
   const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -201,6 +203,12 @@ export function joinLayerBounds(
         : {viewport, autoOffset: false};
       const bottomLeftCommon = layer.projectPosition(layerBounds[0], options);
       const topRightCommon = layer.projectPosition(layerBounds[1], options);
+      projectedBounds?.push([
+        bottomLeftCommon[0],
+        bottomLeftCommon[1],
+        topRightCommon[0],
+        topRightCommon[1]
+      ]);
 
       bounds[0] = Math.min(bounds[0], bottomLeftCommon[0]);
       bounds[1] = Math.min(bounds[1], bottomLeftCommon[1]);
