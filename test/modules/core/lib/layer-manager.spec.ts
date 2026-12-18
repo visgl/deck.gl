@@ -6,6 +6,7 @@
 import {test, expect, vi} from 'vitest';
 import {LayerManager, ScatterplotLayer, Layer, CompositeLayer, Viewport, MapView} from 'deck.gl';
 import ViewManager from '../../../../modules/core/src/lib/view-manager';
+import RedrawScope from '../../../../modules/core/src/lib/redraw-scope';
 import {Timeline} from '@luma.gl/engine';
 import {device} from '@deck.gl/test-utils/vitest';
 
@@ -323,5 +324,86 @@ test('LayerManager defers lifecycle work until a viewport is available', () => {
   } catch (error) {
     manager.finalize();
     throw error;
+  }
+});
+
+test('LayerManager only tracks owners for opted-in multi-canvas WebGL rendering', () => {
+  class OwnedCompositeLayer extends CompositeLayer {
+    static layerName = 'OwnedCompositeLayer';
+    renderLayers() {
+      return new TestLayer(this.getSubLayerProps({id: 'child'}));
+    }
+  }
+  const manager = new LayerManager(device, {viewport: new Viewport({id: 'left'})});
+  const canvas = document.createElement('canvas');
+  const props = {_selectiveRedraw: false, _canvases: [canvas], _layerViewIds: {owner: 'left'}};
+  let width = 64;
+  try {
+    manager.setProps(props);
+    manager.setLayers([new OwnedCompositeLayer({id: 'owner'})]);
+    manager.needsRedraw({clearRedrawFlags: true});
+    const owners = vi.spyOn(LayerManager.prototype, 'getLayerViewId');
+    const records = vi.spyOn(LayerManager.prototype, 'recordLayerRedraw');
+    const adds = vi.spyOn(RedrawScope.prototype, 'add');
+    const invalidate = () => {
+      const child = manager.getLayers().find(layer => layer.parent)!;
+      child.setNeedsRedraw();
+      child.setNeedsUpdate();
+      child.activateViewport(new Viewport({id: 'left', width: ++width}));
+      manager.updateLayers();
+      expect(manager.needsRedraw(), 'ordinary redraw flags still propagate').toBeTruthy();
+      manager.needsRedraw({clearRedrawFlags: true});
+    };
+    const expectDormant = () => {
+      owners.mockClear();
+      records.mockClear();
+      adds.mockClear();
+      invalidate();
+      expect(owners).not.toHaveBeenCalled();
+      expect(records).not.toHaveBeenCalled();
+      expect(adds).not.toHaveBeenCalled();
+    };
+    expectDormant();
+    manager.setProps({...props, _selectiveRedraw: true, _canvases: null});
+    expectDormant();
+    manager.setProps({...props, _selectiveRedraw: true});
+    invalidate();
+    if (device.type === 'webgl') {
+      expect(owners).toHaveBeenCalled();
+      expect(records).toHaveBeenCalled();
+      expect(adds).toHaveBeenCalled();
+    }
+    // Disabling discards every pending owner instead of retaining or updating old scopes.
+    manager.setProps(props);
+    expectDormant();
+    manager.setProps({...props, _selectiveRedraw: true});
+    invalidate();
+    if (device.type === 'webgl') {
+      expect(adds).toHaveBeenCalled();
+      manager._redrawViewId = 'left';
+      const child = manager.getLayers().find(layer => layer.parent)!;
+      child.setNeedsRedraw();
+      child.setNeedsUpdate();
+    }
+    manager.setNeedsRedraw('pending camera work', 'left');
+    manager.setNeedsUpdate('pending camera update', 'left');
+    manager.setProps(props);
+    expect(manager._redrawViewId).toBeNull();
+    manager.setProps({...props, _selectiveRedraw: true});
+    manager.updateLayers();
+    const pendingOwners: (string | null)[] = [];
+    expect(
+      manager.needsRedraw({clearRedrawFlags: false, layerRedrawOwners: pendingOwners})
+    ).toBeTruthy();
+    expect(
+      pendingOwners,
+      'reenabling cannot reuse pending owners from the previous opt-in'
+    ).not.toContain('left');
+    expect(manager._redrawViewId).toBeNull();
+    manager.setProps(props);
+    expectDormant();
+  } finally {
+    vi.restoreAllMocks();
+    manager.finalize();
   }
 });

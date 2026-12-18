@@ -412,8 +412,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   setNeedsRedraw(): void {
     if (this.internalState) {
       const manager = this.context.layerManager;
-      const owner = manager.getLayerViewId(this);
-      manager.recordLayerRedraw(this, owner === manager._redrawViewId ? owner : null);
+      if (manager._trackRedrawOwners) {
+        const owner = manager.getLayerViewId(this);
+        manager.recordLayerRedraw(this, owner === manager._redrawViewId ? owner : null);
+      }
       this.internalState.needsRedraw = true;
     }
   }
@@ -422,7 +424,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   setNeedsUpdate() {
     if (this.internalState) {
       const manager = this.context.layerManager;
-      const owner = manager.getLayerViewId(this);
+      const owner = manager._trackRedrawOwners ? manager.getLayerViewId(this) : null;
       manager.setNeedsUpdate(String(this), owner === manager._redrawViewId ? owner : null);
       this.internalState.needsUpdate = true;
     }
@@ -814,6 +816,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       const manager = this.context.layerManager;
       const flags = this.internalState.changeFlags;
       const cameraOnly =
+        manager._trackRedrawOwners &&
         oldViewport &&
         oldViewport.id === viewport.id &&
         manager.getLayerViewId(this) === viewport.id &&
@@ -2015,7 +2018,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const attributeManagerNeedsRedraw = attributeManager
       ? attributeManager.getNeedsRedraw(opts)
       : false;
-    if (attributeManagerNeedsRedraw) {
+    if (attributeManagerNeedsRedraw && this.context.layerManager._trackRedrawOwners) {
       this.context.layerManager.recordLayerRedraw(this, null);
     }
     redraw = redraw || attributeManagerNeedsRedraw;
