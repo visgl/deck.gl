@@ -385,7 +385,6 @@ type PolygonLayer = BaseLayerProps &
     getLineColor?: ColorValue | AccessorFunction;
     getLineWidth?: number | AccessorFunction;
     getElevation?: number | AccessorFunction;
-    getLineDashArray?: number[] | AccessorFunction;
   };
 
 type SolidPolygonLayer = BaseLayerProps &
@@ -648,7 +647,7 @@ type Tile3DLayer = Omit<BaseLayerProps, 'data'> &
   };
 
 type TerrainLayer = Omit<BaseLayerProps, 'data'> &
-  Pick<TerrainLayerProps, 'meshMaxError' | 'bounds' | 'color' | 'wireframe' | 'workerUrl'> & {
+  Pick<TerrainLayerProps, 'meshMaxError' | 'bounds' | 'color' | 'wireframe'> & {
     '@@type': 'TerrainLayer';
     texture?: string;
   };
