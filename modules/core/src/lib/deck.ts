@@ -72,6 +72,10 @@ import {CreateDeviceProps} from '@luma.gl/core';
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
 
+/** Recognize promises from other windows as well as the current window. */
+const isPromise = (value: unknown): value is PromiseLike<unknown> =>
+  typeof (value as PromiseLike<unknown> | null)?.then === 'function';
+
 const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 
 /** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
@@ -470,8 +474,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.viewState = this.props.initialViewState;
 
     let deviceOrPromise = props.device ?? null;
-    if (deviceOrPromise && 'then' in deviceOrPromise) {
-      deviceOrPromise = Promise.resolve(deviceOrPromise);
+    if (isPromise(deviceOrPromise)) {
       if (this._isMultiCanvasMode()) {
         deviceOrPromise = deviceOrPromise.then(device => {
           this._validateCanvasConfiguration({...this.props, device});
@@ -517,7 +520,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     /** Captures the original loop so deferred startup can detect finalization or replacement. */
     const animationLoop = this.animationLoop;
-    if (deviceOrPromise instanceof Promise) {
+    if (isPromise(deviceOrPromise)) {
       deviceOrPromise.then(
         device => {
           if (this.animationLoop === animationLoop) {
@@ -595,6 +598,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /** Partially update props */
   setProps(props: DeckProps<ViewsT>): void {
+    // Only construction accepts a device promise. Wrappers may resend that same promise.
+    if (isPromise(props.device)) {
+      assert(props.device === this.props.device);
+    }
     this.stats.get('setProps Time').timeStart();
     props = resolveUndefinedProps(props);
 
@@ -605,14 +612,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     ) {
       // Overwrite internal view state
       this.viewState = props.initialViewState;
-    }
-
-    // Wrappers may pass the original promise again on every update.
-    if (props.device && 'then' in props.device) {
-      assert(
-        props.device === this.props.device,
-        'A device promise can only be supplied at construction'
-      );
     }
 
     // Merge with existing props
@@ -655,7 +654,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       eventManagers: this.eventManagers
     });
 
-    if (props.device && !('then' in props.device) && props.device.id !== this.device?.id) {
+    if (props.device && !isPromise(props.device) && props.device.id !== this.device?.id) {
       this._useCanvas(getDeviceCanvas(props.device));
       const canvasContext = props.device.getDefaultCanvasContext();
       this.animationLoop?.stop();
@@ -1350,7 +1349,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     assert(!props.gl);
     const device = props.device;
-    if (device && !('then' in device)) {
+    if (device && !isPromise(device)) {
       assert(!device.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
     }
   }

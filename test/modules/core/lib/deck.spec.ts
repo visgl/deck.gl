@@ -349,7 +349,7 @@ test('Deck#waits for a caller-owned device and accepts the same promise on updat
     await waitForRender(deck);
     expect(onDeviceInitialized).toHaveBeenCalledExactlyOnceWith(device);
     expect(deck.getCanvas()).toBe(device.getDefaultCanvasContext().canvas);
-    expect(() => deck.setProps({device: Promise.resolve(device)})).toThrow(/construction/);
+    expect(() => deck.setProps({device: Promise.resolve(device)})).toThrow();
   } finally {
     deck.finalize();
   }
