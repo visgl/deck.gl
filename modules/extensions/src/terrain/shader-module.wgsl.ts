@@ -69,11 +69,12 @@ export const terrainWGSLVertexInjection = /* wgsl */ `
   // Globe meter offsets are projected into the same globe common space as absolute positions.
   let isGlobe = project.projectionMode == PROJECTION_MODE_GLOBE ||
     project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS;
+  let globePosition = project_globe_absolute_(commonPos);
   var terrainMercPos = commonPos.xy;
   terrainHeightWGSL = commonPos.z + project.commonOrigin.z;
   if (isGlobe) {
-    terrainMercPos = terrain_globe_to_mercator(commonPos);
-    terrainHeightWGSL = length(commonPos) - GLOBE_RADIUS;
+    terrainMercPos = terrain_globe_to_mercator(globePosition);
+    terrainHeightWGSL = length(globePosition) - GLOBE_RADIUS;
   }
   terrainMercPosWGSL = terrainMercPos;
   terrainPickingColorWGSL = geometry.pickingColor;
@@ -89,8 +90,9 @@ export const terrainWGSLVertexInjection = /* wgsl */ `
     var anchorMerc = anchor;
     var offset = vec3<f32>(0.0, 0.0, 1.0);
     if (isGlobe) {
-      anchorMerc = vec3<f32>(terrain_globe_to_mercator(anchor), 0.0);
-      offset = normalize(commonPos) * terrain_globe_latitude_scale(anchor) * PI;
+      let globeAnchor = project_globe_absolute_(anchor);
+      anchorMerc = vec3<f32>(terrain_globe_to_mercator(globeAnchor), 0.0);
+      offset = normalize(globePosition) * terrain_globe_latitude_scale(globeAnchor) * PI;
     }
     let height = terrain_get_height(anchorMerc);
     // Preserve clip-space billboard offsets so perspective scales them at the fitted height.

@@ -62,7 +62,11 @@ export default {
     coordinateOrigin: 'vec3<f32>',
     commonOrigin: 'vec3<f32>',
     sizeScaleSize: 'i32',
-    sizeScaleTransform: 'vec4<f32>'
+    sizeScaleTransform: 'vec4<f32>',
+    globeRelative: 'i32',
+    globeOriginTrig: 'vec4<f32>',
+    globeLayerOffset: 'vec3<f32>',
+    globeLongitudeWrap: 'vec2<f32>'
   }
   // @ts-ignore TODO v9.1
 } as const satisfies ShaderModule<ProjectProps, ProjectUniforms, {}> & {
