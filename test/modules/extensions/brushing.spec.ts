@@ -56,7 +56,7 @@ test('BrushingExtension', () => {
       }
     },
     {
-      title: 'GlobeViewport',
+      title: 'GlobeViewport uniforms',
       viewport: globeViewport,
       updateProps: {
         brushingTarget: 'source',
