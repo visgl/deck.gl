@@ -117,9 +117,13 @@ export default class ComponentState<ComponentT extends Component> {
   hasOverriddenChanges(props: ComponentT['props']): boolean {
     if (!this.derivedProps) return false;
     const previous = this.oldProps?.[COMPONENT_SYMBOL]?._originalProps;
-    return Boolean(
-      previous && Object.keys(this.derivedProps).some(key => !Object.is(previous[key], props[key]))
-    );
+    if (!previous) return false;
+    // Both async getters read the same state after transfer. Compare their inputs instead.
+    return Object.keys(this.derivedProps).some(key => {
+      const before = previous[ASYNC_ORIGINAL_SYMBOL][key] ?? previous[key];
+      const after = props[ASYNC_ORIGINAL_SYMBOL][key] ?? props[key];
+      return !Object.is(before, after);
+    });
   }
 
   /** @internal Compare against published overrides while retaining frozen async values. */

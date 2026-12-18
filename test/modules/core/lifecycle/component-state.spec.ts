@@ -438,3 +438,19 @@ webglTest('ComponentState#async props with transform', async () => {
   state.finalize();
   expect(image.destroyed, 'Texture is deleted on finalization').toBeTruthy();
 });
+
+test('masked async inputs compare promise identities across owners', () => {
+  const data = makePromise<number[]>();
+  const first = new TestComponent({data});
+  const state = new ComponentState(first);
+  first.internalState = state;
+  state.setAsyncProps(first.props);
+  state._setDerivedProps({data: [2]});
+  state.resetOldProps();
+  const next = new TestComponent({data: makePromise<number[]>()});
+  next.internalState = state;
+  state.setAsyncProps(next.props);
+  expect(state.hasOverriddenChanges(first._originalProps)).toBe(false);
+  expect(state.hasOverriddenChanges(next._originalProps)).toBe(true);
+  state.finalize();
+});

@@ -47,10 +47,12 @@ export default class CollisionFilterExtension extends LayerExtension {
 
   /* eslint-disable camelcase */
   draw(this: Layer<CollisionFilterExtensionProps>, {shaderModuleProps}: any) {
-    if (shaderModuleProps.collision?.drawToCollisionMap) {
-      // Override any props with those defined in collisionTestProps
-      // @ts-ignore
-      this.props = this.clone(this.props.collisionTestProps).props;
+    if (shaderModuleProps.collision?.drawToCollisionMap && this.props.collisionTestProps) {
+      // Preserve effective and transitioning values for the duration of this draw.
+      this.props = Object.create(
+        this.props,
+        Object.getOwnPropertyDescriptors(this.props.collisionTestProps)
+      );
     }
   }
 
