@@ -177,8 +177,8 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
    */
   _canvases?: (HTMLCanvasElement | string)[] | null;
 
-  /** Use an existing luma.gl GPU device. @note If not supplied, a new device will be created using props.deviceProps */
-  device?: Device | null;
+  /** Caller-owned GPU device. At construction, Deck also accepts a promise for the device. */
+  device?: Device | Promise<Device> | null;
 
   /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
@@ -469,14 +469,20 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
     this.viewState = this.props.initialViewState;
 
-    // See if we already have a device
-    if (props.device) {
-      this.device = props.device;
-      this._setDeviceCanvasContext(props.device);
-      this._useCanvas(getDeviceCanvas(props.device));
+    let deviceOrPromise = props.device ?? null;
+    if (deviceOrPromise && 'then' in deviceOrPromise) {
+      deviceOrPromise = Promise.resolve(deviceOrPromise);
+      if (this._isMultiCanvasMode()) {
+        deviceOrPromise = deviceOrPromise.then(device => {
+          this._validateCanvasConfiguration({...this.props, device});
+          return device;
+        });
+      }
+    } else if (deviceOrPromise) {
+      this.device = deviceOrPromise;
+      this._setDeviceCanvasContext(deviceOrPromise);
+      this._useCanvas(getDeviceCanvas(deviceOrPromise));
     }
-
-    let deviceOrPromise: Device | Promise<Device> | null = this.device;
 
     // Attach a new luma.gl device to a WebGL2 context if supplied
     if (!deviceOrPromise && props.gl) {
@@ -513,8 +519,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const animationLoop = this.animationLoop;
     if (deviceOrPromise instanceof Promise) {
       deviceOrPromise.then(
-        () => {
+        device => {
           if (this.animationLoop === animationLoop) {
+            if (props.device) {
+              this._useCanvas(getDeviceCanvas(device));
+            }
             animationLoop.start();
           }
         },
@@ -598,6 +607,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this.viewState = props.initialViewState;
     }
 
+    // Wrappers may pass the original promise again on every update.
+    if (props.device && 'then' in props.device) {
+      assert(
+        props.device === this.props.device,
+        'A device promise can only be supplied at construction'
+      );
+    }
+
     // Merge with existing props
     assert(!('_canvases' in props) || Array.isArray(props._canvases) === this._isMultiCanvasMode());
     /** Whether these props replace `getTooltip`. */
@@ -638,7 +655,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       eventManagers: this.eventManagers
     });
 
-    if (props.device && props.device.id !== this.device?.id) {
+    if (props.device && !('then' in props.device) && props.device.id !== this.device?.id) {
       this._useCanvas(getDeviceCanvas(props.device));
       const canvasContext = props.device.getDefaultCanvasContext();
       this.animationLoop?.stop();
@@ -1332,7 +1349,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     assert(!props.canvas);
 
     assert(!props.gl);
-    assert(!props.device?.canvasContext || props.device.getDefaultCanvasContext().offscreenCanvas);
+    const device = props.device;
+    if (device && !('then' in device)) {
+      assert(!device.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
+    }
   }
 
   private _createEventManager(root: HTMLElement): EventManager {

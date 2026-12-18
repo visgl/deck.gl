@@ -337,6 +337,74 @@ test('Deck#constructor', async () => {
   console.log('Deck constructor did not throw');
 });
 
+test('Deck#waits for a caller-owned device and accepts the same promise on updates', async () => {
+  const pending = createDeferred<Device>();
+  const onDeviceInitialized = vi.fn();
+  const deck = new Deck({width: 1, height: 1, device: pending.promise, onDeviceInitialized});
+  try {
+    deck.setProps({device: pending.promise});
+    expect(deck.isInitialized).toBe(false);
+    expect(onDeviceInitialized).not.toHaveBeenCalled();
+    pending.resolve(device);
+    await waitForRender(deck);
+    expect(onDeviceInitialized).toHaveBeenCalledExactlyOnceWith(device);
+    expect(deck.getCanvas()).toBe(device.getDefaultCanvasContext().canvas);
+    expect(() => deck.setProps({device: Promise.resolve(device)})).toThrow(/construction/);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#validates a promised device for multi-canvas rendering', async () => {
+  const onError = vi.fn();
+  const invalid = {canvasContext: {}, getDefaultCanvasContext: () => ({offscreenCanvas: null})};
+  const deck = new Deck({
+    _canvases: [],
+    device: Promise.resolve(invalid as unknown as Device),
+    onError
+  });
+  try {
+    await sleep(0);
+    expect(onError).toHaveBeenCalledOnce();
+    expect(deck.isInitialized).toBe(false);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#reports a rejected device promise once', async () => {
+  const error = new Error('Device unavailable');
+  const onError = vi.fn();
+  const deck = new Deck({device: Promise.reject(error), onError});
+  try {
+    await sleep(0);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(deck.isInitialized).toBe(false);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test.each(['finalize', 'replace'])('Deck#ignores a late device after %s', async action => {
+  const pending = createDeferred<Device>();
+  const deck = new Deck({width: 1, height: 1, device: pending.promise});
+  const start = vi.spyOn(deck['animationLoop']!, 'start');
+  try {
+    if (action === 'finalize') {
+      deck.finalize();
+    } else {
+      deck.setProps({device});
+      await waitForRender(deck);
+    }
+    pending.resolve(device);
+    await sleep(0);
+    expect(start).not.toHaveBeenCalled();
+  } finally {
+    start.mockRestore();
+    if (action !== 'finalize') deck.finalize();
+  }
+});
+
 test('Deck wires mjolnir requireFailure between recognizers', async () => {
   // Regression guard: deck.gl previously emitted `requestFailure` instead of
   // `requireFailure`, which mjolnir silently dropped — so pinch/pan/click no
