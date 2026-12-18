@@ -29,12 +29,7 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {
-  attachWebGLContext,
-  defaultDeviceType,
-  getDeviceAdapters,
-  isHostCanvas
-} from './device-adapters';
+import {attachWebGLContext, defaultDeviceType, getDeviceAdapters} from './device-adapters';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
@@ -613,7 +608,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this._setCanvasSize(this.props);
     if (
       this._canvasContext &&
-      this._hasHostCanvas() &&
       this.canvas &&
       !this.canvas.isConnected &&
       ('width' in props || 'height' in props)
@@ -1404,14 +1398,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
-  /**
-   * Whether a host application, such as a basemap, sizes the canvas: Deck was passed `gl`, or a
-   * device attached to the host's context.
-   */
-  private _hasHostCanvas(): boolean {
-    return Boolean(this.props.gl) || isHostCanvas(this._usedCanvas);
-  }
-
   private _setDeviceCanvasContext(device: Device): void {
     const canvasContext = device.getDefaultCanvasContext();
     this._setCanvasContext(canvasContext);
@@ -1527,8 +1513,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
 
-    // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
-    if (this._hasHostCanvas() && canvas && !canvas.isConnected) {
+    // A detached canvas has no CSS layout box. Use explicit viewport dimensions.
+    if (canvas && !canvas.isConnected) {
       if (typeof this.props.width === 'number') {
         newWidth = this.props.width;
       }

@@ -45,18 +45,6 @@ export function getDeviceAdapters(
   }));
 }
 
-/** Canvases of the host contexts that devices were attached to with `attachWebGLContext`. */
-const hostCanvases = new WeakSet<HTMLCanvasElement | OffscreenCanvas>();
-
-/**
- * Whether a host application, such as a basemap, owns and sizes `canvas`.
- * @param canvas The canvas a Deck renders to
- * @returns `true` if a device was attached to the canvas's context with `attachWebGLContext`
- */
-export function isHostCanvas(canvas: HTMLCanvasElement | OffscreenCanvas | null): boolean {
-  return canvas !== null && hostCanvases.has(canvas);
-}
-
 /**
  * Attaches a luma.gl device to a host application's existing WebGL2 context, such as a basemap's.
  * Pass the result as `Deck`'s `device` prop. The host keeps ownership of the context and canvas.
@@ -71,7 +59,6 @@ export function attachWebGLContext(
   if (gl instanceof WebGLRenderingContext) {
     log.error('WebGL1 context not supported.')();
   }
-  hostCanvases.add(gl.canvas);
   return webgl2Adapter.attach(gl, {
     // Shader and pipeline caching, as for a device Deck creates. Without it an interleaved
     // overlay creates new pipelines every frame.

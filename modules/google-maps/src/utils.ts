@@ -21,15 +21,12 @@ type UserData = {
  * @param map (google.maps.Map) - The parent Map instance
  * @param pane (HTMLElement) - The element to place the deck container in
  * @param [deck] (Deck) - a previously created instances
- * @param props - Deck props
- * @param [gl] - Google's WebGL2 context, for an interleaved overlay; Deck attaches to it
  */
 export function createDeckInstance(
   map: google.maps.Map,
   pane: HTMLElement | null | undefined,
   deck: Deck | null | undefined,
-  props,
-  gl?: WebGL2RenderingContext
+  props
 ): Deck {
   if (deck) {
     if (deck.userData._googleMap === map) {
@@ -54,8 +51,9 @@ export function createDeckInstance(
     mouseout: null
   };
 
+  const {gl, ...deckProps} = props;
   const newDeck = new Deck({
-    ...props,
+    ...deckProps,
     // The basemap owns the shared canvas in interleaved mode; Deck only forwards the preferred DPR.
     // In non-interleaved mode this still feeds the luma canvas context that Deck creates.
     useDevicePixels: props.useDevicePixels ?? true,

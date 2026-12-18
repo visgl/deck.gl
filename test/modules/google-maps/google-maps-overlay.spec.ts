@@ -262,10 +262,7 @@ for (const {interleaved, contextLost} of [
       overlay._overlay.onContextRestored({gl});
       const vectorOverlay = overlay._overlay;
       const vectorDeck = overlay._deck;
-      expect(
-        interleaved ? (await vectorDeck.props.device).handle : null,
-        'Deck uses the context selected at binding'
-      ).toBe(interleaved ? gl : null);
+      expect((await vectorDeck.props.device).handle).toBe(interleaved ? gl : device.handle);
       await expect.poll(() => vectorDeck.isInitialized).toBe(true);
       const layer = suppliedLayer;
       vectorOverlay.onDraw({gl, transformer: map.transformer});
@@ -288,9 +285,7 @@ for (const {interleaved, contextLost} of [
       ).toBeNull();
       const deck = overlay._deck;
       expect(deck, 'Deck is replaced').not.toBe(vectorDeck);
-      expect(deck.props.device, 'Deck does not use the vector map context').not.toBeInstanceOf(
-        Promise
-      );
+      expect(deck.props.device).toBe(interleaved ? null : device);
       expect(deck.props.parent.parentElement, 'Deck is in the overlay pane').toBe(map.getDiv());
       expect(deck.props.layers, 'Deck does not get the finalized layer').toEqual([]);
       await expect.poll(() => deck.isInitialized).toBe(true);
@@ -486,9 +481,7 @@ for (const positioningFirst of [true, false]) {
       }
 
       expect(overlay._deck, 'Positioning does not replace the shared Deck').toBe(deck);
-      expect((await deck.props.device).handle, 'Deck is created with the supplied context').toBe(
-        gl
-      );
+      expect((await deck.props.device).handle).toBe(gl);
       await expect.poll(() => deck.isInitialized).toBe(true);
       expect(deck.getCanvas(), 'Deck uses the supplied context canvas').toBe(gl.canvas);
       expect(deck.props._customRender, 'Map owns redraws').toBeTypeOf('function');
@@ -536,7 +529,7 @@ test('GoogleMapsOverlay#non-interleaved context', async () => {
 
     overlay._overlay.onContextRestored({gl});
     expect(overlay._deck, 'Context callback does not replace Deck').toBe(deck);
-    expect(deck.props.device, 'Deck does not use the supplied context').not.toBeInstanceOf(Promise);
+    expect(deck.props.device).toBeNull();
     await expect.poll(() => deck.isInitialized).toBe(true);
     expect(deck.device.type).toBe('webgl');
     expect(deck.getCanvas(), 'Deck keeps its own canvas').not.toBe(gl.canvas);
@@ -588,10 +581,7 @@ for (const interleaved of [true, false]) {
             overlay._positioningOverlay.onAdd();
           }
           const deck = overlay._deck;
-          expect(
-            interleaved ? (await deck.props.device).handle : null,
-            'Deck uses the context selected at binding'
-          ).toBe(interleaved ? gl : null);
+          expect((await deck.props.device)?.handle).toBe(interleaved ? gl : undefined);
           await expect.poll(() => deck.isInitialized).toBe(true);
           expect(deck.getCanvas() === gl.canvas, 'Canvas matches the selected mode').toBe(
             interleaved
