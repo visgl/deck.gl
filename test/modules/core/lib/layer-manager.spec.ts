@@ -325,3 +325,38 @@ test('LayerManager defers lifecycle work until a viewport is available', () => {
     throw error;
   }
 });
+
+test('LayerManager schedules one follow-up for a derived change during update', () => {
+  const seen: number[] = [];
+  class DerivedLayer extends TestLayer {
+    updateState() {
+      seen.push(this.props.opacity);
+      this._setDerivedProps({opacity: 0.75});
+    }
+  }
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  try {
+    manager.setLayers([new DerivedLayer({opacity: 0.25})]);
+    expect(seen).toEqual([0.25]);
+    manager.updateLayers();
+    expect(seen).toEqual([0.25, 0.75]);
+    expect(manager.needsUpdate()).toBe(false);
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('LayerManager consumes composite state changes in the current pass', () => {
+  class UpdatingComposite extends TestCompositeLayer {
+    updateState() {
+      this.setState({ready: true});
+    }
+  }
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  try {
+    manager.setLayers([new UpdatingComposite({id: 'updating'})]);
+    expect(manager.needsUpdate()).toBe(false);
+  } finally {
+    manager.finalize();
+  }
+});
