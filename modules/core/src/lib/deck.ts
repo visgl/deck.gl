@@ -30,6 +30,7 @@ const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
 import {defaultDeviceType, getDeviceAdapters} from './device-adapters';
+import {addRenderPipelineReadyRedraw} from './render-pipeline-ready';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
@@ -1606,7 +1607,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const canvasContextProps =
       typeof canvasContextUserProps === 'object' ? canvasContextUserProps : undefined;
 
-    const deviceProps = getDeviceProps(props);
+    const deviceProps = addRenderPipelineReadyRedraw(getDeviceProps(props), reason => {
+      this._needsRedraw ||= reason;
+    });
 
     const canvas = this._createDeviceCanvas(props);
     // Track who created the canvas directly, including canvases in a different document.
