@@ -389,7 +389,8 @@ test('Deck#reports a rejected device promise once', async () => {
 
 test.each(['finalize', 'replace'])('Deck#ignores a late device after %s', async action => {
   const pending = createDeferred<Device>();
-  const deck = new Deck({width: 1, height: 1, device: pending.promise});
+  const onError = vi.fn();
+  const deck = new Deck({width: 1, height: 1, device: pending.promise, onError});
   const start = vi.spyOn(deck['animationLoop']!, 'start');
   try {
     if (action === 'finalize') {
@@ -397,6 +398,7 @@ test.each(['finalize', 'replace'])('Deck#ignores a late device after %s', async 
     } else {
       deck.setProps({device});
       await waitForRender(deck);
+      expect(deck['animationLoop']!.props.onError).toBe(onError);
     }
     pending.resolve(device);
     await sleep(0);

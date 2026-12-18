@@ -670,7 +670,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
       log.log(`recreating animation loop for new device! id=${props.device.id}`)();
 
-      this.animationLoop = this._createAnimationLoop(props.device, props);
+      this.animationLoop = this._createAnimationLoop(props.device, this.props);
       this.animationLoop.start();
     }
 
