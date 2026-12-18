@@ -258,6 +258,28 @@ Remarks:
 
 Maximum sampled boundary error in meters with a preprojecting viewport. Zero disables refinement. Requires `_normalize: true`, CPU-readable polygons and per-object fill colors, line colors and elevations. Interiors and extruded sides are not refined. See [Adaptive refinement](../core/custom-projection-view.md#adaptive-refinement).
 
+#### `_geographicClip` (`true` | object, optional) {#_geographicclip}
+
+* Default: `null`
+
+> Experimental
+
+Clips CPU-preprojected WGS84 polygons. By default, edges follow the shortest longitude interval.
+
+Set this prop to `true` to use the seam and latitude band of [`_CustomProjectionView`](../core/custom-projection-view.md). The seam is 180° east of the CRS central meridian (`lon_0`, which defaults to 0°). The latitude band comes from the CRS area of use, when available. The `true` setting has no effect in other views or when the CRS disables wrapping with `+over`.
+
+Pass an object to override either value. Omitted values come from the view when available.
+
+* `seamLongitude` is the right edge of the 360° longitude chart in degrees. The fallback is `180`.
+* `latitudeRange` is the inclusive `[south, north]` band in degrees. The fallback is `[-90, 90]`.
+* Set `enclosedPole` to `'north'` or `'south'` if any ring winds once around a pole without pole vertices. That ring must have monotone longitude winding.
+
+Some data, such as Natural Earth, closes a once-winding ring with an edge at latitude -90° or 90°. The clipper uses the supplied longitude intervals for that ring. It also uses them for a ring with a pole edge from -180° to 180°.
+
+Generated clipping edges close the fill and are hidden from extruded sides and wireframes.
+
+When clipping is active, the layer throws if you supply `modelMatrix`, a nonzero `coordinateOrigin` offset, or any binary attribute other than positions (`getPolygon`).
+
 #### `getPolygon` ([Accessor&lt;PolygonGeometry&gt;](../../developer-guide/using-layers.md#accessors), optional) ![transition-enabled](https://img.shields.io/badge/transition-enabled-green.svg?style=flat-square") {#getpolygon}
 
 * Default: `object => object.polygon`
