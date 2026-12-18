@@ -6,11 +6,21 @@
 
 If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
 
-On WebGPU, use `onDeviceInitialized` in place of `onWebGLInitialized`. The `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration).
+On WebGPU, the `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration).
 
 Replace `MVTLayer.getRenderedFeatures()` with `await layer.getRenderedFeaturesAsync()` on WebGPU. The synchronous method requires WebGL2.
 
 `SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### `onWebGLInitialized` and `context.gl`[​](#onwebglinitialized-and-contextgl "Direct link to onwebglinitialized-and-contextgl")
+
+The deprecated WebGL handles are removed. Read the context from the luma.gl device; `device.handle` is the `WebGL2RenderingContext` when `device.type` is `'webgl'`.
+
+| Removed                                                                 | Use                                                                 |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `Deck` `onWebGLInitialized` prop                                        | `onDeviceInitialized`, which receives the `device` on both backends |
+| `context.gl` in layers and extensions                                   | `context.device`                                                    |
+| `gl` in the `ScenegraphLayer` `_imageBasedLightingEnvironment` callback | `device`                                                            |
 
 ### Controller transitions[​](#controller-transitions "Direct link to Controller transitions")
 

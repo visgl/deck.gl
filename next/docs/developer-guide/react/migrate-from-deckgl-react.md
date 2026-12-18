@@ -49,14 +49,14 @@ Components can sit at any depth inside your own components, which can use hooks 
 
 TypeScript reports most of the changes below. To find the rest, search your source for these:
 
-| Search for                                                                              | Section                                                                   |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `import DeckGL from`, and imports of layers, views or widgets from deck.gl modules      | [Change the imports](#change-the-imports)                                 |
-| `pickObject`, `pickObjects`, `pickMultipleObjects`, `onWebGLInitialized`, custom layers | [Choose the GPU device](#choose-the-gpu-device)                           |
-| `DeckGLRef`, `.current.deck`, `DeckGLContext`                                           | [Replace `DeckGLRef`](#replace-deckglref)                                 |
-| HTML elements, function children and `<Map>` inside `<DeckGL>` or a view                | [Replace HTML and function children](#replace-html-and-function-children) |
-| `srcEvent` in `DeckGL` callbacks, on a map root                                         | [Read events on a map root](#read-events-on-a-map-root)                   |
-| `ContextProvider`, `useWidget`, a custom `Deck` class                                   | [Remove unsupported children](#remove-unsupported-children)               |
+| Search for                                                                                           | Section                                                                   |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `import DeckGL from`, and imports of layers, views or widgets from deck.gl modules                   | [Change the imports](#change-the-imports)                                 |
+| `pickObject`, `pickObjects`, `pickMultipleObjects`, `onBeforeRender`, `onAfterRender`, custom layers | [Choose the GPU device](#choose-the-gpu-device)                           |
+| `DeckGLRef`, `.current.deck`, `DeckGLContext`                                                        | [Replace `DeckGLRef`](#replace-deckglref)                                 |
+| HTML elements, function children and `<Map>` inside `<DeckGL>` or a view                             | [Replace HTML and function children](#replace-html-and-function-children) |
+| `srcEvent` in `DeckGL` callbacks, on a map root                                                      | [Read events on a map root](#read-events-on-a-map-root)                   |
+| `ContextProvider`, `useWidget`, a custom `Deck` class                                                | [Remove unsupported children](#remove-unsupported-children)               |
 
 ### Change the imports[​](#change-the-imports "Direct link to Change the imports")
 
@@ -95,7 +95,7 @@ For a `MapboxOverlay` or `MapLibreOverlay`, import `DeckGL` from `/mapbox` or `/
 `DeckGL` renders with WebGPU where the browser supports it, and with WebGL2 elsewhere. The map roots keep WebGL2. On WebGPU:
 
 * Picking is asynchronous. Use `pickObjectAsync` in place of `pickObject`, and `pickObjectsAsync` in place of `pickObjects`. `pickMultipleObjects`, which picks objects hidden behind each other at a point, has no asynchronous form; request WebGL2 to keep it.
-* `onWebGLInitialized` is not called, and `onBeforeRender` and `onAfterRender` get no `gl`. Use `onDeviceInitialized`.
+* `onBeforeRender` and `onAfterRender` get no `gl`.
 * Custom layers and extensions need WGSL shaders.
 
 To keep WebGL2, set `deviceProps={{type: 'webgl'}}` on `DeckGL`. See [Device selection and migration](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration).

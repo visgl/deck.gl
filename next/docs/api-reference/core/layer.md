@@ -900,7 +900,7 @@ This method is called only once for each layer to set up the initial state.
 
   <!-- -->
 
-  * `context.gl` (`WebGL2RenderingContext`) - gl context
+  * `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   * ...
 
 deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
@@ -973,7 +973,7 @@ Parameters:
 
 * `context` - The layer context is supplied as a parameter
 
-  * `context.gl` (`WebGL2RenderingContext`) - gl context
+  * `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   * ...
 
 The default implementation looks for a variable `model` in the layer's state (which is expected to be an instance of the luma.gl `Model` class) and calls `draw` on that model with the parameters.

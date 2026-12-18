@@ -183,7 +183,6 @@ new GoogleMapsOverlay(props: GoogleMapsOverlayProps);
 * `parameters`
 * `pickingRadius`
 * `useDevicePixels`
-* `onWebGLInitialized`
 * `onBeforeRender`
 * `onAfterRender`
 * `onLoad`
