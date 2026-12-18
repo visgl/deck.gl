@@ -14,6 +14,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 ### GPU
 
+- [**Deck**](./api-reference/core/deck.md#device) accepts a device promise at construction, so applications can create a Deck while their GPU device initializes.
 - [**Post-processing effects**](./api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
 - [**Shadows**](./developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
 

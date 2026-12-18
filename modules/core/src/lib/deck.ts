@@ -72,6 +72,10 @@ import {CreateDeviceProps} from '@luma.gl/core';
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
 
+/** Recognize promises from other windows as well as the current window. */
+const isPromise = (value: unknown): value is PromiseLike<unknown> =>
+  typeof (value as PromiseLike<unknown> | null)?.then === 'function';
+
 const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 
 /** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
@@ -177,10 +181,7 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
    */
   _canvases?: (HTMLCanvasElement | string)[] | null;
 
-  /**
-   * Use an existing luma.gl GPU device, or a promise for one. A promise is only accepted when the
-   * Deck is constructed. @note If not supplied, a new device will be created using props.deviceProps
-   */
+  /** Caller-owned GPU device. At construction, Deck also accepts a promise for the device. */
   device?: Device | Promise<Device> | null;
 
   /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
@@ -472,16 +473,19 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
     this.viewState = this.props.initialViewState;
 
-    // See if we already have a device
-    if (props.device && !(props.device instanceof Promise)) {
-      this.device = props.device;
-      this._setDeviceCanvasContext(props.device);
-      this._useCanvas(getDeviceCanvas(props.device));
+    let deviceOrPromise = props.device ?? null;
+    if (isPromise(deviceOrPromise)) {
+      if (this._isMultiCanvasMode()) {
+        deviceOrPromise = deviceOrPromise.then(device => {
+          this._validateCanvasConfiguration({...this.props, device});
+          return device;
+        });
+      }
+    } else if (deviceOrPromise) {
+      this.device = deviceOrPromise;
+      this._setDeviceCanvasContext(deviceOrPromise);
+      this._useCanvas(getDeviceCanvas(deviceOrPromise));
     }
-
-    // A promised device, such as one being attached to a host's WebGL2 context, is set and its
-    // canvas counted in _setDevice
-    let deviceOrPromise: Device | Promise<Device> | null = props.device ?? null;
 
     // Attach a new luma.gl device to a WebGL2 context if supplied
     if (!deviceOrPromise && props.gl) {
@@ -505,10 +509,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     /** Captures the original loop so deferred startup can detect finalization or replacement. */
     const animationLoop = this.animationLoop;
-    if (deviceOrPromise instanceof Promise) {
+    if (isPromise(deviceOrPromise)) {
       deviceOrPromise.then(
-        () => {
+        device => {
           if (this.animationLoop === animationLoop) {
+            // A caller-supplied promise has no canvas to retain until it resolves.
+            if (!this._usedCanvas) {
+              this._useCanvas(getDeviceCanvas(device));
+            }
             animationLoop.start();
           }
         },
@@ -631,7 +639,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       eventManagers: this.eventManagers
     });
 
-    if (props.device && !(props.device instanceof Promise) && props.device.id !== this.device?.id) {
+    if (props.device && !isPromise(props.device) && props.device.id !== this.device?.id) {
       this._useCanvas(getDeviceCanvas(props.device));
       const canvasContext = props.device.getDefaultCanvasContext();
       this.animationLoop?.stop();
@@ -650,7 +658,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
       log.log(`recreating animation loop for new device! id=${props.device.id}`)();
 
-      this.animationLoop = this._createAnimationLoop(props.device, props);
+      this.animationLoop = this._createAnimationLoop(props.device, this.props);
       this.animationLoop.start();
     }
 
@@ -1325,9 +1333,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     assert(!props.canvas);
 
     assert(!props.gl);
-    // A promised device is not checked: it has not resolved yet
-    const device = props.device instanceof Promise ? null : props.device;
-    assert(!device?.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
+    const device = props.device;
+    if (device && !isPromise(device)) {
+      assert(!device.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
+    }
   }
 
   private _createEventManager(root: HTMLElement): EventManager {
@@ -1801,8 +1810,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     this._setDeviceCanvasContext(device);
-    // Counts the canvas of a promised device; a no-op for the other sources, which counted it earlier
-    this._useCanvas(getDeviceCanvas(device));
 
     if (this._isMultiCanvasMode()) {
       this._syncCanvasTargets();
