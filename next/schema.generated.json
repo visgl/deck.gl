@@ -5260,19 +5260,6 @@
                   }
                 ]
               },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
               "stroked": {
                 "type": "boolean",
                 "description": "Whether to draw an outline around the polygon (solid fill).\n\nNote that both the outer polygon as well the outlines of any holes will be drawn.",
@@ -7934,19 +7921,6 @@
                     "type": "string"
                   }
                 ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
               }
             },
             "required": [
@@ -8427,19 +8401,6 @@
                     "type": "string"
                   }
                 ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
               }
             },
             "required": [
@@ -8734,19 +8695,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
@@ -10204,10 +10152,6 @@
                 "type": "boolean",
                 "description": "Whether to render the mesh in wireframe mode. *"
               },
-              "workerUrl": {
-                "type": "string",
-                "deprecated": "Use `loadOptions.terrain.workerUrl` instead"
-              },
               "id": {
                 "type": "string",
                 "description": "Unique identifier of the layer."
@@ -10926,19 +10870,6 @@
                     "type": "string"
                   }
                 ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
               }
             },
             "required": [
@@ -11230,19 +11161,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
