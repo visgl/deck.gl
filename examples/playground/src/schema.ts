@@ -70,7 +70,6 @@ import type {
 import type {
   A5LayerProps,
   WMSLayerProps,
-  GreatCircleLayerProps,
   S2LayerProps,
   QuadkeyLayerProps,
   TileLayerProps,
@@ -225,10 +224,6 @@ type ArcLayer = BaseLayerProps &
     getHeight?: number | AccessorFunction;
     getTilt?: number | AccessorFunction;
   };
-
-type GreatCircleLayer = Omit<ArcLayer, '@@type'> & {
-  '@@type': 'GreatCircleLayer';
-};
 
 type TextLayer = BaseLayerProps &
   Pick<
@@ -684,7 +679,6 @@ type AnyLayer =
   | ScatterplotLayer
   | LineLayer
   | ArcLayer
-  | GreatCircleLayer
   | TextLayer
   | BitmapLayer
   | IconLayer

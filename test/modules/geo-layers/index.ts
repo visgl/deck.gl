@@ -6,7 +6,6 @@ import {test, expect} from 'vitest';
 
 import {
   A5Layer,
-  GreatCircleLayer,
   H3HexagonLayer,
   H3ClusterLayer,
   _WMSLayer as WMSLayer,
@@ -26,7 +25,6 @@ import {
 
 test('Top-level imports', () => {
   expect(A5Layer, 'A5Layer symbol imported').toBeTruthy();
-  expect(GreatCircleLayer, 'GreatCircleLayer symbol imported').toBeTruthy();
   expect(QuadkeyLayer, 'QuadkeyLayer symbol imported').toBeTruthy();
   expect(S2Layer, 'S2Layer symbol imported').toBeTruthy();
   expect(H3HexagonLayer, 'H3HexagonLayer symbol imported').toBeTruthy();
@@ -53,7 +51,6 @@ import './wms-layer.spec';
 import './quadkey-layer.spec';
 import './s2-layer.spec';
 import './trips-layer.spec';
-import './great-circle-layer.spec';
 import './h3-layers.spec';
 import './tile-3d-layer';
 import './terrain-layer.spec';
