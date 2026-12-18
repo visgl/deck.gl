@@ -151,7 +151,7 @@ export type QueryProps<Props> = {
   readonly [Key in keyof Props as NonNullable<Props[Key]> extends number ? Key : never]?: string;
 };
 
-// Constructors can infer _queryProps as an extension prop. Reject extra keys in that case too.
+/** Reject unknown query targets even when constructors infer _queryProps as an extension prop. */
 type LayerQueryProps<Props, Targets = QueryProps<Props & {opacity?: number}>> = Targets &
   (Props extends {_queryProps: infer Queries}
     ? Partial<Record<Exclude<keyof Queries, keyof Targets>, never>>
