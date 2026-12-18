@@ -151,6 +151,10 @@ export function processPickInfo(opts: {
   x: number;
   y: number;
   z?: number;
+  /**
+   * CSS position of the device pixel center that `z` was sampled at.
+   * Only the unprojection uses it: `x` and `y` stay the pointer position.
+   */
   depthPixel?: [number, number];
 }): Map<string | null, PickingInfo> {
   const {pickInfo, lastPickedInfo, mode, layers} = opts;
