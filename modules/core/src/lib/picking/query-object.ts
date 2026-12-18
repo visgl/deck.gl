@@ -122,7 +122,7 @@ export function getUniqueObjects({
           if (pickedObject) {
             uniqueColors.set(colorKey, {
               ...pickedObject,
-              color: pickedColor
+              pickedColor
             });
           } else {
             log.error('Picked non-existent layer. Is picking buffer corrupt?')();

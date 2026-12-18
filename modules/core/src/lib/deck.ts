@@ -72,6 +72,10 @@ import {CreateDeviceProps} from '@luma.gl/core';
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
 
+/** Recognize promises from other windows as well as the current window. */
+const isPromise = (value: unknown): value is PromiseLike<unknown> =>
+  typeof (value as PromiseLike<unknown> | null)?.then === 'function';
+
 const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 
 /** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
@@ -177,8 +181,8 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
    */
   _canvases?: (HTMLCanvasElement | string)[] | null;
 
-  /** Use an existing luma.gl GPU device. @note If not supplied, a new device will be created using props.deviceProps */
-  device?: Device | null;
+  /** Caller-owned GPU device. At construction, Deck also accepts a promise for the device. */
+  device?: Device | Promise<Device> | null;
 
   /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
@@ -234,8 +238,6 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
 
   /** Called once the GPU Device has been initiated. */
   onDeviceInitialized?: (device: Device) => void;
-  /** @deprecated Called once the WebGL context has been initiated. */
-  onWebGLInitialized?: (gl: WebGL2RenderingContext) => void;
   /** Called when the canvas resizes. */
   onResize?: (dimensions: {width: number; height: number}, canvasContext?: CanvasContext) => void;
   /** Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard. */
@@ -319,7 +321,6 @@ const defaultProps: DeckProps = {
   widgets: [],
 
   onDeviceInitialized: noop,
-  onWebGLInitialized: noop,
   onResize: noop,
   onViewStateChange: noop,
   onInteractionStateChange: noop,
@@ -472,14 +473,19 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
     this.viewState = this.props.initialViewState;
 
-    // See if we already have a device
-    if (props.device) {
-      this.device = props.device;
-      this._setDeviceCanvasContext(props.device);
-      this._useCanvas(getDeviceCanvas(props.device));
+    let deviceOrPromise = props.device ?? null;
+    if (isPromise(deviceOrPromise)) {
+      if (this._isMultiCanvasMode()) {
+        deviceOrPromise = deviceOrPromise.then(device => {
+          this._validateCanvasConfiguration({...this.props, device});
+          return device;
+        });
+      }
+    } else if (deviceOrPromise) {
+      this.device = deviceOrPromise;
+      this._setDeviceCanvasContext(deviceOrPromise);
+      this._useCanvas(getDeviceCanvas(deviceOrPromise));
     }
-
-    let deviceOrPromise: Device | Promise<Device> | null = this.device;
 
     // Attach a new luma.gl device to a WebGL2 context if supplied
     if (!deviceOrPromise && props.gl) {
@@ -514,10 +520,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     /** Captures the original loop so deferred startup can detect finalization or replacement. */
     const animationLoop = this.animationLoop;
-    if (deviceOrPromise instanceof Promise) {
+    if (isPromise(deviceOrPromise)) {
       deviceOrPromise.then(
-        () => {
+        device => {
           if (this.animationLoop === animationLoop) {
+            // A caller-supplied promise has no canvas to retain until it resolves.
+            if (!this._usedCanvas) {
+              this._useCanvas(getDeviceCanvas(device));
+            }
             animationLoop.start();
           }
         },
@@ -592,12 +602,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.stats.get('setProps Time').timeStart();
     props = resolveUndefinedProps(props);
 
-    if ('onLayerHover' in props) {
-      log.removed('onLayerHover', 'onHover')();
-    }
-    if ('onLayerClick' in props) {
-      log.removed('onLayerClick', 'onClick')();
-    }
     if (
       props.initialViewState &&
       // depth = 3 when comparing viewStates: viewId.position.0
@@ -647,7 +651,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       eventManagers: this.eventManagers
     });
 
-    if (props.device && props.device.id !== this.device?.id) {
+    if (props.device && !isPromise(props.device) && props.device.id !== this.device?.id) {
       this._useCanvas(getDeviceCanvas(props.device));
       const canvasContext = props.device.getDefaultCanvasContext();
       this.animationLoop?.stop();
@@ -666,7 +670,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
       log.log(`recreating animation loop for new device! id=${props.device.id}`)();
 
-      this.animationLoop = this._createAnimationLoop(props.device, props);
+      this.animationLoop = this._createAnimationLoop(props.device, this.props);
       this.animationLoop.start();
     }
 
@@ -786,20 +790,28 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return this.viewManager !== null;
   }
 
-  /** Get a list of views that are currently rendered */
+  /**
+   * Get a list of views that are currently rendered.
+   * @returns The rendered views, or an empty array until {@link Deck.isInitialized} is `true`.
+   */
   getViews(): View[] {
-    assert(this.viewManager);
-    return this.viewManager.views;
+    return this.viewManager?.views ?? [];
   }
 
-  /** Get a view by id */
+  /**
+   * Get a view by id.
+   * @param viewId The id of the view to look up.
+   * @returns The matching view, or `undefined` if no view has this id or
+   * until {@link Deck.isInitialized} is `true`.
+   */
   getView(viewId: string): View | undefined {
-    assert(this.viewManager);
-    return this.viewManager.getView(viewId);
+    return this.viewManager?.getView(viewId);
   }
 
-  /** Get a list of viewports that are currently rendered.
+  /**
+   * Get a list of viewports that are currently rendered.
    * @param rect If provided, only returns viewports within the given bounding box.
+   * @returns The rendered viewports, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   getViewports(rect?: {
     x: number;
@@ -808,8 +820,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     height?: number;
     canvasId?: string;
   }): Viewport[] {
-    assert(this.viewManager);
-    return this.viewManager.getViewports(rect);
+    return this.viewManager?.getViewports(rect) ?? [];
   }
 
   /**
@@ -837,7 +848,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return this.eventManagers[canvasId] || this.eventManager;
   }
 
-  /** Query the object rendered on top at a given point */
+  /**
+   * Query the object rendered on top at a given point
+   * @returns The picked object's info, or `null` if nothing is found or
+   * until {@link Deck.isInitialized} is `true`.
+   */
   async pickObjectAsync(opts: {
     /** x position in pixels */
     x: number;
@@ -852,6 +867,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If `true`, `info.coordinate` will be a 3D point by unprojecting the `x, y` screen coordinates onto the picked geometry. Default `false`. */
     unproject3D?: boolean;
   }): Promise<PickingInfo | null> {
+    if (!this.deckPicker) {
+      return null;
+    }
     const infos = (await this._pickAsync('pickObjectAsync', 'pickObject Time', opts)).result;
     return infos.length ? infos[0] : null;
   }
@@ -859,6 +877,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Query all objects rendered on top within a bounding box
    * @note Caveat: this method performs multiple async GPU queries, so state could potentially change between calls.
+   * @returns The unique picked objects' infos, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   async pickObjectsAsync(opts: {
     /** Left of the bounding box in pixels */
@@ -876,12 +895,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If specified, limits the number of objects that can be returned. */
     maxObjects?: number | null;
   }): Promise<PickingInfo[]> {
+    if (!this.deckPicker) {
+      return [];
+    }
     return await this._pickAsync('pickObjectsAsync', 'pickObjects Time', opts);
   }
 
   /**
    * Query the object rendered on top at a given point
    * @deprecated WebGL only. Use `pickObjectsAsync` instead
+   * @returns The picked object's info, or `null` if nothing is found or
+   * until {@link Deck.isInitialized} is `true`.
    */
   pickObject(opts: {
     /** x position in pixels */
@@ -897,6 +921,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If `true`, `info.coordinate` will be a 3D point by unprojecting the `x, y` screen coordinates onto the picked geometry. Default `false`. */
     unproject3D?: boolean;
   }): PickingInfo | null {
+    if (!this.deckPicker) {
+      return null;
+    }
     const infos = this._pick('pickObject', 'pickObject Time', opts).result;
     return infos.length ? infos[0] : null;
   }
@@ -904,6 +931,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Query all rendered objects at a given point
    * @deprecated WebGL only. Use `pickObjectsAsync` instead
+   * @returns The picked objects' infos, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   pickMultipleObjects(opts: {
     /** x position in pixels */
@@ -921,6 +949,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If `true`, `info.coordinate` will be a 3D point by unprojecting the `x, y` screen coordinates onto the picked geometry. Default `false`. */
     unproject3D?: boolean;
   }): PickingInfo[] {
+    if (!this.deckPicker) {
+      return [];
+    }
     opts.depth = opts.depth || 10;
     return this._pick('pickObject', 'pickMultipleObjects Time', opts).result;
   }
@@ -928,6 +959,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /**
    * Query all objects rendered on top within a bounding box
    * @deprecated WebGL only. Use `pickObjectsAsync` instead
+   * @returns The unique picked objects' infos, or an empty array until {@link Deck.isInitialized} is `true`.
    */
   pickObjects(opts: {
     /** Left of the bounding box in pixels */
@@ -945,6 +977,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     /** If specified, limits the number of objects that can be returned. */
     maxObjects?: number | null;
   }): PickingInfo[] {
+    if (!this.deckPicker) {
+      return [];
+    }
     return this._pick('pickObjects', 'pickObjects Time', opts);
   }
 
@@ -1310,7 +1345,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     assert(!props.canvas);
 
     assert(!props.gl);
-    assert(!props.device?.canvasContext || props.device.getDefaultCanvasContext().offscreenCanvas);
+    const device = props.device;
+    if (device && !isPromise(device)) {
+      assert(!device.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
+    }
   }
 
   private _createEventManager(root: HTMLElement): EventManager {
@@ -1660,14 +1698,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _getViews(): View[] {
     const {views} = this.props;
     const normalizedViews: View[] = Array.isArray(views)
-      ? views
+      ? [...views]
       : // If null, default to a full screen map view port
         views
         ? [views]
         : [new MapView({id: 'default-view'})];
     if (normalizedViews.length && this.props.controller) {
       // Backward compatibility: support controller prop
-      // Clone the view so that ViewManager._diffViews detects the change
+      // Clone the view so that ViewManager._diffViews detects the change.
+      // The array is a copy, so this doesn't write into the caller's views.
       normalizedViews[0] = normalizedViews[0].clone({controller: this.props.controller});
     }
     return normalizedViews;
@@ -1708,9 +1747,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       _pickRequest.canvasId = canvasId;
     }
 
-    if (this.layerManager) {
-      this.layerManager.context.mousePosition = {x: _pickRequest.x, y: _pickRequest.y};
-    }
+    // Also reached by map overlays, which forward the map's pointer events to this method
+    this.layerManager?.setMousePosition({x: _pickRequest.x, y: _pickRequest.y});
 
     _pickRequest.event = event;
   };
@@ -1761,13 +1799,15 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const cursor = this.props.getCursor(this.cursorState);
     if (this._isMultiCanvasMode()) {
       for (const target of Object.values(this._canvasManager.targets)) {
-        target.canvas.style.cursor = cursor;
+        if (target.canvas.style.cursor !== cursor) {
+          target.canvas.style.cursor = cursor;
+        }
       }
       return;
     }
 
     const container = this.props.parent || this.canvas;
-    if (container) {
+    if (container && container.style.cursor !== cursor) {
       container.style.cursor = cursor;
     }
   }
@@ -1807,11 +1847,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     this.props.onDeviceInitialized?.(this.device);
-    if (this.device.type === 'webgl') {
-      // Legacy callback - warn?
-      // @ts-expect-error gl is not visible on Device base class
-      this.props.onWebGLInitialized(this.device.gl);
-    }
 
     // timeline for transitions
     const timeline = new Timeline();
@@ -1896,7 +1931,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       clearCanvas?: boolean;
     }
   ) {
-    const {device, gl} = this.layerManager!.context;
+    const {device} = this.layerManager!.context;
+    // The WebGL context passed to the render callbacks; undefined on WebGPU
+    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
 
     this.props.onBeforeRender({device, gl});
 

@@ -9,6 +9,8 @@ and run `yarn start-local`.
 
 ## Examples Catalog
 
+- [Screen-space ambient occlusion](./experimental/ssao/) requires WebGPU.
+
 ### [Get-Started Examples](./get-started)
 
 These are intended to be absolutely minimal (in terms of application code,

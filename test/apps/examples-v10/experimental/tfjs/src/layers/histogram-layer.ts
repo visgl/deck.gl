@@ -80,7 +80,7 @@ export class HistogramLayer<DataT = any> extends CompositeLayer<
 
     this.setState({
       aggregationAttributes: attributeManager,
-      tfContext: CustomTFContext.getDefaultContext(context.gl)
+      tfContext: CustomTFContext.getDefaultContext(context.device.handle as WebGL2RenderingContext)
     });
   }
 

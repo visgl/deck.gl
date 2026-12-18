@@ -5,10 +5,10 @@
 /* global fetch */
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer, ArcLayer} from '@deck.gl/layers';
+import {GeoJsonLayer, ArcLayer} from '@deck.gl/react/layers';
 import {scaleQuantile} from 'd3-scale';
 
 import type {Color, PickingInfo, MapViewState} from '@deck.gl/core';
@@ -42,7 +42,6 @@ const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 40.7,
   zoom: 3,
-  maxZoom: 15,
   pitch: 30,
   bearing: 30
 };
@@ -118,37 +117,38 @@ export default function App({
 
   const arcs = useMemo(() => calculateArcs(data, selectedCounty), [data, selectedCounty]);
 
-  const layers = [
-    new GeoJsonLayer<CountyProperties>({
-      id: 'geojson',
-      data,
-      stroked: false,
-      filled: true,
-      getFillColor: [0, 0, 0, 0],
-      onClick: ({object}) => selectCounty(object),
-      pickable: true
-    }),
-    new ArcLayer<MigrationFlow>({
-      id: 'arc',
-      data: arcs,
-      getSourcePosition: d => d.source.properties.centroid,
-      getTargetPosition: d => d.target.properties.centroid,
-      getSourceColor: d => (d.value > 0 ? inFlowColors : outFlowColors)[d.quantile],
-      getTargetColor: d => (d.value > 0 ? outFlowColors : inFlowColors)[d.quantile],
-      getWidth: strokeWidth
-    })
-  ];
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
 
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={15}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <GeoJsonLayer<CountyProperties>
+          id="geojson"
+          data={data}
+          stroked={false}
+          filled={true}
+          getFillColor={[0, 0, 0, 0]}
+          onClick={({object}) => selectCounty(object)}
+          pickable={true}
+        />
+        <ArcLayer<MigrationFlow>
+          id="arc"
+          data={arcs}
+          getSourcePosition={d => d.source.properties.centroid}
+          getTargetPosition={d => d.target.properties.centroid}
+          getSourceColor={d => (d.value > 0 ? inFlowColors : outFlowColors)[d.quantile]}
+          getTargetColor={d => (d.value > 0 ? outFlowColors : inFlowColors)[d.quantile]}
+          getWidth={strokeWidth}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 
