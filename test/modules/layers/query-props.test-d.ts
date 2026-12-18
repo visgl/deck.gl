@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {ScenegraphLayerProps, SimpleMeshLayerProps} from '@deck.gl/mesh-layers';
+import type {HexagonLayerProps} from '@deck.gl/aggregation-layers';
+import type {TripsLayerProps} from '@deck.gl/geo-layers';
+import type {PointLabelLayerProps} from '@deck.gl/carto';
 import {test} from 'vitest';
 import {
   type ArcLayerProps,
@@ -37,4 +41,13 @@ test('composite query targets include numeric layer props', () => {
   // @ts-expect-error Composite query targets must also be numeric.
   const invalid: GeoJsonLayerProps['_queryProps'] = {filled: 'COUNT(*)'};
   void [polygons, invalid];
+});
+
+test('query targets follow layer props across packages', () => {
+  const scene: ScenegraphLayerProps['_queryProps'] = {sizeScale: 'MAX(size)'};
+  const mesh: SimpleMeshLayerProps['_queryProps'] = {sizeScale: 'MAX(size)'};
+  const hex: HexagonLayerProps['_queryProps'] = {radius: 'MAX(size)'};
+  const trips: TripsLayerProps['_queryProps'] = {currentTime: 'MAX(time)'};
+  const labels: PointLabelLayerProps['_queryProps'] = {radiusScale: 'MAX(size)'};
+  void [scene, mesh, hex, trips, labels];
 });

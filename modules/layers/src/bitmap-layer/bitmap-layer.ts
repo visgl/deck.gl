@@ -60,7 +60,7 @@ const defaultProps: DefaultProps<BitmapLayerProps> = {
 };
 
 /** All properties supported by BitmapLayer. */
-export type BitmapLayerProps = _BitmapLayerProps & LayerProps<_BitmapLayerProps>;
+export type BitmapLayerProps = _BitmapLayerProps & LayerProps;
 export type BitmapBoundingBox =
   | [left: number, bottom: number, right: number, top: number]
   | [Position, Position, Position, Position];

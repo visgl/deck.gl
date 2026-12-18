@@ -43,8 +43,7 @@ const defaultPosition = (row: any) => row.position;
 type ScatterplotColorAccessor<DataT> = ArrowAccessor<DataT, Color, FixedSizeList<Int | Float>>;
 
 /** All props supported by the ScatterplotLayer */
-export type ScatterplotLayerProps<DataT = unknown> = _ScatterplotLayerProps<DataT> &
-  LayerProps<_ScatterplotLayerProps<DataT>>;
+export type ScatterplotLayerProps<DataT = unknown> = _ScatterplotLayerProps<DataT> & LayerProps;
 
 /** Props added by the ScatterplotLayer */
 type _ScatterplotLayerProps<DataT> = ScatterplotColumnProps & {

@@ -65,8 +65,7 @@ const defaultProps: DefaultProps<LineLayerProps> = {
 };
 
 /** All properties supported by LineLayer. */
-export type LineLayerProps<DataT = unknown> = _LineLayerProps<DataT> &
-  LayerProps<_LineLayerProps<DataT>>;
+export type LineLayerProps<DataT = unknown> = _LineLayerProps<DataT> & LayerProps;
 
 /** Properties added by LineLayer. */
 type _LineLayerProps<DataT> = LineColumnProps & {

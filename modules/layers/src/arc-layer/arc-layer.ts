@@ -76,8 +76,7 @@ const defaultProps: DefaultProps<ArcLayerProps> = {
 };
 
 /** All properties supported by ArcLayer. */
-export type ArcLayerProps<DataT = unknown> = _ArcLayerProps<DataT> &
-  LayerProps<_ArcLayerProps<DataT>>;
+export type ArcLayerProps<DataT = unknown> = _ArcLayerProps<DataT> & LayerProps;
 
 /** Properties added by ArcLayer. */
 type _ArcLayerProps<DataT> = ArcColumnProps & {

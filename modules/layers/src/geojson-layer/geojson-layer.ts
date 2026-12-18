@@ -43,8 +43,7 @@ import {
 
 /** All properties supported by GeoJsonLayer */
 export type GeoJsonLayerProps<FeaturePropertiesT = unknown> =
-  _GeoJsonLayerProps<FeaturePropertiesT> &
-    CompositeLayerProps<_GeoJsonLayerProps<FeaturePropertiesT>>;
+  _GeoJsonLayerProps<FeaturePropertiesT> & CompositeLayerProps;
 
 /** Properties added by GeoJsonLayer */
 export type _GeoJsonLayerProps<FeaturePropertiesT> = {

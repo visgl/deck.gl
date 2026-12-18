@@ -34,8 +34,7 @@ function getColorUpdateTrigger(trigger: unknown, converted: boolean): unknown {
 /**
  * All properties supported by `PolygonLayer`.
  */
-export type PolygonLayerProps<DataT = unknown> = _PolygonLayerProps<DataT> &
-  CompositeLayerProps<_PolygonLayerProps<DataT>>;
+export type PolygonLayerProps<DataT = unknown> = _PolygonLayerProps<DataT> & CompositeLayerProps;
 
 /**
  * Properties added by `PolygonLayer`.

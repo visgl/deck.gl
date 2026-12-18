@@ -152,13 +152,13 @@ export type QueryProps<Props> = {
 };
 
 /** Reject unknown query targets even when constructors infer _queryProps as an extension prop. */
-type LayerQueryProps<Props, Targets = QueryProps<Props & {opacity?: number}>> = Targets &
+type LayerQueryProps<Props, Targets> = Targets &
   (Props extends {_queryProps: infer Queries}
     ? Partial<Record<Exclude<keyof Queries, keyof Targets>, never>>
     : {});
 
 /** Base layer props, optionally including numeric targets supplied by a layer. */
-export type LayerProps<ExtraProps = {}> = {
+export interface LayerProps<ExtraProps = {}> {
   /**
    * Unique identifier of the layer.
    */
@@ -170,7 +170,10 @@ export type LayerProps<ExtraProps = {}> = {
   /** SQL executed on an Arrow table or URL supplied to `data`. Requires a SQL parser. */
   query?: string | null;
   /** Experimental scalar aggregates evaluated against the loaded Arrow table. */
-  _queryProps?: LayerQueryProps<ExtraProps> | null;
+  _queryProps?: LayerQueryProps<
+    ExtraProps,
+    QueryProps<Omit<this, '_queryProps'> & ExtraProps>
+  > | null;
   /** Adds or overrides named Arrow functions for this layer’s SQL accessors. */
   sqlFunctions?: SQLFunctions | null;
   /**
@@ -355,10 +358,9 @@ export type LayerProps<ExtraProps = {}> = {
 
   /** (Advanced) supply variable-width attribute size externally */
   startIndices?: NumericArray | null;
-};
+}
 
-/** Shared composite props with numeric query targets supplied by the concrete layer. */
-export type CompositeLayerProps<ExtraProps = {}> = LayerProps<ExtraProps> & {
+export type CompositeLayerProps = LayerProps & {
   /** (Experimental) override sub layer props. Only works on a composite layer. */
   _subLayerProps?: {
     [subLayerId: string]: {

@@ -124,8 +124,7 @@ type _PathLayerProps<DataT> = {
   getWidth?: ArrowAccessor<DataT, number | number[]>;
 };
 
-export type PathLayerProps<DataT = unknown> = _PathLayerProps<DataT> &
-  LayerProps<_PathLayerProps<DataT>>;
+export type PathLayerProps<DataT = unknown> = _PathLayerProps<DataT> & LayerProps;
 
 const DEFAULT_COLOR = [0, 0, 0, 255] as const;
 
