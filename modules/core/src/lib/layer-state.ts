@@ -36,6 +36,13 @@ export type ChangeFlags = {
 };
 
 export default class LayerState<LayerT extends Layer> extends ComponentState<LayerT> {
+  /** Aggregate request shared by successive owners of this state. */
+  queryPropsRequest?: {
+    source: unknown;
+    queries: Record<string, string | undefined>;
+    pending: boolean;
+  };
+
   /** Evaluation of SQL accessors for the current loaded data. */
   accessorQueries?: {
     source: unknown;

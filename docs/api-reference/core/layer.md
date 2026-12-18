@@ -362,6 +362,32 @@ can optimize loading based on the supplied query. When the layer has a custom
 `fetch`, SQL runs on the Arrow table returned by that function. Deck loads the SQL
 parser on first use.
 
+#### `_queryProps` (object, experimental) {#queryprops}
+
+Map numeric layer props to SQL aggregate expressions over the loaded Arrow table.
+For example, if all populations are positive, this draws the largest city with a
+100-pixel radius, regardless of the population range.
+
+```ts
+new ScatterplotLayer({
+  data: cities,
+  getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
+  getRadius: {sql: 'population'},
+  radiusUnits: 'pixels',
+  _queryProps: {radiusScale: '100 / MAX(population)'},
+  transitions: {radiusScale: 500}
+});
+```
+
+Deck evaluates these expressions together after `query` and `dataTransform`. Each
+expression must produce one finite number. Use aggregates such as `MIN`, `MAX`,
+`AVG`, `SUM` or `COUNT` around column references. An invalid expression or
+nonnumeric target reports a layer error.
+
+The layer uses its declarative values until the first result arrives. New values
+can start uniform transitions. Removing a query restores the latest caller value.
+The original props and rows stay unchanged.
+
 #### SQL accessor inputs
 
 Accessors that accept Arrow columns also accept `{sql: string}`. The expression

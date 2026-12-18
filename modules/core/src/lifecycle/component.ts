@@ -13,6 +13,7 @@ import {
 } from './constants';
 import type {Vector} from 'apache-arrow';
 import {PropType} from './prop-types';
+import type ComponentState from './component-state';
 import {createProps} from './create-props';
 
 let counter = 0;
@@ -35,6 +36,8 @@ export default class Component<PropsT extends {} = {}> {
   id: string;
   props: StatefulComponentProps<PropsT>;
   count: number;
+  /** State attached by the lifecycle owner during initialization. */
+  internalState: ComponentState<this> | null = null;
 
   constructor(...propObjects: Partial<PropsT>[]) {
     // Merge supplied props with default props and freeze them.
@@ -44,6 +47,15 @@ export default class Component<PropsT extends {} = {}> {
 
     this.id = this.props.id; // The layer's id, used for matching with layers from last render cycle
     this.count = counter++; // Keep track of how many layer instances you are generating
+  }
+
+  /**
+   * @internal Replace synchronous finite numeric prop overrides without changing declarative props.
+   * Calls during update or draw take effect on the following update.
+   * Pass null to clear overrides. Requires initialized lifecycle state.
+   */
+  protected _setDerivedProps(overrides: Partial<PropsT> | null): void {
+    this.internalState?._setDerivedProps(overrides as Partial<this['props']> | null);
   }
 
   // clone this layer with modified props

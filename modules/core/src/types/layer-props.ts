@@ -146,10 +146,13 @@ export type LayerDataSource<DataType> =
   | Promise<LayerData<DataType> | ArrowTableResult | LayerDataStream<DataType>>
   | null;
 
-/**
- * Base Layer prop types
- */
-export type LayerProps = {
+/** Experimental SQL expressions for numeric layer props. */
+export type QueryProps<Props> = {
+  readonly [Key in keyof Props as NonNullable<Props[Key]> extends number ? Key : never]?: string;
+};
+
+/** Base layer props, optionally including numeric targets supplied by a layer. */
+export type LayerProps<ExtraProps = Record<string, number>> = {
   /**
    * Unique identifier of the layer.
    */
@@ -160,6 +163,8 @@ export type LayerProps = {
   data?: unknown;
   /** SQL executed on an Arrow table or URL supplied to `data`. Requires a SQL parser. */
   query?: string | null;
+  /** Experimental scalar aggregates evaluated against the loaded Arrow table. */
+  _queryProps?: QueryProps<ExtraProps & {opacity?: number}> | null;
   /** Adds or overrides named Arrow functions for this layer’s SQL accessors. */
   sqlFunctions?: SQLFunctions | null;
   /**
