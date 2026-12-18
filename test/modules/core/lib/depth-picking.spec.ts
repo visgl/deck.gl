@@ -5,20 +5,33 @@
 import {test, expect} from 'vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
-import {Deck, MapView, _GlobeView as GlobeView, GlobeViewport} from '@deck.gl/core';
+import {
+  Deck,
+  MapView,
+  _GlobeView as GlobeView,
+  GlobeViewport,
+  WebMercatorViewport
+} from '@deck.gl/core';
 import type {DeckProps, Layer} from '@deck.gl/core';
 import {SolidPolygonLayer, BitmapLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {PathStyleExtension} from '@deck.gl/extensions';
-import {getDepthSamplePixel} from '@deck.gl/core/lib/picking/pick-info';
+import {getDepthSamplePixel, getEmptyPickingInfo} from '@deck.gl/core/lib/picking/pick-info';
 
+/** Width and height of the test canvas in CSS pixels. */
 const SIZE = 400;
+/** Longitude of the view center and of the test layers. */
 const LONGITUDE = -122.4;
+/** Latitude of the view center and of the test layers. */
 const LATITUDE = 37.75;
+/** Altitude of the raised test layers, in meters. */
 const POLYGON_ALTITUDE = 100;
 
+/** View types that the test cases use. */
 type TestViews = MapView | GlobeView;
+/** Deck props for the test views. */
 type TestDeckProps = DeckProps<TestViews>;
 
+/** Sets the props and resolves after a render that leaves no layer update pending. */
 function updateDeckProps(deck: Deck<TestViews>, props: TestDeckProps): Promise<void> {
   return new Promise(resolve => {
     deck.setProps({
@@ -71,6 +84,7 @@ async function measureAltitudeError(
   return maxError;
 }
 
+/** Returns a raised square of `halfSize` degrees around the view center. */
 function getQuad(halfSize: number): [number, number, number][] {
   return [
     [LONGITUDE - halfSize, LATITUDE - halfSize, POLYGON_ALTITUDE],
@@ -80,6 +94,7 @@ function getQuad(halfSize: number): [number, number, number][] {
   ];
 }
 
+/** Returns a pickable SolidPolygonLayer with one raised square. */
 function makePolygonLayer(halfSize: number) {
   return new SolidPolygonLayer({
     id: 'quad',
@@ -90,6 +105,7 @@ function makePolygonLayer(halfSize: number) {
   });
 }
 
+/** Returns a pickable BitmapLayer on the ground around the view center. */
 function makeBitmapLayer(halfSize: number) {
   return new BitmapLayer({
     id: 'bitmap',
@@ -99,6 +115,7 @@ function makeBitmapLayer(halfSize: number) {
   });
 }
 
+/** Tilted test views, with the half size of the layers that fit in each view. */
 const VIEWS: Record<string, {props: TestDeckProps; halfSize: number}> = {
   MapView: {
     props: {
@@ -153,6 +170,7 @@ void main() {
 
 // A filled circle whose wide dashed stroke covers most of it. The stroke gaps take the fill
 // color through a second picking filter call in PathStyleExtension.
+/** Returns a pickable raised ScatterplotLayer circle with a wide dashed stroke. */
 function makeDashedCircleLayer(halfSize: number) {
   // Small enough that the view holds several dashes and gaps.
   const radius = halfSize * 14e3;
@@ -172,6 +190,7 @@ function makeDashedCircleLayer(halfSize: number) {
   });
 }
 
+/** Test layer factories, with the altitude of the surface that each layer draws. */
 const LAYERS: Record<string, [(halfSize: number) => Layer, number]> = {
   SolidPolygonLayer: [makePolygonLayer, POLYGON_ALTITUDE],
   BitmapLayer: [makeBitmapLayer, 0],
@@ -202,13 +221,22 @@ test('depthPicking#BitmapLayer in a tilted MapView on WebGPU', async context => 
 
 // GlobeView draws with a GlobeViewport only at zoom 12 and below. Above that it falls back to
 // a WebMercatorViewport, which the tilted GlobeView cases above use.
+/** Zoom of the tilted GlobeView case, where it draws with a GlobeViewport. */
 const GLOBE_ZOOM = 11;
-// The nadir views look straight down at each picked point at the highest GlobeViewport zoom.
+/**
+ * Zoom of the nadir views, which look straight down at each picked point.
+ * It is the highest GlobeViewport zoom.
+ */
 const GLOBE_NADIR_ZOOM = 12;
+/** Half size of the globe grid, in degrees. */
 const GLOBE_GRID_HALF_SIZE = 0.5;
-// Each flat 0.01 degree cell is at most 5 cm below the sphere through its corners.
+/**
+ * Size of one grid cell, in degrees.
+ * Each flat cell is at most 5 cm below the sphere through its corners.
+ */
 const GLOBE_GRID_CELL_SIZE = 0.01;
 
+/** Returns a pickable SolidPolygonLayer grid of small raised cells that follows the globe. */
 function makeGlobeGridLayer() {
   const cells: {polygon: [number, number, number][]}[] = [];
   const size = GLOBE_GRID_CELL_SIZE;
@@ -315,6 +343,35 @@ test('depthPicking#getDepthSamplePixel', () => {
     deviceY: 17,
     center: [6.75, 41.25]
   });
+});
+
+// A view edge at x = 200.5 cuts the device pixel from x = 200 to x = 201. The draw of the inset
+// does not write that pixel, because the pixel center is outside the inset. So the main view
+// must unproject the depth sample.
+test('depthPicking#a view edge that cuts the sampled pixel does not select that view', () => {
+  const viewState = {longitude: LONGITUDE, latitude: LATITUDE, zoom: 12, pitch: 60};
+  const main = new WebMercatorViewport({id: 'main', width: SIZE, height: SIZE, ...viewState});
+  const inset = new WebMercatorViewport({
+    id: 'inset',
+    width: 200.5,
+    height: SIZE,
+    ...viewState,
+    longitude: LONGITUDE + 10
+  });
+  const z = 0.9;
+  const getCoordinate = (depthPixel: [number, number]) =>
+    getEmptyPickingInfo({viewports: [main, inset], pixelRatio: 1, x: 190, y: 200, z, depthPixel})
+      .coordinate;
+
+  const outside = getCoordinate([200.5, 200.5]);
+  expect(outside, 'the center is outside the inset: the main view unprojects').toEqual(
+    main.unproject([200.5, 200.5, z])
+  );
+  expect(outside, 'the inset does not unproject').not.toEqual(inset.unproject([200.5, 200.5, z]));
+
+  expect(getCoordinate([199.5, 200.5]), 'the center is in the inset: the inset unprojects').toEqual(
+    inset.unproject([199.5, 200.5, z])
+  );
 });
 
 // A pick radius finds the polygon a few pixels away from the pointer, so the depth comes from

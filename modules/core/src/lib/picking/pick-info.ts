@@ -65,13 +65,7 @@ export function getEmptyPickingInfo({
   // radius, that pixel can be in a different viewport than the pointer.
   let unprojectViewport = pickedViewport;
   if (z !== undefined && depthPixel && viewports.length > 1) {
-    const devicePixelSize = 1 / pixelRatio;
-    unprojectViewport = getViewportFromCoordinates(pickInfo?.pickedViewports || viewports, {
-      x: depthPixel[0] - devicePixelSize / 2,
-      y: depthPixel[1] - devicePixelSize / 2,
-      width: devicePixelSize,
-      height: devicePixelSize
-    });
+    unprojectViewport = getViewportAtPoint(pickInfo?.pickedViewports || viewports, depthPixel);
   }
   let coordinate: number[] | null | undefined;
   if (unprojectViewport) {
@@ -272,13 +266,30 @@ export function getLayerPickingInfo({
    Returns first viewport if no match */
 function getViewportFromCoordinates(
   viewports: Viewport[],
-  pixel: {x: number; y: number; width?: number; height?: number}
+  pixel: {x: number; y: number}
 ): Viewport {
   // find the last viewport that contains the pixel
   for (let i = viewports.length - 1; i >= 0; i--) {
     const viewport = viewports[i];
     if (viewport.containsPixel(pixel)) {
       return viewport;
+    }
+  }
+  return viewports[0];
+}
+
+/**
+ * Returns the last viewport that contains a point, or the first viewport if none contains it.
+ * A viewport contains its left and top edges, but not its right and bottom edges.
+ * A draw writes a pixel only when the pixel center is in its viewport. So a test of the center
+ * gives the viewport that drew a depth sample, also when a view edge cuts the pixel.
+ */
+function getViewportAtPoint(viewports: Viewport[], point: [number, number]): Viewport {
+  const [px, py] = point;
+  for (let i = viewports.length - 1; i >= 0; i--) {
+    const {x, y, width, height} = viewports[i];
+    if (px >= x && px < x + width && py >= y && py < y + height) {
+      return viewports[i];
     }
   }
   return viewports[0];
