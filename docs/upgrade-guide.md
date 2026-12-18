@@ -119,6 +119,10 @@ Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
 
+### BrushingExtension
+
+`brushingRadius` is now measured in meters on `MapView` below zoom 12. The brushing circle grows by 1/cos(latitude), for example 2x at 60°. Lower a radius that was tuned by eye at low zoom.
+
 ### GreatCircleLayer
 
 `GreatCircleLayer`, deprecated since v8.2, is removed from `@deck.gl/geo-layers`, `deck.gl` and `@deck.gl/react/wrappers/geo-layers`.
@@ -306,6 +310,15 @@ For `Tile3DLayer`, replace `loadOptions.tileset.maximumMemoryUsage`, in megabyte
 Import vector and matrix namespaces such as `vec3` and `mat4` from `@math.gl/core/matrix`; their old subpaths are removed. Replace `WINDING.CLOCKWISE` and `WINDING.COUNTER_CLOCKWISE` with `'clockwise'` and `'counter-clockwise'`.
 
 The `@loaders.gl/gis` helpers move to `@loaders.gl/core/geoarrow`: use `convertGeojsonToBinaryFeatureCollection` and `convertBinaryFeatureCollectionToGeojson` instead of `geojsonToBinary` and `binaryToGeojson`.
+
+### Legacy meter sizes
+
+The `legacyMeterSizes` option, a stop-gap added in v8.5 to keep the earlier approximate meter sizes in `MapView`, is removed. Setting it has no effect, and meter sizes always follow the Web Mercator projection.
+
+| Removed | Use |
+| --- | --- |
+| `legacyMeterSizes` in `MapView` and `WebMercatorViewport` | `radiusUnits`, `widthUnits` or `sizeUnits` set to `'common'` for sizes that should not vary with latitude. See the [unit system](./developer-guide/coordinate-systems.md#supported-units) |
+| `project.pseudoMeters` shader uniform | No replacement |
 
 ### Viewport
 

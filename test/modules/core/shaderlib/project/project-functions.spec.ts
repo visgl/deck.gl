@@ -132,8 +132,7 @@ const mercatorReference = new WebMercatorViewport({
   longitude: TEST_COORDINATE_ORIGIN[0],
   latitude: TEST_COORDINATE_ORIGIN[1],
   zoom: firstPersonViewport.zoom,
-  position: [10, 20, 100],
-  legacyMeterSizes: true
+  position: [10, 20, 100]
 });
 for (const coordinateSystem of [
   'default',

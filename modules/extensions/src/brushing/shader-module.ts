@@ -45,8 +45,7 @@ const vertex = /* glsl */ `
     vec3 target_commonspace = project_position(vec3(brushing.mousePos, 0.0));
     float distance = length((target_commonspace - source_commonspace) / project.commonUnitsPerMeter);
     if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR &&
-        project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC &&
-        project.pseudoMeters == false) {
+        project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
       // Below the auto-offset zoom commonUnitsPerMeter is equatorial; scale by latitude so the
       // radius is true meters, as project_size() does
       distance /= project_size_at_latitude(0.5 * (brushing.mousePos.y + position.y));
@@ -127,8 +126,7 @@ fn brushing_isPointInRange(position: vec2<f32>) -> bool {
   let targetCommon = project_position_vec3_f32(vec3<f32>(brushing.mousePos, 0.0));
   var distance = length((targetCommon - sourceCommon) / project.commonUnitsPerMeter);
   if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR &&
-      project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC &&
-      project.pseudoMeters == 0) {
+      project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
     // Below the auto-offset zoom commonUnitsPerMeter is equatorial; scale by latitude so the
     // radius is true meters, as in the GLSL version
     distance /= _project_size_at_latitude(0.5 * (brushing.mousePos.y + position.y));

@@ -80,7 +80,6 @@ const testCases: TestCase[] = [
         onBeforeRender: setMousePosition,
         overrides: {
           globe: {
-            skip: ['webgpu'],
             imageDiffOptions: {threshold: 0.985}
           }
         }
@@ -110,9 +109,6 @@ const testCases: TestCase[] = [
     }
   ]);
 
-describe.each([
-  'webgl'
-  // 'webgpu'
-] as const)('%s', deviceType => {
+describe.each(['webgl', 'webgpu'] as const)('%s', deviceType => {
   runRenderTestSuite(testCases, deviceType);
 });
