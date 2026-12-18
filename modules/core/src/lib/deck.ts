@@ -524,7 +524,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       deviceOrPromise.then(
         device => {
           if (this.animationLoop === animationLoop) {
-            if (props.device) {
+            // A caller-supplied promise has no canvas to retain until it resolves.
+            if (!this._usedCanvas) {
               this._useCanvas(getDeviceCanvas(device));
             }
             animationLoop.start();
@@ -598,10 +599,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /** Partially update props */
   setProps(props: DeckProps<ViewsT>): void {
-    // Only construction accepts a device promise. Wrappers may resend that same promise.
-    if (isPromise(props.device)) {
-      assert(props.device === this.props.device);
-    }
     this.stats.get('setProps Time').timeStart();
     props = resolveUndefinedProps(props);
 

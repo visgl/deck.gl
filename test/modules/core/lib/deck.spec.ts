@@ -337,7 +337,7 @@ test('Deck#constructor', async () => {
   console.log('Deck constructor did not throw');
 });
 
-test('Deck#waits for a caller-owned device and accepts the same promise on updates', async () => {
+test('Deck#waits for the initial device promise and ignores subsequent promises', async () => {
   const pending = createDeferred<Device>();
   const onDeviceInitialized = vi.fn();
   const deck = new Deck({width: 1, height: 1, device: pending.promise, onDeviceInitialized});
@@ -349,7 +349,9 @@ test('Deck#waits for a caller-owned device and accepts the same promise on updat
     await waitForRender(deck);
     expect(onDeviceInitialized).toHaveBeenCalledExactlyOnceWith(device);
     expect(deck.getCanvas()).toBe(device.getDefaultCanvasContext().canvas);
-    expect(() => deck.setProps({device: Promise.resolve(device)})).toThrow();
+    deck.setProps({device: Promise.resolve(device)});
+    await sleep(0);
+    expect(onDeviceInitialized).toHaveBeenCalledOnce();
   } finally {
     deck.finalize();
   }
