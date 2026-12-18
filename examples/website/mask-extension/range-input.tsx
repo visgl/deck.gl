@@ -4,11 +4,11 @@
 
 /* global requestAnimationFrame, cancelAnimationFrame */
 import React, {useEffect, useState} from 'react';
-import {styled, withStyles} from '@material-ui/core/styles';
-import Slider from '@material-ui/core/Slider';
-import Button from '@material-ui/core/IconButton';
-import PlayIcon from '@material-ui/icons/PlayArrow';
-import PauseIcon from '@material-ui/icons/Pause';
+import {styled} from '@mui/material/styles';
+import Slider from '@mui/material/Slider';
+import Button from '@mui/material/IconButton';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import PauseIcon from '@mui/icons-material/Pause';
 
 const PositionContainer = styled('div')({
   position: 'absolute',
@@ -21,20 +21,16 @@ const PositionContainer = styled('div')({
   alignItems: 'center'
 });
 
-const SliderInput = withStyles({
-  root: {
-    marginLeft: 12,
-    width: '40%',
+const SliderInput = styled(Slider)({
+  marginLeft: 12,
+  width: '40%',
+  color: '#f5f1d8',
+  '& .MuiSlider-valueLabel': {
+    whiteSpace: 'nowrap',
+    background: 'none',
     color: '#f5f1d8'
-  },
-  valueLabel: {
-    '& span': {
-      whiteSpace: 'nowrap',
-      background: 'none',
-      color: '#f5f1d8'
-    }
   }
-})(Slider);
+});
 
 export default function RangeInput({
   min,

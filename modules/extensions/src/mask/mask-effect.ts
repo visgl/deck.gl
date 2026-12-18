@@ -4,7 +4,7 @@
 
 import {Layer, Viewport, Effect, EffectContext, PreRenderOptions, log} from '@deck.gl/core';
 import type {Texture} from '@luma.gl/core';
-import {equals} from '@math.gl/core';
+import {equals} from '@math.gl/core/matrix';
 import MaskPass from './mask-pass';
 import {
   joinLayerBounds,
@@ -48,8 +48,12 @@ export default class MaskEffect implements Effect {
   private maskPass?: MaskPass;
   private maskMap?: Texture;
   private lastViewport?: Viewport;
+  /** The owning Deck, to read the app's `layerFilter` when the masks are drawn. */
+  private context?: EffectContext;
 
-  setup({device}: EffectContext) {
+  setup(context: EffectContext) {
+    this.context = context;
+    const {device} = context;
     this.dummyMaskMap = device.createTexture({
       width: 1,
       height: 1
@@ -61,7 +65,6 @@ export default class MaskEffect implements Effect {
 
   preRender({
     layers,
-    layerFilter,
     viewports,
     onViewportActive,
     views,
@@ -77,10 +80,13 @@ export default class MaskEffect implements Effect {
 
     const maskLayers = layers.filter(l => l.props.visible && l.props.operation.includes('mask'));
     if (maskLayers.length === 0) {
+      const removedMasks = this.masks !== null;
       this.masks = null;
       this.channels.length = 0;
+      this._updateMaskedAggregations(layers, removedMasks);
       return {didRender};
     }
+    const previousMasks = this.masks;
     this.masks = {};
 
     // Map layers to channels
@@ -88,6 +94,11 @@ export default class MaskEffect implements Effect {
     // TODO - support multiple views
     const viewport = viewports[0];
     const viewportChanged = !this.lastViewport || !this.lastViewport.equals(viewport);
+
+    // A mask channel holds all mask layers of a group. Do not use the layerFilter of this draw:
+    // an interleaved overlay draws each map slot with a filter for that slot only, and the mask
+    // is drawn again only when it or the viewport changes. The app's own layerFilter still applies.
+    const layerFilter = this.context?.deck?.props.layerFilter ?? null;
 
     for (const maskId in channelMap) {
       const result = this._renderChannel(channelMap[maskId], {
@@ -101,8 +112,21 @@ export default class MaskEffect implements Effect {
       didRender ||= result;
     }
 
-    // debugFBO(this.maskMap, {opaque: true});
+    const channelRemoved =
+      previousMasks && Object.keys(previousMasks).some(id => !this.masks?.[id]);
+    this._updateMaskedAggregations(layers, didRender || Boolean(channelRemoved));
     return {didRender};
+  }
+
+  /** Refreshes aggregations after the mask texture for this frame is available. */
+  private _updateMaskedAggregations(layers: Layer[], maskChanged: boolean): void {
+    const props = this.getShaderModuleProps();
+    for (const layer of layers) {
+      const aggregation = layer as Layer & {
+        _updateAggregationMask?: (props: Record<string, unknown>, maskChanged: boolean) => void;
+      };
+      aggregation._updateAggregationMask?.(props.mask, maskChanged);
+    }
   }
 
   /* eslint-disable-next-line complexity */
@@ -191,6 +215,8 @@ export default class MaskEffect implements Effect {
           views,
           effects,
           shaderModuleProps: {
+            // Mask writers must not bind the attachment they are rendering into.
+            mask: {maskMap: this.dummyMaskMap, maskChannels: null},
             project: {
               devicePixelRatio: 1
             }
@@ -275,7 +301,7 @@ export default class MaskEffect implements Effect {
 
   cleanup(): void {
     if (this.dummyMaskMap) {
-      this.dummyMaskMap.delete();
+      this.dummyMaskMap.destroy();
       this.dummyMaskMap = undefined;
     }
 

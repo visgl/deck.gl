@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {TypeScriptCRSInput} from '@math.gl/geospatial/projection/core';
+import type {TypeScriptCRSInput} from '@math.gl/geospatial/projection-core';
 
 import {Pan, DoubleClickDrag, Pinch, Tap} from 'mjolnir.js';
 import type {PanRecognizerOptions, PinchRecognizerOptions, TapRecognizerOptions} from 'mjolnir.js';
@@ -44,12 +44,3 @@ export type RecognizerOptions = {
   dblclick?: Omit<TapRecognizerOptions, 'event' | 'enable'>;
   click?: Omit<TapRecognizerOptions, 'event' | 'enable'>;
 };
-
-/**
- * @deprecated Use string constants directly
- */
-export const OPERATION = {
-  DRAW: 'draw',
-  MASK: 'mask',
-  TERRAIN: 'terrain'
-} as const;

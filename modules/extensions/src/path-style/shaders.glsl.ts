@@ -15,18 +15,18 @@
  *    At the dash injection point, the pre-offset stroke half-width is in common units for a
  *    flat path but pixels for a billboarded path, whose conversion also includes
  *    `project.focalDistance`.
- * 3. **Half-widths along the path** — the units of `vPathPosition.y`, tested by the fragment
+ * 3. **Half-widths along the path** — the units of `vDashSegment.x`, tested by the fragment
  *    shader. One unit spans `dashWidthPixels` screen pixels.
  *
  * Convert explicitly whenever a value crosses these spaces. Mixing them directly makes dash
  * period or phase depend on billboard, elevation, or offset configuration.
  */
 export type Defines = {
-  // Defines passed externally
+  // Defines added to the assembled shader variants.
   /**
-   * Enable high precision dash rendering.
+   * Continue dash phase across the complete path.
    */
-  HIGH_PRECISION_DASH?: boolean;
+  DASH_MODE_PATH?: boolean;
   /**
    * Set whenever the dash shaders are injected. It guards PathLayer's additional arclength
    * varyings and the dash stage of the shared PathStyle pipeline.
@@ -47,9 +47,8 @@ export type Defines = {
  * avoids making their result depend on the order in which the capability shaders are merged.
  * It also owns their deferred fragment rejection, after PathLayer has evaluated derivatives.
  */
-export const pathStylePipelineShaders = {
-  inject: {
-    'glsl:vs:#main-end': `
+export const pathStylePipelineInjections = {
+  'glsl:vs:#main-end': `
 #ifdef PATH_STYLE_OFFSET
   float offsetWidth = abs(instanceOffsets * 2.0) + 1.0;
   float offsetDir = sign(instanceOffsets);
@@ -57,7 +56,7 @@ export const pathStylePipelineShaders = {
   vPathPosition.y *= offsetWidth;
   vPathLength *= offsetWidth;
 #ifdef DASH_ENABLED
-  vPathBounds *= offsetWidth;
+  vDashSegment *= offsetWidth;
 #endif
 #endif
 
@@ -69,7 +68,7 @@ float strokeHalfWidth = width.x;
 strokeHalfWidth /= offsetWidth;
 #endif
 
-// How many screen pixels one unit of vPathPosition.y covers. Flat paths extrude in common space;
+// How many screen pixels one unit of vDashSegment.x covers. Flat paths extrude in common space;
 // billboarded paths extrude in clip space, whose conversion also includes focalDistance.
 float dashWidthPixels = path.billboard
   ? strokeHalfWidth * project.focalDistance
@@ -90,7 +89,7 @@ if (pathStyle.dashUnits == 1) {
 }
 pathStyle_dashArray = instanceDashArrays * (dashUnitPixels / dashWidthPixels);
 
-#ifdef HIGH_PRECISION_DASH
+#ifdef DASH_MODE_PATH
 // instanceDashOffsets accumulates common-space distance on the CPU. Convert it to pixels, then
 // divide by the pixel half-width so both extrusion branches use the same dash coordinate.
 vec2 dashOffsetAndLength = (instanceDashOffsets * project.scale) / dashWidthPixels;
@@ -98,7 +97,7 @@ pathStyle_dashPathLength = dashOffsetAndLength.y;
 
 // Reduce the phase into the first period here rather than in the fragment shader. On a long
 // path at high zoom the raw offset reaches into the millions, and adding the much smaller
-// vPathPosition.y to it in fp32 loses the latter entirely, freezing the pattern mid-segment.
+// vDashSegment.x to it in fp32 loses the latter entirely, freezing the pattern mid-segment.
 // The dash function is periodic, so this discards nothing - but it has to be reduced modulo
 // whichever period the fragment stage will actually test against, hence dashAlignMode here.
 float dashUnitLength = pathStyle_dashArray.x + pathStyle_dashArray.y;
@@ -112,7 +111,7 @@ pathStyle_dashPathLength = 0.0;
 #endif
 #endif
 `,
-    'glsl:fs:#main-end': `
+  'glsl:fs:#main-end': `
 #ifdef DASH_ENABLED
   // PathLayer computes analytic-edge derivatives in its fragment body. A discard in
   // #main-start can remove helper invocations and make those derivatives undefined, so all
@@ -149,12 +148,10 @@ pathStyle_dashPathLength = 0.0;
 #endif
 #endif
 `
-  }
 };
 
-export const dashShaders = {
-  inject: {
-    'glsl:vs:#decl': `
+export const dashInjections = {
+  'glsl:vs:#decl': `
 // Also declared in the fragment stage. The vertex stage needs dashAlignMode so that it can
 // reduce the dash phase modulo the same period the fragment stage will test against, and
 // dashUnits to scale the dash array into that period's units.
@@ -165,12 +162,15 @@ layout(std140) uniform pathStyleUniforms {
 } pathStyle;
 `,
 
-    'glsl:fs:#decl': `
+  'glsl:fs:#decl': `
 layout(std140) uniform pathStyleUniforms {
   float dashAlignMode;
   bool dashGapPickable;
   highp int dashUnits;
 } pathStyle;
+
+// [position along the source segment, complete source-segment length]
+in vec2 vDashSegment;
 
 // Integral of the dash square wave from 0 to position, i.e. how much solid stroke lies before it.
 float dashPatternIntegral(float position, float solidLength, float unitLength) {
@@ -205,15 +205,15 @@ float dashPatternCoverage(
 }
 `,
 
-    // if given position is in the gap part of the dashed line
-    // dashArray.x: solid stroke length, relative to width
-    // dashArray.y: gap length, relative to width
-    // alignMode:
-    // 0 - no adjustment
-    // o----     ----     ----     ---- o----     -o----     ----     o
-    // 1 - stretch to fit, draw half dash at each end for nicer joints
-    // o--    ----    ----    ----    --o--      --o--     ----     --o
-    'glsl:fs:#main-start': `
+  // if given position is in the gap part of the dashed line
+  // dashArray.x: solid stroke length, relative to width
+  // dashArray.y: gap length, relative to width
+  // alignMode:
+  // 0 - no adjustment
+  // o----     ----     ----     ---- o----     -o----     ----     o
+  // 1 - stretch to fit, draw half dash at each end for nicer joints
+  // o--    ----    ----    ----    --o--      --o--     ----     --o
+  'glsl:fs:#main-start': `
   float dashCoverage = 1.0;
   bool shouldDiscardDash = false;
   bool inRoundedDashGap = false;
@@ -234,25 +234,25 @@ float dashPatternCoverage(
       // half a dash in so both ends finish on a joint. Rounding up to at least one period
       // matters - a run shorter than half a period used to round to zero, which made
       // unitLength infinite and rendered it solid.
-#ifdef HIGH_PRECISION_DASH
+#ifdef DASH_MODE_PATH
       // Justify across the entire path rather than each segment separately, so the gaps stay
       // even instead of being stretched by a different amount on every segment. pathStyle_dashOffset
       // already carries the distance to the start of this segment, reduced modulo this same
       // period in the vertex shader.
       unitLength = pathStyle_dashPathLength / max(round(pathStyle_dashPathLength / unitLength), 1.0);
 #else
-      unitLength = vPathLength / max(round(vPathLength / unitLength), 1.0);
+      unitLength = vDashSegment.y / max(round(vDashSegment.y / unitLength), 1.0);
 #endif
       // A short segment or path can make the fitted period shorter than the requested dash.
       // Bound the solid interval to that period so coverage and duty cycle remain valid.
       solidLength = min(solidLength, unitLength);
       offset = solidLength / 2.0;
-#ifdef HIGH_PRECISION_DASH
+#ifdef DASH_MODE_PATH
       offset += pathStyle_dashOffset;
 #endif
     }
 
-    float alongPath = vPathPosition.y + offset;
+    float alongPath = vDashSegment.x + offset;
     float unitOffset = mod(alongPath, unitLength);
     float filterWidth = max(fwidth(alongPath), 0.0001);
 
@@ -314,16 +314,14 @@ float dashPatternCoverage(
     shouldDiscardDash = shouldDiscardDash || dashCoverage <= 0.0;
   }
 `
-  }
 };
 
-export const scatterplotDashShaders = {
-  inject: {
-    'glsl:vs:#main-end': `
+export const scatterplotDashInjections = {
+  'glsl:vs:#main-end': `
 pathStyle_dashArray = instanceDashArrays;
 `,
 
-    'glsl:fs:#decl': `
+  'glsl:fs:#decl': `
 layout(std140) uniform pathStyleUniforms {
   bool dashGapPickable;
 } pathStyle;
@@ -331,7 +329,7 @@ layout(std140) uniform pathStyleUniforms {
 #define PI 3.141592653589793
 `,
 
-    'glsl:fs:#main-start': `
+  'glsl:fs:#main-start': `
   bool inDashGap = false;
   float dashUnitLength = pathStyle_dashArray.x + pathStyle_dashArray.y;
   if (dashUnitLength > 0.0 && scatterplot.stroked > 0.5) {
@@ -357,7 +355,7 @@ layout(std140) uniform pathStyleUniforms {
   }
 `,
 
-    'glsl:fs:#main-end': `
+  'glsl:fs:#main-end': `
   if (inDashGap) {
     float alphaFactor = fragColor.a / max(vLineColor.a, 0.001);
     fragColor = vec4(vFillColor.rgb, vFillColor.a * alphaFactor);
@@ -365,16 +363,14 @@ layout(std140) uniform pathStyleUniforms {
     fragColor = picking_filterHighlightColor(fragColor);
   }
 `
-  }
 };
 
-export const textBackgroundDashShaders = {
-  inject: {
-    'glsl:vs:#main-end': `
+export const textBackgroundDashInjections = {
+  'glsl:vs:#main-end': `
 pathStyle_dashArray = instanceDashArrays;
 `,
 
-    'glsl:fs:#decl': `
+  'glsl:fs:#decl': `
 layout(std140) uniform pathStyleUniforms {
   bool dashGapPickable;
 } pathStyle;
@@ -472,7 +468,7 @@ float getRectPerimeterPosition(vec2 fragUV, vec2 dims, float lineWidth) {
 }
 `,
 
-    'glsl:fs:#main-start': `
+  'glsl:fs:#main-start': `
   bool inDashGap = false;
   float dashUnitLength = pathStyle_dashArray.x + pathStyle_dashArray.y;
   if (dashUnitLength > 0.0 && textBackground.stroked) {
@@ -505,7 +501,7 @@ float getRectPerimeterPosition(vec2 fragUV, vec2 dims, float lineWidth) {
   }
 `,
 
-    'glsl:fs:#main-end': `
+  'glsl:fs:#main-end': `
   if (inDashGap) {
     float alphaFactor = fragColor.a / max(vLineColor.a, 0.001);
     fragColor = vec4(vFillColor.rgb, vFillColor.a * alphaFactor);
@@ -513,14 +509,11 @@ float getRectPerimeterPosition(vec2 fragUV, vec2 dims, float lineWidth) {
     fragColor = picking_filterHighlightColor(fragColor);
   }
 `
-  }
 };
 
-export const offsetShaders = {
-  inject: {
-    'glsl:vs:DECKGL_FILTER_SIZE': `
+export const offsetInjections = {
+  'glsl:vs:DECKGL_FILTER_SIZE': `
   float offsetWidth = abs(instanceOffsets * 2.0) + 1.0;
   size *= offsetWidth;
 `
-  }
 };

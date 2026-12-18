@@ -79,7 +79,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import DeckGL, {PopupWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {PopupWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -135,6 +136,8 @@ Content to display in the popup. The object may contain the following fields:
 * `html` (`string`) - HTML content to display in the popup. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the popup
 
+With `@deck.gl/react`, it also takes React content, which keeps its state across updates and while the popup is closed.
+
 #### marker (object, optional) {#marker}
 
 Content to display at the anchor, regardless of whether the popup is open. Clicking on the marker opens the popup.
@@ -143,6 +146,8 @@ The object may contain the following fields:
 * `text` (`string`) - Text content to display as the marker
 * `html` (`string`) - HTML content to display as the marker. If supplied, `text` is ignored.
 * `element` (`HTMLElement`) - HTML element to attach to the marker
+
+With `@deck.gl/react`, it also takes React content.
 
 #### defaultIsOpen (boolean, optional) {#defaultisopen}
 

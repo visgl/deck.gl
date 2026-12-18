@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {isArrowVector} from '../arrow/upstream-math/is-arrow-vector';
 import {createTexture, destroyTexture} from '../utils/texture';
 import {deepEqual} from '../utils/deep-equal';
 
@@ -72,12 +73,16 @@ type ArrayPropType<T = any[]> = BasePropType<T> & {
 };
 type AccessorPropType<T = any> = BasePropType<T> & {
   type: 'accessor';
+  /** Accept Arrow vectors. Use row mode for accessors read by existing row consumers. */
+  arrow?: boolean | 'row' | 'row-color';
+  /** Read Arrow values as rows when extensions require the attribute manager. */
+  arrowWithExtensions?: 'row' | 'row-color';
+  /** Accepted constant types when the default value is a callback. */
+  constantTypes?: readonly 'array'[];
 };
 type FunctionPropType<T = Function> = BasePropType<T> & {
   type: 'function';
   optional?: boolean;
-  /** @deprecated use `ignore` instead */
-  compare?: boolean;
   /** Ignore change in the prop value.
    * @default true
    */
@@ -85,6 +90,8 @@ type FunctionPropType<T = Function> = BasePropType<T> & {
 };
 type DataPropType<T = any> = BasePropType<T> & {
   type: 'data';
+  /** Resolve one-shot synchronous iterators into reusable rows. */
+  materializeIterator?: boolean;
 };
 type ImagePropType = BasePropType<TextureSource | null> & {
   type: 'image';
@@ -156,9 +163,17 @@ const TYPE_DEFINITIONS = {
   accessor: {
     validate(value, propType: AccessorPropType) {
       const valueType = getTypeOf(value);
-      return valueType === 'function' || valueType === getTypeOf(propType.value);
+      return (
+        (Boolean(propType.arrow) && isArrowVector(value)) ||
+        valueType === 'function' ||
+        propType.constantTypes?.some(type => type === valueType) ||
+        valueType === getTypeOf(propType.value)
+      );
     },
     equal(value1, value2, propType: AccessorPropType) {
+      if (propType.arrow && (isArrowVector(value1) || isArrowVector(value2))) {
+        return value1 === value2;
+      }
       if (typeof value2 === 'function') {
         return true;
       }
@@ -190,9 +205,7 @@ const TYPE_DEFINITIONS = {
       return (propType.optional && !value) || typeof value === 'function';
     },
     equal(value1, value2, propType: FunctionPropType) {
-      // Backward compatibility - {compare: true} and {ignore: false} are equivalent
-      const shouldIgnore = !propType.compare && propType.ignore !== false;
-      return shouldIgnore || value1 === value2;
+      return propType.ignore !== false || value1 === value2;
     }
   },
   data: {
@@ -202,7 +215,17 @@ const TYPE_DEFINITIONS = {
       }
       const {dataTransform} = component.props;
       if (dataTransform) {
-        return dataTransform(value);
+        value = dataTransform(value);
+      }
+      if (
+        propType.materializeIterator &&
+        typeof value?.next === 'function' &&
+        value[Symbol.iterator]?.() === value
+      ) {
+        return Array.from(value);
+      }
+      if (dataTransform) {
+        return value;
       }
       // Detect loaders.gl v4 table format
       if (
@@ -273,7 +296,7 @@ function parsePropType(name: string, propDef: PropTypeDef): PropType {
 
     case 'function':
       // return guessFunctionType(name, propDef);
-      return normalizePropDefinition(name, {type: 'function', value: propDef, compare: true});
+      return normalizePropDefinition(name, {type: 'function', value: propDef, ignore: false});
 
     default:
       return {name, type: 'unknown', value: propDef};

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {NumberArray3, NumberArray4} from '@math.gl/core';
+import {NumberArray3, NumberArray4} from '@math.gl/core/matrix';
 import {ShaderModule} from '@luma.gl/shaders';
 import {Texture} from '@luma.gl/core';
 
@@ -28,8 +28,8 @@ export const aggregatorTransformUniforms = {
   vs: uniformBlock,
   uniformTypes: {
     binIdRange: 'vec4<i32>',
-    isCount: 'vec3<f32>',
-    isMean: 'vec3<f32>',
+    isCount: 'vec3<i32>',
+    isMean: 'vec3<i32>',
     naN: 'f32'
   }
 } as const satisfies ShaderModule<AggregatorTransformProps>;
