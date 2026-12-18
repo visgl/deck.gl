@@ -859,17 +859,22 @@ test('Layer#derivedProps overrides effective props without mutating user props',
   const updates: number[] = [];
   const draws: number[] = [];
 
+  /** Records effective values during updates and draws. */
   class DerivedLayer extends Layer {
+    /** Starts with the caller’s opacity. */
     initializeState() {}
 
+    /** Applies or clears the opacity override. */
     setComputedOpacity(opacity: number | null) {
       this._setDerivedProps(opacity === null ? null : {opacity});
     }
 
+    /** Records the value exposed to updateState. */
     updateState() {
       updates.push(this.props.opacity);
     }
 
+    /** Records the rendered opacity. */
     draw() {
       draws.push(this.props.opacity);
     }
@@ -920,15 +925,19 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
   const onStart = vi.fn();
   const onInterrupt = vi.fn();
 
+  /** Exercises transitions between derived values. */
   class DerivedLayer extends Layer {
+    /** Sets the initial opacity before transitions start. */
     initializeState() {
       this.setComputedOpacity(0);
     }
 
+    /** Publishes a new transition target. */
     setComputedOpacity(value: number) {
       this._setDerivedProps({opacity: value});
     }
 
+    /** Records the interpolated opacity. */
     draw() {
       draws.push(this.props.opacity);
     }
@@ -997,8 +1006,11 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
 
 test('derived props published during update survive cleanup and respect caller changes', () => {
   const seen: number[] = [];
+  /** Exercises deferred writes during layer updates. */
   class DerivedLayer extends Layer {
+    /** Leaves the initial value unchanged. */
     initializeState() {}
+    /** Records the current opacity before publishing the next value. */
     updateState() {
       seen.push(this.props.opacity);
       this._setDerivedProps({opacity: 0.75});

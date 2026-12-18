@@ -62,13 +62,16 @@ test('ComponentState#imports', () => {
 });
 
 test('Component derived props preserve declarative and resolved async values', () => {
+  /** Combines synchronous overrides with async inputs. */
   class DerivedComponent extends Component<{opacity: number; data: number[]; scale?: number}> {
+    /** Defines a synchronous opacity and an async numeric scale. */
     static defaultProps = {
       ...defaultProps,
       opacity: 0.25,
       scale: {type: 'number', value: 2, async: true}
     };
 
+    /** Applies or clears the opacity override. */
     setComputedOpacity(opacity: number | null) {
       this._setDerivedProps(opacity === null ? null : {opacity});
     }
@@ -97,7 +100,9 @@ test('Component derived props preserve declarative and resolved async values', (
 });
 
 test('async notifications do not replay derived changes before the next update', async () => {
+  /** Tests async resolution after a deferred write. */
   class DerivedComponent extends Component<{opacity: number; data: number[] | Promise<number[]>}> {
+    /** Provides a baseline opacity alongside async data. */
     static defaultProps = {...defaultProps, opacity: 0.25};
   }
   const data = makePromise<number[]>();
