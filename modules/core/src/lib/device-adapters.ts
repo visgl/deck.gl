@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {Adapter, Device, DeviceProps} from '@luma.gl/core';
+import type {Adapter} from '@luma.gl/core';
 import {bundledWebGPUAdapter} from './bundled-webgpu-adapter';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
-import log from '../utils/log';
 
 /** Default selection policy for the current distribution. */
 export const defaultDeviceType = bundledWebGPUAdapter ? 'best-available' : 'webgl';
@@ -43,29 +42,4 @@ export function getDeviceAdapters(
             : props.createCanvasContext
       })
   }));
-}
-
-/**
- * Attaches a luma.gl device to a host application's existing WebGL2 context, such as a basemap's.
- * Pass the result as `Deck`'s `device` prop. The host keeps ownership of the context and canvas.
- * @param gl The host's WebGL2 context
- * @param props The Deck props that configure the device: `deviceProps` and `debug`
- * @returns A promise for the device attached to `gl`; the same device if one is already attached
- */
-export function attachWebGLContext(
-  gl: WebGL2RenderingContext,
-  props: {deviceProps?: DeviceProps; debug?: boolean} = {}
-): Promise<Device> {
-  if (gl instanceof WebGLRenderingContext) {
-    log.error('WebGL1 context not supported.')();
-  }
-  return webgl2Adapter.attach(gl, {
-    // Shader and pipeline caching, as for a device Deck creates. Without it an interleaved
-    // overlay creates new pipelines every frame.
-    _cacheShaders: true,
-    _cachePipelines: true,
-    _reuseDevices: true,
-    ...props.deviceProps,
-    debug: props.deviceProps?.debug ?? props.debug
-  });
 }

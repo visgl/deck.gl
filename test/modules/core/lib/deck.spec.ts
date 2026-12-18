@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView, _attachWebGLContext} from '@deck.gl/core';
+import {Deck, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -252,7 +253,7 @@ webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', asy
   const gl = canvas.getContext('webgl2')!;
   const onDeviceInitialized = vi.fn();
   const deck = new Deck({
-    ...(source === 'gl' ? {gl} : {device: _attachWebGLContext(gl)}),
+    ...(source === 'gl' ? {gl} : {device: webgl2Adapter.attach(gl, _getDeviceProps())}),
     width: 1,
     height: 1,
     onDeviceInitialized,
@@ -261,7 +262,10 @@ webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', asy
   const loseContext = gl.getExtension('WEBGL_lose_context');
   try {
     try {
+      // A second overlay may attach before the first device finishes initializing.
+      const sharedDevice = await webgl2Adapter.attach(gl, _getDeviceProps());
       await waitForRender(deck);
+      expect(deck.device).toBe(sharedDevice);
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
       expect(onDeviceInitialized).toHaveBeenCalledOnce();
@@ -288,8 +292,9 @@ test('Deck#constructor', async () => {
   await new Promise<void>((resolve, reject) => {
     const deck = new Deck({
       device,
-      width: 1,
-      height: 1,
+      // Keep the shared canvas at its current size so initialization is the only resize.
+      width: null,
+      height: null,
 
       viewState: {
         longitude: 0,

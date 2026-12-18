@@ -29,8 +29,8 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {attachWebGLContext, defaultDeviceType, getDeviceAdapters} from './device-adapters';
-import type {WebGLDevice} from '@luma.gl/core/webgl';
+import {defaultDeviceType, getDeviceAdapters} from './device-adapters';
+import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
 import type {
@@ -78,9 +78,20 @@ const isPromise = (value: unknown): value is PromiseLike<unknown> =>
 
 const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 
-/** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
-function getDeviceDebug(props: Pick<DeckProps, 'debug' | 'deviceProps'>): boolean | undefined {
-  return props.deviceProps?.debug ?? props.debug;
+/**
+ * Resolve luma.gl options for creating a device or attaching to a shared context.
+ * Explicit device options take precedence over Deck defaults and the top-level debug flag.
+ */
+export function getDeviceProps({
+  deviceProps,
+  debug
+}: Pick<DeckProps, 'deviceProps' | 'debug'> = {}): CreateDeviceProps {
+  return {
+    // Concurrent initialization can attach to the same canvas before a previous Deck finalizes.
+    _reuseDevices: true,
+    ...deviceProps,
+    debug: deviceProps?.debug ?? debug
+  };
 }
 
 export type DeckMetrics = {
@@ -489,8 +500,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     // Attach a new luma.gl device to a WebGL2 context if supplied
     if (!deviceOrPromise && props.gl) {
+      if (props.gl instanceof WebGLRenderingContext) {
+        log.error('WebGL1 context not supported.')();
+      }
       this._useCanvas(props.gl.canvas);
-      deviceOrPromise = attachWebGLContext(props.gl, props);
+      deviceOrPromise = webgl2Adapter.attach(props.gl, getDeviceProps(props));
     }
 
     // Create a new device
@@ -1632,22 +1646,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const canvasContextProps =
       typeof canvasContextUserProps === 'object' ? canvasContextUserProps : undefined;
 
-    const deviceProps = {
-      _cacheShaders: true,
-      _cachePipelines: true,
-      ...props.deviceProps,
-      debug: getDeviceDebug(props)
-    };
+    const deviceProps = getDeviceProps(props);
 
     const canvas = this._createDeviceCanvas(props);
     // Track who created the canvas directly, including canvases in a different document.
     const ownsCanvas = this._isMultiCanvasMode() || canvas === this._ownedCanvas;
 
     const device = luma.createDevice({
-      // luma by default throws if a device is already attached
-      // asynchronous device creation could happen after finalize() is called
-      // TODO - createDevice should support AbortController?
-      _reuseDevices: true,
       ...deviceProps,
       type: deviceProps.type ?? defaultDeviceType,
       adapters: getDeviceAdapters(ownsCanvas, deviceProps.adapters),

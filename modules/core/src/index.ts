@@ -31,8 +31,7 @@ export {default as _LayersPass} from './passes/layers-pass';
 export {default as _PickLayersPass} from './passes/pick-layers-pass';
 
 // Experimental Pure JS (non-React) bindings
-export {default as Deck} from './lib/deck';
-export {attachWebGLContext as _attachWebGLContext} from './lib/device-adapters';
+export {default as Deck, getDeviceProps as _getDeviceProps} from './lib/deck';
 
 export {default as LayerManager} from './lib/layer-manager';
 export {default as Attribute} from './lib/attribute/attribute';

@@ -5,9 +5,9 @@
 /* eslint-disable no-invalid-this */
 
 import type {Device, Texture, Framebuffer} from '@luma.gl/core';
-import {Deck, _attachWebGLContext} from '@deck.gl/core';
+import {Deck, _getDeviceProps} from '@deck.gl/core';
 import {Model, Geometry} from '@luma.gl/engine';
-import {WebGLDevice, withDeviceParameters} from '@luma.gl/core/webgl';
+import {webgl2Adapter, WebGLDevice, withDeviceParameters} from '@luma.gl/core/webgl';
 
 interface Renderer {
   redraw: () => void;
@@ -30,7 +30,7 @@ async function createDeckInstance(gl: WebGL2RenderingContext): Promise<{
       controller: false,
 
       // We use the same WebGL context as the ArcGIS API for JavaScript.
-      device: _attachWebGLContext(gl),
+      device: webgl2Adapter.attach(gl, _getDeviceProps()),
 
       // We need depth testing in general; we don't know what layers might be added to the deck.
       parameters: {

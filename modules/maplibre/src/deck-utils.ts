@@ -8,8 +8,9 @@ import {
   GlobeView,
   FlyToInterpolator,
   _flatten as flatten,
-  _attachWebGLContext
+  _getDeviceProps
 } from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 import {
   getMapLibreCameraElevation,
@@ -84,7 +85,10 @@ export function createMapLibreInterleavedDeck(map: MapLibreMap, props: DeckProps
   }
 
   const {device: _, ...deckProps} = props;
-  const deck = new Deck({...deckProps, device: _attachWebGLContext(gl, deckProps)});
+  const deck = new Deck({
+    ...deckProps,
+    device: webgl2Adapter.attach(gl, _getDeviceProps(deckProps))
+  });
   try {
     return createMapLibreDeckInstance(map, deck);
   } catch (error) {
