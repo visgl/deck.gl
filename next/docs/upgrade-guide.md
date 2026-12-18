@@ -283,6 +283,15 @@ Import vector and matrix namespaces such as `vec3` and `mat4` from `@math.gl/cor
 
 The `@loaders.gl/gis` helpers move to `@loaders.gl/core/geoarrow`: use `convertGeojsonToBinaryFeatureCollection` and `convertBinaryFeatureCollectionToGeojson` instead of `geojsonToBinary` and `binaryToGeojson`.
 
+### Legacy meter sizes[​](#legacy-meter-sizes "Direct link to Legacy meter sizes")
+
+The `legacyMeterSizes` option, a stop-gap added in v8.5 to keep the earlier approximate meter sizes in `MapView`, is removed. Setting it has no effect, and meter sizes always follow the Web Mercator projection.
+
+| Removed                                                   | Use                                                                                                                                                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `legacyMeterSizes` in `MapView` and `WebMercatorViewport` | `radiusUnits`, `widthUnits` or `sizeUnits` set to `'common'` for sizes that should not vary with latitude. See the [unit system](https://deck.gl/next/docs/developer-guide/coordinate-systems.md#supported-units) |
+| `project.pseudoMeters` shader uniform                     | No replacement                                                                                                                                                                                                         |
+
 ### Viewport[​](#viewport "Direct link to Viewport")
 
 #### CRS configuration[​](#crs-configuration "Direct link to CRS configuration")
