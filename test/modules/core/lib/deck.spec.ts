@@ -250,12 +250,12 @@ webglTest.each(gpuDebugTestCases)(
 webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2')!;
-  const onWebGLInitialized = vi.fn();
+  const onDeviceInitialized = vi.fn();
   const deck = new Deck({
     gl,
     width: 1,
     height: 1,
-    onWebGLInitialized,
+    onDeviceInitialized,
     initialViewState: {longitude: 0, latitude: 0, zoom: 0}
   });
   const loseContext = gl.getExtension('WEBGL_lose_context');
@@ -264,7 +264,8 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
       await waitForRender(deck);
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
-      expect(onWebGLInitialized).toHaveBeenCalledExactlyOnceWith(gl);
+      expect(onDeviceInitialized).toHaveBeenCalledOnce();
+      expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
       deck.setProps({width: 64, height: 32});
       expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
     } finally {
@@ -279,7 +280,6 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
 test('Deck#constructor', async () => {
   const callbacks = {
     onDeviceInitialized: 0,
-    onWebGLInitialized: 0,
     onBeforeRender: 0,
     onResize: 0,
     onLoad: 0
@@ -300,16 +300,12 @@ test('Deck#constructor', async () => {
       layers: [],
 
       onDeviceInitialized: () => callbacks.onDeviceInitialized++,
-      onWebGLInitialized: () => callbacks.onWebGLInitialized++,
       onBeforeRender: () => callbacks.onBeforeRender++,
       onResize: () => callbacks.onResize++,
 
       onAfterRender: () => {
         try {
           expect(callbacks.onDeviceInitialized, 'onDeviceInitialized called').toBe(1);
-          expect(callbacks.onWebGLInitialized, 'onWebGLInitialized called').toBe(
-            device.type === 'webgl' ? 1 : 0
-          );
           expect(callbacks.onLoad, 'onLoad called').toBe(1);
           expect(callbacks.onResize, 'onResize called').toBe(1);
           expect(callbacks.onBeforeRender, 'first draw').toBe(1);

@@ -234,8 +234,6 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
 
   /** Called once the GPU Device has been initiated. */
   onDeviceInitialized?: (device: Device) => void;
-  /** @deprecated Called once the WebGL context has been initiated. */
-  onWebGLInitialized?: (gl: WebGL2RenderingContext) => void;
   /** Called when the canvas resizes. */
   onResize?: (dimensions: {width: number; height: number}, canvasContext?: CanvasContext) => void;
   /** Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard. */
@@ -319,7 +317,6 @@ const defaultProps: DeckProps = {
   widgets: [],
 
   onDeviceInitialized: noop,
-  onWebGLInitialized: noop,
   onResize: noop,
   onViewStateChange: noop,
   onInteractionStateChange: noop,
@@ -1840,11 +1837,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     this.props.onDeviceInitialized?.(this.device);
-    if (this.device.type === 'webgl') {
-      // Legacy callback - warn?
-      // @ts-expect-error gl is not visible on Device base class
-      this.props.onWebGLInitialized(this.device.gl);
-    }
 
     // timeline for transitions
     const timeline = new Timeline();
@@ -1929,7 +1921,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       clearCanvas?: boolean;
     }
   ) {
-    const {device, gl} = this.layerManager!.context;
+    const {device} = this.layerManager!.context;
+    // The WebGL context passed to the render callbacks; undefined on WebGPU
+    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
 
     this.props.onBeforeRender({device, gl});
 
