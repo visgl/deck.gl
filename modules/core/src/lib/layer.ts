@@ -1713,7 +1713,13 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const state = this.internalState!;
     const previous = state.queryPropsRequest;
     const {data, _queryProps: queries} = this.props;
-    if (!queries || !Object.keys(queries).length || state.isAsyncPropLoading('data')) {
+    if (
+      !queries ||
+      !Object.keys(queries).length ||
+      data == null ||
+      (Array.isArray(data) && data.length === 0) ||
+      state.isAsyncPropLoading('data')
+    ) {
       if (previous) {
         state.queryPropsRequest = undefined;
         this._setDerivedProps(null);

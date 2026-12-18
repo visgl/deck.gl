@@ -53,8 +53,13 @@ test('_queryProps follows the active owner and restores the latest caller value'
   const manager = new LayerManager(device, {viewport: new Viewport()});
   const data = tableFromArrays({population: [4, 20]});
   const props = {data, _queryProps: {radiusScale: '100 / MAX(population)'}};
-  const first = new AggregateLayer(props);
+  const onError = vi.fn(() => true);
+  const empty = new AggregateLayer({_queryProps: props._queryProps, onError});
+  const first = empty.clone({data});
   try {
+    manager.setLayers([empty]);
+    await vi.waitFor(() => expect(empty.isLoaded).toBe(true));
+    expect(onError).not.toHaveBeenCalled();
     manager.setLayers([first]);
     expect(first.isLoaded).toBe(false);
     const current = first.clone({radiusScale: 2});
@@ -66,6 +71,10 @@ test('_queryProps follows the active owner and restores the latest caller value'
     const cleared = current.clone({_queryProps: null});
     manager.setLayers([cleared]);
     expect(cleared.internalState!.getEffectiveProps(cleared.props).radiusScale).toBe(2);
+    const missing = cleared.clone({data: null, _queryProps: props._queryProps});
+    manager.setLayers([missing]);
+    await vi.waitFor(() => expect(missing.isLoaded).toBe(true));
+    expect(onError).not.toHaveBeenCalled();
   } finally {
     manager.finalize();
     device.destroy();
