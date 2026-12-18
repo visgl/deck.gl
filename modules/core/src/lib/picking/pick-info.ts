@@ -49,7 +49,8 @@ export function getEmptyPickingInfo({
   z?: number;
   /**
    * CSS position of the device pixel center that `z` was sampled at.
-   * Only the unprojection uses it: `x` and `y` stay the pointer position.
+   * Only the unprojection uses it: `x`, `y` and `viewport` stay those of the pointer.
+   * The viewport that contains this pixel unprojects the depth.
    */
   depthPixel?: [number, number];
 }): PickingInfo {
@@ -60,19 +61,30 @@ export function getEmptyPickingInfo({
     // Find the viewport that contain the picked pixel
     pickedViewport = getViewportFromCoordinates(pickInfo?.pickedViewports || viewports, {x, y});
   }
+  // The depth belongs to the sampled pixel center, not to the pointer position. With a pick
+  // radius, that pixel can be in a different viewport than the pointer.
+  let unprojectViewport = pickedViewport;
+  if (z !== undefined && depthPixel && viewports.length > 1) {
+    const devicePixelSize = 1 / pixelRatio;
+    unprojectViewport = getViewportFromCoordinates(pickInfo?.pickedViewports || viewports, {
+      x: depthPixel[0] - devicePixelSize / 2,
+      y: depthPixel[1] - devicePixelSize / 2,
+      width: devicePixelSize,
+      height: devicePixelSize
+    });
+  }
   let coordinate: number[] | null | undefined;
-  if (pickedViewport) {
-    const point = [x - pickedViewport.x, y - pickedViewport.y];
+  if (unprojectViewport) {
+    const point = [x - unprojectViewport.x, y - unprojectViewport.y];
     if (z !== undefined) {
-      // The depth belongs to the sampled pixel center, not to the pointer position.
       if (depthPixel) {
-        point[0] = depthPixel[0] - pickedViewport.x;
-        point[1] = depthPixel[1] - pickedViewport.y;
+        point[0] = depthPixel[0] - unprojectViewport.x;
+        point[1] = depthPixel[1] - unprojectViewport.y;
       }
       point[2] = z;
     }
     try {
-      coordinate = pickedViewport.unproject(point);
+      coordinate = unprojectViewport.unproject(point);
       if (!coordinate.every(Number.isFinite)) coordinate = null;
     } catch {
       // A visible screen position can fall outside the projection's inverse domain.
@@ -153,7 +165,8 @@ export function processPickInfo(opts: {
   z?: number;
   /**
    * CSS position of the device pixel center that `z` was sampled at.
-   * Only the unprojection uses it: `x` and `y` stay the pointer position.
+   * Only the unprojection uses it: `x`, `y` and `viewport` stay those of the pointer.
+   * The viewport that contains this pixel unprojects the depth.
    */
   depthPixel?: [number, number];
 }): Map<string | null, PickingInfo> {
@@ -259,7 +272,7 @@ export function getLayerPickingInfo({
    Returns first viewport if no match */
 function getViewportFromCoordinates(
   viewports: Viewport[],
-  pixel: {x: number; y: number}
+  pixel: {x: number; y: number; width?: number; height?: number}
 ): Viewport {
   // find the last viewport that contains the pixel
   for (let i = viewports.length - 1; i >= 0; i--) {

@@ -398,3 +398,86 @@ test('depthPicking#pick radius unprojects at the sampled pixel center', async ()
     deck.finalize();
   }
 });
+
+// An inset view covers the left half of a full-size main view. The pointer is in the inset near
+// its edge, and the pick radius finds the polygon in the main view outside the inset. The depth
+// comes from the main view, so the main view must unproject it.
+test('depthPicking#pick radius across a view edge unprojects in the sampled view', async () => {
+  // With bearing 0, the west edge of the polygon is the vertical screen line through the center.
+  const layer = new SolidPolygonLayer({
+    id: 'east-half',
+    data: [
+      {
+        polygon: [
+          [LONGITUDE, LATITUDE - 0.2, POLYGON_ALTITUDE],
+          [LONGITUDE + 0.2, LATITUDE - 0.2, POLYGON_ALTITUDE],
+          [LONGITUDE + 0.2, LATITUDE + 0.2, POLYGON_ALTITUDE],
+          [LONGITUDE, LATITUDE + 0.2, POLYGON_ALTITUDE]
+        ]
+      }
+    ],
+    getPolygon: d => d.polygon,
+    getFillColor: [255, 0, 0],
+    pickable: true
+  });
+  const deckProps: TestDeckProps = {
+    width: SIZE,
+    height: SIZE,
+    useDevicePixels: false,
+    // Sync picking needs WebGL.
+    deviceProps: {type: 'webgl'},
+    views: [new MapView({id: 'main'}), new MapView({id: 'inset', width: SIZE / 2})],
+    viewState: {
+      main: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 12, pitch: 60, bearing: 0},
+      // The inset looks at an empty area.
+      inset: {longitude: LONGITUDE + 10, latitude: LATITUDE, zoom: 12, pitch: 30, bearing: 0}
+    },
+    layers: [layer]
+  };
+  const deck = new Deck(deckProps);
+  try {
+    await updateDeckProps(deck, deckProps);
+    const [mainViewport, insetViewport] = deck.getViewports();
+    const pointer = {x: SIZE / 2 - 4, y: SIZE / 2, radius: 10, unproject3D: true};
+
+    const asyncInfo = await deck.pickObjectAsync(pointer);
+    const syncInfo = deck.pickObject(pointer);
+    expect(asyncInfo?.layer?.id, 'the radius reaches the polygon').toBe('east-half');
+    expect(syncInfo?.layer?.id, 'the radius reaches the polygon').toBe('east-half');
+
+    for (const [name, info] of [
+      ['async', asyncInfo!],
+      ['sync', syncInfo!]
+    ] as const) {
+      expect(info.viewport?.id, `${name}: viewport is the pointer viewport`).toBe(insetViewport.id);
+      expect([info.x, info.y], `${name}: x and y are the pointer position`).toEqual([
+        pointer.x,
+        pointer.y
+      ]);
+
+      const [deviceX, deviceY] = info.devicePixel!;
+      const center = [deviceX + 0.5, SIZE - deviceY - 0.5];
+      expect(center[0], `${name}: the sampled pixel is outside the inset`).toBeGreaterThan(
+        insetViewport.width
+      );
+
+      const coordinate = info.coordinate!;
+      expect(coordinate.length, `${name}: the coordinate has a depth`).toBe(3);
+      const [screenX, screenY] = mainViewport.project(coordinate);
+      expect(screenX, `${name}: the coordinate is on the sampled pixel center`).toBeCloseTo(
+        center[0],
+        2
+      );
+      expect(screenY, `${name}: the coordinate is on the sampled pixel center`).toBeCloseTo(
+        center[1],
+        2
+      );
+      expect(
+        Math.abs(coordinate[2] - POLYGON_ALTITUDE),
+        `${name}: the coordinate is on the polygon`
+      ).toBeLessThan(2);
+    }
+  } finally {
+    deck.finalize();
+  }
+});
