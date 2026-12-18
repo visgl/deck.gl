@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView} from '@deck.gl/core';
+import {Deck, Layer, log, MapView, _attachWebGLContext} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -247,35 +247,39 @@ webglTest.each(gpuDebugTestCases)(
   }
 );
 
-webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
-  const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2')!;
-  const onDeviceInitialized = vi.fn();
-  const deck = new Deck({
-    gl,
-    width: 1,
-    height: 1,
-    onDeviceInitialized,
-    initialViewState: {longitude: 0, latitude: 0, zoom: 0}
-  });
-  const loseContext = gl.getExtension('WEBGL_lose_context');
-  try {
+// The host context reaches Deck as the `gl` prop, or as a promised device attached to it
+webglTest.each(['gl', 'attached device'])(
+  'Deck#uses and preserves a caller-owned WebGL context (%s)',
+  async source => {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2')!;
+    const onDeviceInitialized = vi.fn();
+    const deck = new Deck({
+      ...(source === 'gl' ? {gl} : {device: _attachWebGLContext(gl)}),
+      width: 1,
+      height: 1,
+      onDeviceInitialized,
+      initialViewState: {longitude: 0, latitude: 0, zoom: 0}
+    });
+    const loseContext = gl.getExtension('WEBGL_lose_context');
     try {
-      await waitForRender(deck);
-      expect(deck.device?.type).toBe('webgl');
-      expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
-      expect(onDeviceInitialized).toHaveBeenCalledOnce();
-      expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
-      deck.setProps({width: 64, height: 32});
-      expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
+      try {
+        await waitForRender(deck);
+        expect(deck.device?.type).toBe('webgl');
+        expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
+        expect(onDeviceInitialized).toHaveBeenCalledOnce();
+        expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
+        deck.setProps({width: 64, height: 32});
+        expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
+      } finally {
+        deck.finalize();
+      }
+      expect(gl.isContextLost()).toBe(false);
     } finally {
-      deck.finalize();
+      loseContext?.loseContext();
     }
-    expect(gl.isContextLost()).toBe(false);
-  } finally {
-    loseContext?.loseContext();
   }
-});
+);
 
 test('Deck#constructor', async () => {
   const callbacks = {

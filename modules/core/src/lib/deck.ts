@@ -29,7 +29,12 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {attachWebGLContext, defaultDeviceType, getDeviceAdapters} from './device-adapters';
+import {
+  attachWebGLContext,
+  defaultDeviceType,
+  getDeviceAdapters,
+  isHostCanvas
+} from './device-adapters';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
@@ -177,8 +182,11 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
    */
   _canvases?: (HTMLCanvasElement | string)[] | null;
 
-  /** Use an existing luma.gl GPU device. @note If not supplied, a new device will be created using props.deviceProps */
-  device?: Device | null;
+  /**
+   * Use an existing luma.gl GPU device, or a promise for one. A promise is only accepted when the
+   * Deck is constructed. @note If not supplied, a new device will be created using props.deviceProps
+   */
+  device?: Device | Promise<Device> | null;
 
   /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
@@ -470,29 +478,20 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.viewState = this.props.initialViewState;
 
     // See if we already have a device
-    if (props.device) {
+    if (props.device && !(props.device instanceof Promise)) {
       this.device = props.device;
       this._setDeviceCanvasContext(props.device);
       this._useCanvas(getDeviceCanvas(props.device));
     }
 
-    let deviceOrPromise: Device | Promise<Device> | null = this.device;
+    // A promised device, such as one being attached to a host's WebGL2 context, is set and its
+    // canvas counted in _setDevice
+    let deviceOrPromise: Device | Promise<Device> | null = props.device ?? null;
 
     // Attach a new luma.gl device to a WebGL2 context if supplied
     if (!deviceOrPromise && props.gl) {
-      if (props.gl instanceof WebGLRenderingContext) {
-        log.error('WebGL1 context not supported.')();
-      }
       this._useCanvas(props.gl.canvas);
-      deviceOrPromise = attachWebGLContext(props.gl, {
-        // Enable shader and pipeline caching for attached devices (matches _createDevice defaults)
-        // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
-        _cacheShaders: true,
-        _cachePipelines: true,
-        _reuseDevices: true,
-        ...props.deviceProps,
-        debug: getDeviceDebug(props)
-      });
+      deviceOrPromise = attachWebGLContext(props.gl, props);
     }
 
     // Create a new device
@@ -614,7 +613,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this._setCanvasSize(this.props);
     if (
       this._canvasContext &&
-      this.props.gl &&
+      this._hasHostCanvas() &&
       this.canvas &&
       !this.canvas.isConnected &&
       ('width' in props || 'height' in props)
@@ -638,7 +637,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       eventManagers: this.eventManagers
     });
 
-    if (props.device && props.device.id !== this.device?.id) {
+    if (props.device && !(props.device instanceof Promise) && props.device.id !== this.device?.id) {
       this._useCanvas(getDeviceCanvas(props.device));
       const canvasContext = props.device.getDefaultCanvasContext();
       this.animationLoop?.stop();
@@ -1332,7 +1331,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     assert(!props.canvas);
 
     assert(!props.gl);
-    assert(!props.device?.canvasContext || props.device.getDefaultCanvasContext().offscreenCanvas);
+    // A promised device is not checked: it has not resolved yet
+    const device = props.device instanceof Promise ? null : props.device;
+    assert(!device?.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
   }
 
   private _createEventManager(root: HTMLElement): EventManager {
@@ -1401,6 +1402,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if ('style' in canvasContext.canvas) {
       this.canvas = canvasContext.canvas;
     }
+  }
+
+  /**
+   * Whether a host application, such as a basemap, sizes the canvas: Deck was passed `gl`, or a
+   * device attached to the host's context.
+   */
+  private _hasHostCanvas(): boolean {
+    return Boolean(this.props.gl) || isHostCanvas(this._usedCanvas);
   }
 
   private _setDeviceCanvasContext(device: Device): void {
@@ -1519,7 +1528,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
 
     // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
-    if (this.props.gl && canvas && !canvas.isConnected) {
+    if (this._hasHostCanvas() && canvas && !canvas.isConnected) {
       if (typeof this.props.width === 'number') {
         newWidth = this.props.width;
       }
@@ -1806,6 +1815,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     this._setDeviceCanvasContext(device);
+    // Counts the canvas of a promised device; a no-op for the other sources, which counted it earlier
+    this._useCanvas(getDeviceCanvas(device));
 
     if (this._isMultiCanvasMode()) {
       this._syncCanvasTargets();

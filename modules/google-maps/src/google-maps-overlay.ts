@@ -337,12 +337,13 @@ export default class GoogleMapsOverlay {
         (this._overlay as google.maps.WebGLOverlayView).requestRedraw();
       }
     };
-    const deck = createDeckInstance(this._map, this._positioningContainer, this._deck, {
-      gl,
-      _customRender,
-      ...this.props,
-      onViewStateChange: this._onViewStateChange
-    });
+    const deck = createDeckInstance(
+      this._map,
+      this._positioningContainer,
+      this._deck,
+      {_customRender, ...this.props, onViewStateChange: this._onViewStateChange},
+      gl
+    );
     this._deck = deck;
 
     // By default, animationLoop._renderFrame invokes
