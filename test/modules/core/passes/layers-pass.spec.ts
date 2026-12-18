@@ -300,6 +300,45 @@ test('LayersPass#layerIndexResolver', () => {
   }
 });
 
+test('render and picking passes see overrides while clones retain caller inputs', () => {
+  const viewport = new Viewport();
+  const manager = new LayerManager(device, {viewport});
+  const draw = new DrawLayersPass(device);
+  const pick = new PickLayersPass(device);
+  const layer = new TestLayer({visible: false, pickable: false});
+  const render = () =>
+    draw.render({
+      viewports: [viewport],
+      layers: manager.getLayers(),
+      onViewportActive: manager.activateViewport
+    })[0].visibleCount;
+  try {
+    manager.setLayers([layer]);
+    const original = layer.props;
+    layer.internalState!._setDerivedProps({
+      visible: true,
+      pickable: true,
+      parameters: {depthWriteEnabled: false}
+    });
+    manager.updateLayers();
+    expect(render()).toBe(1);
+    expect(pick.shouldDrawLayer(layer)).toBe(true);
+    expect(layer.props.parameters.depthWriteEnabled).toBe(false);
+    const replacement = layer.clone({});
+    expect(replacement.props.visible).toBe(false);
+    expect(replacement.props.pickable).toBe(false);
+    manager.setLayers([replacement]);
+    expect(pick.shouldDrawLayer(replacement)).toBe(true);
+    replacement.internalState!._setDerivedProps(null);
+    manager.updateLayers();
+    expect(render()).toBe(0);
+    expect(pick.shouldDrawLayer(replacement)).toBe(false);
+    expect(original.visible).toBe(false);
+  } finally {
+    manager.finalize();
+  }
+});
+
 test('LayersPass#shouldDrawLayer', () => {
   const layers = [
     new TestCompositeLayer({

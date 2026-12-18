@@ -897,7 +897,7 @@ test('Layer#derivedProps overrides effective props without mutating user props',
         updateProps: {},
         onBeforeUpdate: ({layer}) => (layer as DerivedLayer).setComputedOpacity(0.75),
         onAfterUpdate: ({layer}) => {
-          expect(layer.props.opacity).toBe(0.25);
+          expect(layer.props.opacity).toBe(0.75);
           expect(updates.at(-1)).toBe(0.75);
           expect(draws.at(-1)).toBe(0.75);
         }
@@ -1039,13 +1039,8 @@ test('derived props published during update survive cleanup and respect caller c
         title: 'publish during update',
         props: {id: 'during-update', data: [], opacity: 0.25},
         onAfterUpdate: ({layer}) => {
-          expect(layer.props.opacity).toBe(0.25);
-          expect(() => layer.internalState!._setDerivedProps({visible: false})).toThrow(
-            'Only numeric props'
-          );
-          expect(() => layer.internalState!._setDerivedProps({pickable: true})).toThrow(
-            'Only numeric props'
-          );
+          expect(layer.props.opacity).toBe(0.75);
+          expect(layer.clone({}).props.opacity).toBe(0.25);
         }
       },
       {
@@ -1062,7 +1057,8 @@ test('derived props published during update survive cleanup and respect caller c
         updateProps: {opacity: 0.5},
         onAfterUpdate: ({layer}) => {
           expect(seen).toEqual([0.75]);
-          expect(layer.props.opacity).toBe(0.5);
+          expect(layer.props.opacity).toBe(0.75);
+          expect(layer.clone({}).props.opacity).toBe(0.5);
         }
       }
     ],
