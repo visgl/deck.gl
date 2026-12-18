@@ -357,7 +357,8 @@ export type LayerProps<ExtraProps = {}> = {
   startIndices?: NumericArray | null;
 };
 
-export type CompositeLayerProps = LayerProps & {
+/** Shared composite props with numeric query targets supplied by the concrete layer. */
+export type CompositeLayerProps<ExtraProps = {}> = LayerProps<ExtraProps> & {
   /** (Experimental) override sub layer props. Only works on a composite layer. */
   _subLayerProps?: {
     [subLayerId: string]: {

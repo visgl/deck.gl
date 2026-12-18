@@ -3,7 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {test} from 'vitest';
-import {type ArcLayerProps, ColumnLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {
+  type ArcLayerProps,
+  type GeoJsonLayerProps,
+  type PolygonLayerProps,
+  GeoJsonLayer,
+  ColumnLayer,
+  ScatterplotLayer
+} from '@deck.gl/layers';
 
 test('aggregate queries target numeric props of the concrete layer', () => {
   new ScatterplotLayer({_queryProps: {radiusScale: '100 / COUNT(*)', opacity: 'AVG(weight)'}});
@@ -21,4 +28,13 @@ test('exported layer props restrict aggregate targets', () => {
   // @ts-expect-error Boolean targets are invalid.
   const boolean: ArcLayerProps['_queryProps'] = {pickable: 'COUNT(*)'};
   void [valid, unknown, boolean];
+});
+
+test('composite query targets include numeric layer props', () => {
+  const points: GeoJsonLayerProps['_queryProps'] = {pointRadiusScale: '100 / MAX(population)'};
+  const polygons: PolygonLayerProps['_queryProps'] = {elevationScale: 'MAX(height)'};
+  new GeoJsonLayer({_queryProps: points});
+  // @ts-expect-error Composite query targets must also be numeric.
+  const invalid: GeoJsonLayerProps['_queryProps'] = {filled: 'COUNT(*)'};
+  void [polygons, invalid];
 });
