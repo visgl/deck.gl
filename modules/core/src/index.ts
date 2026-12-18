@@ -11,7 +11,7 @@ export {VERSION} from './lib/init';
 export {getShaderAssembler} from './shaderlib/index';
 
 // Core Library
-export {OPERATION, UNIT} from './lib/constants';
+export {UNIT} from './lib/constants';
 
 // Effects
 export {default as LightingEffect} from './effects/lighting/lighting-effect';
@@ -167,10 +167,6 @@ export type {TransitionTarget as _TransitionTarget} from './controllers/transiti
 
 // INTERNAL, DO NOT USE
 export {default as _GPUVectorModel} from './lib/luma-upstream/gpu-vector-model';
-// @deprecated internal do not use
-export {default as _Component} from './lifecycle/component';
-// @deprecated internal do not use
-export {default as _ComponentState} from './lifecycle/component-state';
 
 export {default as _CustomProjectionView} from './views/custom-projection-view';
 export {default as _CustomProjectionViewport} from './viewports/custom-projection-viewport';

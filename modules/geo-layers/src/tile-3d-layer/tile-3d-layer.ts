@@ -71,7 +71,6 @@ const defaultProps: DefaultProps<Tile3DLayerProps> = {
 
   // Disable async data loading (handling it in _loadTileSet)
   data: '',
-  loader: Tiles3DLoader,
 
   onTilesetLoad: {type: 'function', value: tileset3d => {}},
   onTileLoad: {type: 'function', value: tileHeader => {}},
@@ -91,11 +90,6 @@ type _Tile3DLayerProps<DataT> = {
 
   /** Global radius of all points in pixels. **/
   pointSize?: number;
-
-  /** A loader which is used to decode the fetched tiles.
-   * @deprecated Use `loaders` instead
-   */
-  loader?: typeof Tiles3DLoader;
 
   /** Called when Tileset JSON file is loaded. **/
   onTilesetLoad?: (tile: Tileset3D) => void;
@@ -254,10 +248,8 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   private async _loadTileset(tilesetUrl: string): Promise<void> {
     const loadOptions = this.props.loadOptions || {};
 
-    // TODO: deprecate `loader` in v9.0
-    // @ts-ignore
-    const loaders = this.props.loaders?.length ? this.props.loaders : this.props.loader;
-    const loader = Array.isArray(loaders) ? loaders[0] : loaders;
+    // The first of `loaders` decodes the tiles; 3D Tiles is the default format
+    const loader = this.props.loaders?.[0] ?? Tiles3DLoader;
 
     // Extract tileset-specific options so they are passed to the Tileset3D constructor
     const {tileset: tilesetOptions, ...remainingLoadOptions} = loadOptions;
