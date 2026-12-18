@@ -3,7 +3,6 @@
 // Copyright (c) vis.gl contributors
 
 import {
-  GreatCircleLayer,
   QuadkeyLayer,
   S2Layer,
   A5Layer,
@@ -22,20 +21,6 @@ import {PLYLoader} from '@loaders.gl/pointclouds/ply';
 import * as dataSamples from '../data-samples';
 
 registerLoaders([PLYLoader]);
-
-const GreatCircleLayerExample = {
-  layer: GreatCircleLayer,
-  getData: () => dataSamples.greatCircles,
-  props: {
-    id: 'greatCircleLayer',
-    getSourcePosition: d => d.source,
-    getTargetPosition: d => d.target,
-    getSourceColor: [64, 255, 0],
-    getTargetColor: [0, 128, 200],
-    widthMinPixels: 5,
-    pickable: true
-  }
-};
 
 const GeohashLayerExample = {
   layer: GeohashLayer,
@@ -152,7 +137,6 @@ export default {
     A5Layer: A5LayerExample,
     H3ClusterLayer: H3ClusterLayerExample,
     H3HexagonLayer: H3HexagonLayerExample,
-    GreatCircleLayer: GreatCircleLayerExample,
     TripsLayer: TripsLayerExample,
     GeohashLayer: GeohashLayerExample
   }

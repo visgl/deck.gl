@@ -135,7 +135,6 @@
           "api-reference/aggregation-layers/contour-layer",
           "api-reference/geo-layers/geohash-layer",
           "api-reference/layers/geojson-layer",
-          "api-reference/geo-layers/great-circle-layer",
           "api-reference/layers/grid-cell-layer",
           "api-reference/aggregation-layers/grid-layer",
           "api-reference/geo-layers/h3-cluster-layer",
