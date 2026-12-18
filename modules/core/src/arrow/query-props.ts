@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {parseSQLExpression} from '@math.gl/sql/parser';
+import {parseSQLSelectStatement} from '@math.gl/sql/parser';
 import {queryArrowSQL} from '@math.gl/sql/query';
 import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isArrowTable} from './upstream-math/is-arrow-table';
@@ -21,16 +21,24 @@ export function evaluateQueryProps(
     if (typeof expression !== 'string' || !expression.trim()) {
       throw new Error(`_queryProps.${name} requires a SQL expression`);
     }
-    // Parse each expression separately so it cannot add projections or clauses.
-    // The standalone expression parser does not accept the COUNT(*) wildcard.
-    if (!/^\s*COUNT\s*\(\s*\*\s*\)\s*$/i.test(expression)) parseSQLExpression(expression);
     return `(${expression}) AS value${index}`;
   });
   // Ensure even a single row-level expression requires aggregation, including on one-row tables.
-  const result = queryArrowSQL(
-    `SELECT COUNT(*) AS rows, ${columns.join(', ')} FROM data`,
-    new Map([['data', table]])
-  );
+  const sql = `SELECT COUNT(*) AS rows, ${columns.join(', ')} FROM data`;
+  // The SELECT grammar supports COUNT(*) in arithmetic. Only allow the generated query shape.
+  const {select, from, joins, ...clauses} = parseSQLSelectStatement(sql);
+  if (
+    select?.length !== names.length + 1 ||
+    select.some(({alias, over}, i) => over || alias !== (i === 0 ? 'rows' : `value${i - 1}`)) ||
+    from.name !== 'data' ||
+    from.alias ||
+    from.inputTable ||
+    joins.length ||
+    Object.keys(clauses).length
+  ) {
+    throw new Error('_queryProps requires one scalar expression per prop');
+  }
+  const result = queryArrowSQL(sql, new Map([['data', table]]));
   return Object.fromEntries(
     names.map((name, index) => {
       const raw = result.getChildAt(index + 1)?.get(0);

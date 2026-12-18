@@ -15,12 +15,15 @@ test('_queryProps evaluates aggregate-derived numeric layer values', async () =>
     radiusScale: '100 / MAX(population)',
     opacity: 'AVG(population) / SUM(population)',
     elevationScale: 'MIN(population) * 2',
-    count: 'COUNT(*)'
+    count: 'COUNT(*)',
+    perRow: '100 / COUNT(*)'
   });
   expect(values.radiusScale).toBe(6.25);
   expect(values.opacity).toBeCloseTo(1 / 3);
   expect(values.elevationScale).toBe(8);
   expect(values.count).toBe(3);
+  // math.gl uses integer division for an integer literal and COUNT.
+  expect(values.perRow).toBe(33);
 });
 
 test('_queryProps rejects row values, extra columns and invalid results', () => {
@@ -28,6 +31,8 @@ test('_queryProps rejects row values, extra columns and invalid results', () => 
   for (const expression of [
     'population',
     'MAX(population), 2',
+    'MAX(population)) AS extra, (2',
+    'MAX(population)) AS value0 FROM data WHERE population > 0 --',
     '',
     '1 / MIN(population)',
     "'text'"
