@@ -82,21 +82,41 @@ test('Component derived props preserve declarative and resolved async values', (
   state.setAsyncProps(component.props);
   state.resetOldProps();
 
+  const original = component.props;
   component.setComputedOpacity(0.75);
-  expect(component.props.opacity).toBe(0.25);
-  const effective = state.getEffectiveProps(component.props);
-  expect(effective.opacity).toBe(0.75);
-  expect(state.getEffectiveProps(component.props)).toBe(effective);
-  expect(() => state._setDerivedProps({data: [2]})).toThrow('Only numeric props');
-  expect(() => state._setDerivedProps({scale: 7})).toThrow('Only numeric props');
-  expect(() => state._setDerivedProps({opacity: NaN})).toThrow('Only numeric props');
-  expect(state.getEffectiveProps(component.props).data).toEqual([1]);
-  expect(state.getOldEffectiveProps().opacity).toBe(0.25);
-
+  expect(original.opacity).toBe(0.25);
+  expect(component.props.opacity).toBe(0.75);
+  expect(component.clone({}).props.opacity).toBe(0.25);
   state.resetOldProps();
+  state._setDerivedProps({data: [2], scale: 7});
+  expect(component.props.data).toEqual([2]);
+  expect(component.props.scale).toBe(7);
+  expect(component.props.opacity).toBe(0.25);
+  expect(state.getOldProps()).toMatchObject({opacity: 0.75});
+  expect(Object.isFrozen(component.props)).toBe(true);
   component.setComputedOpacity(null);
-  expect(state.getEffectiveProps(component.props)).toBe(component.props);
-  expect(state.getOldEffectiveProps().opacity).toBe(0.75);
+  expect(component.props).toBe(original);
+  expect(component.props.data).toEqual([1]);
+  expect(component.props.scale).toBe(2);
+});
+
+test('an override masks a pending load until it clears', async () => {
+  const data = makePromise<number[]>();
+  const component = new TestComponent({data});
+  const state = new ComponentState(component);
+  component.internalState = state;
+  state.setAsyncProps(component.props);
+  const transform = vi.fn((rows: number[]) => rows.map(value => value * 2));
+  state._setDerivedProps({data: [2], dataTransform: transform});
+  expect(component.props.dataTransform).toBe(transform);
+  state.resetOldProps();
+  data.resolve([3]);
+  await data;
+  expect(component.props.data).toEqual([2]);
+  expect(state.getOldProps()).toMatchObject({data: [2]});
+  state._setDerivedProps(null);
+  expect(transform).toHaveBeenCalledOnce();
+  expect(component.props.data).toEqual([6]);
 });
 
 test('async notifications do not replay derived changes before the next update', async () => {
@@ -124,7 +144,7 @@ test('async notifications do not replay derived changes before the next update',
   expect(current.opacity).toBe(0.75);
   expect(previous.data).toEqual([]);
   expect(current.data).toEqual([1]);
-  expect(state.getOldEffectiveProps().opacity).toBe(0.25);
+  expect(state.getOldProps()).toMatchObject({opacity: 0.25});
 });
 
 test('pending updates follow the lifecycle state across multiple replacements', async () => {

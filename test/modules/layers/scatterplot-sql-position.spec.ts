@@ -86,7 +86,8 @@ test('Scatterplot applies an aggregate radius scale to drawing and picking', asy
     await vi.waitFor(() => expect(layer.internalState?.propsInTransition?.radiusScale).toBe(6), {
       timeout: 5000
     });
-    expect(layer.props.radiusScale).toBe(1);
+    expect(layer.props.radiusScale).toBe(6);
+    expect(layer.clone({}).props.radiusScale).toBe(1);
     // Eight pixels from each center is inside only the larger circle.
     expect(await deck.pickObjectAsync({x: 52, y: 64})).toBeNull();
     expect((await deck.pickObjectAsync({x: 92, y: 64}))?.index).toBe(1);

@@ -978,7 +978,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // oldLayer.state = null;
 
     // Synchronous onDataLoad callbacks can publish overrides during ownership transfer.
-    const previous = this.internalState.getEffectiveProps(oldLayer.props);
+    const previous = oldLayer.props;
     this.internalState.deferDerivedProps = true;
     try {
       this.internalState.setAsyncProps(this.props);
@@ -987,13 +987,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       // Include synchronous overrides in the single diff below.
       this.internalState.flushDerivedProps(false);
     }
-    if (this.internalState.hasOverriddenChanges(this.props)) {
+    if (this.internalState.hasOverriddenChanges(this._originalProps)) {
       this.setChangeFlags({propsChanged: 'overridden input changed'});
     }
-    this.#diffProps(
-      this.internalState.getEffectiveProps(this.props),
-      this.internalState.getPropsForDiff(previous)
-    );
+    this.#diffProps(this.props, this.internalState.getPropsForDiff(previous));
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
@@ -1037,7 +1034,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     this.props = propsInTransition;
 
     try {
-      const updateParams = this.#getUpdateParams(propsInTransition);
+      const updateParams = this.#getUpdateParams();
       const oldModels = this.getModels();
       const coordinateSystemChanged = !areCRSEqual(
         updateParams.props.coordinateSystem,
@@ -1745,6 +1742,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         request.pending = false;
         const layer = currentLayer();
         if (layer && values) {
+          for (const name of Object.keys(values)) {
+            const type = layer.props[PROP_TYPES_SYMBOL][name];
+            if (type?.type !== 'number' || type.async) {
+              throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
+            }
+          }
           layer._setDerivedProps(values as Partial<this['props']>);
         }
       })
@@ -1867,17 +1870,16 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   #updateUniformTransition(): Layer<PropsT>['props'] {
     // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
     const {uniformTransitions} = this.internalState;
-    const baseProps = this.internalState!.getEffectiveProps(this.props);
     if (uniformTransitions.active) {
       // clone props
       const propsInTransition = uniformTransitions.update();
-      const props = Object.create(baseProps);
+      const props = Object.create(this.props);
       for (const key in propsInTransition) {
         Object.defineProperty(props, key, {value: propsInTransition[key]});
       }
       return props;
     }
-    return baseProps;
+    return this.props;
   }
 
   /** Binds changed attribute vectors and grouped buffers to a GPU vector model. */
@@ -2044,14 +2046,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   }
 
   /** Collects the current inputs for the layer lifecycle update. */
-  #getUpdateParams(
-    props = this.internalState!.getEffectiveProps(this.props)
-  ): UpdateParameters<Layer<PropsT>> {
+  #getUpdateParams(): UpdateParameters<Layer<PropsT>> {
     return {
-      props,
-      oldProps: this.internalState!.getOldEffectiveProps(),
+      props: this.props,
+      // @ts-ignore TS2531 this method can only be called internally with internalState assigned
+      oldProps: this.internalState.getOldProps() as PropsT,
       context: this.context,
-      changeFlags: this.internalState!.changeFlags
+      // @ts-ignore TS2531 this method can only be called internally with internalState assigned
+      changeFlags: this.internalState.changeFlags
     };
   }
 

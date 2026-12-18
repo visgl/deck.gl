@@ -66,15 +66,37 @@ test('_queryProps follows the active owner and restores the latest caller value'
     manager.setLayers([current]);
     await vi.waitFor(() => expect(current.isLoaded).toBe(true));
     manager.updateLayers();
-    expect(current.props.radiusScale).toBe(2);
-    expect(current.internalState!.getEffectiveProps(current.props).radiusScale).toBe(5);
+    expect(current.clone({}).props.radiusScale).toBe(2);
+    expect(current.props.radiusScale).toBe(5);
     const cleared = current.clone({_queryProps: null});
     manager.setLayers([cleared]);
-    expect(cleared.internalState!.getEffectiveProps(cleared.props).radiusScale).toBe(2);
+    expect(cleared.props.radiusScale).toBe(2);
     const missing = cleared.clone({data: null, _queryProps: props._queryProps});
     manager.setLayers([missing]);
     await vi.waitFor(() => expect(missing.isLoaded).toBe(true));
     expect(onError).not.toHaveBeenCalled();
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('_queryProps rejects nonnumeric targets before publishing any values', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn(() => true);
+  const layer = new AggregateLayer({
+    data: tableFromArrays({v: [1]}),
+    // @ts-expect-error JavaScript callers can bypass the numeric target check.
+    _queryProps: {radiusScale: 'MAX(v) * 5', pickable: 'COUNT(*)'},
+    onError
+  });
+  try {
+    manager.setLayers([layer]);
+    await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+    expect(onError).toHaveBeenCalledOnce();
+    expect(layer.props.pickable).toBe(false);
+    expect(layer.props.radiusScale).toBe(1);
   } finally {
     manager.finalize();
     device.destroy();
@@ -96,7 +118,7 @@ test('_queryProps ignores superseded and removed requests', async () => {
     manager.setLayers([next]);
     await vi.waitFor(() => expect(next.isLoaded).toBe(true));
     manager.updateLayers();
-    expect(next.internalState!.getEffectiveProps(next.props).opacity).toBe(0.5);
+    expect(next.props.opacity).toBe(0.5);
     manager.setLayers([first.clone({_queryProps: {opacity: 'MAX(missing)'}})]);
     manager.setLayers([]);
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -124,11 +146,11 @@ test('_queryProps works with promised data and clears overrides on errors', asyn
     manager.updateLayers();
     await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
     manager.updateLayers();
-    expect(layer.internalState!.getEffectiveProps(layer.props).opacity).toBe(0.5);
+    expect(layer.props.opacity).toBe(0.5);
     const invalid = layer.clone({_queryProps: {opacity: 'MAX(missing)'}});
     manager.setLayers([invalid]);
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
-    expect(invalid.internalState!.getEffectiveProps(invalid.props).opacity).toBe(0.25);
+    expect(invalid.props.opacity).toBe(0.25);
   } finally {
     manager.finalize();
     device.destroy();
