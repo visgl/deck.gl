@@ -375,11 +375,13 @@ const commonPosition2 = layer.projectPosition(lnglat, {
 
 ### Removed deprecated APIs
 
-- `OPERATION` is no longer exported. Pass the strings `'draw'`, `'mask'` or `'terrain'` to the `operation` prop.
-- `Layer.isPickable()` is removed. Read `layer.props.pickable && layer.props.visible`.
-- `Tile3DLayer`'s `loader` prop is removed. Pass the loader in [`loaders`](./api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]`.
-- In a custom layer's `defaultProps`, a prop of type `'function'` no longer accepts `compare`. Use `ignore: false` in place of `compare: true`.
-- The internal `_Component` and `_ComponentState` exports of `@deck.gl/core` are removed.
+| Removed | Use |
+| --- | --- |
+| `OPERATION` export | The strings `'draw'`, `'mask'` or `'terrain'` in the `operation` prop |
+| `Layer.isPickable()` | `layer.props.pickable && layer.props.visible` |
+| `Tile3DLayer` `loader` prop | [`loaders`](./api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]` |
+| `compare` on a `'function'` prop in a custom layer's `defaultProps` | `ignore: false` in place of `compare: true` |
+| `_Component` and `_ComponentState` exports of `@deck.gl/core` (internal) | No replacement |
 
 ### PathStyleExtension
 
