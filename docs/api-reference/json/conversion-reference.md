@@ -33,7 +33,7 @@ and used to resolve this JSON object–
     {
       "@@type": "ScatterplotLayer",
       "data": ...,
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
       "getRadius": 1
     }
   ]
@@ -47,7 +47,7 @@ it will replace the layers descriptor with
   layers: [
     new ScatterplotLayer({
       data: ...,
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
       getRadius: 1
     })
   ]
@@ -131,7 +131,7 @@ and used to resolve this JSON object–
     {
       "@@type": "ScatterplotLayer",
       "data": ...,
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
       "getRadius": {
         "@@function": "calculateRadius",
         "base": 2,
@@ -149,7 +149,7 @@ it will replace the layers descriptor with
   layers: [
     new ScatterplotLayer({
       data: ...,
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
       getRadius: 8
     })
   ]

@@ -12,8 +12,8 @@
  * module that doesn't exist, or a name that a module doesn't export. Third-party packages that
  * the repository doesn't install are not reported.
  *
- * Snippets that use `@deck.gl/react`, not `@deck.gl/react/legacy`, are also checked for patterns
- * that only `/legacy` supports: deck.gl classes used as JSX, function or HTML children of `DeckGL`
+ * Snippets that use `@deck.gl/react` are also checked for patterns from the deck.gl 9 React API,
+ * which the renderer does not support: deck.gl classes used as JSX, function or HTML children of `DeckGL`
  * or a view, a react-map-gl `<Map>` child, `ref.current.deck`, and the `ContextProvider` and `Deck`
  * props. Each finding names the migration guide section that explains the change.
  *
@@ -202,10 +202,10 @@ function isImportError(diagnostic) {
 
 const program = ts.createProgram([...snippetsByFile.keys()], options, host);
 
-/** The migration guide, where each legacy pattern's replacement is explained. */
+/** The migration guide, where the replacement of each deck.gl 9 pattern is explained. */
 const MIGRATION_GUIDE = 'docs/developer-guide/react/migrate-from-deckgl-react.md';
 
-/** Whether a snippet uses `@deck.gl/react` rather than `@deck.gl/react/legacy`. */
+/** Whether a snippet uses `@deck.gl/react`. */
 function usesReactRenderer(sourceFile) {
   const modules = sourceFile.statements
     .filter(ts.isImportDeclaration)
@@ -213,7 +213,7 @@ function usesReactRenderer(sourceFile) {
   const react = modules.filter(
     module => module === '@deck.gl/react' || module.startsWith('@deck.gl/react/')
   );
-  return react.length > 0 && !react.includes('@deck.gl/react/legacy');
+  return react.length > 0;
 }
 
 /** Maps each name a snippet imports from a deck.gl module other than `@deck.gl/react` to the module. */
@@ -242,7 +242,7 @@ function isDeckContainer(tagName) {
   return tagName === 'DeckGL' || /View$/.test(tagName);
 }
 
-/** Finds the patterns that only `@deck.gl/react/legacy` supports, as `{node, message}` pairs. */
+/** Finds the patterns from the deck.gl 9 React API, as `{node, message}` pairs. */
 function findLegacyPatterns(sourceFile) {
   const findings = [];
   const deckClasses = getDeckClassImports(sourceFile);
@@ -262,7 +262,7 @@ function findLegacyPatterns(sourceFile) {
         if (tagName === 'DeckGL' && (name === 'ContextProvider' || name === 'Deck')) {
           findings.push({
             node: attribute,
-            message: `The ${name} prop is /legacy only; see "Replace DeckGLRef" and "Remove unsupported children".`
+            message: `The ${name} prop is from the deck.gl 9 API; see "Replace DeckGLRef" and "Remove unsupported children".`
           });
         }
       }
@@ -275,19 +275,19 @@ function findLegacyPatterns(sourceFile) {
           ) {
             findings.push({
               node: child,
-              message: `A function child of <${tagName}> is /legacy only; see "Remove unsupported children".`
+              message: `A function child of <${tagName}> is from the deck.gl 9 API; see "Remove unsupported children".`
             });
           } else if (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) {
             const childTag = getTagName(child);
             if (/^[a-z]/.test(childTag) && !childTag.startsWith('deck')) {
               findings.push({
                 node: child,
-                message: `An HTML child (<${childTag}>) of <${tagName}> is /legacy only; see "Remove unsupported children".`
+                message: `An HTML child (<${childTag}>) of <${tagName}> is from the deck.gl 9 API; see "Remove unsupported children".`
               });
             } else if (/^(Map|StaticMap|ReactMapGL)$/.test(childTag)) {
               findings.push({
                 node: child,
-                message: `A react-map-gl <${childTag}> child is /legacy only; use a map root, see "Remove unsupported children".`
+                message: `A react-map-gl <${childTag}> child is from the deck.gl 9 API; use a map root, see "Remove unsupported children".`
               });
             }
           }
@@ -344,6 +344,6 @@ for (const snippet of snippets) {
 
 const kind = reportAll ? 'errors' : 'import errors';
 console.log(
-  `\nChecked ${snippets.length} snippets in ${markdownFiles.length} files: ${errorCount} ${kind}, ${legacyCount} /legacy patterns (see ${MIGRATION_GUIDE}).`
+  `\nChecked ${snippets.length} snippets in ${markdownFiles.length} files: ${errorCount} ${kind}, ${legacyCount} deck.gl 9 patterns (see ${MIGRATION_GUIDE}).`
 );
 process.exitCode = errorCount || legacyCount ? 1 : 0;

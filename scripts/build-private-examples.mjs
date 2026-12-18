@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
 import {execFileSync} from 'node:child_process';
 
-const examplesRoot = fileURLToPath(new URL('../examples-v10/proposals/', import.meta.url));
+const examplesRoot = fileURLToPath(new URL('../test/apps/examples-v10/proposals/', import.meta.url));
 const requestedExamples = process.argv.slice(2);
 const proposals = readdirSync(examplesRoot, {withFileTypes: true})
   .filter(entry => entry.isDirectory() && existsSync(resolve(examplesRoot, entry.name, 'index.html')))
@@ -17,6 +17,7 @@ const examples = new Map(proposals.map(name => [name, resolve(examplesRoot, name
 for (const name of ['graph-explorer', 'culled-trace']) {
   examples.set(`gpu-${name}`, resolve(examplesRoot, '../gpu-graph', name));
 }
+examples.set('ssao', resolve(examplesRoot, '../experimental/ssao'));
 for (const name of requestedExamples) {
   if (!examples.has(name)) throw new Error(`Unknown private example: ${name}`);
 }

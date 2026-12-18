@@ -613,7 +613,7 @@ Note:
 
 An array of [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders).
 
-Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
+Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
 
 Support for addtional formats can be added by adding loaders to the `loaders` prop. For example, to load data from CSV files:
 
@@ -632,7 +632,7 @@ const layer = new HexagonLayer({
 
 - Default: `null`
 
-Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/modules/core/docs/api-reference/parse#options), as well as loader-specific options targeting a particular format.
+Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/docs/modules/core/api-reference/loader-options), as well as loader-specific options targeting a particular format.
 
 Layers may also include specialized loaders for their own use case, such as images, 3d-tiles, etc. See the documentation of each layer for additional load options that are available.
 
@@ -782,8 +782,6 @@ The context object stores information that are shared by all layers.
 
 The state object allows a layer to store persistent information cross rendering cycles.
 
-* `attributeManager` ([AttributeManager](./attribute-manager.md)) - The attribute manager of this layer.
-
 #### `props` (object) {#props}
 
 [Properties](./layer.md#constructor) of this layer.
@@ -819,6 +817,10 @@ Arguments:
 
 Used to update the layers [`state`](./layer.md#state) object. Calling this method will also cause the layer to rerender.
 
+#### `getAttributeManager` {#getattributemanager}
+
+Returns the layer's [AttributeManager](./attribute-manager.md), or `null` if the layer has none.
+
 #### `setModuleParameters` {#setmoduleparameters}
 
 Used to update the settings of shader modules.
@@ -852,10 +854,10 @@ This method is called only once for each layer to set up the initial state.
 `initializeState(context)`
 
 * `context` - The layer context is supplied as a parameter
-  - `context.gl` (`WebGL2RenderingContext`) - gl context
+  - `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   - ...
 
-deck.gl will already have created the `state` object at this time, and added the `gl` context and the `attributeManager` state.
+deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
 
 #### `shouldUpdateState` {#shouldupdatestate}
 
@@ -911,7 +913,7 @@ Parameters:
 
 * an object that contains all the [default unforms](../../developer-guide/custom-layers/writing-shaders.md#uniforms) to be passed to the shaders.
 * `context` - The layer context is supplied as a parameter
-  - `context.gl` (`WebGL2RenderingContext`) - gl context
+  - `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   - ...
 
 The default implementation looks for a variable `model` in the layer's state (which is expected to be an instance of the luma.gl `Model` class) and calls `draw` on that model with the parameters.

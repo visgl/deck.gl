@@ -59,7 +59,7 @@ export default class BezierCurveLayer extends Layer {
     super.updateState({props, oldProps, changeFlags});
 
     if (changeFlags.extensionsChanged) {
-      const {gl} = this.context;
+      const gl = this.context.device.handle;
       if (this.state.model) {
         this.state.model.delete();
       }

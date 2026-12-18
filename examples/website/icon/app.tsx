@@ -4,12 +4,12 @@
 
 import React, {useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
-import {MapView} from '@deck.gl/core';
-import {IconLayer} from '@deck.gl/layers';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {createLayerComponent, Html} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {IconLayer} from '@deck.gl/react/layers';
 
-import IconClusterLayer from './icon-cluster-layer';
+import DeckIconClusterLayer from './icon-cluster-layer';
 import type {IconClusterLayerPickingInfo} from './icon-cluster-layer';
 import type {PickingInfo, MapViewState} from '@deck.gl/core';
 import type {IconLayerProps} from '@deck.gl/layers';
@@ -19,7 +19,9 @@ import {Device} from '@luma.gl/core';
 const DATA_URL =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/icon/meteorites.json'; // eslint-disable-line
 
-const MAP_VIEW = new MapView({repeat: true});
+/** `IconClusterLayer` as a React component. */
+const IconClusterLayer = createLayerComponent(DeckIconClusterLayer);
+
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -35,
   latitude: 36.7,
@@ -39,12 +41,27 @@ type Meterite = {
   year: number;
 };
 
+/**
+ * Ref callback for the cluster list. It keeps wheel events on the list from reaching the map,
+ * which would zoom and close the list, so the list scrolls. The listener is native because the
+ * map's own listener runs before React's handlers.
+ */
+function keepWheelFromMap(element: HTMLDivElement | null) {
+  if (!element) {
+    return undefined;
+  }
+  /** Ends the wheel event at the list, before the map's listener sees it. */
+  const stopPropagation = (event: WheelEvent) => event.stopPropagation();
+  element.addEventListener('wheel', stopPropagation);
+  return () => element.removeEventListener('wheel', stopPropagation);
+}
+
 function renderTooltip(info: IconClusterLayerPickingInfo<Meterite>) {
   const {object, objects, x, y} = info;
 
   if (objects) {
     return (
-      <div className="tooltip interactive" style={{left: x, top: y}}>
+      <div className="tooltip interactive" style={{left: x, top: y}} ref={keepWheelFromMap}>
         {objects.map(({name, year, mass, class: meteorClass}) => {
           return (
             <div key={name}>
@@ -90,56 +107,60 @@ export default function App({
   iconAtlas?: string;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<IconClusterLayerPickingInfo<Meterite> | null>(null);
 
   const hideTooltip = useCallback(() => {
     setHoverInfo(null);
   }, []);
-  const expandTooltip = useCallback((info: PickingInfo) => {
-    if (info.picked && showCluster) {
-      setHoverInfo(info);
-    } else {
-      setHoverInfo(null);
-    }
-  }, []);
+  const expandTooltip = useCallback(
+    (info: PickingInfo) => {
+      if (info.picked && showCluster) {
+        setHoverInfo(info);
+      } else {
+        setHoverInfo(null);
+      }
+    },
+    [showCluster]
+  );
 
   const layerProps: IconLayerProps<Meterite> = {
-    id: 'icon',
     data,
     pickable: true,
     getPosition: d => d.coordinates,
     iconAtlas,
-    iconMapping
+    iconMapping,
+    // An expanded cluster's list stays open until the map moves or the user clicks elsewhere
+    onHover: hoverInfo?.objects ? undefined : setHoverInfo
   };
 
-  if (hoverInfo === null || !hoverInfo.objects) {
-    layerProps.onHover = setHoverInfo;
-  }
-
-  const layer = showCluster
-    ? new IconClusterLayer({...layerProps, id: 'icon-cluster', sizeScale: 40})
-    : new IconLayer({
-        ...layerProps,
-        id: 'icon',
-        getIcon: d => 'marker',
-        sizeUnits: 'meters',
-        sizeScale: 2000,
-        sizeMinPixels: 6
-      });
   return (
-    <DeckGL
-      device={device}
-      layers={[layer]}
-      views={MAP_VIEW}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={{dragRotate: false}}
-      onViewStateChange={hideTooltip}
-      onClick={expandTooltip}
+      maxZoom={INITIAL_VIEW_STATE.maxZoom}
+      dragRotate={false}
+      onMove={hideTooltip}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-
-      {hoverInfo && renderTooltip(hoverInfo)}
-    </DeckGL>
+      <DeckGL map={map} device={device} onClick={expandTooltip}>
+        {showCluster ? (
+          <IconClusterLayer<Meterite> {...layerProps} id="icon-cluster" sizeScale={40} />
+        ) : (
+          <IconLayer<Meterite>
+            {...layerProps}
+            id="icon"
+            getIcon={d => 'marker'}
+            sizeUnits="meters"
+            sizeScale={2000}
+            sizeMinPixels={6}
+          />
+        )}
+        <Html>{hoverInfo && renderTooltip(hoverInfo)}</Html>
+      </DeckGL>
+    </Map>
   );
 }
 

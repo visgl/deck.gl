@@ -18,14 +18,14 @@ that acts as an interface between deck.gl and ArcGIS.
 <script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
 <!-- or -->
 <script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/arcgis@^1.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/arcgis@^9.0.0/dist.min.js"></script>
 <!-- usage -->
 <script type="text/javascript">
   deck.loadArcGISModules();
 </script>
 ```
 
-Note that only [loadArcGISModules](./load-arcgis-modules.md#usage) is expoted by the standalone bundle. `DeckLayer` and `DeckRenderer` are avalaible when `loadArcGISModule()` is resolved.
+Note that only [loadArcGISModules](./load-arcgis-modules.md#usage) is exported by the standalone bundle. `DeckLayer` and `DeckRenderer` are available when `loadArcGISModules()` is resolved.
 
 ### Install from NPM
 

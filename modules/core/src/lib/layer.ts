@@ -453,11 +453,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.props.wrapLongitude;
   }
 
-  /** @deprecated Returns true if the layer is visible in the picking pass */
-  isPickable(): boolean {
-    return this.props.pickable && this.props.visible;
-  }
-
   /** Returns the rendering models used by this layer, including GPU-vector models. */
   getModels(): LumaGPUVectorModel[] {
     const state = this.state as {
@@ -928,17 +923,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       assert(!(sourceCrs instanceof Promise));
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.context.viewport);
-      // for backwards compatibility with older layers
-      // TODO - remove in next release
-      /* eslint-disable accessor-pairs */
-      Object.defineProperty(this.state, 'attributeManager', {
-        get: () => {
-          log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
-          return attributeManager;
-        }
-      });
-      /* eslint-enable accessor-pairs */
-
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
       this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
 
