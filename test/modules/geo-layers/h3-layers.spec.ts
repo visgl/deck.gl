@@ -4,7 +4,7 @@
 
 import {createTestViewport} from '../core/viewports/test-crs';
 import {test, expect} from 'vitest';
-import {cellToBoundary, cellToLatLng, gridDisk, compactCells} from 'h3-js';
+import {cellToBoundary, cellToLatLng, gridDisk, compactCells, h3IndexToSplitLong} from 'h3-js';
 import {
   _count as count,
   WebMercatorViewport,
@@ -12,7 +12,11 @@ import {
 } from '@deck.gl/core';
 import {testLayer, generateLayerTests} from '@deck.gl/test-utils/vitest';
 import {H3HexagonLayer, H3ClusterLayer} from '@deck.gl/geo-layers';
-import {scalePolygon, normalizeLongitudes} from '@deck.gl/geo-layers/h3-layers/h3-utils';
+import {
+  getHexagonCentroid,
+  scalePolygon,
+  normalizeLongitudes
+} from '@deck.gl/geo-layers/h3-layers/h3-utils';
 import data from 'deck.gl-test/data/h3-sf.json';
 
 const SAMPLE_PROPS = {
@@ -159,6 +163,15 @@ test('H3HexagonLayer', () => {
   });
 
   testLayer({Layer: H3HexagonLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('H3HexagonLayer accepts a split long from getHexagon', () => {
+  const hex = '88283082e1fffff';
+  const split = h3IndexToSplitLong(hex);
+  const layer = new H3HexagonLayer<typeof split>({data: [split], getHexagon: d => d});
+  const [lat, lng] = cellToLatLng(hex);
+
+  expect(getHexagonCentroid(layer.props.getHexagon, split, {index: 0})).toEqual([lng, lat]);
 });
 
 test('H3HexagonLayer projects world-coordinate vertices with CustomProjectionViewport', () => {
