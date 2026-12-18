@@ -45,6 +45,14 @@ subdirectories may add local guidance.
 - Do not make up an issue number. Ask the contributor for it if it is not known, and remove the
   line if there is none.
 
+## Canvas Sizing
+
+- Run `yarn test-canvas-sizing` when a change touches how `Deck` creates or attaches its device or
+  sizes its canvas and drawing buffer, the Mapbox, MapLibre or Google Maps overlays, or the luma.gl
+  version. See "When to run it" in `test/modules/canvas-sizing/README.md`, which also lists the
+  manual checks the suite cannot make.
+- When fixing a sizing bug, add a scenario or check to that suite that fails without the fix.
+
 ## Ready For Merge
 
 When asked to "get ready for merge", do a full merge-readiness pass:

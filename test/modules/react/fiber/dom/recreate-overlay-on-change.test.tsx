@@ -10,6 +10,9 @@ import {StrictMode} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 
+/** The `onAfterRender` that `DeckGL` adds for the view hooks and `<Html>`. */
+const AFTER_RENDER = expect.any(Function);
+
 type FakeOverlayProps = {enabled?: boolean; pickingRadius?: number};
 
 function createFakeOverlayRoot() {
@@ -65,6 +68,7 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     // The new overlay starts with the committed JSX layers.
     expect(createExternalOverlay).toHaveBeenLastCalledWith({
       enabled: true,
+      onAfterRender: AFTER_RENDER,
       layers: [LAYER],
       widgets: [],
       effects: []
@@ -101,6 +105,7 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     expect(overlays[0].finalize).not.toHaveBeenCalled();
     expect(overlays[0].setProps).toHaveBeenCalledWith({
       enabled: true,
+      onAfterRender: AFTER_RENDER,
       layers: [LAYER],
       pickingRadius: 5,
       widgets: [],
@@ -136,6 +141,7 @@ describe('createDeckGL recreateOverlayOnChange', () => {
     expect(overlays.slice(createdOnMount).every(overlay => overlay.props.enabled)).toBe(true);
     expect(overlays.at(-1)?.props).toEqual({
       enabled: true,
+      onAfterRender: AFTER_RENDER,
       layers: [LAYER],
       widgets: [],
       effects: []

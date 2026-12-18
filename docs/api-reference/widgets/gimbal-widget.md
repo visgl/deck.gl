@@ -145,7 +145,7 @@ Tooltip message displayed while hovering a mouse over the widget.
 
 * Default: value of `label`
 
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `strokeWidth` (number, optional) {#strokewidth}
 

@@ -107,7 +107,7 @@ collisionTestProps: {radiusScale: 2}
 #### `getCollisionPriority` (number | Accessor | arrow.Vector | SQL expression, optional) {#getcollisionpriority}
 
 The collision priority of each object. Features with higher values are shown preferentially.
-The priority is a number in the range -1000 -> 1000, values outside will be clamped. 
+Values are clamped to the inclusive range [-1000, 1000]. Values clamped to the same bound tie, so scale your priorities into this range to keep them distinct.
 
 * If a number is provided, it is used for all objects in the layer.
 * If a function is provided, it is called on each object to retrieve its priority.

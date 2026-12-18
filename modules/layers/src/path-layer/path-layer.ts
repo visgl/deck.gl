@@ -20,7 +20,7 @@ import {
 } from '@deck.gl/core';
 import {Geometry} from '@luma.gl/engine';
 import type {Model} from '@luma.gl/engine';
-import PathTesselator from './path-tesselator';
+import PathTesselator, {PATH_POSITION_PADDING} from './path-tesselator';
 import {getMetersPerUnit} from '../utils';
 
 import vs from './path-layer-vertex.glsl';
@@ -122,10 +122,6 @@ type _PathLayerProps<DataT> = {
    * @default 1
    */
   getWidth?: ArrowAccessor<DataT, number | number[]>;
-  /**
-   * @deprecated Use `jointRounded` and `capRounded` instead
-   */
-  rounded?: boolean;
 };
 
 export type PathLayerProps<DataT = unknown> = _PathLayerProps<DataT> & LayerProps;
@@ -148,10 +144,7 @@ const defaultProps: DefaultProps<PathLayerProps> = {
 
   getPath: {type: 'accessor', arrow: 'row', value: (object: any) => object.path},
   getColor: {type: 'accessor', arrow: 'row-color', value: DEFAULT_COLOR},
-  getWidth: {type: 'accessor', arrow: 'row', value: 1},
-
-  // deprecated props
-  rounded: {deprecatedFor: ['jointRounded', 'capRounded']}
+  getWidth: {type: 'accessor', arrow: 'row', value: 1}
 };
 
 const ATTRIBUTE_TRANSITION = {
@@ -310,6 +303,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
               size: 3,
               // Start filling buffer from 1 vertex in
               vertexOffset: 1,
+              endPadding: PATH_POSITION_PADDING,
               type: 'float64',
               fp64: this.use64bitPositions(),
               transition: ATTRIBUTE_TRANSITION,
@@ -513,7 +507,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     }
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       jointRounded,
       capRounded,
@@ -537,7 +531,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       widthMaxPixels
     };
     model.shaderInputs.setProps({path: pathProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): Model {

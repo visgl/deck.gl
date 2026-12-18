@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
-import {relative, resolve} from 'node:path';
+import {relative, resolve, sep} from 'node:path';
 import {build, type Metafile} from 'esbuild';
 import {expect, test} from 'vitest';
 import {getCJSBuildOptions, getCJSEntries} from '../../../../modules/react/build-cjs.mjs';
@@ -22,6 +22,7 @@ const STATELESS_SHARED_MODULES = [
   'dom/attach-control.ts',
   'shared/constants.ts',
   'shared/generated-effect-id.ts',
+  'shared/use-isomorphic-layout-effect.ts',
   'shared/utils.ts',
   'wrappers/factories.tsx'
 ];
@@ -32,7 +33,10 @@ type Entry = {input: string; output: string};
 /** The package's CommonJS entries, bundled from source instead of `dist`. */
 function getSourceEntries(): Entry[] {
   return getCJSEntries((importFile: string) => {
-    const base = importFile.replace(`${PACKAGE_ROOT}/dist/`, `${SRC}/`).replace(/\.js$/, '');
+    const base = resolve(SRC, relative(resolve(PACKAGE_ROOT, 'dist'), importFile)).replace(
+      /\.js$/,
+      ''
+    );
     const source = [`${base}.ts`, `${base}.tsx`].find(existsSync);
     if (!source) throw new Error(`No source for ${importFile}`);
     return source;
@@ -73,7 +77,7 @@ test('source imports its own entries by relative path, so it resolves without `e
 
 test('CommonJS entries share stateful modules instead of inlining copies', async () => {
   const entries = getSourceEntries();
-  const nameOf = (entry: Entry) => relative(PACKAGE_ROOT, entry.output);
+  const nameOf = (entry: Entry) => relative(PACKAGE_ROOT, entry.output).split(sep).join('/');
   expect(entries.map(nameOf)).toContain('dist/reconciler/index.cjs');
 
   const owners = new Map<string, string[]>();
@@ -82,7 +86,7 @@ test('CommonJS entries share stateful modules instead of inlining copies', async
     const name = nameOf(entry);
     const metafile = await bundleCJS(entry, entries);
     for (const input of Object.keys(metafile.inputs)) {
-      const module = relative(SRC, resolve(input));
+      const module = relative(SRC, resolve(input)).split(sep).join('/');
       owners.set(module, [...(owners.get(module) ?? []), name]);
     }
     const entryRequires = Object.values(metafile.outputs)
@@ -100,6 +104,9 @@ test('CommonJS entries share stateful modules instead of inlining copies', async
   // The renderer, its roots registry and error boundary class live only in `/reconciler`.
   expect(owners.get('reconciler/renderer.ts')).toEqual(['dist/reconciler/index.cjs']);
   expect(owners.get('reconciler/error-boundary.tsx')).toEqual(['dist/reconciler/index.cjs']);
+  // So do the React widget UI's mounted roots, renderers and renderer prop key.
+  expect(owners.get('dom/mount-react-content.tsx')).toEqual(['dist/reconciler/index.cjs']);
+  expect(owners.get('dom/widget-content.tsx')).toEqual(['dist/reconciler/index.cjs']);
   expect(requires.get('dist/index.cjs')).toEqual(['./reconciler/index.cjs']);
   // The map roots reuse the main entry's root component.
   for (const name of ['dom/mapbox', 'dom/maplibre', 'dom/google-maps']) {

@@ -149,6 +149,8 @@ For data below the WGS84 ellipsoid, set [`MapView.minimumElevation`](../core/map
 
 When in Tiled Mode, inherits from all [TileLayer](./tile-layer.md) properties. Forwards `wireframe` property to [SimpleMeshLayer](../mesh-layers/simple-mesh-layer.md).
 
+Set [`lodStrategy: 'coverage'`](./tile-layer.md#lodstrategy) to show lower resolution terrain while sharper tiles load.
+
 
 
 ### Data Options
@@ -231,8 +233,8 @@ Must be supplied when using non-tiled elevation data.
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [TerrainLoader](https://loaders.gl/modules/terrain/docs/api-reference/terrain-loader)
-- [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) if the `texture` prop is supplied
+- [TerrainLoader](https://loaders.gl/docs/modules/terrain/api-reference/terrain-loader)
+- [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) if the `texture` prop is supplied
 
 Note that by default, the `TerrainLoader` parses data using web workers, with code loaded from a [CDN](https://unpkg.com). To change this behavior, see [loaders and workers](../../developer-guide/loading-data.md#loaders-and-web-workers).
 

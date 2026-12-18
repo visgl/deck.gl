@@ -109,7 +109,7 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
     this._setFillGeometry(geometry);
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       cellOriginCommon,
       cellSizeCommon,
@@ -145,6 +145,6 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
       column: {extruded, coverage},
       grid: gridProps
     });
-    fillModel.draw(this.context.renderPass);
+    fillModel.draw(this.context.renderPass, this.getModelDrawOptions(fillModel, opts));
   }
 }

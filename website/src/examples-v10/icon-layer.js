@@ -12,6 +12,10 @@ import {makeExample} from '../components';
 
 /** Provides icon demo container for the example. */
 const IconDemoContainer = styled.div`
+  /* The map fills this container, so it needs the demo's full size */
+  width: 100%;
+  height: 100%;
+
   .tooltip {
     h5 {
       font-size: 1.1em;
@@ -44,7 +48,7 @@ class IconDemo extends Component {
   static title = 'Meteorites Landings';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/icon`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/icon`;
 
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;

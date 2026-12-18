@@ -6,14 +6,9 @@ Uses [Vite](https://vitejs.dev/) to bundle and serve files.
 
 ## Usage
 
-To install dependencies:
+Run `yarn` at the repository root and again in this example directory. Then run either command from this directory:
 
-```bash
-npm install
-# or
-yarn
-```
+- `yarn start-local` serves the example with hot reload.
+- `yarn build-local` creates a production bundle in `dist/`.
 
-Commands:
-* `npm start` is the development target, to serve the app and hot reload.
-* `npm run build` is the production target, to create the final bundle and write to disk.
+Both commands use deck.gl source and the ArcGIS SDK installed at the repository root. To use the published deck.gl alpha, run `yarn start` or `yarn build`. Yarn reports an ArcGIS peer warning because alpha.3 declares a 4.x peer range.
