@@ -406,12 +406,14 @@ A few props behaved differently with `undefined`. To keep that behavior, pass th
 
 deck.gl no longer logs a message when an application sets one of these props, which stopped working in v7 and v8. They are now ignored silently:
 
-- `Deck`: `onLayerHover`, `onLayerClick`. Use `onHover` and `onClick`.
-- Attributes passed as layer props. Pass them in `data.attributes`.
-- `offset` in a `shaderAttributes` definition. Use `vertexOffset` or `elementOffset`.
-- `PolygonLayer`: `getLineDashArray`. Use [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) and `getDashArray`.
-- `Tile3DLayer`: `onTileLoadFail`. Use `onTileError`.
-- `TerrainLayer`: `workerUrl`. Use `loadOptions.terrain.workerUrl`.
+| Where | Removed | Use |
+| --- | --- | --- |
+| `Deck` | `onLayerHover`, `onLayerClick` | `onHover`, `onClick` |
+| Any layer | Attributes passed as layer props | `data.attributes` |
+| `shaderAttributes` definition | `offset` | `vertexOffset` or `elementOffset` |
+| `PolygonLayer` | `getLineDashArray` | [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) and `getDashArray` |
+| `Tile3DLayer` | `onTileLoadFail` | `onTileError` |
+| `TerrainLayer` | `workerUrl` | `loadOptions.terrain.workerUrl` |
 
 `getLineDashArray` and `workerUrl` are also removed from the `PolygonLayerProps` and `TerrainLayerProps` types.
 
