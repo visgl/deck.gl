@@ -1367,7 +1367,7 @@ As the number of deck.gl layers grow, we are splitting existing and new layers i
 
   <!-- -->
 
-  * [GreatCircleLayer](https://deck.gl/next/docs/api-reference/geo-layers/great-circle-layer.md) **New**
+  * GreatCircleLayer **New**
   * [H3ClusterLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-cluster-layer.md) **New**
   * [H3HexagonLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-hexagon-layer.md) **New**
   * [S2Layer](https://deck.gl/next/docs/api-reference/geo-layers/s2-layer.md) **New**

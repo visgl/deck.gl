@@ -126,6 +126,15 @@ Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](https://deck.gl/next/
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
 
+### GreatCircleLayer[​](#greatcirclelayer "Direct link to GreatCircleLayer")
+
+`GreatCircleLayer`, deprecated since v8.2, is removed from `@deck.gl/geo-layers`, `deck.gl` and `@deck.gl/react/wrappers/geo-layers`.
+
+| Removed                 | Use                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GreatCircleLayer`      | [`ArcLayer`](https://deck.gl/next/docs/api-reference/layers/arc-layer.md) with `greatCircle: true` and `getHeight: 0` |
+| `GreatCircleLayerProps` | `ArcLayerProps`                                                                                                            |
+
 ### SQL accessor functions[​](#sql-accessor-functions "Direct link to SQL accessor functions")
 
 math.gl now provides `LIST_EXTRACT` and `STRUCT_EXTRACT`. Rename custom declarations that use either reserved name and update their SQL call sites.

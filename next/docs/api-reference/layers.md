@@ -41,7 +41,6 @@ The [Geo Layers](https://www.npmjs.com/package/@deck.gl/geo-layers) collects lay
 
 * [A5Layer](https://deck.gl/next/docs/api-reference/geo-layers/a5-layer.md)
 * [GeohashLayer](https://deck.gl/next/docs/api-reference/geo-layers/geohash-layer.md)
-* [GreatCircleLayer](https://deck.gl/next/docs/api-reference/geo-layers/great-circle-layer.md)
 * [H3ClusterLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-cluster-layer.md)
 * [H3HexagonLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-hexagon-layer.md)
 * [MVTLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md)

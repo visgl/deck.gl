@@ -37,7 +37,7 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 
 * In interleaved MapLibre globe mode, the depth test can hide deck.gl layers at some zoom levels. Use the overlaid mode (`interleaved: false`), or `parameters: {depthCompare: 'always'}` on the layer.
 
-When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [GreatCircleLayer](https://deck.gl/next/docs/api-reference/geo-layers/great-circle-layer.md).
+When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [ArcLayer](https://deck.gl/next/docs/api-reference/layers/arc-layer.md) with [`greatCircle: true`](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#greatcircle) and `getHeight: 0`.
 
 ## Constructor[​](#constructor "Direct link to Constructor")
 

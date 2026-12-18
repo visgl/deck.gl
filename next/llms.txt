@@ -314,7 +314,6 @@ Map styles often change what is drawn as the camera zooms: coarse summaries at l
 
 - [A5Layer](https://deck.gl/next/docs/api-reference/geo-layers/a5-layer.md): The A5Layer renders filled and/or stroked polygons based on the A5 geospatial indexing system.
 - [GeohashLayer](https://deck.gl/next/docs/api-reference/geo-layers/geohash-layer.md): The GeohashLayer renders filled and/or stroked polygons based on the Geohash geospatial indexing system.
-- [GreatCircleLayer](https://deck.gl/next/docs/api-reference/geo-layers/great-circle-layer.md): The GreatCircleLayer is a variation of the ArcLayer. It renders flat arcs along the great circle joining pairs of source and target points,
 - [H3ClusterLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-cluster-layer.md): The H3ClusterLayer renders regions represented by hexagon sets from the H3 geospatial indexing system.
 - [H3HexagonLayer](https://deck.gl/next/docs/api-reference/geo-layers/h3-hexagon-layer.md): The H3HexagonLayer renders hexagons from the H3 geospatial indexing system.
 - [MVT2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md): Import this layer as _MVT2DLayer from @deck.gl/geo-layers or deck.gl. Its API is experimental and may change.
