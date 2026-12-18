@@ -90,7 +90,7 @@ export default class ComponentState<ComponentT extends Component> {
   }
 
   /** @internal Replace the entire set of synchronous overrides, or clear them with null. */
-  _setDerivedProps(overrides: Partial<ComponentT['props']> | null): void {
+  _setDerivedProps(overrides: Partial<ComponentT['props']> | null, notify = true): void {
     if (!this.component) return;
     const {props} = this.component;
     const keys = Object.keys(overrides ?? {});
@@ -113,15 +113,15 @@ export default class ComponentState<ComponentT extends Component> {
     const previous = this.getEffectiveProps(props);
     this.derivedProps = next;
     this.effectiveProps = next && this._applyDerivedProps(props, next);
-    this._notifyPropsUpdated(previous);
+    if (notify) this._notifyPropsUpdated(previous);
   }
 
   /** @internal Publish the last write once declarative props have been restored. */
-  flushDerivedProps(): void {
+  flushDerivedProps(notify = true): void {
     this.deferDerivedProps = false;
     const next = this.pendingOverrides;
     this.pendingOverrides = undefined;
-    if (next !== undefined) this._setDerivedProps(next);
+    if (next !== undefined) this._setDerivedProps(next, notify);
   }
 
   /** @internal Notify layers about caller changes masked by a numeric override. */

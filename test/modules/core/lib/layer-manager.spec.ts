@@ -358,7 +358,10 @@ test('LayerManager consumes composite state changes in the current pass', () => 
   }
   const manager = new LayerManager(device, {viewport: new Viewport()});
   try {
-    manager.setLayers([new UpdatingComposite({id: 'updating'})]);
+    const waiting = new TestLayer({id: 'waiting'});
+    // Simulate a layer whose initial update is blocked on an async dependency.
+    vi.spyOn(waiting, '_update').mockImplementation(() => {});
+    manager.setLayers([new UpdatingComposite({id: 'updating'}), waiting]);
     expect(manager.needsUpdate()).toBe(false);
   } finally {
     manager.finalize();

@@ -933,8 +933,8 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
     }
 
     /** Publishes a new transition target. */
-    setComputedOpacity(value: number) {
-      this._setDerivedProps({opacity: value});
+    setComputedOpacity(value: number | null) {
+      this._setDerivedProps(value === null ? null : {opacity: value});
     }
 
     /** Records the interpolated opacity. */
@@ -987,13 +987,29 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
         onAfterUpdate: () => expect(draws.at(-1)).toBe(1)
       },
       {
+        title: 'clear the override before a caller change',
+        updateProps: {},
+        onBeforeUpdate: ({layer}) => {
+          timeline.setTime(400);
+          (layer as DerivedLayer).setComputedOpacity(null);
+        },
+        onAfterUpdate: () => expect(onStart).toHaveBeenCalledTimes(2)
+      },
+      {
+        title: 'finish the transition to the caller value',
+        updateProps: {},
+        onBeforeUpdate: () => timeline.setTime(600),
+        onAfterUpdate: () => expect(draws.at(-1)).toBe(0.5)
+      },
+      {
         title: 'apply synchronous onDataLoad once',
         updateProps: {
           data: [1],
-          onDataLoad: (_data, {layer}) => (layer as DerivedLayer).setComputedOpacity(0.5)
+          opacity: 0.8,
+          onDataLoad: (_data, {layer}) => (layer as DerivedLayer).setComputedOpacity(0.25)
         },
         onAfterUpdate: () => {
-          expect(onStart).toHaveBeenCalledTimes(2);
+          expect(onStart).toHaveBeenCalledTimes(3);
           expect(onInterrupt).not.toHaveBeenCalled();
         }
       }
