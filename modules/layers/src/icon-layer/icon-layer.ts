@@ -136,7 +136,8 @@ type _IconLayerProps<DataT> = {
   textureParameters?: SamplerProps | null;
 };
 
-export type IconLayerProps<DataT = unknown> = _IconLayerProps<DataT> & LayerProps;
+export type IconLayerProps<DataT = unknown> = _IconLayerProps<DataT> &
+  LayerProps<_IconLayerProps<DataT>>;
 
 const DEFAULT_COLOR = [0, 0, 0, 255] as const;
 

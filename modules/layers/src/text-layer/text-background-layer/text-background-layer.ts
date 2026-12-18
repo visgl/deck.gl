@@ -54,7 +54,7 @@ type _TextBackgroundLayerProps<DataT> = {
 };
 
 export type TextBackgroundLayerProps<DataT = unknown> = _TextBackgroundLayerProps<DataT> &
-  LayerProps;
+  LayerProps<_TextBackgroundLayerProps<DataT>>;
 
 const defaultProps: DefaultProps<TextBackgroundLayerProps> = {
   billboard: true,

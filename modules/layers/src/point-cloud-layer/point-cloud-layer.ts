@@ -85,7 +85,8 @@ function normalizeData(data) {
 }
 
 /** All properties supported by PointCloudLayer. */
-export type PointCloudLayerProps<DataT = unknown> = _PointCloudLayerProps<DataT> & LayerProps;
+export type PointCloudLayerProps<DataT = unknown> = _PointCloudLayerProps<DataT> &
+  LayerProps<_PointCloudLayerProps<DataT>>;
 
 /** Properties added by PointCloudLayer. */
 type _PointCloudLayerProps<DataT> = PointCloudColumnProps & {

@@ -108,7 +108,8 @@ type _SolidPolygonLayerProps<DataT> = {
 };
 
 /** Render filled and/or extruded polygons. */
-export type SolidPolygonLayerProps<DataT = unknown> = _SolidPolygonLayerProps<DataT> & LayerProps;
+export type SolidPolygonLayerProps<DataT = unknown> = _SolidPolygonLayerProps<DataT> &
+  LayerProps<_SolidPolygonLayerProps<DataT>>;
 
 const DEFAULT_COLOR = [0, 0, 0, 255] as const;
 

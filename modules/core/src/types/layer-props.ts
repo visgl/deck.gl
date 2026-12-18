@@ -158,7 +158,7 @@ type LayerQueryProps<Props, Targets = QueryProps<Props & {opacity?: number}>> = 
     : {});
 
 /** Base layer props, optionally including numeric targets supplied by a layer. */
-export type LayerProps<ExtraProps = Record<string, number>> = {
+export type LayerProps<ExtraProps = {}> = {
   /**
    * Unique identifier of the layer.
    */

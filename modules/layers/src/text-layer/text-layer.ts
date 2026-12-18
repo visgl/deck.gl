@@ -229,7 +229,8 @@ type _TextLayerProps<DataT> = {
   _getFontRenderer?: (settings: Required<FontSettings>) => FontRenderer;
 };
 
-export type TextLayerProps<DataT = unknown> = _TextLayerProps<DataT> & LayerProps;
+export type TextLayerProps<DataT = unknown> = _TextLayerProps<DataT> &
+  LayerProps<_TextLayerProps<DataT>>;
 
 const defaultProps: DefaultProps<TextLayerProps> = {
   billboard: true,

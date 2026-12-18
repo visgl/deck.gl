@@ -1716,7 +1716,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       !Object.keys(queries).length ||
       data == null ||
       (Array.isArray(data) && data.length === 0) ||
-      state.isAsyncPropLoading('data')
+      (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(data)))
     ) {
       if (previous) {
         state.queryPropsRequest = undefined;

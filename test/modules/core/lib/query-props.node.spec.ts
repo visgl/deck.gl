@@ -147,6 +147,13 @@ test('_queryProps works with promised data and clears overrides on errors', asyn
     await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
     manager.updateLayers();
     expect(layer.props.opacity).toBe(0.5);
+    const reload = layer.clone({data: Promise.reject(new Error('reload failed'))});
+    manager.setLayers([reload]);
+    expect(reload.props.opacity).toBe(0.5);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    manager.updateLayers();
+    expect(reload.props.opacity).toBe(0.5);
+    onError.mockClear();
     const invalid = layer.clone({_queryProps: {opacity: 'MAX(missing)'}});
     manager.setLayers([invalid]);
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
