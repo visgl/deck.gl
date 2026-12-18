@@ -422,18 +422,17 @@ export default class LayerManager {
     // Allocate array for generated layers
     const generatedLayers: Layer[] = [];
 
-    // Consume this pass before matching so updates requested during it survive.
-    this._needsUpdate = false;
+    // Match sublayers
     this._updateSublayersRecursively(newLayers, oldLayerMap, generatedLayers);
 
     // Finalize unmatched layers
     this._finalizeOldLayers(oldLayerMap);
 
-    // A composite can consume its own setState during matching. Keep only outstanding requests.
     let needsUpdate: string | false = false;
     for (const layer of generatedLayers) {
-      if (this._needsUpdate && layer.internalState?.needsUpdate) {
-        needsUpdate = this._needsUpdate;
+      if (layer.internalState?.needsFollowUp) {
+        layer.internalState.needsFollowUp = false;
+        needsUpdate = 'derived props changed';
         break;
       }
       if (layer.hasUniformTransition()) {

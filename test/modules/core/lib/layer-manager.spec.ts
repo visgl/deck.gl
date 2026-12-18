@@ -328,7 +328,9 @@ test('LayerManager defers lifecycle work until a viewport is available', () => {
 
 test('LayerManager schedules one follow-up for a derived change during update', () => {
   const seen: number[] = [];
+  /** Publishes a derived value while the manager is updating. */
   class DerivedLayer extends TestLayer {
+    /** Records the current value and requests a follow-up if it changes. */
     updateState() {
       seen.push(this.props.opacity);
       this._setDerivedProps({opacity: 0.75});
@@ -347,14 +349,19 @@ test('LayerManager schedules one follow-up for a derived change during update', 
 });
 
 test('LayerManager consumes composite state changes in the current pass', () => {
+  /** Consumes a local state change during composite matching. */
   class UpdatingComposite extends TestCompositeLayer {
+    /** Marks the composite ready in the current pass. */
     updateState() {
       this.setState({ready: true});
     }
   }
   const manager = new LayerManager(device, {viewport: new Viewport()});
   try {
-    manager.setLayers([new UpdatingComposite({id: 'updating'})]);
+    const waiting = new TestLayer({id: 'waiting'});
+    // Simulate a layer whose initial update is blocked on an async dependency.
+    vi.spyOn(waiting, '_update').mockImplementation(() => {});
+    manager.setLayers([new UpdatingComposite({id: 'updating'}), waiting]);
     expect(manager.needsUpdate()).toBe(false);
   } finally {
     manager.finalize();

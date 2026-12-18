@@ -978,22 +978,22 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // oldLayer.state = null;
 
     // Synchronous onDataLoad callbacks can publish overrides during ownership transfer.
+    const previous = this.internalState.getEffectiveProps(oldLayer.props);
     this.internalState.deferDerivedProps = true;
     try {
-      const previous = this.internalState.getEffectiveProps(oldLayer.props);
       this.internalState.setAsyncProps(this.props);
-
       this.#updateAccessorQueries();
-      if (this.internalState.hasOverriddenChanges(this.props)) {
-        this.setChangeFlags({propsChanged: 'overridden input changed'});
-      }
-      this.#diffProps(
-        this.internalState.getEffectiveProps(this.props),
-        this.internalState.getPropsForDiff(previous)
-      );
     } finally {
-      this.internalState.flushDerivedProps();
+      // Include synchronous overrides in the single diff below.
+      this.internalState.flushDerivedProps(false);
     }
+    if (this.internalState.hasOverriddenChanges(this.props)) {
+      this.setChangeFlags({propsChanged: 'overridden input changed'});
+    }
+    this.#diffProps(
+      this.internalState.getEffectiveProps(this.props),
+      this.internalState.getPropsForDiff(previous)
+    );
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
@@ -1101,6 +1101,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       internalState.preprojectionChanged = false;
       internalState.resetOldProps();
       internalState.flushDerivedProps();
+      internalState.needsFollowUp = internalState.needsUpdate;
     }
   }
 

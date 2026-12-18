@@ -859,17 +859,22 @@ test('Layer#derivedProps overrides effective props without mutating user props',
   const updates: number[] = [];
   const draws: number[] = [];
 
+  /** Records effective values during updates and draws. */
   class DerivedLayer extends Layer {
+    /** Starts with the caller’s opacity. */
     initializeState() {}
 
+    /** Applies or clears the opacity override. */
     setComputedOpacity(opacity: number | null) {
       this._setDerivedProps(opacity === null ? null : {opacity});
     }
 
+    /** Records the value exposed to updateState. */
     updateState() {
       updates.push(this.props.opacity);
     }
 
+    /** Records the rendered opacity. */
     draw() {
       draws.push(this.props.opacity);
     }
@@ -920,15 +925,19 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
   const onStart = vi.fn();
   const onInterrupt = vi.fn();
 
+  /** Exercises transitions between derived values. */
   class DerivedLayer extends Layer {
+    /** Sets the initial opacity before transitions start. */
     initializeState() {
       this.setComputedOpacity(0);
     }
 
-    setComputedOpacity(value: number) {
-      this._setDerivedProps({opacity: value});
+    /** Publishes a new transition target. */
+    setComputedOpacity(value: number | null) {
+      this._setDerivedProps(value === null ? null : {opacity: value});
     }
 
+    /** Records the interpolated opacity. */
     draw() {
       draws.push(this.props.opacity);
     }
@@ -978,13 +987,29 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
         onAfterUpdate: () => expect(draws.at(-1)).toBe(1)
       },
       {
+        title: 'clear the override before a caller change',
+        updateProps: {},
+        onBeforeUpdate: ({layer}) => {
+          timeline.setTime(400);
+          (layer as DerivedLayer).setComputedOpacity(null);
+        },
+        onAfterUpdate: () => expect(onStart).toHaveBeenCalledTimes(2)
+      },
+      {
+        title: 'finish the transition to the caller value',
+        updateProps: {},
+        onBeforeUpdate: () => timeline.setTime(600),
+        onAfterUpdate: () => expect(draws.at(-1)).toBe(0.5)
+      },
+      {
         title: 'apply synchronous onDataLoad once',
         updateProps: {
           data: [1],
-          onDataLoad: (_data, {layer}) => (layer as DerivedLayer).setComputedOpacity(0.5)
+          opacity: 0.8,
+          onDataLoad: (_data, {layer}) => (layer as DerivedLayer).setComputedOpacity(0.25)
         },
         onAfterUpdate: () => {
-          expect(onStart).toHaveBeenCalledTimes(2);
+          expect(onStart).toHaveBeenCalledTimes(3);
           expect(onInterrupt).not.toHaveBeenCalled();
         }
       }
@@ -997,8 +1022,11 @@ test('Layer#derivedProps numeric values participate in uniform transitions', () 
 
 test('derived props published during update survive cleanup and respect caller changes', () => {
   const seen: number[] = [];
+  /** Exercises deferred writes during layer updates. */
   class DerivedLayer extends Layer {
+    /** Leaves the initial value unchanged. */
     initializeState() {}
+    /** Records the current opacity before publishing the next value. */
     updateState() {
       seen.push(this.props.opacity);
       this._setDerivedProps({opacity: 0.75});
