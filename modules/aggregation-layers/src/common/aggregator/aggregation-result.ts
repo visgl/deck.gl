@@ -4,7 +4,7 @@
 
 import type {BinaryAttribute} from '@deck.gl/core';
 import {Buffer} from '@luma.gl/core';
-import {GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import type {AggregationResult} from './aggregator';
 
 /** Bridges borrowed vectors to the existing AttributeManager/GPUVectorModel rendering path. */

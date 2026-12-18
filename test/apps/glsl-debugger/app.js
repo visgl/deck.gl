@@ -37,7 +37,7 @@ const deck = new Deck({
       getPosition: d => d.coordinates,
       getRadius: d => Math.sqrt(d.exits),
       radiusScale: 2,
-      getColor: [0, 0, 0, 80]
+      getFillColor: [0, 0, 0, 80]
     })
   ],
   initialViewState: {

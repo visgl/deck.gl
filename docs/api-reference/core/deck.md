@@ -75,7 +75,7 @@ When a `Device` is supplied, Deck does not destroy it when finalized. While the 
 
 #### `deviceProps` ([DeviceProps](https://luma.gl/docs/api-reference/core/device#deviceprops) | [WebGLDeviceProps](https://luma.gl/docs/api-reference/webgl/#webgldeviceprops)) {#deviceprops}
 
-Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). 
+Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). Standalone Deck uses the best available adapter by default, preferring WebGPU. See [device selection and migration](../../developer-guide/webgpu.md#device-selection-and-migration).
 
 Note that when using WebGL, `props.deviceProps.webgl` can be used to specify [WebGL context attributes](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#contextattributes).
 
@@ -612,18 +612,20 @@ Receives arguments:
 
 Called just before the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onAfterRender` (Function) {#onafterrender}
 
 Called right after the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
+* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 
 #### `onError` (Function) {#onerror}
@@ -697,7 +699,7 @@ Get all views currently rendered by this `Deck` instance.
 
 Returns:
 
-* An array of [View](./view.md) instances.
+* An array of [View](./view.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 #### `getView` {#getview}
 
@@ -713,7 +715,7 @@ Parameters:
 
 Returns:
 
-* A [View](./view.md) instance, or `undefined` if no view with the given id exists.
+* A [View](./view.md) instance, or `undefined` if no view with the given id exists or the `Deck` is not yet [initialized](#isinitialized).
 
 #### `getViewports` {#getviewports}
 
@@ -734,7 +736,28 @@ Parameters:
 
 Returns:
 
-* An array of [Viewport](./viewport.md) instances.
+* An array of [Viewport](./viewport.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
+
+#### `_getTransitionTarget` {#_gettransitiontarget}
+
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](../geo-layers/tile-2d-layer.md#_preloadtransitiontarget) does with `_preloadTransitionTarget`.
+
+```js
+deck._getTransitionTarget(viewId)
+```
+
+Parameters:
+
+* `viewId` (string) - id of a view with a controller.
+
+Returns:
+
+* `null` if the view has no controller or no transition runs. Otherwise an object with these fields:
+  + `viewState` (object) - the view state at the end of the transition, in the same form as the view states that `onViewStateChange` receives during it.
+  + `viewport` ([Viewport](./viewport.md)) - the viewport of the view at the end of the transition.
+  + `remainingTime` (number) - milliseconds of timeline time until the transition ends.
+
+A transition stops when the user interacts with the view, or when a new view state starts a new transition. The returned target then changes or becomes `null`. Transitions that a base map runs (for example in the interleaved mode of a map integration) are not visible here.
 
 #### `setProps` {#setprops}
 
@@ -782,7 +805,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickObjectsAsync` {#pickobjectsasync}
@@ -805,7 +828,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -833,7 +856,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickMultipleObjects` {#pickmultipleobjects}
@@ -858,7 +881,7 @@ Parameters:
 
 Returns:
 
-* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked.
+* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked or until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -888,7 +911,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 

@@ -13,13 +13,13 @@ import {Html} from '@deck.gl/react';
 ## Usage
 
 ```tsx
-import {DeckGL, Html, useViewport} from '@deck.gl/react';
+import {DeckGL, Html, useViewState} from '@deck.gl/react';
 import {MapView} from '@deck.gl/react/core';
 
 function ZoomLabel() {
   // Reads the enclosing <Html>'s view
-  const viewport = useViewport();
-  return <span>Zoom {viewport?.zoom.toFixed(1)}</span>;
+  const viewState = useViewState();
+  return <span>Zoom {viewState?.zoom.toFixed(1)}</span>;
 }
 
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -40,15 +40,23 @@ function ZoomLabel() {
 
 ## Properties
 
-#### `children` (ReactNode, optional) {#children}
+#### `children` (ReactNode | Function, optional) {#children}
 
 The content. It renders in its own React root, with the context of the tree around `<Html>`. An error it throws reaches the error boundaries around `DeckGL`.
+
+A function receives the view's view state from [`useViewState`](hooks.md#useviewstate) and renders again when the camera changes. It first renders once deck.gl has drawn the view. Use it for a controlled base map:
+
+```tsx
+<Html behind>
+  {viewState => <Map {...viewState} mapStyle={MAP_STYLE} interactive={false} />}
+</Html>
+```
 
 #### `viewId` (string, optional) {#viewid}
 
 Places the element in this view's area. Default: over the whole canvas.
 
-The [viewport hooks](hooks.md) inside `<Html>` read this view when they are called without a `viewId`.
+The [view hooks](hooks.md) inside `<Html>` read this view when they are called without a `viewId`.
 
 #### `position` (number[], optional) {#position}
 
@@ -64,11 +72,13 @@ Puts the element before the canvas, so deck.gl draws over it. Use it for a base 
 
 #### `pointerEvents` (string, optional) {#pointerevents}
 
-CSS `pointer-events` of the element. Default: `'none'`, so the canvas keeps getting input. Set it to `'auto'` for interactive content.
+CSS `pointer-events` of the content. Default: `'auto'`, so buttons, links and inputs work. The element itself covers its view and never takes input, so the canvas gets input everywhere but on the content.
+
+Set it to `'none'` for content that should not block the canvas, such as a label over a pickable layer.
 
 #### `className` (string, optional) {#classname}
 
-Class name of the element.
+Class name of the element. The content renders inside one more element within it, so a child selector such as `.overlay > .label` does not match the content; use a descendant selector.
 
 #### `style` (object, optional) {#style}
 
@@ -77,10 +87,11 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 ## Remarks
 
 - The element is hidden until deck.gl has drawn the view it is placed in. While it is hidden, its children render in a hidden [`Activity`](https://react.dev/reference/react/Activity): their effects run once the element is shown, so content that measures itself sees its laid-out size.
+- On a [map root](deckgl.md#map-root-properties), deck.gl draws only after its overlay is added to the map. Add the overlay with the [`map`](deckgl.md#map) prop, or from a component outside `<Html>`: an effect inside `<Html>` that adds it never runs, and the map stays empty.
 - Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
 - Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.
 - On the server, `<Html>` renders nothing.
-- To place content from a viewport in a React render instead, read it with [`useViewport`](hooks.md#useviewport). To update the DOM on every camera change without a render, use [`useViewportListener`](hooks.md#useviewportlistener).
+- To place content in a React render, such as an SVG overlay, project positions with [`useProjection`](hooks.md#useprojection).
 
 ## Source
 

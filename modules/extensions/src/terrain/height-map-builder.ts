@@ -66,7 +66,7 @@ export class HeightMapBuilder {
       this.fbo = createRenderTarget(this.device, {
         id: 'height-map',
         float: this.device.type !== 'webgpu',
-        interpolate: this.device.type !== 'webgpu',
+        interpolate: this.device.type === 'webgl' && this.device.features.has('float32-filterable'),
         depth: this.device.type === 'webgpu'
       });
     }
@@ -97,7 +97,7 @@ export class HeightMapBuilder {
       const referenceViewport = getMercatorReferenceViewport(viewport);
       const tiles: Bounds[] = [];
       this.terrainBounds = joinLayerBounds(layers, referenceViewport, tiles);
-      this.tileBounds?.delete();
+      this.tileBounds?.destroy();
       this.tileBounds = null;
       if (this.terrainBounds && tiles.length > 1) {
         const [x, y] = this.terrainBounds;
@@ -189,10 +189,8 @@ export class HeightMapBuilder {
   }
 
   delete() {
-    this.tileBounds?.delete();
-    if (this.fbo) {
-      this.fbo.colorAttachments[0].delete();
-      this.fbo.delete();
-    }
+    this.tileBounds?.destroy();
+    // The render target owns its texture (see createRenderTarget)
+    this.fbo?.destroy();
   }
 }

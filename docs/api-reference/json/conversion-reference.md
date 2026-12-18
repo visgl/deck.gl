@@ -33,7 +33,7 @@ and used to resolve this JSON object–
     {
       "@@type": "ScatterplotLayer",
       "data": ...,
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
       "getRadius": 1
     }
   ]
@@ -47,7 +47,7 @@ it will replace the layers descriptor with
   layers: [
     new ScatterplotLayer({
       data: ...,
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
       getRadius: 1
     })
   ]
@@ -131,7 +131,7 @@ and used to resolve this JSON object–
     {
       "@@type": "ScatterplotLayer",
       "data": ...,
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
       "getRadius": {
         "@@function": "calculateRadius",
         "base": 2,
@@ -149,7 +149,7 @@ it will replace the layers descriptor with
   layers: [
     new ScatterplotLayer({
       data: ...,
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
       getRadius: 8
     })
   ]
@@ -269,8 +269,9 @@ from the JSON data rows.
 Passing `@@=-` will simply return a function of the format `(datum) => (datum)`. For example, if data were
 an array of coordinates (e.g., `[[0, 1], [0, 5]]`), passing `@@=-` would return those values.
 
-Additionally, `@@=` provides access to a small Javascript expression parser. You can apply basic Boolean,
-inline conditionals, and arithmetic operations via this parser.
+The default `@@=` accessor uses math.gl expressions. It supports Boolean operators, inline conditionals,
+arithmetic, and property access. Nested paths such as `@@=properties.height` return `undefined` when an
+intermediate property is missing. The accessor rejects function calls in expressions.
 For example, the following are all valid functions–
 
 ```json

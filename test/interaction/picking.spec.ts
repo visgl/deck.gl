@@ -52,7 +52,7 @@ const deckProps = {
       data: [{position: [-122, 38]}, {position: [-122.05, 37.99]}],
       getPosition: (d: any) => d.position,
       getRadius: 100,
-      getColor: [255, 0, 0],
+      getFillColor: [255, 0, 0],
       pickable: true,
       autoHighlight: true
     })

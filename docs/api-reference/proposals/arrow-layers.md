@@ -58,7 +58,7 @@ To render a derived geometry per source row, pass a SQL accessor such as
 `getGeometry: {sql: 'ST_PointOnSurface(footprint)'}`. Supply spatial functions with
 `sqlFunctions: POSTGIS_SPATIAL_FUNCTIONS` from `@math.gl/geospatial/st-functions`.
 Styling and picking refer to the source rows. The
-[spatial SQL example](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/geoarrow-sql)
+[spatial SQL example](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals/geoarrow-sql)
 shows centroid, interior point, and envelope expressions.
 
 ```ts
@@ -77,6 +77,34 @@ new GeoArrowLayer({
 These Arrow layers intentionally accept only Arrow sources. Classic JavaScript arrays and legacy binary
 attributes belong in sibling adapters rather than alternate code paths here. A future unified
 deck.gl public layer may select those adapters internally while retaining the familiar layer names.
+
+## StorageGeoArrowLayer
+
+Use `StorageGeoArrowLayer` on WebGPU to render native GeoArrow points, linestrings,
+polygons, and multipolygons from an Arrow table or record batch. Lines and polygon
+fills use storage-buffer models. Points use GPUVector vertex attributes and
+upload XY coordinates as Float32. Picking returns the original Arrow row across
+record batches. Polygon rings are tessellated during preparation.
+
+Polygon fills use deck.gl projection and support pitched and rotated
+`MapView` cameras. Linestrings still require an orthographic view because their
+stroke shader transforms positions and widths using viewport target and zoom.
+
+```ts
+import {StorageGeoArrowLayer} from '@deck.gl/proposals/layers';
+
+new StorageGeoArrowLayer({
+  id: 'storage-boundaries',
+  data: arrowTable,
+  getGeometry: 'geometry',
+  getFillColor: [93, 138, 82, 255],
+  pickable: true
+});
+```
+
+Polygon rendering supports flat fills. The layer reports an error for inputs that
+require another renderer, including encoded geometry, polygon outlines
+and extrusion, and layer extensions.
 
 ## When to use graph layers
 
@@ -158,6 +186,6 @@ workspace already receives Arrow through its loaders.gl dependencies.
 ## Examples and integration tests
 
 The original standalone examples and their shared fixtures are available in
-[`examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals). Run `yarn build-private-examples`
+[`test/apps/examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals). Run `yarn build-private-examples`
 after installing workspace dependencies. `yarn test-private` includes the copied
 example integration tests alongside the module tests.

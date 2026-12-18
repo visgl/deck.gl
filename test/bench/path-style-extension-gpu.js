@@ -5,11 +5,11 @@
 import {Deck, OrthographicView} from '@deck.gl/core';
 import {PathLayer} from '@deck.gl/layers';
 import {PathStyleExtension} from '@deck.gl/extensions';
+import {createGpuTimer} from './gpu-timer';
 
 const WIDTH = 3840;
 const HEIGHT = 2160;
 const WARMUP_SAMPLES = 5;
-const QUERY_TIMEOUT = 5000;
 
 const workloads = [
   {
@@ -91,15 +91,17 @@ async function runBenchmark() {
   canvasContainer.replaceChildren();
 
   const deck = await createDeck();
+  let timer;
   try {
     if (!deck.device.features.has('timestamp-query')) {
       throw new Error('This WebGL2 adapter does not expose GPU timestamp queries.');
     }
 
+    timer = createGpuTimer(deck.device);
     const results = [];
     for (const workload of workloads) {
       statusElement.textContent = `Running ${workload.label}…`;
-      const workloadResults = await runWorkload(deck, workload, sampleCount);
+      const workloadResults = await runWorkload(deck, workload, sampleCount, timer);
       appendResults(workloadResults);
       results.push(...workloadResults);
     }
@@ -108,6 +110,7 @@ async function runBenchmark() {
     statusElement.textContent = `Complete: ${deviceInfo.renderer}, ${WIDTH}×${HEIGHT}, ${sampleCount} samples.`;
     logResults(deviceInfo, sampleCount, results);
   } finally {
+    timer?.destroy();
     deck.finalize();
     controls.querySelector('button').disabled = false;
   }
@@ -127,7 +130,6 @@ async function createDeck() {
       parameters: {blend: true},
       deviceProps: {
         type: 'webgl',
-        debugGPUTime: true,
         webgl: {antialias: false}
       },
       onLoad: resolve,
@@ -139,9 +141,10 @@ async function createDeck() {
   return deck;
 }
 
-async function runWorkload(deck, workload, sampleCount) {
+async function runWorkload(deck, workload, sampleCount, timer) {
   const layers = variants.map(variant => createLayer(workload, variant));
   let activeLayerId;
+  const measureFrame = () => timer.measure(() => deck.redraw('PathStyleExtension GPU benchmark'));
 
   deck.setProps({layers});
   deck.layerManager.updateLayers();
@@ -152,7 +155,7 @@ async function runWorkload(deck, workload, sampleCount) {
   for (let sampleIndex = 0; sampleIndex < WARMUP_SAMPLES; sampleIndex++) {
     for (const variant of getVariantOrder(sampleIndex)) {
       activeLayerId = getLayerId(workload, variant);
-      await measureFrame(deck);
+      await measureFrame();
     }
   }
 
@@ -160,7 +163,7 @@ async function runWorkload(deck, workload, sampleCount) {
   for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++) {
     for (const variant of getVariantOrder(sampleIndex)) {
       activeLayerId = getLayerId(workload, variant);
-      samplesByVariant.get(variant.id).push(await measureFrame(deck));
+      samplesByVariant.get(variant.id).push(await measureFrame());
     }
   }
 
@@ -192,25 +195,6 @@ function getVariantOrder(sampleIndex) {
   const offset = sampleIndex % variants.length;
   const order = variants.slice(offset).concat(variants.slice(0, offset));
   return sampleIndex % 2 === 0 ? order : order.reverse();
-}
-
-async function measureFrame(deck) {
-  deck.device.commandEncoder._gpuTimeMs = undefined;
-  deck.redraw('PathStyleExtension GPU benchmark');
-  return await waitForGpuTime(deck.device);
-}
-
-async function waitForGpuTime(device) {
-  const startTime = performance.now();
-  while (performance.now() - startTime < QUERY_TIMEOUT) {
-    const gpuTime = device.commandEncoder._gpuTimeMs;
-    if (Number.isFinite(gpuTime)) {
-      device.commandEncoder._gpuTimeMs = undefined;
-      return gpuTime;
-    }
-    await new Promise(resolve => requestAnimationFrame(resolve));
-  }
-  throw new Error('Timed out waiting for a GPU timestamp query.');
 }
 
 function summarize(samples) {

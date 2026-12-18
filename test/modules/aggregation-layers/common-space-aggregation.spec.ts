@@ -398,8 +398,12 @@ for (const LayerType of [GridLayer, HexagonLayer, ContourLayer]) {
         const referencePosition = reference.getPickingInfo({info: {index: 0}} as any).object!
           .position;
         const worldPosition = layer.getPickingInfo(picking as any).object!.position;
+        // Picking positions include each layer's own hex origin (#9631)
         const expectedWorld = viewport.unprojectPosition(
-          referencePosition.map((value, i) => value + layer.state.hexOriginCommon[i])
+          referencePosition.map(
+            (value, i) =>
+              value - reference.state.hexOriginCommon[i] + layer.state.hexOriginCommon[i]
+          )
         );
         worldPosition.forEach((value, i) => expect(value).toBeCloseTo(expectedWorld[i], 8));
       }

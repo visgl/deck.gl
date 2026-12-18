@@ -21,7 +21,7 @@ class TextDemo extends Component {
   };
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/treemap`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/treemap`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
