@@ -158,7 +158,8 @@ describe('removing a prop', () => {
   });
 
   it('keeps device and _canvases, whose defaults a live Deck cannot take', () => {
-    // Both the device and the single- or multi-canvas mode are fixed at construction.
+    // `Deck.setProps` ignores a `null` device and asserts that `_canvases` never changes between
+    // single- and multi-canvas mode.
     const device = {id: 'device'};
     const {deck, root} = setup({_canvases: [], device: device as never});
 

@@ -103,26 +103,18 @@ describe('creation-only props', () => {
     expect(warnings()).toEqual([]);
   });
 
-  it('compares devices by identity and leaves the initial device in place', () => {
-    const device = Promise.resolve({} as never);
-    const {root, deck} = setup({device});
-    root.configure({device});
-    expect(warnings()).toEqual([]);
-    root.configure({device: Promise.resolve({} as never)});
-    expect(warnings()).toHaveLength(1);
-    expect(warnings()[0]).toContain('`device`');
-    expect(deck.setProps.mock.calls.at(-1)?.[0]).not.toHaveProperty('device');
-  });
-
   it('does not warn for props that update after creation', () => {
     const {root} = setup({
       _canvases: ['a'],
+      device: {id: 'first'} as never,
       pickingRadius: 1,
       useDevicePixels: true
     });
 
+    // deck.gl replaces the device and updates the canvases of a multi-canvas Deck in setProps.
     root.configure({
       _canvases: ['a', 'b'],
+      device: {id: 'second'} as never,
       pickingRadius: 5,
       useDevicePixels: false
     });

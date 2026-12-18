@@ -342,8 +342,7 @@ test('Deck#waits for the initial device promise and ignores subsequent promises'
   const onDeviceInitialized = vi.fn();
   const deck = new Deck({width: 1, height: 1, device: pending.promise, onDeviceInitialized});
   try {
-    deck.setProps({device});
-    expect(deck.props.device).toBe(pending.promise);
+    deck.setProps({device: pending.promise});
     expect(deck.isInitialized).toBe(false);
     expect(onDeviceInitialized).not.toHaveBeenCalled();
     pending.resolve(device);
@@ -388,31 +387,23 @@ test('Deck#reports a rejected device promise once', async () => {
   }
 });
 
-test('Deck#ignores a device that resolves after finalization', async () => {
+test.each(['finalize', 'replace'])('Deck#ignores a late device after %s', async action => {
   const pending = createDeferred<Device>();
-  const deck = new Deck({device: pending.promise});
-  deck.finalize();
-  pending.resolve(device);
-  await sleep(0);
-  expect(deck.isInitialized).toBe(false);
-  expect(deck.getCanvas()).toBeNull();
-});
-
-test('Deck#setProps keeps the original device, canvas and managers', async () => {
-  const deck = new Deck({width: 1, height: 1, device});
+  const deck = new Deck({width: 1, height: 1, device: pending.promise});
+  const start = vi.spyOn(deck['animationLoop']!, 'start');
   try {
-    await waitForRender(deck);
-    const canvas = deck.getCanvas();
-    const manager = deck.layerManager;
-    const other = {id: 'another-device'} as Device;
-    deck.setProps({device: other, pickingRadius: 7});
-    expect(deck.props.pickingRadius).toBe(7);
-    expect(deck.props.device).toBe(device);
-    expect(deck.device).toBe(device);
-    expect(deck.getCanvas()).toBe(canvas);
-    expect(deck.layerManager).toBe(manager);
+    if (action === 'finalize') {
+      deck.finalize();
+    } else {
+      deck.setProps({device});
+      await waitForRender(deck);
+    }
+    pending.resolve(device);
+    await sleep(0);
+    expect(start).not.toHaveBeenCalled();
   } finally {
-    deck.finalize();
+    start.mockRestore();
+    if (action !== 'finalize') deck.finalize();
   }
 });
 
