@@ -90,6 +90,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 * [MaskExtension](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md) now supports [GlobeView](https://deck.gl/next/docs/api-reference/core/globe-view.md).
 * [`MaskExtension`](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md) now limits the source points that contribute to a heatmap. Set `maskByInstance: false` to clip the rendered heatmap.
 * [`BrushingExtension`](https://deck.gl/next/docs/api-reference/extensions/brushing-extension.md) works in `GlobeView`, comparing `brushingRadius` against the 3D distance between the pointer and each object.
+* [`BrushingExtension`](https://deck.gl/next/docs/api-reference/extensions/brushing-extension.md#brushingradius) measures `brushingRadius` in meters on `MapView` at every zoom level; below zoom 12 it was previously shrunk by cos(latitude).
 
 ### Layers[​](#layers "Direct link to Layers")
 
