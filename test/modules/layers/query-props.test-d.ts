@@ -19,6 +19,10 @@ import {
 test('aggregate queries target numeric props of the concrete layer', () => {
   new ScatterplotLayer({_queryProps: {radiusScale: '100 / COUNT(*)', opacity: 'AVG(weight)'}});
   new ColumnLayer({_queryProps: {elevationScale: 'MAX(height)'}});
+  // @ts-expect-error numInstances has no numeric prop definition.
+  new ScatterplotLayer({_queryProps: {radiusScale: 'MAX(v)', numInstances: 'COUNT(*)'}});
+  // @ts-expect-error The nullable highlight index has no numeric prop definition.
+  new ScatterplotLayer({_queryProps: {highlightedObjectIndex: 'MAX(v)'}});
   // @ts-expect-error A boolean prop cannot receive a numeric aggregate.
   new ScatterplotLayer({_queryProps: {pickable: 'COUNT(*)'}});
   // @ts-expect-error ColumnLayer has no radiusScale prop.

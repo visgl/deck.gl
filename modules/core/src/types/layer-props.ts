@@ -148,7 +148,7 @@ export type LayerDataSource<DataType> =
 
 /** Experimental SQL expressions for numeric layer props. */
 export type QueryProps<Props> = {
-  readonly [Key in keyof Props as NonNullable<Props[Key]> extends number ? Key : never]?: string;
+  readonly [Key in keyof Props as Props[Key] extends number | undefined ? Key : never]?: string;
 };
 
 /** Reject unknown query targets even when constructors infer _queryProps as an extension prop. */
