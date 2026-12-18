@@ -1,0 +1,47 @@
+{
+  "name": "deckgl",
+  "version": "1.0.0",
+  "description": "Agent skill that routes deck.gl questions to the canonical docs under docs/ (full API surface via the docs table of contents).",
+  "author": {
+    "name": "vis.gl",
+    "url": "https://deck.gl/"
+  },
+  "homepage": "https://deck.gl/",
+  "repository": "https://github.com/visgl/deck.gl",
+  "license": "MIT",
+  "keywords": [
+    "deck.gl",
+    "webgl",
+    "webgpu",
+    "visualization",
+    "maps",
+    "maplibre",
+    "mapbox",
+    "react",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "deck.gl",
+    "shortDescription": "GPU data visualization",
+    "longDescription": "Routes coding agents to deck.gl's canonical documentation instead of copying snippets. Covers the full docs table of contents: get-started, developer guide, and API reference for core, layers, aggregation-layers, geo-layers, mesh-layers, extensions, React, Mapbox, MapLibre, Google Maps, ArcGIS, CARTO, JSON, widgets, and test-utils. Prefer docs/ and https://deck.gl/docs/ (or .md siblings / llms.txt) when writing or reviewing deck.gl code.",
+    "developerName": "vis.gl",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://deck.gl/",
+    "privacyPolicyURL": "https://privacy-policy.openjsf.org",
+    "termsOfServiceURL": "https://terms-of-use.openjsf.org",
+    "defaultPrompt": [
+      "Add a deck.gl ScatterplotLayer over this MapLibre map",
+      "Why does my deck.gl layer not update when selection changes?",
+      "Make this deck.gl app handle 5 million points"
+    ],
+    "brandColor": "#603090",
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
+  }
+}

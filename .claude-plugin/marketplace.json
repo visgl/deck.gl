@@ -1,0 +1,17 @@
+{
+  "name": "deckgl",
+  "owner": {
+    "name": "vis.gl",
+    "url": "https://deck.gl/"
+  },
+  "plugins": [
+    {
+      "name": "deckgl",
+      "source": "./plugins/deckgl",
+      "description": "Agent skill that routes deck.gl questions to the canonical docs under docs/ (full API surface via the docs table of contents).",
+      "version": "1.0.0",
+      "homepage": "https://deck.gl/",
+      "category": "Developer Tools"
+    }
+  ]
+}

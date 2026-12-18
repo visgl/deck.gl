@@ -1,0 +1,24 @@
+{
+  "name": "deckgl",
+  "version": "1.0.0",
+  "description": "Agent skill that routes deck.gl questions to the canonical docs under docs/ (full API surface via the docs table of contents).",
+  "author": {
+    "name": "vis.gl",
+    "url": "https://deck.gl/"
+  },
+  "homepage": "https://deck.gl/",
+  "repository": "https://github.com/visgl/deck.gl",
+  "license": "MIT",
+  "keywords": [
+    "deck.gl",
+    "webgl",
+    "webgpu",
+    "visualization",
+    "maps",
+    "maplibre",
+    "mapbox",
+    "react",
+    "agent-skills"
+  ],
+  "skills": "./skills/"
+}
