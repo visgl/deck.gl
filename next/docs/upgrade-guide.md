@@ -136,6 +136,10 @@ Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](https://deck.gl/next/
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
 
+### BrushingExtension[​](#brushingextension "Direct link to BrushingExtension")
+
+`brushingRadius` is now measured in meters on `MapView` below zoom 12. The brushing circle grows by 1/cos(latitude), for example 2x at 60°. Lower a radius that was tuned by eye at low zoom.
+
 ### GreatCircleLayer[​](#greatcirclelayer "Direct link to GreatCircleLayer")
 
 `GreatCircleLayer`, deprecated since v8.2, is removed from `@deck.gl/geo-layers`, `deck.gl` and `@deck.gl/react/wrappers/geo-layers`.
