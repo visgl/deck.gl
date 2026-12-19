@@ -35,13 +35,13 @@ float paraboloid(float distance, float sourceZ, float targetZ, float ratio) {
     return sourceZ + deltaZ * ratio;
   }
   float unitZ = deltaZ / dh;
-  float p2 = unitZ * unitZ + 1.0;
 
   // sqrt does not deal with negative values, manually flip source and target if delta.z < 0
   float dir = step(deltaZ, 0.0);
   float z0 = mix(sourceZ, targetZ, dir);
   float r = mix(ratio, 1.0 - ratio, dir);
-  return sqrt(r * (p2 - r)) * dh + z0;
+  // Keep the small elevation term separate from the unit arc term.
+  return sqrt(ratio * (1.0 - ratio) + r * (unitZ * unitZ)) * dh + z0;
 }
 
 // offset vector by strokeWidth pixels

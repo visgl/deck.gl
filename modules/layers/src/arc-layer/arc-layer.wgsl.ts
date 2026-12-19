@@ -38,11 +38,11 @@ fn paraboloid(
     return sourceZ + deltaZ * ratio;
   }
   let unitZ = deltaZ / dh;
-  let p2 = unitZ * unitZ + 1.0;
   let dir = select(0.0, 1.0, deltaZ <= 0.0);
   let z0 = mix(sourceZ, targetZ, dir);
   let r = mix(ratio, 1.0 - ratio, dir);
-  return sqrt(max(r * (p2 - r), 0.0)) * dh + z0;
+  // Keep the small elevation term separate from the unit arc term.
+  return sqrt(max(ratio * (1.0 - ratio) + r * (unitZ * unitZ), 0.0)) * dh + z0;
 }
 
 fn getExtrusionOffset(lineClipspace: vec2<f32>, side: f32, width: f32) -> vec2<f32> {
