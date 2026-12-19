@@ -7,14 +7,14 @@
  */
 import {luma} from '@luma.gl/core';
 /* eslint-disable @typescript-eslint/unbound-method */
-export const {
-  stats,
-  getSupportedAdapters,
-  setDefaultDeviceProps,
-  attachDevice,
-  createDevice,
-  enforceWebGL2
-} = luma;
+// Explicit types: the inferred types name the `Luma` class, which `@luma.gl/core` does not export.
+type LumaApi = typeof luma;
+export const stats: LumaApi['stats'] = luma.stats;
+export const getSupportedAdapters: LumaApi['getSupportedAdapters'] = luma.getSupportedAdapters;
+export const setDefaultDeviceProps: LumaApi['setDefaultDeviceProps'] = luma.setDefaultDeviceProps;
+export const attachDevice: LumaApi['attachDevice'] = luma.attachDevice;
+export const createDevice: LumaApi['createDevice'] = luma.createDevice;
+export const enforceWebGL2: LumaApi['enforceWebGL2'] = luma.enforceWebGL2;
 export {Device, Buffer, Texture, Framebuffer} from '@luma.gl/core';
 export {
   Model,
