@@ -633,7 +633,7 @@ __metadata:
   dependencies:
     "@types/react": "npm:^19.2.0"
     "@types/react-dom": "npm:^19.2.3"
-    "@vis.gl/react-fiber": "npm:0.0.0"
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.2"
     client-only: "npm:^0.0.1"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.5"
@@ -4133,9 +4133,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vis.gl/react-fiber@portal:../react-fiber::locator=deck.gl-monorepo%40workspace%3A.":
-  version: 0.0.0-use.local
-  resolution: "@vis.gl/react-fiber@portal:../react-fiber::locator=deck.gl-monorepo%40workspace%3A."
+"@vis.gl/react-fiber@npm:1.0.0-alpha.2":
+  version: 1.0.0-alpha.2
+  resolution: "@vis.gl/react-fiber@npm:1.0.0-alpha.2"
   dependencies:
     client-only: "npm:^0.0.1"
     its-fine: "npm:^2.0.0"
@@ -4146,8 +4146,9 @@ __metadata:
   dependenciesMeta:
     esbuild:
       built: true
+  checksum: 10c0/7311c2c4b290f31b18134a497d3d4849ab9ee87564dc7d5f319b3822b2505d77d5514dc2ac8533f0db259dc93e4b86f4b2b7aaf774da50b400dd054777dd9624
   languageName: node
-  linkType: soft
+  linkType: hard
 
 "@vis.gl/ts-plugins@npm:2.0.0-beta.3":
   version: 2.0.0-beta.3
