@@ -69,9 +69,6 @@
 .. image:: gallery/images/globe_view.png
    :width: 0
 
-.. image:: gallery/images/great_circle_layer.png
-   :width: 0
-
 .. image:: gallery/images/grid_layer.png
    :width: 0
 
@@ -256,8 +253,6 @@
    gallery/geopandas_integration
 
    gallery/globe_view
-
-   gallery/great_circle_layer
 
    gallery/grid_layer
 

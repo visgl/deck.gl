@@ -43,10 +43,6 @@ function resolveShaderAttribute(
   baseAccessor: DataColumnSettings<any>,
   shaderAttributeOptions: Partial<ShaderAttributeOptions>
 ): ShaderAttributeOptions {
-  if (shaderAttributeOptions.offset) {
-    log.removed('shaderAttribute.offset', 'vertexOffset, elementOffset')();
-  }
-
   // All shader attributes share the parent's stride
   const stride = getStride(baseAccessor);
   // `vertexOffset` is used to access the neighboring vertex's value

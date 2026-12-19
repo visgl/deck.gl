@@ -18,7 +18,7 @@ fn apply_polygon_color(
   normal: vec3<f32>,
   position: vec4<f32>
 ) -> vec4<f32> {
-  if (solidPolygon.extruded > 0.5) {
+  if (solidPolygon.extruded != 0) {
     let lightColor = lighting_getLightColor2(
       colors.rgb,
       project.cameraPosition,
@@ -37,13 +37,16 @@ function getSolidPolygonFragmentMain() {
 @fragment
 fn fragmentMain(inp: Varyings) -> @location(0) vec4<f32> {
   geometry.uv = vec2<f32>(0.0, 0.0);
+  fragmentGeometry.uv = geometry.uv;
 
-  clip_filterColor(inp.clipCoordinates);
 
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(inp.pickingColor)) {
       discard;
     }
+    var extensionColor = vec4<f32>(inp.pickingColor, 1.0);
+    DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
+    // Color filters may discard, but must not alter the picking payload.
     return vec4<f32>(inp.pickingColor, 1.0);
   }
 
@@ -66,6 +69,7 @@ fn fragmentMain(inp: Varyings) -> @location(0) vec4<f32> {
     }
   }
 
+  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
   return deckgl_premultiplied_alpha(fragColor);
 }
 `;
@@ -88,7 +92,6 @@ struct Varyings {
   @builtin(position) position: vec4<f32>,
   @location(0) vColor: vec4<f32>,
   @location(1) pickingColor: vec3<f32>,
-  @location(2) clipCoordinates: vec2<f32>,
 };
 
 @vertex
@@ -96,7 +99,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   var outp: Varyings;
 
   var pos = attributes.vertexPositions;
-  if (solidPolygon.extruded > 0.5) {
+  if (solidPolygon.extruded != 0) {
     pos.z += attributes.elevations * solidPolygon.elevationScale;
   }
 
@@ -117,13 +120,13 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   let colors = select(
     attributes.fillColors,
     attributes.lineColors,
-    solidPolygon.isWireframe > 0.5
+    solidPolygon.isWireframe != 0
   );
   outp.vColor = apply_polygon_color(colors, normal, geometry.position);
   outp.pickingColor = geometry.pickingColor;
 
-  outp.clipCoordinates = geometry.position.xy;
-  clip_filterPosition(&outp.position, geometry.worldPosition.xy);
+
+  DECKGL_FILTER_GL_POSITION(&outp.position, geometry);
 
   return outp;
 }
@@ -155,7 +158,6 @@ struct Varyings {
   @builtin(position) position: vec4<f32>,
   @location(0) vColor: vec4<f32>,
   @location(1) pickingColor: vec3<f32>,
-  @location(2) clipCoordinates: vec2<f32>,
 };
 
 @vertex
@@ -164,9 +166,9 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   outp.position = vec4<f32>(0.0);
   outp.vColor = vec4<f32>(0.0);
   outp.pickingColor = picking_getPickingColorFromIndex(attributes.rowIndexes);
-  outp.clipCoordinates = vec2<f32>(0.0);
 
   if (attributes.vertexValid < 0.5) {
+    DECKGL_FILTER_GL_POSITION(&outp.position, geometry);
     return outp;
   }
 
@@ -187,7 +189,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   let position64Low = mix(pos64Low, nextPos64Low, attributes.positions.x);
 
   var worldPosition = position;
-  if (solidPolygon.extruded > 0.5) {
+  if (solidPolygon.extruded != 0) {
     worldPosition.z += attributes.elevations * attributes.positions.y * solidPolygon.elevationScale;
   }
 
@@ -212,13 +214,13 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   let colors = select(
     attributes.fillColors,
     attributes.lineColors,
-    solidPolygon.isWireframe > 0.5
+    solidPolygon.isWireframe != 0
   );
   outp.vColor = apply_polygon_color(colors, normal, geometry.position);
   outp.pickingColor = geometry.pickingColor;
 
-  outp.clipCoordinates = geometry.position.xy;
-  clip_filterPosition(&outp.position, geometry.worldPosition.xy);
+
+  DECKGL_FILTER_GL_POSITION(&outp.position, geometry);
 
   return outp;
 }

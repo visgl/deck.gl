@@ -10,10 +10,11 @@ PRs and bug reports are welcome, and we are actively looking for new maintainers
 The **master** branch is the active development branch.
 
 Building deck.gl locally from the source requires node.js `>=22`. Further limitations on the Node version may be imposed by [puppeteer](https://github.com/puppeteer/puppeteer#usage) and [headless-gl](https://github.com/stackgl/headless-gl#supported-platforms-and-nodejs-versions).
-We use [yarn](https://yarnpkg.com/en/docs/install) to manage the dependencies of deck.gl. The project's automated builds use Node [corepack](https://github.com/nodejs/corepack) to manage the yarn version. For local development, you can use [nvm](https://github.com/nvm-sh/nvm) or any other Node version manager of your choice - a `.nvmrc` configuration file is provided.
+We use [yarn](https://yarnpkg.com/en/docs/install) to manage the dependencies of deck.gl. The root packages and website use Yarn 4 with the `node-modules` linker. Standalone examples use Yarn 4 with separate lockfiles and installs. Run `corepack enable yarn` so each directory uses its pinned version. The project's automated builds use Node [corepack](https://github.com/nodejs/corepack) to manage the yarn version. For local development, you can use [nvm](https://github.com/nvm-sh/nvm) or any other Node version manager of your choice - a `.nvmrc` configuration file is provided.
 
 ```bash
 git checkout master
+yarn install
 yarn bootstrap
 yarn test
 ```
@@ -29,6 +30,7 @@ deck.gl uses [Vitest](https://vitest.dev/) with browser mode for testing. Tests 
 | `yarn test-headless` | Browser unit tests in headless Chromium | Quick browser test validation |
 | `yarn test-browser` | Browser unit + interaction tests in headed Chromium | Local debugging with visible browser |
 | `yarn test-ci` | Full suite with coverage | CI pipeline |
+| `yarn test-canvas-sizing` | Canvas sizing QA across integrations and pixel ratios | Changes to canvas, device or overlay sizing |
 
 ### Test Projects
 
@@ -84,6 +86,14 @@ When running an example using `yarn start-local` you can use local version of [l
 It is possible to test against the local source of other dependency libraries by modifying [examples/vite.config.local.mjs](https://github.com/visgl/deck.gl/blob/master/examples/vite.config.local.mjs).
 
 
+## Publishing
+
+Maintainers publish releases by following the vis.gl [publish checklist](https://github.com/visgl/tsc/blob/master/developer-process/publish-checklist.md), which also covers verifying a release and recovering a partial one. Notes for deck.gl:
+
+- `yarn publish-prod` and `yarn publish-beta` push a version tag. The [release workflow](https://github.com/visgl/deck.gl/blob/master/.github/workflows/release.yml) then publishes every package to npm. To run it again for an existing tag, use `gh workflow run release.yml --ref vX.Y.Z`. This only works for tags whose `release.yml` has the `workflow_dispatch` trigger; for older tags, re-push the tag as described in the checklist.
+- Pushing to a `X.Y-release` branch deploys the website when its minor version matches `deck.gl@latest`. Each push to `master` deploys the website to `/next/`.
+- pydeck is published to PyPI separately, see [bindings/pydeck/PUBLISH.md](https://github.com/visgl/deck.gl/blob/master/bindings/pydeck/PUBLISH.md).
+
 ## Community Governance
 
 vis.gl is part of the [OpenJS Foundation](https://openjsf.org/). See the organization's [Technical Charter](https://github.com/visgl/tsc/blob/master/CHARTER.md).
@@ -136,17 +146,19 @@ Verify that everything works by running `yarn test`.
 
 It's possible to set up the dev environment in [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/install-win10).
 
-To run the Node tests, you need to set up OpenGL support via X11 forwarding:
+On WSL 2 with [WSLg](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps), Windows already provides an X server. Run `echo "$DISPLAY"` to check the display. If it is unset, run `export DISPLAY=:0`. Skip the external X server setup below.
+
+If you use an external X server instead, configure X11 forwarding:
 
 - Install [VcXsrv](https://sourceforge.net/projects/vcxsrv/).
 - Run `xlaunch.exe`, choose multiple windows, display 0, start no client, disable native opengl, disable access control. [reference](https://github.com/Microsoft/WSL/issues/2855#issuecomment-358861903)
 - If working with WSL2, allow WSL to access your X server with [firewall rules](https://github.com/cascadium/wsl-windows-toolbar-launcher#firewall-rules).
-- Set the `DISPLAY` environment variable:
+- Set `DISPLAY` using the command for your WSL version:
 
     ```bash
     # WSL 1
     export DISPLAY=localhost:0
-    # WSL 2
+    # WSL 2 with an external X server
     export DISPLAY=$(grep -m 1 nameserver /etc/resolv.conf | awk '{print $2}'):0.0
     ```
 
