@@ -22,7 +22,6 @@ out vec4 fragColor;
 #ifndef LIGHTING_PBR
   #if defined(HAS_UV) && defined(HAS_BASECOLORMAP)
     in vec2 vTEXCOORD_0;
-    uniform sampler2D pbr_baseColorSampler;
   #endif
 #endif
 
@@ -41,6 +40,18 @@ void main(void) {
       geometry.uv = vTEXCOORD_0;
     #else
       fragColor = vColor;
+    #endif
+    fragColor.a *= pbrMaterial.baseColorFactor.a;
+    #ifdef ALPHA_CUTOFF
+      pbr_applyAlphaCutoff(fragColor.a);
+    #endif
+    #if defined(ALPHA_VARIANTS) || defined(ALPHA_CUTOFF)
+      if (!pbrMaterial.alphaBlendEnabled) {
+        fragColor.a = vColor.a;
+      }
+    #endif
+    #ifdef ALPHA_OPAQUE
+      fragColor.a = vColor.a;
     #endif
   #endif
 
