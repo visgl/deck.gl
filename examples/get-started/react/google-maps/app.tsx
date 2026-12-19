@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useReducer} from 'react';
 import {createRoot} from 'react-dom/client';
 import {APIProvider, Map, useMap} from '@vis.gl/react-google-maps';
 import {DeckGL} from '@deck.gl/react/google-maps';
@@ -43,11 +43,16 @@ function onClick(info: {object?: {properties: AirportProperties} | null}) {
 function Root() {
   // The map rendered by <Map> below; useMap works anywhere inside <APIProvider>
   const map = useMap();
+  // The overlay replaces its deck.gl instance after a fallback to a raster map or a lost WebGL
+  // context. Counting loads and keying the layers with the count gives each instance new layers.
+  // See https://github.com/visgl/deck.gl/issues/11755
+  const [loadCount, onLoad] = useReducer((count: number) => count + 1, 0);
 
   return (
     <Map defaultCenter={{lat: 51.47, lng: 0.45}} defaultZoom={4} mapId={GOOGLE_MAP_ID}>
-      <DeckGL map={map}>
+      <DeckGL map={map} onLoad={onLoad}>
         <GeoJsonLayer<AirportProperties>
+          key={`airports-${loadCount}`}
           id="airports"
           data={airports}
           // Styles
@@ -62,6 +67,7 @@ function Root() {
           onClick={onClick}
         />
         <ArcLayer<Airport>
+          key={`arcs-${loadCount}`}
           id="arcs"
           data={majorAirports}
           // Styles
