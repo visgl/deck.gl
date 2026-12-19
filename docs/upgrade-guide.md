@@ -65,7 +65,14 @@ The deprecated `gl` prop is removed. To draw into a WebGL2 context you already h
 | --- | --- |
 | `new Deck({gl})` | `new Deck({device: webgl2Adapter.attach(gl)})`, with `webgl2Adapter` from `@luma.gl/core/webgl` |
 
-The basemap overlays attach to the map's context themselves. Deck no longer sets `_cacheShaders` and `_cachePipelines` on an attached device; luma.gl turns both on by default.
+`Deck` used to apply its `debug` and `deviceProps` props to the device it attached. They now have no effect on a device you attach yourself, so pass those settings to `attach`:
+
+```ts
+const device = webgl2Adapter.attach(gl, {debug: true});
+new Deck({device});
+```
+
+The basemap overlays attach to the map's context themselves and still apply `debug`. Deck no longer sets `_cacheShaders` and `_cachePipelines` on an attached device; luma.gl turns both on by default.
 
 ### `onWebGLInitialized` and `context.gl`
 
