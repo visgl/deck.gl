@@ -12,11 +12,12 @@ uniform sampler2D collision_texture;
 layout(std140) uniform collisionUniforms {
   bool sort;
   bool enabled;
+  vec2 gridOffset;
 } collision;
 
 vec2 collision_getCoords(vec4 position) {
   vec4 collision_clipspace = project_common_position_to_clipspace(position);
-  return (1.0 + collision_clipspace.xy / collision_clipspace.w) / 2.0;
+  return (1.0 + collision_clipspace.xy / collision_clipspace.w + collision.gridOffset) / 2.0;
 }
 
 float collision_match(vec2 tex, vec3 pickingColor) {
@@ -60,6 +61,8 @@ const inject = {
   if (collision.sort) {
     float collisionPriority = clamp(collisionPriorities, -1000.0, 1000.0); // Support range -1000 -> 1000
     position.z = -0.001 * collisionPriority * position.w;
+    // Move the collision map grid with the world (see CollisionFilterEffect)
+    position.xy += collision.gridOffset * position.w;
   }
 
   if (collision.enabled) {
@@ -81,6 +84,7 @@ const source = /* wgsl */ `
 struct CollisionUniforms {
   sort: i32,
   enabled: i32,
+  gridOffset: vec2<f32>,
 };
 @group(0) @binding(auto) var<uniform> collision: CollisionUniforms;
 @group(0) @binding(auto) var collision_texture: texture_2d<f32>;
@@ -88,7 +92,7 @@ struct CollisionUniforms {
 fn collision_getCoords(position: vec4<f32>) -> vec2<f32> {
   let clipPosition = project_common_position_to_clipspace(position);
   // WebGPU textures start at the top left.
-  return vec2<f32>(0.5) + clipPosition.xy / clipPosition.w * vec2<f32>(0.5, -0.5);
+  return vec2<f32>(0.5) + (clipPosition.xy / clipPosition.w + collision.gridOffset) * vec2<f32>(0.5, -0.5);
 }
 
 fn collision_getVisibility(uv: vec2<f32>, id: vec3<f32>) -> f32 {
@@ -113,6 +117,11 @@ fn collision_getVisibility(uv: vec2<f32>, id: vec3<f32>) -> f32 {
 
 export type CollisionModuleProps = {
   enabled: boolean;
+  /**
+   * Clip-space offset of the collision map grid. The effect moves the grid with the world, so that
+   * a pan by part of a texel gives the same collision map, shifted by whole texels.
+   */
+  gridOffset?: [number, number];
   collisionFBO?: Framebuffer;
   drawToCollisionMap?: boolean;
   dummyCollisionMap?: Texture;
@@ -122,6 +131,7 @@ export type CollisionModuleProps = {
 type CollisionUniforms = {
   enabled?: boolean;
   sort?: boolean;
+  gridOffset?: [number, number];
 };
 
 type CollisionBindings = {
@@ -134,10 +144,11 @@ const getCollisionUniforms = (
   if (!opts || !('dummyCollisionMap' in opts)) {
     return {};
   }
-  const {enabled, collisionFBO, drawToCollisionMap, dummyCollisionMap} = opts;
+  const {enabled, collisionFBO, drawToCollisionMap, dummyCollisionMap, gridOffset} = opts;
   return {
     enabled: enabled && !drawToCollisionMap,
     sort: Boolean(drawToCollisionMap),
+    gridOffset: gridOffset || [0, 0],
     collision_texture:
       !drawToCollisionMap && collisionFBO ? collisionFBO.colorAttachments[0] : dummyCollisionMap
   };
@@ -152,7 +163,8 @@ const collisionModule = {
   getUniforms: getCollisionUniforms,
   uniformTypes: {
     sort: 'i32',
-    enabled: 'i32'
+    enabled: 'i32',
+    gridOffset: 'vec2<f32>'
   }
 } as ShaderModule<CollisionModuleProps>;
 
@@ -168,6 +180,10 @@ collision_fade = 1.0;
 if (collision.sort != 0 && (*position).w > 0.0 && (*position).z <= (*position).w) {
   // WebGPU's normalized depth range is [0, 1].
   (*position).z = (0.5 - 0.0005 * clamp(collisionPriorities, -1000.0, 1000.0)) * (*position).w;
+}
+if (collision.sort != 0) {
+  // Move the collision map grid with the world (see CollisionFilterEffect)
+  *position = vec4<f32>((*position).xy + collision.gridOffset * (*position).w, (*position).zw);
 }
 if (collision.enabled != 0) {
   let commonPosition = project_position_vec3_f64(geometry.worldPosition, vec3<f32>(0.0));
