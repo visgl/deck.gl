@@ -23,6 +23,11 @@ export const DeckGL = createDeckGL<GoogleMapsOverlayProps, GoogleMapsOverlay, Go
   recreateOverlayOnChange: ['interleaved'],
   /** `GoogleMapsOverlay` draws one view, which follows the map camera, so JSX views are not sent. */
   forwardViews: false,
+  /**
+   * `GoogleMapsOverlay` replaces its `Deck` after a WebGL context loss or a change of rendering
+   * type, and drops the layers the old one drew. Recreating the overlay sends new layers.
+   */
+  recreateOverlayWhenDeckReplaced: true,
   /** Adds the overlay to the `map` prop's map with `setMap`. */
   attach: attachGoogleMap
 });

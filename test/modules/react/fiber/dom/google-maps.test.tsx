@@ -13,6 +13,7 @@ import {StrictMode} from 'react';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {attachGoogleMap, type GoogleMap} from '@deck.gl/react/dom/attach-google-map';
 import {DeckGL} from '@deck.gl/react/dom/google-maps';
+import {ScatterplotLayer as ScatterplotLayerComponent} from '@deck.gl/react/layers';
 
 /** A `google.maps.Map` with only what `GoogleMapsOverlay.setMap` calls. */
 class FakeGoogleMap {
@@ -190,6 +191,46 @@ describe('the /google-maps root', () => {
     unmount();
     expect(map.listeners.size).toBe(0);
     expect(overlays.every(overlay => internals(overlay)._map === null)).toBe(true);
+  });
+
+  it('recreates the overlay with new layers when the overlay replaces its Deck', async () => {
+    const map = new FakeGoogleMap('a');
+    const onLoad = vi.fn();
+    const onDeckChange = vi.fn();
+    const {unmount} = render(
+      <DeckGL map={asGoogleMap(map)} onLoad={onLoad} onDeckChange={onDeckChange}>
+        <ScatterplotLayerComponent id="points" data={[]} />
+      </DeckGL>
+    );
+    await flush();
+    const firstLayers = internals(overlays[0]).props.layers as object[];
+    const loadDeck = (overlay: GoogleMapsOverlay) =>
+      act(() => (internals(overlay).props.onLoad as () => void)());
+
+    // The first Deck loads: nothing is recreated
+    loadDeck(overlays[0]);
+    await flush();
+    expect(overlays).toHaveLength(1);
+
+    // The overlay replaced its Deck, and the replacement loads
+    loadDeck(overlays[0]);
+    await flush();
+
+    expect(onLoad).toHaveBeenCalledTimes(2);
+    expect(overlays).toHaveLength(2);
+    expect(events).toEqual(['attach:a:0', 'detach:a:0', 'finalize:0', 'attach:a:1']);
+    expect(onDeckChange).toHaveBeenLastCalledWith(overlays[1]);
+    const newLayers = internals(overlays[1]).props.layers as object[];
+    expect(newLayers).toHaveLength(1);
+    expect(newLayers[0]).not.toBe(firstLayers[0]);
+
+    // The new overlay's first Deck loads: nothing is recreated
+    loadDeck(overlays[1]);
+    await flush();
+    expect(overlays).toHaveLength(2);
+
+    unmount();
+    expect(map.listeners.size).toBe(0);
   });
 
   it('sends only the views prop to the overlay, not JSX views', async () => {

@@ -77,6 +77,8 @@ The map owns its canvas and camera, so a map root does not take `canvas`, `paren
 
 The Mapbox and MapLibre roots send `<deckView>` elements, merged with the `views` prop, to the overlay, which keeps one view in step with the map camera. See [Views beside the map](../../developer-guide/react/using-with-maps.md#views-beside-the-map).
 
+`GoogleMapsOverlay` replaces its deck.gl instance after a WebGL context loss or a change of map rendering type, and drops the layers that the old instance drew. The Google Maps root then creates a new overlay, with new layers from the JSX children. `onDeckChange` receives `null` and then the new overlay.
+
 ## Updating props
 
 Removing a prop resets it to deck.gl's default, and so does setting it to `undefined`. A removed `onError` stops being called, removed `parameters` stop applying, and a removed `viewState` returns the camera to deck.gl's own view state. Removing `layers`, `widgets` or `effects` leaves only the JSX elements. Removing `views` when the tree has no `<deckView>` restores deck.gl's default view, and the root then leaves the views alone, so a widget such as `SplitterWidget` can set them.
@@ -152,6 +154,7 @@ const DeckGL = createDeckGL({
 
 * `createExternalOverlay` (Function) - creates the overlay. It runs when the root is created, and again when a prop in `recreateOverlayOnChange` changes. The overlay must implement deck.gl's `setProps` and `finalize`.
 * `recreateOverlayOnChange` (string[], optional) - props the overlay reads only when it is created. When one changes, compared with `Object.is`, the root finalizes the overlay and creates a new one. Default `[]`.
+* `recreateOverlayWhenDeckReplaced` (boolean, optional) - set for an overlay that replaces its deck.gl instance and drops the layers the old instance drew. The overlay calls `onLoad` again when the replacement loads, and the root then finalizes the overlay and creates a new one. Default `false`.
 * `forwardViews` (boolean, optional) - send `<deckView>` children, merged with the `views` prop, to the overlay. Set it for an overlay that renders deck.gl views beside its map. Default `false`.
 * `attach` (Function, optional) - `attach(map, overlay)` gives the root a [`map`](#map) prop. It attaches the overlay to `map` and returns a function that detaches it. Both must be safe to call twice, because Strict Mode can replay them.
 
