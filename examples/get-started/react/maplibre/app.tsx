@@ -4,11 +4,12 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, NavigationControl, Popup, useControl} from 'react-map-gl/maplibre';
+import type {MapRef} from 'react-map-gl/maplibre';
+import {Map, NavigationControl, Popup} from 'react-map-gl/maplibre';
 import {setWorkerUrl} from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import {GeoJsonLayer, ArcLayer} from 'deck.gl';
-import {MapLibreOverlay as DeckOverlay} from '@deck.gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {GeoJsonLayer, ArcLayer} from '@deck.gl/react/layers';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -42,51 +43,12 @@ const INITIAL_VIEW_STATE = {
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
-function DeckGLOverlay(props: ConstructorParameters<typeof DeckOverlay>[0]) {
-  const overlay = useControl(() => new DeckOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
-
 function Root() {
+  const [map, setMap] = useState<MapRef | null>(null);
   const [selected, setSelected] = useState<Airport | null>(null);
 
-  const layers = [
-    new GeoJsonLayer<AirportProperties>({
-      id: 'airports',
-      data: airports,
-      // Styles
-      filled: true,
-      pointRadiusMinPixels: 2,
-      pointRadiusScale: 2000,
-      getPointRadius: f => 11 - f.properties.scalerank,
-      getFillColor: [200, 0, 80, 180],
-      // Interactive props
-      pickable: true,
-      autoHighlight: true,
-      onClick: ({object}) => {
-        if (object?.geometry.type === 'Point') {
-          setSelected({...object, geometry: object.geometry});
-        } else {
-          setSelected(null);
-        }
-      }
-      // beforeId: 'waterway_line_label' // In interleaved mode, render the layer under map labels
-    }),
-    new ArcLayer<Airport>({
-      id: 'arcs',
-      data: majorAirports,
-      // Styles
-      getSourcePosition: f => [-0.4531566, 51.4709959], // London
-      getTargetPosition: f => [f.geometry.coordinates[0], f.geometry.coordinates[1]],
-      getSourceColor: [0, 128, 200],
-      getTargetColor: [200, 0, 80],
-      getWidth: 1
-    })
-  ];
-
   return (
-    <Map initialViewState={INITIAL_VIEW_STATE} mapStyle={MAP_STYLE}>
+    <Map ref={setMap} initialViewState={INITIAL_VIEW_STATE} mapStyle={MAP_STYLE}>
       {selected && (
         <Popup
           key={selected.properties.name}
@@ -98,7 +60,39 @@ function Root() {
           {selected.properties.name} ({selected.properties.abbrev})
         </Popup>
       )}
-      <DeckGLOverlay layers={layers} /* interleaved*/ />
+      <DeckGL map={map} /* interleaved */>
+        <GeoJsonLayer<AirportProperties>
+          id="airports"
+          data={airports}
+          // Styles
+          filled={true}
+          pointRadiusMinPixels={2}
+          pointRadiusScale={2000}
+          getPointRadius={f => 11 - f.properties.scalerank}
+          getFillColor={[200, 0, 80, 180]}
+          // Interactive props
+          pickable={true}
+          autoHighlight={true}
+          onClick={({object}) => {
+            if (object?.geometry.type === 'Point') {
+              setSelected({...object, geometry: object.geometry});
+            } else {
+              setSelected(null);
+            }
+          }}
+          // beforeId="waterway_line_label" // In interleaved mode, render the layer under map labels
+        />
+        <ArcLayer<Airport>
+          id="arcs"
+          data={majorAirports}
+          // Styles
+          getSourcePosition={f => [-0.4531566, 51.4709959]} // London
+          getTargetPosition={f => [f.geometry.coordinates[0], f.geometry.coordinates[1]]}
+          getSourceColor={[0, 128, 200]}
+          getTargetColor={[200, 0, 80]}
+          getWidth={1}
+        />
+      </DeckGL>
       <NavigationControl position="top-left" />
     </Map>
   );
