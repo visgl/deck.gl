@@ -30,6 +30,8 @@ function getLocalDeckGLAliases(): Record<string, string> {
 }
 
 const config: NextConfig = {
+  // Don't write an AGENTS.md into the example on `next dev`.
+  agentRules: false,
   ...(process.env.DECK_GL_LOCAL === 'true' && {
     outputFileTracingRoot: DECK_GL_ROOT,
     webpack: webpackConfig => {
