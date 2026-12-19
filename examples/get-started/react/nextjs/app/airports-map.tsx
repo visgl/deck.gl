@@ -18,11 +18,14 @@ type AirportProperties = {name: string; abbrev: string; scalerank: number};
 type Airport = Feature<Point, AirportProperties>;
 
 // source: Natural Earth http://www.naturalearthdata.com/ via geojson.xyz
+/** Country outlines drawn as the base map. */
 const COUNTRIES =
   'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_admin_0_scale_rank.geojson'; //eslint-disable-line
+/** Airports, loaded once for both the point and route layers. */
 const AIR_PORTS =
   'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_airports.geojson';
 
+/** The camera when the page loads, over London. */
 const INITIAL_VIEW_STATE = {
   latitude: 51.47,
   longitude: 0.45,
@@ -31,6 +34,7 @@ const INITIAL_VIEW_STATE = {
   pitch: 30
 };
 
+/** Airports and the routes from London, with a compass widget. */
 export function AirportsMap() {
   // Load the airports in the browser, after the page is hydrated.
   const [airports, setAirports] = useState<Airport[]>([]);
@@ -42,6 +46,7 @@ export function AirportsMap() {
   /** Airports with a scale rank below four, for the route layer. */
   const majorAirports = useMemo(() => airports.filter(f => f.properties.scalerank < 4), [airports]);
 
+  /** Shows the clicked airport's name and code. */
   const onClick = (info: {object?: {properties: AirportProperties} | null}) => {
     if (info.object) {
       // eslint-disable-next-line

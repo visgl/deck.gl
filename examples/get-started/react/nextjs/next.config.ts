@@ -29,6 +29,7 @@ function getLocalDeckGLAliases(): Record<string, string> {
   return aliases;
 }
 
+/** The Next.js config. Adds the local package aliases for `yarn start-local`. */
 const config: NextConfig = {
   // Don't write an AGENTS.md into the example on `next dev`.
   agentRules: false,
