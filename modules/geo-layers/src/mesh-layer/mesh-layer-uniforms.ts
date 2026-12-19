@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {ShaderModule} from '@luma.gl/shadertools';
+import type {ShaderModule} from '@luma.gl/shaders';
 
 const uniformBlock = `\
 layout(std140) uniform meshUniforms {
@@ -12,7 +12,7 @@ layout(std140) uniform meshUniforms {
 
 const source = /* wgsl */ `\
 struct MeshUniforms {
-  pickFeatureIds: f32,
+  pickFeatureIds: i32,
 };
 
 @group(0) @binding(auto) var<uniform> mesh: MeshUniforms;
@@ -28,6 +28,6 @@ export const meshUniforms = {
   fs: uniformBlock,
   source,
   uniformTypes: {
-    pickFeatureIds: 'f32'
+    pickFeatureIds: 'i32'
   }
 } as const satisfies ShaderModule<MeshProps>;

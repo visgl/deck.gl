@@ -9,6 +9,9 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@deck.gl/google-maps": "^9.0.0",
+    "@deck.gl/layers": "^9.0.0",
+    "@deck.gl/mesh-layers": "^9.0.0",
     "@googlemaps/js-api-loader": "^1.16.0",
     "@turf/rhumb-bearing": "^6.5.0",
     "@turf/rhumb-distance": "^6.5.0",
@@ -16,6 +19,11 @@
   },
   "devDependencies": {
     "typescript": "^4.6.0",
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "@luma.gl/gltf@npm:^9.4.2": "^9.4.3",
+    "tar": "8.0.2",
+    "fflate@npm:0.7.4": "0.7.5"
   }
 }

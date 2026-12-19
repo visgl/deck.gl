@@ -41,7 +41,7 @@ new ScatterplotLayer({
 
 ### Example: Override the default image loading options
 
-deck.gl uses [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) to read common image formats. The default loader options are:
+deck.gl uses [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) to read common image formats. The default loader options are:
 
 ```ts
 {
@@ -50,7 +50,7 @@ deck.gl uses [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/
 }
 ```
 
-The image is decoded into an [ImageBitmap](https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/createImageBitmap) if the browser supports it (Firefox, Chrome, Edge) for better performance. You can override the default [options](https://loaders.gl/modules/images/docs/api-reference/image-loader#magebitmap-options) for the `createImageBitmap` API as follows:
+The image is decoded into an [ImageBitmap](https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/createImageBitmap) if the browser supports it (Firefox, Chrome, Edge) for better performance. You can override the default [options](https://loaders.gl/docs/modules/images/api-reference/image-loader#imagebitmap-options) for the `createImageBitmap` API as follows:
 
 ```ts
 new IconLayer({
@@ -90,10 +90,10 @@ new IconLayer({
 
 All layers support a [loaders](../api-reference/core/layer.md#loaders) prop that can be used to add [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders) for parsing a specific input format.
 
-For example, the following code adds the [CSVLoader](https://loaders.gl/modules/csv/docs/api-reference/csv-loader) to support CSV/TSV files:
+For example, the following code adds the [CSVLoader](https://loaders.gl/docs/modules/csv/api-reference/csv-loader) to support CSV/TSV files:
 
 ```ts
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 
 new HexagonLayer({
   data: '/path/to/data.tsv',
@@ -109,10 +109,10 @@ new HexagonLayer({
 });
 ```
 
-The following code adds the [LASLoader](https://loaders.gl/modules/las/docs/api-reference/las-loader) to support LAS/LAZ files:
+The following code adds the [LASLoader](https://loaders.gl/docs/modules/las/api-reference/las-loader) to support LAS/LAZ files:
 
 ```ts
-import {LASLoader} from '@loaders.gl/las';
+import {LASLoader} from '@loaders.gl/pointclouds/las';
 
 new PointCloudLayer({
   mesh: '/path/to/pointcloud.laz',
@@ -258,7 +258,7 @@ It might be desirable for some applications to serve the worker code itself with
 new MVTLayer({
   loadOptions: {
     mvt: {
-      // cp node_modules/@loaders.gl/mvt/dist/mvt-worker.js static/mvt-worker.js
+      // cp node_modules/@loaders.gl/tiles/dist/mvt-worker.js static/mvt-worker.js
       workerUrl: '/static/mvt-worker.js'
     }
   }
@@ -268,7 +268,7 @@ new MVTLayer({
 If the layer is used in an environment that does not support web workers, or you need to debug the loader code on the main thread, you may import the full loader like this:
 
 ```ts
-import {MVTLoader} from '@loaders.gl/mvt';
+import {MVTLoader} from '@loaders.gl/tiles/mvt';
 new MVTLayer({
   loaders: [MVTLoader],
   loadOptions: {core: {worker: false}}
@@ -343,11 +343,11 @@ const layer = new ScenegraphLayer({
 });
 ```
 
-Or more directly, import the [parse](https://loaders.gl/modules/core/docs/api-reference/parse) utility from loaders.gl (already a dependency of deck.gl), which returns a promise:
+Or more directly, import the [parse](https://loaders.gl/docs/modules/core/api-reference/parse) utility from loaders.gl (already a dependency of deck.gl), which returns a promise:
 
 ```ts
 import {parse} from '@loaders.gl/core';
-import {GLTFLoader} from '@loaders.gl/gltf';
+import {GLTFLoader} from '@loaders.gl/scene/gltf';
 
 const layer = new ScenegraphLayer({
   scenegraph: parse(arraybuffer, GLTFLoader)

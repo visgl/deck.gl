@@ -33,35 +33,46 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   geometry.worldPosition = attributes.instancePositions;
   geometry.uv = attributes.texCoords;
-  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
+  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + simpleMesh.rowIndexOffset);
 
   let instanceModelMatrix = mat3x3<f32>(
     attributes.instanceModelMatrixCol0,
     attributes.instanceModelMatrixCol1,
     attributes.instanceModelMatrixCol2
   );
-  let meshPosition =
+  var meshPosition =
     (instanceModelMatrix * attributes.positions) * simpleMesh.sizeScale +
     attributes.instanceTranslation;
 
-  if (simpleMesh.composeModelMatrix > 0.5) {
-    geometry.normal = project_normal(instanceModelMatrix * attributes.normals);
+  if (simpleMesh.composeModelMatrix != 0) {
+    DECKGL_FILTER_SIZE(&meshPosition, geometry);
+    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     geometry.worldPosition += meshPosition;
+    // Preserve local detail until identity projection subtracts the viewport origin.
+    var high = attributes.instancePositions + meshPosition;
+    var low = attributes.instancePositions64Low;
+    if (project.projectionMode == PROJECTION_MODE_IDENTITY) {
+      let local = abs(attributes.instancePositions) > abs(meshPosition);
+      high = select(high, attributes.instancePositions, local);
+      low = select(low, attributes.instancePositions64Low + meshPosition, local);
+    }
     let projected = project_position_to_clipspace_and_commonspace(
-      attributes.instancePositions + meshPosition,
-      attributes.instancePositions64Low,
+      high,
+      low,
       vec3<f32>(0.0)
     );
     geometry.position = projected.commonPosition;
     varyings.position = projected.clipPosition;
   } else {
+    meshPosition = project_size_vec3(meshPosition);
+    DECKGL_FILTER_SIZE(&meshPosition, geometry);
     let projected = project_position_to_clipspace_and_commonspace(
       attributes.instancePositions,
       attributes.instancePositions64Low,
-      project_size_vec3(meshPosition)
+      meshPosition
     );
     geometry.position = projected.commonPosition;
-    geometry.normal = project_normal(instanceModelMatrix * attributes.normals);
+    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
     varyings.position = projected.clipPosition;
   }
 
@@ -73,31 +84,37 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   varyings.normal = geometry.normal;
   varyings.positionCommon = geometry.position.xyz;
   varyings.pickingColor = geometry.pickingColor;
+  DECKGL_FILTER_GL_POSITION(&varyings.position, geometry);
   return varyings;
 }
 
 @fragment
 fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   geometry.uv = varyings.texCoords;
+  fragmentGeometry.uv = geometry.uv;
 
   if (picking.isActive > 0.5) {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
+    var extensionColor = vec4<f32>(varyings.pickingColor, 1.0);
+    DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
+    // Color filters may discard, but must not alter the picking payload.
     return vec4<f32>(varyings.pickingColor, 1.0);
   }
 
   var color = varyings.color;
-  if (simpleMesh.hasTexture > 0.5) {
+  if (simpleMesh.hasTexture != 0) {
     color = textureSample(simpleMeshTexture, simpleMeshTextureSampler, varyings.texCoords);
   }
 
   var normal = varyings.normal;
-  if (simpleMesh.flatShading > 0.5) {
+  if (simpleMesh.flatShading != 0) {
     // WebGPU's screen-space Y axis reverses the derivative orientation used by GLSL flat shading.
     normal = normalize(cross(dpdy(varyings.positionCommon), dpdx(varyings.positionCommon)));
   }
 
+  DECKGL_FILTER_COLOR_BEFORE_LIGHTING(&color, fragmentGeometry);
   color = vec4<f32>(
     lighting_getLightColor2(color.rgb, project.cameraPosition, varyings.positionCommon, normal),
     color.a * layer.opacity
@@ -116,6 +133,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     }
   }
 
+  DECKGL_FILTER_COLOR(&color, fragmentGeometry);
   return deckgl_premultiplied_alpha(color);
 }
 `;
