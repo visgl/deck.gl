@@ -52,7 +52,9 @@ void main(void) {
     vec3 high = instancePositions + pos;
     vec3 low = instancePositions64Low;
     if (project.projectionMode == PROJECTION_MODE_IDENTITY) {
-      bvec3 local = greaterThan(abs(instancePositions), abs(pos));
+      // Opposite signs within a factor of two cancel exactly in the high part.
+      vec3 threshold = max(abs(pos), -2.0 * sign(instancePositions) * pos);
+      bvec3 local = greaterThan(abs(instancePositions), threshold);
       high = mix(high, instancePositions, local);
       low = mix(low, instancePositions64Low + pos, local);
     }
