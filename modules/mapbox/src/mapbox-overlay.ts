@@ -56,7 +56,6 @@ export type MapboxOverlayProps = Omit<
   DeckProps,
   | 'width'
   | 'height'
-  | 'gl'
   | 'parent'
   | 'canvas'
   | '_customRender'

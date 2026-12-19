@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {test, expect} from 'vitest';
 import {
   Deck,
@@ -75,7 +76,7 @@ webglTest('PathStyleExtension#rounded dash picking', async () => {
   expect(webglContext, 'WebGL2 context is created').toBeTruthy();
 
   const deck = new Deck({
-    gl: webglContext!,
+    device: webgl2Adapter.attach(webglContext!),
     width: 200,
     height: 100,
     views: new OrthographicView(),
@@ -123,7 +124,7 @@ webglTest('PathStyleExtension#rounded dash shoulders use one coverage ramp', asy
   expect(webglContext, 'WebGL2 context is created').toBeTruthy();
 
   const deck = new Deck({
-    gl: webglContext!,
+    device: webgl2Adapter.attach(webglContext!),
     width: 200,
     height: 100,
     useDevicePixels: false,

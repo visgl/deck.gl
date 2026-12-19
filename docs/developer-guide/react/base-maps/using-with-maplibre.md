@@ -32,7 +32,7 @@ MapLibre interleaved rendering requires WebGL2 and supports one interleaved over
 host map with `canvasContextAttributes.antialias` and `pixelRatio`; deck's `useDevicePixels` and
 `device` do not control that context.
 
-The MapLibre overlay excludes `width`, `height`, and `gl` in addition to the map-owned props listed
+The MapLibre overlay excludes `width` and `height` in addition to the map-owned props listed
 in [Props a map root takes](../using-with-maps.md#provider-prop-boundary).
 
 ## Install

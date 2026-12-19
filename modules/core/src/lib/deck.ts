@@ -30,7 +30,7 @@ const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
 import {defaultDeviceType, getDeviceAdapters} from './device-adapters';
-import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
+import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
 import type {
@@ -198,9 +198,6 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
 
-  /** WebGL context @deprecated Use props.deviceProps.webgl. Also note that preserveDrawingBuffers is true by default */
-  gl?: WebGL2RenderingContext | null;
-
   /**
    * The array of Layer instances to be rendered.
    * Nested arrays are accepted, as well as falsy values (`null`, `false`, `undefined`)
@@ -314,7 +311,6 @@ const defaultProps: DeckProps = {
   parent: null,
   device: null,
   deviceProps: {} as DeviceProps,
-  gl: null,
   canvas: null,
   _canvases: null,
   layers: [],
@@ -496,15 +492,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this.device = deviceOrPromise;
       this._setDeviceCanvasContext(deviceOrPromise);
       this._useCanvas(getDeviceCanvas(deviceOrPromise));
-    }
-
-    // Attach a new luma.gl device to a WebGL2 context if supplied
-    if (!deviceOrPromise && props.gl) {
-      if (props.gl instanceof WebGLRenderingContext) {
-        log.error('WebGL1 context not supported.')();
-      }
-      this._useCanvas(props.gl.canvas);
-      deviceOrPromise = webgl2Adapter.attach(props.gl, getDeviceProps(props));
     }
 
     // Create a new device
@@ -1329,7 +1316,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     assert(!props.canvas);
 
-    assert(!props.gl);
     const device = props.device;
     if (device && !isPromise(device)) {
       assert(!device.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
@@ -1579,20 +1565,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     deviceOrPromise: Device | Promise<Device>,
     props: DeckProps<ViewsT>
   ): AnimationLoop {
-    const {
-      // width,
-      // height,
-      gl,
-      // debug,
-      onError
-      // onBeforeRender,
-      // onAfterRender,
-    } = props;
+    const {onError} = props;
 
     return new AnimationLoop({
       device: deviceOrPromise,
-      // TODO v9
-      autoResizeDrawingBuffer: !gl && !Array.isArray(props._canvases), // do not auto resize external or multi-canvas contexts
       autoResizeViewport: false,
       // @ts-expect-error luma.gl needs to accept Promise<void> return value
       onInitialize: context => this._setDevice(context.device),
@@ -1607,7 +1583,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /**
    * Counts `canvas` as the one this Deck renders to, uncounting the previous one. Every Deck
-   * counts its canvas, whether it created its device or was passed `device` or `gl`, so a context
+   * counts its canvas, whether it created its device or was passed `device`, so a context
    * is never released while another Deck renders with it. `finalize()` passes `null`.
    */
   private _useCanvas(canvas: DeviceCanvas | null): void {
