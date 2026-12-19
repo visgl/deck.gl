@@ -9,9 +9,9 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.0.0",
-    "@deck.gl/google-maps": "^9.0.0",
-    "@deck.gl/layers": "^9.0.0",
+    "@deck.gl/core": "^10.0.0-rc.1",
+    "@deck.gl/google-maps": "^10.0.0-rc.1",
+    "@deck.gl/layers": "^10.0.0-rc.1",
     "@googlemaps/js-api-loader": "^1.16.0"
   },
   "devDependencies": {

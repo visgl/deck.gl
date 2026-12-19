@@ -9,9 +9,9 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.4.0",
-    "@deck.gl/layers": "^9.4.0",
-    "@deck.gl/maplibre": "^9.4.0",
+    "@deck.gl/core": "^10.0.0-rc.1",
+    "@deck.gl/layers": "^10.0.0-rc.1",
+    "@deck.gl/maplibre": "^10.0.0-rc.1",
     "maplibre-gl": "^6.0.0"
   },
   "devDependencies": {
