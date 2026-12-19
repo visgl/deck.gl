@@ -362,31 +362,81 @@ can optimize loading based on the supplied query. When the layer has a custom
 `fetch`, SQL runs on the Arrow table returned by that function. Deck loads the SQL
 parser on first use.
 
-#### `_queryProps` (object, experimental) {#queryprops}
+#### `_queryProps` (object, optional) **Experimental** {#_queryprops}
 
-Map numeric layer props to SQL aggregate expressions over the loaded Arrow table.
-For example, if all populations are positive, this draws the largest city with a
-100-pixel radius, regardless of the population range.
+* Default: `null`
+
+Sets numeric layer props from a summary of the loaded Arrow table, such as the
+largest value in a column. Each key names a prop, and each value is a SQL formula
+that reduces the whole table to one number.
+
+Use it when the right value for a prop depends on the data. For example, this
+sizes cities by population so that the largest city always gets a 100-pixel
+radius, whether the biggest population is 50,000 or 8,000,000:
 
 ```ts
 new ScatterplotLayer({
-  data: cities,
+  data: cities, // Arrow table; population is a floating-point column
   getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
   getRadius: {sql: 'population'},
   radiusUnits: 'pixels',
   _queryProps: {radiusScale: '100 / MAX(population)'},
-  transitions: {radiusScale: 500}
+  transitions: {radiusScale: 500} // animate when the computed value arrives
 });
 ```
 
-Deck evaluates these expressions together after `query` and `dataTransform`. Each
-expression must produce one finite number. Use aggregates such as `MIN`, `MAX`,
-`AVG`, `SUM` or `COUNT` around column references. An invalid expression or
-nonnumeric target reports a layer error.
+Because each formula is a string rather than a JavaScript function, `_queryProps`
+also works in configs that cannot contain functions, such as
+[@deck.gl/json](../json/overview.md). The app that renders the config must load
+the layer's data as an Arrow table:
 
-The layer uses its declarative values until the first result arrives. New values
-can start uniform transitions. Removing a query restores the latest caller value.
-The original props and rows stay unchanged.
+```json
+"_queryProps": {"radiusScale": "100 / MAX(population)"}
+```
+
+What happens, step by step, for three cities with populations of 2,000,000,
+5,000,000 and 8,000,000:
+
+1. The layer is created. Until a result arrives, it draws with the `radiusScale`
+   you passed, or the default `1`.
+2. The Arrow table finishes loading, and `query` and `dataTransform` run if set.
+3. deck.gl runs every `_queryProps` formula over the whole table:
+   `100 / MAX(population)` is `100 / 8,000,000 = 0.0000125`.
+4. The layer redraws with `radiusScale: 0.0000125`. The largest city gets a
+   100-pixel radius and the smallest a 25-pixel radius. Because `transitions`
+   lists `radiusScale`, the change animates over 500 ms.
+5. When `data` or `_queryProps` changes, the formulas run again. If you remove
+   `_queryProps`, the layer goes back to your own `radiusScale`.
+
+| | `radiusScale` the app set | `radiusScale` the layer draws with |
+| --- | --- | --- |
+| Before the result arrives | `1` (default) | `1` |
+| After the result arrives | `1` | `0.0000125` |
+| After `_queryProps` is removed | `1` | `1` |
+
+`layer.props.radiusScale` reports the value the layer draws with. Your props
+object and the rows of the table are not modified.
+
+Limitations:
+
+- Experimental: the name and behavior may change in a future release.
+- Arrow tables only. Row arrays report an error. While `data` is `null`, an
+  empty array or still loading, the formulas are skipped without an error.
+- Targets must be props that take a plain number, such as `radiusScale`,
+  `opacity` or `elevationScale`. Accessors such as `getRadius`, and boolean,
+  color or string props, can't be targets.
+- Each formula must reduce the whole table to one finite number, so wrap columns
+  in an aggregate such as `MIN`, `MAX`, `AVG`, `SUM` or `COUNT`. A bare column
+  such as `population`, an extra clause such as `WHERE`, or a result that is not
+  a finite number (such as a division by zero, or `MAX` over a table with no
+  rows) reports an error. To summarize only some rows, filter them with
+  [`query`](#query) first.
+- Dividing by an integer uses integer division. If `population` is an integer
+  column, `100 / MAX(population)` returns `0`, and so does `100.0 / MAX(population)`.
+  Cast the column first: `100 / CAST(MAX(population) AS FLOAT64)`. Likewise, with
+  three rows, `100 / COUNT(*)` returns `33`, not `33.3`.
+- On any of these errors, the layer calls [`onError`](#onerror) and draws with
+  your own prop values.
 
 #### SQL accessor inputs
 
