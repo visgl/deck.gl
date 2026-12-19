@@ -325,3 +325,42 @@ test('LayerManager defers lifecycle work until a viewport is available', () => {
     throw error;
   }
 });
+
+test('LayerManager#setLayers initializes a layer that another LayerManager finalized', () => {
+  const initializeState = vi.spyOn(TestLayer.prototype, 'initializeState');
+  const layer = new TestLayer({id: 'reused'});
+
+  const firstManager = new LayerManager(device, {viewport: new Viewport()});
+  firstManager.setLayers([layer]);
+  const firstState = layer.internalState;
+  expect(firstState, 'The first manager initializes the layer').toBeTruthy();
+  firstManager.finalize();
+  expect(layer.lifecycle, 'The layer is finalized with its manager').toBe(
+    'Finalized! Awaiting garbage collection'
+  );
+
+  // As when a map overlay replaces its Deck and passes it the same layers
+  const secondManager = new LayerManager(device, {viewport: new Viewport()});
+  secondManager.setLayers([layer]);
+  expect(layer.internalState, 'The second manager gives the layer new state').not.toBe(firstState);
+  expect(layer.lifecycle, 'The layer is initialized again').toBe('Initialized');
+  expect(initializeState).toHaveBeenCalledTimes(2);
+  expect(secondManager.getLayers()).toEqual([layer]);
+
+  secondManager.finalize();
+  initializeState.mockRestore();
+});
+
+test('LayerManager#setLayers initializes a removed layer that is added back', () => {
+  const layer = new TestLayer({id: 'removed'});
+  const layerManager = new LayerManager(device, {viewport: new Viewport()});
+  layerManager.setLayers([layer]);
+  const firstState = layer.internalState;
+
+  layerManager.setLayers([]);
+  layerManager.setLayers([layer]);
+  expect(layer.internalState, 'The layer gets new state').not.toBe(firstState);
+  expect(layer.lifecycle, 'The layer is initialized again').toBe('Initialized');
+
+  layerManager.finalize();
+});

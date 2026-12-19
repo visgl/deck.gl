@@ -90,6 +90,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Layers
 
+- A layer instance can be drawn by a new `Deck` after the `Deck` that drew it is finalized. [`GoogleMapsOverlay`](./api-reference/google-maps/google-maps-overlay.md) keeps its layers when it replaces its deck after a WebGL context loss or a fallback to a raster map.
+
 - [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
 
 - [`TextLayer`](./api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/engine/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.

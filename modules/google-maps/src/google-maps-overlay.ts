@@ -12,9 +12,9 @@ import {
   moveMapToViewState,
   POSITIONING_CONTAINER_ID
 } from './utils';
-import {Deck, _flatten as flatten} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 
-import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
+import type {DeckProps, MapViewState, Viewport} from '@deck.gl/core';
 import type {Device, Framebuffer} from '@luma.gl/core';
 const HIDE_ALL_LAYERS = () => false;
 
@@ -201,20 +201,13 @@ export default class GoogleMapsOverlay {
     this._createOverlay(map);
   }
 
-  /** Destroys the deck, and removes the layers that it drew from the props of the next deck */
+  /** Destroys the deck. The next deck initializes the same layers again. */
   _destroyDeck() {
     if (!this._deck) {
       return;
     }
     destroyDeckInstance(this._deck);
     this._deck = null;
-    // A layer that the destroyed deck finalized cannot be drawn by another deck, and would pass its
-    // finalized state to a new layer with the same id. The app supplies new layers in onLoad
-    if (this.props.layers) {
-      this.props.layers = (flatten(this.props.layers, Boolean) as Layer[]).filter(
-        layer => !layer.internalState
-      );
-    }
   }
 
   /**
