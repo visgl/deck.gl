@@ -23,7 +23,11 @@ export type ExtendedBinaryFeatureCollection = {
   };
 };
 
-type FeaureOnlyProperties = Pick<Feature, 'properties'>;
+/**
+ * The object that accessors get for a binary feature: its properties (string and numeric) and,
+ * when `fields` has one for the feature, its `id`.
+ */
+type FeatureForAccessor = Pick<Feature, 'properties' | 'id'>;
 
 /**
  * Return the feature for an accesor
@@ -31,7 +35,7 @@ type FeaureOnlyProperties = Pick<Feature, 'properties'>;
 export function binaryToFeatureForAccesor(
   data: BinaryFeatureTypes,
   index: number
-): FeaureOnlyProperties | null {
+): FeatureForAccessor | null {
   if (!data) {
     return null;
   }
@@ -50,13 +54,18 @@ function getPropertiesForIndex(
   data: BinaryFeatureTypes,
   propertiesIndex: number,
   numericPropsIndex: number
-): FeaureOnlyProperties {
-  const feature = {
-    properties: {...data.properties[propertiesIndex]}
-  };
-
+): FeatureForAccessor {
+  /** The string properties of the feature, with its numeric properties added below. */
+  const properties = {...data.properties[propertiesIndex]};
   for (const prop in data.numericProps) {
-    feature.properties[prop] = data.numericProps[prop].value[numericPropsIndex];
+    properties[prop] = data.numericProps[prop].value[numericPropsIndex];
+  }
+
+  const feature: FeatureForAccessor = {properties};
+  /** The feature id. loaders.gl keeps it in `fields`, with the same index as `properties`. */
+  const id = data.fields?.[propertiesIndex]?.id;
+  if (id !== undefined) {
+    feature.id = id;
   }
 
   return feature;
