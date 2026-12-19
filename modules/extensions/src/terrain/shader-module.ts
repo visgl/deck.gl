@@ -27,6 +27,10 @@ export type TerrainModuleProps = {
   isPickingCover?: boolean;
   heightMap: Texture | null;
   heightMapBounds?: Bounds | null;
+  /** Union of terrain layers' bounds, used to limit height-map clamping to the terrain extent. */
+  terrainBounds?: Bounds | null;
+  /** Individual layer bounds for off-map anchors inside the combined extent. */
+  tileBounds: Texture;
   heightMapRange?: [number, number];
   dummyHeightMap: Texture;
   terrainCover?: TerrainCover | null;
@@ -40,11 +44,13 @@ type TerrainModuleUniforms = {
   /** Numeric flag enabled only while writing encoded object IDs to a cover. */
   isPickingCover: number;
   bounds: [number, number, number, number];
+  terrainBounds: [number, number, number, number];
   heightRange: [number, number];
 };
 
 type TerrainModuleBindings = {
   terrain_map: Texture;
+  terrain_tiles: Texture;
 };
 
 export {TERRAIN_MODE} from './terrain-mode';
@@ -62,6 +68,7 @@ layout(std140) uniform terrainUniforms {
   float mode;
   float isPickingCover;
   vec4 bounds;
+  vec4 terrainBounds;
   vec2 heightRange;
 } terrain;
 
@@ -73,6 +80,23 @@ export const terrainModule = {
   dependencies: [project],
   source: terrainWGSLSource,
   vs: `${uniformBlock}
+uniform highp sampler2D terrain_tiles;
+
+bool terrain_covers_anchor(vec2 anchor, vec2 uv) {
+  if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+    return true;
+  }
+  ivec2 size = textureSize(terrain_tiles, 0);
+  if (size.x == 1) return true;
+  vec2 local = anchor - terrain.terrainBounds.xy;
+  for (int i = 0; i < size.y; i++) {
+    vec2 lo = texelFetch(terrain_tiles, ivec2(0, i), 0).rg;
+    vec2 hi = texelFetch(terrain_tiles, ivec2(1, i), 0).rg;
+    if (all(greaterThanEqual(local, lo)) && all(lessThanEqual(local, hi))) return true;
+  }
+  return false;
+}
+
 out vec3 commonPos;
 // In globe mode, absolute Mercator position for terrain FBO UV lookups
 out vec2 terrainMercPos;
@@ -120,7 +144,9 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
       // height map if case USE_HEIGHT_MAP, terrain cover if USE_COVER, otherwise empty
       let sampler: Texture = dummyHeightMap;
       // height map bounds if case USE_HEIGHT_MAP, terrain cover bounds if USE_COVER, otherwise null
-      let bounds: number[] | null = null;
+      let bounds: Bounds | null = null;
+      // union of terrain layers' bounds in USE_HEIGHT_MAP, otherwise null
+      let terrainBounds: Bounds | null = null;
       if (drawToTerrainHeightMap) {
         mode = TERRAIN_MODE.WRITE_HEIGHT_MAP;
         bounds = heightMapBounds!;
@@ -128,6 +154,8 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
         mode = TERRAIN_MODE.USE_HEIGHT_MAP;
         sampler = heightMap;
         bounds = heightMapBounds!;
+        terrainBounds =
+          opts.terrainBounds === undefined ? (heightMapBounds ?? null) : opts.terrainBounds;
       } else if (terrainCover) {
         // This is a terrain layer
         const fbo = opts.isPicking
@@ -153,6 +181,7 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
         isPickingCover: Number(Boolean(opts.isPickingCover)),
         heightRange: opts.heightMapRange || [0, 1],
         terrain_map: sampler,
+        terrain_tiles: opts.tileBounds,
         // Convert bounds to common space, as [minX, minY, width, height]
         bounds: bounds
           ? [
@@ -160,6 +189,15 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
               bounds[1] - commonOrigin[1],
               bounds[2] - bounds[0],
               bounds[3] - bounds[1]
+            ]
+          : [0, 0, 0, 0],
+        // Convert terrain bounds to common space, as [minX, minY, maxX, maxY]
+        terrainBounds: terrainBounds
+          ? [
+              terrainBounds[0] - commonOrigin[0],
+              terrainBounds[1] - commonOrigin[1],
+              terrainBounds[2] - commonOrigin[0],
+              terrainBounds[3] - commonOrigin[1]
             ]
           : [0, 0, 0, 0]
       };
@@ -172,13 +210,16 @@ float terrain_globe_latitude_scale(vec3 globePosition) {
       isPickingCover: Number(Boolean(opts.isPickingCover)),
       heightRange: opts.heightMapRange || [0, 1],
       terrain_map: opts.dummyHeightMap,
-      bounds: [0, 0, 0, 0]
+      terrain_tiles: opts.tileBounds,
+      bounds: [0, 0, 0, 0],
+      terrainBounds: [0, 0, 0, 0]
     };
   },
   uniformTypes: {
     mode: 'f32',
     isPickingCover: 'f32',
     bounds: 'vec4<f32>',
+    terrainBounds: 'vec4<f32>',
     heightRange: 'vec2<f32>'
   }
 } as const satisfies ShaderModule<TerrainModuleProps, TerrainModuleUniforms, TerrainModuleBindings>;
@@ -222,8 +263,14 @@ if (terrain.mode == TERRAIN_MODE_USE_HEIGHT_MAP) {
   vec2 anchorMercPos = (project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)
     ? terrain_globe_to_mercator(anchorCommon)
     : anchorCommon.xy;
-  vec2 texCoords = (anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw;
-  if (texCoords.x >= 0.0 && texCoords.y >= 0.0 && texCoords.x <= 1.0 && texCoords.y <= 1.0) {
+  vec2 uv = (anchorMercPos - terrain.bounds.xy) / terrain.bounds.zw;
+  if (
+    all(lessThan(terrain.terrainBounds.xy, terrain.terrainBounds.zw)) &&
+    all(greaterThanEqual(anchorMercPos, terrain.terrainBounds.xy)) &&
+    all(lessThanEqual(anchorMercPos, terrain.terrainBounds.zw)) &&
+    terrain_covers_anchor(anchorMercPos, uv)
+  ) {
+    vec2 texCoords = clamp(uv, 0.0, 1.0);
     float terrainZ = texture(terrain_map, texCoords).r;
     if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
       // Height map is written in Mercator common space (units = TILE_SIZE / EARTH_CIRCUMFERENCE / cos(lat))
