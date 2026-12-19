@@ -55,7 +55,7 @@ const SURFACE_IMAGES = {
   None: null
 };
 
-/** Connects the Arrow terrain example to the website controls. */
+/** Connects the terrain example to the website controls. */
 class TerrainDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Terrains';
@@ -63,7 +63,7 @@ class TerrainDemo extends Component {
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/terrain`;
 
   /** Interactive controls and their initial values. */
@@ -162,7 +162,7 @@ class TerrainDemo extends Component {
     this.props.onStateChange({zoom});
   };
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params, data, ...other props for the example. */
     const {params, data, ...otherProps} = this.props;

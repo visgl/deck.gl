@@ -8,7 +8,7 @@ import App from 'website-examples/3d-tiles/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow tiles3 ddemo example to the website controls. */
+/** Connects the tiles3 ddemo example to the website controls. */
 class Tiles3DDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'City of Melbourne 3D Point Cloud';
@@ -16,7 +16,7 @@ class Tiles3DDemo extends Component {
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/3d-tiles`;
 
   /** Interactive controls and their initial values. */
@@ -50,7 +50,7 @@ class Tiles3DDemo extends Component {
     this.props.onStateChange({attributions});
   };
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     return <App {...this.props} updateAttributions={this._updateAttributions} />;
   }

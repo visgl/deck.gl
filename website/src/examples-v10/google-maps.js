@@ -8,12 +8,12 @@ import {renderToDOM} from 'website-examples/google-3d/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow google maps example to the website controls. */
+/** Connects the google maps example to the website controls. */
 class GoogleMapsDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Animated Truck Routes';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/google-3d`;
 
   /** Interactive controls and their initial values. */
@@ -59,7 +59,7 @@ class GoogleMapsDemo extends Component {
     }
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params for the example. */
     const {params} = this.props;

@@ -10,7 +10,7 @@ import App from 'website-examples/trips/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow trips example to the website controls. */
+/** Connects the trips example to the website controls. */
 class TripsDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Yellow Cab Vs. Green Cab Trips in Manhattan';
@@ -30,7 +30,7 @@ class TripsDemo extends Component {
     }
   ];
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/trips`;
 
   /** Interactive controls and their initial values. */
@@ -77,7 +77,7 @@ class TripsDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides data, params, ...other props for the example. */
     const {data, params, ...otherProps} = this.props;

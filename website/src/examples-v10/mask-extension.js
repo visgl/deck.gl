@@ -8,7 +8,7 @@ import App from 'website-examples/mask-extension/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow mask extension example to the website controls. */
+/** Connects the mask extension example to the website controls. */
 class MaskExtensionDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Flights over cities';
@@ -19,7 +19,7 @@ class MaskExtensionDemo extends Component {
     worker: '/workers/air-traffic-sm-decoder.js'
   };
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/mask-extension`;
 
   /** Interactive controls and their initial values. */
@@ -59,7 +59,7 @@ class MaskExtensionDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides data, params, ...other props for the example. */
     const {data, params, ...otherProps} = this.props;

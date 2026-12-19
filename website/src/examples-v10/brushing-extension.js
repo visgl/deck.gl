@@ -13,7 +13,7 @@ import {makeExample} from '../components';
 const colorRamp = [inFlowColor, outFlowColor]
   .map(color => `rgb(${color.join(',')})`);
 
-/** Connects the Arrow brushing example to the website controls. */
+/** Connects the brushing example to the website controls. */
 class BrushingDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'United States County-to-county Migration';
@@ -27,7 +27,7 @@ class BrushingDemo extends Component {
     worker: '/workers/arc-data-decoder.js'
   };
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/brushing`;
 
   /** Interactive controls and their initial values. */
@@ -86,7 +86,7 @@ class BrushingDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params for the example. */
     const {params} = this.props;

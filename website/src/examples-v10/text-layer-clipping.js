@@ -10,7 +10,7 @@ import {hierarchy} from 'd3-hierarchy';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow text example to the website controls. */
+/** Connects the text example to the website controls. */
 class TextDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'deck.gl bundle size';
@@ -20,7 +20,7 @@ class TextDemo extends Component {
     url: `${DATA_URI}/deck-bundle-stats.json`,
   };
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/treemap`;
 
   /** Interactive controls and their initial values. */
@@ -37,7 +37,7 @@ class TextDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params, data for the example. */
     const {params, data} = this.props;

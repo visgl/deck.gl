@@ -53,12 +53,12 @@ const LOCATIONS = {
   }
 };
 
-/** Connects the Arrow terrain extension example to the website controls. */
+/** Connects the terrain extension example to the website controls. */
 class TerrainExtensionDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Tour de France routes';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/terrain-extension`;
 
   /** Interactive controls and their initial values. */
@@ -102,7 +102,7 @@ class TerrainExtensionDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides location, view for the example. */
     const {location, view} = this.props.params;

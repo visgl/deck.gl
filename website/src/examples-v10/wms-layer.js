@@ -47,7 +47,7 @@ const SERVICES = {
   }
 };
 
-/** Connects the Arrow wmsdemo example to the website controls. */
+/** Connects the wmsdemo example to the website controls. */
 class WMSDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Web Map Service (WMS)';
@@ -55,7 +55,7 @@ class WMSDemo extends Component {
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/wms`;
 
   /** Interactive controls and their initial values. */
@@ -130,7 +130,7 @@ class WMSDemo extends Component {
     });
   };
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     // eslint-disable-next-line no-unused-vars
     /** Provides params, ...other props for the example. */

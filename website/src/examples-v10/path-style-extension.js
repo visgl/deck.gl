@@ -27,12 +27,12 @@ function getSwatchColor([r, g, b, a = 255]) {
   return `rgb(${channels.join(',')})`;
 }
 
-/** Connects the Arrow path style extension example to the website controls. */
+/** Connects the path style extension example to the website controls. */
 class PathStyleExtensionDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Street Design Anatomy';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/path-style-extension`;
 
   /** Interactive controls and their initial values. */
@@ -95,7 +95,7 @@ class PathStyleExtensionDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params, ...other props for the example. */
     const {params, ...otherProps} = this.props;

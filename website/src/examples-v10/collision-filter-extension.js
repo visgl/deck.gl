@@ -8,12 +8,12 @@ import App from 'website-examples/collision-filter/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow collision example to the website controls. */
+/** Connects the collision example to the website controls. */
 class CollisionDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Mexico principals roads';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/collision-filter`;
 
   /** Interactive controls and their initial values. */
@@ -51,7 +51,7 @@ class CollisionDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params, ...other props for the example. */
     const {params, ...otherProps} = this.props;

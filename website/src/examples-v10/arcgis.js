@@ -8,12 +8,12 @@ import App from 'website-examples/i3s/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow arc gisdemo example to the website controls. */
+/** Connects the arc gisdemo example to the website controls. */
 class ArcGISDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'San Francisco 3D Buildings';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/i3s`;
 
   /** Renders the description, legend, and data summary. */
@@ -38,7 +38,7 @@ class ArcGISDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     return <App />;
   }

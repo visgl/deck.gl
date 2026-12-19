@@ -13,12 +13,12 @@ import {compilePlotEquation} from '../components/compile-plot-equation';
 /** Reuses the compiled formula until the equation changes. */
 const evaluateEquation = memoize(({value}) => compilePlotEquation(value));
 
-/** Connects the Arrow plot example to the website controls. */
+/** Connects the plot example to the website controls. */
 class PlotDemo extends Component {
   /** Title shown above the example controls. */
   static title = '3D Surface Explorer';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/plot`;
 
   /** Interactive controls and their initial values. */
@@ -53,7 +53,7 @@ class PlotDemo extends Component {
     };
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params: resolution, show axis, equation for the example. */
     const {

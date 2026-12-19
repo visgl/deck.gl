@@ -8,12 +8,12 @@ import App, {COLORS} from 'website-examples/google-3d-tiles/app';
 
 import {makeExample} from '../components';
 
-/** Connects the Arrow google3d tiles example to the website controls. */
+/** Connects the google3d tiles example to the website controls. */
 class Google3dTilesDemo extends Component {
   /** Title shown above the example controls. */
   static title = 'Photorealistic 3D Tiles';
 
-  /** Source directory for this Arrow example. */
+  /** Source directory for this example. */
   static code = `${GITHUB_TREE}/examples/website/google-3d-tiles`;
 
   /** Interactive controls and their initial values. */
@@ -73,7 +73,7 @@ class Google3dTilesDemo extends Component {
     );
   }
 
-  /** Renders the Arrow demo with the current controls and data. */
+  /** Renders the demo with the current controls and data. */
   render() {
     /** Provides params for the example. */
     const {params} = this.props;
