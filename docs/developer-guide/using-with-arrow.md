@@ -298,10 +298,12 @@ GPU columns. CPU-preprojected positions and ordinary accessor fallbacks use full
 `onDataLoad` runs once when the stream finishes. An empty stream completes with an empty array
 and no progress callback. Replaced or finalized streams cannot publish further callbacks.
 
-`dataTransform` applies to row-array streams but not to Arrow chunks; transform Arrow data in the
-producer before yielding it. When a layer has a `query`, a URL is passed to the query through its
-loader instead of being streamed, so the `_dataLoadOptions` streaming modes do not apply. `{sql}`
-accessors and explicit column props work with streamed tables as with other Arrow inputs.
+`dataTransform` receives each Arrow chunk as an Arrow `Table`, with `previousData` set to its
+previous result (`undefined` for the first chunk). Its return value replaces the layer's data, so
+combine the chunks yourself; `_dataLoadOptions` no longer appends or replaces them. When a layer
+has a `query`, a URL is passed to the query through its loader instead of being streamed, so the
+`_dataLoadOptions` streaming modes do not apply. `{sql}` accessors and explicit column props work
+with streamed tables as with other Arrow inputs.
 
 ## Arrow accessors that use row processing
 
