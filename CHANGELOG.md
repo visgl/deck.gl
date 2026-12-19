@@ -21,6 +21,18 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-rc.1] - Dec 18 2026
+
+- Accept a device promise when constructing Deck (#11736).
+- Add experimental Terrain2DLayer for shared Cartesian terrain (#11628).
+- Support BrushingExtension on GlobeView and measure brushingRadius in true meters on MapView (#10661, #10668).
+- Place Mapbox and MapLibre widgets alongside native map controls (#9963).
+- Port the remaining website React examples and playground to the v10 API and add a WebGPU SSAO example (#11701, #11702, #11705, #11706, #11378).
+- BREAKING: Remove @deck.gl/react/legacy and GreatCircleLayer (#11544, #11729).
+- BREAKING: Remove onWebGLInitialized, context.gl, legacyMeterSizes, and other deprecated layer APIs and props (#11712, #11726, #11728, #11730, #11731).
+- Fix interleaved canvas sizing, async initialization picking and viewports, custom-projection terrain meshes, and WebGPU icon rotation (#11635, #11700, #11689, #11615, #11679).
+- Fix shadow inheritance, picking colors, GPU transition cleanup, and extension filtering and collision rendering (#11585, #11654, #11086, #11644, #11603, #11598).
+
 #### deck.gl [v10.0.0-beta.1] - Dec 14 2026
 
 - Prefer WebGPU by default for standalone Deck instances (#11317).
