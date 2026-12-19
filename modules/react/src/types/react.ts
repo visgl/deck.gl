@@ -49,7 +49,7 @@ export type MapProp<MapT> = {
  * the root package never selects one implicitly.
  */
 export type DeckGLProps<ViewsT extends ViewOrViews = null> = DeckGLRootProps<
-  Deck,
+  Deck<ViewsT>,
   DeckProps<ViewsT>
 >;
 
