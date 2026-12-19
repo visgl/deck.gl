@@ -208,14 +208,6 @@ export interface CreateDeckGLOptions<Props, Instance extends DeckGLRenderer, Map
    */
   forwardViews?: boolean;
   /**
-   * Set for an overlay that replaces its `Deck` and drops the layers the old `Deck` drew, such as
-   * `GoogleMapsOverlay` after a WebGL context loss or a change of map rendering type. The overlay
-   * calls `onLoad` again when the replacement loads. The component then finalizes the overlay and
-   * creates a new one, whose layers come from new instances of the JSX children. `onDeckChange`
-   * receives `null` for the old overlay and then the new one.
-   */
-  recreateOverlayWhenDeckReplaced?: boolean;
-  /**
    * Attaches the overlay to the host map given in the root's `map` prop, and returns a function
    * that detaches it. With this option the returned component accepts `map`; without it, the
    * application attaches the instance it receives through `onDeckChange`.
@@ -234,9 +226,6 @@ type ComponentProps<Props, Instance extends DeckGLRenderer, MapT = never> = Deck
   Props,
   MapT
 >;
-
-/** Overlays whose first `Deck` has called `onLoad`, so a later call is from a replacement. */
-const loadedOverlays = new WeakSet<object>();
 
 function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = never>(
   options?: CreateDeckGLOptions<Props, Instance, MapT>
@@ -261,20 +250,12 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     return detachedRoot.current;
   }
 
-  function DeckGLComponent(
-    props: ComponentProps<Props, Instance, MapT> & {
-      /** Called when the overlay's `Deck` is replaced; see `recreateOverlayWhenDeckReplaced`. */
-      onDeckReplaced?: () => void;
-    }
-  ) {
-    const {children, onDeckChange, onDeckReplaced, ref, ...rootProps} = props as ComponentProps<
+  function DeckGLComponent(props: ComponentProps<Props, Instance, MapT>) {
+    const {children, onDeckChange, ref, ...rootProps} = props as ComponentProps<
       Props,
       Instance,
       MapT
-    > & {
-      map?: MapT | null;
-      onDeckReplaced?: () => void;
-    };
+    > & {map?: MapT | null};
     checkDeck9Usage(rootProps, children);
     // With `attach`, `map` is the host map and never reaches deck.gl. Without it, `map` is an
     // ordinary prop that the overlay may declare and read itself.
@@ -411,24 +392,6 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         : createRoot(rootElement);
       connection.setRoot(root);
       rootConfig = {...rootConfig, onAfterRender: connection.wrapAfterRender(config.onAfterRender)};
-      if (onDeckReplaced) {
-        const appOnLoad = config.onLoad;
-        rootConfig = {
-          ...rootConfig,
-          onLoad: () => {
-            appOnLoad?.();
-            const instance = root.store.getState().deckgl;
-            if (!instance) {
-              return;
-            }
-            if (loadedOverlays.has(instance)) {
-              onDeckReplaced();
-            } else {
-              loadedOverlays.add(instance);
-            }
-          }
-        };
-      }
 
       const tree = (
         <Bridge>
@@ -456,7 +419,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       if (!isNewRoot) {
         root.render(tree);
       }
-    }, [children, config, Bridge, contextValues, handleRootError, connection, onDeckReplaced]);
+    }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
     // configures it, so `onDeckChange` reports `null` before the new instance. An owned canvas
@@ -542,22 +505,11 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
 
   const recreateOverlayOnChange: readonly PropertyKey[] = options?.recreateOverlayOnChange ?? [];
 
-  /** Whether this root recreates its overlay when the overlay replaces its `Deck`. */
-  const recreateOverlayWhenDeckReplaced = Boolean(options?.recreateOverlayWhenDeckReplaced);
-
   return function DeckGL(props: ComponentProps<Props, Instance, MapT>) {
     const generation = useRecreateGeneration(props, recreateOverlayOnChange);
-    /** How many times the overlay's `Deck` was replaced, each of which recreates the overlay. */
-    const [replacements, setReplacements] = useState(0);
-    /** Recreates the overlay, with new layers, after the overlay replaces its `Deck`. */
-    const onDeckReplaced = useCallback(() => setReplacements(count => count + 1), []);
     return (
       <FiberProvider>
-        <DeckGLComponent
-          key={`${generation}:${replacements}`}
-          {...props}
-          onDeckReplaced={recreateOverlayWhenDeckReplaced ? onDeckReplaced : undefined}
-        />
+        <DeckGLComponent key={generation} {...props} />
       </FiberProvider>
     );
   };

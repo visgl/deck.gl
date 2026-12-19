@@ -52,14 +52,6 @@ export interface Container {
    * @internal
    */
   duplicateIdWarnings?: ReadonlySet<string>;
-
-  /**
-   * The layer instances this root has sent to deck.gl. A layer with state that is not in this set
-   * was initialized by another deck.gl instance.
-   *
-   * @internal
-   */
-  sentLayers?: WeakSet<Layer>;
 }
 
 /**

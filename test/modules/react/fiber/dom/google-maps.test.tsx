@@ -8,13 +8,11 @@
 import {GoogleMapsOverlay} from '@deck.gl/google-maps';
 import {MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import type {Layer} from '@deck.gl/core';
 import {act, render} from '@testing-library/react';
 import {StrictMode} from 'react';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {attachGoogleMap, type GoogleMap} from '@deck.gl/react/dom/attach-google-map';
 import {DeckGL} from '@deck.gl/react/dom/google-maps';
-import {ScatterplotLayer as ScatterplotLayerComponent} from '@deck.gl/react/layers';
 
 /** A `google.maps.Map` with only what `GoogleMapsOverlay.setMap` calls. */
 class FakeGoogleMap {
@@ -192,80 +190,6 @@ describe('the /google-maps root', () => {
     unmount();
     expect(map.listeners.size).toBe(0);
     expect(overlays.every(overlay => internals(overlay)._map === null)).toBe(true);
-  });
-
-  it('recreates the overlay with new layers when the overlay replaces its Deck', async () => {
-    const map = new FakeGoogleMap('a');
-    const onLoad = vi.fn();
-    const onDeckChange = vi.fn();
-    const {unmount} = render(
-      <DeckGL map={asGoogleMap(map)} onLoad={onLoad} onDeckChange={onDeckChange}>
-        <ScatterplotLayerComponent id="points" data={[]} />
-      </DeckGL>
-    );
-    await flush();
-    const firstLayers = internals(overlays[0]).props.layers as object[];
-    const loadDeck = (overlay: GoogleMapsOverlay) =>
-      act(() => (internals(overlay).props.onLoad as () => void)());
-
-    // The first Deck loads: nothing is recreated
-    loadDeck(overlays[0]);
-    await flush();
-    expect(overlays).toHaveLength(1);
-
-    // The overlay replaced its Deck, and the replacement loads
-    loadDeck(overlays[0]);
-    await flush();
-
-    expect(onLoad).toHaveBeenCalledTimes(2);
-    expect(overlays).toHaveLength(2);
-    expect(events).toEqual(['attach:a:0', 'detach:a:0', 'finalize:0', 'attach:a:1']);
-    expect(onDeckChange).toHaveBeenLastCalledWith(overlays[1]);
-    const newLayers = internals(overlays[1]).props.layers as object[];
-    expect(newLayers).toHaveLength(1);
-    expect(newLayers[0]).not.toBe(firstLayers[0]);
-
-    // The new overlay's first Deck loads: nothing is recreated
-    loadDeck(overlays[1]);
-    await flush();
-    expect(overlays).toHaveLength(2);
-
-    unmount();
-    expect(map.listeners.size).toBe(0);
-  });
-
-  it('sends clones of app-created layers to the recreated overlay', async () => {
-    const map = new FakeGoogleMap('a');
-    const propLayer = new ScatterplotLayer({id: 'from-prop', data: []});
-    const elementLayer = new ScatterplotLayer({id: 'from-element', data: []});
-    const {unmount} = render(
-      <DeckGL map={asGoogleMap(map)} layers={[propLayer]}>
-        <deckLayer layer={elementLayer} />
-      </DeckGL>
-    );
-    await flush();
-    const layersOf = (overlay: GoogleMapsOverlay) => internals(overlay).props.layers as Layer[];
-    expect(layersOf(overlays[0])).toEqual([elementLayer, propLayer]);
-
-    // The first Deck initialized both layers, then the overlay replaced it
-    for (const layer of [propLayer, elementLayer]) {
-      (layer as unknown as {internalState: object}).internalState = {};
-    }
-    const loadDeck = () => act(() => (internals(overlays[0]).props.onLoad as () => void)());
-    loadDeck();
-    loadDeck();
-    await flush();
-
-    expect(overlays).toHaveLength(2);
-    const [elementClone, propClone] = layersOf(overlays[1]);
-    expect(elementClone).not.toBe(elementLayer);
-    expect(propClone).not.toBe(propLayer);
-    expect(elementClone.id).toBe('from-element');
-    expect(propClone.id).toBe('from-prop');
-    expect(elementClone.internalState).toBeNull();
-    expect(propClone.props.data).toBe(propLayer.props.data);
-
-    unmount();
   });
 
   it('sends only the views prop to the overlay, not JSX views', async () => {
