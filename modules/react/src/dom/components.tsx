@@ -416,8 +416,10 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         // `useDeck` returns the new instance before its first frame
         connection.notify();
       }
+      // Commit the children now, not in a later task: deck.gl would otherwise draw a frame with
+      // the props `configure` just set, such as a new `viewState`, and the previous layers.
       if (!isNewRoot) {
-        root.render(tree);
+        root.render(tree, {sync: true});
       }
     }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
