@@ -15,7 +15,11 @@ type ViewOrViews = View | View[] | null;
  * `null` during cleanup. Changing its identity does not reconfigure or unmount
  * the root, and a replacement callback is used for later notifications.
  */
-export type OnDeckChange<Instance = Deck> = (instance: Instance | null) => void;
+export type OnDeckChange<Instance = Deck> = {
+  // A method signature, as React's `RefCallback` uses, so a callback typed with a plain `Deck`
+  // still fits a root whose views TypeScript infers from the `views` prop.
+  bivarianceHack(instance: Instance | null): void;
+}['bivarianceHack'];
 
 /** Shared React-owned props for a concrete deck.gl renderer root. */
 export type DeckGLRootProps<Instance, Props, MapT = never> = WithReactTooltip<Props> & {
