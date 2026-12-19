@@ -4,7 +4,7 @@
 
 import {test, expect, vi} from 'vitest';
 import {Deck, GlobeView, Layer, log, MapView} from '@deck.gl/core';
-import {LineLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
 import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
@@ -12,7 +12,6 @@ import {Device, luma} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {sleep} from './async-iterator-test-utils';
-import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void;
@@ -1784,8 +1783,8 @@ test('Deck waits for asynchronous viewports before initializing and updating lay
   }
 });
 
-// Regression for #11334: GlobeView far plane should include high-altitude layer data.
-test('Deck#GlobeView extends far plane from high-altitude layer bounds', async () => {
+// Regression for #11334: GlobeView far plane should keep high-altitude objects renderable and pickable.
+test('Deck#GlobeView maximumElevation renders and picks high-altitude objects', async () => {
   const geoPosition = [135, 0, 35786000];
   const geoDatum = {id: 'geo-sat', position: geoPosition};
   const loaded = createDeferred<void>();
@@ -1811,168 +1810,16 @@ test('Deck#GlobeView extends far plane from high-altitude layer bounds', async (
     await loaded.promise;
     await waitForRender(deck);
 
-    const viewport = deck.getViewports()[0];
-    const [x, y, z] = viewport.project(geoPosition);
+    const [defaultX, defaultY, defaultZ] = deck.getViewports()[0].project(geoPosition);
+    expect(defaultZ).toBeGreaterThan(1);
+    expect(deck.pickObject({x: defaultX, y: defaultY, radius: 5})).toBeNull();
+
+    deck.setProps({views: new GlobeView({maximumElevation: 35786000})});
+    await waitForRender(deck);
+
+    const [x, y, z] = deck.getViewports()[0].project(geoPosition);
     expect(z).toBeLessThan(1);
-
-    const picked = deck.pickObject({x, y, radius: 5});
-    expect(picked?.object).toBe(geoDatum);
-
-    // Updating layers back to surface data restores the default tight far plane.
-    deck.setProps({
-      layers: [
-        new ScatterplotLayer({
-          id: 'geo-satellites',
-          data: [{id: 'surface', position: [0, 0, 0]}],
-          getPosition: d => d.position,
-          radiusMinPixels: 10
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
-
-    // Explicit farZMultiplier on GlobeView is not overridden by automatic layer bounds.
-    deck.setProps({
-      views: new GlobeView({farZMultiplier: 1}),
-      layers: [
-        new ScatterplotLayer({
-          id: 'geo-satellites',
-          data: [geoDatum],
-          getPosition: d => d.position,
-          radiusMinPixels: 10
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
-
-    // Inline viewState without an id on GlobeView still receives inferred elevation.
-    deck.setProps({
-      views: new GlobeView({viewState: {longitude: 0, latitude: 0, zoom: 0}}),
-      layers: [
-        new ScatterplotLayer({
-          id: 'geo-satellites',
-          data: [geoDatum],
-          getPosition: d => d.position,
-          radiusMinPixels: 10
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
-
-    // Arrow position bounds remain in source coordinates even when the GPU column is preprojected.
-    // Geocentric XYZ of the far-side satellite at [135, 0, 35786000]; source Z is 0.
-    const arrowPositions = vectorFromArray(
-      [[-29809480.775, 29809480.775, 0]],
-      new FixedSizeList(3, new Field('value', new Float32(), false))
-    );
-    deck.setProps({
-      layers: [
-        new ScatterplotLayer({
-          id: 'arrow-globe-satellites',
-          coordinateSystem: 'globe',
-          data: {length: 1},
-          getPosition: arrowPositions
-        })
-      ]
-    });
-    await waitForRender(deck);
-    const arrowLayer = deck.props.layers[0] as ScatterplotLayer;
-    expect(arrowLayer.state.columns).toBeDefined();
-    // Arrow columns are converted asynchronously; wait until their bounds are committed.
-    await vi.waitFor(() => expect(arrowLayer.getBounds()).not.toBeNull());
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
-
-    // Explicit maximumElevation on viewState is preserved rather than overwritten.
-    deck.setProps({
-      views: new GlobeView({
-        viewState: {longitude: 0, latitude: 0, zoom: 0, maximumElevation: 0} as any
-      }),
-      layers: [
-        new ScatterplotLayer({
-          id: 'geo-satellites',
-          data: [geoDatum],
-          getPosition: d => d.position,
-          radiusMinPixels: 10
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeGreaterThan(1);
-
-    // LineLayer endpoint bounds preserve Z and extend the far plane.
-    deck.setProps({
-      views: new GlobeView(),
-      layers: [
-        new LineLayer({
-          id: 'geo-lines',
-          data: [{source: [0, 0, 0], target: geoPosition}],
-          getSourcePosition: d => d.source,
-          getTargetPosition: d => d.target
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
-
-    // modelMatrix Z translation extends the far plane for surface input positions.
-    deck.setProps({
-      layers: [
-        new ScatterplotLayer({
-          id: 'transformed-satellites',
-          data: [{position: [135, 0, 0]}],
-          getPosition: d => d.position,
-          modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 35786000, 1]
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
-
-    // Explicit WGS84 coordinateSystem extends the far plane.
-    deck.setProps({
-      layers: [
-        new ScatterplotLayer({
-          id: 'wgs84-satellites',
-          coordinateSystem: 'WGS84',
-          data: [geoDatum],
-          getPosition: d => d.position
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
-
-    // Globe-coordinate bounds are already CPU-preprojected and retain elevation in meters.
-    deck.setProps({
-      layers: [
-        new ScatterplotLayer({
-          id: 'globe-satellites',
-          coordinateSystem: 'globe',
-          data: [geoDatum],
-          getPosition: d => d.position
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
-
-    // Default coordinateSystem with coordinateOrigin Z extends the far plane.
-    deck.setProps({
-      layers: [
-        new ScatterplotLayer({
-          id: 'origin-satellites',
-          coordinateOrigin: [0, 0, 35786000],
-          data: [{position: [135, 0, 0]}],
-          getPosition: d => d.position
-        })
-      ]
-    });
-    await waitForRender(deck);
-    expect(deck.getViewports()[0].project(geoPosition)[2]).toBeLessThan(1);
+    expect(deck.pickObject({x, y, radius: 5})?.object).toBe(geoDatum);
   } finally {
     finalizeOwnedDeck(deck);
   }

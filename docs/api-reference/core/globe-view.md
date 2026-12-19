@@ -64,7 +64,7 @@ Lowest visible elevation in meters when `GlobeView` switches to Web Mercator abo
 
 #### `maximumElevation` (number, optional) {#maximumelevation}
 
-Highest elevation, in meters, that stays visible above the globe surface. Default `0`. When omitted (along with `farZ` and `farZMultiplier`), `Deck` extends the automatic far plane from visible layers' position bounds. Set `maximumElevation` explicitly when rendering high-altitude data (such as orbits) whose bounds are not available on the CPU, or use `farZ` / `farZMultiplier`.
+Highest elevation, in meters, that stays visible above the globe surface. Default `0`. Set `maximumElevation` when rendering high-altitude data (such as satellites or orbits) so the automatic far plane extends past the far side of the globe without changing the camera or requiring manual `farZ` / `farZMultiplier` tuning.
 
 #### `parameters` (object, optional) {#parameters}
 
