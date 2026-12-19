@@ -473,6 +473,9 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
 
   const root: ReconcilerRoot = {
     configure,
+    configureOnCommit(apply: () => void) {
+      containerInfo.pendingConfigure = apply;
+    },
     container,
     createExternalOverlay,
     isExternalOverlay,

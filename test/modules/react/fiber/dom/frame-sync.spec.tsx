@@ -6,11 +6,13 @@
 // deck.gl never draws a frame with the new camera and the old layers. Effects inside DeckGL keep
 // their timing, and Suspense and transitions inside DeckGL keep working.
 
-import {Deck, OrthographicView, type Layer} from '@deck.gl/core';
+import {Deck, OrthographicView, Widget, type Layer, type WidgetPlacement} from '@deck.gl/core';
 import {
   act,
+  createContext,
   Suspense,
   startTransition,
+  useContext,
   useEffect,
   useState,
   useTransition,
@@ -127,6 +129,107 @@ webglTest('deck.gl draws each camera with the JSX layers rendered for it', async
       drawn.filter(([x, scale]) => x !== scale),
       'frames that drew a camera with another frame’s layer'
     ).toEqual([]);
+  } finally {
+    test.unmount();
+  }
+});
+
+webglTest(
+  'a memoized child that reads context is drawn with the camera rendered with it',
+  async () => {
+    const test = mount();
+    const Scale = createContext(1);
+    /** Reads the scale from context, so the same element draws a new layer when it changes. */
+    function ContextLayer() {
+      const scale = useContext(Scale);
+      return (
+        <ScatterplotLayer id="points" data={DATA} getPosition={getPosition} radiusScale={scale} />
+      );
+    }
+    // The same element on every render: only the context tells it to draw something new.
+    const children = <ContextLayer />;
+    const drawn: [number, number][] = [];
+    const onAfterRender = () => {
+      const deck = test.deck;
+      if (!deck) {
+        return;
+      }
+      const x = (deck.props.viewState as {target: number[]}).target[0];
+      const layer = (deck.props.layers as Layer[])[0];
+      drawn.push([x, (layer.props as {radiusScale: number}).radiusScale]);
+    };
+    const frame = (x: number) => (
+      <Scale.Provider value={x}>{test.tree({x, onAfterRender, children})}</Scale.Provider>
+    );
+    try {
+      await act(async () => test.reactRoot.render(frame(1)));
+      await waitFor(() => Boolean(test.deck?.isInitialized));
+
+      for (let x = 2; x < 32; x++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        outsideAct(() => flushSync(() => test.reactRoot.render(frame(x))));
+      }
+      await waitFor(() => drawn.some(([x]) => x === 31));
+
+      expect(
+        drawn.filter(([x, scale]) => x !== scale),
+        'frames that drew a camera with another frame’s layer'
+      ).toEqual([]);
+    } finally {
+      test.unmount();
+    }
+  }
+);
+
+webglTest('a widget moved from JSX into the widgets prop stays mounted', async () => {
+  const test = mount();
+  const calls: string[] = [];
+  class CountingWidget extends Widget {
+    className = 'counting-widget';
+    placement: WidgetPlacement = 'top-left';
+    onAdd(): void {
+      calls.push('add');
+    }
+    onRemove(): void {
+      calls.push('remove');
+    }
+    onRenderHTML(): void {}
+  }
+  const widget = new CountingWidget({id: 'counting'});
+  const layer = <ScatterplotLayer id="points" data={DATA} getPosition={getPosition} />;
+  try {
+    await act(async () =>
+      test.reactRoot.render(
+        test.tree({
+          children: (
+            <>
+              {layer}
+              <deckWidget widget={widget} />
+            </>
+          )
+        })
+      )
+    );
+    await waitFor(() => calls.includes('add'));
+
+    // The layer stays a JSX child, so the new props wait for the children's commit.
+    await act(async () =>
+      test.reactRoot.render(
+        <DeckGL
+          views={VIEW}
+          viewState={{target: [0, 0, 0], zoom: 0}}
+          widgets={[widget]}
+          onDeckChange={() => {}}
+        >
+          {layer}
+        </DeckGL>
+      )
+    );
+    for (let frame = 0; frame < 5; frame++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+
+    expect(calls).toEqual(['add']);
   } finally {
     test.unmount();
   }
