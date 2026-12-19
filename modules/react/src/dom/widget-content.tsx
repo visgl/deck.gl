@@ -105,21 +105,6 @@ export function createReactRenderedWidgetClass<WidgetClassT>(
     static defaultProps = {...baseDefaults, id: getRenderedWidgetType(baseDefaults?.id)};
 
     /**
-     * Without an `id` prop, gives the widget the class's default id, not the type's. It stays a
-     * default, on the props' prototype, so `@deck.gl/react` still builds a unique id for each
-     * widget from its place in the tree.
-     * @param props The widget's props.
-     */
-    constructor(...args: any[]) {
-      super(...args);
-      const defaultId = baseDefaults?.id;
-      if (defaultId && !Object.prototype.hasOwnProperty.call(this.props, 'id')) {
-        this.props = Object.assign(Object.create({id: defaultId}), this.props);
-        this.id = defaultId;
-      }
-    }
-
-    /**
      * Renders the widget's UI with React in place of the class's own `onRenderHTML`: mounts a
      * React root in `rootElement` on the first call and re-renders it on later ones, which follow
      * every `setProps`. Without a renderer, as when the class is used outside a component, the

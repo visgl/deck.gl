@@ -31,7 +31,7 @@ export function _CustomProjectionView({
   children,
   ...props
 }: CustomProjectionViewProps & {children?: ReactNode}): ReactElement {
-  return renderView(new DeckCustomProjectionView(props), children);
+  return renderView(DeckCustomProjectionView, props, children);
 }
 
 /** Renders `FirstPersonView` from `@deck.gl/core`; takes the view's props. Nested HTML uses this view. */
@@ -39,7 +39,7 @@ export function FirstPersonView({
   children,
   ...props
 }: FirstPersonViewProps & {children?: ReactNode}): ReactElement {
-  return renderView(new DeckFirstPersonView(props), children);
+  return renderView(DeckFirstPersonView, props, children);
 }
 
 /** Renders a globe with the supplied view props. */
@@ -47,7 +47,7 @@ export function GlobeView({
   children,
   ...props
 }: GlobeViewProps & {children?: ReactNode}): ReactElement {
-  return renderView(new DeckGlobeView(props), children);
+  return renderView(DeckGlobeView, props, children);
 }
 
 /** @deprecated Use GlobeView. */
@@ -55,7 +55,7 @@ export const _GlobeView = GlobeView;
 
 /** Scope shared DOM content to this camera. Layers retain their usual view filtering. */
 export function MapView({children, ...props}: MapViewProps & {children?: ReactNode}): ReactElement {
-  return renderView(new DeckMapView(props), children);
+  return renderView(DeckMapView, props, children);
 }
 
 /** Renders `OrbitView` from `@deck.gl/core`; takes the view's props. Nested HTML uses this view. */
@@ -63,7 +63,7 @@ export function OrbitView({
   children,
   ...props
 }: OrbitViewProps & {children?: ReactNode}): ReactElement {
-  return renderView(new DeckOrbitView(props), children);
+  return renderView(DeckOrbitView, props, children);
 }
 
 /** Renders `OrthographicView` from `@deck.gl/core`; takes the view's props. Nested HTML uses this view. */
@@ -71,12 +71,12 @@ export function OrthographicView({
   children,
   ...props
 }: OrthographicViewProps & {children?: ReactNode}): ReactElement {
-  return renderView(new DeckOrthographicView(props), children);
+  return renderView(DeckOrthographicView, props, children);
 }
 
 /** Lights are props, keyed by name: `<LightingEffect ambient={ambientLight} sun={sunLight} />`. */
 export function LightingEffect(props: LightingEffectProps): ReactElement {
-  return renderEffect(new DeckLightingEffect(props));
+  return renderEffect(DeckLightingEffect, props);
 }
 
 /** A luma.gl effect definition and its per-frame inputs. */
@@ -86,5 +86,5 @@ export type PostProcessEffectProps = {
 
 /** Applies a luma.gl effect definition to Deck’s rendered layers. */
 export function PostProcessEffect({definition, ...props}: PostProcessEffectProps): ReactElement {
-  return renderEffect(new DeckPostProcessEffect(definition, props));
+  return renderEffect(DeckPostProcessEffect, definition, props);
 }

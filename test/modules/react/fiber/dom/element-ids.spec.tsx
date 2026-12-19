@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {type Deck, type Effect, MapView, PostProcessEffect} from '@deck.gl/core';
+import {type Deck, type Effect, PostProcessEffect} from '@deck.gl/core';
 import type {EffectDefinition} from '@luma.gl/engine';
-import {ZoomWidget} from '@deck.gl/widgets';
+import {ZoomWidget} from '@deck.gl/react/wrappers/widgets';
 import {act, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect, test} from 'vitest';
 
-import {PostProcessEffect as PostProcessEffectComponent} from '@deck.gl/react/wrappers/core';
+import {
+  MapView,
+  PostProcessEffect as PostProcessEffectComponent
+} from '@deck.gl/react/wrappers/core';
 import {DeckGL} from '@deck.gl/react/dom/index';
 
 const webglTest = navigator.userAgent.includes('jsdom') ? test.skip : test;
@@ -77,10 +80,7 @@ webglTest(
   'views without an id get one from their keys, which view-keyed view states use',
   async () => {
     const root = mountDeck();
-    const views = [
-      <deckView key="left" view={new MapView(LEFT)} />,
-      <deckView key="right" view={new MapView(RIGHT)} />
-    ];
+    const views = [<MapView key="left" {...LEFT} />, <MapView key="right" {...RIGHT} />];
 
     try {
       // One view state for every view needs no ids.
@@ -120,11 +120,10 @@ webglTest(
 
     try {
       await root.render({latitude: 0, longitude: 0, zoom: 1}, [
-        <deckView key="left" view={new MapView(LEFT)} />,
-        <deckView key="right" view={new MapView(RIGHT)} />,
-        // Both keep ZoomWidget's default id, 'zoom', which deck.gl would add only once.
-        <deckWidget key="zoom-left" widget={new ZoomWidget({viewId: 'MapView/left'})} />,
-        <deckWidget key="zoom-right" widget={new ZoomWidget({viewId: 'MapView/right'})} />
+        <MapView key="left" {...LEFT} />,
+        <MapView key="right" {...RIGHT} />,
+        <ZoomWidget key="zoom-left" viewId="MapView/left" />,
+        <ZoomWidget key="zoom-right" viewId="MapView/right" />
       ]);
       await waitFor(() => getZoomOffsets().length === 2);
       expect(root.deck?.props.widgets?.map(widget => widget?.id)).toEqual([

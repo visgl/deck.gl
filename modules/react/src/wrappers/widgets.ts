@@ -63,7 +63,7 @@ import {
 
 /** Renders `_LegendWidget` from `@deck.gl/widgets`. */
 export function _LegendWidget(props: ColorScaleWidgetProps): ReactElement {
-  return renderWidget(new DeckColorScaleWidget(props));
+  return renderWidget(DeckColorScaleWidget, props);
 }
 
 /** Props that take React content, for widgets whose only such prop is `tooltip`. */
@@ -74,13 +74,14 @@ export function CompassWidget(
   props: WidgetComponentProps<CompassWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckCompassWidget(useWidgetContentProps(props as CompassWidgetProps, TOOLTIP_SLOT))
+    DeckCompassWidget,
+    useWidgetContentProps(props as CompassWidgetProps, TOOLTIP_SLOT)
   );
 }
 
 /** Renders `ContextMenuWidget` from `@deck.gl/widgets`. */
 export function ContextMenuWidget(props: ContextMenuWidgetProps): ReactElement {
-  return renderWidget(new DeckContextMenuWidget(props));
+  return renderWidget(DeckContextMenuWidget, props);
 }
 
 /** Props of `FullscreenWidget` that take React content. */
@@ -91,15 +92,14 @@ export function FullscreenWidget(
   props: WidgetComponentProps<FullscreenWidgetProps, (typeof FULLSCREEN_SLOTS)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckFullscreenWidget(
-      useWidgetContentProps(props as FullscreenWidgetProps, FULLSCREEN_SLOTS)
-    )
+    DeckFullscreenWidget,
+    useWidgetContentProps(props as FullscreenWidgetProps, FULLSCREEN_SLOTS)
   );
 }
 
 /** Renders `_GeocoderWidget` from `@deck.gl/widgets`. */
 export function _GeocoderWidget(props: GeocoderWidgetProps): ReactElement {
-  return renderWidget(new DeckGeocoderWidget(props));
+  return renderWidget(DeckGeocoderWidget, props);
 }
 
 /** Renders `GimbalWidget` from `@deck.gl/widgets`. */
@@ -107,7 +107,8 @@ export function GimbalWidget(
   props: WidgetComponentProps<GimbalWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckGimbalWidget(useWidgetContentProps(props as GimbalWidgetProps, TOOLTIP_SLOT))
+    DeckGimbalWidget,
+    useWidgetContentProps(props as GimbalWidgetProps, TOOLTIP_SLOT)
   );
 }
 
@@ -116,7 +117,8 @@ export function IconWidget(
   props: WidgetComponentProps<IconWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckIconWidget(useWidgetContentProps(props as IconWidgetProps, TOOLTIP_SLOT))
+    DeckIconWidget,
+    useWidgetContentProps(props as IconWidgetProps, TOOLTIP_SLOT)
   );
 }
 
@@ -145,7 +147,7 @@ export type InfoWidgetComponentProps = Omit<InfoWidgetProps, 'getTooltip'> & {
 export function InfoWidget(props: InfoWidgetComponentProps): ReactElement {
   // Changing `id` or `viewId` creates a new widget, so unmount any content still showing
   const getTooltip = useReactTooltip(props.getTooltip, `${props.id}\0${props.viewId}`);
-  return renderWidget(new DeckInfoWidget({...props, getTooltip} as InfoWidgetProps));
+  return renderWidget(DeckInfoWidget, {...props, getTooltip} as InfoWidgetProps);
 }
 
 /** Renders `LoadingWidget` from `@deck.gl/widgets`. */
@@ -153,7 +155,8 @@ export function LoadingWidget(
   props: WidgetComponentProps<LoadingWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckLoadingWidget(useWidgetContentProps(props as LoadingWidgetProps, TOOLTIP_SLOT))
+    DeckLoadingWidget,
+    useWidgetContentProps(props as LoadingWidgetProps, TOOLTIP_SLOT)
   );
 }
 
@@ -168,9 +171,8 @@ export function PopupWidget(
   }
 ): ReactElement {
   return renderWidget(
-    new DeckPopupWidget(
-      useWidgetContentProps(props as PopupWidgetProps, POPUP_SLOTS, element => ({element}))
-    )
+    DeckPopupWidget,
+    useWidgetContentProps(props as PopupWidgetProps, POPUP_SLOTS, element => ({element}))
   );
 }
 
@@ -179,15 +181,14 @@ export function ResetViewWidget<ViewsT extends View | View[] | null = null>(
   props: WidgetComponentProps<ResetViewWidgetProps<ViewsT>, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckResetViewWidget(
-      useWidgetContentProps(props as ResetViewWidgetProps<ViewsT>, TOOLTIP_SLOT)
-    )
+    DeckResetViewWidget,
+    useWidgetContentProps(props as ResetViewWidgetProps<ViewsT>, TOOLTIP_SLOT)
   );
 }
 
 /** Renders `_ScaleWidget` from `@deck.gl/widgets`. */
 export function _ScaleWidget(props: ScaleWidgetProps): ReactElement {
-  return renderWidget(new DeckScaleWidget(props));
+  return renderWidget(DeckScaleWidget, props);
 }
 
 /** Renders `ScreenshotWidget` from `@deck.gl/widgets`. */
@@ -195,13 +196,14 @@ export function ScreenshotWidget(
   props: WidgetComponentProps<ScreenshotWidgetProps, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckScreenshotWidget(useWidgetContentProps(props as ScreenshotWidgetProps, TOOLTIP_SLOT))
+    DeckScreenshotWidget,
+    useWidgetContentProps(props as ScreenshotWidgetProps, TOOLTIP_SLOT)
   );
 }
 
 /** Renders `ScrollbarWidget` from `@deck.gl/widgets`. */
 export function ScrollbarWidget(props: ScrollbarWidgetProps): ReactElement {
-  return renderWidget(new DeckScrollbarWidget(props));
+  return renderWidget(DeckScrollbarWidget, props);
 }
 
 /** Renders `SelectorWidget` from `@deck.gl/widgets`. */
@@ -209,9 +211,8 @@ export function SelectorWidget<ValueT = string>(
   props: WidgetComponentProps<SelectorWidgetProps<ValueT>, (typeof TOOLTIP_SLOT)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckSelectorWidget(
-      useWidgetContentProps(props as SelectorWidgetProps<ValueT>, TOOLTIP_SLOT)
-    )
+    DeckSelectorWidget,
+    useWidgetContentProps(props as SelectorWidgetProps<ValueT>, TOOLTIP_SLOT)
   );
 }
 
@@ -219,12 +220,12 @@ export function SelectorWidget<ValueT = string>(
 export function _SplitterWidget<ViewsT extends View[] = View[]>(
   props: SplitterWidgetProps<ViewsT>
 ): ReactElement {
-  return renderWidget(new DeckSplitterWidget(props));
+  return renderWidget(DeckSplitterWidget, props);
 }
 
 /** Renders `_StatsWidget` from `@deck.gl/widgets`. */
 export function _StatsWidget(props: StatsWidgetProps): ReactElement {
-  return renderWidget(new DeckStatsWidget(props));
+  return renderWidget(DeckStatsWidget, props);
 }
 
 /** Props of `ThemeWidget` that take React content. */
@@ -235,7 +236,8 @@ export function ThemeWidget(
   props: WidgetComponentProps<ThemeWidgetProps, (typeof THEME_SLOTS)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckThemeWidget(useWidgetContentProps(props as ThemeWidgetProps, THEME_SLOTS))
+    DeckThemeWidget,
+    useWidgetContentProps(props as ThemeWidgetProps, THEME_SLOTS)
   );
 }
 
@@ -247,7 +249,8 @@ export function _TimelineWidget(
   props: WidgetComponentProps<TimelineWidgetProps, (typeof TIMELINE_SLOTS)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckTimelineWidget(useWidgetContentProps(props as TimelineWidgetProps, TIMELINE_SLOTS))
+    DeckTimelineWidget,
+    useWidgetContentProps(props as TimelineWidgetProps, TIMELINE_SLOTS)
   );
 }
 
@@ -259,7 +262,8 @@ export function ToggleWidget(
   props: WidgetComponentProps<ToggleWidgetProps, (typeof TOGGLE_SLOTS)[number]>
 ): ReactElement {
   return renderWidget(
-    new DeckToggleWidget(useWidgetContentProps(props as ToggleWidgetProps, TOGGLE_SLOTS))
+    DeckToggleWidget,
+    useWidgetContentProps(props as ToggleWidgetProps, TOGGLE_SLOTS)
   );
 }
 
@@ -270,9 +274,7 @@ const ZOOM_SLOTS = ['zoomInTooltip', 'zoomOutTooltip'] as const;
 export function ZoomWidget(
   props: WidgetComponentProps<ZoomWidgetProps, (typeof ZOOM_SLOTS)[number]>
 ): ReactElement {
-  return renderWidget(
-    new DeckZoomWidget(useWidgetContentProps(props as ZoomWidgetProps, ZOOM_SLOTS))
-  );
+  return renderWidget(DeckZoomWidget, useWidgetContentProps(props as ZoomWidgetProps, ZOOM_SLOTS));
 }
 
 export {_LegendWidget as _ColorScaleWidget};

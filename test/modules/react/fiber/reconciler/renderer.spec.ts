@@ -37,6 +37,46 @@ function getRootElement(root: ReconcilerRoot): RootElement {
 }
 
 describe('renderer', () => {
+  it('constructs each wrapper descriptor once with the final id, including nested layers', () => {
+    const calls: string[] = [];
+    class TrackedView extends MapView {
+      static displayName = 'TrackedView';
+      constructor(props: {id?: string}) {
+        super(props);
+        calls.push(String(props.id));
+      }
+    }
+    class TrackedLayer extends ScatterplotLayer {
+      static layerName = 'TrackedLayer';
+      constructor(props: {id?: string; radiusScale: number}) {
+        super({...props, data: []});
+        calls.push(String(props.id));
+      }
+    }
+    const ViewComponent = createViewComponent(TrackedView);
+    const LayerComponent = createLayerComponent(TrackedLayer);
+    const {root, deck} = createTestRoot();
+    const tree = (radiusScale: number, id?: string) =>
+      React.createElement(
+        ViewComponent,
+        {key: 'inset', id},
+        React.createElement(LayerComponent, {key: 'roads', radiusScale})
+      );
+
+    const initial = tree(1);
+    expect(calls).toEqual([]);
+    root.renderSync(initial);
+    // The layer path includes its parent host even though the child is constructed first.
+    expect(calls).toEqual(['TrackedLayer/inset/#0/roads', 'TrackedView/inset']);
+    expect(deck.getLayerIds()).toEqual(['TrackedLayer/inset/#0/roads']);
+    expect(deck.views[0].id).toBe('TrackedView/inset');
+    calls.length = 0;
+    root.renderSync(tree(2, 'main'));
+    expect(calls).toEqual(['TrackedLayer/inset/#0/roads', 'main']);
+    expect((deck.layers[0] as TrackedLayer).props.radiusScale).toBe(2);
+    expect(deck.views[0].id).toBe('main');
+  });
+
   describe('createRoot()', () => {
     it('calling createRoot twice on same node returns same root', () => {
       // Arrange

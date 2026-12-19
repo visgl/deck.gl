@@ -209,6 +209,26 @@ describe('component factories', () => {
     static layerName = 'TrackedLayer';
   }
 
+  it('keeps the original widget ID base for React UI and explicit IDs for custom effects', async () => {
+    const Zoom = createWidgetComponent(deckWidgets.ZoomWidget, {render: () => null});
+    class CustomEffect extends DeckLightingEffect {
+      constructor(props: {id: string}) {
+        super();
+        this.id = props.id;
+      }
+    }
+    const Lighting = createEffectComponent(CustomEffect);
+    const deck = await render(
+      <>
+        <Zoom key="left" />
+        <Zoom key="right" id="zoom" />
+        <Lighting key="night" id="sun" />
+      </>
+    );
+    expect(deck.widgets.map(widget => widget.id)).toEqual(['zoom/left', 'zoom']);
+    expect(deck.effects[0].id).toBe('sun');
+  });
+
   it('wrap custom classes, named after the class for React DevTools', async () => {
     const Tracked = createLayerComponent(TrackedLayer);
     const Main = createViewComponent(deckCore.OrthographicView);

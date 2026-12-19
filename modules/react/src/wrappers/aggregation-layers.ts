@@ -20,39 +20,39 @@ import type {
   ScreenGridLayerProps
 } from '@deck.gl/aggregation-layers';
 
-import {type LayerProps, type MapLayerProps, type NoInferProps, renderLayer} from './factories';
+import {type MapLayerProps, type NoInferProps, renderLayer} from './factories';
 
 /** Renders `ContourLayer` from `@deck.gl/aggregation-layers`; takes the layer's props. */
 export function ContourLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<ContourLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckContourLayer(props as LayerProps<typeof DeckContourLayer>));
+  return renderLayer(DeckContourLayer, props);
 }
 
 /** Renders `GridLayer` from `@deck.gl/aggregation-layers`; takes the layer's props. */
 export function GridLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<GridLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckGridLayer(props as LayerProps<typeof DeckGridLayer>));
+  return renderLayer(DeckGridLayer, props);
 }
 
 /** Renders `HeatmapLayer` from `@deck.gl/aggregation-layers`; takes the layer's props. */
 export function HeatmapLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<HeatmapLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckHeatmapLayer(props as LayerProps<typeof DeckHeatmapLayer>));
+  return renderLayer(DeckHeatmapLayer, props);
 }
 
 /** Renders `HexagonLayer` from `@deck.gl/aggregation-layers`; takes the layer's props. */
 export function HexagonLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<HexagonLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckHexagonLayer(props as LayerProps<typeof DeckHexagonLayer>));
+  return renderLayer(DeckHexagonLayer, props);
 }
 
 /** Renders `ScreenGridLayer` from `@deck.gl/aggregation-layers`; takes the layer's props. */
 export function ScreenGridLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<ScreenGridLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckScreenGridLayer(props as LayerProps<typeof DeckScreenGridLayer>));
+  return renderLayer(DeckScreenGridLayer, props);
 }

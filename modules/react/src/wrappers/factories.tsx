@@ -4,9 +4,8 @@
 
 import 'client-only';
 import type {Effect, Layer, View, Widget} from '@deck.gl/core';
-import type {ReactElement, ReactNode} from 'react';
+import {createElement, type ReactElement, type ReactNode} from 'react';
 
-import {markGeneratedEffectId} from '../shared/generated-effect-id';
 import type {AnyWidget} from '../types/jsx';
 // From `/reconciler`, the one CommonJS entry that owns the widget renderer's module state
 import {
@@ -15,15 +14,6 @@ import {
   _WIDGET_RENDERER as WIDGET_RENDERER,
   type _WidgetRenderFunction as WidgetRenderFunction
 } from '../reconciler/index';
-
-/**
- * The props a layer class's constructor takes. The wrappers cast their public props type, such as
- * `ScatterplotLayerProps<DataT>`, to it: the two match, but TypeScript cannot prove it while
- * `DataT` is a type parameter.
- * @internal
- */
-export type LayerProps<LayerClassT extends abstract new (...args: never[]) => Layer> =
-  ConstructorParameters<LayerClassT>[0];
 
 /**
  * Blocks inference of a type parameter, like TypeScript 5.4's built-in `NoInfer`, but works on
@@ -51,27 +41,37 @@ export type MapLayerProps = {
  * The four functions below are the only place the wrappers name the native elements.
  * @internal
  */
-export function renderLayer(layer: Layer): ReactElement {
-  return <deckLayer layer={layer} />;
+export function renderLayer(type: new (props: never) => Layer, props: object): ReactElement {
+  return createElement('deckLayer', {type, props});
 }
 
 /** @internal */
-export function renderView(view: View, children?: ReactNode): ReactElement {
-  return <deckView view={view}>{children}</deckView>;
+export function renderView(
+  type: new (props: never) => View,
+  props: object,
+  children?: ReactNode
+): ReactElement {
+  return createElement('deckView', {type, props}, children);
 }
+
+type WidgetConstructor = (new (props: never) => AnyWidget) & {defaultProps?: {id?: string}};
 
 /** @internal */
-export function renderWidget(widget: AnyWidget): ReactElement {
-  return <deckWidget widget={widget} />;
+export function renderWidget(
+  type: WidgetConstructor,
+  props: object,
+  renderedType = type
+): ReactElement {
+  // React-rendered subclasses have a distinct WidgetManager type but keep the original ID base.
+  return createElement('deckWidget', {type: renderedType, props, idBase: type.defaultProps?.id});
 }
 
-/**
- * Every caller builds the effect it passes, so the effect is marked for an id from its path.
- * deck.gl effects take no `id`; see `generated-effect-id.ts`.
- * @internal
- */
-export function renderEffect(effect: Effect): ReactElement {
-  return <deckEffect effect={markGeneratedEffectId(effect)} />;
+/** @internal Effects such as PostProcessEffect take multiple constructor arguments. */
+export function renderEffect<Args extends unknown[]>(
+  type: new (...args: Args) => Effect,
+  ...args: Args
+): ReactElement {
+  return createElement('deckEffect', {type, props: args});
 }
 
 /** Names the component after the class, so React DevTools shows `ScatterplotLayer`. */
@@ -87,14 +87,14 @@ function nameComponent<ComponentT extends (props: never) => ReactElement>(
 /**
  * Wraps a layer class as a component that renders a `<deckLayer>` element.
  *
- * The component builds a new layer from its props on every render. Generic layer
+ * The reconciler builds the layer once its ID is known. Generic layer
  * classes keep their type parameters: `<ScatterplotLayer<Point> getPosition={d => d.position} />`.
  */
 export function createLayerComponent<PropsT extends {id?: string}>(
   LayerClass: new (props: PropsT) => Layer
 ): (props: PropsT & MapLayerProps) => ReactElement {
   return nameComponent(function LayerComponent(props: PropsT & MapLayerProps) {
-    return renderLayer(new LayerClass(props));
+    return renderLayer(LayerClass, props);
   }, LayerClass);
 }
 
@@ -113,7 +113,7 @@ export function createViewComponent<ViewClassT extends new (props: never) => Vie
     propsWithChildren: ConstructorProps<ViewClassT> & {children?: ReactNode}
   ) {
     const {children, ...props} = propsWithChildren as {children?: ReactNode};
-    return renderView(new ViewClass(props as never), children);
+    return renderView(ViewClass, props, children);
   }, ViewClass);
 }
 
@@ -148,7 +148,7 @@ export function createWidgetComponent<WidgetClassT extends new (props: never) =>
   const {render} = options;
   if (!render) {
     return nameComponent(function WidgetComponent(props: ConstructorProps<WidgetClassT>) {
-      return renderWidget(new WidgetClass(props as never));
+      return renderWidget(WidgetClass, props);
     }, WidgetClass);
   }
 
@@ -158,7 +158,9 @@ export function createWidgetComponent<WidgetClassT extends new (props: never) =>
   return nameComponent(function WidgetComponent(props: ConstructorProps<WidgetClassT>) {
     const renderer = useWidgetRenderer(renderFunction);
     return renderWidget(
-      new RenderedClass({...(props as object), [WIDGET_RENDERER]: renderer} as never)
+      WidgetClass,
+      {...(props as object), [WIDGET_RENDERER]: renderer},
+      RenderedClass
     );
   }, WidgetClass);
 }
@@ -173,6 +175,6 @@ export function createEffectComponent<EffectClassT extends new (props: never) =>
   EffectClass: EffectClassT
 ): (props: ConstructorProps<EffectClassT>) => ReactElement {
   return nameComponent(function EffectComponent(props: ConstructorProps<EffectClassT>) {
-    return renderEffect(new EffectClass(props as never));
+    return renderEffect(EffectClass, props as never);
   }, EffectClass);
 }

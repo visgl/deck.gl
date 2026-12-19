@@ -44,7 +44,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 />;
 ```
 
-deck.gl matches each new layer with the previous one that has the same `id`. A layer without an `id` gets one from its place in the React tree. See [Ids](./components.md#ids).
+deck.gl matches each new layer with the previous one that has the same `id`. Give each layer a unique [id](#ids).
 
 The `layer` prop is intentionally an instance rather than a set of JSX props. Use the layer class from its deck.gl package for its full, typed property API. For example, import `ScatterplotLayer` from `@deck.gl/layers`. The component from `@deck.gl/react/layers` builds the layer for you and doesn't go in `layer`.
 
@@ -60,7 +60,7 @@ import {MapView} from '@deck.gl/core';
 
 Nest [`<Html>`](html.md) inside `<deckView>` to place content in that view. The content inherits the view’s ID.
 
-A view without an `id` gets one from its place in the React tree. Give a view an explicit `id` when a view state, a widget's `viewId` or a `layerFilter` refers to it. See [Ids](./components.md#ids).
+Give each view a unique [id](#ids) and use it to refer to that view in view state, a widget’s `viewId` or a `layerFilter`.
 
 ## `<deckWidget>`
 
@@ -138,7 +138,7 @@ A ref on one of these elements receives its deck.gl instance. Prefer props and R
 Each element has a matching `DeckGL` prop: `layers`, `views`, `widgets` and `effects`. The root combines the two:
 
 - **Layers.** `<deckLayer>` layers come first and `layers` prop layers after them, so prop layers draw on top. IDs must be unique across both lists.
-- **Views, widgets and effects.** The root merges them by id. A prop entry replaces the element with the same final ID, so `effects={[new LightingEffect()]}` replaces a `<deckEffect>` with a `LightingEffect`, which keeps its ID. An element with a generated ID is replaced only by an entry with that ID. Other prop entries follow the elements.
+- **Views, widgets and effects.** The root merges them by id. A prop entry replaces the element with the same final ID, so `effects={[new LightingEffect()]}` replaces a `<deckEffect>` with a `LightingEffect`, which keeps its ID. Other prop entries follow the elements.
 
 ```tsx
 <DeckGL
@@ -159,4 +159,6 @@ The Mapbox and MapLibre roots merge views the same way; a custom overlay root do
 
 ## Ids
 
-An element without an `id` gets one from its place in the React tree, exactly as a [component](./components.md#ids) does, so `<deckLayer key="roads" layer={new ScatterplotLayer({data})} />` gives `ScatterplotLayer/roads`, and `<deckView key="minimap" view={new MapView()} />` gives `MapView/minimap`. An `id` you pass is always kept, even one that equals the class's default. `<deckEffect>` is the exception: it keeps its effect's ID; see [`<deckEffect>`](#deckeffect). See [Ids](./components.md#ids) for the format and for when you still need an explicit `id`.
+Native elements pass your instance to deck.gl with its existing `id`, including the class default. Give each instance of the same kind a unique ID. React uses `key` to track list items independently of the deck.gl ID.
+
+For example, `<deckView key="minimap" view={new MapView()} />` keeps the ID `MapView`. To name the view `minimap`, pass `new MapView({id: 'minimap'})`. For automatic IDs based on React keys, use [components](./components.md#ids).

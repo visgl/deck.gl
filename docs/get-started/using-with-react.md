@@ -62,7 +62,7 @@ export function App({data}: {data: Line[]}) {
 
 Props are checked against `LineLayerProps`. The accessors are typed by the data type, which is inferred from `data` or passed as `<LineLayer<Line>>`.
 
-deck.gl matches layers by `id`. A layer without one gets an id from its place in the React tree, so give layers in a changing list a `key`, and give an `id` to any layer that other code refers to. See [Ids](../api-reference/react/components.md#ids).
+deck.gl matches layers by `id`. A layer component without one gets an id from its place in the React tree, so give layers in a changing list a `key`, and give an `id` to any layer that other code refers to. See [Ids](../api-reference/react/components.md#ids).
 
 Use ordinary React components to organize a map. A component can load its own data with hooks and return one or more layers:
 
@@ -115,7 +115,7 @@ import {FlowLayer as DeckFlowLayer} from './flow-layer';
 export const FlowLayer = createLayerComponent(DeckFlowLayer);
 ```
 
-When you already have an instance, for example from `useMemo`, pass it to a native element: `<deckLayer layer={layer} />`, `<deckView>`, `<deckWidget>` or `<deckEffect>`. See [Native elements](../api-reference/react/native-elements.md).
+When you already have an instance, for example from `useMemo`, pass it to a native element: `<deckLayer layer={layer} />`, `<deckView>`, `<deckWidget>` or `<deckEffect>`. The instance keeps its own ID. Give each instance of the same kind a unique ID. See [Native elements](../api-reference/react/native-elements.md).
 
 ## Use the `layers` prop
 

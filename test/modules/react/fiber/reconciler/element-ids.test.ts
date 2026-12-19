@@ -17,7 +17,6 @@ import * as fc from 'fast-check';
 import React from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {markGeneratedEffectId} from '@deck.gl/react/shared/generated-effect-id';
 import {createTestRoot} from './test-renderer';
 import {TestWidget} from './test-widget';
 
@@ -127,14 +126,14 @@ function renderTree(node: TreeNode, insideView: boolean): React.ReactElement {
     case 'layer':
       return React.createElement(
         'deckLayer',
-        {key, layer: new ScatterplotLayer({data: []})},
+        {key, type: ScatterplotLayer, props: {data: []}},
         ...children
       );
     case 'view':
       // deck.gl does not nest views, so a view inside a view becomes a component.
       return insideView
         ? React.createElement(Group, {key}, ...children)
-        : React.createElement('deckView', {key, view: new MapView()}, ...children);
+        : React.createElement('deckView', {key, type: MapView, props: {}}, ...children);
   }
 }
 
@@ -238,16 +237,31 @@ describe('element ids across roots', () => {
         React.createElement(
           Group,
           {key: '#1'},
-          React.createElement('deckLayer', {key: 'é %2F', layer: new ScatterplotLayer({data: []})}),
-          React.createElement('deckLayer', {layer: new ScatterplotLayer({data: []})})
+          React.createElement('deckLayer', {
+            key: 'é %2F',
+            type: ScatterplotLayer,
+            props: {data: []}
+          }),
+          React.createElement('deckLayer', {type: ScatterplotLayer, props: {data: []}})
         ),
-        React.createElement('deckView', {key: 'main', view: new MapView()}),
-        React.createElement('deckView', {key: 'mini:map', view: new MapView()}),
-        React.createElement('deckWidget', {key: 'zoom', widget: new TestWidget({})}),
-        React.createElement('deckWidget', {key: '', widget: new TestWidget({})}),
+        React.createElement('deckView', {key: 'main', type: MapView, props: {}}),
+        React.createElement('deckView', {key: 'mini:map', type: MapView, props: {}}),
+        React.createElement('deckWidget', {
+          key: 'zoom',
+          type: TestWidget,
+          idBase: 'test-widget',
+          props: {}
+        }),
+        React.createElement('deckWidget', {
+          key: '',
+          type: TestWidget,
+          idBase: 'test-widget',
+          props: {}
+        }),
         React.createElement('deckEffect', {
           key: 'night',
-          effect: markGeneratedEffectId(new LightingEffect())
+          type: LightingEffect,
+          props: []
         })
       );
 
@@ -262,6 +276,30 @@ describe('element ids across roots', () => {
 });
 
 describe('explicit ids', () => {
+  it('leaves a native widget untouched when its sibling suspends', () => {
+    const widget = new TestWidget({});
+    const {root, deck, unmount} = createTestRoot();
+    const pending = new Promise<void>(() => {});
+    function Wait(): never {
+      throw pending;
+    }
+    try {
+      root.renderSync(
+        React.createElement(
+          React.Suspense,
+          {fallback: null},
+          React.createElement('deckWidget', {key: 'candidate', widget}),
+          React.createElement(Wait)
+        )
+      );
+      expect(deck.widgets).toHaveLength(0);
+      expect(widget.id).toBe('test-widget');
+      expect(widget.props.id).toBe('test-widget');
+    } finally {
+      React.act(() => unmount());
+    }
+  });
+
   it('keeps an explicit id equal to the class default in a keyed list next to a sibling', async () => {
     const warnSpy = vi.spyOn(log, 'warn').mockReturnValue(() => {});
     const {root, deck, unmount} = createTestRoot();
@@ -275,15 +313,15 @@ describe('explicit ids', () => {
             React.Fragment,
             null,
             keyed('main', 'deckView', {view: new MapView({id: 'MapView'})}),
-            keyed('minimap', 'deckView', {view: new MapView({x: '75%', width: '25%'})}),
+            keyed('minimap', 'deckView', {type: MapView, props: {x: '75%', width: '25%'}}),
             keyed('roads', 'deckLayer', {
               layer: new ScatterplotLayer({data: [], id: 'ScatterplotLayer'})
             }),
-            keyed('rail', 'deckLayer', {layer: new ScatterplotLayer({data: []})}),
+            keyed('rail', 'deckLayer', {type: ScatterplotLayer, props: {data: []}}),
             keyed('zoom', 'deckWidget', {widget: new TestWidget({id: 'test-widget'})}),
-            keyed('legend', 'deckWidget', {widget: new TestWidget({})}),
+            keyed('legend', 'deckWidget', {type: TestWidget, idBase: 'test-widget', props: {}}),
             keyed('sun', 'deckEffect', {effect: rawEffect}),
-            keyed('night', 'deckEffect', {effect: markGeneratedEffectId(new LightingEffect())})
+            keyed('night', 'deckEffect', {type: LightingEffect, props: []})
           )
         );
       });
@@ -325,12 +363,27 @@ describe('duplicate id warnings', () => {
     }
   }
 
+  it('warns when keyed native widgets share their default id and leaves both unchanged', async () => {
+    const widgets = [new TestWidget({}), new TestWidget({})];
+    const warnings = await renderAndCollectWarnings(
+      React.createElement(
+        React.Fragment,
+        null,
+        ...widgets.map((widget, key) => React.createElement('deckWidget', {key, widget}))
+      )
+    );
+    expect(warnings).toContain(
+      'Two widgets share the id "test-widget": TestWidget from <deckWidget> and TestWidget from <deckWidget>'
+    );
+    expect(widgets.map(widget => widget.id)).toEqual(['test-widget', 'test-widget']);
+  });
+
   it('names an explicit id that equals a generated one', async () => {
     const warnings = await renderAndCollectWarnings(
       React.createElement(
         React.Fragment,
         null,
-        React.createElement('deckLayer', {key: 'a', layer: new ScatterplotLayer({data: []})}),
+        React.createElement('deckLayer', {key: 'a', type: ScatterplotLayer, props: {data: []}}),
         React.createElement('deckLayer', {
           layer: new ScatterplotLayer({data: [], id: 'ScatterplotLayer/a'})
         })
@@ -349,7 +402,7 @@ describe('duplicate id warnings', () => {
         React.Fragment,
         null,
         React.createElement('deckLayer', {layer: new ScatterplotLayer({data: [], id: 'points'})}),
-        React.createElement('deckLayer', {layer: new ScatterplotLayer({data: []})})
+        React.createElement('deckLayer', {type: ScatterplotLayer, props: {data: []}})
       ),
       {layers: [[new ScatterplotLayer({data: [], id: 'points'})], null]}
     );
@@ -435,9 +488,8 @@ describe('duplicate id warnings', () => {
 });
 
 describe('merging props with JSX elements that have generated ids', () => {
-  /** An effect as the effect components build it, marked for an id from its path. */
   function createInvert() {
-    return markGeneratedEffectId(new PostProcessEffect({name: 'invert', passes: []}));
+    return new PostProcessEffect({name: 'invert', passes: []});
   }
 
   /** Renders `jsx` with `effects` and `widgets` props in a new test root. */
@@ -454,16 +506,18 @@ describe('merging props with JSX elements that have generated ids', () => {
   }
 
   it('keeps every effect from props, in either order, after one has left JSX', async () => {
-    // An effect rendered in JSX gets its id in place, and keeps it after it leaves JSX.
-    const reused = createInvert();
-    const lighting = markGeneratedEffectId(new LightingEffect());
+    const lighting = new LightingEffect();
     const first = await renderWithProps(
       [
         React.createElement('deckEffect', {effect: lighting}),
-        React.createElement('deckEffect', {effect: reused})
+        React.createElement('deckEffect', {
+          type: PostProcessEffect,
+          props: [{name: 'invert', passes: []}]
+        })
       ],
       {}
     );
+    const reused = first.deck.effects[1];
     expect(reused.id).toBe('invert-pass/#1');
     React.act(() => first.unmount());
 
@@ -482,14 +536,14 @@ describe('merging props with JSX elements that have generated ids', () => {
   });
 
   it('keeps every widget from props, in either order, after one has left JSX', async () => {
-    const reused = new TestWidget({});
     const first = await renderWithProps(
       [
         React.createElement('deckWidget', {widget: new TestWidget({id: 'legend'})}),
-        React.createElement('deckWidget', {widget: reused})
+        React.createElement('deckWidget', {type: TestWidget, idBase: 'test-widget', props: {}})
       ],
       {}
     );
+    const reused = first.deck.widgets[1];
     expect(reused.id).toBe('test-widget/#1');
     React.act(() => first.unmount());
 
@@ -512,8 +566,8 @@ describe('merging props with JSX elements that have generated ids', () => {
     const minimap = new MapView({id: 'minimap'});
     const test = await renderWithProps(
       [
-        React.createElement('deckView', {key: 'a', view: new MapView()}),
-        React.createElement('deckView', {key: 'b', view: new MapView()})
+        React.createElement('deckView', {key: 'a', type: MapView, props: {}}),
+        React.createElement('deckView', {key: 'b', type: MapView, props: {}})
       ],
       {}
     );

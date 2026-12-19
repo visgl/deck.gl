@@ -34,34 +34,34 @@ import type {
   WMSLayerProps
 } from '@deck.gl/geo-layers';
 
-import {type LayerProps, type MapLayerProps, type NoInferProps, renderLayer} from './factories';
+import {type MapLayerProps, type NoInferProps, renderLayer} from './factories';
 
 /** Renders `A5Layer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function A5Layer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<A5LayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckA5Layer(props as LayerProps<typeof DeckA5Layer>));
+  return renderLayer(DeckA5Layer, props);
 }
 
 /** Renders `GeohashLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function GeohashLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<GeohashLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckGeohashLayer(props as LayerProps<typeof DeckGeohashLayer>));
+  return renderLayer(DeckGeohashLayer, props);
 }
 
 /** Renders `H3ClusterLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function H3ClusterLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<H3ClusterLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckH3ClusterLayer(props as LayerProps<typeof DeckH3ClusterLayer>));
+  return renderLayer(DeckH3ClusterLayer, props);
 }
 
 /** Renders `H3HexagonLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function H3HexagonLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<H3HexagonLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckH3HexagonLayer(props as LayerProps<typeof DeckH3HexagonLayer>));
+  return renderLayer(DeckH3HexagonLayer, props);
 }
 
 /** Renders `MVTLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
@@ -70,54 +70,54 @@ export function MVTLayer<FeaturePropertiesT = any, ExtraPropsT extends {} = {}>(
     MapLayerProps &
     NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckMVTLayer(props as LayerProps<typeof DeckMVTLayer>));
+  return renderLayer(DeckMVTLayer, props);
 }
 
 /** Renders `QuadkeyLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function QuadkeyLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<QuadkeyLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckQuadkeyLayer(props as LayerProps<typeof DeckQuadkeyLayer>));
+  return renderLayer(DeckQuadkeyLayer, props);
 }
 
 /** Renders `S2Layer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function S2Layer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<S2LayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckS2Layer(props as LayerProps<typeof DeckS2Layer>));
+  return renderLayer(DeckS2Layer, props);
 }
 
 /** Renders `TerrainLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function TerrainLayer<ExtraPropsT extends {} = {}>(
   props: Partial<TerrainLayerProps> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckTerrainLayer(props as LayerProps<typeof DeckTerrainLayer>));
+  return renderLayer(DeckTerrainLayer, props);
 }
 
 /** Renders `Tile3DLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<Tile3DLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckTile3DLayer(props as LayerProps<typeof DeckTile3DLayer>));
+  return renderLayer(DeckTile3DLayer, props);
 }
 
 /** Renders `TileLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function TileLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<TileLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckTileLayer(props as LayerProps<typeof DeckTileLayer>));
+  return renderLayer(DeckTileLayer, props);
 }
 
 /** Renders `TripsLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function TripsLayer<DataT = any, ExtraPropsT extends {} = {}>(
   props: Partial<TripsLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckTripsLayer(props as LayerProps<typeof DeckTripsLayer>));
+  return renderLayer(DeckTripsLayer, props);
 }
 
 /** Renders `_WMSLayer` from `@deck.gl/geo-layers`; takes the layer's props. */
 export function _WMSLayer<ExtraPropsT extends {} = {}>(
   props: Partial<WMSLayerProps> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
-  return renderLayer(new DeckWMSLayer(props as LayerProps<typeof DeckWMSLayer>));
+  return renderLayer(DeckWMSLayer, props);
 }

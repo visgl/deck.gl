@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import {log} from '@deck.gl/core';
+import {log, type Effect, type Layer, type View, type Widget} from '@deck.gl/core';
+import {formatElementId} from '@vis.gl/react-fiber';
 import type {RendererAdapter, Props, Type} from '@vis.gl/react-fiber';
 import {MIGRATION_GUIDE, RENDERER_PACKAGE_NAME, RENDERER_VERSION} from '../shared/constants';
 import {HtmlNode, type ChildSet, type Container, type DeckNode} from './types';
@@ -16,7 +17,6 @@ import {
   isWidget,
   organizeList
 } from './utils';
-import {withEffectId, withLayerId, withViewId, withWidgetId} from './element-ids';
 
 /** Names a value for an error message: its class name, or `undefined` / `null`. */
 function describeValue(value: unknown): string {
@@ -31,17 +31,53 @@ const DESCRIPTOR_PROPS: Record<string, string> = {
   deckWidget: 'widget'
 };
 
+/** Component wrappers supply a class and its constructor props. Native elements supply an instance. */
+type DescriptorDeclaration = {
+  type: {
+    new (props: Props): Layer | View | Widget;
+    componentName?: string;
+    displayName?: string;
+  };
+  props: Props;
+  idBase?: string;
+};
+
+function isDeclaration(type: Type, props: Props): props is DescriptorDeclaration {
+  if (typeof props.type !== 'function' || !props.props || typeof props.props !== 'object') {
+    return false;
+  }
+  return (
+    (type === 'deckView' && isView(props.type.prototype)) ||
+    (type === 'deckLayer' && isLayer(props.type.prototype)) ||
+    (type === 'deckWidget' && isWidget(props.type.prototype))
+  );
+}
+
 function createNode(type: Type, props: Props, path: string[]): DeckNode {
   if (type === 'fiberDom' && props.node) {
     return new HtmlNode(props.node as HtmlNode['declaration']);
   }
 
+  if (isDeclaration(type, props)) {
+    const {type: Constructor, props: options} = props;
+    // Only component declarations opt into path-based IDs.
+    const base =
+      type === 'deckView'
+        ? Constructor.displayName || 'view'
+        : type === 'deckWidget'
+          ? props.idBase || Constructor.name
+          : Constructor.componentName || Constructor.name;
+    const id = options.id ?? formatElementId(base, path);
+    return new Constructor({...options, id});
+  }
+
+  // Native elements preserve the application's instance and ID, including class defaults.
   if (type === 'deckView') {
     const view = props.view;
     if (!isView(view)) {
       throw new Error(`<deckView> needs a View, got ${describeValue(view)}`);
     }
-    return withViewId(view, path);
+    return view;
   }
 
   if (type === 'deckLayer') {
@@ -49,7 +85,7 @@ function createNode(type: Type, props: Props, path: string[]): DeckNode {
     if (!isLayer(layer)) {
       throw new Error(`<deckLayer> needs a Layer, got ${describeValue(layer)}`);
     }
-    return withLayerId(layer, path);
+    return layer;
   }
 
   if (type === 'deckWidget') {
@@ -57,15 +93,28 @@ function createNode(type: Type, props: Props, path: string[]): DeckNode {
     if (!isWidget(widget)) {
       throw new Error(`<deckWidget> needs a Widget, got ${describeValue(widget)}`);
     }
-    return withWidgetId(widget, path);
+    return widget;
   }
 
   if (type === 'deckEffect') {
-    const effect = props.effect;
+    const args = props.props;
+    const Constructor = props.type;
+    const construct = typeof Constructor === 'function' && Array.isArray(args);
+    const effect: unknown = construct
+      ? new (Constructor as new (...args: unknown[]) => Effect)(...args)
+      : props.effect;
     if (!isEffect(effect)) {
       throw new Error(`<deckEffect> needs a deck.gl effect, got ${describeValue(effect)}`);
     }
-    return withEffectId(effect, path);
+    // Built-in effects derive their base ID during construction. A custom effect can
+    // accept an explicit ID in its props, which belongs to the application.
+    if (construct && !(args.length === 1 && typeof args[0]?.id === 'string')) {
+      const id = formatElementId(effect.id || Constructor.name, path);
+      if (id !== effect.id) {
+        effect.id = id;
+      }
+    }
+    return effect;
   }
 
   throw new Error(
@@ -117,6 +166,9 @@ export const deckAdapter: RendererAdapter<DeckNode, Container> = {
   createNode,
   shouldReuseNode(type, oldProps, newProps) {
     // Keep the descriptor with its generated id when a memoized child survives an update.
+    if (oldProps.type !== undefined || newProps.type !== undefined) {
+      return oldProps.type === newProps.type && oldProps.props === newProps.props;
+    }
     const prop = DESCRIPTOR_PROPS[type];
     return Boolean(prop && oldProps[prop] === newProps[prop]);
   },

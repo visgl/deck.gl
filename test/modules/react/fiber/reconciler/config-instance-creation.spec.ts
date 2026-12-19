@@ -7,7 +7,6 @@ import {LightingEffect, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {markGeneratedEffectId} from '@deck.gl/react/shared/generated-effect-id';
 import {deckAdapter} from '@deck.gl/react/reconciler/config';
 import type {Props, Type} from '@vis.gl/react-fiber';
 import {setupLogSpy} from './test-utils';
@@ -106,43 +105,58 @@ describe('config-instance-creation', () => {
       );
     });
 
-    it('gives each kind of descriptor without an id one from its element path', () => {
+    it('preserves each native instance and its default id across different paths', () => {
+      const widget = new TestWidget({});
+      const descriptors = {
+        layer: new ScatterplotLayer({data: []}),
+        view: new MapView(),
+        widget,
+        effect: new LightingEffect()
+      };
+      for (const [prop, instance] of Object.entries(descriptors)) {
+        const type = `deck${prop[0].toUpperCase()}${prop.slice(1)}`;
+        const id = instance.id;
+        for (const path of [['a'], ['#1', 'b']]) {
+          expect(createNode(type, {[prop]: instance}, path)).toBe(instance);
+          expect(instance.id).toBe(id);
+        }
+      }
+      expect(widget.props.id).toBe('test-widget');
+    });
+
+    it('generates ids for component declarations before constructing widgets', () => {
       const {warnSpy} = setupLogSpy();
       const path = ['#0', 'a%2Fb'];
+      class TrackedWidget extends TestWidget {
+        initialId = this.id;
+      }
       const create = (type: Type, props: Props) => createNode(type, props, path);
-
-      expect(create('deckLayer', {layer: new ScatterplotLayer({data: []})})).toMatchObject({
+      expect(create('deckLayer', {type: ScatterplotLayer, props: {data: []}})).toMatchObject({
         id: 'ScatterplotLayer/#0/a%2Fb'
       });
-      expect(create('deckView', {view: new MapView()})).toMatchObject({id: 'MapView/#0/a%2Fb'});
-      const widget = new TestWidget({});
-      // Widgets and effects are given their id in place.
-      expect(create('deckWidget', {widget})).toBe(widget);
-      expect(widget.id).toBe('test-widget/#0/a%2Fb');
-      expect(widget.props.id).toBe('test-widget/#0/a%2Fb');
-      // Only an effect a component built, which the component marks, gets an id from its path.
-      const effect = markGeneratedEffectId(new LightingEffect());
-      expect(create('deckEffect', {effect})).toBe(effect);
-      expect(effect.id).toBe('lighting-effect/#0/a%2Fb');
-      // Rendering the same effect again starts from its own id, not the one it was given.
-      create('deckEffect', {effect});
-      expect(effect.id).toBe('lighting-effect/#0/a%2Fb');
+      expect(create('deckView', {type: MapView, props: {}})).toMatchObject({
+        id: 'MapView/#0/a%2Fb'
+      });
+      const id = 'test-widget/#0/a%2Fb';
+      expect(
+        create('deckWidget', {type: TrackedWidget, props: {}, idBase: 'test-widget'})
+      ).toMatchObject({id, initialId: id, props: {id}});
+      const effect = create('deckEffect', {type: LightingEffect, props: []});
+      expect(effect).toMatchObject({id: 'lighting-effect/#0/a%2Fb'});
+      expect(createNode('deckEffect', {effect}, ['other'])).toBe(effect);
+      expect(effect).toMatchObject({id: 'lighting-effect/#0/a%2Fb'});
       expect(warnSpy).not.toHaveBeenCalled();
     });
 
-    it('keeps an explicit id, and treats an empty one as missing', () => {
-      const path = ['#1'];
-      const create = (type: Type, props: Props) => createNode(type, props, path);
-
-      const layer = new ScatterplotLayer({data: [], id: 'points'});
-      expect(create('deckLayer', {layer})).toBe(layer);
-      expect(create('deckLayer', {layer: new ScatterplotLayer({data: [], id: ''})})).toMatchObject({
-        id: 'ScatterplotLayer/#1'
-      });
-      const view = new MapView({id: 'main'});
-      expect(create('deckView', {view})).toBe(view);
-      const widget = new TestWidget({id: 'legend'});
-      expect(create('deckWidget', {widget})).toMatchObject({id: 'legend'});
+    it('leaves empty id handling to the widget constructor', () => {
+      class TrackedWidget extends TestWidget {
+        constructor(props: {id?: string}) {
+          expect(props.id).toBe('');
+          super(props);
+        }
+      }
+      const node = createNode('deckWidget', {type: TrackedWidget, props: {id: ''}}, ['a']);
+      expect(node).toMatchObject({id: new TestWidget({id: ''}).id});
     });
 
     it("keeps an explicit id that equals the class's default id", () => {

@@ -22,7 +22,7 @@ it('a removed callback, generated sibling ids and a creation-only warning in one
   const onError = vi.fn();
   const renderLayers = (keys: string[]) =>
     keys.map(key =>
-      React.createElement('deckLayer', {key, layer: new ScatterplotLayer({data: []})})
+      React.createElement('deckLayer', {key, type: ScatterplotLayer, props: {data: []}})
     );
 
   root.configure({onError, touchAction: 'pan-y'});

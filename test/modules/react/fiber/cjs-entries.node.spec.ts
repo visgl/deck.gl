@@ -21,7 +21,6 @@ const SRC = resolve(PACKAGE_ROOT, 'src');
 const STATELESS_SHARED_MODULES = [
   'dom/attach-control.ts',
   'shared/constants.ts',
-  'shared/generated-effect-id.ts',
   'shared/use-isomorphic-layout-effect.ts',
   'shared/utils.ts',
   'wrappers/factories.tsx'

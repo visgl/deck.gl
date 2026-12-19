@@ -19,9 +19,10 @@ Install the deck.gl package behind each subpath you use.
 
 ## Props and rendering
 
-A component takes the props of the class's constructor and builds a new instance on every render.
-It renders that instance as a [native element](native-elements.md). deck.gl matches the new
-layer with the previous one by `id` and updates only what changed.
+A component takes the props of the class's constructor. For layers, views and widgets, the renderer
+resolves the [ID](#ids) before calling the constructor. deck.gl matches each new layer with
+the previous one by `id` and updates only what changed. To pass an instance you already
+created, use a [native element](native-elements.md).
 
 Nest [`<Html>`](html.md) in a view component to place its content in that view, including
 when the renderer generates the view ID. Layers still use the usual [`layerFilter`](../core/deck.md#layerfilter)
@@ -41,7 +42,7 @@ import {ZoomWidget} from '@deck.gl/react/widgets';
 
 ## Ids
 
-deck.gl matches each new layer, view, widget and effect with the previous one that has the same `id`, and keeps the matched one's state: a layer's GPU buffers and loaded data, a widget's DOM. Without an `id`, an instance keeps deck.gl's default, its class name, which every instance of the class shares. So the renderer gives a component or [native element](./native-elements.md) without an `id` one from its place in the React tree:
+deck.gl matches each new layer, view, widget and effect with the previous one that has the same `id`, and keeps the matched one's state: a layer's GPU buffers and loaded data, a widget's DOM. Without an `id`, an instance keeps deck.gl's default, its class name, which every instance of the class shares. So the renderer gives a component without an `id` one from its place in the React tree:
 
 ```tsx
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
@@ -56,7 +57,7 @@ The generated id is the class's default id, then, from the top of `DeckGL` down,
 
 deck.gl effects take no `id`. A `LightingEffect` has the id `lighting-effect`, and a `PostProcessEffect` takes its id from its effect definition. An effect component uses that id as the base, so two effects of one kind can render together. A [`<deckEffect>`](./native-elements.md#deckeffect) keeps its effect's id.
 
-A widget or effect gets its id in place, and keeps it if you later pass the same instance in a `widgets` or `effects` prop.
+When you construct an instance yourself, [native elements](./native-elements.md#ids) preserve that instance and its existing id. Give each instance of the same kind a unique id.
 
 An `id` you pass is always kept, even one that equals the class's default, such as `<MapView id="MapView" />` or `<ZoomWidget id="zoom" />`.
 
@@ -64,7 +65,7 @@ An `id` you pass is always kept, even one that equals the class's default, such 
 
 - **Lists that change.** As in any React list, give each element a `key`, or give it an `id`. Without either, inserting, removing or reordering items moves the index-based ids. Each layer then takes over another layer's state and recomputes its attributes, and a `TileLayer` fetches its tiles again. A conditional element, such as `{show && <ScatterplotLayer ... />}`, keeps its siblings' ids, because React keeps its place.
 - **Code that refers to an id.** A `layerFilter`, picking results (`info.layer.id`), `getTooltip`, a view state keyed by view id, a view's `viewState: {id}`, a widget's `viewId`, `deck.getViewports()` and `onViewStateChange`'s `viewId` all use the final id. A generated id is predictable, but it changes when you move the element, so give these an explicit `id`.
-- **Elements that must match a prop entry.** A `views`, `widgets` or `effects` prop entry on `DeckGL` replaces the element with the same final id. An element without an `id` has a generated one, so to replace it from a prop, give both the same explicit `id`. A `layers` prop entry never replaces a layer element.
+- **Elements that must match a prop entry.** A `views`, `widgets` or `effects` prop entry on `DeckGL` replaces the element with the same final id. A component without an `id` has a generated one, so to replace it from a prop, give both the same explicit `id`. A `layers` prop entry never replaces a layer element.
 
 Outside production builds, the renderer warns when two layers, views, widgets or effects reach deck.gl with the same id, and names both. For example, an explicit `id` can equal a generated one, or a `layers` prop entry can share an id with a layer element.
 

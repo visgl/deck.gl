@@ -10,6 +10,7 @@ import {act, type ReactNode, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, expect, test, vi} from 'vitest';
 
+import {createLayerComponent} from '@deck.gl/react/wrappers/factories';
 import {DeckGL} from '@deck.gl/react/dom/index';
 
 const webglTest = navigator.userAgent.includes('jsdom') ? test.skip : test;
@@ -42,42 +43,38 @@ class CountingLayer extends ScatterplotLayer<Point> {
 
 const POINTS: Point[] = [[0, 0]];
 
-/** A layer with no `id`, so deck.gl's default would be its class's `layerName`. */
-function createLayer(radius: number, data: Point[] = POINTS) {
-  return new CountingLayer({data, getPosition: d => d, getRadius: radius});
-}
+const Counting = createLayerComponent(CountingLayer);
+const Tiles = createLayerComponent(TileLayer);
 
-function Points({radius}: {radius: number}) {
-  return <deckLayer layer={createLayer(radius)} />;
-}
-
-/** Renders a lone unkeyed `<deckLayer>`, as the built-in layer components do. */
-function LayerElement({layer}: {layer: Layer}) {
-  return <deckLayer layer={layer} />;
+function Points({radius, data = POINTS}: {radius: number; data?: Point[]}) {
+  return <Counting data={data} getPosition={d => d} getRadius={radius} />;
 }
 
 /** Renders a layer under the same key as every other `KeyedPoints`. */
 function KeyedPoints({radius}: {radius: number}) {
-  return [<deckLayer key="points" layer={createLayer(radius)} />];
+  return [<Points key="points" radius={radius} />];
 }
 
 /** Ways to render two layers that have no `id`, and the ids the renderer gives them. */
 const LAYOUTS: Record<string, [(radius: number) => ReactNode, string[]]> = {
-  'two <deckLayer> siblings': [
+  'two layer component siblings': [
     radius => (
       <>
-        <deckLayer layer={createLayer(radius)} />
-        <deckLayer layer={createLayer(radius)} />
+        <Counting data={POINTS} getPosition={d => d} getRadius={radius} />
+        <Counting data={POINTS} getPosition={d => d} getRadius={radius} />
       </>
     ),
     ['CountingLayer/#0', 'CountingLayer/#1']
   ],
-  'keyed <deckLayer> elements from an array': [
-    radius => ['a', 'b'].map(key => <deckLayer key={key} layer={createLayer(radius)} />),
+  'keyed layer components from an array': [
+    radius =>
+      ['a', 'b'].map(key => (
+        <Counting key={key} data={POINTS} getPosition={d => d} getRadius={radius} />
+      )),
     ['CountingLayer/a', 'CountingLayer/b']
   ],
   'keyed components that render a lone <deckLayer>': [
-    radius => ['a', 'b'].map(key => <LayerElement key={key} layer={createLayer(radius)} />),
+    radius => ['a', 'b'].map(key => <Points key={key} radius={radius} />),
     ['CountingLayer/a', 'CountingLayer/b']
   ],
   'a keyed component per layer': [
@@ -110,7 +107,7 @@ const LAYOUTS: Record<string, [(radius: number) => ReactNode, string[]]> = {
   'a <deckView> parent': [
     radius => (
       <deckView view={new MapView({id: 'main'})}>
-        <deckLayer layer={createLayer(radius)} />
+        <Counting data={POINTS} getPosition={d => d} getRadius={radius} />
         <Points key="a" radius={radius} />
       </deckView>
     ),
@@ -226,7 +223,7 @@ webglTest('a layer with an id, or a lone layer, keeps its id', async () => {
     expect(getLayerIds(root.deck)).toEqual(['points', 'more-points']);
 
     // A lone top-level layer keeps deck.gl's default id, as it would without React.
-    await root.render(<deckLayer layer={createLayer(1e5)} />);
+    await root.render(<deckLayer layer={new CountingLayer({data: POINTS, getPosition: d => d})} />);
     await waitFor(() => getLayerIds(root.deck).length === 1);
     expect(getLayerIds(root.deck)).toEqual(['CountingLayer']);
   } finally {
@@ -238,28 +235,35 @@ webglTest('a memoized layer without an id is passed to deck.gl as the same layer
   const root = mountDeck();
 
   function Memoized() {
-    return <deckLayer layer={useMemo(() => createLayer(1e5), [])} />;
+    return (
+      <deckLayer
+        layer={useMemo(
+          () => new CountingLayer({data: POINTS, getPosition: d => d, getRadius: 1e5}),
+          []
+        )}
+      />
+    );
   }
 
   try {
     await root.render(
       <>
         <Memoized />
-        <deckLayer layer={createLayer(1e5)} />
+        <Points radius={1e5} />
       </>
     );
     await waitFor(() => getLayerIds(root.deck).length === 2);
     const [memoized] = root.deck!.props.layers as Layer[];
-    expect(memoized.id).toBe('CountingLayer/#0');
+    expect(memoized.id).toBe('CountingLayer');
 
     await root.render(
       <>
         <Memoized />
-        <deckLayer layer={createLayer(2e5)} />
+        <Points radius={2e5} />
       </>
     );
     await waitFor(() => getRadius(getLayers(root.deck)[1]) === 2e5);
-    // The clone that carries the id is made once, so deck.gl sees no new layer to diff.
+    // The native element keeps the same instance while its sibling updates.
     expect((root.deck!.props.layers as Layer[])[0]).toBe(memoized);
   } finally {
     root.unmount();
@@ -269,10 +273,7 @@ webglTest('a memoized layer without an id is passed to deck.gl as the same layer
 /** Renders `keys` as layers, keyed or not, each with its own data and its key as its radius. */
 function renderList(keys: string[], keyed: boolean, data: Record<string, Point[]>) {
   return keys.map(key => (
-    <deckLayer
-      key={keyed ? key : undefined}
-      layer={new CountingLayer({data: data[key], getPosition: d => d, getRadius: Number(key)})}
-    />
+    <Points key={keyed ? key : undefined} data={data[key]} radius={Number(key)} />
   ));
 }
 
@@ -353,8 +354,8 @@ webglTest('a conditional layer keeps the ids of its unkeyed siblings', async () 
   const render = (show: boolean) =>
     root.render(
       <>
-        {show && <deckLayer layer={createLayer(1)} />}
-        <deckLayer layer={createLayer(2)} />
+        {show && <Points radius={1} />}
+        <Points radius={2} />
       </>
     );
 
@@ -449,19 +450,18 @@ webglTest(
 webglTest('a TileLayer whose id moves fetches its tiles again', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const fetches: Record<string, number> = {roads: 0, water: 0};
-  const createTileLayer = (source: 'roads' | 'water') =>
-    new TileLayer({
-      data: `${source}/{z}/{x}/{y}`,
-      getTileData: () => {
-        fetches[source]++;
-        return [];
-      }
-    });
+  const tileProps = (source: 'roads' | 'water') => ({
+    data: `${source}/{z}/{x}/{y}`,
+    getTileData: () => {
+      fetches[source]++;
+      return [];
+    }
+  });
   const render = (root: ReturnType<typeof mountDeck>, keyed: boolean, extra: boolean) =>
     root.render([
-      ...(extra ? [<deckLayer key={keyed ? 'extra' : undefined} layer={createLayer(1)} />] : []),
-      <deckLayer key={keyed ? 'roads' : undefined} layer={createTileLayer('roads')} />,
-      <deckLayer key={keyed ? 'water' : undefined} layer={createTileLayer('water')} />
+      ...(extra ? [<Points key={keyed ? 'extra' : undefined} radius={1} />] : []),
+      <Tiles key={keyed ? 'roads' : undefined} {...tileProps('roads')} />,
+      <Tiles key={keyed ? 'water' : undefined} {...tileProps('water')} />
     ]);
 
   for (const keyed of [true, false]) {
