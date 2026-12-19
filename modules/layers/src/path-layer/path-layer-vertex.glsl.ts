@@ -286,7 +286,7 @@ void main() {
       ? geometry.position.xyz - prevPositionCommon.xyz
       : nextPositionCommon.xyz - geometry.position.xyz;
     float billboardPathLength = width.x > 0.0
-      ? length(currentDeltaCommon) * project.scale / (width.x * project.focalDistance)
+      ? length(currentDeltaCommon) * project.scale / width.x
       : 0.0;
 #endif
 
@@ -294,7 +294,7 @@ void main() {
       prevPositionScreen.xyz / prevPositionScreen.w,
       currPositionScreen.xyz / currPositionScreen.w,
       nextPositionScreen.xyz / nextPositionScreen.w,
-      project_pixel_size_to_clipspace(width.xy)
+      project_pixel_size_to_clipspace(width.xy) / project.focalDistance
 #ifdef DASH_ENABLED
       ,
       billboardPathLength, billboardPathRange
