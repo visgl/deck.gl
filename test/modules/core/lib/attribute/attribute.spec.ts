@@ -605,6 +605,130 @@ test('Attribute#updateBuffer#noAlloc', () => {
   attribute.delete();
 });
 
+test('Attribute#updateBuffer restores XYZ after an external XY buffer', () => {
+  const positions = new Attribute(device, {
+    id: 'positions',
+    size: 3,
+    type: 'float64',
+    fp64: true,
+    noAlloc: true,
+    update: attribute => {
+      attribute.value = new Float64Array([1, 2, 0, 3, 4, 0]);
+    }
+  });
+
+  try {
+    // The XY upload allocates 64 bytes, which holds the 48-byte XYZ value. So a check of the
+    // buffer size alone would reuse the buffer on both passes.
+    for (let pass = 0; pass < 2; pass++) {
+      positions.setExternalBuffer({size: 2, value: new Float64Array([1, 2, 3, 4])});
+      expect(positions.getBufferLayout().byteStride).toBe(16);
+
+      positions.setExternalBuffer();
+      positions.setNeedsUpdate();
+      positions.updateBuffer({numInstances: 2, data: [], props: {}, context: null});
+      expect(positions.getBufferLayout().byteStride).toBe(24);
+    }
+  } finally {
+    positions.delete();
+  }
+});
+
+/** A noAlloc float32 XYZ attribute whose updater writes two vertices. */
+function createXYZAttribute(): Attribute {
+  return new Attribute(device, {
+    id: 'positions',
+    size: 3,
+    type: 'float32',
+    noAlloc: true,
+    update: attribute => {
+      attribute.value = new Float32Array([1, 2, 3, 4, 5, 6]);
+    }
+  });
+}
+
+/** Clears the external buffer and runs the updater, as a layer does. */
+function runUpdater(attribute: Attribute, startRow?: number, endRow?: number): void {
+  attribute.setExternalBuffer();
+  if (startRow === undefined) {
+    attribute.setNeedsUpdate();
+  } else {
+    attribute.setNeedsUpdate('range', {startRow, endRow});
+  }
+  attribute.updateBuffer({numInstances: 2, data: [], props: {}, context: null});
+}
+
+test('Attribute#updateBuffer restores the layout after an external buffer of the same size', () => {
+  const cases = [
+    {name: 'stride', external: {stride: 16}},
+    {name: 'vertexOffset', external: {vertexOffset: 1}},
+    {name: 'offset', external: {offset: 4}}
+  ];
+  for (const {name, external} of cases) {
+    const positions = createXYZAttribute();
+    try {
+      positions.setExternalBuffer({size: 3, value: new Float32Array(16), ...external});
+      runUpdater(positions);
+      expect(positions.getBufferLayout().byteStride, name).toBe(12);
+      expect(positions.byteOffset, name).toBe(0);
+      expect(positions.getAccessor().offset ?? 0, name).toBe(0);
+    } finally {
+      positions.delete();
+    }
+  }
+});
+
+test('Attribute#updateBuffer uses its own buffer after an external GPU buffer', () => {
+  const positions = createXYZAttribute();
+  const external = device.createBuffer({byteLength: 1024});
+  try {
+    runUpdater(positions);
+    positions.setExternalBuffer(external);
+    expect(positions.getBuffer()).toBe(external);
+    runUpdater(positions);
+    expect(positions.getBuffer()).toBe(positions.buffer);
+    expect(positions.getBuffer()).not.toBe(external);
+  } finally {
+    positions.delete();
+    external.destroy();
+  }
+});
+
+test('Attribute#updateBuffer writes sub-ranges again after the layout is restored', () => {
+  const positions = createXYZAttribute();
+  try {
+    positions.setExternalBuffer({size: 3, value: new Float32Array(16), stride: 16});
+    runUpdater(positions);
+    const setData = vi.spyOn(positions, 'setData');
+    runUpdater(positions, 0, 1);
+    expect(setData).not.toHaveBeenCalled();
+  } finally {
+    positions.delete();
+  }
+});
+
+test('Attribute#updateBuffer restores the layout after a same-size external buffer with no allocation', () => {
+  const positions = createXYZAttribute();
+  try {
+    // 24 bytes at stride 24: the same byte size as the 24-byte updater value at stride 12.
+    positions.setExternalBuffer({size: 3, value: new Float32Array(6), stride: 24});
+    expect(positions.getBufferLayout().byteStride).toBe(24);
+    // The external upload allocates the buffer. It is large enough for the updater value.
+    const buffer = positions.buffer;
+    expect(buffer.byteLength).toBeGreaterThanOrEqual(24);
+
+    const createBuffer = vi.spyOn(positions as any, '_createBuffer');
+    runUpdater(positions);
+    expect(createBuffer).not.toHaveBeenCalled();
+    expect(positions.buffer).toBe(buffer);
+    expect(positions.getBufferLayout().byteStride).toBe(12);
+    expect(positions.getAccessor().stride).toBe(12);
+    expect(positions.getAccessor().offset ?? 0).toBe(0);
+  } finally {
+    positions.delete();
+  }
+});
+
 test('Attribute#standard accessor - variable width', () => {
   const TEST_PROPS = {
     data: [
@@ -1285,6 +1409,82 @@ test('Attribute#updateBuffer', () => {
   attribute.delete();
 });
 
+test('Attribute#getBounds updates when the layout changes in a reused allocation', () => {
+  const attribute = new Attribute(device, {id: 'positions', size: 3, accessor: 'getPosition'});
+  const value = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  try {
+    attribute.numInstances = 2;
+    attribute.setExternalBuffer({value, size: 3, stride: 36});
+    expect(attribute.getBounds()).toEqual([
+      [1, 2, 3],
+      [10, 11, 12]
+    ]);
+    const buffer = attribute.buffer;
+    const createBuffer = vi.spyOn(attribute as any, '_createBuffer');
+
+    // Each step changes one input: offset, then component size, then count.
+    attribute.setExternalBuffer({value, size: 3, stride: 12, offset: 12});
+    expect(attribute.getBounds()).toEqual([
+      [4, 5, 6],
+      [7, 8, 9]
+    ]);
+    attribute.setExternalBuffer({value, size: 2, stride: 12, offset: 12});
+    expect(attribute.getBounds()).toEqual([
+      [4, 5],
+      [7, 8]
+    ]);
+    attribute.numInstances = 3;
+    expect(attribute.getBounds()).toEqual([
+      [4, 5],
+      [10, 11]
+    ]);
+    // Stride last: 8 bytes reads the rows at values 4, 6 and 8.
+    attribute.setExternalBuffer({value, size: 2, stride: 8, offset: 12});
+    expect(attribute.getBounds()).toEqual([
+      [4, 5],
+      [8, 9]
+    ]);
+
+    expect(createBuffer).not.toHaveBeenCalled();
+    expect(attribute.buffer).toBe(buffer);
+  } finally {
+    attribute.delete();
+  }
+});
+
+test('Attribute#getBounds uses the binary position layout', () => {
+  const attribute = new Attribute(device, {id: 'positions', size: 3, accessor: 'getPosition'});
+  try {
+    attribute.numInstances = 2;
+    const bounds = [
+      [-5, 2],
+      [3, 7]
+    ];
+    attribute.setExternalBuffer({value: new Float32Array([3, 2, -5, 7]), size: 2});
+    expect(attribute.getBounds()).toEqual(bounds);
+
+    // The view starts inside the array. Only the first two rows contain positions.
+    const values = new Float32Array([99, 90, 3, 2, 80, 70, -5, 7, 60, 50, 40, 30]);
+    attribute.setExternalBuffer({value: values.subarray(1), size: 2, offset: 4, stride: 16});
+    expect(attribute.getBounds()).toEqual(bounds);
+
+    attribute.numInstances = 1;
+    expect(attribute.getBounds()).toEqual([
+      [3, 2],
+      [3, 2]
+    ]);
+    attribute.numInstances = 2;
+
+    // The last position needs no trailing padding.
+    attribute.setExternalBuffer({value: values.subarray(1, 8), size: 2, offset: 4, stride: 16});
+    expect(attribute.getBounds()).toEqual(bounds);
+    attribute.setExternalBuffer({value: values.subarray(1, 7), size: 2, offset: 4, stride: 16});
+    expect(attribute.getBounds()).toBeNull();
+  } finally {
+    attribute.delete();
+  }
+});
+
 test('Attribute#getGPUVector borrows strided buffers and preserves layout flags', () => {
   const attribute = new Attribute(device, {id: 'positions', size: 2, accessor: 'getPosition'});
   const buffer = device.createBuffer({data: new Float32Array([99, 1, 2, 99, 3, 4])});
@@ -1447,6 +1647,47 @@ test('Color attribute shares opaque RGB defaults without repacking binary inputs
     const binary = new Uint8Array([1, 128, 255, 0]);
     expect(attribute.setBinaryValue(binary)).toBe(true);
     expect(attribute.value).toBe(binary);
+  } finally {
+    attribute.delete();
+  }
+});
+
+test('Attribute#noAlloc restores the packed layout after an external buffer is dropped', () => {
+  const attribute = new Attribute(device, {
+    id: 'positions',
+    size: 2,
+    noAlloc: true,
+    update: (attr, {data}) => {
+      attr.value = data;
+    }
+  });
+  try {
+    attribute.numInstances = 2;
+    attribute.setExternalBuffer({
+      value: new Float32Array([99, 1, 2, 99, 99, 3, 4, 99]),
+      stride: 16,
+      offset: 4
+    });
+    const buffer = attribute.buffer;
+    expect(attribute.getBufferLayout().byteStride).toBe(16);
+    attribute.setExternalBuffer(null);
+    attribute.setNeedsUpdate();
+    attribute.allocate(2);
+    attribute.updateBuffer({
+      data: new Float32Array([8, -3, 2, 5]),
+      numInstances: 2,
+      props: {},
+      context: null
+    });
+    expect(attribute.buffer).toBe(buffer);
+    const layout = attribute.getBufferLayout();
+    expect.soft(layout.byteStride).toBe(8);
+    expect.soft(layout.attributes[0].byteOffset).toBe(0);
+    expect(attribute.getAccessor().offset ?? 0).toBe(0);
+    expect(attribute.getBounds()).toEqual([
+      [2, -3],
+      [8, 5]
+    ]);
   } finally {
     attribute.delete();
   }

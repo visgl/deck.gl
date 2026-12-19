@@ -4,7 +4,8 @@
 
 import {beforeEach, describe, expect, test} from 'vitest';
 import {Deck, MapView, OrthographicView, GlobeView} from '@deck.gl/core';
-import {IconLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer, IconLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
 import {MaskExtension} from '@deck.gl/extensions';
 import {Buffer, luma, Texture} from '@luma.gl/core';
 import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
@@ -103,7 +104,7 @@ describe.each(['webgl', 'webgpu'] as const)('MaskExtension %s', type => {
         new Promise<void>(resolve =>
           deck.setProps({layers: nextLayers, onAfterRender: () => resolve()})
         );
-      const check = async (hiddenFirst: boolean) => {
+      const check = async (visible: number[]) => {
         deck.redraw('mask parity');
         texture.readBuffer({}, readback);
         const pixels = await readback.readAsync();
@@ -111,12 +112,11 @@ describe.each(['webgl', 'webgpu'] as const)('MaskExtension %s', type => {
         for (const [index, position] of positions.entries()) {
           const [x, y] = viewport.project(position).map(Math.floor);
           const row = type === 'webgl' ? height - 1 - y : y;
+          const hidden = !visible.includes(index);
           const rgb = Array.from(pixels.slice((row * width + x) * 4, (row * width + x) * 4 + 3));
-          expect(rgb, `${view} point ${index}`).toEqual(
-            hiddenFirst && index === 0 ? [0, 0, 0] : colors[index]
-          );
+          expect(rgb, `${view} point ${index}`).toEqual(hidden ? [0, 0, 0] : colors[index]);
           const pick = await deck.pickObjectAsync({x, y});
-          expect(pick?.layer?.id).toBe(hiddenFirst && index === 0 ? undefined : `points-${index}`);
+          expect(pick?.layer?.id).toBe(hidden ? undefined : `points-${index}`);
           if (pick) expect(pick.index).toBe(index);
         }
         const [x, y] = viewport.project([0, 0]);
@@ -124,13 +124,39 @@ describe.each(['webgl', 'webgpu'] as const)('MaskExtension %s', type => {
       };
       try {
         await render([...masks, ...layers]);
-        await check(false);
+        await check([0, 1, 2, 3]);
         // Re-render only channel zero; the other three channels must survive its clear.
         const changedMasks = [masks[0].clone({data: []}), ...masks.slice(1)];
         await render([...changedMasks, ...layers]);
-        await check(true);
+        await check([1, 2, 3]);
         await render([...changedMasks, layers[0].clone({maskInverted: true}), ...layers.slice(1)]);
-        await check(false);
+        await check([0, 1, 2, 3]);
+
+        // Golden: The binary mask shows only the red point inside its polygon.
+        const binaryMask = new GeoJsonLayer({
+          id: masks[0].id,
+          operation: 'mask',
+          data: convertGeojsonToBinaryFeatureCollection([
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [-28, -28],
+                    [-12, -28],
+                    [-12, -12],
+                    [-28, -12],
+                    [-28, -28]
+                  ]
+                ]
+              }
+            }
+          ])
+        });
+        await render([binaryMask, layers[0]]);
+        await check([0]);
         expect(errors).toEqual([]);
       } finally {
         deck.finalize();
