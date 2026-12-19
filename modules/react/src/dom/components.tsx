@@ -542,12 +542,14 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
 
   const recreateOverlayOnChange: readonly PropertyKey[] = options?.recreateOverlayOnChange ?? [];
 
+  /** Whether this root recreates its overlay when the overlay replaces its `Deck`. */
   const recreateOverlayWhenDeckReplaced = Boolean(options?.recreateOverlayWhenDeckReplaced);
 
   return function DeckGL(props: ComponentProps<Props, Instance, MapT>) {
     const generation = useRecreateGeneration(props, recreateOverlayOnChange);
     /** How many times the overlay's `Deck` was replaced, each of which recreates the overlay. */
     const [replacements, setReplacements] = useState(0);
+    /** Recreates the overlay, with new layers, after the overlay replaces its `Deck`. */
     const onDeckReplaced = useCallback(() => setReplacements(count => count + 1), []);
     return (
       <FiberProvider>

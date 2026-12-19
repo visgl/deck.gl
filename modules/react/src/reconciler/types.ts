@@ -52,6 +52,21 @@ export interface Container {
    * @internal
    */
   duplicateIdWarnings?: ReadonlySet<string>;
+
+  /**
+   * The layer instances this root has sent to deck.gl.
+   *
+   * @internal
+   */
+  sentLayers?: WeakSet<Layer>;
+
+  /**
+   * Clones of layers that another deck.gl instance initialized, by the layer the app passed. A
+   * root reuses a clone for as long as the app passes the same layer.
+   *
+   * @internal
+   */
+  freshLayers?: WeakMap<Layer, Layer>;
 }
 
 /**
