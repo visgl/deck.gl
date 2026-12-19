@@ -37,7 +37,8 @@ type AsyncPropState = {
 export default class ComponentState<ComponentT extends Component> {
   /** The component that this state instance belongs to. `null` if this state has been finalized. */
   component: ComponentT | null;
-  onAsyncPropUpdated: (propName: string, value: any) => void;
+  /** Notify the current owner, which may have changed while the prop was loading. */
+  onAsyncPropUpdated?(propName: string, value: any, component: ComponentT): void;
 
   private asyncProps: Partial<Record<string, AsyncPropState>>;
   private oldProps: ComponentT['props'] | null;
@@ -46,7 +47,6 @@ export default class ComponentState<ComponentT extends Component> {
   constructor(component: ComponentT) {
     this.component = component;
     this.asyncProps = {}; // Prop values that the layer sees
-    this.onAsyncPropUpdated = () => {};
     this.oldProps = null; // Last props before update
     this.oldAsyncProps = null; // Last props before update, with async values copied.
   }
@@ -267,8 +267,9 @@ export default class ComponentState<ComponentT extends Component> {
       asyncProp.resolvedValue = value;
       asyncProp.resolvedLoadCount = loadCount;
 
-      // Call callback to inform listener
-      this.onAsyncPropUpdated(propName, value);
+      if (this.component) {
+        this.onAsyncPropUpdated?.(propName, value, this.component);
+      }
     }
   }
 
