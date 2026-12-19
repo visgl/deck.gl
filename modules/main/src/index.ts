@@ -10,7 +10,6 @@
 
 export {
   VERSION,
-  OPERATION,
   UNIT,
   Deck,
   Layer,
@@ -21,9 +20,11 @@ export {
   OrbitView,
   OrthographicView,
   _CustomProjectionView,
+  GlobeView,
   _GlobeView,
   Viewport,
   WebMercatorViewport,
+  GlobeViewport,
   _GlobeViewport,
   OrbitViewport,
   OrthographicViewport,
@@ -36,16 +37,19 @@ export {
   FirstPersonController,
   OrthographicController,
   _CustomProjectionController,
+  GlobeController,
   _GlobeController,
   Attribute,
   AttributeManager,
   color,
   picking,
+  pickingPlugin,
   project,
   project32,
   gouraudMaterial,
   phongMaterial,
   shadow,
+  shadowPlugin,
   LayerManager,
   DeckRenderer,
   log,
@@ -56,6 +60,7 @@ export {
   FlyToInterpolator,
   LightingEffect,
   PostProcessEffect,
+  ShadowMapEffect,
   AmbientLight,
   PointLight,
   DirectionalLight,
@@ -94,22 +99,29 @@ export {
   GridLayer,
   HeatmapLayer,
   WebGLAggregator,
-  CPUAggregator
+  CPUAggregator,
+  ReadbackAggregator,
+  _GraphScreenGridAggregator
 } from '@deck.gl/aggregation-layers';
 
 export {
   A5Layer,
-  GreatCircleLayer,
   S2Layer,
   QuadkeyLayer,
   H3ClusterLayer,
   H3HexagonLayer,
   TileLayer,
+  _Tile2DHeader,
+  tile2DDeckAdapter,
+  _createTileMatrixDeckAdapter,
   _Tileset2D,
   TripsLayer,
   Tile3DLayer,
   TerrainLayer,
   MVTLayer,
+  _Tile2DLayer,
+  _MVT2DLayer,
+  _Terrain2DLayer,
   GeohashLayer
 } from '@deck.gl/geo-layers';
 
@@ -126,7 +138,19 @@ export type {MapLibreOverlayProps} from '@deck.gl/maplibre';
 // REACT BINDINGS PACKAGE
 //
 
-export {default, DeckGL} from '@deck.gl/react';
+export {
+  DeckGL,
+  createDeckGL,
+  Html,
+  useAfterRender,
+  useDeck,
+  useProjection,
+  useViewState,
+  createEffectComponent,
+  createLayerComponent,
+  createViewComponent,
+  createWidgetComponent
+} from '@deck.gl/react';
 
 //
 // WIDGETS PACKAGE
@@ -191,7 +215,9 @@ export type {
   PickingInfo,
   GetPickingInfoParams,
   BinaryAttribute,
-  Effect
+  Effect,
+  PostProcessEffectOptions,
+  ShadowMapEffectProps
 } from '@deck.gl/core';
 
 export type {
@@ -220,9 +246,34 @@ export type {
   ScreenGridLayerProps
 } from '@deck.gl/aggregation-layers';
 
-export type {MVTLayerProps, QuadkeyLayerProps, TileLayerProps} from '@deck.gl/geo-layers';
+export type {
+  MVTLayerProps,
+  MVT2DData,
+  MVT2DLayerProps,
+  MVT2DTileContent,
+  Terrain2DLayerProps,
+  Tile2DLayerProps,
+  Tile2DLayerPickingInfo,
+  QuadkeyLayerProps,
+  _RefinementStrategy,
+  _TileLoadProps,
+  TileMatrixDeckAdapterOptions,
+  _Tileset2DAdapter,
+  _Tileset2DListener,
+  _Tileset2DProps,
+  _Tileset2DTileContext,
+  _Tileset2DTraversalContext,
+  TileLayerProps
+} from '@deck.gl/geo-layers';
 
-export type {DeckGLProps, DeckGLRef, DeckGLContextValue} from '@deck.gl/react';
+export type {
+  DeckGLProps,
+  DeckGLRootProps,
+  OnDeckChange,
+  HtmlProps,
+  Projection,
+  WidgetComponentOptions
+} from '@deck.gl/react';
 
 export type {
   FullscreenWidgetProps,

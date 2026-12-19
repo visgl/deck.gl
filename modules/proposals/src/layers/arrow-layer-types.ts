@@ -18,20 +18,18 @@ export const DECK_ARROW_ALPHA_BLEND_PARAMETERS = {
   blendAlphaDstFactor: 'one-minus-src-alpha'
 } as const;
 
-/** WGSL helpers that mirror deck.gl's GLSL color, opacity, highlighting, and picking hooks. */
+/** WGSL helpers that mirror deck.gl's GLSL color, opacity, highlighting, and picking injection targets. */
 export const DECK_ARROW_WGSL_COLOR_UTILS = /* wgsl */ `
 fn deck_encodePickingColor(objectIndex: u32) -> vec3<f32> {
-  let colorIndex = objectIndex + 1u;
-  return vec3<f32>(
-    f32(colorIndex % 256u),
-    f32((colorIndex / 256u) % 256u),
-    f32((colorIndex / 65536u) % 256u)
-  );
+  return picking_getPickingColorFromIndex(objectIndex) * 255.0;
 }
 
 fn deck_filterColor(color: vec4<f32>, pickingColor: vec3<f32>) -> vec4<f32> {
   let normalizedPickingColor = picking_normalizeColor(pickingColor);
   if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(normalizedPickingColor)) {
+      discard;
+    }
     return vec4<f32>(normalizedPickingColor, 1.0);
   }
 
@@ -54,7 +52,7 @@ fn deck_filterColor(color: vec4<f32>, pickingColor: vec3<f32>) -> vec4<f32> {
 }
 `;
 
-/** Minimal cartesian Deck viewport projection used until deck's WGSL shader hooks are complete. */
+/** Minimal cartesian Deck viewport projection used until deck's WGSL shader injection targets are complete. */
 export const deckArrowViewport = {
   name: 'deckArrowViewport',
   source: /* wgsl */ `

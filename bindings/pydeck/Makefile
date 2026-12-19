@@ -23,6 +23,7 @@ copy-bundle:
 
 init:
 	. $(BIN)/activate && \
+	yarn install && \
 	yarn bootstrap && \
 	yarn build
 	$(MAKE) copy-bundle
@@ -70,12 +71,14 @@ publish-pypi:
 	uv pip install build twine
 	rm -rf ./dist/*
 	python -m build
+	python check_dist.py dist/*
 	python -m twine upload dist/*
 
 publish-test-pypi:
 	uv pip install build twine
 	rm -rf ./dist/*
 	python -m build
+	python check_dist.py dist/*
 	python -m twine upload --repository-url https://test.pypi.org/legacy/ dist/*
 
 release:

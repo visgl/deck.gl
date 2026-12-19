@@ -3,7 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import LayersPass, {LayersPassRenderOptions, RenderStats, Rect} from './layers-pass';
-import type {Framebuffer, Parameters, RenderPipelineParameters} from '@luma.gl/core';
+import type {
+  Framebuffer,
+  Parameters,
+  RenderPassParameters,
+  RenderPipelineParameters
+} from '@luma.gl/core';
 import log from '../utils/log';
 
 import type {Effect} from '../lib/effect';
@@ -83,7 +88,9 @@ export default class PickLayersPass extends LayersPass {
   } {
     this.pickZ = pickZ;
     const colorEncoderState = this._resetColorEncoder(pickZ);
-    const scissorRect = [x, y, width, height];
+    // deviceRect has a bottom-left origin. WebGPU framebuffers have a top-left origin.
+    const scissorY = this.device.type === 'webgpu' ? pickingFBO.height - y - height : y;
+    const scissorRect = [x, scissorY, width, height];
 
     // Make sure we clear scissor test and fbo bindings in case of exceptions
     // We are only interested in one pixel, no need to render anything else
@@ -116,11 +123,9 @@ export default class PickLayersPass extends LayersPass {
 
   shouldDrawLayer(layer: Layer): boolean {
     const {pickable, operation} = layer.props;
-    return (
-      (pickable && operation.includes('draw')) ||
-      operation.includes('terrain') ||
-      operation.includes('mask')
-    );
+    // A layer that only writes a mask has no picking colors.
+    // MaskEffect skips the picking pass and keeps the mask from the last render.
+    return (pickable && operation.includes('draw')) || operation.includes('terrain');
   }
 
   protected getShaderModuleProps(
@@ -151,12 +156,6 @@ export default class PickLayersPass extends LayersPass {
       // Encode pickable layers that include 'draw' operation (including 'terrain+draw')
       Object.assign(pickParameters, PICKING_BLENDING);
       pickParameters.blend = true;
-      if (this.device.type === 'webgpu') {
-        // WebGPU uses render-pass dynamic state for constant blending.
-        pickParameters.blendConstant = encodeColor(this._colorEncoderState, layer, viewport);
-      } else {
-        pickParameters.blendColor = encodeColor(this._colorEncoderState, layer, viewport);
-      }
       if (operation.includes('terrain') && layer.state?._hasPickingCover) {
         // For terrain+draw layers with a valid cover FBO, the terrain shader outputs the
         // cover FBO pixel which already has correctly encoded alpha from the cover encoder.
@@ -165,11 +164,31 @@ export default class PickLayersPass extends LayersPass {
         pickParameters.blendAlphaSrcFactor = 'one';
       }
     } else if (operation.includes('terrain')) {
-      // Pure terrain layers (without 'draw') don't need picking colors
-      pickParameters.blend = false;
+      if (layer.state?._hasPickingCover) {
+        // Draped objects already carry their encoded layer index in the cover.
+        pickParameters.blend = false;
+      } else {
+        // Occlude objects without writing an unencoded alpha of 1 (layer 255).
+        Object.assign(pickParameters, PICKING_BLENDING, {
+          blend: true,
+          blendAlphaSrcFactor: 'zero'
+        });
+      }
     }
 
     return pickParameters;
+  }
+
+  /** Supplies the encoded layer index as dynamic blend state on both backends. */
+  protected override getLayerRenderPassParameters(
+    layer: Layer,
+    viewport: Viewport
+  ): RenderPassParameters | undefined {
+    const {pickable, operation} = layer.props;
+    if (this._colorEncoderState && pickable && operation.includes('draw')) {
+      return {blendConstant: encodeColor(this._colorEncoderState, layer, viewport)};
+    }
+    return undefined;
   }
 
   protected _resetColorEncoder(pickZ: boolean) {
@@ -194,7 +213,7 @@ function encodeColor(
   },
   layer: Layer,
   viewport: Viewport
-): number[] {
+): [number, number, number, number] {
   const {byLayer, byAlpha} = encoded;
   let a;
 

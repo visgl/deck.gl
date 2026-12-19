@@ -24,11 +24,11 @@ import {
   fovyToAltitude,
   fitBounds,
   getBounds
-} from '@math.gl/web-mercator';
+} from '@math.gl/geospatial/web-mercator';
 import {Padding} from './viewport';
 
-import {Matrix4, Vector3, clamp} from '@math.gl/core';
-import {vec2} from '@math.gl/core';
+import {Matrix4, Vector3, clamp} from '@math.gl/core/matrix';
+import {vec2} from '@math.gl/core/matrix';
 
 export type WebMercatorViewportOptions = {
   /** Subdivision intervals around the earth for nonlinear source CRS conversions. Default 0 disables subdivision. */
@@ -71,6 +71,8 @@ export type WebMercatorViewportOptions = {
   nearZMultiplier?: number;
   /** Scaler for the far plane, 1 unit equals to the distance from the camera to the edge of the screen. Default `1.01` */
   farZMultiplier?: number;
+  /** Lowest elevation in meters used to extend the automatic far plane below elevation zero. Default `0`. */
+  minimumElevation?: number;
   /** Optionally override the near plane position. `nearZMultiplier` is ignored if `nearZ` is supplied. */
   nearZ?: number;
   /** Optionally override the far plane position. `farZMultiplier` is ignored if `farZ` is supplied. */
@@ -79,14 +81,12 @@ export type WebMercatorViewportOptions = {
   repeat?: boolean;
   /** Internal use */
   worldOffset?: number;
-  /** @deprecated Revert to approximated meter size calculation prior to v8.5 */
-  legacyMeterSizes?: boolean;
 };
 
 type MercatorCameraOptions = ViewportOptions &
   Pick<
     WebMercatorViewportOptions,
-    'longitude' | 'latitude' | 'pitch' | 'bearing' | 'altitude' | 'repeat' | 'legacyMeterSizes'
+    'longitude' | 'latitude' | 'pitch' | 'bearing' | 'altitude' | 'repeat'
   >;
 
 /**
@@ -105,8 +105,6 @@ export default class WebMercatorViewport extends Viewport {
 
   /** Each sub viewport renders one copy of the world if repeat:true. The list is generated and cached on first request. */
   private _subViewports: WebMercatorViewport[] | null;
-  /** @deprecated Revert to approximated meter size calculation prior to v8.5 */
-  private _pseudoMeters: boolean;
 
   constructor(opts: WebMercatorViewportOptions = {}) {
     const options = WebMercatorViewport._getViewportOptions(opts);
@@ -120,7 +118,6 @@ export default class WebMercatorViewport extends Viewport {
     this.fovy = options.fovy ?? 75;
     this.orthographic = options.orthographic ?? false;
     this._subViewports = options.repeat ? [] : null;
-    this._pseudoMeters = options.legacyMeterSizes ?? false;
     Object.freeze(this);
   }
 
@@ -135,6 +132,7 @@ export default class WebMercatorViewport extends Viewport {
       bearing = 0,
       nearZMultiplier = 0.1,
       farZMultiplier = 1.01,
+      minimumElevation = 0,
       nearZ,
       farZ,
       orthographic = false,
@@ -171,11 +169,20 @@ export default class WebMercatorViewport extends Viewport {
         offset = [0, clamp((top + height - bottom) / 2, 0, height) - height / 2];
       }
 
+      const targetElevation = position?.[2] || 0;
+      const requestedFloor = Number.isFinite(minimumElevation) ? minimumElevation : 0;
+      const clippingFloor = Math.min(0, requestedFloor, targetElevation);
+      const clipDepth = targetElevation - clippingFloor;
       projectionParameters = getProjectionParameters({
         width,
         height,
         scale,
-        center: position && [0, 0, position[2] * unitsPerMeter(latitude)],
+        // Only the clipping calculation uses this offset. The render camera and geometry
+        // retain their actual elevation, including when the controller targets terrain.
+        center:
+          clipDepth && Number.isFinite(latitude)
+            ? [0, 0, clipDepth * unitsPerMeter(latitude)]
+            : undefined,
         offset,
         pitch,
         fovy,
@@ -290,31 +297,14 @@ export default class WebMercatorViewport extends Viewport {
     return this._subViewports;
   }
 
-  /** Returns whether two Web Mercator viewports use the same projection settings. */
-  equals(viewport: Viewport): boolean {
-    return (
-      viewport instanceof WebMercatorViewport &&
-      viewport._pseudoMeters === this._pseudoMeters &&
-      super.equals(viewport)
-    );
-  }
-
   projectPosition(xyz: number[], options: ProjectPositionOptions = {}): [number, number, number] {
     if (options.sourceCrs) return this._projectPositionFromCRS(xyz, options.sourceCrs);
-    if (this._pseudoMeters) {
-      const [x, y] = this.projectFlat(xyz);
-      return [x, y, (xyz[2] || 0) * this.distanceScales.unitsPerWorldUnit[2]];
-    }
     const [X, Y] = this.projectFlat(xyz);
     const Z = (xyz[2] || 0) * unitsPerMeter(xyz[1]);
     return [X, Y, Z];
   }
 
   unprojectPosition(xyz: number[]): [number, number, number] {
-    if (this._pseudoMeters) {
-      const [x, y] = this.unprojectFlat(xyz);
-      return [x, y, (xyz[2] || 0) / this.distanceScales.unitsPerWorldUnit[2]];
-    }
     const [X, Y] = this.unprojectFlat(xyz);
     const Z = (xyz[2] || 0) / unitsPerMeter(Y);
     return [X, Y, Z];

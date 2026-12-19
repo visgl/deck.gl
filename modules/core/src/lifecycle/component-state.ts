@@ -13,6 +13,11 @@ import {
 import type Component from './component';
 import {PropType} from './prop-types';
 
+/** Processes one chunk, returning null for chunks that do not publish data. */
+export type StreamProcessor = (
+  chunk: any
+) => {value: unknown} | null | Promise<{value: unknown} | null>;
+
 const EMPTY_PROPS = Object.freeze({});
 
 /** Internal state of an async prop */
@@ -121,16 +126,22 @@ export default class ComponentState<ComponentT extends Component> {
     for (const propName in resolvedValues) {
       const value = resolvedValues[propName];
       this._createAsyncPropData(propName, defaultValues[propName]);
-      this._updateAsyncProp(propName, value);
-      // Use transformed value
+      /** Whether this input finished resolving without waiting for a promise or stream. */
+      const resolved = this._updateAsyncProp(propName, value);
+      // Use transformed value before notifying callbacks that read component props.
       resolvedValues[propName] = this.getAsyncProp(propName);
+      if (resolved) {
+        this._onResolve(propName, resolvedValues[propName]);
+      }
     }
 
     for (const propName in originalValues) {
       const value = originalValues[propName];
       // Makes sure a record exists for this prop
       this._createAsyncPropData(propName, defaultValues[propName]);
-      this._updateAsyncProp(propName, value);
+      if (this._updateAsyncProp(propName, value)) {
+        this._onResolve(propName, this.getAsyncProp(propName));
+      }
     }
   }
 
@@ -140,34 +151,66 @@ export default class ComponentState<ComponentT extends Component> {
     return null;
   }
 
+  /** Allows a URL-backed prop to reload when its loading options change. */
+  protected _didAsyncRequestChange(_propName: string, _value: unknown): boolean {
+    return false;
+  }
+
+  /** Prepares a non-URL input before resolving the async prop. */
+  protected _prepareAsyncInput(_propName: string, value: unknown): unknown {
+    return value;
+  }
+
+  /** Reports the accumulated value after an accepted streamed batch. */
+  /** Normalizes a resolved value before applying its prop type. */
+  protected _normalizeAsyncValue(_propName: string, value: unknown): unknown {
+    return value;
+  }
+
+  /** Creates a processor with state scoped to this stream. */
+  protected _createStreamProcessor(_propName: string, _isCurrent: () => boolean): StreamProcessor {
+    let rows: unknown[] = [];
+    return chunk => {
+      rows = rows.concat(chunk);
+      return {value: rows};
+    };
+  }
+
+  protected _onProgress(propName: string, value: unknown) {} // eslint-disable-line @typescript-eslint/no-empty-function
+
   protected _onResolve(propName: string, value: any) {} // eslint-disable-line @typescript-eslint/no-empty-function
 
   protected _onError(propName: string, error: Error) {} // eslint-disable-line @typescript-eslint/no-empty-function
 
   // Intercept strings (URLs) and Promises and activates loading and prop rewriting
-  private _updateAsyncProp(propName: string, value: any) {
-    if (!this._didAsyncInputValueChange(propName, value)) {
-      return;
+  /** Updates a prop and reports whether it resolved synchronously. */
+  private _updateAsyncProp(propName: string, value: any): boolean {
+    const requestChanged = this._didAsyncRequestChange(propName, value);
+    if (!this._didAsyncInputValueChange(propName, value) && !requestChanged) {
+      return false;
     }
 
     // interpret value string as url and start a new load tracked by a promise
     if (typeof value === 'string') {
       value = this._fetch(propName, value);
+    } else {
+      value = this._prepareAsyncInput(propName, value);
     }
 
     // interprets promise and track the "loading"
     if (value instanceof Promise) {
       this._watchPromise(propName, value);
-      return;
+      return false;
     }
 
     if (isAsyncIterable(value)) {
       this._resolveAsyncIterable(propName, value); // eslint-disable-line @typescript-eslint/no-floating-promises
-      return;
+      return false;
     }
 
     // else, normal, non-async value. Just store value for now
     this._setPropValue(propName, value);
+    return true;
   }
 
   // Whenever async props are changing, we need to make a copy of oldProps
@@ -205,7 +248,7 @@ export default class ComponentState<ComponentT extends Component> {
 
     const asyncProp = this.asyncProps[propName];
     if (asyncProp) {
-      value = this._postProcessValue(asyncProp, value);
+      value = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, value));
       asyncProp.resolvedValue = value;
       asyncProp.pendingLoadCount++;
       asyncProp.resolvedLoadCount = asyncProp.pendingLoadCount;
@@ -241,24 +284,32 @@ export default class ComponentState<ComponentT extends Component> {
             // This component state has been finalized
             return;
           }
-          if (loadCount < asyncProp.resolvedLoadCount) {
-            // A more recent load has already completed. Discard this result before
+          if (loadCount !== asyncProp.pendingLoadCount) {
+            // A newer request superseded this one. Discard this result before
             // post processing, which would release the current value.
             return;
           }
-          data = this._postProcessValue(asyncProp, data);
+          if (propName === 'data' && isAsyncIterable(data)) {
+            return this._resolveAsyncIterable(propName, data, loadCount);
+          }
+          data = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, data));
           this._setAsyncPropValue(propName, data, loadCount);
-          this._onResolve(propName, data);
+          if (this.component && loadCount === asyncProp.pendingLoadCount) {
+            this._onResolve(propName, data);
+          }
         })
         .catch(error => {
-          this._onError(propName, error);
+          if (this.component && loadCount === asyncProp.pendingLoadCount) {
+            this._onError(propName, error);
+          }
         });
     }
   }
 
   private async _resolveAsyncIterable(
     propName: string,
-    iterable: AsyncIterable<any>
+    iterable: AsyncIterable<any>,
+    loadCount?: number
   ): Promise<void> {
     if (propName !== 'data') {
       // we only support data as async iterable
@@ -271,36 +322,46 @@ export default class ComponentState<ComponentT extends Component> {
       return;
     }
 
-    asyncProp.pendingLoadCount++;
-    const loadCount = asyncProp.pendingLoadCount;
-    let data: any[] = [];
-    let count = 0;
-
-    for await (const chunk of iterable) {
-      if (!this.component) {
-        // This component state has been finalized
-        return;
-      }
-
-      // @ts-expect-error (2339) dataTransform is not decared in base component props
-      const {dataTransform} = this.component.props;
-      if (dataTransform) {
-        data = dataTransform(chunk, data) as any[];
-      } else {
-        data = data.concat(chunk);
-      }
-
-      // Used by the default _dataDiff function
-      Object.defineProperty(data, '__diff', {
-        enumerable: false,
-        value: [{startRow: count, endRow: data.length}]
-      });
-
-      count = data.length;
-      this._setAsyncPropValue(propName, data, loadCount);
+    loadCount ??= ++asyncProp.pendingLoadCount;
+    if (loadCount !== asyncProp.pendingLoadCount) {
+      return;
     }
+    const isCurrent = () => Boolean(this.component && loadCount === asyncProp.pendingLoadCount);
+    let lastResult: unknown = [];
+    let published = false;
 
-    this._onResolve(propName, data);
+    try {
+      const processChunk = this._createStreamProcessor(propName, isCurrent);
+      for await (const chunk of iterable) {
+        if (!isCurrent()) {
+          return;
+        }
+        const result = processChunk(chunk);
+        const update = result instanceof Promise ? await result : result;
+        if (!isCurrent()) {
+          return;
+        }
+        if (update) {
+          published = true;
+          lastResult = update.value;
+          this._setAsyncPropValue(propName, lastResult, loadCount);
+          if (isCurrent()) {
+            this._onProgress(propName, lastResult);
+          }
+        }
+      }
+
+      if (isCurrent() && !published) {
+        this._setAsyncPropValue(propName, lastResult, loadCount);
+      }
+      if (isCurrent()) {
+        this._onResolve(propName, lastResult);
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        this._onError(propName, error as Error);
+      }
+    }
   }
 
   // Give the app a chance to post process the loaded data

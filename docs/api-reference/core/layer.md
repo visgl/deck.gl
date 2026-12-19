@@ -60,7 +60,7 @@ deck.gl layers typically expect `data` to be one of the following types:
 - Any non-iterable object that contains a `length` field. deck.gl will not attempt to interpret its format, but simply call each accessor `length` times. (See remark below)
 - `String`: an URL pointing to the data source. deck.gl will attempt to fetch the remote content and parse it as JSON. The resulting object is then used as the value of the `data` prop.
 - `Promise`: the resolved value will be used as the value of the `data` prop.
-- `AsyncIterable`: an [async iterable](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/asyncIterator) object that yields data in batches. The default implementation expects each batch to be an array of data objects; one may change this behavior by supplying a custom `dataTransform` callback.
+- `AsyncIterable`: an [async iterable](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/asyncIterator) object that yields data in batches. Batches may be row arrays, Arrow record batches, or Arrow tables. Promises resolving to an async iterable are also supported. Row-array processing can be customized with `dataTransform`.
 
 ##### data.attributes
 
@@ -211,7 +211,7 @@ Requires `pickable` to be true.
 
 * Default: `[0, 0, 128, 128]`
 
-RGBA color to blend with the highlighted object (either the hovered over object if `autoHighlight: true`, or the object at the index specified by `highlightedObjectIndex`). When the value is a 3 component (RGB) array, a default alpha of 255 is applied.
+RGBA color to blend with the highlighted object (either the hovered over object if `autoHighlight: true`, or the object at the index specified by `highlightedObjectIndex`). Channels use 0–255 by default. With Deck’s [`normalizedColors`](./deck.md#normalizedcolors), plain-array constants and callback results on top-level layers use 0–1 channels. Omitted alpha is opaque in either mode. The built-in highlight and composite sublayer colors retain their byte interpretation.
 
 - If an array is supplied, it is used for the object that is currently highlighted.
 - If a function is supplied, it is called with a [pickingInfo](../../developer-guide/interactivity.md#the-pickinginfo-object) object when the hovered object changes. The return value is used as the highlight color for the picked object. Only works with `autoHighlight: true`.
@@ -311,14 +311,109 @@ The function receives two arguments:
 And should return `true` if the two values are considered equal (no update needed), or `false` if the data has changed.
 
 
+#### `_dataLoadOptions` (string, optional) **Experimental** {#_dataloadoptions}
+
+* Default: `'auto'`
+
+Controls how URL data is loaded and how streamed data is consumed:
+
+| Mode | URL loading | Stream consumption |
+| --- | --- | --- |
+| `'auto'` | Load completely using loaders.gl `load` | Append application-supplied chunks |
+| `'batched'` | Stream using loaders.gl `loadInBatches` | Append chunks |
+| `'snapshots'` | Stream using loaders.gl `loadInBatches` | Replace all data with each Arrow result |
+
+Streams can yield row arrays, Arrow `RecordBatch` objects, or Arrow tables.
+Each snapshot replaces the previous table with the entire current result. A snapshot can be one
+Arrow record batch or an Arrow table containing multiple record batches. Do not
+mix Arrow and row chunks in one stream. Deck discards loader metadata and passes plain row arrays or Arrow tables to layer props and callbacks.
+
+`loaders` and `loadOptions` are forwarded to loaders.gl. Changing the mode, or changing loaders
+or load options while batch loading is active, reloads the same URL. A custom `fetch` retains
+control over URL loading and may return an iterable or a promise resolving to one.
+
+Arrow is an optional dependency, imported only when an Arrow chunk arrives. `dataTransform`
+applies to row chunks; transform Arrow chunks in the producer instead. See
+[Streaming Arrow data](../../developer-guide/using-with-arrow.md#streaming-arrow-data).
+
+
+#### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
+
+Additional math.gl Arrow functions for this layer's SQL accessors. Functions
+override matching [Deck functions](./deck.md#sqlfunctions) by name.
+
+#### `query` (string, optional) {#query}
+
+SQL to execute when `data` is an Arrow table, a promise resolving
+to an Arrow table, or a URL. The result becomes the layer's loaded data and is
+available to accessor queries, accessors, and picking. The layer's data is the
+implicit source. `FROM data` is optional. Omit `query` to use the loaded data as-is.
+
+For an in-memory Arrow table, the default parser also supports relational SQL with
+an explicit `FROM data`, for example
+`SELECT hex, SUM(count) AS visits FROM data GROUP BY hex`.
+math.gl executes the grouped query across the whole table. Nullish data and empty
+row arrays render as empty layers until data arrives.
+
+For URL inputs, provide a source-capable loader. To group a URL-backed table, use
+`FROM data GROUP BY` with one grouping column selected first, followed by named
+`COUNT`, `SUM`, `AVG`, `MIN`, or `MAX` aggregates. Loaders that support query pushdown
+can optimize loading based on the supplied query. When the layer has a custom
+`fetch`, SQL runs on the Arrow table returned by that function. Deck loads the SQL
+parser on first use.
+
+#### SQL accessor inputs
+
+Accessors that accept Arrow columns also accept `{sql: string}`. The expression
+evaluates against the loaded Arrow table after `query` and `dataTransform`. It returns
+one value per row, in source order. Use `query` for filtering or other operations
+that change the rows.
+
+An Arrow-enabled position accessor can reference columns by name. If the
+loaded `data` table has separate `longitude` and `latitude` columns, this packs
+them into a two-component 64-bit position for each row.
+
+```ts
+getPosition: {sql: 'FLOAT64x2(longitude, latitude)'}
+```
+
+If the table has `red`, `green`, and `blue` columns with floating-point values
+in the range 0–1, this packs them into an 8-bit RGBA color with full opacity.
+
+```ts
+getFillColor: {sql: 'RGBA8(red, green, blue, 1)'}
+```
+
+Accessors can use top-level SQL scales. Numeric accessors accept linear, square-root,
+logarithmic, power, and symmetric-log scales with a numeric `RANGE`. Color
+accessors accept sequential, cyclic, diverging, ordinal, quantile, quantize, and
+threshold scales.
+
+```ts
+getFillColor: {sql: "SCALE_COLOR(temperature, DOMAIN(temperature), PALETTE('viridis'))"}
+```
+
+The domain resolves against the complete loaded table. When data changes, existing
+rows can receive new colors. Missing values are transparent.
+
+For a fixed color scale, pass numeric stops to `DOMAIN` and one hex color
+per stop to `PALETTE`, in the same order. Each stop maps to its corresponding
+color, and values between stops interpolate between the adjacent colors.
+
+```ts
+getFillColor: {sql: "SCALE_COLOR(SQRT(count), DOMAIN(1, 3, 10), PALETTE('#edf8b1', '#7fcdbb', '#2c7fb8'))"}
+```
+
+In this example, counts of 1, 9, and 100 map to the three palette colors.
+
 #### `dataTransform` (Function, optional) {#datatransform}
 
 Executed to manipulate remote data when it's fetched. This callback applies when `data` is assigned a value that is either string (URL), Promise or an async iterable.
 
 The function receives two arguments:
 
-- `data` - the newly fetched data
-- `previousData` - (only available when `data` is an async iterable) the previously loaded data. If `dataTransform` is not supplied, the new data chunk is appended to the previous data array.
+- `data` - the newly fetched data. Arrow loads and stream chunks supply an Apache Arrow `Table`.
+- `previousData` - (only available when `data` is an async iterable) the previously transformed data. The first streamed Arrow chunk receives `undefined` for this argument. Without `dataTransform`, deck.gl appends new batches to the current data, or replaces it in snapshot mode.
 
 And must return a valid `data` object: an array, an iterable or a non-iterable object that contains a `length` field. See documentation of the `data` prop for details.
 
@@ -518,7 +613,7 @@ Note:
 
 An array of [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders).
 
-Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
+Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
 
 Support for addtional formats can be added by adding loaders to the `loaders` prop. For example, to load data from CSV files:
 
@@ -537,7 +632,7 @@ const layer = new HexagonLayer({
 
 - Default: `null`
 
-Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/modules/core/docs/api-reference/parse#options), as well as loader-specific options targeting a particular format.
+Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/docs/modules/core/api-reference/loader-options), as well as loader-specific options targeting a particular format.
 
 Layers may also include specialized loaders for their own use case, such as images, 3d-tiles, etc. See the documentation of each layer for additional load options that are available.
 
@@ -563,9 +658,25 @@ The function is expected to return a Promise that resolves to loaded data.
 * Default: `load(url, loaders, loadOptions)`
 
 
+#### `onDataProgress` (Function, optional) **Experimental** {#ondataprogress}
+
+Called after each accepted streamed data batch is applied. Receives `(value, context)`, where
+`value` is the accumulated row array or Arrow table (the replacement table in snapshot mode),
+and `context` contains `layer` and `propName` (`'data'`). Metadata batches do not trigger this
+callback. It also applies to application-supplied streams in `'auto'` mode.
+
+`onDataLoad` runs once at successful stream completion. An empty stream completes with `[]`
+and no progress callback. Iterator errors use the layer's error handler. Replaced or finalized
+streams do not publish subsequent progress, completion, or error callbacks.
+
+
 #### `onDataLoad` (Function, optional) {#ondataload}
 
-Called when remote data is fully loaded. This callback applies when `data` is assigned a value that is either string (URL), Promise or an async iterable.
+Called when a new `data` input resolves. Direct inputs are reported after any
+`dataTransform` is applied. URL and promise inputs are reported after loading,
+query evaluation, and transformation. Async iterables report completion after
+the stream ends. The callback receives the same resolved value as `layer.props.data`
+and can pass it to the application UI.
 
 The function receives two arguments:
 
@@ -578,24 +689,30 @@ The function receives two arguments:
 
 #### `parameters` (object, optional) {#parameters}
 
-The `parameters` allows applications to specify values for GPU parameters such as blending mode, depth testing etc. Any `parameters` will be applied temporarily while rendering this layer only.
+Deprecated. Existing values still apply while rendering this layer. Custom layers
+that issue their own model draws can supply draw-scoped pipeline parameters through
+`Model.draw()`.
 
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
 
+#### `autoDepthBias` (Boolean, optional) {#autodepthbias}
+
+* Default: `true`
+
+deck.gl supplies a constant depth bias based on the layer index so that coplanar layers
+can stack in order. Set `autoDepthBias: false` to omit that fallback. A model's own
+bias and any explicit `parameters.depthBias` or `parameters.depthBiasSlopeScale`
+continue to apply. Composite layers forward the setting to sublayers.
+
 #### `getPolygonOffset` (Function, optional) {#getpolygonoffset}
 
-* Default: `({layerIndex}) => [0, -layerIndex * 100]`
-
-When multiple layers are rendered on the same plane, [z-fighting](https://en.wikipedia.org/wiki/Z-fighting) may create undesirable artifacts. To improve the visual quality of composition, deck.gl allows layers to use `gl.polygonOffset` to apply an offset to its depth. By default, each layer is offset a small amount by its index so that layers are cleanly stacked from bottom to top.
-
-This accessor takes a single parameter `uniform` - an object that contains the current render uniforms, and returns an array of two numbers `factor` and `units`. Negative values pull layer towards the camera, and positive values push layer away from the camera. For more information, refer to the [documentation](https://www.khronos.org/registry/OpenGL-Refpages/es2.0/xhtml/glPolygonOffset.xml) and [FAQ](https://www.opengl.org/archives/resources/faq/technical/polygonoffset.htm).
-
-If the accessor is assigned a falsy value, polygon offset will be set to `[0, 0]`.
-
-Remarks:
-
-* While this feature helps mitigate z-fighting, at close up zoom levels the issue might return because of the precision error of 32-bit projection matrices. Try set the `fp64` prop to `true` in this case.
+Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset
+can still be set through the legacy `parameters` prop with `depthBiasSlopeScale` for
+the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and
+return `[factor, units]`. deck.gl rounds the units to an integer on both backends.
+`getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses
+the legacy callback.
 
 #### `transitions` (object, optional) {#transitions}
 
@@ -665,8 +782,6 @@ The context object stores information that are shared by all layers.
 
 The state object allows a layer to store persistent information cross rendering cycles.
 
-* `attributeManager` ([AttributeManager](./attribute-manager.md)) - The attribute manager of this layer.
-
 #### `props` (object) {#props}
 
 [Properties](./layer.md#constructor) of this layer.
@@ -702,6 +817,10 @@ Arguments:
 
 Used to update the layers [`state`](./layer.md#state) object. Calling this method will also cause the layer to rerender.
 
+#### `getAttributeManager` {#getattributemanager}
+
+Returns the layer's [AttributeManager](./attribute-manager.md), or `null` if the layer has none.
+
 #### `setModuleParameters` {#setmoduleparameters}
 
 Used to update the settings of shader modules.
@@ -715,6 +834,15 @@ Used to propagate errors thrown in layers to the deck.gl error handling system. 
 - `error` (Error) - a JavaScript Error object
 - `message` (string, optional) - additional contextual description to amend the error message with
 
+#### `_getResolvedColorScales()` 🧪
+
+Returns a read-only map of accessor names to `ResolvedScale` objects. The type is
+available from `@deck.gl/core`. A scale descriptor provides the domain and color
+range, and `sample(value)` returns RGBA channels in `[0, 1]`. The method returns
+`undefined` before the first evaluation completes or on layers without SQL
+color accessors. During replacement, the method returns the scales for the
+previously applied colors. Call it after a deck redraw to read the latest scales.
+
 ### Layer Lifecycle Methods
 
 For more information about when these methods are called, see [layer lifecycle](../../developer-guide/custom-layers/layer-lifecycle.md).
@@ -726,10 +854,10 @@ This method is called only once for each layer to set up the initial state.
 `initializeState(context)`
 
 * `context` - The layer context is supplied as a parameter
-  - `context.gl` (`WebGL2RenderingContext`) - gl context
+  - `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   - ...
 
-deck.gl will already have created the `state` object at this time, and added the `gl` context and the `attributeManager` state.
+deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
 
 #### `shouldUpdateState` {#shouldupdatestate}
 
@@ -785,7 +913,7 @@ Parameters:
 
 * an object that contains all the [default unforms](../../developer-guide/custom-layers/writing-shaders.md#uniforms) to be passed to the shaders.
 * `context` - The layer context is supplied as a parameter
-  - `context.gl` (`WebGL2RenderingContext`) - gl context
+  - `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   - ...
 
 The default implementation looks for a variable `model` in the layer's state (which is expected to be an instance of the luma.gl `Model` class) and calls `draw` on that model with the parameters.
