@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {WGS84_CRS} from '@deck.gl/core/utils/crs';
+import {resolveCRS, WGS84_CRS} from '@deck.gl/core/utils/crs';
 import {test, expect, vi} from 'vitest';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import * as core from '@deck.gl/core';
@@ -218,4 +218,61 @@ test('CustomProjectionView shares pending CRS resolution and initializes loaded 
   expect(loaded.makeViewport({width: 800, height: 600, viewState})).toBeInstanceOf(
     CustomProjectionViewport
   );
+});
+
+test('prepared descriptors initialize synchronously and distinguish conversion backends', async () => {
+  const base = (await resolveCRS('EPSG:3857'))!;
+  const dimensions = {width: 800, height: 600, viewState};
+  const prepared = (backend?: string) => ({
+    ...base,
+    executionIdentity: backend ? {backend, version: '1', operation: base.signature} : undefined
+  });
+  for (const crs of [prepared('native'), prepared()]) {
+    const view = new CustomProjectionView({crs});
+    expect(view.initialize()).toBeUndefined();
+    expect(view.makeViewport(dimensions)!.crs).toBe(crs);
+    expect(view.equals(new CustomProjectionView({crs}))).toBe(true);
+    expect(view.equals(new CustomProjectionView({crs: {...crs}}))).toBe(
+      Boolean(crs.executionIdentity)
+    );
+    expect(view.equals(new CustomProjectionView({crs: {...crs, signature: 'different'}}))).toBe(
+      false
+    );
+    const other = new CustomProjectionView({crs: prepared('external')});
+    other.initialize();
+    expect(view.equals(other)).toBe(false);
+    const viewport = view.makeViewport(dimensions)!;
+    const replacement = other.makeViewport(dimensions)!;
+    expect(viewport.projectionSignature).not.toBe(replacement.projectionSignature);
+    expect(viewport.sizeScaleSignature).not.toBe(replacement.sizeScaleSignature);
+  }
+  expect(() => new CustomProjectionView({crs: WGS84_CRS}).initialize()).toThrow('projected CRS');
+});
+
+test('invalid prepared identities reach onError during initialization and replacement', async () => {
+  const base = (await resolveCRS('EPSG:3857'))!;
+  const invalid = () =>
+    new CustomProjectionView({
+      crs: {...base, executionIdentity: {backend: '', version: '1', operation: base.signature}}
+    });
+  const valid = new CustomProjectionView({crs: base});
+  const onError = vi.fn();
+  const manager = new ViewManager({
+    views: [invalid()],
+    width: 400,
+    height: 300,
+    viewState,
+    onError
+  });
+  try {
+    expect(onError).toHaveBeenCalledWith(expect.any(TypeError));
+    expect(manager.getViewports()).toHaveLength(0);
+    manager.setProps({views: [valid]});
+    expect(manager.getViewports()).toHaveLength(1);
+    manager.setProps({views: [invalid()]});
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(manager.getViewports()).toHaveLength(0);
+  } finally {
+    manager.finalize();
+  }
 });

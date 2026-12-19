@@ -9,7 +9,8 @@ import {
   Viewport,
   MapView,
   WebMercatorViewport,
-  GlobeViewport
+  GlobeViewport,
+  _CustomProjectionViewport as CustomProjectionViewport
 } from '@deck.gl/core';
 import {device} from '@deck.gl/test-utils/vitest';
 import {projectionEngine} from '@math.gl/geospatial/projection';
@@ -591,6 +592,37 @@ test('Local projection overrides ignore unsupported source CRS on CPU and GPU pa
         getUniformsFromViewport({viewport, ...params, sourceCrs: null})
       );
     }
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('Changing unkeyed converters with the same CRS signature repacks positions', () => {
+  const viewport = (scale: number) =>
+    new CustomProjectionViewport({
+      crs: {
+        ...createTestCRS({
+          converter: {
+            forward: ([x, y, z]) => [x * scale, y, z],
+            inverse: ([x, y, z]) => [x / scale, y, z]
+          }
+        }),
+        executionIdentity: undefined
+      }
+    });
+  const first = viewport(2);
+  const second = viewport(3);
+  expect(first.crs.signature).toBe(second.crs.signature);
+  const manager = new LayerManager(device, {viewport: first});
+  const props = {data: [[2, 3, 4]], getPosition: (p: number[]) => p};
+  const layer = new PositionLayer({...props, coordinateSystem: 'lnglat'});
+  try {
+    manager.setLayers([layer]);
+    expect(positions(layer)).toEqual([4, 3, 4]);
+    manager.activateViewport(second);
+    layer.activateViewport(second);
+    manager.updateLayers();
+    expect(positions(layer)).toEqual([6, 3, 4]);
   } finally {
     manager.finalize();
   }

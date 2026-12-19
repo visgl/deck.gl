@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import View from './view';
-import {resolveCRS} from '../utils/crs';
+import {getProjectionExecutionKey, isCRSDescriptor, resolveCRS} from '../utils/crs';
 import {deepEqual} from '../utils/deep-equal';
 import type {CRSDescriptor, TypeScriptCRSInput} from '@math.gl/geospatial/projection-core';
 import type {CommonViewProps, CommonViewState} from './view';
@@ -33,8 +33,8 @@ export type CustomProjectionViewState = {
 /** Configuration for a custom planar projection. */
 export type CustomProjectionViewProps = CommonViewProps<CustomProjectionViewState> &
   Pick<CustomProjectionViewportOptions, 'orthographic'> & {
-    /** Planar CRS identifier, PROJ string, WKT, PROJJSON or spatial reference accepted by math.gl. */
-    crs: TypeScriptCRSInput;
+    /** Planar CRS definition or immutable prepared math.gl descriptor with a WGS84 converter. */
+    crs: TypeScriptCRSInput | CRSDescriptor;
   };
 
 /** A planar WGS84 view with a target CRS resolved by math.gl.
@@ -59,17 +59,32 @@ export default class CustomProjectionView extends View<
     // `id` is an own prop only when it was passed, so compare props with their resolved ids.
     const {crs, ...props} = {...this.props, id: this.id};
     const {crs: otherCrs, ...otherProps} = {...view.props, id: view.id};
-    return deepEqual(crs, otherCrs, -1) && deepEqual(props, otherProps, 2);
+    if (!deepEqual(props, otherProps, 2)) return false;
+    if (isCRSDescriptor(crs)) {
+      if (!isCRSDescriptor(otherCrs)) return false;
+      try {
+        return (
+          getProjectionExecutionKey(crs) === getProjectionExecutionKey(otherCrs) &&
+          deepEqual(crs.renderingBounds, otherCrs.renderingBounds, -1)
+        );
+      } catch {
+        // Let initialize report an invalid descriptor through ViewManager.onError.
+        return false;
+      }
+    }
+    return !isCRSDescriptor(otherCrs) && deepEqual(crs, otherCrs, -1);
   }
   /** Resolve the target CRS once for this view before creating its synchronous viewport. */
   initialize(): void | Promise<void> {
     if (this.#crs) return;
     if (this.#initialization) return this.#initialization;
-    const resolved = resolveCRS(this.props.crs);
+    const {crs} = this.props;
+    const resolved = isCRSDescriptor(crs) ? crs : resolveCRS(crs);
     const setCrs = (crs: CRSDescriptor | null) => {
       if (!crs || crs.coordinateFrame !== 'projected') {
         throw new Error('CustomProjectionView requires a projected CRS');
       }
+      getProjectionExecutionKey(crs);
       this.#crs = crs;
     };
     if (resolved instanceof Promise) {
