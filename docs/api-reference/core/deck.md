@@ -209,22 +209,17 @@ Notes:
 - GPU `parameters` supplied to a view override the global `parameters` for layers rendered in that view.
 - GPU `parameters` supplied to individual layers override both view and global `parameters` when that layer is rendered.
 
-#### `sqlParser` (object, optional) {#sqlparser}
+#### `sqlParser` (SQLParser, optional) {#sqlparser}
 
-Overrides the parser for [layer queries](./layer.md#query) and Arrow accessor
-expressions. Deck loads the math.gl parser on first use. Supply `parseQuery` to
-override table query parsing and `parseExpression` to override accessor expression
-parsing.
+* Default: `undefined` (uses the math.gl SQL parser)
+
+Replaces the parser for [layer queries](./layer.md#query) and [SQL accessors](./layer.md#sql-accessor-inputs). Most apps can omit it. Supply `parseQuery` to parse `query` strings and `parseExpression` to parse SQL accessor expressions; a missing method keeps the default parser for that job. Deck loads the default parser the first time a layer needs it.
 
 #### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
 
-Additional math.gl Arrow functions available to SQL accessors in every layer. A
-layer can override a function by name through its own
-[`sqlFunctions`](./layer.md#sqlfunctions) prop. Function names are case-insensitive.
+* Default: `[]`
 
-SQL accessors can use `LIST_EXTRACT(column, index)` and
-`STRUCT_EXTRACT(column, 'field')` by default. List indices start at 1, negative
-indices count from the end, and a non-integer or out-of-range index returns null.
+Extra math.gl Arrow functions that [SQL accessors](./layer.md#sql-accessor-inputs) in every layer can call. Function names are case-insensitive. A layer's own [`sqlFunctions`](./layer.md#sqlfunctions) replace a Deck function with the same name.
 
 #### `layers` (LayersList) {#layers}
 
@@ -247,7 +242,7 @@ new Deck({
 
 #### `normalizedColors` (boolean, optional) {#normalizedcolors}
 
-Default: `false`.
+* Default: `false`
 
 When enabled, supported color props interpret plain JavaScript arrays as 0–1 channels,
 including arrays returned by accessor functions. Missing alpha is opaque. Color attributes and
