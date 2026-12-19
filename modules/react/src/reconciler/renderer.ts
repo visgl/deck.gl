@@ -150,15 +150,8 @@ const CREATION_ONLY_PROPS: ReadonlySet<string> = new Set([
   'debug',
   'deviceProps',
   'eventRecognizerOptions',
-  'gl',
   'touchAction'
 ]);
-
-/**
- * Creation-only props compared by reference. A WebGL context keeps its state behind prototype
- * getters and has no own enumerable keys, so a deep compare would see any two contexts as equal.
- */
-const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['gl']);
 
 const CREATION_ONLY_DOCS =
   'https://deck.gl/docs/api-reference/react/deckgl#props-that-only-apply-at-creation';
@@ -191,9 +184,7 @@ function warnOnCreationOnlyChanges(
   for (const key of CREATION_ONLY_PROPS) {
     const previousValue = previousRecord[key];
     const nextValue = nextRecord[key];
-    const unchanged = COMPARED_BY_REFERENCE.has(key)
-      ? previousValue === nextValue
-      : _deepEqual(previousValue, nextValue, 3);
+    const unchanged = _deepEqual(previousValue, nextValue, 3);
     if (!warned.has(key) && !unchanged) {
       warned.add(key);
       log.warn(

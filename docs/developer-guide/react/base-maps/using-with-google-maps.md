@@ -38,7 +38,7 @@ detaches and finalizes the current overlay, creates a new one, and attaches it t
 `GoogleMapsOverlay` draws one deck.gl `MapView`, which follows the Google map's camera. It does not support views beside the map. The root does not send JSX views, such as `<MapView>` or
 `<deckView>`, to the overlay. Do not pass `views`.
 
-The Google Maps overlay excludes `width`, `height`, `gl` and `deviceProps` in addition to the
+The Google Maps overlay excludes `width`, `height` and `deviceProps` in addition to the
 map-owned props listed in [Props a map root takes](../using-with-maps.md#provider-prop-boundary).
 
 ## Install

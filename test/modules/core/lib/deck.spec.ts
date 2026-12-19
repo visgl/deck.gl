@@ -224,31 +224,14 @@ webglTest.each(gpuDebugTestCases)('Deck#GPU debug $name', async ({props, expecte
   }
 });
 
-webglTest.each(gpuDebugTestCases)(
-  'Deck#GPU debug $name forwards to attached context',
-  async ({props, expected}) => {
-    const defaultDebug = Device.defaultProps.debug;
-    let deck: Deck | undefined;
-    try {
-      Device.defaultProps.debug = !expected;
-      const canvas = document.createElement('canvas');
-      deck = new Deck({
-        gl: canvas.getContext('webgl2'),
-        width: 1,
-        height: 1,
-        viewState: {longitude: 0, latitude: 0, zoom: 0},
-        ...props
-      });
-      await waitForRender(deck);
-      expect(deck.device!.props.debug).toBe(expected);
-    } finally {
-      Device.defaultProps.debug = defaultDebug;
-      if (deck) finalizeOwnedDeck(deck);
-    }
-  }
-);
+test('getDeviceProps#debug for integrations that attach to a context', () => {
+  expect(_getDeviceProps({debug: true}).debug).toBe(true);
+  expect(_getDeviceProps({debug: false, deviceProps: {debug: true}}).debug).toBe(true);
+  expect(_getDeviceProps({debug: true, deviceProps: {debug: false}}).debug).toBe(false);
+  expect(_getDeviceProps()._reuseDevices).toBe(true);
+});
 
-webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', async source => {
+webglTest('Deck#preserves caller WebGL context', async () => {
   const canvas = document.createElement('canvas');
   // The host, e.g. a basemap, sizes its own canvas.
   canvas.width = 200;
@@ -256,7 +239,7 @@ webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', asy
   const gl = canvas.getContext('webgl2')!;
   const onDeviceInitialized = vi.fn();
   const deck = new Deck({
-    ...(source === 'gl' ? {gl} : {device: webgl2Adapter.attach(gl, _getDeviceProps())}),
+    device: webgl2Adapter.attach(gl, _getDeviceProps()),
     width: 1,
     height: 1,
     onDeviceInitialized,
@@ -571,7 +554,7 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
   }
 });
 
-webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', async () => {
+webglTest('Deck#reattached context syncs a drawing buffer resized while detached', async () => {
   // A map with `reuseMaps` keeps its context between mounts. If its canvas is resized while no
   // overlay is attached, the next Deck must not keep the stale drawing buffer size (#10688).
   const canvas = document.createElement('canvas');
@@ -579,15 +562,16 @@ webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', as
   canvas.height = 1;
   const gl = canvas.getContext('webgl2');
   expect(gl, 'WebGL2 context is created').toBeTruthy();
-  const props = {
-    gl,
+  // Attaching again returns the device already on the context.
+  const getProps = () => ({
+    device: webgl2Adapter.attach(gl!, _getDeviceProps()),
     width: 1,
     height: 1,
     viewState: {longitude: 0, latitude: 0, zoom: 0},
     layers: []
-  };
+  });
 
-  const firstDeck = new Deck(props);
+  const firstDeck = new Deck(getProps());
   await waitForRender(firstDeck);
   const attachedDevice = firstDeck.device!;
   firstDeck.finalize();
@@ -599,7 +583,7 @@ webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', as
     oldPixelSize: [1, 1]
   });
 
-  const deck = new Deck(props);
+  const deck = new Deck(getProps());
   try {
     await waitForRender(deck);
     expect(
@@ -611,7 +595,7 @@ webglTest('Deck#reattached gl syncs a drawing buffer resized while detached', as
   }
 });
 
-webglTest('Deck#attached gl keeps a canvas resized before the resize event', async () => {
+webglTest('Deck#attached context keeps a canvas resized before the resize event', async () => {
   // The map can resize its canvas after the overlay attaches and draw before the resize event
   // reaches Deck. Deck must draw at the new size rather than write its stale size back.
   const canvas = document.createElement('canvas');
@@ -621,7 +605,7 @@ webglTest('Deck#attached gl keeps a canvas resized before the resize event', asy
   expect(gl, 'WebGL2 context is created').toBeTruthy();
 
   const deck = new Deck({
-    gl,
+    device: webgl2Adapter.attach(gl!, _getDeviceProps()),
     width: 1,
     height: 1,
     viewState: {longitude: 0, latitude: 0, zoom: 0},
@@ -654,7 +638,7 @@ webglTest('Deck#attached gl resize follows the external canvas drawing buffer', 
     canvasContext?: CanvasContext;
   }> = [];
   const deck = new Deck({
-    gl,
+    device: webgl2Adapter.attach(gl!, _getDeviceProps()),
     width: 1,
     height: 1,
     viewState: {longitude: 0, latitude: 0, zoom: 0},
