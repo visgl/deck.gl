@@ -64,4 +64,4 @@ The package requires `@deck.gl/core`. Every other deck.gl package is an optional
 * [DeckGL API](https://deck.gl/next/docs/api-reference/react/deckgl.md) documents root ownership and lifecycle behavior.
 * [Components](https://deck.gl/next/docs/api-reference/react/components.md) lists the component subpaths and the factories for custom classes.
 * [Native elements](https://deck.gl/next/docs/api-reference/react/native-elements.md) documents `<deckLayer>`, `<deckView>`, `<deckWidget>` and `<deckEffect>`.
-* The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/get-started/react) are minimal applications, one per base map.
+* The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react) are minimal applications, one per base map.
