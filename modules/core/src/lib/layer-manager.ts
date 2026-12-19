@@ -430,6 +430,11 @@ export default class LayerManager {
 
     let needsUpdate: string | false = false;
     for (const layer of generatedLayers) {
+      if (layer.internalState?.needsFollowUp) {
+        layer.internalState.needsFollowUp = false;
+        needsUpdate = 'derived props changed';
+        break;
+      }
       if (layer.hasUniformTransition()) {
         needsUpdate = `Uniform transition in ${layer}`;
         break;

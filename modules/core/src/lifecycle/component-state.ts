@@ -37,11 +37,21 @@ type AsyncPropState = {
 export default class ComponentState<ComponentT extends Component> {
   /** The component that this state instance belongs to. `null` if this state has been finalized. */
   component: ComponentT | null;
-  /** Notify the current owner, which may have changed while the prop was loading. */
-  onAsyncPropUpdated?(propName: string, value: any, component: ComponentT): void;
+  /** @internal Notify the current owner with the effective props before and after publication. */
+  onEffectivePropsUpdated?(
+    component: ComponentT,
+    props: ComponentT['props'],
+    oldProps: ComponentT['props']
+  ): void;
 
   private asyncProps: Partial<Record<string, AsyncPropState>>;
   private oldProps: ComponentT['props'] | null;
+  /** Prop overrides retained when the lifecycle owner changes. */
+  private derivedProps: Partial<ComponentT['props']> | null = null;
+  /** Overrides published while a layer temporarily exposes transition props. */
+  private pendingOverrides?: Partial<ComponentT['props']> | null;
+  /** @internal Delay publication until the current update or draw restores declarative props. */
+  deferDerivedProps = false;
   private oldAsyncProps: ComponentT['props'] | null;
 
   constructor(component: ComponentT) {
@@ -64,11 +74,102 @@ export default class ComponentState<ComponentT extends Component> {
       }
     }
     this.asyncProps = {};
+    if (this.component && this.derivedProps) this.component.props = this.component._originalProps;
+    this.derivedProps = null;
+    this.pendingOverrides = undefined;
     this.component = null;
     this.resetOldProps();
   }
 
-  /* Layer-facing props API */
+  /** @internal Replace the entire set of synchronous overrides, or clear them with null. */
+  _setDerivedProps(overrides: Partial<ComponentT['props']> | null, notify = true): void {
+    if (!this.component) return;
+    const keys = Object.keys(overrides ?? {});
+    const next = overrides && keys.length ? {...overrides} : null;
+    if (this.deferDerivedProps) {
+      this.pendingOverrides = next;
+      return;
+    }
+    if (
+      keys.length === Object.keys(this.derivedProps ?? {}).length &&
+      keys.every(
+        key =>
+          Object.prototype.hasOwnProperty.call(this.derivedProps, key) &&
+          Object.is(this.derivedProps?.[key], next?.[key])
+      )
+    )
+      return;
+    const {props: previous, _originalProps: props} = this.component;
+    this.derivedProps = next;
+    this.component.props = next ? this._applyDerivedProps(props, next) : props;
+    if (notify) this._notifyPropsUpdated(previous);
+  }
+
+  /** @internal Publish the last write once declarative props have been restored. */
+  flushDerivedProps(notify = true): void {
+    this.deferDerivedProps = false;
+    const next = this.pendingOverrides;
+    this.pendingOverrides = undefined;
+    if (next !== undefined) this._setDerivedProps(next, notify);
+  }
+
+  /** @internal Notify layers about caller changes masked by an override. */
+  hasOverriddenChanges(props: ComponentT['props']): boolean {
+    if (!this.derivedProps) return false;
+    const previous = this.oldProps?.[COMPONENT_SYMBOL]?._originalProps;
+    if (!previous) return false;
+    // Both async getters read the same state after transfer. Compare their inputs instead.
+    return Object.keys(this.derivedProps).some(key => {
+      const before = previous[ASYNC_ORIGINAL_SYMBOL][key] ?? previous[key];
+      const after = props[ASYNC_ORIGINAL_SYMBOL][key] ?? props[key];
+      return !Object.is(before, after);
+    });
+  }
+
+  /** @internal Compare against published overrides while retaining frozen async values. */
+  getPropsForDiff(previous: ComponentT['props']): ComponentT['props'] {
+    if (!this.oldAsyncProps) return previous;
+    if (previous === this.oldProps) return this.oldAsyncProps;
+    const descriptors = Object.getOwnPropertyDescriptors(this.oldAsyncProps);
+    for (const key of Object.keys(descriptors)) {
+      if (Object.prototype.hasOwnProperty.call(previous, key)) delete descriptors[key];
+    }
+    return Object.create(previous, descriptors);
+  }
+
+  /** @internal Avoid replaying transitions already started by a derived write. */
+  onAsyncPropUpdated(_propName: string, _value: unknown): void {
+    if (this.component) {
+      this._notifyPropsUpdated(this.getPropsForDiff(this.component.props));
+    }
+  }
+
+  /** Resolve ownership here because async work can outlive the initiating component. */
+  private _notifyPropsUpdated(previous: ComponentT['props']): void {
+    const {component} = this;
+    if (component) {
+      this.onEffectivePropsUpdated?.(component, component.props, previous);
+    }
+  }
+
+  /** Publish a new snapshot only when the owner or override set changes. */
+  private _applyDerivedProps(
+    props: ComponentT['props'],
+    overrides: Partial<ComponentT['props']>
+  ): ComponentT['props'] {
+    // Shadow immutable declarative props, including async getters, with owned values.
+    const descriptors = Object.getOwnPropertyDescriptors(props);
+    for (const key of Object.keys(overrides)) {
+      Object.defineProperty(descriptors, key, {
+        value: {value: overrides[key], enumerable: true},
+        enumerable: true,
+        configurable: true
+      });
+    }
+    return Object.freeze(Object.create(Object.getPrototypeOf(props), descriptors));
+  }
+
+  /* Component-facing props API */
 
   getOldProps(): ComponentT['props'] | typeof EMPTY_PROPS {
     return this.oldAsyncProps || this.oldProps || EMPTY_PROPS;
@@ -76,7 +177,7 @@ export default class ComponentState<ComponentT extends Component> {
 
   resetOldProps() {
     this.oldAsyncProps = null;
-    this.oldProps = this.component ? this.component.props : null;
+    this.oldProps = this.component?.props ?? null;
   }
 
   // Checks if a prop is overridden
@@ -116,6 +217,13 @@ export default class ComponentState<ComponentT extends Component> {
   // Checks if urls have changed, starts loading, or removes override
   setAsyncProps(props: ComponentT['props']) {
     this.component = (props[COMPONENT_SYMBOL] as ComponentT) || this.component;
+
+    if (this.derivedProps && this.component) {
+      this.component.props = this._applyDerivedProps(
+        this.component._originalProps,
+        this.derivedProps
+      );
+    }
 
     // NOTE: prop param and default values are only support for testing
     const resolvedValues = props[ASYNC_RESOLVED_SYMBOL] || {};
@@ -267,9 +375,8 @@ export default class ComponentState<ComponentT extends Component> {
       asyncProp.resolvedValue = value;
       asyncProp.resolvedLoadCount = loadCount;
 
-      if (this.component) {
-        this.onAsyncPropUpdated?.(propName, value, this.component);
-      }
+      // Call callback to inform listener
+      this.onAsyncPropUpdated(propName, value);
     }
   }
 

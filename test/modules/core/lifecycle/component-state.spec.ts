@@ -4,7 +4,7 @@
 
 // loaders.gl, MIT license
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import Component from '@deck.gl/core/lifecycle/component';
 import ComponentState from '@deck.gl/core/lifecycle/component-state';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -61,35 +61,120 @@ test('ComponentState#imports', () => {
   expect(ComponentState, 'ComponentState import ok').toBeTruthy();
 });
 
+test('Component derived props preserve declarative and resolved async values', () => {
+  /** Combines synchronous overrides with async inputs. */
+  class DerivedComponent extends Component<{opacity: number; data: number[]; scale?: number}> {
+    /** Defines a synchronous opacity and an async numeric scale. */
+    static defaultProps = {
+      ...defaultProps,
+      opacity: 0.25,
+      scale: {type: 'number', value: 2, async: true}
+    };
+
+    /** Applies or clears the opacity override. */
+    setComputedOpacity(opacity: number | null) {
+      this._setDerivedProps(opacity === null ? null : {opacity});
+    }
+  }
+  const component = new DerivedComponent({data: [1]});
+  const state = new ComponentState(component);
+  component.internalState = state;
+  state.setAsyncProps(component.props);
+  state.resetOldProps();
+
+  const original = component.props;
+  component.setComputedOpacity(0.75);
+  expect(original.opacity).toBe(0.25);
+  expect(component.props.opacity).toBe(0.75);
+  expect(component.clone({}).props.opacity).toBe(0.25);
+  state.resetOldProps();
+  state._setDerivedProps({data: [2], scale: 7});
+  expect(component.props.data).toEqual([2]);
+  expect(component.props.scale).toBe(7);
+  expect(component.props.opacity).toBe(0.25);
+  expect(state.getOldProps()).toMatchObject({opacity: 0.75});
+  expect(Object.isFrozen(component.props)).toBe(true);
+  component.setComputedOpacity(null);
+  expect(component.props).toBe(original);
+  expect(component.props.data).toEqual([1]);
+  expect(component.props.scale).toBe(2);
+});
+
+test('an override masks a pending load until it clears', async () => {
+  const data = makePromise<number[]>();
+  const component = new TestComponent({data});
+  const state = new ComponentState(component);
+  component.internalState = state;
+  state.setAsyncProps(component.props);
+  const transform = vi.fn((rows: number[]) => rows.map(value => value * 2));
+  state._setDerivedProps({data: [2], dataTransform: transform});
+  expect(component.props.dataTransform).toBe(transform);
+  state.resetOldProps();
+  data.resolve([3]);
+  await data;
+  expect(component.props.data).toEqual([2]);
+  expect(state.getOldProps()).toMatchObject({data: [2]});
+  state._setDerivedProps(null);
+  expect(transform).toHaveBeenCalledOnce();
+  expect(component.props.data).toEqual([6]);
+});
+
+test('async notifications do not replay derived changes before the next update', async () => {
+  /** Tests async resolution after a deferred write. */
+  class DerivedComponent extends Component<{opacity: number; data: number[] | Promise<number[]>}> {
+    /** Provides a baseline opacity alongside async data. */
+    static defaultProps = {...defaultProps, opacity: 0.25};
+  }
+  const data = makePromise<number[]>();
+  const component = new DerivedComponent({data});
+  const state = new ComponentState(component);
+  component.internalState = state;
+  state.setAsyncProps(component.props);
+  const notify = vi.fn();
+  state.onEffectivePropsUpdated = notify;
+  state.deferDerivedProps = true;
+  state._setDerivedProps({opacity: 0.75});
+  state.resetOldProps();
+  state.flushDerivedProps();
+  data.resolve([1]);
+  await data;
+  expect(notify).toHaveBeenCalledTimes(2);
+  const [, current, previous] = notify.mock.calls[1];
+  expect(previous.opacity).toBe(0.75);
+  expect(current.opacity).toBe(0.75);
+  expect(previous.data).toEqual([]);
+  expect(current.data).toEqual([1]);
+  expect(state.getOldProps()).toMatchObject({opacity: 0.25});
+});
+
 test('pending updates follow the lifecycle state across multiple replacements', async () => {
   const data = makePromise<number[]>();
   const first = new TestComponent({data});
   const last = new TestComponent({data});
   const state = new ComponentState(first);
-  const owners: TestComponent[] = [];
-  state.onAsyncPropUpdated = (_name, _value, owner) => owners.push(owner);
+  const notify = vi.fn();
+  state.onEffectivePropsUpdated = notify;
   for (const component of [first, new TestComponent({data}), last]) {
+    component.internalState = state;
     state.setAsyncProps(component.props);
   }
   data.resolve([1]);
   await data;
-  expect(owners).toHaveLength(1);
-  expect(owners[0]).toBe(last);
+  expect(notify).toHaveBeenCalledOnce();
+  expect(notify.mock.calls[0][0]).toBe(last);
+  expect(notify.mock.calls[0][1].data).toEqual([1]);
   state.finalize();
 });
 
 test('ComponentState#finalize', async () => {
   const component = new TestComponent({});
-  // @ts-expect-error
-  component.internalState = new ComponentState(component);
-  // @ts-expect-error
-  const state = component.internalState;
+  const state = new ComponentState(component);
+  component.internalState = state;
   expect(state.component, 'state.component is present').toBe(component);
 
-  const updateCallbackCalled = {};
-  state.onAsyncPropUpdated = propName => {
-    updateCallbackCalled[propName] = true;
-  };
+  const onAsyncPropUpdated = vi.spyOn(state, 'onAsyncPropUpdated');
+  const onEffectivePropsUpdated = vi.fn();
+  state.onEffectivePropsUpdated = onEffectivePropsUpdated;
 
   const loadPromiseA = makePromise();
   const loadPromiseB = makePromise();
@@ -99,29 +184,22 @@ test('ComponentState#finalize', async () => {
   });
   loadPromiseA.resolve([]);
   await delay(0);
-  expect(
-    updateCallbackCalled['data'],
-    'onAsyncPropUpdated callback is called for data'
-  ).toBeTruthy();
-  expect(state.isAsyncPropLoading('A'), 'A is loaded').toBeFalsy();
+  expect(onEffectivePropsUpdated).toHaveBeenCalledTimes(1);
+  expect(onAsyncPropUpdated).toHaveBeenCalledExactlyOnceWith('data', []);
+  expect(state.isAsyncPropLoading('data'), 'data is loaded').toBeFalsy();
 
   state.finalize();
   loadPromiseB.resolve([]);
   await delay(0);
-  expect(
-    updateCallbackCalled['image'],
-    'onAsyncPropUpdated callback is not called for image'
-  ).toBeFalsy();
+  expect(onEffectivePropsUpdated).toHaveBeenCalledTimes(1);
 
   expect(state.component, 'state.component is dereferenced').toBeFalsy();
 });
 
 test('ComponentState#synchronous async props', () => {
   const component = new Component();
-  // @ts-expect-error
-  component.internalState = new ComponentState(component);
-  // @ts-expect-error
-  const state = component.internalState;
+  const state = new ComponentState(component);
+  component.internalState = state;
   expect(state, 'ComponentState construction ok').toBeTruthy();
 
   expect(state.hasAsyncProp('data'), 'ComponentState.hasAsyncProp returned correct value').toBe(
@@ -139,10 +217,8 @@ test('ComponentState#synchronous async props', () => {
 
 test('ComponentState#asynchronous async props', async () => {
   const component = new Component();
-  // @ts-expect-error
-  component.internalState = new ComponentState(component);
-  // @ts-expect-error
-  const state = component.internalState;
+  const state = new ComponentState(component);
+  component.internalState = state;
   expect(state, 'ComponentState construction ok').toBeTruthy();
 
   const loadPromise1 = makePromise();
@@ -234,10 +310,8 @@ test('ComponentState#stale async prop load does not release the current value', 
   }
 
   const component = new ReleaseTestComponent({});
-  // @ts-expect-error
-  component.internalState = new ComponentState(component);
-  // @ts-expect-error
-  const state = component.internalState;
+  const state = new ComponentState(component);
+  component.internalState = state;
 
   const olderLoad = makePromise();
   const newerLoad = makePromise();
@@ -276,7 +350,6 @@ webglTest('ComponentState#async props with transform', async () => {
   // Simulate Layer class
   const makeComponent = (props: Record<string, unknown>) => {
     const comp = new TestComponent(props);
-    // @ts-expect-error
     comp.internalState = state;
     // @ts-expect-error
     comp.context = testContext;
@@ -364,4 +437,20 @@ webglTest('ComponentState#async props with transform', async () => {
   image = component.props.image;
   state.finalize();
   expect(image.destroyed, 'Texture is deleted on finalization').toBeTruthy();
+});
+
+test('masked async inputs compare promise identities across owners', () => {
+  const data = makePromise<number[]>();
+  const first = new TestComponent({data});
+  const state = new ComponentState(first);
+  first.internalState = state;
+  state.setAsyncProps(first.props);
+  state._setDerivedProps({data: [2]});
+  state.resetOldProps();
+  const next = new TestComponent({data: makePromise<number[]>()});
+  next.internalState = state;
+  state.setAsyncProps(next.props);
+  expect(state.hasOverriddenChanges(first._originalProps)).toBe(false);
+  expect(state.hasOverriddenChanges(next._originalProps)).toBe(true);
+  state.finalize();
 });
