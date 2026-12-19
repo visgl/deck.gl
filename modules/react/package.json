@@ -128,9 +128,8 @@
     "build": "node build-cjs.mjs"
   },
   "dependencies": {
-    "client-only": "^0.0.1",
-    "its-fine": "^2.0.0",
-    "react-reconciler": "0.33.0"
+    "@vis.gl/react-fiber": "0.0.0",
+    "client-only": "^0.0.1"
   },
   "peerDependencies": {
     "@deck.gl/aggregation-layers": "~10.0.0-alpha",
@@ -174,7 +173,6 @@
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.3",
-    "@types/react-reconciler": "0.33.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.5"
   },

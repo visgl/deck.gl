@@ -3,121 +3,30 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import type {Layer, View} from '@deck.gl/core';
+import type {View} from '@deck.gl/core';
 import {Deck, _deepEqual, assert, log} from '@deck.gl/core';
-import {RENDERER_PACKAGE_NAME, RENDERER_VERSION} from '../shared/constants';
-import {createStore, noop} from '../shared/index';
+import {createRenderer, type ReconcilerRoot as FiberRoot} from '@vis.gl/react-fiber';
 import type {ReactNode} from 'react';
-import reactReconciler from 'react-reconciler';
-import type {HostConfig} from 'react-reconciler';
-import {ConcurrentRoot} from 'react-reconciler/constants.js';
-
-import * as config from './config';
-import {RootErrorBoundary} from './error-boundary';
+import {createStore} from '../shared/index';
+import {deckAdapter} from './config';
 import {prepareRootUpdate} from './utils';
 import type {
-  ChildSet,
   Container,
   DeckGLConfiguration,
-  HostContext,
-  Instance,
+  DeckNode,
   JsxDescriptors,
-  Props,
   ReconcilerRoot,
   RootElement,
   RootOptions
 } from './types';
 
-/**
- * React reconciler instance configured for deck.gl rendering
- *
- * Internal reconciler used by createRoot/unmountAtNode. Generally not used directly
- * by consumers - use the higher-level createRoot API instead.
- *
- * **Type Assertion Note:**
- * The `as unknown as HostConfig` assertion is necessary because @types/react-reconciler@0.33.0
- * has an incorrect type definition for `waitForCommitToBeReady`:
- *
- * - **@types definition (INCORRECT):** `waitForCommitToBeReady(): ...`
- *   - Takes 0 parameters
- *
- * - **Actual react-reconciler implementation (CORRECT):** `waitForCommitToBeReady(state, timeoutOffset): ...`
- *   - Takes 2 parameters: SuspendedState and timeout number
- *   - See: ReactFiberWorkLoop.js line `const schedulePendingCommit = waitForCommitToBeReady(suspendedState, timeoutOffset);`
- *
- * Our implementation follows the actual react-reconciler@0.33.0 source code.
- * The assertion only affects this renderer creation - the config module itself
- * remains fully typed and will catch other errors.
- *
- * **Related Issue:** https://github.com/DefinitelyTyped/DefinitelyTyped/discussions/70858
- *
- * @example
- * ```typescript
- * // Advanced usage: direct container access
- * import { renderer } from '@deck.gl/react/reconciler';
- *
- * const container = renderer.createContainer(
- *   hostContext,
- *   ConcurrentRoot,
- *   // ... other params
- * );
- * renderer.updateContainer(element, container, null, callback);
- * ```
- */
-export const renderer: ReturnType<typeof reactReconciler> = reactReconciler(
-  config as unknown as HostConfig<
-    string,
-    Props,
-    Container,
-    Instance | undefined,
-    void,
-    unknown,
-    unknown,
-    never,
-    Layer | View,
-    HostContext,
-    ChildSet,
-    number,
-    -1,
-    null
-  >
-);
+const renderer = createRenderer<DeckNode, Container, ReconcilerRoot>({
+  ...deckAdapter,
+  createRoot: createDeckRoot
+});
 
-/**
- * Registers the renderer with React DevTools, which then shows the tree inside each `DeckGL`
- * root. Called once when this module loads. react-reconciler@0.33 reads the name and version
- * from the host config; the argument only satisfies older typings.
- *
- * @internal
- */
-export function registerWithDevTools(): void {
-  renderer.injectIntoDevTools({
-    bundleType: process.env.NODE_ENV === 'production' ? 0 : 1,
-    rendererPackageName: RENDERER_PACKAGE_NAME,
-    version: RENDERER_VERSION
-  });
-}
-
-registerWithDevTools();
-
-/**
- * Active reconciler roots registry
- *
- * Maps RootElement containers to their ReconcilerRoot instances. Used internally
- * to ensure root idempotency and proper cleanup.
- *
- * @example
- * ```typescript
- * // Advanced usage: check if root exists for container
- * import { roots } from '@deck.gl/react/reconciler';
- *
- * if (roots.has(containerElement)) {
- *   const existingRoot = roots.get(containerElement);
- *   // Work with existing root
- * }
- * ```
- */
-export const roots = new Map<RootElement, ReconcilerRoot>();
+/** Roots shared by the imperative API and React components. */
+export const roots = renderer.roots;
 
 /** Descriptors for a tree with no JSX layers, views, widgets or effects. */
 const EMPTY_JSX_DESCRIPTORS: JsxDescriptors = {effects: [], layers: [], views: [], widgets: []};
@@ -244,24 +153,6 @@ function getRemovedProps(
   return removed;
 }
 
-/** Logs an error that React reports from the renderer's tree. */
-function reportError(error: unknown): void {
-  log.error('DeckGL error', error)();
-}
-
-/**
- * Logs an error caught by an error boundary, unless the root's own boundary caught it and
- * rethrows it to the host tree.
- */
-function reportCaughtError(error: unknown, info: object): void {
-  // `DeckGL` rethrows what its own boundary catches, so React reports that error in the host tree.
-  // React passes the catching boundary in `info`, although @types/react-reconciler omits it.
-  if ((info as {errorBoundary?: unknown}).errorBoundary instanceof RootErrorBoundary) {
-    return;
-  }
-  reportError(error);
-}
-
 /**
  * Unmounts and cleans up a reconciler root
  *
@@ -294,28 +185,7 @@ function reportCaughtError(error: unknown, info: object): void {
  * ```
  */
 export function unmountAtNode(node: RootElement) {
-  const root = roots.get(node);
-
-  if (root?.container) {
-    log.log(3, 'DeckGL root unmounted')();
-    // Commit the unmount now, so the tree's layout and passive effect cleanups run while Deck is
-    // still live. On a concurrent root, `updateContainer` would only schedule it.
-    root.containerInfo.unmounting = true;
-    renderer.updateContainerSync(null, root.container, null, noop);
-    renderer.flushSyncWork();
-
-    const state = root.store.getState();
-    const deckgl = state.deckgl;
-
-    // Ensure cleanup completes even if finalize throws
-    try {
-      deckgl?.finalize();
-    } finally {
-      // Always clear state and remove from registry, even on error
-      state.setDeckGL(null);
-      roots.delete(node);
-    }
-  }
+  roots.get(node)?.unmount();
 }
 
 /**
@@ -328,7 +198,7 @@ export function unmountAtNode(node: RootElement) {
  * The returned root provides:
  * - `configure(props)` - Initialize deck.gl instance with props
  * - `render(children)` - Render React elements into deck.gl
- * - `container` - Internal reconciler container
+ * - `unmount()` - Release the React tree and Deck resources
  * - `store` - Shared state store
  *
  * @param node - Root element to attach the reconciler to
@@ -354,53 +224,27 @@ export function unmountAtNode(node: RootElement) {
  * ```
  */
 export function createRoot(node: RootElement, options: RootOptions = {}): ReconcilerRoot {
-  const createExternalOverlay = options.createExternalOverlay;
-  const isExternalOverlay = Boolean(createExternalOverlay);
-
-  const existingRoot = roots.get(node);
-  if (existingRoot) {
-    // A registry key has one immutable rendering capability. Reusing it with a
-    // different provider could otherwise retain the wrong external control.
-    assert(
-      existingRoot.isExternalOverlay === isExternalOverlay &&
-        existingRoot.createExternalOverlay === createExternalOverlay
-    );
-    return existingRoot;
+  const {createExternalOverlay, forwardViews} = options;
+  const existing = roots.get(node);
+  if (existing) {
+    // Reuse must keep the same provider and cancel any pending Activity cleanup.
+    assert(existing.containerInfo.createExternalOverlay === createExternalOverlay);
+    return renderer.createRoot(existing.containerInfo);
   }
+  return renderer.createRoot({
+    element: node,
+    createExternalOverlay,
+    store: createStore(Boolean(createExternalOverlay), Boolean(forwardViews))
+  });
+}
 
-  // Create new root
+function createDeckRoot(container: FiberRoot<Container>): ReconcilerRoot {
   log.log(3, 'DeckGL root created')();
-  const store = createStore(isExternalOverlay, Boolean(options.forwardViews));
-  const containerInfo: Container = {store};
-
-  /**
-   * Create a new React reconciler container with the following configuration:
-   * - tag: ConcurrentRoot for concurrent mode rendering
-   * - hydration callbacks: null (no SSR hydration)
-   * - isStrictMode: false
-   * - concurrentUpdatesByDefaultOverride: null
-   * - identifierPrefix: empty string
-   * - onUncaughtError: reportError handler
-   * - onCaughtError: reportCaughtError, which skips errors that `DeckGL` rethrows
-   * - onRecoverableError: reportError handler
-   * - transitionCallbacks: null
-   *
-   * @see https://github.com/facebook/react/blob/main/packages/react-noop-renderer/src/createReactNoop.js#L1159
-   */
-  const container = renderer.createContainer(
-    containerInfo,
-    ConcurrentRoot,
-    null,
-    false,
-    null,
-    '',
-    reportError,
-    reportCaughtError,
-    reportError,
-    () => null
-  );
+  const {containerInfo} = container;
+  const {store, createExternalOverlay} = containerInfo;
 
   let configured = false;
+  let unmounted = false;
   // The props of the last configure, to find the ones a later configure removes.
   let previousProps: DeckGLConfiguration = {};
   // Creation-only props this root has already warned about.
@@ -473,23 +317,41 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
    */
   function render(children: ReactNode) {
     if (configured) {
-      renderer.updateContainer(children, container, null, noop);
+      container.render(children);
     } else {
-      renderer.updateContainerSync(children, container, null, noop);
-      renderer.flushSyncWork();
+      container.renderSync(children);
     }
   }
 
-  const root: ReconcilerRoot = {
-    configure,
-    container,
-    createExternalOverlay,
-    isExternalOverlay,
-    containerInfo,
-    render,
-    store
-  };
-  roots.set(node, root);
+  function unmount() {
+    if (unmounted) {
+      return;
+    }
+    // The adapter owns finalization and may be called again through a stale root handle.
+    unmounted = true;
+    log.log(3, 'DeckGL root unmounted')();
+    try {
+      // React effects and overlay detach callbacks need a live Deck.
+      container.unmount();
+    } finally {
+      // The shared renderer skips the empty commit during root teardown.
+      containerInfo.htmlRoots?.forEach(root => root.unmount());
+      containerInfo.htmlRoots = undefined;
+      const state = store.getState();
+      try {
+        state.deckgl?.finalize();
+      } finally {
+        state.setDeckGL(null);
+      }
+    }
+  }
 
-  return root;
+  return {
+    ...container,
+    configure,
+    isExternalOverlay: Boolean(createExternalOverlay),
+    render,
+    store,
+    unmount
+  };
 }

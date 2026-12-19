@@ -7,7 +7,8 @@ import {Layer, View, Widget} from '@deck.gl/core';
 import type {DeckProps, Effect, LayersList} from '@deck.gl/core';
 
 import {warnOnDuplicateIds} from './element-ids';
-import type {Container, Instance, JsxDescriptors, ViewOrViews} from './types';
+import {HtmlNode} from './types';
+import type {Container, DeckDescriptor, Instance, JsxDescriptors, ViewOrViews} from './types';
 
 /**
  * Type guard to check if a node is a View instance.
@@ -61,14 +62,8 @@ export function isLayer(instance: unknown): instance is Layer {
 }
 
 /**
- * Flattens a tree of Instance nodes into a flat array.
- *
- * Performs depth-first traversal to extract all Layer/View nodes from the
- * reconciler tree structure. Optimized using accumulator pattern to avoid
- * O(N*D) allocations from recursive spreading.
- *
- * @param roots - Array of root Instance nodes to flatten
- * @returns Flat array of all Layer and View nodes in depth-first order
+ * Collect visible Deck descriptors in depth-first order and bind each HTML subtree
+ * to its closest view. Call only during commit so discarded renders cannot move DOM content.
  *
  * @example
  * ```typescript
@@ -84,21 +79,29 @@ export function isLayer(instance: unknown): instance is Layer {
  * // [layer1, layer2] - depth-first order
  * ```
  */
-export function flattenTree(roots: Instance[]): Instance['node'][] {
+export function flattenTree(
+  roots: Instance[],
+  visitHtml?: (node: HtmlNode, view: View | undefined, hidden: boolean) => void
+): DeckDescriptor[] {
   // PERF: avoid-allocations.md - accumulator pattern instead of recursive spread
   // Issue: Recursive spread creates O(N*D) allocations for N nodes at depth D
   // Gain: 5-20x speedup for trees with 100+ nodes
-  const result: Instance['node'][] = [];
+  const result: DeckDescriptor[] = [];
 
-  /** Appends each instance's node, then its children's, skipping hidden subtrees. */
-  function flatten(instances: Instance[]): void {
+  // Resolve HTML only on commit. Passing the view down keeps sibling branches independent.
+  function flatten(instances: Instance[], parentView?: View, parentHidden = false): void {
     for (const instance of instances) {
-      if (instance.hidden) {
+      const hidden = parentHidden || Boolean(instance.hidden);
+      const {node, children} = instance;
+      if (node instanceof HtmlNode) {
+        visitHtml?.(node, parentView, hidden);
         continue;
       }
-      result.push(instance.node);
-      if (instance.children.length > 0) {
-        flatten(instance.children);
+      if (!hidden) {
+        result.push(node);
+      }
+      if (children.length > 0) {
+        flatten(children, isView(node) ? node : parentView, hidden);
       }
     }
   }
@@ -125,7 +128,7 @@ export function flattenTree(roots: Instance[]): Instance['node'][] {
  * // layers: [layer1, layer2]
  * ```
  */
-export function organizeList(list: Instance['node'][]) {
+export function organizeList(list: DeckDescriptor[]) {
   // oxlint-disable-next-line unicorn/no-array-reduce
   return list.reduce<JsxDescriptors>(
     (descriptors, node) => {

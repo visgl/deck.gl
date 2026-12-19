@@ -6,8 +6,7 @@
 import {test, expect, vi} from 'vitest';
 import React, {act, createContext, useContext, useState, type ReactNode} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {FiberProvider, useContextBridge} from 'its-fine';
-import {mountReactContent} from '../../../modules/react/src/dom/mount-react-content';
+import {FiberProvider, mountReactContent, useOptionalContextBridge} from '@vis.gl/react-fiber';
 
 // Required by React 19
 // @ts-expect-error undefined global flag
@@ -46,7 +45,7 @@ test('mountReactContent#renders, bridges context, updates and unmounts', async (
   let mounted: ReturnType<typeof mountReactContent> | null = null;
 
   function Capture() {
-    const Bridge = useContextBridge();
+    const Bridge = useOptionalContextBridge();
     if (!mounted) {
       mounted = mountReactContent(target, <Counter label="a" />, Bridge);
     }

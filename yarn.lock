@@ -633,12 +633,10 @@ __metadata:
   dependencies:
     "@types/react": "npm:^19.2.0"
     "@types/react-dom": "npm:^19.2.3"
-    "@types/react-reconciler": "npm:0.33.0"
+    "@vis.gl/react-fiber": "npm:0.0.0"
     client-only: "npm:^0.0.1"
-    its-fine: "npm:^2.0.0"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.5"
-    react-reconciler: "npm:0.33.0"
   peerDependencies:
     "@deck.gl/aggregation-layers": ~10.0.0-alpha
     "@deck.gl/core": ~10.0.0-alpha
@@ -3897,15 +3895,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react-reconciler@npm:0.33.0":
-  version: 0.33.0
-  resolution: "@types/react-reconciler@npm:0.33.0"
-  peerDependencies:
-    "@types/react": "*"
-  checksum: 10c0/190c203d93c0df9a42fabd693ce059dbdf6c53e15eb14502d9e5b946c981231c5846b867de15522ff61368e9218a8508a9db5476f3e47b5d664bbb2c84b31ac7
-  languageName: node
-  linkType: hard
-
 "@types/react-reconciler@npm:^0.28.9":
   version: 0.28.9
   resolution: "@types/react-reconciler@npm:0.28.9"
@@ -4143,6 +4132,22 @@ __metadata:
   checksum: 10c0/fc51c3e3589c33e605a297db7bd5b575b9aa00f14f52014a8f90564957a79c5ed155a34ece504679a3ebf89ce0e8b53061ec0000902697fdf28bd75daac6532d
   languageName: node
   linkType: hard
+
+"@vis.gl/react-fiber@portal:../react-fiber::locator=deck.gl-monorepo%40workspace%3A.":
+  version: 0.0.0-use.local
+  resolution: "@vis.gl/react-fiber@portal:../react-fiber::locator=deck.gl-monorepo%40workspace%3A."
+  dependencies:
+    client-only: "npm:^0.0.1"
+    its-fine: "npm:^2.0.0"
+    react-reconciler: "npm:0.33.0"
+  peerDependencies:
+    react: ^19.2.0
+    react-dom: ^19.2.0
+  dependenciesMeta:
+    esbuild:
+      built: true
+  languageName: node
+  linkType: soft
 
 "@vis.gl/ts-plugins@npm:2.0.0-beta.3":
   version: 2.0.0-beta.3

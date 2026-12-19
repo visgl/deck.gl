@@ -104,8 +104,7 @@ type ConstructorProps<ClassT extends abstract new (...args: never[]) => unknown>
 >;
 
 /**
- * Wraps a view class as a component that renders a `<deckView>` element. Children pass
- * through, as with `<deckView>`.
+ * Wraps a view class as a component. Nested Html uses the committed view for placement.
  */
 export function createViewComponent<ViewClassT extends new (props: never) => View>(
   ViewClass: ViewClassT

@@ -58,6 +58,8 @@ import {MapView} from '@deck.gl/core';
 <deckView view={new MapView({id: 'main-map'})} />;
 ```
 
+Nest [`<Html>`](html.md) inside `<deckView>` to place content in that view. The content inherits the view’s ID.
+
 A view without an `id` gets one from its place in the React tree. Give a view an explicit `id` when a view state, a widget's `viewId` or a `layerFilter` refers to it. See [Ids](./components.md#ids).
 
 ## `<deckWidget>`

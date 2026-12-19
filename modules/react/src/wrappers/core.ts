@@ -34,7 +34,7 @@ export function _CustomProjectionView({
   return renderView(new DeckCustomProjectionView(props), children);
 }
 
-/** Renders `FirstPersonView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
+/** Renders `FirstPersonView` from `@deck.gl/core`; takes the view's props. Nested HTML uses this view. */
 export function FirstPersonView({
   children,
   ...props
@@ -53,12 +53,12 @@ export function GlobeView({
 /** @deprecated Use GlobeView. */
 export const _GlobeView = GlobeView;
 
-/** Renders `MapView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
+/** Scope shared DOM content to this camera. Layers retain their usual view filtering. */
 export function MapView({children, ...props}: MapViewProps & {children?: ReactNode}): ReactElement {
   return renderView(new DeckMapView(props), children);
 }
 
-/** Renders `OrbitView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
+/** Renders `OrbitView` from `@deck.gl/core`; takes the view's props. Nested HTML uses this view. */
 export function OrbitView({
   children,
   ...props
@@ -66,7 +66,7 @@ export function OrbitView({
   return renderView(new DeckOrbitView(props), children);
 }
 
-/** Renders `OrthographicView` from `@deck.gl/core`; takes the view's props. Elements nested in it are not assigned to the view. */
+/** Renders `OrthographicView` from `@deck.gl/core`; takes the view's props. Nested HTML uses this view. */
 export function OrthographicView({
   children,
   ...props

@@ -4,27 +4,21 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 import type {DeckProps, Effect, Layer, View, Widget} from '@deck.gl/core';
+import type {HtmlDeclaration, HtmlRoot} from '../dom/html';
 import type {DeckGLRenderer, Store} from '../shared/index';
-import type {ReactNode} from 'react';
-import type {Fiber} from 'react-reconciler';
+import type {
+  Container as FiberContainer,
+  Instance as FiberInstance,
+  ChildSet as FiberChildSet,
+  ReconcilerRoot as FiberRoot
+} from '@vis.gl/react-fiber';
 
-/**
- * Element type identifier used by the reconciler.
- *
- * Represents the string key used to identify element types (e.g., 'deckLayer', 'deckView')
- * during the reconciliation process.
- */
-export type Type = string;
-
-/**
- * Reconciler container holding shared state.
- *
- * Passed to React reconciler as the root container, providing access to the
- * global store for all reconciler operations.
- */
-export interface Container {
-  /** The root is running effect cleanups before finalizing its Deck. */
-  unmounting?: boolean;
+/** Deck state retained across commits of a single React tree. */
+export interface Container extends FiberContainer {
+  /** Canvas or overlay element identifying this root. */
+  readonly element: RootElement;
+  /** Overlay factory bound to this element for the lifetime of the root. */
+  readonly createExternalOverlay?: CreateExternalOverlay;
 
   /** Root store managing deck.gl state */
   store: Store;
@@ -36,6 +30,11 @@ export interface Container {
    * @internal
    */
   jsxDescriptors?: JsxDescriptors;
+
+  /** Creates a positioned host for each DOM boundary inside DeckGL. */
+  createHtmlRoot?: () => HtmlRoot;
+  /** DOM roots keyed by the mounted Dom component, independent of its enclosing view ID. */
+  htmlRoots?: Map<string, HtmlRoot>;
 
   /**
    * Whether the last update sent `views`. The root sends `null` once after its last view is
@@ -70,114 +69,15 @@ export interface JsxDescriptors {
   widgets: Widget[];
 }
 
-/**
- * Element properties passed to reconciler instances.
- *
- * Generic property bag containing all props passed to layer/view elements.
- * Actual prop types are determined by the specific deck.gl Layer or View.
- */
-export type Props = Record<string, unknown>;
-
-/**
- * Context passed through the reconciler tree during rendering.
- *
- * Provides shared state and tracks whether elements are being rendered
- * inside a View element (affects rendering behavior).
- */
-export interface HostContext {
-  /** Root store for accessing deck.gl state */
-  store: Store;
-
-  /** Whether the current element is nested inside a View element */
-  insideView?: boolean;
+// A DOM boundary participates in the host tree but never enters Deck's descriptor lists.
+export class HtmlNode {
+  constructor(readonly declaration: HtmlDeclaration) {}
 }
 
-/**
- * Reconciler instance representing a rendered element.
- *
- * Each Instance wraps a deck.gl Layer or View and maintains references to
- * its children, forming the reconciler's internal tree structure.
- */
-export interface Instance {
-  /** The underlying deck.gl Layer, View, Widget or effect object */
-  node: Layer | View | Widget | Effect;
-
-  /** Child instances in the reconciler tree */
-  children: Instance[];
-
-  /**
-   * True for the hidden copy React makes while a Suspense boundary shows its fallback.
-   * A hidden instance and its children are not sent to deck.gl.
-   */
-  hidden?: boolean;
-
-  /**
-   * The element's position in the React tree, from which an element without an id gets one.
-   * See `element-ids.ts`.
-   */
-  path?: string[];
-}
-
-/**
- * Text instance type (not supported).
- *
- * React reconciler requires this type, but deck.gl doesn't support text nodes.
- * Text rendering is handled through layer data and text properties instead.
- */
-export type TextInstance = void | never;
-
-/**
- * Collection of child instances in persistence mode.
- *
- * Used by React reconciler to manage children when using persistence mode
- * (where the tree is rebuilt rather than mutated in place).
- */
-export type ChildSet = Instance[];
-
-/**
- * Handle for scheduled timeouts.
- *
- * Return value from setTimeout, used by React reconciler for scheduling
- * deferred work (e.g., Suspense timeouts, transitions).
- */
-export type TimeoutHandle = number;
-
-/**
- * Update payload computed during diffing (always null).
- *
- * React reconciler uses this to pass data from prepareUpdate to commitUpdate.
- * This reconciler uses persistence mode and always creates new instances,
- * so no payload is needed.
- */
-export type UpdatePayload = null;
-
-/**
- * State object tracking pending suspensions during commit phase.
- *
- * React reconciler passes this state through Suspense lifecycle functions
- * (startSuspendingCommit, suspendInstance, waitForCommitToBeReady). For
- * deck.gl renderer, pendingCount is always 0 since layers never suspend.
- */
-export interface SuspendedState {
-  /** Number of pending suspended instances (always 0 for deck.gl layers) */
-  pendingCount: number;
-}
-
-/**
- * Form instance type (not supported).
- *
- * React reconciler requires this type for React 19 form actions support.
- * Deck.gl doesn't support forms, so this is stubbed as never.
- */
-export type FormInstance = never;
-
-/**
- * Transition status type (not supported).
- *
- * React reconciler requires this type for transition tracking.
- * Deck.gl doesn't use transitions, so this is stubbed as null.
- */
-export type TransitionStatus = null;
+export type DeckDescriptor = Layer | View | Widget | Effect;
+export type DeckNode = DeckDescriptor | HtmlNode;
+export type Instance = FiberInstance<DeckNode>;
+export type ChildSet = FiberChildSet<DeckNode>;
 
 /**
  * Valid DOM elements for mounting the reconciler root.
@@ -223,25 +123,13 @@ export type ViewOrViews = View | View[] | null;
  * Created by createRoot, provides methods to configure deck.gl and render
  * React elements into the deck.gl scene. Follows React 18 createRoot API.
  */
-export interface ReconcilerRoot {
+export interface ReconcilerRoot extends FiberRoot<Container> {
   /** Root store managing deck.gl state */
   store: Store;
-
-  /** React Fiber root container (internal reconciler state) */
-  container: Fiber;
-
-  /** @internal Host container used for reconciler commits and teardown. */
-  containerInfo: Container;
-
-  /** Renders React elements into the deck.gl scene */
-  render: (element: ReactNode) => void;
 
   /** Configures the underlying Deck or externally owned overlay instance. */
   configure: (props: DeckGLConfiguration) => void;
 
   /** @internal Whether this root was created for an external overlay control. */
   isExternalOverlay: boolean;
-
-  /** @internal Factory permanently bound to this root, if any. */
-  createExternalOverlay?: CreateExternalOverlay;
 }

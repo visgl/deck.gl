@@ -3,7 +3,6 @@
 // Copyright (c) vis.gl contributors
 
 import {isValidElement, useEffect, useMemo, useRef, type ReactNode} from 'react';
-import type {ContextBridge} from 'its-fine';
 import type {Widget} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {
@@ -11,7 +10,9 @@ import {
   useOptionalContextBridge,
   useRethrowContentError,
   type MountedReactContent
-} from './mount-react-content';
+} from '@vis.gl/react-fiber';
+
+type ContextBridge = ReturnType<typeof useOptionalContextBridge>;
 
 /** Renders a custom widget's UI from the widget deck.gl keeps. */
 export type WidgetRenderFunction<WidgetT extends Widget<any, any>> = (args: {

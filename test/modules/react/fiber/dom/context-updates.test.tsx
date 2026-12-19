@@ -7,8 +7,8 @@
 import {act, render} from '@testing-library/react';
 import {createContext, useContext, useState, type ReactNode} from 'react';
 import {describe, expect, it} from 'vitest';
-import {FiberProvider} from 'its-fine';
-import {createDeckGL, useRootContextBridge} from '@deck.gl/react/dom/components';
+import {FiberProvider, useRootBridge} from '@vis.gl/react-fiber';
+import {createDeckGL} from '@deck.gl/react/dom/components';
 
 /** An overlay that holds no resources. */
 class FakeOverlay {
@@ -68,7 +68,7 @@ describe('context above DeckGL', () => {
     const seen: (readonly unknown[])[] = [];
     /** Reads the bridged values, as `DeckGL` does. */
     function Probe() {
-      seen.push(useRootContextBridge().contextValues);
+      seen.push(useRootBridge().contextValues);
       return null;
     }
     /** A new tree on each call, so the probe renders again even when the theme is the same. */

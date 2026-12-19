@@ -129,6 +129,12 @@ const aliases = {
 // Linked private luma.gl peers must share resource classes and Arrow types with deck.gl.
 const linkedPeerDedupe = ['@luma.gl/core', '@luma.gl/engine', '@luma.gl/graph', '@luma.gl/shaders', 'apache-arrow'];
 
+// The local react-fiber portal has its own development install. Both renderers must
+// use the application's React dispatcher, including during browser tests.
+const reactPeers = ['react', 'react-dom'];
+const fiberEntries = ['@vis.gl/react-fiber', '@vis.gl/react-fiber/context'];
+const sharedPeers = includePrivateModules ? [...linkedPeerDedupe, ...reactPeers] : reactPeers;
+
 // Shared coverage configuration
 const coverageConfig: TestUserConfig["coverage"] = {
   provider: 'v8' as const,
@@ -169,9 +175,7 @@ const optimizeDepsConfig = {
     'react-dom/client',
     'react/jsx-dev-runtime',
     'react/jsx-runtime',
-    'react-reconciler',
-    'react-reconciler/constants.js',
-    'its-fine',
+    ...fiberEntries,
     'client-only',
     'fast-check',
     'mapbox-gl',
@@ -206,7 +210,7 @@ const projects = [
       // Used by test-fast for quick validation
       {
         extends: true,
-        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: sharedPeers},
         test: {
           name: 'node',
           environment: 'node',
@@ -224,9 +228,16 @@ const projects = [
       // renderer's browser tests are `*.spec.tsx` files in the headless project.
       {
         extends: true,
-        resolve: {alias: aliases},
+        resolve: {alias: aliases, dedupe: reactPeers},
         test: {
           name: 'react',
+          // Prebundle CommonJS dependencies with the same React as the test tree.
+          deps: {
+            optimizer: {
+              client: {enabled: true, include: [...fiberEntries, '@testing-library/react']},
+              ssr: {enabled: true, include: fiberEntries}
+            }
+          },
           environment: 'jsdom',
           include: ['test/modules/react/fiber/**/*.test.{ts,tsx}'],
           globals: false,
@@ -248,7 +259,7 @@ const projects = [
       {
         extends: true,
         define: {...renderTestDefine},
-        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: sharedPeers},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
@@ -328,7 +339,7 @@ const projects = [
       // Used by test-browser
       {
         extends: true,
-        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: sharedPeers},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,

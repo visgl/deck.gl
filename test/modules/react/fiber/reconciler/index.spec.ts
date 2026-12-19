@@ -20,18 +20,15 @@ describe('index', () => {
 
   it('should export roots', () => {
     expect(reconcilerModule).toHaveProperty('roots');
-    expect(reconcilerModule.roots).toBeInstanceOf(Map);
+    expect(reconcilerModule.roots.get).toBeTypeOf('function');
+    expect(reconcilerModule.roots.release).toBeTypeOf('function');
   });
 
   it('should export only root lifecycle APIs and internal helpers', () => {
     expect(Object.keys(reconcilerModule).sort()).toEqual([
-      '_RootErrorBoundary',
       '_WIDGET_RENDERER',
       '_createReactRenderedWidgetClass',
-      '_mountReactContent',
-      '_useOptionalContextBridge',
       '_useReactTooltip',
-      '_useRethrowContentError',
       '_useWidgetContentProps',
       '_useWidgetRenderer',
       'createRoot',

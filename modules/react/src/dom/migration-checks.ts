@@ -103,6 +103,16 @@ export function checkDeck9Usage(props: object, children: ReactNode): void {
     );
   }
   for (const child of list) {
+    if (
+      (typeof child === 'string' && child) ||
+      typeof child === 'number' ||
+      typeof child === 'bigint'
+    ) {
+      throw new Error(
+        'Text nodes are not supported. DeckGL renders deck.gl components only; wrap text in <Html>. ' +
+          `See ${MIGRATION_GUIDE}#replace-html-and-function-children`
+      );
+    }
     const advice = isValidElement(child) ? getImportAdvice(child.type) : null;
     if (advice) {
       const name = (child as {type: {layerName?: string; name: string}}).type;

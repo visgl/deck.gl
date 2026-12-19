@@ -4,10 +4,9 @@
 
 import type {Effect, Layer, LayersList, View, Widget} from '@deck.gl/core';
 import {log} from '@deck.gl/core';
-import type {Fiber} from 'react-reconciler';
+import {formatElementId} from '@vis.gl/react-fiber';
 
 import {hasGeneratedEffectId} from '../shared/generated-effect-id';
-import {RootErrorBoundary} from './error-boundary';
 
 /*
  * Ids for elements without one
@@ -77,51 +76,6 @@ import {RootErrorBoundary} from './error-boundary';
  * Generated ids can still equal an id you chose, or one in the `layers` prop. Outside production
  * builds, `warnOnDuplicateIds` reports those collisions.
  */
-
-/** react-reconciler's tags for the root fiber and for a host element, such as `<deckView>`. */
-const HOST_ROOT_TAG = 3;
-const HOST_COMPONENT_TAG = 5;
-
-/**
- * Writes one path segment: `#` and the index for an element without a key, or the key, escaped
- * so that it can never read as an index, a separator or a sublayer suffix.
- */
-export function formatPathSegment(key: string | null, index: number): string {
-  return key === null ? `#${index}` : encodeURIComponent(key).replaceAll('-', '%2D');
-}
-
-/**
- * Lists an element's path segments, from the top of `DeckGL` down to the element.
- * See the format above.
- */
-export function getElementPath(fiber: Fiber): string[] {
-  const segments: string[] = [];
-  for (
-    let node: Fiber | null = fiber;
-    node && node.tag !== HOST_ROOT_TAG && node.type !== RootErrorBoundary;
-    node = node.return
-  ) {
-    segments.push(formatPathSegment(node.key, node.index));
-  }
-  // Rule 3: lone unkeyed fibers under components add nothing, up to the first that is not.
-  // `segments[0]` describes `node`, the deepest fiber not yet dropped.
-  let node = fiber;
-  while (
-    segments[0] === '#0' &&
-    !node.sibling &&
-    node.return &&
-    node.return.tag !== HOST_COMPONENT_TAG
-  ) {
-    segments.shift();
-    node = node.return;
-  }
-  return segments.reverse();
-}
-
-/** Builds an id from deck.gl's default id and the element's path. See the format above. */
-export function formatElementId(base: string, path: readonly string[]): string {
-  return encodeURIComponent(base) + path.map(segment => `/${segment}`).join('');
-}
 
 type ClassWithDefaults = {
   componentName?: string;

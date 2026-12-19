@@ -10,7 +10,7 @@ import {createElement} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {checkDeck9Usage} from '@deck.gl/react/dom/migration-checks';
-import {createInstance, createTextInstance} from '@deck.gl/react/reconciler/config';
+import {deckAdapter} from '@deck.gl/react/reconciler/config';
 import {MIGRATION_GUIDE} from '@deck.gl/react/shared/constants';
 import {ScatterplotLayer} from '@deck.gl/react/wrappers/layers';
 
@@ -81,10 +81,10 @@ describe('deck.gl 9 usage', () => {
   });
 
   it('points HTML and text children to <Html>', () => {
-    expect(() => createInstance('div', {}, {} as never, {} as never, {} as never)).toThrow(
+    expect(() => deckAdapter.createNode('div', {}, [])).toThrow(
       `${MIGRATION_GUIDE}#replace-html-and-function-children`
     );
-    expect(() => createTextInstance()).toThrow(
+    expect(() => checkDeck9Usage({}, 'text')).toThrow(
       `${MIGRATION_GUIDE}#replace-html-and-function-children`
     );
   });
