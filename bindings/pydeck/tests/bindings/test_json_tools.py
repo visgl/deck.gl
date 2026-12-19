@@ -55,11 +55,34 @@ def test_serialize_numpy_non_finite_values_as_null():
             "array": np.array([1.0, np.nan, -np.inf]),
             "scalar": np.float32(np.inf),
             "nested": np.array([[np.nan, 2.0]]),
+            "float64_nan": np.float64("nan"),
+            "float64_inf": np.float64("inf"),
+            "float64_rows": [{"x": np.float64("-inf"), "y": (np.float64(1.5),)}],
+            "object_array": np.array([{"x": np.nan}], dtype=object),
         }
     )
     # Must be valid JSON for JSON.parse, so no bare NaN/Infinity
     actual = json.loads(output, parse_constant=lambda c: pytest.fail(f"invalid JSON constant {c}"))
-    assert actual == {"array": [1.0, None, None], "scalar": None, "nested": [[None, 2.0]]}
+    assert actual == {
+        "array": [1.0, None, None],
+        "scalar": None,
+        "nested": [[None, 2.0]],
+        "float64_nan": None,
+        "float64_inf": None,
+        "float64_rows": [{"x": None, "y": [1.5]}],
+        "object_array": [{"x": None}],
+    }
+
+
+def test_layer_with_non_finite_numpy_float64_data():
+    layer = Layer("ScatterplotLayer", data=[{"radius": np.float64("nan"), "x": np.float64(2.0)}], get_radius="radius")
+    actual = json.loads(layer.to_json(), parse_constant=lambda c: pytest.fail(f"invalid JSON constant {c}"))
+    assert actual["data"] == [{"radius": None, "x": 2.0}]
+
+
+def test_serialize_python_float_nan_unchanged():
+    # Only NumPy values are rewritten; plain Python floats keep json.dumps' output
+    assert serialize({"x": float("nan")}, compact=True) == '{"x":NaN}'
 
 
 def test_serialize_numpy_longdouble():

@@ -79,8 +79,10 @@ def _clean_json_value(value):
     NumPy scalars that ``tolist()`` leaves as-is (e.g. ``np.longdouble``) become
     plain Python numbers, so ``json.dumps`` doesn't call the default hook forever.
     """
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         return [_clean_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _clean_json_value(v) for k, v in value.items()}
     if isinstance(value, np.generic):
         if isinstance(value, np.bool_):
             value = bool(value)
@@ -132,15 +134,39 @@ def default_serialize(o, remap_function=lower_camel_case_keys):
     return attrs
 
 
+def _replace_non_finite_numpy_floats(value):
+    """Replace non-finite NumPy float scalars in nested dicts, lists and tuples with None"""
+    if isinstance(value, np.floating):
+        return float(value) if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _replace_non_finite_numpy_floats(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_replace_non_finite_numpy_floats(v) for v in value]
+    return value
+
+
+def _serialize_non_finite_numpy_floats_as_null(o):
+    return _replace_non_finite_numpy_floats(default_serialize(o))
+
+
 def serialize(serializable, compact=False):
     """Takes a serializable object and JSONifies it"""
-    return json.dumps(
-        serializable,
+    options = dict(
         sort_keys=True,
-        default=default_serialize,
         indent=None if compact else 2,
         separators=(",", ":") if compact else None,
     )
+    try:
+        return json.dumps(serializable, default=default_serialize, allow_nan=False, **options)
+    except ValueError:
+        # np.float64 subclasses float, so json.dumps writes NaN/Infinity for it without calling
+        # default_serialize. Only when the fast pass hits a non-finite float, encode again and
+        # turn those NumPy floats into null. Plain Python floats keep the old output.
+        return json.dumps(
+            _replace_non_finite_numpy_floats(serializable),
+            default=_serialize_non_finite_numpy_floats_as_null,
+            **options,
+        )
 
 
 class JSONMixin(object):
