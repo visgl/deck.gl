@@ -210,15 +210,21 @@ fn project_needs_rotation(commonPosition: vec3<f32>) -> RotationResult {
   };
 }
 
-// Projects a normal vector from the current coordinate system to world space.
-fn project_normal(vector: vec3<f32>) -> vec3<f32> {
-  let normal_modelspace = project.modelMatrix * vec4<f32>(vector, 0.0);
-  var n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
+// Like project_normal, for a normal that already has the model matrix applied.
+// Applies only the projection's scale and rotation.
+fn project_transformed_normal(vector: vec3<f32>) -> vec3<f32> {
+  var n = normalize(vector * project.commonUnitsPerMeter);
   let rotResult = project_needs_rotation(geometry.position.xyz);
   if (rotResult.needsRotation) {
     n = rotResult.transform * n;
   }
   return n;
+}
+
+// Projects a normal vector from the current coordinate system to world space.
+fn project_normal(vector: vec3<f32>) -> vec3<f32> {
+  let normal_modelspace = project.modelMatrix * vec4<f32>(vector, 0.0);
+  return project_transformed_normal(normal_modelspace.xyz);
 }
 
 // Applies a scale offset based on y-offset (dy)

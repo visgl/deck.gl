@@ -38,14 +38,16 @@ void main(void) {
 
   mat3 instanceModelMatrix = mat3(instanceModelMatrixCol0, instanceModelMatrixCol1, instanceModelMatrixCol2);
   vec3 pos = (instanceModelMatrix * positions) * simpleMesh.sizeScale + instanceTranslation;
+  vec3 normal = normalTransform_direction(instanceModelMatrix, normals);
 
   if (simpleMesh.composeModelMatrix) {
     DECKGL_FILTER_SIZE(pos, geometry);
     // using instancePositions as world coordinates
     // when using globe mode, this branch does not re-orient the model to align with the surface of the earth,
-    // except meter offsets, which project_position and project_normal turn to the coordinate origin's frame
-    // call project_normal before setting position to avoid rotation
-    normals_commonspace = project_normal(normalTransform_direction(instanceModelMatrix, normals));
+    // except meter offsets, which project_position and project_transformed_normal turn to the coordinate origin's frame
+    // call project_transformed_normal before setting position to avoid rotation
+    // The model matrix applies after the instance transform, as it does to the positions
+    normals_commonspace = project_transformed_normal(normalTransform_direction(mat3(project.modelMatrix), normal));
     geometry.worldPosition += pos;
     // Identity projection subtracts the viewport origin from the high part first.
     // Keep small mesh offsets separate from large Cartesian anchors until then.
@@ -64,7 +66,8 @@ void main(void) {
     DECKGL_FILTER_SIZE(pos, geometry);
     gl_Position = project_position_to_clipspace(instancePositions, instancePositions64Low, pos, position_commonspace);
     geometry.position = position_commonspace;
-    normals_commonspace = project_normal(normalTransform_direction(instanceModelMatrix, normals));
+    // The model matrix moves only the anchor here, not the mesh offset
+    normals_commonspace = project_transformed_normal(normal);
   }
 
   geometry.normal = normals_commonspace;
