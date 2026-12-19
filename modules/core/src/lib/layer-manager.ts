@@ -274,6 +274,11 @@ export default class LayerManager {
       this._trackRedrawOwners = trackOwners;
       this._updateScope = trackOwners ? new RedrawScope() : null;
       this._redrawScope = trackOwners ? new RedrawScope() : null;
+      // Work queued without tracking has no owner, even after a later camera update.
+      if (trackOwners) {
+        if (this.needsUpdate()) this._updateScope!.add(null);
+        if (this._needsRedraw) this._redrawScope!.add(null);
+      }
       this._layerRedrawScopes = trackOwners ? new WeakMap() : null;
       this._redrawViewId = null;
       this._layerViewIds = {};

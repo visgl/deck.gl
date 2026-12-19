@@ -739,7 +739,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       } else {
         this._cameraScope = null;
         this._lastCameraViewId = null;
-        this._selectivePropsChanged = false;
+        // Keep pending prop invalidation until redraw consumes the current draw plan.
         this._redrawFlags = null;
       }
       this.effectManager!.setProps(resolvedProps);
@@ -2064,7 +2064,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // A user callback may invalidate another canvas after the draw plan was selected.
     if (
       selectiveCanvasId &&
-      (this._selectivePropsChanged || this._cameraScope?.hasPending || this.needsRedraw())
+      (!this.layerManager!._trackRedrawOwners ||
+        this._selectivePropsChanged ||
+        this._cameraScope?.hasPending ||
+        this.needsRedraw())
     ) {
       selectiveCanvasId = null;
     }

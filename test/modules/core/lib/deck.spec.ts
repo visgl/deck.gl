@@ -2236,6 +2236,37 @@ webglTest('Deck#selective multi-canvas preserves global invalidations and callba
       'right'
     ]);
 
+    // Disabling tracking inside a callback must invalidate the already selected target.
+    const originalViewState = viewState;
+    for (const [changeLayers, reenable] of [
+      [false, false],
+      [true, false],
+      [true, true]
+    ]) {
+      reset();
+      before.mockImplementationOnce(() => {
+        deck.setProps({
+          _selectiveRedraw: false,
+          ...(changeLayers ? {layers: makeLayers()} : {})
+        });
+        if (reenable) deck.setProps({_selectiveRedraw: true});
+      });
+      pan();
+      frame();
+      expect.soft(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+      frame();
+      deck.setProps({_selectiveRedraw: true});
+      frame();
+      reset();
+      pan();
+      frame();
+      expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 1]);
+    }
+
+    viewState = originalViewState;
+    deck.setProps({viewState});
+    frame();
+
     // Background state arrival must survive an unrelated camera update.
     reset();
     // @ts-expect-error testing private state

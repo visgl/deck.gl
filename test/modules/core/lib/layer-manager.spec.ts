@@ -407,3 +407,40 @@ test('LayerManager only tracks owners for opted-in multi-canvas WebGL rendering'
     manager.finalize();
   }
 });
+
+for (const pending of ['update', 'redraw']) {
+  test(`LayerManager preserves pending unowned ${pending} when enabling tracking`, () => {
+    const manager = new LayerManager(device, {viewport: new Viewport({id: 'left'})});
+    const props = {_selectiveRedraw: false, _canvases: [document.createElement('canvas')]};
+    try {
+      manager.setProps(props);
+      manager.setLayers([]);
+      manager.needsRedraw({clearRedrawFlags: true});
+      if (pending === 'update') {
+        manager.setNeedsUpdate('background work');
+      } else {
+        manager.setNeedsRedraw('background work');
+      }
+      manager.setProps({...props, _selectiveRedraw: true});
+      manager.setNeedsUpdate('camera update', 'right');
+      manager.updateLayers();
+      const owners: (string | null)[] = [];
+      expect(manager.needsRedraw({clearRedrawFlags: true, layerRedrawOwners: owners})).toBeTruthy();
+      if (device.type === 'webgl') {
+        expect(owners, 'pending work must not inherit the later camera owner').toContain(null);
+      }
+      manager.setNeedsUpdate('next camera update', 'right');
+      manager.updateLayers();
+      const nextOwners: (string | null)[] = [];
+      manager.needsRedraw({clearRedrawFlags: true, layerRedrawOwners: nextOwners});
+      if (device.type === 'webgl') {
+        expect(
+          nextOwners,
+          'consumed background work must not prevent later selective updates'
+        ).toEqual(['right']);
+      }
+    } finally {
+      manager.finalize();
+    }
+  });
+}
