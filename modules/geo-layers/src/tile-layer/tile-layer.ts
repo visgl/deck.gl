@@ -358,7 +358,15 @@ export default class TileLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     const tilesetChanged = this.state.frameNumber !== frameNumber;
 
     if (isLoaded && (loadingStateChanged || tilesetChanged)) {
-      this._onViewportLoad();
+      // User callbacks may invalidate any layer, including another canvas.
+      const manager = this.context.layerManager;
+      const owner = manager._redrawViewId;
+      manager._redrawViewId = null;
+      try {
+        this._onViewportLoad();
+      } finally {
+        manager._redrawViewId = owner;
+      }
     }
 
     if (tilesetChanged) {

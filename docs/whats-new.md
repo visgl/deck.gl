@@ -4,6 +4,8 @@ This page contains highlights of each deck.gl release. Also check our [vis.gl bl
 
 ## deck.gl v10
 
+Experimental [selective multi-canvas redraw](./api-reference/core/deck.md#_selectiveredraw) avoids presenting unchanged canvases during isolated WebGL camera updates.
+
 Target release date: EOY 2026. Alpha releases available.
 
 v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, SQL expression powered big data library. It brings support for non-mercator projection and initial hooks for advanced GPU compute integration.

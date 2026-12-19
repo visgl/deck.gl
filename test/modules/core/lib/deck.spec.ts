@@ -3,11 +3,14 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView} from '@deck.gl/core';
+import {Deck, Layer, log, MapView, WebMercatorViewport} from '@deck.gl/core';
+import {TileLayer} from '@deck.gl/geo-layers';
+import type {WidgetManager} from '../../../../modules/core/src/lib/widget-manager';
+import RedrawScope from '../../../../modules/core/src/lib/redraw-scope';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
-import type {CanvasContext, CanvasContextProps} from '@luma.gl/core';
+import type {CanvasContext, CanvasContextProps, PresentationContext} from '@luma.gl/core';
 import {Device, luma} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
@@ -2142,5 +2145,677 @@ test('Deck waits for asynchronous viewports before initializing and updating lay
     expect(errors).not.toHaveBeenCalled();
   } finally {
     deck.finalize();
+  }
+});
+
+webglTest('Deck#selective multi-canvas preserves global invalidations and callbacks', async () => {
+  const parent = document.createElement('div');
+  document.body.appendChild(parent);
+  const canvases = ['left', 'right'].map(id => {
+    const canvas = document.createElement('canvas');
+    canvas.id = `selective-${id}`;
+    canvas.width = 64;
+    canvas.style.width = '64px';
+    canvas.style.height = '64px';
+    canvas.height = 64;
+    parent.appendChild(canvas);
+    return canvas;
+  });
+  let viewState = {
+    left: {longitude: 0, latitude: 0, zoom: 1},
+    right: {longitude: 10, latitude: 10, zoom: 1}
+  };
+  const makeLayers = () =>
+    ['left', 'right'].map(
+      id =>
+        new ScatterplotLayer({
+          id: `points-${id}`,
+          data: [{position: [0, 0]}],
+          getPosition: d => d.position,
+          getRadius: 100000,
+          getFillColor: [255, 0, 0]
+        })
+    );
+  const before = vi.fn();
+  const after = vi.fn();
+  const deck = new Deck({
+    parent,
+    width: 64,
+    height: 64,
+    useDevicePixels: false,
+    deviceProps: {type: 'webgl'},
+    _canvases: canvases,
+    _selectiveRedraw: true,
+    _layerViewIds: {'points-left': 'left', 'points-right': 'right'},
+    views: ['left', 'right'].map(id => new MapView({id, canvasId: `selective-${id}`})),
+    viewState,
+    layers: makeLayers(),
+    layerFilter: ({layer, viewport}) => layer.id === `points-${viewport.id}`,
+    onBeforeRender: before,
+    onAfterRender: after
+  });
+  try {
+    await waitForRender(deck);
+    // Drive deterministic frames after resource initialization; no animation races.
+    // @ts-expect-error testing private state
+    deck.animationLoop.stop();
+    // @ts-expect-error testing private method
+    const frame = () => deck._onRenderFrame();
+    for (let i = 0; i < 5; i++) frame();
+    const presents = canvases.map(canvas => {
+      // @ts-expect-error testing private state
+      return vi.spyOn(deck._canvasManager.targets[canvas.id].presentationContext, 'present');
+    });
+    // @ts-expect-error testing private state
+    const widgetManager: WidgetManager = deck.widgetManager!;
+    const widgets = vi.spyOn(widgetManager, 'onRedraw');
+    const ownerAdds = vi.spyOn(RedrawScope.prototype, 'add');
+    const reset = () => {
+      presents.forEach(spy => spy.mockClear());
+      before.mockClear();
+      after.mockClear();
+      widgets.mockClear();
+      ownerAdds.mockClear();
+    };
+    const pan = () => {
+      viewState = {
+        ...viewState,
+        right: {...viewState.right, longitude: viewState.right.longitude + 1}
+      };
+      deck.setProps({viewState});
+    };
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 1]);
+    expect(ownerAdds).toHaveBeenCalled();
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(widgets.mock.calls[0][0].viewports.map(viewport => viewport.id)).toEqual([
+      'left',
+      'right'
+    ]);
+
+    // Disabling tracking inside a callback must invalidate the already selected target.
+    const originalViewState = viewState;
+    for (const [changeLayers, reenable] of [
+      [false, false],
+      [true, false],
+      [true, true]
+    ]) {
+      reset();
+      before.mockImplementationOnce(() => {
+        deck.setProps({
+          _selectiveRedraw: false,
+          ...(changeLayers ? {layers: makeLayers()} : {})
+        });
+        if (reenable) deck.setProps({_selectiveRedraw: true});
+      });
+      pan();
+      frame();
+      expect.soft(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+      frame();
+      deck.setProps({_selectiveRedraw: true});
+      frame();
+      reset();
+      pan();
+      frame();
+      expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 1]);
+    }
+
+    viewState = originalViewState;
+    deck.setProps({viewState});
+    frame();
+
+    // Background state arrival must survive an unrelated camera update.
+    reset();
+    // @ts-expect-error testing private state
+    deck.layerManager.getLayers()[0].setState({loaded: true});
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    reset();
+    before.mockImplementationOnce(() => {
+      // @ts-expect-error testing private state
+      deck.layerManager.getLayers()[0].setState({arrivedDuringCallback: true});
+    });
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    frame();
+
+    reset();
+    before.mockImplementationOnce(() => deck.setProps({getCursor: () => 'wait'}));
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    frame();
+
+    reset();
+    pan();
+    deck.redraw('explicit global');
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    reset();
+    pan();
+    deck.setProps({layers: makeLayers()});
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    reset();
+    viewState = {
+      left: {...viewState.left, longitude: 1},
+      right: {...viewState.right, longitude: 20}
+    };
+    deck.setProps({viewState});
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    deck.setProps({_layerViewIds: {'points-right': 'right'}});
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    const layerFilter = deck.props.layerFilter;
+    deck.setProps({
+      _layerViewIds: {'points-left': 'left', 'points-right': 'right'},
+      layerFilter: null
+    });
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    deck.setProps({
+      layerFilter,
+      _layerViewIds: {'points-left': 'missing-view', 'points-right': 'right'}
+    });
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    deck.setProps({_selectiveRedraw: false});
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    expect(ownerAdds).not.toHaveBeenCalled();
+
+    deck.setProps({
+      _selectiveRedraw: true,
+      _layerViewIds: {'points-left': 'left', 'points-right': 'right'}
+    });
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 1]);
+    expect(ownerAdds).toHaveBeenCalled();
+    reset();
+    pan();
+    // Canvas layout invalidation must present every target, even during isolated navigation.
+    // @ts-expect-error testing resize lifecycle
+    deck._updateMultiCanvasDimensions();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    // A widget consuming renderedLayers must receive the complete visibility map.
+    const widget = new FullscreenWidget({id: 'layer-visibility', viewId: 'left'});
+    widget.onRedraw = vi.fn();
+    deck.setProps({widgets: [widget]});
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    const visibility = vi.mocked(widget.onRedraw).mock.lastCall![0].renderedLayers!;
+    expect([...visibility.keys()].map(viewport => viewport.id)).toEqual(['left', 'right']);
+    deck.setProps({widgets: []});
+    frame();
+
+    // A transition on a different canvas is global work, even during a camera gesture.
+    deck.setProps({
+      layers: makeLayers().map(layer =>
+        layer.clone({transitions: {getRadius: 10000}, getRadius: 200000})
+      )
+    });
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    deck.setProps({layers: makeLayers()});
+    frame();
+
+    const customRender = vi.fn();
+    deck.setProps({_customRender: customRender});
+    reset();
+    pan();
+    frame();
+    expect(customRender).toHaveBeenCalledTimes(1);
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 0]);
+    deck.setProps({_customRender: null});
+    frame();
+
+    // Internally controlled cameras use the same invalidation ownership contract.
+    deck.setProps({viewState: null, initialViewState: viewState});
+    frame();
+    reset();
+    // @ts-expect-error exercise controller callback
+    deck._onViewStateChange({
+      viewId: 'right',
+      viewState: {...viewState.right, longitude: 21},
+      interactionState: {}
+    });
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 1]);
+    deck.setProps({viewState});
+    frame();
+
+    // Two independently named views may share one camera state key.
+    deck.setProps({
+      _selectiveRedraw: true,
+      _layerViewIds: {'points-left': 'left', 'points-right': 'right'},
+      views: [
+        new MapView({id: 'left', canvasId: canvases[0].id}),
+        new MapView({id: 'right', canvasId: canvases[1].id, viewState: 'left'})
+      ]
+    });
+    frame();
+    reset();
+    viewState = {...viewState, left: {...viewState.left, longitude: 15}};
+    deck.setProps({viewState});
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+
+    deck.setProps({
+      views: ['left', 'right'].map(id => new MapView({id, canvasId: `selective-${id}`}))
+    });
+    deck._addDefaultEffect({
+      id: 'shared-effect',
+      props: {},
+      setup() {},
+      cleanup() {},
+      preRender() {}
+    });
+    frame();
+    reset();
+    pan();
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+  } finally {
+    vi.restoreAllMocks();
+    finalizeOwnedDeck(deck);
+    parent.remove();
+  }
+});
+
+webglTest(
+  'Deck#late tile arrival during another canvas pan preserves rendered contents',
+  async () => {
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const canvases = ['late-left', 'late-right'].map(id => {
+      const canvas = document.createElement('canvas');
+      canvas.id = id;
+      canvas.width = 64;
+      canvas.style.width = '64px';
+      canvas.style.height = '64px';
+      canvas.height = 64;
+      parent.appendChild(canvas);
+      return canvas;
+    });
+    const delayed = createDeferred<{position: number[]}[]>();
+    let requested = false;
+    const tileLayer = new TileLayer({
+      id: 'late-tiles',
+      maxRequests: 0,
+      minZoom: 0,
+      maxZoom: 0,
+      getTileData: () => {
+        requested = true;
+        return delayed.promise;
+      },
+      renderSubLayers: props =>
+        new ScatterplotLayer(props, {
+          getPosition: d => d.position,
+          getRadius: 2000000,
+          getFillColor: [255, 0, 0]
+        })
+    });
+    let viewState = {
+      'late-left': {longitude: 0, latitude: 0, zoom: 0},
+      'late-right': {longitude: 10, latitude: 10, zoom: 0}
+    };
+    const deck = new Deck({
+      parent,
+      width: 64,
+      height: 64,
+      useDevicePixels: false,
+      deviceProps: {type: 'webgl'},
+      _canvases: canvases,
+      _selectiveRedraw: true,
+      _layerViewIds: {'late-tiles': 'late-left', 'right-points': 'late-right'},
+      views: canvases.map(canvas => new MapView({id: canvas.id, canvasId: canvas.id})),
+      viewState,
+      layers: [
+        tileLayer,
+        new ScatterplotLayer({
+          id: 'right-points',
+          data: [{position: [10, 10]}],
+          getPosition: d => d.position,
+          getRadius: 2000000,
+          getFillColor: [0, 255, 0]
+        })
+      ],
+      layerFilter: ({layer, viewport}) => {
+        while (layer.parent) layer = layer.parent;
+        return viewport.id === (layer.id === 'late-tiles' ? 'late-left' : 'late-right');
+      }
+    });
+    const pixels = (canvas: HTMLCanvasElement) => {
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const context = copy.getContext('2d')!;
+      context.drawImage(canvas, 0, 0);
+      return Array.from(context.getImageData(0, 0, copy.width, copy.height).data);
+    };
+    try {
+      await waitForRender(deck);
+      // @ts-expect-error deterministic manual frames
+      deck.animationLoop.stop();
+      // @ts-expect-error testing frame lifecycle
+      const frame = () => deck._onRenderFrame();
+      for (let i = 0; i < 5; i++) frame();
+      expect(
+        requested,
+        JSON.stringify({
+          selected: tileLayer.state.tileset?.selectedTiles?.map(t => t.index),
+          viewports: deck.getViewports().map(v => ({
+            id: v.id,
+            width: v.width,
+            height: v.height,
+            zoom: (v as WebMercatorViewport).zoom
+          })),
+          state: Boolean(tileLayer.internalState)
+        })
+      ).toBe(true);
+      expect(tileLayer.isLoaded).toBe(false);
+      const emptyLeft = pixels(canvases[0]);
+      const presents = canvases.map(canvas =>
+        vi.spyOn(deck.getCanvasContext(canvas.id) as PresentationContext, 'present')
+      );
+      viewState = {...viewState, 'late-right': {...viewState['late-right'], longitude: 11}};
+      deck.setProps({viewState});
+      frame();
+      expect(presents.map(spy => spy.mock.calls.length)).toEqual([0, 1]);
+      presents.forEach(spy => spy.mockClear());
+
+      delayed.resolve([{position: [0, 0]}]);
+      await sleep(0);
+      viewState = {...viewState, 'late-right': {...viewState['late-right'], longitude: 12}};
+      deck.setProps({viewState});
+      frame();
+      expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+      for (let i = 0; i < 4; i++) {
+        await sleep(0);
+        frame();
+      }
+      expect(tileLayer.isLoaded).toBe(true);
+      // v10 may still be resolving projection resources after tile data arrives.
+      await expect
+        .poll(() => {
+          viewState = {
+            ...viewState,
+            'late-right': {
+              ...viewState['late-right'],
+              longitude: viewState['late-right'].longitude + 0.01
+            }
+          };
+          deck.setProps({viewState});
+          frame();
+          return canvases.map(canvas =>
+            pixels(canvas).some((value, index) => index % 4 < 3 && value > 200)
+          );
+        })
+        .toEqual([true, true]);
+      const selectivePixels = canvases.map(pixels);
+      expect(selectivePixels[0]).not.toEqual(emptyLeft);
+      const center = (32 * 64 + 32) * 4;
+      expect(selectivePixels[0][center]).toBeGreaterThan(200);
+      expect(selectivePixels[1][center + 1]).toBeGreaterThan(200);
+      expect(
+        deck.getViewports().map(viewport => (viewport as WebMercatorViewport).longitude)
+      ).toEqual([0, viewState['late-right'].longitude]);
+
+      // Compare every pixel against the stock complete presentation loop at the same cameras.
+      deck.setProps({_selectiveRedraw: false});
+      frame();
+      expect(canvases.map(pixels)).toEqual(selectivePixels);
+    } finally {
+      vi.restoreAllMocks();
+      finalizeOwnedDeck(deck);
+      parent.remove();
+    }
+  }
+);
+
+webglTest(
+  'Deck#view initialization during another camera change redraws empty canvases',
+  async () => {
+    const pending = createDeferred<void>();
+    let ready = false;
+    class PendingView extends MapView {
+      initialize() {
+        return pending.promise.then(() => {
+          ready = true;
+        });
+      }
+      makeViewport(params: Parameters<MapView['makeViewport']>[0]) {
+        return ready ? super.makeViewport(params) : null;
+      }
+    }
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const canvases = ['pending-left', 'pending-right'].map(id => {
+      const canvas = document.createElement('canvas');
+      canvas.id = id;
+      canvas.style.width = '64px';
+      canvas.style.height = '64px';
+      parent.appendChild(canvas);
+      return canvas;
+    });
+    let viewState = {
+      left: {longitude: 0, latitude: 0, zoom: 1},
+      right: {longitude: 0, latitude: 0, zoom: 1}
+    };
+    const deck = new Deck({
+      parent,
+      width: 64,
+      height: 64,
+      deviceProps: {type: 'webgl'},
+      _canvases: canvases,
+      _selectiveRedraw: true,
+      layers: [],
+      viewState,
+      views: [
+        new PendingView({
+          id: 'left',
+          canvasId: canvases[0].id,
+          clear: true,
+          clearColor: [255, 0, 0, 255]
+        }),
+        new MapView({id: 'right', canvasId: canvases[1].id})
+      ]
+    });
+    try {
+      await waitForRender(deck);
+      // @ts-expect-error deterministic frames
+      deck.animationLoop.stop();
+      // @ts-expect-error deterministic frames
+      const frame = () => deck._onRenderFrame();
+      frame();
+      const presents = canvases.map(canvas =>
+        vi.spyOn(deck.getCanvasContext(canvas.id === 'pending-left' ? 'left' : 'right')!, 'present')
+      );
+      viewState = {...viewState, right: {...viewState.right, longitude: 1}};
+      deck.setProps({viewState});
+      pending.resolve();
+      await sleep(0);
+      frame();
+      expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+      expect(deck.getViewports().map(viewport => viewport.id)).toEqual(['left', 'right']);
+      const pixels = canvases[0].getContext('2d')!.getImageData(32, 32, 1, 1).data;
+      expect([...pixels]).toEqual([255, 0, 0, 255]);
+    } finally {
+      vi.restoreAllMocks();
+      finalizeOwnedDeck(deck);
+      parent.remove();
+    }
+  }
+);
+
+webglTest('Deck#settled cached tile visibility only presents its owning canvas', async () => {
+  const parent = document.createElement('div');
+  document.body.appendChild(parent);
+  const canvases = ['cached-left', 'cached-right'].map(id => {
+    const canvas = document.createElement('canvas');
+    canvas.id = id;
+    canvas.style.width = '64px';
+    canvas.style.height = '64px';
+    parent.appendChild(canvas);
+    return canvas;
+  });
+  const getTileData = vi.fn((tile: Parameters<TileLayer['getTileData']>[0]) => {
+    const {bbox, index} = tile;
+    if (!('west' in bbox)) throw new Error('Expected geographic tile bounds');
+    const points: {position: number[]; color: number[]}[] = [];
+    for (let longitude = -60; longitude <= 60; longitude += 5) {
+      for (let latitude = -10; latitude <= 10; latitude += 5) {
+        if (
+          longitude >= bbox.west &&
+          longitude < bbox.east &&
+          latitude >= bbox.south &&
+          latitude < bbox.north
+        ) {
+          points.push({
+            position: [longitude, latitude],
+            color: index.x ? [0, 0, 255] : [255, 0, 0]
+          });
+        }
+      }
+    }
+    return Promise.resolve(points);
+  });
+  const tileLayer = new TileLayer({
+    id: 'cached-tiles',
+    minZoom: 1,
+    maxZoom: 1,
+    maxRequests: 0,
+    maxCacheSize: 16,
+    getTileData,
+    renderSubLayers: props =>
+      new ScatterplotLayer(props, {
+        getPosition: d => d.position,
+        getFillColor: d => d.color,
+        getRadius: 200000
+      })
+  });
+  let viewState = {
+    left: {longitude: 0, latitude: 0, zoom: 1},
+    right: {longitude: 10, latitude: 10, zoom: 1}
+  };
+  const deck = new Deck({
+    parent,
+    width: 64,
+    height: 64,
+    useDevicePixels: false,
+    deviceProps: {type: 'webgl'},
+    _canvases: canvases,
+    _selectiveRedraw: true,
+    _layerViewIds: {'cached-tiles': 'left', 'cached-right-points': 'right'},
+    views: [
+      new MapView({id: 'left', canvasId: canvases[0].id}),
+      new MapView({id: 'right', canvasId: canvases[1].id})
+    ],
+    viewState,
+    layers: [
+      tileLayer,
+      new ScatterplotLayer({
+        id: 'cached-right-points',
+        data: [{position: [10, 10]}],
+        getPosition: d => d.position,
+        getFillColor: [0, 255, 0],
+        getRadius: 2000000
+      })
+    ],
+    layerFilter: ({layer, viewport}) => {
+      while (layer.parent) layer = layer.parent;
+      return viewport.id === (layer.id === 'cached-tiles' ? 'left' : 'right');
+    }
+  });
+  const pixels = (canvas: HTMLCanvasElement) =>
+    Array.from(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data);
+  const visibleTiles = () =>
+    tileLayer.state
+      .tileset!.tiles.filter(tile => tile.isVisible)
+      .map(tile => tile.id)
+      .sort();
+  try {
+    await waitForRender(deck);
+    // @ts-expect-error deterministic manual frames
+    deck.animationLoop.stop();
+    // @ts-expect-error exercise normal frame lifecycle
+    const frame = () => deck._onRenderFrame();
+    await expect
+      .poll(() => {
+        frame();
+        deck.redraw('initial resource readiness');
+        const image = pixels(canvases[0]);
+        return (
+          tileLayer.isLoaded &&
+          image.some((value, index) => index % 4 === 0 && value > 200) &&
+          image.some((value, index) => index % 4 === 2 && value > 200)
+        );
+      })
+      .toBe(true);
+    for (let i = 0; i < 5; i++) frame();
+    const beforeVisibility = visibleTiles();
+    expect(beforeVisibility).toHaveLength(4);
+    const requests = getTileData.mock.calls.length;
+    const beforePixels = canvases.map(pixels);
+    const presents = canvases.map(canvas =>
+      vi.spyOn(
+        deck.getCanvasContext(
+          canvas.id === 'cached-left' ? 'left' : 'right'
+        ) as PresentationContext,
+        'present'
+      )
+    );
+    viewState = {...viewState, left: {...viewState.left, longitude: 45}};
+    deck.setProps({viewState});
+    frame();
+    expect(presents.map(spy => spy.mock.calls.length)).toEqual([1, 0]);
+    for (let i = 0; i < 4; i++) frame();
+    expect(presents[1]).not.toHaveBeenCalled();
+    expect(getTileData).toHaveBeenCalledTimes(requests);
+    expect(tileLayer.isLoaded).toBe(true);
+    expect(visibleTiles()).toHaveLength(2);
+    expect(visibleTiles()).not.toEqual(beforeVisibility);
+    const selectivePixels = canvases.map(pixels);
+    expect(selectivePixels[0]).not.toEqual(beforePixels[0]);
+    expect(selectivePixels[1]).toEqual(beforePixels[1]);
+    deck.redraw('full redraw pixel comparison');
+    expect(canvases.map(pixels)).toEqual(selectivePixels);
+  } finally {
+    vi.restoreAllMocks();
+    finalizeOwnedDeck(deck);
+    parent.remove();
   }
 });

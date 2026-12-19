@@ -355,6 +355,57 @@ The array of effects to be rendered. A lighting effect will be added if an empty
 
 (Experimental) Render to a custom frame buffer other than to screen.
 
+#### `_selectiveRedraw` (boolean) {#_selectiveredraw}
+
+* Default: `false`
+
+Experimental: redraw only the affected presentation canvas for an isolated camera change.
+Requires WebGL2, [`_canvases`](#_canvases), one independent view per canvas, immutable keyed
+view states, and exclusive layer ownership declared by [`_layerViewIds`](#_layerviewids).
+Single-canvas rendering and applications that do not opt in keep their existing behavior.
+
+Global, mixed or unknown invalidations use a complete redraw. These include asynchronous
+data or view initialization, resize, layer replacement, shared layers, camera aliases,
+transitions, effects, animation, custom rendering and explicit `redraw(reason)` calls.
+Widgets overriding `onRedraw` also require the complete visibility map and use full redraw.
+WebGPU uses the normal full redraw path.
+
+#### `_layerViewIds` (object) {#_layerviewids}
+
+* Default: `{}`
+
+Experimental: map each root layer's unique ID to its exclusive view ID. Sublayers inherit
+the root's ownership. Only used with `_selectiveRedraw`. Missing or invalid ownership,
+or a missing `layerFilter` when layers are present, disables the optimization.
+
+The application must provide a [`layerFilter`](#layerfilter) that restricts each owned
+layer to its declared view. Keep shared layers unowned. The declaration is a rendering
+contract; it does not itself filter rendering or picking. If filter behavior changes,
+submit updated props or request an explicit full redraw. Mutating closure state silently
+cannot be detected by deck.gl.
+
+```js
+const owners = {'left-points': 'left', 'right-points': 'right'};
+const deck = new Deck({
+  deviceProps: {type: 'webgl'},
+  _canvases: [leftCanvas, rightCanvas],
+  views: [
+    new MapView({id: 'left', canvasId: leftCanvas.id}),
+    new MapView({id: 'right', canvasId: rightCanvas.id})
+  ],
+  _selectiveRedraw: true,
+  _layerViewIds: owners,
+  layers,
+  viewState: {left: leftCamera, right: rightCamera},
+  layerFilter: ({layer, viewport}) => {
+    while (layer.parent) layer = layer.parent;
+    return owners[layer.id] === viewport.id;
+  }
+});
+// Submit camera-only updates separately from other props.
+deck.setProps({viewState: {left: leftCamera, right: nextRightCamera}});
+```
+
 #### `_animate` (boolean) {#_animate}
 
 * Default: `false`

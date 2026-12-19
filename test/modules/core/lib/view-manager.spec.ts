@@ -702,3 +702,19 @@ test.each(['synchronous', 'asynchronous'] as const)(
     }
   }
 );
+
+test('ViewManager retains global invalidations after camera changes', () => {
+  const manager = new ViewManager({views: [], viewState: {}, width: 1, height: 1});
+  try {
+    manager.needsRedraw({clearRedrawFlags: true});
+    manager.setNeedsUpdate('viewState changed');
+    expect(manager.hasGlobalRedraw()).toBe(false);
+    manager.setNeedsUpdate('view initialized');
+    expect(manager.needsRedraw()).toBe('viewState changed');
+    expect(manager.hasGlobalRedraw()).toBe(true);
+    manager.needsRedraw({clearRedrawFlags: true});
+    expect(manager.hasGlobalRedraw()).toBe(false);
+  } finally {
+    manager.finalize();
+  }
+});

@@ -69,6 +69,13 @@ export default class EffectManager {
     return this._resolvedEffects;
   }
 
+  /** Only the built-in lighting effect is known to preserve independent canvases. */
+  hasCustomEffects(): boolean {
+    return (
+      this._resolvedEffects.length !== 1 || this._resolvedEffects[0] !== DEFAULT_LIGHTING_EFFECT
+    );
+  }
+
   private _setEffects(effects: Effect[]) {
     const oldEffectsMap: Record<string, Effect> = {};
     for (const effect of this.effects) {

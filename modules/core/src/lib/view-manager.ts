@@ -121,6 +121,8 @@ export default class ViewManager<ViewsT extends View[]> {
   private _viewportMap: {[viewId: string]: Viewport};
   private _isUpdating: boolean;
   private _needsRedraw: string | false;
+  /** Retains non-camera invalidations even when a camera reason was recorded first. */
+  private _globalRedraw = true;
   private _needsUpdate: string | false;
   private _eventManager: EventManager | null;
   private _eventManagers: Record<string, EventManager>;
@@ -204,12 +206,19 @@ export default class ViewManager<ViewsT extends View[]> {
     const redraw = this._needsRedraw;
     if (opts.clearRedrawFlags) {
       this._needsRedraw = false;
+      this._globalRedraw = false;
     }
     return redraw;
   }
 
+  /** Whether any pending viewport invalidation can affect more than the changed camera. */
+  hasGlobalRedraw(): boolean {
+    return this._globalRedraw;
+  }
+
   /** Mark the manager as dirty. Will rebuild all viewports and update controllers. */
   setNeedsUpdate(reason: string): void {
+    this._globalRedraw ||= reason !== 'viewState changed';
     this._needsUpdate = this._needsUpdate || reason;
     this._needsRedraw = this._needsRedraw || reason;
   }
