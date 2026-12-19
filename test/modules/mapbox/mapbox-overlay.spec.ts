@@ -834,7 +834,11 @@ webglTest('MapboxOverlay#interleaved passes pixelSizeSource css-dpr', async () =
   map.painter = {context: {gl}};
   const overlay = new MapboxOverlay({
     interleaved: true,
-    deviceProps: {id: 'mapbox-device', createCanvasContext: {id: 'mapbox-canvas'}},
+    // The map owns its canvas, so the overlay overrides autoResize
+    deviceProps: {
+      id: 'mapbox-device',
+      createCanvasContext: {id: 'mapbox-canvas', autoResize: true}
+    },
     layers: [new ScatterplotLayer()]
   });
 
@@ -845,10 +849,11 @@ webglTest('MapboxOverlay#interleaved passes pixelSizeSource css-dpr', async () =
     expect(deck, 'Deck instance is created').toBeTruthy();
     expect(
       deck.props.deviceProps,
-      'pixelSizeSource is css-dpr in interleaved mode and user device props are kept'
+      'pixelSizeSource is css-dpr, autoResize stays off and other user device props are kept'
     ).toMatchObject({
       id: 'mapbox-device',
-      createCanvasContext: {id: 'mapbox-canvas', pixelSizeSource: 'css-dpr'}
+      type: 'webgl',
+      createCanvasContext: {id: 'mapbox-canvas', pixelSizeSource: 'css-dpr', autoResize: false}
     });
 
     await vi.waitUntil(() => deck.device);
@@ -856,8 +861,8 @@ webglTest('MapboxOverlay#interleaved passes pixelSizeSource css-dpr', async () =
     expect(canvasContext.canvas, 'Device is attached to the map canvas').toBe(canvas);
     expect(
       canvasContext.props,
-      'pixelSizeSource reaches the attached canvas context'
-    ).toMatchObject({id: 'mapbox-canvas', pixelSizeSource: 'css-dpr'});
+      'pixelSizeSource reaches the attached canvas context, which does not resize the map canvas'
+    ).toMatchObject({id: 'mapbox-canvas', pixelSizeSource: 'css-dpr', autoResize: false});
 
     map.removeControl(overlay);
   } finally {
