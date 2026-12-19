@@ -10,6 +10,8 @@ import TabItem from '@theme/TabItem';
 
 Displays a context menu on right-click events with customizable menu items based on picked objects.
 
+The widget prevents the browser menu immediately and picks asynchronously on WebGPU and WebGL2. Only the latest right-click can open the menu. Clicking elsewhere or calling `hide()` dismisses a pending menu.
+
 <Tabs groupId="language">
   <TabItem value="js" label="JavaScript">
 
@@ -139,7 +141,8 @@ const deck = new Deck({
 
 ```tsx
 import React, {useState, useCallback} from 'react';
-import DeckGL, {ContextMenuWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ContextMenuWidget} from '@deck.gl/react/widgets';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import type {PickingInfo} from '@deck.gl/core';
 import '@deck.gl/widgets/stylesheet.css';

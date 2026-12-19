@@ -1,6 +1,6 @@
 # React Widgets
 
-Rendering widget UI with [React](https://react.dev/) lets you build deck.gl widgets with the same components, hooks and state management as the rest of a React application. This guide walks through rendering widget UI with React using the [`useWidget`](../../api-reference/react/use-widget.md) hook and a portal.
+Rendering widget UI with [React](https://react.dev/) lets you build deck.gl widgets with the same components, hooks and state management as the rest of a React application. This guide walks through rendering a custom widget's UI with React using [`@deck.gl/react`](../../api-reference/react/overview.md).
 
 We recommend that users writing their own widgets be familiar with the `Widget` base class. Consider reviewing the [Universal Widgets](./universal-widgets.md) guide first.
 
@@ -8,21 +8,20 @@ We recommend that users writing their own widgets be familiar with the `Widget` 
 
 There are two distinct patterns, and it is important to pick the right one:
 
-1. **Wrap a universal widget in a React component.** The widget renders its own UI (with DOM APIs or [Preact](./preact-widgets.md)); React only manages its lifecycle and props. This is how the widgets exported from `@deck.gl/react` are implemented, and it is a two-line component:
+1. **Wrap a universal widget in a React component.** The widget renders its own UI (with DOM APIs or [Preact](./preact-widgets.md)); React only manages its lifecycle and props. This is how the widgets exported from `@deck.gl/react/widgets` are made, and it takes one line:
 
    ```tsx
-   import {useWidget} from '@deck.gl/react';
-   import {ZoomWidget as _ZoomWidget, type ZoomWidgetProps} from '@deck.gl/widgets';
+   import {createWidgetComponent} from '@deck.gl/react';
+   import {SwitchWidget as DeckSwitchWidget} from './switch-widget';
 
-   export const ZoomWidget = (props: ZoomWidgetProps = {}) => {
-     useWidget(_ZoomWidget, props);
-     return null;
-   };
+   export const SwitchWidget = createWidgetComponent(DeckSwitchWidget);
    ```
 
-   Use this whenever the widget already exists or should also work outside React.
+   `SwitchWidget` is the toggle from [Managing Widget State](./universal-widgets.md#managing-widget-state), which renders its own button. Render it inside `DeckGL` like any other widget component: `<SwitchWidget onChange={setOn} />`. Use this whenever the widget already exists or should also work outside React. See [Custom classes](../../api-reference/react/components.md#custom-classes).
 
-2. **Render the widget's UI with React.** The widget class hooks into deck.gl and hands its root element to React, which renders into it via a portal. This is the subject of the rest of this guide. It is most suitable when you are working on a React application and do not intend to distribute the widget outside of it.
+2. **Render a custom widget's UI with React.** The widget class keeps everything that touches deck.gl, and React renders its UI into the widget's root element. This is the subject of the rest of this guide. It suits a widget written for a React application.
+
+Rendering with React is for your own widgets. The built-in widgets keep their own UI; customize them through their props and [themes](../../api-reference/widgets/styling.md).
 
 ## Why Render Widget UI with React?
 
@@ -35,9 +34,7 @@ Widget UI implemented with React leverages the strengths of React's component mo
 
 ### Prerequisites
 
-Ensure your deck.gl project includes the `@deck.gl/react` package to utilize React-specific utilities, such as the [`useWidget`](../../api-reference/react/use-widget.md) hook.
-
-Install the package if it's not already included:
+Ensure your deck.gl project includes the `@deck.gl/react` package, which provides the `DeckGL` component and the [`createWidgetComponent`](../../api-reference/react/components.md#custom-classes) factory.
 
 ```sh
 npm install @deck.gl/react
@@ -49,7 +46,7 @@ Below is a step-by-step example of a widget that rotates the map with two button
 
 #### Define Your Widget Class
 
-Start by creating the widget class, which must extend the [`Widget`](../../api-reference/core/widget.md) base class. The class is responsible for everything that touches deck.gl: view state, events, and lifecycle. It receives the element React will render into as a prop and returns it from `onAdd`.
+Start by creating the widget class, which must extend the [`Widget`](../../api-reference/core/widget.md) base class. The class is responsible for everything that touches deck.gl: view state, events, and lifecycle. It has no React code.
 
 ```ts
 import {Widget, FlyToInterpolator} from '@deck.gl/core';
@@ -66,43 +63,33 @@ export type RotateWidgetProps = WidgetProps & {
   onRotate?: (params: {viewId: string; bearing: number}) => void;
 };
 
-/** Props only used by the React component, not exposed to applications */
-type RotateWidgetInternalProps = RotateWidgetProps & {
-  element: HTMLDivElement;
-};
-
-export class RotateWidget extends Widget<RotateWidgetInternalProps> {
-  static defaultProps: Required<RotateWidgetInternalProps> = {
+export class RotateWidget extends Widget<RotateWidgetProps> {
+  static defaultProps: Required<RotateWidgetProps> = {
     ...Widget.defaultProps,
     id: 'rotate',
     placement: 'top-right',
     viewId: null,
     step: 90,
-    onRotate: () => {},
-    element: undefined!
+    onRotate: () => {}
   };
 
   className = 'deck-widget-rotate';
   placement: WidgetPlacement = 'top-right';
 
-  constructor(props: RotateWidgetInternalProps) {
+  constructor(props: RotateWidgetProps) {
     super(props);
     this.setProps(this.props);
   }
 
-  setProps(props: Partial<RotateWidgetInternalProps>) {
+  setProps(props: Partial<RotateWidgetProps>) {
     this.placement = props.placement ?? this.placement;
     this.viewId = props.viewId ?? this.viewId;
     super.setProps(props);
   }
 
-  onAdd() {
-    // Hand deck.gl the element that React renders into
-    return this.props.element;
-  }
-
-  onRenderHTML() {
-    // React owns the contents of the root element; nothing to do here
+  onRenderHTML(rootElement: HTMLElement) {
+    // The UI outside React, if the class is also used from plain JavaScript
+    rootElement.textContent = '';
   }
 
   rotate(delta: number) {
@@ -123,88 +110,77 @@ export class RotateWidget extends Widget<RotateWidgetInternalProps> {
 
 Remarks:
 
-* `onRenderHTML` is abstract in `Widget` and must be implemented, even though React renders the UI.
-* Because `onAdd` returns your own element, the base class does not create a root element for you. The `deck-widget` class, `props.className` and `props.style` are therefore *not* applied automatically; apply them in your React component instead (see [Styling](#styling-your-react-component) below).
+* `onRenderHTML` is abstract in `Widget` and must be implemented. The React component below replaces it; it only runs when the class is used without React.
+* Define `onRenderHTML` and `onRemove` as methods, not arrow-function fields, so the React component can extend them.
 * The `rotate` method uses the [view state helpers](./universal-widgets.md#controlling-the-view) on the base class, so it works with both controlled and uncontrolled view state.
 
-#### Create a React Component
+#### Create a Widget Component with `render`
 
-Wrap the widget class in a React component using the [`useWidget`](../../api-reference/react/use-widget.md) hook. The hook creates the widget instance once, adds it to the `DeckGL` parent, calls `setProps` on every render, and removes it on unmount. Render your UI into the element with a [portal](https://react.dev/reference/react-dom/createPortal):
+Make a component from the widget class with `createWidgetComponent`, and pass a `render` function. React renders what it returns into the widget's root element. `render` receives the widget deck.gl keeps, so the UI can call its methods, and the widget's current props:
 
 ```tsx
-import React, {useMemo} from 'react';
-import {createPortal} from 'react-dom';
-import {useWidget} from '@deck.gl/react';
-import {RotateWidget, type RotateWidgetProps} from './rotate-widget';
+import {createWidgetComponent} from '@deck.gl/react';
+import {RotateWidget as DeckRotateWidget} from './rotate-widget';
 
-export const Rotate = (props: RotateWidgetProps = {}) => {
-  const element = useMemo(() => document.createElement('div'), []);
-  const widget = useWidget(RotateWidget, {...props, element});
-
-  return createPortal(
-    <div className={`deck-widget ${props.className ?? ''}`} style={props.style as React.CSSProperties}>
-      <button type="button" style={{pointerEvents: 'auto'}} onClick={() => widget.rotate(-(props.step ?? 90))}>
+export const RotateWidget = createWidgetComponent(DeckRotateWidget, {
+  render: ({widget, props}) => (
+    <>
+      <button type="button" style={{pointerEvents: 'auto'}} onClick={() => widget.rotate(-props.step)}>
         Rotate CCW
       </button>
-      <button type="button" style={{pointerEvents: 'auto'}} onClick={() => widget.rotate(props.step ?? 90)}>
+      <button type="button" style={{pointerEvents: 'auto'}} onClick={() => widget.rotate(props.step)}>
         Rotate CW
       </button>
-    </div>,
-    element
-  );
-};
+    </>
+  )
+});
 ```
+
+The `render` option is experimental.
+
+Render the component inside `DeckGL`. Its props are typed with the `RotateWidgetProps` the class takes, so `<RotateWidget step={45} />` is type checked:
+
+```tsx
+import type {MapViewState} from '@deck.gl/core';
+import {DeckGL} from '@deck.gl/react';
+import {RotateWidget} from './rotate-widget-component';
+
+const INITIAL_VIEW_STATE: MapViewState = {longitude: -122.4, latitude: 37.8, zoom: 11};
+
+export function App() {
+  return (
+    <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+      <RotateWidget id="rotate" step={45} />
+    </DeckGL>
+  );
+}
+```
+
+The base class creates the root element as for any widget, so the `deck-widget` class, the widget's own class name, `props.className` and `props.style` are applied, and the widget sits in the shared widget container at its `placement`. The UI renders with the context of the tree around `DeckGL`, so it can read your application's context, theme provider or store, and an error thrown while rendering it reaches the error boundaries around `DeckGL`. New props reach the widget and the UI, which updates in place and keeps its state.
 
 Remarks:
 
+* deck.gl keeps the first widget with each `id` and passes it the props of each new one. Give the component an `id`.
 * Widget containers have `pointer-events: none` so they do not block interaction with the map. Interactive elements must set `pointer-events: auto`.
-* The component's props are typed with the same `RotateWidgetProps` the widget class exposes, so `<Rotate step={45} />` is type checked.
-* `useWidget` returns the widget instance, so event handlers in your JSX can call its methods directly.
 
-#### Mount the Component as a Deck Child
-
-The [`<DeckGL/>`](../../api-reference/react/deckgl.md) component must be an ancestor of any component that calls `useWidget`. It provides the context that `useWidget` uses to register the widget.
-
-```tsx
-<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-  <Rotate />
-</DeckGL>
-```
-
-> Note: A widget component cannot be nested inside a [JSX view](../../get-started/using-with-react.md#using-jsx-layers-views-and-widgets) such as `<MapView>`; widgets registered there are ignored. Place the widget component directly under `<DeckGL>` and set its [`viewId`](../../api-reference/core/widget.md#viewid) prop instead.
+To attach the widget to one view of several, set its [`viewId`](../../api-reference/core/widget.md#viewid). Nesting the component inside a view component does not attach it to that view.
 
 ```tsx
 <DeckGL views={[new MapView({id: 'main'}), new MapView({id: 'minimap', ...})]}>
-  <MapView id="minimap">
-    <ScatterplotLayer ... />
-  </MapView>
-  <Rotate viewId="minimap" />
+  <RotateWidget id="rotate" viewId="minimap" />
 </DeckGL>
 ```
-
-> Note: When any React widget is in use, the `widgets` prop of `<DeckGL>` is ignored. Wrap universal widgets with `useWidget` (or use the components exported from `@deck.gl/react`) instead of mixing the two.
 
 #### Reading Widget State in React
 
 Widget lifecycle methods run outside React. To reflect deck.gl state in your JSX, mirror it into React state from the widget's callbacks:
 
 ```tsx
-import React, {useMemo, useState} from 'react';
+const [bearing, setBearing] = useState(0);
 
-export const Rotate = (props: RotateWidgetProps = {}) => {
-  const [bearing, setBearing] = useState(0);
-  const element = useMemo(() => document.createElement('div'), []);
-  const widget = useWidget(RotateWidget, {
-    ...props,
-    element,
-    onRotate: params => {
-      setBearing(params.bearing);
-      props.onRotate?.(params);
-    }
-  });
-
-  return createPortal(<div className="deck-widget">Bearing: {bearing.toFixed(0)}°</div>, element);
-};
+<DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
+  <RotateWidget id="rotate" onRotate={params => setBearing(params.bearing)} />
+</DeckGL>;
 ```
 
 For state that changes every frame (for example the current zoom), subclass the widget and override `onViewportChange` to call a setter passed through props, and throttle updates as needed.
@@ -213,23 +189,20 @@ For state that changes every frame (for example the current zoom), subclass the 
 
 #### Adding Inline Styles
 
-Forward the standard `style` prop to your root element so applications can pass inline overrides, exactly as they would to a universal widget:
+Pass inline styles through the component's `style` prop, as for a universal widget. The base class applies them to the widget's root element:
 
 ```tsx
-<Rotate style={{backgroundColor: 'blue', color: 'white'}} />
+<RotateWidget id="rotate" style={{backgroundColor: 'blue', color: 'white'}} />
 ```
 
 #### Adding CSS Classes
 
-Alternatively, add a `className` to your root element along with styles in your stylesheet.
+Alternatively, pass a `className` along with styles in your stylesheet. Elements inside the UI can take classes as usual.
 
 ```tsx
 import './style.css';
 
-export const Rotate = (props: RotateWidgetProps) => {
-  ...
-  return createPortal(<div className="deck-widget custom-rotate-widget">...</div>, element);
-};
+<RotateWidget id="rotate" className="custom-rotate-widget" />;
 ```
 
 ```css
@@ -248,28 +221,22 @@ deck.gl ships a widget stylesheet that the built-in widgets rely on. You can reu
 ```tsx
 import '@deck.gl/widgets/stylesheet.css';
 
-export const Rotate = (props: RotateWidgetProps = {}) => {
-  const element = useMemo(() => document.createElement('div'), []);
-  const widget = useWidget(RotateWidget, {...props, element});
-  return createPortal(
-    // The widget supplies its own root, so add its class name here for CSS targeting
-    <div className="deck-widget deck-widget-rotate">
-      <div className="deck-widget-button-group horizontal">
-        <div className="deck-widget-button">
-          <button type="button" className="deck-widget-icon-button" aria-label="Rotate counter-clockwise" onClick={() => widget.rotate(-90)}>
-            ↺
-          </button>
-        </div>
-        <div className="deck-widget-button">
-          <button type="button" className="deck-widget-icon-button" aria-label="Rotate clockwise" onClick={() => widget.rotate(90)}>
-            ↻
-          </button>
-        </div>
+export const RotateWidget = createWidgetComponent(DeckRotateWidget, {
+  render: ({widget}) => (
+    <div className="deck-widget-button-group horizontal">
+      <div className="deck-widget-button">
+        <button type="button" className="deck-widget-icon-button" aria-label="Rotate counter-clockwise" onClick={() => widget.rotate(-90)}>
+          ↺
+        </button>
       </div>
-    </div>,
-    element
-  );
-};
+      <div className="deck-widget-button">
+        <button type="button" className="deck-widget-icon-button" aria-label="Rotate clockwise" onClick={() => widget.rotate(90)}>
+          ↻
+        </button>
+      </div>
+    </div>
+  )
+});
 ```
 
 ```css

@@ -123,6 +123,9 @@ class TerrainDemo extends Component {
 
   static mapStyle = MAPBOX_STYLES.BLANK;
 
+  /** deck.gl controls this demo's camera. */
+  static mapTip = 'Hold down shift to rotate';
+
   static renderInfo(meta) {
     return (
       <div>

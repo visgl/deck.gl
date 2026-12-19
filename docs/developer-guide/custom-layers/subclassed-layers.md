@@ -9,59 +9,26 @@ good technique to add it.
 
 ## Overriding Attribute Calculation
 
+Before overriding an attribute, check whether the layer already supports the data layout.
+For example, [PathLayer](../../api-reference/layers/path-layer.md#getcolor) accepts one color per vertex.
+The layer tracks where each path starts, including the extra vertices it generates to join a closed loop.
+Writing colors consecutively into a shared array would shift the colors of the next path.
+
 ```js
-// Example to add per-segment color to PathLayer
 import {PathLayer} from '@deck.gl/layers';
 
-// Allow accessor: `getColor` (Function, optional)
-// Returns an color (array of numbers, RGBA) or array of colors (array of arrays).
-export default class MultiColorPathLayer extends PathLayer {
-  initializeState() {
-    super.initializeState();
-    this.getAttributeManager().addInstanced({
-      instanceColors: {
-        size: 4,
-        type: "unorm8",
-        normalized: true,
-        update: this.calculateColors
-      }
-    })
-  }
+const red = [255, 0, 0];
+const blue = [0, 0, 255];
 
-  calculateColors(attribute) {
-    const {data, getPath, getColor} = this.props;
-    const {value} = attribute;
-
-    let i = 0;
-
-    for (const object of data) {
-      const path = getPath(object);
-      const color = getColor(object);
-      if (Array.isArray(color[0])) {
-        if (color.length !== path.length) {
-          throw new Error(`PathLayer getColor() returned a color array, but the number of
-           colors returned doesn't match the number of segments in the path`);
-        }
-        color.forEach((segmentColor) => {
-          value[i++] = segmentColor[0];
-          value[i++] = segmentColor[1];
-          value[i++] = segmentColor[2];
-          value[i++] = isNaN(segmentColor[3]) ? 255 : segmentColor[3];
-        });
-      } else {
-        for (let ptIndex = 1; ptIndex < path.length; ptIndex++) {
-          value[i++] = color[0];
-          value[i++] = color[1];
-          value[i++] = color[2];
-          value[i++] = isNaN(color[3]) ? 255 : color[3];
-        }
-      }
-    }
-  }
-}
+new PathLayer({
+  data: [
+    {path: [[0, 0], [1, 0], [1, 1], [0, 0]], colors: [red, blue, red, red]},
+    {path: [[2, 0], [2, 1]], colors: [blue, blue]}
+  ],
+  getPath: d => d.path,
+  getColor: d => d.colors
+});
 ```
-
-*[Courtesy](https://github.com/visgl/deck.gl/pull/336) of [@dcposch](https://github.com/dcposch).*
 
 ## Overriding Shaders
 
@@ -72,7 +39,7 @@ returns the shaders and modules used by the layer in an object:
 * `vs`: string, GLSL source of the vertex shader
 * `fs`: string, GLSL source of the fragment shader
 * `modules`: Array, list of shader modules to be used
-* `inject`: Object, map from injection points to custom GLSL code to be injected
+* `plugins`: Array of `ShaderPlugin` descriptors contributing modules and injection target injections
 
 Read about [writing your own shaders](./writing-shaders.md).
 
@@ -87,75 +54,39 @@ and `modules` as is. See code example below.
 
 ## Defining Additional Uniforms
 
-The best way to pass additional uniforms to your custom shader is to override
-the `draw()` method:
+Declare the uniform block in a shader module and set its values before drawing.
+This WebGL example tints each point toward red. The plugin adds a fragment shader
+injection while preserving the layer's existing shaders and plugins.
 
 ```js
-/// rounded-rectangle-layer.js
-// Example to draw rounded rectangles instead of circles in ScatterplotLayer
 import {ScatterplotLayer} from '@deck.gl/layers';
-import customFragmentShader from './rounded-rectangle-layer-fragment';
 
-export default RoundedRectangleLayer extends ScatterplotLayer {
+const tint = {
+  name: 'tint',
+  fs: 'layout(std140) uniform tintUniforms { float amount; } tint;',
+  uniformTypes: {amount: 'f32'}
+};
 
-  draw({uniforms}) {
-    super.draw({
-      uniforms:
-        {
-        ...uniforms,
-        cornerRadius: this.props.cornerRadius
-        }
-    })
-  }
+class TintedScatterplotLayer extends ScatterplotLayer {
+  static defaultProps = {tintAmount: {type: 'number', min: 0, max: 1, value: 0.5}};
 
   getShaders() {
-    // use object.assign to make sure we don't overwrite existing fields like `vs`, `modules`...
-    return Object.assign({}, super.getShaders(), {
-      fs: customFragmentShader
-    });
-  }
-}
-
-RoundedRectangleLayer.defaultProps = {
-  // cornerRadius: the amount of rounding at the rectangle corners
-  // 0 - rectangle. 1 - circle.
-  cornerRadius: 0.1
-}
-```
-
-Modified fragment shader that uses this uniform (learn more in [writing your own shaders](./writing-shaders.md)):
-
-```js
-/// rounded-rectangle-layer-fragment.js
-// This is copied and adapted from scatterplot-layer-fragment.glsl.js
-// Modifications are annotated
-export default `\
-#define SHADER_NAME rounded-rectangle-layer-fragment-shader
-
-precision highp float;
-
-uniform float cornerRadius;
-
-varying vec4 vFillColor;
-varying vec2 unitPosition;
-
-void main(void) {
-
-  float distToCenter = length(unitPosition);
-
-  /* Calculate the cutoff radius for the rounded corners */
-  float threshold = sqrt(2.0) * (1.0 - cornerRadius) + 1.0 * cornerRadius;
-  if (distToCenter <= threshold) {
-    gl_FragColor = vFillColor;
-  } else {
-    discard;
+    const shaders = super.getShaders();
+    const plugin = {
+      name: 'tint',
+      module: tint,
+      injections: {
+        'glsl:fs:DECKGL_FILTER_COLOR': 'color.rgb = mix(color.rgb, vec3(1., 0., 0.), tint.amount);'
+      }
+    };
+    return {...shaders, plugins: [...(shaders.plugins || []), plugin]};
   }
 
-  gl_FragColor = picking_filterHighlightColor(gl_FragColor);
-
-  gl_FragColor = picking_filterPickingColor(gl_FragColor);
+  draw(options) {
+    this.setShaderModuleProps({tint: {amount: this.props.tintAmount}});
+    super.draw(options);
+  }
 }
-`;
 ```
 
 ## Defining Additional Attributes
@@ -174,7 +105,7 @@ export default MyPointCloudLayer extends PointCloudLayer {
   initializeState() {
     super.initializeState();
 
-    this.state.attributeManager.addInstanced({
+    this.getAttributeManager().addInstanced({
       instanceRadiusPixels: {size: 1, accessor: 'getRadius'}
     });
   }

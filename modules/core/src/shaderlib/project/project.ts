@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {fp32, ShaderModule} from '@luma.gl/shadertools';
+import {fp32, ShaderModule} from '@luma.gl/shaders';
 import {Buffer} from '@luma.gl/core';
 import geometry from '../misc/geometry';
 import {getUniformsFromViewport} from './viewport-uniforms';
@@ -45,7 +45,7 @@ export default {
   isCustomProjection: (viewport: Viewport): boolean =>
     viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL,
   uniformTypes: {
-    wrapLongitude: 'f32',
+    wrapLongitude: 'i32',
     coordinateFrame: 'i32',
     commonUnitsPerMeter: 'vec3<f32>',
     projectionMode: 'i32',
@@ -61,7 +61,6 @@ export default {
     cameraPosition: 'vec3<f32>',
     coordinateOrigin: 'vec3<f32>',
     commonOrigin: 'vec3<f32>',
-    pseudoMeters: 'f32',
     sizeScaleSize: 'i32',
     sizeScaleTransform: 'vec4<f32>'
   }
