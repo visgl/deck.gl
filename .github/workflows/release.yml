@@ -14,11 +14,12 @@ jobs:
       should_build: ${{ steps.permitted.outputs.result }}
 
     steps:
+      # All branches with their full commit history but no file contents, so that
+      # `git branch --contains` finds a tagged commit behind a branch tip, as in a re-run
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Fetch remote branches
-        run: |
-          git fetch origin --depth=1
+        with:
+          fetch-depth: 0
+          filter: tree:0
 
       - name: Check if on permitted branch
         id: permitted
