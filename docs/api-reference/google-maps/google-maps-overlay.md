@@ -4,7 +4,13 @@ This class implements the [OverlayView](https://developers.google.com/maps/docum
 
 As detailed in the [overview](./overview.md), the overlay supports both Vector and Raster Google map rendering. Depending on the Google Map configuration, the correct deck.gl overlay rendering method will be chosen at runtime.
 
-The overlay creates a new deck when a Vector map falls back to Raster rendering because the browser cannot run it, and when an interleaved Vector map restores a lost WebGL context. The new deck draws the same layers. `onLoad` runs each time the overlay creates a deck.
+The overlay creates a new deck when a Vector map falls back to Raster rendering because the browser cannot run it, and when an interleaved Vector map restores a lost WebGL context. The new deck draws the same layers, with two exceptions: a layer given an in-memory image, such as a `BitmapLayer` whose `image` is a canvas, and a layer whose `data` is an async iterable. Supply new instances of those in `onLoad`, which runs each time the overlay creates a deck:
+
+```ts
+const overlay = new GoogleMapsOverlay({
+  onLoad: () => overlay.setProps({layers: createLayers()})
+});
+```
 
 ## Example
 

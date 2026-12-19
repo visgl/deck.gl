@@ -364,3 +364,64 @@ test('LayerManager#setLayers initializes a removed layer that is added back', ()
 
   layerManager.finalize();
 });
+
+test('LayerManager#setLayers initializes a layer whose finalization threw', () => {
+  class ThrowOnFinalizeLayer extends TestLayer {
+    finalizeState() {
+      throw new Error('finalize failed');
+    }
+  }
+  ThrowOnFinalizeLayer.layerName = 'ThrowOnFinalizeLayer';
+  const layer = new ThrowOnFinalizeLayer({id: 'throws-on-finalize'});
+  const onError = vi.fn();
+
+  const firstManager = new LayerManager(device, {viewport: new Viewport()});
+  firstManager.setProps({onError});
+  firstManager.setLayers([layer]);
+  const firstState = layer.internalState;
+  firstManager.finalize();
+  expect(onError, 'The failed finalization is reported').toHaveBeenCalled();
+  expect(layer.lifecycle).toBe('No longer matched. Awaiting garbage collection');
+
+  const secondManager = new LayerManager(device, {viewport: new Viewport()});
+  secondManager.setLayers([layer]);
+  expect(layer.internalState, 'The second manager gives the layer new state').not.toBe(firstState);
+  expect(layer.lifecycle, 'The layer is initialized again').toBe('Initialized');
+
+  vi.spyOn(layer, 'finalizeState').mockImplementation(() => {});
+  secondManager.finalize();
+});
+
+test('LayerManager#setLayers clears a reused layer state only once', () => {
+  let fail = true;
+  class FailOnceLayer extends TestLayer {
+    initializeState() {
+      if (fail) {
+        fail = false;
+        throw new Error('initialize failed');
+      }
+    }
+  }
+  FailOnceLayer.layerName = 'FailOnceLayer';
+  const layer = new FailOnceLayer({id: 'fails-once'});
+  fail = false;
+  const firstManager = new LayerManager(device, {viewport: new Viewport()});
+  firstManager.setLayers([layer]);
+  firstManager.finalize();
+
+  // The new manager's first initialization throws and leaves the layer's new state in place
+  fail = true;
+  const secondManager = new LayerManager(device, {viewport: new Viewport()});
+  secondManager.setProps({onError: () => {}});
+  secondManager.setLayers([layer]);
+  const stateAfterFailure = layer.internalState;
+  expect(layer.lifecycle, 'The reused layer is no longer marked finalized').not.toBe(
+    'Finalized! Awaiting garbage collection'
+  );
+
+  // A later update keeps that state, so the manager can still finalize it
+  secondManager.setLayers([layer]);
+  expect(layer.internalState).toBe(stateAfterFailure);
+
+  secondManager.finalize();
+});

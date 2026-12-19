@@ -90,7 +90,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 ### Layers
 
-- A layer instance can be drawn by a new `Deck` after the `Deck` that drew it is finalized. [`GoogleMapsOverlay`](./api-reference/google-maps/google-maps-overlay.md) keeps its layers when it replaces its deck after a WebGL context loss or a fallback to a raster map.
+- A layer instance can be drawn by a new `Deck` after the `Deck` that drew it is finalized. [`GoogleMapsOverlay`](./api-reference/google-maps/google-maps-overlay.md) keeps its layers when it replaces its deck after a WebGL context loss or a fallback to a raster map, except layers with an in-memory image or streamed `data`.
 
 - [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
 
