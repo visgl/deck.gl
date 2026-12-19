@@ -38,11 +38,11 @@ fn paraboloid(
     return sourceZ + deltaZ * ratio;
   }
   let unitZ = deltaZ / dh;
-  let p2 = unitZ * unitZ + 1.0;
   let dir = select(0.0, 1.0, deltaZ <= 0.0);
   let z0 = mix(sourceZ, targetZ, dir);
   let r = mix(ratio, 1.0 - ratio, dir);
-  return sqrt(max(r * (p2 - r), 0.0)) * dh + z0;
+  // Keep the small elevation term separate from the unit arc term.
+  return sqrt(max(ratio * (1.0 - ratio) + r * (unitZ * unitZ), 0.0)) * dh + z0;
 }
 
 fn getExtrusionOffset(lineClipspace: vec2<f32>, side: f32, width: f32) -> vec2<f32> {
@@ -80,14 +80,50 @@ fn interpolateFlat(
 
 // Great circle interpolation
 // http://www.movable-type.co.uk/scripts/latlong.html
-fn getAngularDistance(source: vec2<f32>, targetPosition: vec2<f32>) -> f32 {
-  let sourceRadians = radians(source);
-  let targetRadians = radians(targetPosition);
-  let sinHalfDelta = sin((sourceRadians - targetRadians) / 2.0);
-  let sinHalfDeltaSquared = sinHalfDelta * sinHalfDelta;
-  let a = sinHalfDeltaSquared.y +
-    cos(sourceRadians.y) * cos(targetRadians.y) * sinHalfDeltaSquared.x;
-  return 2.0 * asin(sqrt(a));
+fn greatCircleAngle(halfSin: vec2<f32>, cosProduct: f32) -> f32 {
+  let squared = halfSin * halfSin;
+  return 2.0 * asin(sqrt(squared.y + cosProduct * squared.x));
+}
+
+fn greatCircleHeight(source: vec3<f32>, targetPosition: vec3<f32>, angularDistance: f32, ratio: f32, height: f32) -> f32 {
+  if (arc.absoluteHeight != 0) {
+    return mix(source.z, targetPosition.z, ratio) + 4.0 * ratio * (1.0 - ratio) * height;
+  }
+  return paraboloid(angularDistance * EARTH_RADIUS, source.z, targetPosition.z, ratio, height);
+}
+
+const MAX_LOCAL_ARC_DEGREES: f32 = 0.01;
+
+// Target in the east/north/up frame at source.
+fn greatCircleDirection(lat: vec2<f32>, targetCos: f32, delta: vec2<f32>, halfLonSin: f32) -> vec3<f32> {
+  let d = 2.0 * halfLonSin * halfLonSin;
+  return vec3<f32>(targetCos * sin(delta.x), sin(delta.y) + lat.x * targetCos * d,
+    cos(delta.y) - lat.y * targetCos * d);
+}
+
+// Cancellation-safe offsets; the ratio approximation is only used for short arcs.
+fn greatCircleOffset(lat: vec2<f32>, direction: vec3<f32>, t: f32) -> vec2<f32> {
+  let p = mix(vec3<f32>(0.0, 0.0, 1.0), direction, t);
+  let x = lat.y * p.z - lat.x * p.y;
+  let correction = p.x * p.x / (length(vec2<f32>(x, p.x)) + x);
+  return degrees(vec2<f32>(p.x / x, (p.y - lat.x * correction) / (p.z + lat.y * correction)));
+}
+
+fn projectLocalGreatCircle(source: vec3<f32>, targetPosition: vec3<f32>, sourceLow: vec3<f32>,
+  targetLow: vec3<f32>, lat: vec2<f32>, direction: vec3<f32>, angle: f32,
+  height: f32, t: f32) -> vec4<f32> {
+  let z = greatCircleHeight(source, targetPosition, angle, t, height);
+  if (t == 0.0 || t == 1.0) {
+    // Align XY exactly without introducing a separate endpoint height rule.
+    return vec4<f32>(project_position_vec3_f64(vec3<f32>(mix(source.xy, targetPosition.xy, t), z),
+      mix(sourceLow, targetLow, t)), 1.0);
+  }
+  let shift = greatCircleOffset(lat, direction, t);
+  // Work relative to the projection origin before adding small offsets. Apply
+  // the nonlinear projection correction once to the full relative position.
+  let relative = (vec3<f32>(source.xy, z) - project.coordinateOrigin)
+    + vec3<f32>(sourceLow.xy + shift, mix(sourceLow.z, targetLow.z, t));
+  return project_offset_(vec4<f32>(relative, 1.0));
 }
 
 fn interpolateGreatCircle(
@@ -114,18 +150,7 @@ fn interpolateGreatCircle(
     ));
   }
 
-  if (arc.absoluteHeight != 0) {
-    let z = mix(source.z, targetPosition.z, ratio) + 4.0 * ratio * (1.0 - ratio) * height;
-    return vec3<f32>(longitudeLatitude, z);
-  }
-  let z = paraboloid(
-    angularDistance * EARTH_RADIUS,
-    source.z,
-    targetPosition.z,
-    ratio,
-    height
-  );
-  return vec3<f32>(longitudeLatitude, z);
+  return vec3<f32>(longitudeLatitude, greatCircleHeight(source, targetPosition, angularDistance, ratio, height));
 }
 
 @vertex
@@ -153,79 +178,113 @@ fn vertexMain(
     (arc.greatCircle != 0 || project.projectionMode == PROJECTION_MODE_GLOBE) &&
     project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC && project.projectionMode != PROJECTION_MODE_GEODETIC_OFFSETS
   ) {
-    let source = project_globe_(vec3<f32>(attributes.instanceSourcePositions.xy, 0.0));
-    let targetPosition = project_globe_(vec3<f32>(attributes.instanceTargetPositions.xy, 0.0));
-    let angularDistance = getAngularDistance(
-      attributes.instanceSourcePositions.xy,
-      attributes.instanceTargetPositions.xy
-    );
+    let sourcePosition = attributes.instanceSourcePositions;
+    let targetPosition = attributes.instanceTargetPositions;
+    let sourceLow = attributes.instanceSourcePositions64Low;
+    let targetLow = attributes.instanceTargetPositions64Low;
+    let delta = (targetPosition.xy - sourcePosition.xy) + (targetLow.xy - sourceLow.xy);
+    let neighborRatio = select(nextRatio, previousRatio, indexDirection < 0.0);
+    // Keep local samples within Mercator's offset range and away from the seam.
+    if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR_AUTO_OFFSET
+      && all(project.modelMatrix[0] == vec4<f32>(1.0, 0.0, 0.0, 0.0))
+      && all(project.modelMatrix[1] == vec4<f32>(0.0, 1.0, 0.0, 0.0))
+      && all(project.modelMatrix[2] == vec4<f32>(0.0, 0.0, 1.0, 0.0))
+      && all(project.modelMatrix[3] == vec4<f32>(0.0, 0.0, 0.0, 1.0))
+      && abs(sourcePosition.x) < 179.999
+      && abs(targetPosition.x) < 179.999
+      && abs(sourcePosition.y - project.coordinateOrigin.y) < 0.2
+      && abs(sourcePosition.y) < 85.0
+      && max(abs(delta.x), abs(delta.y)) < MAX_LOCAL_ARC_DEGREES) {
+      let d = radians(delta);
+      let latitude = radians(sourcePosition.y);
+      let lat = vec2<f32>(sin(latitude), cos(latitude));
+      let targetCos = cos(latitude + d.y);
+      let halfSin = sin(d * 0.5);
+      let direction = greatCircleDirection(lat, targetCos, d, halfSin.x);
+      let angularDistance = greatCircleAngle(halfSin, lat.y * targetCos);
+      let currentCommon = projectLocalGreatCircle(
+        sourcePosition, targetPosition, sourceLow, targetLow,
+        lat, direction, angularDistance, attributes.instanceHeights, segmentRatio);
+      let neighborCommon = projectLocalGreatCircle(
+        sourcePosition, targetPosition, sourceLow, targetLow,
+        lat, direction, angularDistance, attributes.instanceHeights, neighborRatio);
+      geometry.position = currentCommon;
+      currentClip = project_common_position_to_clipspace(currentCommon);
+      nextClip = project_common_position_to_clipspace(neighborCommon);
+    } else {
+      let source = project_globe_(vec3<f32>(attributes.instanceSourcePositions.xy, 0.0));
+      let targetPosition = project_globe_(vec3<f32>(attributes.instanceTargetPositions.xy, 0.0));
+      let a = radians(attributes.instanceSourcePositions.xy);
+      let b = radians(attributes.instanceTargetPositions.xy);
+      let angularDistance = greatCircleAngle(sin((a - b) * 0.5), cos(a.y) * cos(b.y));
 
-    let previousPosition = interpolateGreatCircle(
-      attributes.instanceSourcePositions,
-      attributes.instanceTargetPositions,
-      source,
-      targetPosition,
-      angularDistance,
-      previousRatio,
-      attributes.instanceHeights
-    );
-    var currentPosition = interpolateGreatCircle(
-      attributes.instanceSourcePositions,
-      attributes.instanceTargetPositions,
-      source,
-      targetPosition,
-      angularDistance,
-      segmentRatio,
-      attributes.instanceHeights
-    );
-    var nextPosition = interpolateGreatCircle(
-      attributes.instanceSourcePositions,
-      attributes.instanceTargetPositions,
-      source,
-      targetPosition,
-      angularDistance,
-      nextRatio,
-      attributes.instanceHeights
-    );
+      let previousPosition = interpolateGreatCircle(
+        attributes.instanceSourcePositions,
+        attributes.instanceTargetPositions,
+        source,
+        targetPosition,
+        angularDistance,
+        previousRatio,
+        attributes.instanceHeights
+      );
+      var currentPosition = interpolateGreatCircle(
+        attributes.instanceSourcePositions,
+        attributes.instanceTargetPositions,
+        source,
+        targetPosition,
+        angularDistance,
+        segmentRatio,
+        attributes.instanceHeights
+      );
+      var nextPosition = interpolateGreatCircle(
+        attributes.instanceSourcePositions,
+        attributes.instanceTargetPositions,
+        source,
+        targetPosition,
+        angularDistance,
+        nextRatio,
+        attributes.instanceHeights
+      );
 
-    if (abs(currentPosition.x - previousPosition.x) > 180.0) {
-      indexDirection = -1.0;
-      isValid = 0.0;
-    } else if (abs(currentPosition.x - nextPosition.x) > 180.0) {
-      indexDirection = 1.0;
-      isValid = 0.0;
+      if (abs(currentPosition.x - previousPosition.x) > 180.0) {
+        indexDirection = -1.0;
+        isValid = 0.0;
+      } else if (abs(currentPosition.x - nextPosition.x) > 180.0) {
+        indexDirection = 1.0;
+        isValid = 0.0;
+      }
+      nextPosition = select(nextPosition, previousPosition, indexDirection < 0.0);
+      nextRatio = select(nextRatio, previousRatio, indexDirection < 0.0);
+
+      if (isValid == 0.0) {
+        // Split at the antimeridian.
+        nextPosition.x += select(360.0, -360.0, nextPosition.x > 0.0);
+        let ratio = (
+          select(-180.0, 180.0, currentPosition.x > 0.0) - currentPosition.x
+        ) / (nextPosition.x - currentPosition.x);
+        currentPosition = mix(currentPosition, nextPosition, ratio);
+        segmentRatio = mix(segmentRatio, nextRatio, ratio);
+      }
+
+      let currentPosition64Low = mix(
+        attributes.instanceSourcePositions64Low,
+        attributes.instanceTargetPositions64Low,
+        segmentRatio
+      );
+      let nextPosition64Low = mix(
+        attributes.instanceSourcePositions64Low,
+        attributes.instanceTargetPositions64Low,
+        nextRatio
+      );
+      let currentProjection = project_position_to_clipspace_and_commonspace(
+        currentPosition,
+        currentPosition64Low,
+        ZERO_OFFSET
+      );
+      currentClip = currentProjection.clipPosition;
+      nextClip = project_position_to_clipspace(nextPosition, nextPosition64Low, ZERO_OFFSET);
+      geometry.position = currentProjection.commonPosition;
     }
-    nextPosition = select(nextPosition, previousPosition, indexDirection < 0.0);
-    nextRatio = select(nextRatio, previousRatio, indexDirection < 0.0);
-
-    if (isValid == 0.0) {
-      // Split at the antimeridian.
-      nextPosition.x += select(360.0, -360.0, nextPosition.x > 0.0);
-      let ratio = (
-        select(-180.0, 180.0, currentPosition.x > 0.0) - currentPosition.x
-      ) / (nextPosition.x - currentPosition.x);
-      currentPosition = mix(currentPosition, nextPosition, ratio);
-      segmentRatio = mix(segmentRatio, nextRatio, ratio);
-    }
-
-    let currentPosition64Low = mix(
-      attributes.instanceSourcePositions64Low,
-      attributes.instanceTargetPositions64Low,
-      segmentRatio
-    );
-    let nextPosition64Low = mix(
-      attributes.instanceSourcePositions64Low,
-      attributes.instanceTargetPositions64Low,
-      nextRatio
-    );
-    let currentProjection = project_position_to_clipspace_and_commonspace(
-      currentPosition,
-      currentPosition64Low,
-      ZERO_OFFSET
-    );
-    currentClip = currentProjection.clipPosition;
-    nextClip = project_position_to_clipspace(nextPosition, nextPosition64Low, ZERO_OFFSET);
-    geometry.position = currentProjection.commonPosition;
   } else {
     var sourceWorld = attributes.instanceSourcePositions;
     var targetWorld = attributes.instanceTargetPositions;
