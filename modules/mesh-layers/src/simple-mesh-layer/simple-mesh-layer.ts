@@ -211,6 +211,16 @@ type _SimpleMeshLayerProps<DataT> = {
    * @default 1
    */
   sizeScale?: number;
+  /**
+   * The minimum size in pixels for one unit of the mesh.
+   * @default 0
+   */
+  sizeMinPixels?: number;
+  /**
+   * The maximum size in pixels for one unit of the mesh.
+   * @default Number.MAX_SAFE_INTEGER
+   */
+  sizeMaxPixels?: number;
 
   /**
    * (Experimental) If rendering only one instance of the mesh, set this to false to treat mesh positions
@@ -242,6 +252,8 @@ const defaultProps: DefaultProps<SimpleMeshLayerProps> = {
   positions: {type: 'object', value: null, optional: true},
   colors: {type: 'object', value: null, optional: true},
   sizeScale: {type: 'number', value: 1, min: 0},
+  sizeMinPixels: {type: 'number', min: 0, value: 0},
+  sizeMaxPixels: {type: 'number', min: 0, value: Number.MAX_SAFE_INTEGER},
 
   // _instanced is a hack to use world position instead of meter offsets in mesh
   // TODO - formalize API
@@ -584,10 +596,12 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
     }
 
     const {viewport, renderPass} = this.context;
-    const {sizeScale, coordinateSystem, _instanced} = this.props;
+    const {sizeScale, sizeMinPixels, sizeMaxPixels, coordinateSystem, _instanced} = this.props;
 
     const simpleMeshProps: SimpleMeshProps = {
       sizeScale,
+      sizeMinPixels,
+      sizeMaxPixels,
       rowIndexOffset: 0,
       composeModelMatrix:
         !_instanced ||

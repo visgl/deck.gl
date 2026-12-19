@@ -37,7 +37,10 @@ void main(void) {
   vColor = vec4(colors * instanceColors.rgb, instanceColors.a);
 
   mat3 instanceModelMatrix = mat3(instanceModelMatrixCol0, instanceModelMatrixCol1, instanceModelMatrixCol2);
-  vec3 pos = (instanceModelMatrix * positions) * simpleMesh.sizeScale + instanceTranslation;
+  float originalSize = project_size_to_pixel(simpleMesh.sizeScale);
+  float clampedSize = clamp(originalSize, simpleMesh.sizeMinPixels, simpleMesh.sizeMaxPixels);
+  float sizeRatio = originalSize == 0.0 ? 0.0 : clampedSize / originalSize;
+  vec3 pos = (instanceModelMatrix * positions) * simpleMesh.sizeScale * sizeRatio + instanceTranslation;
 
   if (simpleMesh.composeModelMatrix) {
     DECKGL_FILTER_SIZE(pos, geometry);
