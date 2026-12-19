@@ -804,7 +804,7 @@ The [Animations and Transitions](../../developer-guide/animations-and-transition
 
 The context object stores information that are shared by all layers.
 
-* `gl` ([WebGL2RenderingContext](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext)) - WebGL context of the current canvas.
+* `device` ([Device](https://luma.gl/docs/api-reference/core/device)) - The luma.gl device of the current canvas.
 * `viewport` ([Viewport](./viewport.md)) - The current viewport
 * `deck` ([Deck](./deck.md)) - The current deck.gl instance
 

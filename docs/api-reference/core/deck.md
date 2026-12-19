@@ -61,7 +61,6 @@ Unlike the other initialization settings in this section, `_canvases` is maintai
 Notes:
 
 * Do not supply `canvas` and `_canvases` together.
-* `_canvases` is not compatible with `gl`.
 * In multi-canvas mode, each canvas gets its own event manager and controller routing.
 * `_canvases: []` keeps the offscreen-backed device path active but does not create any presentation targets.
 
@@ -82,10 +81,6 @@ When a `Device` is supplied, Deck does not destroy it when finalized. While the 
 Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). Standalone Deck uses the best available adapter by default, preferring WebGPU. See [device selection and migration](../../developer-guide/webgpu.md#device-selection-and-migration).
 
 Note that when using WebGL, `props.deviceProps.webgl` can be used to specify [WebGL context attributes](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#contextattributes).
-
-#### `gl` (WebGLContext) {#gl}
-
-WebGL context to use. This prop is deprecated and replaced by `device`.
 
 #### `id` (string) {#id}
 
@@ -118,7 +113,7 @@ new Deck({
 Notes:
 
 - Debug mode is slower as it will use synchronous operations to keep track of GPU state.
-- This option applies when Deck creates a device or attaches to a supplied `gl` context. It does not change an externally supplied `device` or an already initialized device.
+- This option applies when Deck creates a device. It does not change an externally supplied `device` or an already initialized device.
 - `deviceProps.debug`, if supplied, overrides this option.
 
 #### `_typedArrayManagerProps` (object) {#_typedarraymanagerprops}

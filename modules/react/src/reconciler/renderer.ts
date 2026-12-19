@@ -143,15 +143,14 @@ const CREATION_ONLY_PROPS: ReadonlySet<string> = new Set([
   'device',
   'deviceProps',
   'eventRecognizerOptions',
-  'gl',
   'touchAction'
 ]);
 
 /**
- * Creation-only props compared by reference. Devices, promises and WebGL contexts have
- * distinct identities even when their enumerable properties match.
+ * Creation-only props compared by reference. Devices and promises have distinct identities even
+ * when their enumerable properties match.
  */
-const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['device', 'gl']);
+const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['device']);
 
 const CREATION_ONLY_DOCS =
   'https://deck.gl/docs/api-reference/react/deckgl#props-that-only-apply-at-creation';

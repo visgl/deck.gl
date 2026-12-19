@@ -21,7 +21,7 @@ new Deck({deviceProps: {type: 'webgl'}}); // Request WebGL2
 new Deck({deviceProps: {type: 'webgpu'}}); // Require WebGPU
 ```
 
-If the canvas you pass to Deck already has a WebGL2 context, set `deviceProps: {type: 'webgl'}` to reuse it, or pass the existing `gl` or luma.gl `device` directly. A canvas with a WebGL2 context cannot also provide a WebGPU context.
+If the canvas you pass to Deck already has a WebGL2 context, set `deviceProps: {type: 'webgl'}` to reuse it, or pass a luma.gl `device` directly. For a WebGL2 context you already have, `webgl2Adapter.attach(gl)` from `@luma.gl/core/webgl` returns a promise for one. A canvas with a WebGL2 context cannot also provide a WebGPU context.
 
 The [WebGL-only build](./building-apps.md) defaults to WebGL2. Read `device.type` in `onDeviceInitialized` to see which backend a running application uses.
 
