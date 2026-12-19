@@ -21,7 +21,7 @@ const defaultStyle: Partial<CSSStyleDeclaration> = {
 };
 
 /** Content returned by Deck’s getTooltip callback, or null to hide the tooltip. */
-export type TooltipContent =
+export type DeckTooltipContent =
   | null
   | string
   | {
@@ -141,7 +141,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     return !this.pickViewport || viewport.equals(this.pickViewport);
   }
 
-  setTooltip(displayInfo: TooltipContent, x?: number, y?: number): void {
+  setTooltip(displayInfo: DeckTooltipContent, x?: number, y?: number): void {
     const el = this.rootElement;
     if (!el) {
       return;

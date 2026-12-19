@@ -277,8 +277,8 @@ type _GeojsonLayerIconPointProps<FeaturePropertiesT> = {
 
 /** GeoJsonLayer properties forwarded to `TextLayer` if `pointType` is `'text'` */
 type _GeojsonLayerTextPointProps<FeaturePropertiesT> = {
-  /** Text label for each point feature. */
-  getText?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, string>;
+  /** Text label for each point feature. A feature with no text gets no label. */
+  getText?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, string | null | undefined>;
   getTextColor?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, Color>;
   getTextAngle?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;
   getTextSize?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;

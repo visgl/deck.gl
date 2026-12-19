@@ -21,3 +21,22 @@ test('GeoJsonLayer getText and getIcon receive a typed feature', () => {
     }
   });
 });
+
+test('GeoJsonLayer getText accepts an optional property', () => {
+  new GeoJsonLayer<{name?: string; label: string | null}>({
+    data: [],
+    pointType: 'text',
+    getText: f => f.properties.name
+  });
+  new GeoJsonLayer<{name?: string; label: string | null}>({
+    data: [],
+    pointType: 'text',
+    getText: f => f.properties.label
+  });
+  new GeoJsonLayer<{name?: string}>({
+    data: [],
+    pointType: 'icon',
+    // @ts-expect-error a missing icon is an error at run time
+    getIcon: f => f.properties.name
+  });
+});
