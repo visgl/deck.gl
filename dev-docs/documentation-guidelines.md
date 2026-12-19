@@ -9,10 +9,10 @@ These guidelines apply to all documentation, whether it was typed by hand or dra
 
 ## Structure
 
-API reference pages for layers and extensions share one outline, as in [`ScatterplotLayer`](../docs/api-reference/layers/scatterplot-layer.md). The demo, intro and usage example go directly under the page title, without their own headings. The sections after them are `##` headings: keep them as they are and in this order, and leave out the ones that do not apply.
+API reference pages for layers and extensions share one outline, as in [`ScatterplotLayer`](../docs/api-reference/layers/scatterplot-layer.md) and [`DataFilterExtension`](../docs/api-reference/extensions/data-filter-extension.md). The intro, demo and usage example go directly under the page title, without their own headings. Layer and widget pages show the demo first. Extension pages start with the intro, then the demo. The sections after them are `##` headings: keep them as they are and in this order, and leave out the ones that do not apply.
 
-* **Demo** - An embedded demo (see [Demos and figures](#demos-and-figures)).
 * **Intro** - One or two sentences on what the class does and when to use it.
+* **Demo** - An embedded demo (see [Demos and figures](#demos-and-figures)).
 * **Usage example** - A short code example with the recommended settings, in JavaScript, TypeScript and React tabs where the sibling pages have them.
 * **Installation** - The standard npm and script tag block.
 * **Constructor** - One bullet per option (extensions only).
