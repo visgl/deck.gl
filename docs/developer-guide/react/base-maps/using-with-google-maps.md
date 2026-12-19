@@ -28,12 +28,24 @@ guide covers the same integration without `@deck.gl/react`.
 
 `GoogleMapsOverlay` waits for the map to report its rendering type before it creates its deck.gl
 instance. It creates a new instance if the map changes between vector and raster, for example when
-the browser cannot run a vector map, and after the WebGL context is lost.
+the browser cannot run a vector map. In interleaved mode, it also creates one after the WebGL
+context is lost.
 
 :::caution
-The new deck.gl instance draws no layers. The root does not send its JSX layers to it again, so the
-layers stay missing until the overlay is recreated, for example by remounting `DeckGL`. See
-[#11755](https://github.com/visgl/deck.gl/issues/11755).
+The root does not send its JSX layers to the new instance, so they are missing until their props
+change. To draw them again right away, count loads with `onLoad` and add the count to each layer's
+`key`, as the [get-started example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react/google-maps)
+does:
+
+```tsx
+const [loadCount, onLoad] = useReducer((count: number) => count + 1, 0);
+
+<DeckGL map={map} onLoad={onLoad}>
+  <ScatterplotLayer key={`points-${loadCount}`} id="points" data={data} />
+</DeckGL>
+```
+
+See [#11755](https://github.com/visgl/deck.gl/issues/11755).
 :::
 
 `GoogleMapsOverlay` reads `interleaved` when it attaches to the map. When the prop changes, `DeckGL`
