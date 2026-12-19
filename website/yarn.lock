@@ -3170,6 +3170,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@googlemaps/js-api-loader@npm:^2.1.1":
+  version: 2.1.3
+  resolution: "@googlemaps/js-api-loader@npm:2.1.3"
+  dependencies:
+    "@types/google.maps": "npm:^3.65.3"
+  checksum: 10c0/332cddce733684d568a0643a4b6a80f91c3fbaa19a6857263c1c10862d1bbacfecbbc400d22f5f44c1a77d953a126ee25c7d42b8cb876a270ae2c10bfcbac209
+  languageName: node
+  linkType: hard
+
 "@hapi/hoek@npm:^9.0.0, @hapi/hoek@npm:^9.3.0":
   version: 9.3.0
   resolution: "@hapi/hoek@npm:9.3.0"
@@ -7001,6 +7010,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/google.maps@npm:^3.65.3, @types/google.maps@npm:^3.65.5":
+  version: 3.67.1
+  resolution: "@types/google.maps@npm:3.67.1"
+  checksum: 10c0/3624cf0f67fe377297d050576228d89ad100e4f999c11cb57b706edd205d020495168658c167eff1a391c0b61d87ab4e999ac8b4e36f4574bba487756610fb3a
+  languageName: node
+  linkType: hard
+
 "@types/hast@npm:^3.0.0":
   version: 3.0.5
   resolution: "@types/hast@npm:3.0.5"
@@ -7343,6 +7359,20 @@ __metadata:
   version: 1.4.0
   resolution: "@ungap/structured-clone@npm:1.4.0"
   checksum: 10c0/be74a389850d02901c836c07f10c1070d7604dab4070ba3c4b77c91665b90b4175d9f186189a02a399cf054fc051d3251418238564a4491d0164969e05c802a2
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-google-maps@npm:^1.7.1":
+  version: 1.10.2
+  resolution: "@vis.gl/react-google-maps@npm:1.10.2"
+  dependencies:
+    "@googlemaps/js-api-loader": "npm:^2.1.1"
+    "@types/google.maps": "npm:^3.65.5"
+    fast-equals: "npm:^6.0.2"
+  peerDependencies:
+    react: ">=16.8.0 || ^19.0 || ^19.0.0-rc"
+    react-dom: ">=16.8.0 || ^19.0 || ^19.0.0-rc"
+  checksum: 10c0/7b8a518bd1d1914c77791d4b7ad7655f4d709e7b3b4b530cace8f3a3950e5b82e0aac70cfae16480ea27808c4d36a7e8eca181039e5d5462ab80b113f7089f54
   languageName: node
   linkType: hard
 
@@ -10074,6 +10104,13 @@ __metadata:
   version: 3.1.3
   resolution: "fast-deep-equal@npm:3.1.3"
   checksum: 10c0/40dedc862eb8992c54579c66d914635afbec43350afbbe991235fdcb4e3a8d5af1b23ae7e79bef7d4882d0ecee06c3197488026998fb19f72dc95acff1d1b1d0
+  languageName: node
+  linkType: hard
+
+"fast-equals@npm:^6.0.2":
+  version: 6.4.4
+  resolution: "fast-equals@npm:6.4.4"
+  checksum: 10c0/355c72f9ef23202c076bb2e7174e61862bc8d74aba07501259378e4cc3c9f1a1bd9d02855daf43f325bda82d5d5b09ac438aefc998ad92af94909b566f75ac61
   languageName: node
   linkType: hard
 
@@ -14706,6 +14743,7 @@ __metadata:
     "@signalwire/docusaurus-plugin-llms-txt": "npm:^1.2.2"
     "@swc/plugin-styled-components": "npm:12.4.0"
     "@turf/turf": "npm:^7.3.0"
+    "@vis.gl/react-google-maps": "npm:^1.7.1"
     algoliasearch: "npm:^4.18.0"
     algoliasearch-helper: "npm:^3.13.3"
     d3-color: "npm:^3.1.0"

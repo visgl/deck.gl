@@ -10,15 +10,66 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 `PathLayer` with `billboard: true` now draws the requested width instead of multiplying it by the camera's focal distance. In a default `MapView`, billboard paths previously drew 1.5 times too wide. Remove any `widthScale` compensation for this behavior. `widthMinPixels`, `widthMaxPixels` and `PathStyleExtension` dash units follow the corrected width on both WebGL and WebGPU.
 
+### Switching devices
+
+A `Deck` keeps the device it was constructed with. `Deck.setProps({device})` no longer replaces
+it and logs a warning. Call `deck.finalize()` and create a new `Deck`, so the previous instance
+can release its resources.
+
+In React, `device` is read when `DeckGL` mounts. Changing it later has no effect and warns in
+development builds.
+
+| Before | Now |
+| --- | --- |
+| `deck.setProps({device})` to switch devices | `deck.finalize()`, then `new Deck({device})` |
+| `<DeckGL device={device} />` re-rendered with another device | Change the `key` so React remounts it |
+| `<DeckGL device={device} />` mounted before `device` exists | Mount it once the device exists, or pass the device promise |
+
+To switch devices in React, change the `key`. Keep controlled camera state in the parent to
+preserve it across remounts.
+
+```tsx
+<DeckGL key={device.id} device={device} viewState={viewState}
+  onViewStateChange={({viewState}) => setViewState(viewState)} />
+```
+
+A device that arrives after the first render is ignored: `DeckGL` has already created its own.
+Wait for it, or pass the promise from `luma.createDevice()`. A promise has no `id`, so use a
+stable key such as the selected backend.
+
+```tsx
+// Before: Deck switched to the device when it arrived
+const [device, setDevice] = useState<Device>();
+useEffect(() => void luma.createDevice({type}).then(setDevice), [type]);
+return <DeckGL device={device} />;
+
+// Now: mount when the device exists
+return device && <DeckGL key={device.id} device={device} />;
+
+// Or pass the promise
+const devicePromise = useMemo(() => luma.createDevice({type}), [type]);
+return <DeckGL key={type} device={devicePromise} />;
+```
+
 ### Default device
 
 If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
 
-On WebGPU, use `onDeviceInitialized` in place of `onWebGLInitialized`. The `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
+On WebGPU, the `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
 Replace `MVTLayer.getRenderedFeatures()` with `await layer.getRenderedFeaturesAsync()` on WebGPU. The synchronous method requires WebGL2.
 
 `SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### `onWebGLInitialized` and `context.gl`
+
+The deprecated WebGL handles are removed. Read the context from the luma.gl device; `device.handle` is the `WebGL2RenderingContext` when `device.type` is `'webgl'`.
+
+| Removed | Use |
+| --- | --- |
+| `Deck` `onWebGLInitialized` prop | `onDeviceInitialized`, which receives the `device` on both backends |
+| `context.gl` in layers and extensions | `context.device` |
+| `gl` in the `ScenegraphLayer` `_imageBasedLightingEnvironment` callback | `device` |
 
 ### Controller transitions
 
@@ -42,8 +93,7 @@ For [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md) and [MVT2DLayer](
 
 `@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19.2 or later.
 
-- To keep the previous API, change the imports from `@deck.gl/react` to [`@deck.gl/react/legacy`](./api-reference/react/legacy/overview.md). It also requires React 19.2.
-- To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
+- The previous API is removed. To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
 - HTML and function children of `DeckGL` move into [`<Html>`](./api-reference/react/html.md). A function child of `<Html>` receives the view state of its view:
 
 ```tsx
@@ -82,6 +132,19 @@ views: [new MapView({id: 'maplibre'}), minimapView]
 
 Apps that use Mapbox GL JS are not affected.
 
+### Widgets in map control corners
+
+Widgets with `viewId: 'mapbox'` in `MapboxOverlay`, or `viewId: 'maplibre'` in `MapLibreOverlay`, now go in the map's control corners, next to native controls such as `NavigationControl`, instead of over the map canvas. Their order in a corner follows the order in which the overlay and the native controls are added.
+
+```ts
+map.addControl(new MapboxOverlay({
+  widgets: [new ZoomWidget({viewId: 'mapbox', placement: 'top-right'})]
+}));
+map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+```
+
+Before, the `ZoomWidget` was drawn over the canvas in the top-right corner, on top of the `NavigationControl`, and apps moved it aside with CSS such as `.deck-widget-zoom {margin-top: 110px}`. Now it sits above the `NavigationControl`, and that margin no longer applies. Remove such workarounds. To keep a widget over the canvas, remove its `viewId`. See Using Widgets for [Mapbox](./api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](./api-reference/maplibre/overview.md#using-widgets).
+
 ### `deck.gl` package
 
 `DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
@@ -100,6 +163,19 @@ Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/
 ### GlobeView
 
 `GlobeView`, `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore. `_GlobeView`, `_GlobeViewport` and `_GlobeController` remain as deprecated aliases of the same classes and will be removed in a future major release.
+
+### BrushingExtension
+
+`brushingRadius` is now measured in meters on `MapView` below zoom 12. The brushing circle grows by 1/cos(latitude), for example 2x at 60°. Lower a radius that was tuned by eye at low zoom.
+
+### GreatCircleLayer
+
+`GreatCircleLayer`, deprecated since v8.2, is removed from `@deck.gl/geo-layers`, `deck.gl` and `@deck.gl/react/wrappers/geo-layers`.
+
+| Removed | Use |
+| --- | --- |
+| `GreatCircleLayer` | [`ArcLayer`](./api-reference/layers/arc-layer.md) with `greatCircle: true` and `getHeight: 0` |
+| `GreatCircleLayerProps` | `ArcLayerProps` |
 
 ### SQL accessor functions
 
@@ -178,8 +254,7 @@ Graph inspectors are available from `@luma.gl/graph/api/diagnostics`.
 Use `@luma.gl/graph/gpgpu` for evaluator operations.
 WebGPU evaluator operations use `/gpgpu/webgpu`.
 Arrow conversion helpers move to `@luma.gl/graph/arrow`. Test utilities move to
-`@luma.gl/core/test-utils`. The Arrow integration is now published,
-so website builds no longer require a pinned luma.gl source checkout.
+`@luma.gl/core/test-utils`.
 
 Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. For glTF
 loaded through `createScenegraphsFromGLTF`, destroy the returned asset to release
@@ -223,11 +298,11 @@ created through `Layer.getShaders`; see [Shadows](#shadows).
 `Layer.getModels()` now returns luma.gl `GPUVectorModel` instances, the common base
 of both rendering model classes. Narrow to `Model` when accessing material-specific APIs.
 
-`RenderPassParameters.colorMask` is removed in alpha.10. Set `colorMask` on layer
+`RenderPassParameters.colorMask` is removed. Set `colorMask` on layer
 or model pipeline parameters instead. `LayersPassRenderOptions.colorMask` still
 applies to layer draws and preserves masked WebGL attachment clears.
 
-`RenderPass.withParameters` is removed in alpha.11. For custom render-pass state
+`RenderPass.withParameters` is removed. For custom render-pass state
 overrides, save `renderPass.getParameters()`, apply overrides with `setParameters`,
 and restore the saved parameters in a `finally` block. Deck.gl handles this for
 layer and extension draws.
@@ -281,6 +356,15 @@ Import vector and matrix namespaces such as `vec3` and `mat4` from `@math.gl/cor
 
 The `@loaders.gl/gis` helpers move to `@loaders.gl/core/geoarrow`: use `convertGeojsonToBinaryFeatureCollection` and `convertBinaryFeatureCollectionToGeojson` instead of `geojsonToBinary` and `binaryToGeojson`.
 
+### Legacy meter sizes
+
+The `legacyMeterSizes` option, a stop-gap added in v8.5 to keep the earlier approximate meter sizes in `MapView`, is removed. Setting it has no effect, and meter sizes always follow the Web Mercator projection.
+
+| Removed | Use |
+| --- | --- |
+| `legacyMeterSizes` in `MapView` and `WebMercatorViewport` | `radiusUnits`, `widthUnits` or `sizeUnits` set to `'common'` for sizes that should not vary with latitude. See the [unit system](./developer-guide/coordinate-systems.md#supported-units) |
+| `project.pseudoMeters` shader uniform | No replacement |
+
 ### Viewport
 
 #### CRS configuration
@@ -309,6 +393,24 @@ To retain an old degree step `d`, set `resolution: 360 / d`; for example, the fo
 - A widget `id` of `''` or `null` now falls back to the widget's default id, as a view `id` already does. Previously two such widgets shared that id and replaced each other in the `WidgetManager`. Pass a non-empty `id` to tell widgets of the same type apart.
 
 ### Layer
+
+#### Deprecated layer props
+
+These props, deprecated since v7 and v8, are removed. Setting one no longer has any effect.
+
+| Layer | Removed | Use |
+| --- | --- | --- |
+| `ScatterplotLayer` | `strokeWidth` | `getLineWidth` |
+| `ScatterplotLayer` | `outline` | `stroked` |
+| `ScatterplotLayer`, `ColumnLayer`, `GridCellLayer` | `getColor` | `getFillColor` and `getLineColor` |
+| `PointCloudLayer` | `radiusPixels` | `pointSize` |
+| `TextLayer` | `backgroundColor` | `background` and `getBackgroundColor` |
+| `PathLayer`, `TripsLayer` | `rounded` | `jointRounded` and `capRounded` |
+| `GeoJsonLayer` | `getRadius` | `getPointRadius` |
+
+#### `state.attributeManager`
+
+`layer.state.attributeManager` is removed. Call [`layer.getAttributeManager()`](./api-reference/core/layer.md#getattributemanager) in its place.
 
 #### Coordinate and projection constants
 
@@ -362,6 +464,16 @@ const commonPosition2 = layer.projectPosition(lnglat, {
 });
 ```
 
+### Removed deprecated APIs
+
+| Removed | Use |
+| --- | --- |
+| `OPERATION` export | The strings `'draw'`, `'mask'` or `'terrain'` in the `operation` prop |
+| `Layer.isPickable()` | `layer.props.pickable && layer.props.visible` |
+| `Tile3DLayer` `loader` prop | [`loaders`](./api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]` |
+| `compare` on a `'function'` prop in a custom layer's `defaultProps` | `ignore: false` in place of `compare: true` |
+| `_Component` and `_ComponentState` exports of `@deck.gl/core` (internal) | No replacement |
+
 ### PathStyleExtension
 
 With [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) dashes on, `geometry.uv.y` in `PathLayer` shaders is now the geometric distance along the segment, the same as without dashes. Custom shader injections that need the dash coordinate, which also counts Z movement and the parts of the segment removed by camera clipping, should read `vDashSegment.x` (position) and `vDashSegment.y` (segment length) under `#ifdef DASH_ENABLED`.
@@ -390,6 +502,21 @@ A few props behaved differently with `undefined`. To keep that behavior, pass th
 | `touchAction` | `'none'` | The `touch-action` value you want, such as `'manipulation'` |
 
 `null` is unchanged. Props without a default are also unchanged.
+
+### Props removed in earlier releases
+
+deck.gl no longer logs a message when an application sets one of these props, which stopped working in v7 and v8. They are now ignored silently:
+
+| Where | Removed | Use |
+| --- | --- | --- |
+| `Deck` | `onLayerHover`, `onLayerClick` | `onHover`, `onClick` |
+| Any layer | Attributes passed as layer props | `data.attributes` |
+| `shaderAttributes` definition | `offset` | `vertexOffset` or `elementOffset` |
+| `PolygonLayer` | `getLineDashArray` | [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) and `getDashArray` |
+| `Tile3DLayer` | `onTileLoadFail` | `onTileError` |
+| `TerrainLayer` | `workerUrl` | `loadOptions.terrain.workerUrl` |
+
+`getLineDashArray` and `workerUrl` are also removed from the `PolygonLayerProps` and `TerrainLayerProps` types.
 
 ### @deck.gl/test-utils
 
@@ -696,18 +823,23 @@ For more information read the [luma v9 porting guide](https://luma.gl/docs/legac
 
 #### External GL Context
 
-`DeckProps.gl (WebGLRenderingContext)` should be replaced with `device`: [Device](https://luma.gl/docs/api-reference/core/device):
+To reuse an existing WebGL2 context, attach it to a luma.gl [Device](https://luma.gl/docs/api-reference/core/device) and pass the device to `Deck` instead of `gl`.
 
 ```ts
 // deck.gl v9
 import {Deck} from '@deck.gl/core'
 import {luma} from '@luma.gl/core'
-import {webgl2Adapter}'@luma.gl/webgl'
+import {webgl2Adapter} from '@luma.gl/webgl'
 
-new Deck({ 
-  device: await luma.createDevice({adapters: [webgl2Adapter]})
-});
+const canvas = document.querySelector<HTMLCanvasElement>('#myCanvas');
+const gl = canvas?.getContext('webgl2');
+if (!gl) throw new Error('WebGL2 context unavailable');
 
+const device = await luma.attachDevice(gl, {adapters: [webgl2Adapter]});
+new Deck({device});
+```
+
+```ts
 // deck.gl v8
 import {Deck} from '@deck.gl/core/typed'
 
@@ -1151,7 +1283,7 @@ const layer = new Tile3DLayer({
 
 ##### React
 
-- `DeckGL` no longer injects its children with view props (`width`, `height`, `viewState` etc.). If your custom component needs these props, consider using the [ContextProvider](./api-reference/react/legacy/deckgl.md#react-context) or a render callback:
+- `DeckGL` no longer injects its children with view props (`width`, `height`, `viewState` etc.). If your custom component needs these props, consider using the `ContextProvider` prop or a render callback:
 
   ```jsx
   <DeckGL>

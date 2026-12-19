@@ -25,7 +25,7 @@ If the canvas you pass to Deck already has a WebGL2 context, set `deviceProps: {
 
 The [WebGL-only build](./building-apps.md) defaults to WebGL2. Read `device.type` in `onDeviceInitialized` to see which backend a running application uses.
 
-- **Render callbacks.** Use `onDeviceInitialized` for either backend. WebGPU skips `onWebGLInitialized` and supplies no `gl` to `onBeforeRender` or `onAfterRender`.
+- **Render callbacks.** Use `onDeviceInitialized` for either backend. WebGPU supplies no `gl` to `onBeforeRender` or `onAfterRender`.
 - **Picking.** WebGPU requires asynchronous picking and rejects `pickAsync: 'sync'`. Use `await deck.pickObjectAsync(...)` for one object and `await deck.pickObjectsAsync(...)` for a rectangle. Request WebGL2 for synchronous or multi-depth picking. [ContextMenuWidget](../api-reference/widgets/context-menu-widget.md) picks asynchronously on both backends.
 - **Layers and effects.** Check the tables below for the layers, transitions and effects your application uses. Some CARTO layers, attribute transitions, shadows and postprocessing have backend-specific limitations.
 - **Custom shaders and binary data.** Custom layers need WGSL implementations and compatible extension hooks. Test application-supplied buffer layouts on WebGPU, especially external float64 buffers and packed attributes.
@@ -58,7 +58,6 @@ The table below covers the public layer exports from the layer packages. It is d
 | `@deck.gl/mesh-layers` | `SimpleMeshLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/mesh-layers` | `ScenegraphLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `A5Layer` | ✅ | ✅ v9.4 |
-| `@deck.gl/geo-layers` | `GreatCircleLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `S2Layer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `QuadkeyLayer` | ✅ | ✅ v9.4 |
 | `@deck.gl/geo-layers` | `TileLayer` | ✅ | ✅ v9.4 |

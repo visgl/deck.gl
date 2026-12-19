@@ -54,7 +54,7 @@
           ]
         }
       ],
-      "getColor": "@@=rgb",
+      "getFillColor": "@@=rgb",
       "getPosition": "@@=position",
       "getRadius": 100
     },

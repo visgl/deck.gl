@@ -12,13 +12,15 @@ npm install react@^19.2.0 react-dom@^19.2.0 @deck.gl/react@10.0.0-alpha.3 @deck.
 
 For deck.gl 9.4, follow the [deck.gl 9.4 React walkthrough](https://github.com/visgl/deck.gl/blob/v9.4.2/docs/get-started/using-with-react.md). The v10 React component subpaths used below are not available in v9.
 
-The renderer needs React 19.2 or later, and TypeScript 5.3 or later for its types. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](../developer-guide/react/using-with-maps.md) lists what to install.
+The renderer needs React 19.2 or later, and TypeScript 5.3 or later for its types. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](../developer-guide/react/using-with-maps.md) lists what to install.
 
 ## Render on the client {#using-deckgl-with-ssr}
 
 `DeckGL` creates a browser renderer. In an application that uses React Server Components, put `'use client'` at the beginning of the module that imports `DeckGL`, or import it from an existing client-marked module. In traditional SSR without React Server Components, create a map or overlay after hydration in an effect.
 
-Server rendering a `DeckGL` root works without `ssr: false`. The standalone root renders its wrapper and canvas markup, a map root renders no markup, and deck.gl creates the renderer or overlay after hydration.
+Server rendering a `DeckGL` root works without `ssr: false`. The standalone root renders its wrapper and canvas markup, a map root renders no markup, and deck.gl creates the renderer or overlay after hydration. The [Next.js get-started example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react/nextjs) is set up this way.
+
+The standalone root draws its first frame after the page's `load` event. A `DeckGL` that hydrates while the page is still loading, such as next to a slow image or in a streamed response, stays blank until the page finishes loading. To draw right away, pass `deviceProps={{waitForPageLoad: false}}`.
 
 Some of deck.gl's dependencies, such as `d3-scale`, are ES modules only. If server rendering fails with `require() of ES Module`, set `"type": "module"` in your project's `package.json`, or load the component that renders `DeckGL` only on the client.
 
@@ -176,4 +178,4 @@ Callbacks such as `onHover` and `onViewStateChange` can run on every animation f
 - [Components](../api-reference/react/components.md) lists every component subpath.
 - [Debugging](../developer-guide/react/debugging.md) traces a problem through the renderer.
 - The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/get-started/react) are minimal applications, one per base map.
-- To upgrade from deck.gl 9, see [Migrating from the previous API](../developer-guide/react/migrate-from-deckgl-react.md). The previous API is still available from `@deck.gl/react/legacy`.
+- To upgrade from deck.gl 9, see [Migrating from the previous API](../developer-guide/react/migrate-from-deckgl-react.md).

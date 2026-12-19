@@ -250,12 +250,12 @@ webglTest.each(gpuDebugTestCases)(
 webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2')!;
-  const onWebGLInitialized = vi.fn();
+  const onDeviceInitialized = vi.fn();
   const deck = new Deck({
     gl,
     width: 1,
     height: 1,
-    onWebGLInitialized,
+    onDeviceInitialized,
     initialViewState: {longitude: 0, latitude: 0, zoom: 0}
   });
   const loseContext = gl.getExtension('WEBGL_lose_context');
@@ -264,7 +264,8 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
       await waitForRender(deck);
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
-      expect(onWebGLInitialized).toHaveBeenCalledExactlyOnceWith(gl);
+      expect(onDeviceInitialized).toHaveBeenCalledOnce();
+      expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
       deck.setProps({width: 64, height: 32});
       expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
     } finally {
@@ -279,7 +280,6 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
 test('Deck#constructor', async () => {
   const callbacks = {
     onDeviceInitialized: 0,
-    onWebGLInitialized: 0,
     onBeforeRender: 0,
     onResize: 0,
     onLoad: 0
@@ -300,16 +300,12 @@ test('Deck#constructor', async () => {
       layers: [],
 
       onDeviceInitialized: () => callbacks.onDeviceInitialized++,
-      onWebGLInitialized: () => callbacks.onWebGLInitialized++,
       onBeforeRender: () => callbacks.onBeforeRender++,
       onResize: () => callbacks.onResize++,
 
       onAfterRender: () => {
         try {
           expect(callbacks.onDeviceInitialized, 'onDeviceInitialized called').toBe(1);
-          expect(callbacks.onWebGLInitialized, 'onWebGLInitialized called').toBe(
-            device.type === 'webgl' ? 1 : 0
-          );
           expect(callbacks.onLoad, 'onLoad called').toBe(1);
           expect(callbacks.onResize, 'onResize called').toBe(1);
           expect(callbacks.onBeforeRender, 'first draw').toBe(1);
@@ -339,6 +335,91 @@ test('Deck#constructor', async () => {
   });
 
   console.log('Deck constructor did not throw');
+});
+
+test('Deck#waits for the initial device promise and ignores subsequent promises', async () => {
+  const pending = createDeferred<Device>();
+  const onDeviceInitialized = vi.fn();
+  const deck = new Deck({width: 1, height: 1, device: pending.promise, onDeviceInitialized});
+  try {
+    deck.setProps({device});
+    expect(deck.props.device).toBe(pending.promise);
+    expect(deck.isInitialized).toBe(false);
+    expect(onDeviceInitialized).not.toHaveBeenCalled();
+    pending.resolve(device);
+    await waitForRender(deck);
+    expect(onDeviceInitialized).toHaveBeenCalledExactlyOnceWith(device);
+    expect(deck.getCanvas()).toBe(device.getDefaultCanvasContext().canvas);
+    deck.setProps({device: Promise.resolve(device)});
+    await sleep(0);
+    expect(onDeviceInitialized).toHaveBeenCalledOnce();
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#validates a promised device for multi-canvas rendering', async () => {
+  const onError = vi.fn();
+  const invalid = {canvasContext: {}, getDefaultCanvasContext: () => ({offscreenCanvas: null})};
+  const deck = new Deck({
+    _canvases: [],
+    device: Promise.resolve(invalid as unknown as Device),
+    onError
+  });
+  try {
+    await sleep(0);
+    expect(onError).toHaveBeenCalledOnce();
+    expect(deck.isInitialized).toBe(false);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#reports a rejected device promise once', async () => {
+  const error = new Error('Device unavailable');
+  const onError = vi.fn();
+  const deck = new Deck({device: Promise.reject(error), onError});
+  try {
+    await sleep(0);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(deck.isInitialized).toBe(false);
+  } finally {
+    deck.finalize();
+  }
+});
+
+test('Deck#ignores a device that resolves after finalization', async () => {
+  const pending = createDeferred<Device>();
+  const deck = new Deck({device: pending.promise});
+  deck.finalize();
+  pending.resolve(device);
+  await sleep(0);
+  expect(deck.isInitialized).toBe(false);
+  expect(deck.getCanvas()).toBeNull();
+});
+
+test('Deck#setProps keeps the original device, canvas and managers', async () => {
+  const deck = new Deck({width: 1, height: 1, device});
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  try {
+    await waitForRender(deck);
+    const canvas = deck.getCanvas();
+    const manager = deck.layerManager;
+    const other = {id: 'another-device'} as Device;
+    // Resending the device Deck already has is not a switch.
+    deck.setProps({device});
+    expect(warn).not.toHaveBeenCalled();
+    deck.setProps({device: other, pickingRadius: 7});
+    expect(warn, 'warns that the device cannot change').toHaveBeenCalledOnce();
+    expect(deck.props.pickingRadius).toBe(7);
+    expect(deck.props.device).toBe(device);
+    expect(deck.device).toBe(device);
+    expect(deck.getCanvas()).toBe(canvas);
+    expect(deck.layerManager).toBe(manager);
+  } finally {
+    warn.mockRestore();
+    deck.finalize();
+  }
 });
 
 test('Deck wires mjolnir requireFailure between recognizers', async () => {
@@ -1599,6 +1680,26 @@ test('Deck#view getters before initialization', () => {
   }
 });
 
+test('Deck#picking before initialization', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new MapView({id: 'map'}),
+    viewState: {longitude: 0, latitude: 0, zoom: 12}
+  });
+  try {
+    expect(deck.isInitialized, 'deck is not initialized yet').toBe(false);
+    expect(deck.pickObject({x: 0, y: 0}), 'pickObject returns null').toBeNull();
+    expect(deck.pickMultipleObjects({x: 0, y: 0}), 'pickMultipleObjects returns []').toEqual([]);
+    expect(deck.pickObjects({x: 0, y: 0}), 'pickObjects returns []').toEqual([]);
+    expect(await deck.pickObjectAsync({x: 0, y: 0}), 'pickObjectAsync resolves null').toBeNull();
+    expect(await deck.pickObjectsAsync({x: 0, y: 0}), 'pickObjectsAsync resolves []').toEqual([]);
+  } finally {
+    deck.finalize();
+  }
+});
+
 test('Deck#getView with single view', async () => {
   await new Promise<void>((resolve, reject) => {
     const deck = new Deck({
@@ -1622,6 +1723,42 @@ test('Deck#getView with single view', async () => {
 
           const unknownView = deck.getView('unknown');
           expect(unknownView, 'getView returns undefined for unknown id').toBeFalsy();
+
+          deck.finalize();
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      }
+    });
+  });
+});
+
+test('Deck#controller prop does not modify the views array', async () => {
+  const mapView = new MapView({id: 'map'});
+  const views: MapView[] = [mapView];
+  Object.freeze(views);
+
+  await new Promise<void>((resolve, reject) => {
+    const deck = new Deck({
+      device,
+      width: 1,
+      height: 1,
+
+      views,
+      controller: true,
+
+      viewState: {
+        longitude: 0,
+        latitude: 0,
+        zoom: 12
+      },
+
+      onLoad: () => {
+        try {
+          expect(views[0], 'views array is unchanged').toBe(mapView);
+          expect(mapView.props.controller, 'original view is unchanged').toBeFalsy();
+          expect(deck.getView('map')?.props.controller, 'controller is applied').toBeTruthy();
 
           deck.finalize();
           resolve();
@@ -1669,6 +1806,116 @@ test('Deck#getView with multiple views', async () => {
       }
     });
   });
+});
+
+test('Deck#cursor is only written when it changes', async () => {
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    getCursor: ({isHovering}) => (isHovering ? 'pointer' : 'grab')
+  });
+  await waitForRender(deck);
+
+  const {style} = deck.getCanvas()!;
+  let cursorWrites = 0;
+  Object.defineProperty(style, 'cursor', {
+    configurable: true,
+    get: () => style.getPropertyValue('cursor'),
+    set: value => {
+      cursorWrites++;
+      style.setProperty('cursor', value);
+    }
+  });
+
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  expect(style.cursor, 'cursor is set').toBe('grab');
+  expect(cursorWrites, 'unchanged cursor is not written').toBe(0);
+
+  // @ts-expect-error testing private state
+  deck.cursorState.isHovering = true;
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  expect(style.cursor, 'cursor is updated').toBe('pointer');
+  expect(cursorWrites, 'changed cursor is written once').toBe(1);
+
+  delete (style as {cursor?: string}).cursor;
+  deck.finalize();
+});
+
+webglTest('Deck#cursor is only written when it changes on multiple canvases', async () => {
+  const parent = document.createElement('div');
+  document.body.appendChild(parent);
+  const canvases = ['deck-test-cursor-a', 'deck-test-cursor-b'].map(id => {
+    const canvas = document.createElement('canvas');
+    canvas.id = id;
+    canvas.width = 64;
+    canvas.height = 64;
+    parent.appendChild(canvas);
+    return canvas;
+  });
+
+  const deck = new Deck({
+    parent,
+    width: 64,
+    height: 64,
+    _canvases: canvases,
+    initialViewState: {
+      left: {longitude: 0, latitude: 0, zoom: 1},
+      right: {longitude: 0, latitude: 0, zoom: 1}
+    },
+    views: [
+      new MapView({id: 'left', canvasId: canvases[0].id}),
+      new MapView({id: 'right', canvasId: canvases[1].id})
+    ],
+    layers: [],
+    getCursor: ({isHovering}) => (isHovering ? 'pointer' : 'grab')
+  });
+  await waitForRender(deck);
+
+  let cursorWrites = 0;
+  for (const {style} of canvases) {
+    Object.defineProperty(style, 'cursor', {
+      configurable: true,
+      get: () => style.getPropertyValue('cursor'),
+      set: value => {
+        cursorWrites++;
+        style.setProperty('cursor', value);
+      }
+    });
+  }
+
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  expect(
+    canvases.map(canvas => canvas.style.cursor),
+    'cursor is set'
+  ).toEqual(['grab', 'grab']);
+  expect(cursorWrites, 'unchanged cursor is not written').toBe(0);
+
+  // @ts-expect-error testing private state
+  deck.cursorState.isHovering = true;
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  // @ts-expect-error testing private method
+  deck._updateCursor();
+  expect(
+    canvases.map(canvas => canvas.style.cursor),
+    'cursor is updated'
+  ).toEqual(['pointer', 'pointer']);
+  expect(cursorWrites, 'changed cursor is written once per canvas').toBe(2);
+
+  for (const {style} of canvases) {
+    delete (style as {cursor?: string}).cursor;
+  }
+  finalizeOwnedDeck(deck);
+  parent.remove();
 });
 
 test('Deck#props omitted are unchanged', async () => {

@@ -67,9 +67,13 @@ Notes:
 
 Use `deck.getCanvasContext(viewId)` to access the presentation context assigned to a view. Canvas identifiers remain an internal presentation-target detail; Deck APIs that associate resources with a view accept its view id.
 
-#### `device` ([Device](https://luma.gl/docs/api-reference/core/device)) {#device}
+#### `device` ([Device](https://luma.gl/docs/api-reference/core/device) | `Promise<Device>`) {#device}
 
 luma.gl Device used to manage the application's connection with the GPU. Will be auto-created if not supplied.
+
+At construction, you can pass a promise for a device that is being created or attached asynchronously.
+Deck waits for it before rendering and reports rejection through `onError`.
+To switch devices, call `deck.finalize()` and construct a new `Deck`.
 
 When a `Device` is supplied, Deck does not destroy it when finalized. While the `Deck` instance is active, Deck owns the `device.props.onResize` callback for the active render canvas context; use `DeckProps.onResize` to observe Deck canvas resizes.
 
@@ -805,7 +809,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickObjectsAsync` {#pickobjectsasync}
@@ -828,7 +832,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -856,7 +860,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickMultipleObjects` {#pickmultipleobjects}
@@ -881,7 +885,7 @@ Parameters:
 
 Returns:
 
-* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked.
+* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked or until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -911,7 +915,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 

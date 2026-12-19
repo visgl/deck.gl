@@ -67,7 +67,7 @@ const LAYER_CONSTRUCT_MULTIPROP_TEST_CASES = [
 
 class SubLayer extends Layer {
   initializeState() {
-    this.state.attributeManager.addInstanced({
+    this.getAttributeManager().addInstanced({
       time: {size: 1, accessor: 'getTime', defaultValue: 0, update: this.calculateTime}
     });
   }

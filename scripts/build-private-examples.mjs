@@ -17,6 +17,7 @@ const examples = new Map(proposals.map(name => [name, resolve(examplesRoot, name
 for (const name of ['graph-explorer', 'culled-trace']) {
   examples.set(`gpu-${name}`, resolve(examplesRoot, '../gpu-graph', name));
 }
+examples.set('ssao', resolve(examplesRoot, '../experimental/ssao'));
 for (const name of requestedExamples) {
   if (!examples.has(name)) throw new Error(`Unknown private example: ${name}`);
 }
