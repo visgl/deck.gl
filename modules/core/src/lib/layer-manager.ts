@@ -467,6 +467,12 @@ export default class LayerManager {
           newLayer.validateProps();
         }
 
+        if (newLayer.lifecycle === LIFECYCLE.FINALIZED) {
+          // A finalized layer, such as one that a replaced Deck drew, still holds that Deck's
+          // resources. Clear them, so the layer is initialized again or takes over the state of
+          // the layer it matches.
+          newLayer.internalState = null;
+        }
         if (oldLayer?.internalState) this._transferLayerState(oldLayer, newLayer);
         const initialViewport = !newLayer.internalState
           ? this._getInitialViewport(newLayer)

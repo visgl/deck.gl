@@ -892,7 +892,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   /* (Internal) Called by layer manager when a new layer is found */
   /** Initializes layer state, attributes, and extensions for the layer manager. */
   _initialize(initialViewport?: Viewport) {
-    assert(!this.internalState); // finalized layer cannot be reused
+    // The layer manager clears the state of a finalized layer before it initializes it again
+    assert(!this.internalState);
 
     const previousViewport = this.context.viewport;
     // Initial projection and subclass setup must agree with the viewport selected

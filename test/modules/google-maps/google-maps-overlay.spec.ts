@@ -239,20 +239,17 @@ for (const {interleaved, contextLost} of [
     const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
       map._overlays.add(mapOverlay);
     });
-    const createLayer = () =>
-      new ScatterplotLayer({
-        id: 'points',
-        data: [{position: [0, 0]}],
-        getPosition: d => d.position
-      });
-    // The app supplies new layers to each deck that the overlay creates
-    let suppliedLayer;
+    // The app passes one layer instance, which each deck the overlay creates draws
+    const layer = new ScatterplotLayer({
+      id: 'points',
+      data: [{position: [0, 0]}],
+      getPosition: d => d.position
+    });
+    const onLoad = vi.fn();
     const overlay = new GoogleMapsOverlay({
       interleaved,
-      onLoad: () => {
-        suppliedLayer = createLayer();
-        overlay.setProps({layers: [suppliedLayer]});
-      },
+      layers: [layer],
+      onLoad,
       ...(!interleaved && {device})
     });
 
@@ -266,7 +263,6 @@ for (const {interleaved, contextLost} of [
         interleaved ? gl : null
       );
       await expect.poll(() => vectorDeck.isInitialized).toBe(true);
-      const layer = suppliedLayer;
       vectorOverlay.onDraw({gl, transformer: map.transformer});
       await expect.poll(() => layer.isLoaded, 'Layer is initialized').toBe(true);
       addOverlaySpy.mockRestore();
@@ -289,10 +285,9 @@ for (const {interleaved, contextLost} of [
       expect(deck, 'Deck is replaced').not.toBe(vectorDeck);
       expect(deck.props.gl, 'Deck does not use the vector map context').toBeFalsy();
       expect(deck.props.parent.parentElement, 'Deck is in the overlay pane').toBe(map.getDiv());
-      expect(deck.props.layers, 'Deck does not get the finalized layer').toEqual([]);
+      expect(deck.props.layers, 'Deck gets the same layer').toEqual([layer]);
       await expect.poll(() => deck.isInitialized).toBe(true);
-      const newLayer = suppliedLayer;
-      expect(newLayer, 'The app supplies a new layer').not.toBe(layer);
+      expect(onLoad, 'onLoad runs for each deck').toHaveBeenCalledTimes(2);
       if (interleaved) {
         expect(deck.getCanvas(), 'Deck has its own canvas').not.toBe(gl.canvas);
       }
@@ -306,13 +301,17 @@ for (const {interleaved, contextLost} of [
 
       map.draw();
       expect(deck.props.width, 'Raster overlay draws').toBe(800);
-      await expect.poll(() => newLayer.isLoaded, 'New layer is initialized').toBe(true);
-      expect(deck.layerManager.getLayers()).toEqual([newLayer]);
+      // The finalized layer still reads as loaded until the new deck initializes it
+      await expect
+        .poll(() => deck.layerManager.getLayers(), 'The new deck initializes the layer')
+        .toEqual([layer]);
+      expect(layer.lifecycle).toBe('Initialized');
+      await expect.poll(() => layer.isLoaded, 'Layer is loaded').toBe(true);
       expect(
-        newLayer.getAttributeManager().attributes.instancePositions.getBuffer()?.destroyed,
-        'New layer draws with live buffers'
+        layer.getAttributeManager().attributes.instancePositions.getBuffer()?.destroyed,
+        'Layer draws with live buffers'
       ).toBe(false);
-      expect(newLayer.state.model.device, 'New layer is on the new device').toBe(deck.device);
+      expect(layer.state.model.device, 'Layer is on the new device').toBe(deck.device);
     } finally {
       addOverlaySpy.mockRestore();
       finalizeOverlay(overlay);
@@ -334,7 +333,7 @@ test('GoogleMapsOverlay#vector map context lost and restored', async () => {
   const addOverlaySpy = vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
     map._overlays.add(mapOverlay);
   });
-  // The app supplies new layers to each deck that the overlay creates
+  // An app may still supply new layers to each deck that the overlay creates
   let suppliedLayer;
   const overlay = new GoogleMapsOverlay({
     interleaved: true,
@@ -361,7 +360,7 @@ test('GoogleMapsOverlay#vector map context lost and restored', async () => {
 
     vectorOverlay.onContextLost();
     expect(overlay._deck, 'Deck is destroyed with the context').toBeNull();
-    expect(overlay.props.layers, 'The finalized layer is removed').toEqual([]);
+    expect(overlay.props.layers, 'The overlay keeps its layers').toEqual([layer]);
 
     vectorOverlay.onContextRestored({gl});
     const deck = overlay._deck;
