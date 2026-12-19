@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Vector} from 'apache-arrow';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import type {PreparedArrowColumnGPUVector} from '@luma.gl/graph/arrow';
 import type {ArrowConverter, ArrowConverterOptions} from './upstream-luma/arrow-converter';
 

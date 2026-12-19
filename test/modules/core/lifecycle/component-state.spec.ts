@@ -5,7 +5,8 @@
 // loaders.gl, MIT license
 
 import {test, expect} from 'vitest';
-import {_ComponentState as ComponentState, _Component as Component} from '@deck.gl/core';
+import Component from '@deck.gl/core/lifecycle/component';
+import ComponentState from '@deck.gl/core/lifecycle/component-state';
 import {device} from '@deck.gl/test-utils/vitest';
 import {load} from '@loaders.gl/core';
 import {CSVLoader} from '@loaders.gl/tables/csv';
@@ -58,6 +59,23 @@ function delay(milliseconds) {
 
 test('ComponentState#imports', () => {
   expect(ComponentState, 'ComponentState import ok').toBeTruthy();
+});
+
+test('pending updates follow the lifecycle state across multiple replacements', async () => {
+  const data = makePromise<number[]>();
+  const first = new TestComponent({data});
+  const last = new TestComponent({data});
+  const state = new ComponentState(first);
+  const owners: TestComponent[] = [];
+  state.onAsyncPropUpdated = (_name, _value, owner) => owners.push(owner);
+  for (const component of [first, new TestComponent({data}), last]) {
+    state.setAsyncProps(component.props);
+  }
+  data.resolve([1]);
+  await data;
+  expect(owners).toHaveLength(1);
+  expect(owners[0]).toBe(last);
+  state.finalize();
 });
 
 test('ComponentState#finalize', async () => {
@@ -328,6 +346,22 @@ webglTest('ComponentState#async props with transform', async () => {
   data = component.props.data;
   expect(Array.isArray(data), 'loaders.gl table object is properly transformed').toBeTruthy();
 
+  // A null image, for example from a tile that failed to load, must not throw (#9751)
+  component = makeComponent({data, image: null});
+  expect(component.props.image, 'Null image is transformed to null').toBeNull();
+  expect(image.destroyed, 'Last texture is deleted when the image becomes null').toBeTruthy();
+
+  component = makeComponent({data, image: testImage});
+  image = component.props.image;
+  const nullImageAsync = Promise.resolve(null);
+  component = makeComponent({data, image: nullImageAsync});
+  await nullImageAsync;
+  await delay(0);
+  expect(component.props.image, 'Async null image is transformed to null').toBeNull();
+  expect(image.destroyed, 'Last texture is deleted when the async image becomes null').toBeTruthy();
+
+  component = makeComponent({data, image: testImage});
+  image = component.props.image;
   state.finalize();
   expect(image.destroyed, 'Texture is deleted on finalization').toBeTruthy();
 });

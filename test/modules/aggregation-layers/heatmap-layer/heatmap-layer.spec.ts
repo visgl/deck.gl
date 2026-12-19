@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import * as FIXTURES from 'deck.gl-test/data';
 import {testLayer, testLayerAsync, generateLayerTests, device} from '@deck.gl/test-utils/vitest';
 import {LayerManager, MapView, _GPUVectorModel as GPUVectorModel} from '@deck.gl/core';
-import {Buffer, Texture} from '@luma.gl/core';
+import {Buffer, Texture, log} from '@luma.gl/core';
 import {HeatmapLayer} from '@deck.gl/aggregation-layers';
-import {ClipExtension, DataFilterExtension} from '@deck.gl/extensions';
+import {
+  ClipExtension,
+  DataFilterExtension,
+  type DataFilterExtensionProps
+} from '@deck.gl/extensions';
 import {default as TriangleLayer} from '@deck.gl/aggregation-layers/heatmap-layer/triangle-layer';
 import {
   maxWeightUniforms,
@@ -497,7 +501,7 @@ test('HeatmapLayer#WebGPU binary positions', async ({skip}) => {
 test('Heatmap borrows GPU columns and updates row prefixes', async ({skip}) => {
   const webgpuDevice = await getWebGPUTestDevice();
   if (!webgpuDevice) return skip();
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const buffer = webgpuDevice.createBuffer({
     data: new Float32Array([999, 999, 999, 999, -122.4, 37.8, 0, 2, -122.3, 37.7, 0, 3]),
     usage: Buffer.VERTEX | Buffer.COPY_DST
@@ -648,7 +652,7 @@ for (const borrowed of [false, true]) {
   }) => {
     const gpu = await getWebGPUTestDevice();
     if (!gpu) return skip();
-    const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+    const {GPUVector} = await import('@luma.gl/graph/api');
     const points = [
       [-122, 38, 0, 1],
       [-121.98, 38, 0, 100]
@@ -731,7 +735,7 @@ for (const borrowed of [false, true]) {
 test('Heatmap accumulates weights using borrowed numeric DataFilter columns', async ({skip}) => {
   const gpu = await getWebGPUTestDevice();
   if (!gpu) return skip();
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const buffer = gpu.createBuffer({
     data: new Float32Array([-122, 38, 0, 1, 2, -121.98, 38, 0, 100, 9]),
     usage: Buffer.VERTEX
@@ -804,5 +808,49 @@ test('Heatmap accumulates weights using borrowed numeric DataFilter columns', as
     filterValues.destroy();
     buffer.destroy();
     expect(await gpu.handle.popErrorScope()).toBeNull();
+  }
+});
+
+test('HeatmapLayer sets only declared weight bindings and includes filter attributes', () => {
+  const warnings = vi.spyOn(log, 'warn');
+  try {
+    testLayer({
+      Layer: HeatmapLayer<[number, number], DataFilterExtensionProps<[number, number]>>,
+      viewport: viewport0!,
+      onError: error => {
+        throw error;
+      },
+      testCases: [
+        {
+          title: 'Filter heatmap points by value',
+          props: {
+            data: [
+              [0, 0],
+              [1, 1]
+            ],
+            getPosition: point => point,
+            weightsTextureSize: 128,
+            extensions: [new DataFilterExtension({filterSize: 1})],
+            getFilterValue: point => point[0],
+            filterRange: [0, 1]
+          },
+          onAfterUpdate({layer}) {
+            expect(
+              layer.state.weightsTransform?.model.bufferLayout.some(
+                attribute => attribute.name === 'filterValues'
+              )
+            ).toBe(true);
+          }
+        }
+      ]
+    });
+    const messages = warnings.mock.calls.map(([message]) => String(message));
+    expect(
+      messages.filter(message =>
+        /Binding weightsTexture|layout for attribute "filterValues"/.test(message)
+      )
+    ).toEqual([]);
+  } finally {
+    warnings.mockRestore();
   }
 });

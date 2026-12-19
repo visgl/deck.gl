@@ -4,7 +4,7 @@
 
 import {Attribute} from '@deck.gl/core';
 import {Buffer, type Device} from '@luma.gl/core';
-import {getGPUVectorData, getGPUVectorFormatInfo} from '@luma.gl/graph/gpu-data';
+import {getGPUVectorData, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 import {CPUAggregator, type CPUAggregatorProps} from './cpu-aggregator';
 
 /** Options for an opt-in GPU-input to CPU-aggregation comparison. */

@@ -170,7 +170,169 @@ test('TooltipWidget#onHover accounts for canvas offset', () => {
   widgetManager.finalize();
 });
 
+test('TooltipWidget#refresh runs the current getTooltip on the last pick', () => {
+  const container = document.createElement('div');
+  const deck = {
+    props: {getTooltip: ({object}) => `first ${object.id}`} as {getTooltip: any},
+    getCanvasContext: () => ({
+      getCSSSize: () => [0, 0],
+      getPosition: () => [0, 0],
+      updatePosition() {}
+    })
+  };
+  const widgetManager = new WidgetManager({deck, parentElement: container});
+  const tooltip = new TooltipWidget();
+  widgetManager.addDefault(tooltip);
+
+  tooltip.onHover({object: {id: 'a'}, x: 5, y: 7});
+  expect(tooltip.rootElement?.innerText).toBe('first a');
+
+  deck.props.getTooltip = ({object}) => `second ${object.id}`;
+  tooltip.refresh();
+  expect(tooltip.rootElement?.innerText).toBe('second a');
+  expect(tooltip.rootElement?.style.transform).toBe('translate(5px, 7px)');
+
+  deck.props.getTooltip = () => null;
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  deck.props.getTooltip = () => 'shown again';
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(true);
+  expect(tooltip.rootElement?.innerText).toBe('shown again');
+
+  // A camera move hides the tooltip and forgets its pick
+  const viewport = new WebMercatorViewport({id: 'map'});
+  tooltip.onViewportChange(viewport);
+  tooltip.onViewportChange(new WebMercatorViewport({id: 'map', longitude: 10}));
+  expect(tooltip.isVisible).toBe(false);
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  // Without a callback the pick is dropped, so restoring one doesn't show an old tooltip
+  tooltip.onHover({object: {id: 'b'}, x: 1, y: 1});
+  deck.props.getTooltip = null;
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+  tooltip.onHover({object: {id: 'c'}, x: 2, y: 2});
+  deck.props.getTooltip = ({object}) => `restored ${object.id}`;
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  // A camera move while hidden also drops the pick
+  tooltip.onHover({object: {id: 'd'}, x: 3, y: 3});
+  deck.props.getTooltip = () => null;
+  tooltip.refresh();
+  tooltip.onViewportChange(new WebMercatorViewport({id: 'map', longitude: 20}));
+  deck.props.getTooltip = () => 'after the move';
+  tooltip.refresh();
+  expect(tooltip.isVisible).toBe(false);
+
+  widgetManager.finalize();
+});
+
 test('TooltipWidget#id', () => {
   expect(new TooltipWidget().id).toBe('default-tooltip');
   expect(new TooltipWidget({id: 'custom-tooltip'}).id).toBe('custom-tooltip');
+});
+
+test('TooltipWidget#setTooltip with an element', () => {
+  const {widgetManager, tooltip} = setupTest();
+  const el = tooltip.rootElement!;
+  const element = document.createElement('b');
+  element.textContent = 'Element';
+
+  tooltip.setTooltip({element, text: 'ignored', className: 'card'}, 0, 0);
+  expect(el.firstChild).toBe(element);
+  expect(el.className).toBe('card');
+
+  const observer = new MutationObserver(() => {});
+  observer.observe(el, {childList: true});
+  tooltip.setTooltip({element}, 5, 5);
+  expect(observer.takeRecords(), 'the same element stays attached').toEqual([]);
+  observer.disconnect();
+
+  tooltip.setTooltip({text: 'Text'}, 0, 0);
+  expect(el.innerText).toBe('Text');
+  expect(element.isConnected).toBe(false);
+
+  widgetManager.finalize();
+});
+
+test('TooltipWidget drops a pick whose view moved or was removed', () => {
+  const container = document.createElement('div');
+  let viewports: WebMercatorViewport[] = [];
+  const deck = {
+    props: {getTooltip: ({object}) => object && `object ${object.id}`} as {getTooltip: any},
+    getViewports: () => viewports,
+    getCanvasContext: () => ({
+      getCSSSize: () => [0, 0],
+      getPosition: () => [0, 0],
+      updatePosition() {}
+    })
+  };
+  const widgetManager = new WidgetManager({deck, parentElement: container});
+  const tooltip = new TooltipWidget();
+  widgetManager.addDefault(tooltip);
+  const main = (longitude: number) => new WebMercatorViewport({id: 'main', longitude});
+  const inset = (longitude: number) => new WebMercatorViewport({id: 'inset', longitude});
+  /** Sets the current views and draws them in order, as a redraw does. */
+  const redraw = (...next: WebMercatorViewport[]) => {
+    viewports = next;
+    for (const viewport of next) {
+      tooltip.onViewportChange(viewport);
+    }
+  };
+  const hoverMain = () => tooltip.onHover({object: {id: 'a'}, viewport: main(0), x: 12, y: 17});
+  const setGetTooltip = (getTooltip: any) => {
+    deck.props.getTooltip = getTooltip;
+    tooltip.refresh();
+  };
+
+  // Each redraw draws `main`, then `inset`. Moving the other view keeps the pick.
+  redraw(main(0), inset(0));
+  hoverMain();
+  redraw(main(0), inset(5));
+  expect(tooltip.isVisible).toBe(true);
+
+  // Moving the picked view hides the tooltip and drops the pick
+  redraw(main(5), inset(5));
+  expect(tooltip.isVisible).toBe(false);
+  setGetTooltip(({object}) => object && `new ${object.id}`);
+  expect(tooltip.isVisible, 'a new getTooltip does not show the old pick').toBe(false);
+
+  // A pick in a view that was removed is dropped
+  redraw(main(0), inset(0));
+  setGetTooltip(() => null);
+  hoverMain();
+  redraw(inset(0));
+  setGetTooltip(({object}) => object && `again ${object.id}`);
+  expect(tooltip.isVisible, 'the removed view').toBe(false);
+
+  // A pick made before its view was ever drawn, then a camera move with a new getTooltip
+  const fresh = new TooltipWidget({id: 'fresh-tooltip'});
+  widgetManager.addDefault(fresh);
+  viewports = [main(0)];
+  fresh.onHover({object: {id: 'b'}, viewport: main(0), x: 1, y: 1});
+  viewports = [main(3)];
+  deck.props.getTooltip = ({object}) => object && `fresh ${object.id}`;
+  fresh.refresh();
+  expect(fresh.isVisible, 'the view moved before it was first drawn').toBe(false);
+
+  // A camera move in the same props as a new getTooltip, before any redraw
+  redraw(main(0), inset(0));
+  hoverMain();
+  viewports = [main(9), inset(0)];
+  setGetTooltip(({object}) => object && `moved ${object.id}`);
+  expect(tooltip.isVisible, 'the view moved before the refresh').toBe(false);
+
+  // The camera moves and the pointer moves in the same frame, so Deck picks with the new camera
+  // before it draws
+  redraw(main(0), inset(0));
+  viewports = [main(4), inset(0)];
+  hoverMain();
+  redraw(main(4), inset(0));
+  expect(tooltip.isVisible, 'a pick made with the camera being drawn').toBe(true);
+
+  widgetManager.finalize();
 });

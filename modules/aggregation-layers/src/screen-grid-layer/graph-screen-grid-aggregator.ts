@@ -7,7 +7,7 @@ import {AggregationInputsNotReady} from '../common/aggregator/deck-graph/deck-ag
 import {project32, _deepEqual as deepEqual} from '@deck.gl/core';
 import {Buffer, type Device} from '@luma.gl/core';
 import {Computation} from '@luma.gl/engine';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import type {
   Aggregator,
   AggregationProps,

@@ -25,7 +25,7 @@ class ImageTileDemo extends Component {
   static title = 'LROC WAC Mosaic of the Lunar Nearside';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/image-tile`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/image-tile`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
@@ -54,7 +54,7 @@ class ImageTileDemo extends Component {
   _onTilesLoad = tiles => {
     // onViewportLoad is called during tileLayer.updateState
     // Updating React state here may trigger another round of layer updates and create a racing condition
-    // TODO - Fix this in TileLayer
+    // TODO - Fix this in Tile2DLayer
     requestAnimationFrame(() => this.props.onStateChange({tileCount: tiles.length}));
   };
 

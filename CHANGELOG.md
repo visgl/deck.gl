@@ -21,6 +21,140 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-rc.1] - Dec 18 2026
+
+- Accept a device promise when constructing Deck (#11736).
+- Add experimental Terrain2DLayer for shared Cartesian terrain (#11628).
+- Support BrushingExtension on GlobeView and measure brushingRadius in true meters on MapView (#10661, #10668).
+- Place Mapbox and MapLibre widgets alongside native map controls (#9963).
+- Port the remaining website React examples and playground to the v10 API and add a WebGPU SSAO example (#11701, #11702, #11705, #11706, #11378).
+- BREAKING: Remove @deck.gl/react/legacy and GreatCircleLayer (#11544, #11729).
+- BREAKING: Remove onWebGLInitialized, context.gl, legacyMeterSizes, and other deprecated layer APIs and props (#11712, #11726, #11728, #11730, #11731).
+- Fix interleaved canvas sizing, async initialization picking and viewports, custom-projection terrain meshes, and WebGPU icon rotation (#11635, #11700, #11689, #11615, #11679).
+- Fix shadow inheritance, picking colors, GPU transition cleanup, and extension filtering and collision rendering (#11585, #11654, #11086, #11644, #11603, #11598).
+
+#### deck.gl [v10.0.0-beta.1] - Dec 14 2026
+
+- Prefer WebGPU by default for standalone Deck instances (#11317).
+- Publish the experimental 2D tile layers and add native TileMatrix traversal, tile readiness reporting, Cartesian vector rendering, and tile-local PMTiles support (#11614, #11658, #11474, #11671, #11666).
+- Support Web Mercator tile selection, MVT tile clipping, and terrain rendering in CustomProjectionView (#11380, #11589, #11590).
+- Add asynchronous feature queries to MVTLayer with `getRenderedFeaturesAsync` (#11659).
+- Preserve Deck instances when hidden by React Activity and size overlaid MapboxOverlay instances to their map containers (#11611, #11636).
+- Report Tile3DLayer loading failures through `onError` and pick context menu targets asynchronously (#11605, #11660).
+- Upgrade luma.gl to ~10.0.6 and loaders.gl to ~5.0.10 (#11677, #11664).
+
+#### deck.gl [v10.0.0-alpha.4] - Dec 10 2026
+
+- Upgrade luma.gl to ^10.0.3 (#11471, #11499, #11572) and @math.gl/sql to ^5.0.6 (#11592).
+- Add LightingEffect shadows with `castShadows` and ShadowMapRenderer (#11575).
+- BREAKING: MapboxOverlay no longer supports MapLibre GL JS; use MapLibreOverlay (#11578).
+- BREAKING: Remove tape and probe.gl support from @deck.gl/test-utils (#11579).
+- The deck.gl package exports the @deck.gl/react renderer (#11540).
+- @deck.gl/react: add `<Html>` for HTML inside DeckGL, with a render function, `behind` mode and pointer input by default (experimental) (#11460, #11470, #11568, #11582).
+- @deck.gl/react: add `useViewport`, `useViewportListener`, `useDeck`, `useViewState`, `useProjection` and `useAfterRender` (#11430, #11470, #11569).
+- Accept React content and mount functions in widget UI, widget slots, tooltips, popups and `getTooltip` (experimental) (#11437, #11438, #11440, #11441, #11443, #11444, #11445, #11449).
+- @deck.gl/react: errors for deck.gl 9 usage point to the migration guide (#11561).
+- @deck.gl/react: fix layer `beforeId` and `slot` (#11550), context changes above DeckGL (#11542), the first JSX tree (#11395), committed context in widget UI (#11442) and basemap controls above the canvas (#11425).
+- Add `getViewports` to the Mapbox, MapLibre and Google Maps overlays (#11439).
+- Move the basemap when widgets change the view state in Mapbox, MapLibre and Google Maps (#11431, #11433, #11434).
+- Keep markers, popups and controls above the overlaid canvas in Mapbox and MapLibre (#11552, #11553); release tooltip content when a map root leaves its map (#11580).
+- TileLayer: add coverage LOD tile prefetching, paced sublayer creation for hidden tiles, and view transition target preloading (experimental) (#10306, #11175, #11488).
+- Use the upstreamed math.gl expressions for @deck.gl/json accessors (#11475).
+- Adopt luma.gl PBR inputs and draw order in ScenegraphLayer (#11500).
+- Fix GlobeView meter-offset normals (#10915) and add pitch and bearing to GlobeViewState (#11337).
+- Fix WebGPU pass parameter leaks (#11436), FillStyleExtension WGSL patterns (#11356) and GPU aggregation with only COUNT channels (#10905).
+- Fix lighting for `material: false` (#11576), null and plain-object images (#11574, #11326), and drawing before the canvas is sized (#10842).
+- Do not draw mask-only layers in the picking pass (#11387); fix HexagonLayer picking position in all views (#11573).
+- Fix Deck startup after finalize (#11388), inherited keys in undefined Deck props (#11178) and controller options leaking into the app's view state (#11538).
+- Fix PathLayer position padding (#11251), stale icon loads (#10876), glyph padding from custom SDF renderers (#10780) and Scatterplot SQL models with streamed Arrow data (#11089).
+- Fix `WMSLayer.getFeatureInfoText` bbox (#11408), `onDragEnd` in the splitter widget (#11087) and PointCloudLayer loaders.gl types (#10272).
+
+#### deck.gl [v10.0.0-alpha.3] - Nov 28 2026
+
+- Upgrade luma.gl to ^10.0.0 (#11383), loaders.gl to ^5.0.2 (#11364), and math.gl to ^5.0.4 (#11357).
+- Support WebGPU post-processing and use luma.gl effect definitions (#11354, #11377).
+- Add the opt-in cascaded shadow map effect (#11355).
+- Support typed BitmapLayer meshes and projection-aware UV generation (#11030, #11031).
+- Use luma.gl for TextLayer font atlas generation (#11034).
+- Keep below-ellipsoid tiles visible in top-down views (#10749).
+- Fix FullscreenWidget on iPhone (#11148).
+- Consolidate Arrow and GPU proposal layers and examples (#11348, #11349, #11350, #11351).
+
+#### deck.gl [v10.0.0-alpha.2] - Nov 23 2026
+
+- fix(core): give duplicate view ids one controller in ViewManager (#11065)
+- fix(core): mount one widget per id in WidgetManager (#11064)
+- fix(core): replace a matched widget when its type changes in WidgetManager (#11115)
+- fix(core): treat a falsy widget id as the class default, as views do (#11135)
+- fix(react): reset removed props, and warn about props that only apply at creation (#11267)
+- feat(react): give elements without an id one from their place in the React tree (#11271)
+- feat(core): SQL accessor fixes and Layer helpers (#11278)
+- chore(core): upgrade luma.gl to beta.3 (#11279)
+- refactor(core): remove WebGL constant imports and direct runtime GL calls (#11276)
+- chore(core): upgrade luma.gl to beta.2, math.gl to 5.0.0 and loaders.gl to rc.2 (#11274)
+- fix(core): keep the default view and widget id on a prototype (#11114)
+- fix(core): release the WebGL context of a finalized Deck's own device (#11221)
+- chore(core): upgrade luma.gl to beta.1, math.gl to rc.2 and loaders.gl to rc.1 (#11261)
+- fix(maplibre): keep controls above the overlaid MapLibreOverlay canvas (#11199)
+- feat(core): graduate GlobeView, GlobeViewport and GlobeController (#11244)
+- chore(react): remove DeckCanvas from @deck.gl/react (#11259)
+- fix(react): apply the deck.gl review of the copied fiber renderer (#11246)
+- feat(react)!: copy the fiber renderer from deck.gl-community as @deck.gl/react (#11245)
+- feat(aggregation-layers): generate ContourLayer isolines on WebGPU (#11230)
+- feat(widgets): improve color scale legend layout and hover details (#11239)
+- fix(core): preserve caller-owned adapter lists during Deck initialization (#11236)
+- feat(aggregation-layers): support borrowed numeric DataFilter columns in WebGPU Heatmap (#11229)
+- feat(widgets): add an automatic SQL color scale legend widget (#11193)
+- fix(geo-layers): draw textured I3S meshes in MeshLayer (#11203)
+- feat(core): support SQL color scales in Arrow accessors (#11159)
+- feat(aggregation-layers): clip Heatmap points during WebGPU accumulation (#11218)
+- feat(react): export the current API from @deck.gl/react/legacy (#11181)
+- feat(layers): align Arrow vector and SQL accessors across tabular layers (#11219)
+- feat(aggregation): mask HeatmapLayer source points (#11208)
+- feat(core): add picking and highlighting to the WebGPU path shader (#11213)
+- feat(aggregation): support DataFilter on WebGPU HeatmapLayer (#11207)
+- fix(extensions): apply terrain lighting and opacity to drapes (#11205)
+- feat(extensions): support terrain texture draping on WebGPU (#11169)
+- feat(aggregation-layers): bind GPUVector extension columns (#11188)
+- feat(core): support grouped SQL on in-memory Arrow layer data (#11189)
+- feat(aggregation-layers): support source brushing with ScreenGrid GPUVector inputs (#11186)
+- chore: upgrade luma alpha.17 and math/loaders beta.12 (#11187)
+- feat(aggregation-layers): clip borrowed ScreenGrid GPUVector inputs (#11185)
+- feat(aggregation-layers): apply input extensions in Contour compute (#11173)
+- fix(aggregation-layers): prefer supported float32 Heatmap accumulation (#11174)
+- fix(core): explicitly undefined Deck props fall back to defaults (#10906)
+- feat(carto): honor Deck normalized colors for heatmap palettes (#11165)
+- feat(aggregation-layers): support normalized palettes and contours (#11168)
+- feat(layers): honor normalized TextLayer accessor colors (#11164)
+- feat(core): honor Deck normalized colors for lighting (#11171)
+- feat(geo-layers): forward normalized colors to vector tiles (#11170)
+- feat(extensions): honor normalized fill pattern background colors (#11167)
+- feat(geo-layers): honor normalized terrain and 3D tile colors (#11166)
+- feat(mesh-layers): honor Deck normalized colors (#11162)
+- feat(aggregation-layers): aggregate ContourLayer on WebGPU before CPU contour generation (#11079)
+- feat(aggregation-layers): add an opt-in graph aggregator for ScreenGridLayer (#11084)
+- feat(aggregation-layers): support shared compute rendering features in HexagonLayer (#11078)
+- feat(extensions): add WebGPU height-map fitting to TerrainExtension (#10751)
+- feat(layers): extend normalized colors to icons, points, and columns (#11161)
+- feat(layers): honor normalizedColors for paths and polygons (#11160)
+- feat(layers): honor normalizedColors for GeoJSON color accessors (#11157)
+- feat(layers): honor normalizedColors for bitmap and text uniforms (#11156)
+- feat(core): honor normalizedColors for layer highlights (#11155)
+- fix(core): clear a View to transparent for an explicit zero alpha (#11153)
+- fix(widgets): respect the id prop on TimelineWidget and TooltipWidget (#11099)
+- fix(widgets): give each widget class its own default id (#11116)
+- feat(core): honor normalizedColors for view clear colors (#11149)
+- feat: pilot Deck-wide normalized color inputs (#11141)
+- perf(core): retain GPU chunks for appended Arrow columns (#11145)
+- feat(core): extend SQL accessors and simplify v10 example transforms (#11142)
+- chore: upgrade luma.gl to alpha.15 and align vis.gl dependencies (#11137)
+- refactor: identify ScatterplotLayer color accessors (#11139)
+- feat(core): support Arrow data and accessor queries (#11131)
+- feat(core): add experimental batch loading modes (#11104)
+- refactor(core): normalize rendering colors at input boundaries (#11130)
+- feat: support Arrow accessors across column-enabled layers (#11103)
+- chore(core): use probe.gl 5 for runtime instrumentation (#11108)
+
 #### deck.gl [v10.0.0-alpha.1] - Nov 12 2026
 
 - chore(core): upgrade math.gl and loaders.gl to beta.8 and luma.gl to alpha.14 (#11097)

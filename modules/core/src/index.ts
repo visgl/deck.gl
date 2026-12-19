@@ -11,7 +11,7 @@ export {VERSION} from './lib/init';
 export {getShaderAssembler} from './shaderlib/index';
 
 // Core Library
-export {OPERATION, UNIT} from './lib/constants';
+export {UNIT} from './lib/constants';
 
 // Effects
 export {default as LightingEffect} from './effects/lighting/lighting-effect';
@@ -20,7 +20,11 @@ export {DirectionalLight} from './effects/lighting/directional-light';
 export {PointLight} from './effects/lighting/point-light';
 export {default as _CameraLight} from './effects/lighting/camera-light';
 export {default as _SunLight} from './effects/lighting/sun-light';
-export {default as PostProcessEffect} from './effects/post-process-effect';
+export {ShadowMapEffect, type ShadowMapEffectProps} from './effects/lighting/shadow-map-effect';
+export {
+  default as PostProcessEffect,
+  type PostProcessEffectOptions
+} from './effects/post-process-effect';
 
 // Passes
 export {default as _LayersPass} from './passes/layers-pass';
@@ -117,7 +121,7 @@ export type {GlobeViewState, GlobeViewProps} from './views/globe-view';
 export type {ChangeFlags} from './lib/layer-state';
 export type {LayersList, LayerContext} from './lib/layer-manager';
 export type {ViewStateMap} from './lib/view-manager';
-export type {UpdateParameters} from './lib/layer';
+export type {LayerDrawOptions, UpdateParameters} from './lib/layer';
 export type {DeckProps} from './lib/deck';
 export type {
   LayerProps,
@@ -159,13 +163,10 @@ export type {
   ViewStateChangeParameters,
   InteractionState
 } from './controllers/controller';
+export type {TransitionTarget as _TransitionTarget} from './controllers/transition-manager';
 
 // INTERNAL, DO NOT USE
 export {default as _GPUVectorModel} from './lib/luma-upstream/gpu-vector-model';
-// @deprecated internal do not use
-export {default as _Component} from './lifecycle/component';
-// @deprecated internal do not use
-export {default as _ComponentState} from './lifecycle/component-state';
 
 export {default as _CustomProjectionView} from './views/custom-projection-view';
 export {default as _CustomProjectionViewport} from './viewports/custom-projection-viewport';

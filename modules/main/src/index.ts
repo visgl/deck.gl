@@ -10,7 +10,6 @@
 
 export {
   VERSION,
-  OPERATION,
   UNIT,
   Deck,
   Layer,
@@ -61,6 +60,7 @@ export {
   FlyToInterpolator,
   LightingEffect,
   PostProcessEffect,
+  ShadowMapEffect,
   AmbientLight,
   PointLight,
   DirectionalLight,
@@ -106,21 +106,22 @@ export {
 
 export {
   A5Layer,
-  GreatCircleLayer,
   S2Layer,
   QuadkeyLayer,
   H3ClusterLayer,
   H3HexagonLayer,
   TileLayer,
-  Tileset2D,
-  Tile2DHeader,
+  _Tile2DHeader,
   tile2DDeckAdapter,
-  /** @deprecated Use Tileset2D. */
+  _createTileMatrixDeckAdapter,
   _Tileset2D,
   TripsLayer,
   Tile3DLayer,
   TerrainLayer,
   MVTLayer,
+  _Tile2DLayer,
+  _MVT2DLayer,
+  _Terrain2DLayer,
   GeohashLayer
 } from '@deck.gl/geo-layers';
 
@@ -137,7 +138,19 @@ export type {MapLibreOverlayProps} from '@deck.gl/maplibre';
 // REACT BINDINGS PACKAGE
 //
 
-export {default, DeckGL} from '@deck.gl/react/legacy';
+export {
+  DeckGL,
+  createDeckGL,
+  Html,
+  useAfterRender,
+  useDeck,
+  useProjection,
+  useViewState,
+  createEffectComponent,
+  createLayerComponent,
+  createViewComponent,
+  createWidgetComponent
+} from '@deck.gl/react';
 
 //
 // WIDGETS PACKAGE
@@ -202,7 +215,9 @@ export type {
   PickingInfo,
   GetPickingInfoParams,
   BinaryAttribute,
-  Effect
+  Effect,
+  PostProcessEffectOptions,
+  ShadowMapEffectProps
 } from '@deck.gl/core';
 
 export type {
@@ -233,18 +248,32 @@ export type {
 
 export type {
   MVTLayerProps,
+  MVT2DData,
+  MVT2DLayerProps,
+  MVT2DTileContent,
+  Terrain2DLayerProps,
+  Tile2DLayerProps,
+  Tile2DLayerPickingInfo,
   QuadkeyLayerProps,
-  RefinementStrategy,
-  TileLoadProps,
-  Tileset2DAdapter,
-  Tileset2DListener,
-  Tileset2DProps,
-  Tileset2DTileContext,
-  Tileset2DTraversalContext,
+  _RefinementStrategy,
+  _TileLoadProps,
+  TileMatrixDeckAdapterOptions,
+  _Tileset2DAdapter,
+  _Tileset2DListener,
+  _Tileset2DProps,
+  _Tileset2DTileContext,
+  _Tileset2DTraversalContext,
   TileLayerProps
 } from '@deck.gl/geo-layers';
 
-export type {DeckGLProps, DeckGLRef, DeckGLContextValue} from '@deck.gl/react/legacy';
+export type {
+  DeckGLProps,
+  DeckGLRootProps,
+  OnDeckChange,
+  HtmlProps,
+  Projection,
+  WidgetComponentOptions
+} from '@deck.gl/react';
 
 export type {
   FullscreenWidgetProps,

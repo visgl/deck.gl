@@ -3,6 +3,46 @@
   box-sizing: border-box;
 }
 
+/* MapboxOverlay and MapLibreOverlay put the widgets of each map corner in one element among the
+   map's controls. It floats and keeps the same 10px spacing as the map's own controls. */
+.deck-widget-ctrl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  float: left;
+  clear: both;
+}
+.deck-widget-ctrl-top-left {
+  margin: 10px 0 0 10px;
+}
+.deck-widget-ctrl-top-right {
+  margin: 10px 10px 0 0;
+  float: right;
+  align-items: flex-end;
+}
+.deck-widget-ctrl-bottom-left {
+  margin: 0 0 10px 10px;
+}
+.deck-widget-ctrl-bottom-right {
+  margin: 0 10px 10px 0;
+  float: right;
+  align-items: flex-end;
+}
+.deck-widget-ctrl > .deck-widget {
+  margin: 0;
+}
+
+/* Widgets that draw nothing, such as an idle LoadingWidget, take no space in a corner, and
+   neither does a corner element with nothing to show, such as the one for fill widgets. */
+.deck-widget-ctrl:empty,
+.deck-widget-ctrl > .deck-widget:empty {
+  display: none;
+}
+.deck-widget-ctrl:not(:has(> .deck-widget:not(:empty))) {
+  display: none;
+}
+
 /* Common button container styles */
 .deck-widget-button,
 .deck-widget-button-group {
@@ -120,12 +160,22 @@
 }
 
 .deck-pseudo-fullscreen {
-  height: 100% !important;
-  left: 0 !important;
   position: fixed !important;
-  top: 0 !important;
-  width: 100% !important;
-  z-index: 99999;
+  inset: 0 !important;
+  margin: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  box-sizing: border-box;
+  transform: none !important;
+  overflow: auto;
+  padding: 0;
+  border: 0;
+  z-index: 2147483647;
 }
 
 /* Zoom styles */
@@ -422,6 +472,8 @@
 /* Popup styles */
 .deck-widget.deck-widget-popover {
   margin: 0 !important;
+  /* Above the widgets next to it, such as a GeocoderWidget (z-index 1) below a SelectorWidget */
+  z-index: 100;
 }
 .deck-widget-popup-marker {
   position: absolute;

@@ -10,7 +10,7 @@ import {
   prepareMeshColumnTransforms
 } from '../../../modules/mesh-layers/src/utils/mesh-columns';
 import {GroupNode} from '@luma.gl/engine';
-import {type LayerContext, _LayerColumns as LayerColumns} from '@deck.gl/core';
+import {type LayerContext, Viewport, _LayerColumns as LayerColumns} from '@deck.gl/core';
 import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
 
 test('first draw waits for columns even with an explicit instance count', () => {
@@ -25,7 +25,7 @@ test('an empty prepared column completes the first-draw lifecycle', () => {
   const onFirstDraw = vi.fn();
   const layer = new ScenegraphLayer({onFirstDraw});
   layer.state = {scenegraph: new GroupNode([]), columns: {loading: false, length: 0}} as never;
-  layer.context = {viewport: {cameraPosition: [0, 0, 0]}} as unknown as LayerContext;
+  layer.context = {viewport: new Viewport()} as LayerContext;
   layer.draw({context: {}});
   expect(onFirstDraw).toHaveBeenCalledOnce();
 });
