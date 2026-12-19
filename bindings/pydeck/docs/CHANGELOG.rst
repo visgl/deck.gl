@@ -6,8 +6,8 @@ Releases and associated GitHub PRs for pydeck are documented here.
 0.9 Releases
 ------------
 
-0.9.4 - TBD
-^^^^^^^^^^^
+0.9.4 - Dec 2026
+^^^^^^^^^^^^^^^^
 - Update to deck.gl v9.4
 - Add typed layer extensions through ``pydeck.Extension`` (#10447)
 - Register the canonical ``GlobeView`` type name in the Jupyter widget (#10451)
@@ -22,6 +22,18 @@ Releases and associated GitHub PRs for pydeck are documented here.
   ``OrthographicView`` and ``OrbitView`` view states (#10454)
 - Load ES module custom libraries with ``pydeck.settings.register_library(name, uri, module=True)``
   (#10454)
+- Experimental: ES module custom libraries can import deck.gl, luma.gl, loaders.gl and math.gl by
+  package name and share pydeck's copies (#10794)
+- Experimental: ``settings.register_library(npm=...)`` loads an npm package as an ES module from esm.sh,
+  matching ``@deck.gl-community`` packages to pydeck's deck.gl version (#10797)
+- Add a Paris Trees gallery example, drawn with ``TreeLayer`` from ``@deck.gl-community/three``
+- Embed the deck JSON in ``to_html`` output compactly to reduce file size
+- Fix ``register_library`` adding a duplicate entry when a name is registered again (#10949)
+- Fix list accessors that start with a number, like ``get_fill_color=[255, "lng > 0 ? 255 : 88", 0]``,
+  ignoring the expressions after it, and write ``None``/``True``/``False`` items in list accessors as
+  ``null``/``true``/``false`` (#6837, #11597)
+- Fix the classic Jupyter Notebook extension not loading: ``pydeck.json`` enabled ``pydeck/extension``
+  instead of ``pydeck/extensionRequires`` (#10948)
 
 0.9.3 - Jul 2026
 ^^^^^^^^^^^^^^^^^^^

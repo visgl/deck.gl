@@ -16,11 +16,13 @@ export default class Map extends Evented {
     super();
 
     this._container = document.createElement('div');
+    this._canvas = this._container.appendChild(document.createElement('canvas'));
     this.options = options;
     this.version = options.version;
     this.style = new Style(options.style);
+    // The shape Mapbox GL JS returns from getProjection()
     this.projection = {
-      type: options.projection || 'mercator'
+      name: options.projection || 'mercator'
     };
     this._controls = [];
     this.transform = new Transform(options);
@@ -37,6 +39,10 @@ export default class Map extends Evented {
 
   getContainer() {
     return this._container;
+  }
+
+  getCanvas() {
+    return this._canvas;
   }
 
   getCenter() {
@@ -83,16 +89,25 @@ export default class Map extends Evented {
     return this.projection;
   }
 
-  addControl(control) {
-    this._controls.push(control);
-    control.onAdd(this);
+  addControl(control, position?) {
+    // Like Mapbox, call onAdd before listing the control, place the control element in the map,
+    // and leave removing it to the control
+    const element = control.onAdd(this);
+    this._controls.push({
+      control,
+      position: position || control.getDefaultPosition?.() || 'top-right'
+    });
+    this._container.append(element);
   }
   removeControl(control) {
-    const i = this._controls.indexOf(control);
+    const i = this._controls.findIndex(c => c.control === control);
     if (i >= 0) {
       this._controls.splice(i, 1);
-      control.onRemove(this);
     }
+    control.onRemove(this);
+  }
+  hasControl(control) {
+    return this._controls.some(c => c.control === control);
   }
 
   loaded() {
@@ -145,6 +160,9 @@ export default class Map extends Evented {
   }
 
   remove() {
+    for (const {control} of this._controls) {
+      control.onRemove(this);
+    }
     this._controls = [];
     this.style = null;
   }

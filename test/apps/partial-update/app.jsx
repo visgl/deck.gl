@@ -6,7 +6,8 @@
 /* eslint-disable no-console */
 import React, {Component} from 'react';
 import {createRoot} from 'react-dom/client';
-import DeckGL, {COORDINATE_SYSTEM, ScatterplotLayer, PolygonLayer} from 'deck.gl';
+import {DeckGL} from '@deck.gl/react';
+import {ScatterplotLayer, PolygonLayer} from '@deck.gl/react/layers';
 
 import DataGenerator from './data-generator';
 
@@ -29,6 +30,7 @@ function diffGeometries(oldData, newData) {
   return [{startRow: start, endRow: end + 1}];
 }
 
+/** Polygons with points inside. Dragging a polygon updates only the changed rows of each layer. */
 class Root extends Component {
   constructor(props) {
     super(props);
@@ -52,7 +54,8 @@ class Root extends Component {
   _updateGeometries(offset) {
     const {originalPolygons, originalPoints, dragPolygonIndex} = this.state;
 
-    const viewport = this.deckRef.current.deck.getViewports()[0];
+    // The ref is the `Deck`
+    const viewport = this.deckRef.current.getViewports()[0];
     offset[0] *= viewport.distanceScales.metersPerPixel[0];
     offset[1] *= viewport.distanceScales.metersPerPixel[1];
 
@@ -103,38 +106,37 @@ class Root extends Component {
     const {points, polygons, dragPolygonIndex} = this.state;
     const isDragging = dragPolygonIndex >= 0;
 
-    const layers = [
-      new ScatterplotLayer({
-        coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
-        coordinateOrigin: MAP_CENTER,
-        data: points,
-        _dataDiff: isDragging ? diffGeometries : null,
-
-        getPosition: d => d.position,
-        getFillColor: d => (isDragging ? [255, 200, 0] : d.color),
-        getRadius: d => d.radius
-      }),
-      new PolygonLayer({
-        coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
-        coordinateOrigin: MAP_CENTER,
-        data: polygons,
-        _dataDiff: isDragging ? diffGeometries : null,
-        stroked: true,
-        filled: true,
-        getPolygon: d => d.polygon,
-        getLineColor: d => (isDragging ? [255, 200, 0] : d.color),
-        getFillColor: d =>
-          isDragging ? [255, 200, 0, 128] : [d.color[0], d.color[1], d.color[2], 128],
-        getLineWidth: d => d.width,
-
-        pickable: true,
-        onDragStart: this._onDragPolygonStart,
-        onDrag: this._onDragPolygon,
-        onDragEnd: this._onDragPolygonEnd
-      })
-    ];
-
-    return <DeckGL ref={this.deckRef} controller={false} viewState={VIEW_STATE} layers={layers} />;
+    return (
+      <DeckGL ref={this.deckRef} controller={false} viewState={VIEW_STATE}>
+        <ScatterplotLayer
+          coordinateSystem="meter-offsets"
+          coordinateOrigin={MAP_CENTER}
+          data={points}
+          _dataDiff={isDragging ? diffGeometries : null}
+          getPosition={d => d.position}
+          getFillColor={d => (isDragging ? [255, 200, 0] : d.color)}
+          getRadius={d => d.radius}
+        />
+        <PolygonLayer
+          coordinateSystem="meter-offsets"
+          coordinateOrigin={MAP_CENTER}
+          data={polygons}
+          _dataDiff={isDragging ? diffGeometries : null}
+          stroked={true}
+          filled={true}
+          getPolygon={d => d.polygon}
+          getLineColor={d => (isDragging ? [255, 200, 0] : d.color)}
+          getFillColor={d =>
+            isDragging ? [255, 200, 0, 128] : [d.color[0], d.color[1], d.color[2], 128]
+          }
+          getLineWidth={d => d.width}
+          pickable={true}
+          onDragStart={this._onDragPolygonStart}
+          onDrag={this._onDragPolygon}
+          onDragEnd={this._onDragPolygonEnd}
+        />
+      </DeckGL>
+    );
   }
 }
 

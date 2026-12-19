@@ -16,19 +16,19 @@ import {
   PointLight,
   PostProcessEffect,
   _CameraLight as CameraLight,
-  _GlobeView as GlobeView,
+  GlobeView,
   _SunLight as SunLight
 } from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {DataFilterExtension, MaskExtension} from '@deck.gl/extensions';
 import {_SplitterWidget as SplitterWidget} from '@deck.gl/widgets';
-import {NullDevice} from '@luma.gl/test-utils';
 import {device} from '@deck.gl/test-utils/vitest';
 import {
   addCustomLibraries,
   convertInitialJson,
   createDeck,
-  jsonConverter
+  jsonConverter,
+  updateDeck
 } from '@deck.gl/jupyter-widget/playground/create-deck';
 import {loadModule} from '@deck.gl/jupyter-widget/playground/utils/script-utils';
 
@@ -126,7 +126,7 @@ describe('jupyter-widget: dynamic-registration', () => {
     });
 
     try {
-      expect(deck.props.layers, 'Layer is deferred').toEqual([null]);
+      expect(deck.props.layers, 'Layer is deferred').toEqual([]);
       await vi.waitFor(() => expect(deck.props.layers[0]).toBeInstanceOf(ScatterplotLayer), {
         timeout: 5000
       });
@@ -136,6 +136,180 @@ describe('jupyter-widget: dynamic-registration', () => {
       container.remove();
       URL.revokeObjectURL(resourceUri);
       delete window.DeferredTestExtension;
+    }
+  });
+
+  test('updateDeck defers layers until custom libraries load', async () => {
+    class UpdateTestExtension extends LayerExtension {}
+    window.UpdateTestExtension = UpdateTestExtension;
+    const script = 'window.updateTestLibrary = {UpdateTestExtension: window.UpdateTestExtension};';
+    const resourceUri = URL.createObjectURL(new Blob([script], {type: 'text/javascript'}));
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const jsonInput = {
+      device: '@@#TEST_DEVICE',
+      initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+      layers: []
+    };
+    const deck = createDeck({
+      container,
+      configuration: {constants: {TEST_DEVICE: device}},
+      jsonInput,
+      customLibraries: [{libraryName: 'updateTestLibrary', resourceUri}]
+    });
+
+    try {
+      // The Jupyter widget sends its first JSON message right after the deck is created, as a
+      // string when it comes with a data buffer
+      updateDeck(
+        JSON.stringify({
+          ...jsonInput,
+          layers: [
+            {
+              '@@type': 'ScatterplotLayer',
+              id: 'extended',
+              data: [],
+              extensions: [{'@@type': 'UpdateTestExtension'}]
+            },
+            {'@@type': 'ScatterplotLayer', id: 'plain', data: []}
+          ]
+        }),
+        deck
+      );
+      expect(
+        deck.props.layers.map(l => l.id),
+        'Layer is deferred, the other renders'
+      ).toEqual(['plain']);
+
+      await vi.waitFor(() => expect(deck.props.layers).toHaveLength(2), {timeout: 5000});
+      expect(deck.props.layers[0].id).toBe('extended');
+      expect(deck.props.layers[0].props.extensions[0]).toBeInstanceOf(UpdateTestExtension);
+
+      expect(
+        () =>
+          updateDeck(
+            {
+              ...jsonInput,
+              layers: [{'@@type': 'ScatterplotLayer', extensions: [{'@@type': 'NoSuchExtension'}]}]
+            },
+            deck
+          ),
+        'Errors are rethrown once the libraries have loaded'
+      ).toThrow();
+    } finally {
+      deck.finalize();
+      container.remove();
+      URL.revokeObjectURL(resourceUri);
+      delete window.UpdateTestExtension;
+    }
+  });
+
+  test('createDeck retries deferred layers on a MapLibre overlay', async () => {
+    class MapLibreTestExtension extends LayerExtension {}
+    window.MapLibreTestExtension = MapLibreTestExtension;
+    const script =
+      'window.mapLibreTestLibrary = {MapLibreTestExtension: window.MapLibreTestExtension};';
+    const resourceUri = URL.createObjectURL(new Blob([script], {type: 'text/javascript'}));
+    const errors = vi.spyOn(console, 'error');
+
+    const container = document.createElement('div');
+    Object.assign(container.style, {width: '200px', height: '100px'});
+    document.body.appendChild(container);
+    const extendedLayer = {
+      '@@type': 'ScatterplotLayer',
+      id: 'extended',
+      data: [],
+      extensions: [{'@@type': 'MapLibreTestExtension'}]
+    };
+    const jsonInput = {
+      mapProvider: 'maplibre',
+      // An inline style loads without network requests
+      mapStyle: {version: 8, sources: {}, layers: []},
+      initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+      layers: [extendedLayer]
+    };
+    const overlay = createDeck({
+      container,
+      jsonInput,
+      customLibraries: [{libraryName: 'mapLibreTestLibrary', resourceUri}]
+    });
+
+    try {
+      await vi.waitFor(
+        () => {
+          expect(overlay._props.layers.map(l => l.id)).toEqual(['extended']);
+          // Wait for the map to load and add the overlay, so the map can be released below
+          expect(overlay._deck).toBeTruthy();
+        },
+        {timeout: 5000}
+      );
+      expect(overlay._props.layers[0].props.extensions[0]).toBeInstanceOf(MapLibreTestExtension);
+
+      updateDeck(
+        {...jsonInput, layers: [extendedLayer, {'@@type': 'ScatterplotLayer', id: 'plain'}]},
+        overlay
+      );
+      expect(overlay._deck.props.layers.map(l => l.id)).toEqual(['extended', 'plain']);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      const deckDevice = overlay._deck?.device;
+      overlay._map?.remove();
+      deckDevice?.loseDevice();
+      deckDevice?.destroy();
+      container.remove();
+      errors.mockRestore();
+      URL.revokeObjectURL(resourceUri);
+      delete window.MapLibreTestExtension;
+      delete window.mapLibreTestLibrary;
+    }
+  });
+
+  test('updateDeck does not retry an update that a newer one replaced', async () => {
+    class StaleTestExtension extends LayerExtension {}
+    window.StaleTestExtension = StaleTestExtension;
+    const script = 'window.staleTestLibrary = {StaleTestExtension: window.StaleTestExtension};';
+    const resourceUri = URL.createObjectURL(new Blob([script], {type: 'text/javascript'}));
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const jsonInput = {
+      device: '@@#TEST_DEVICE',
+      initialViewState: {longitude: 0, latitude: 0, zoom: 1},
+      layers: [
+        {
+          '@@type': 'ScatterplotLayer',
+          id: 'extended',
+          data: [],
+          extensions: [{'@@type': 'StaleTestExtension'}]
+        }
+      ]
+    };
+    const deck = createDeck({
+      container,
+      configuration: {constants: {TEST_DEVICE: device}},
+      jsonInput,
+      customLibraries: [{libraryName: 'staleTestLibrary', resourceUri}]
+    });
+
+    try {
+      updateDeck(
+        {...jsonInput, layers: [{'@@type': 'ScatterplotLayer', id: 'plain', data: []}]},
+        deck
+      );
+      await vi.waitFor(() => expect(window.staleTestLibrary).toBeTruthy(), {timeout: 5000});
+      // Let onComplete run after the script has loaded
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(
+        deck.props.layers.map(l => l.id),
+        'The newer update is kept'
+      ).toEqual(['plain']);
+    } finally {
+      deck.finalize();
+      container.remove();
+      URL.revokeObjectURL(resourceUri);
+      delete window.StaleTestExtension;
+      delete window.staleTestLibrary;
     }
   });
 
@@ -670,8 +844,8 @@ describe('jupyter-widget: effects-registration', () => {
     });
 
     expect(props.effects[0]).toBeInstanceOf(PostProcessEffect);
-    expect(props.effects[0].module.name).toBe(module);
-    expect(props.effects[0].props).toEqual({amount: 0.5});
+    expect(props.effects[0].definition.name).toBe(module);
+    expect(props.effects[0].props).toEqual({uniforms: {[module]: {amount: 0.5}}});
   });
 
   test('rejects unknown post-processing modules', () => {
@@ -687,16 +861,13 @@ describe('jupyter-widget: effects-registration', () => {
       effects: [{'@@type': 'PostProcessEffect', module: 'tiltShift'}]
     });
     const effect = props.effects[0];
-    const device = new NullDevice({});
+    expect(effect.definition.passes).toHaveLength(2);
 
     try {
       effect.setup({device});
-      expect(effect.passes).toHaveLength(2);
     } finally {
       effect.cleanup();
-      device.destroy();
     }
-    expect(effect.passes).toBeUndefined();
   });
 });
 

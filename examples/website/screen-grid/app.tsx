@@ -2,29 +2,30 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
-import {ScreenGridLayer} from '@deck.gl/aggregation-layers';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {ParquetLoader} from '@loaders.gl/tables/parquet';
+import parquetWorkerUrl from '@loaders.gl/tables/parquet/parquet-worker.js?url';
+import {isArrowTable} from '@math.gl/core/arrow';
+import {ScreenGridLayer} from '@deck.gl/react/aggregation-layers';
 
 import type {Color, MapViewState} from '@deck.gl/core';
 import type {Device} from '@luma.gl/core';
 
-// Source data CSV
 const DATA_URL =
-  'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/screen-grid/uber-pickup-locations.json'; // eslint-disable-line
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/ea4a0a0a3fa71ee94ed381ce2691431cca864f88/website/uber-pickups-nyc.parquet';
 
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -73.75,
   latitude: 40.73,
   zoom: 9.6,
-  maxZoom: 16,
   pitch: 0,
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 const colorRange: Color[] = [
   [255, 255, 178, 25],
@@ -35,41 +36,56 @@ const colorRange: Color[] = [
   [189, 0, 38, 255]
 ];
 
-type DataPoint = [longitude: number, latitude: number, count: number];
-
 export default function App({
   data = DATA_URL,
+  onDataLoad,
   cellSize = 20,
   gpuAggregation = true,
   aggregation = 'SUM',
   mapStyle = MAP_STYLE,
   device
 }: {
-  data?: string | DataPoint[];
+  data?: string;
+  /** Called with the number of rows after the Arrow table loads. */
+  onDataLoad?: (count: number) => void;
   cellSize?: number;
   gpuAggregation?: boolean;
   aggregation?: 'SUM' | 'MEAN' | 'MIN' | 'MAX';
   mapStyle?: string;
   device?: Device;
 }) {
-  const layers = [
-    new ScreenGridLayer<DataPoint>({
-      id: 'grid',
-      data,
-      opacity: 0.8,
-      getPosition: d => [d[0], d[1]],
-      getWeight: d => d[2],
-      cellSizePixels: cellSize,
-      colorRange,
-      gpuAggregation,
-      aggregation
-    })
-  ];
+  const [map, setMap] = useState<MapRef | null>(null);
 
   return (
-    <DeckGL device={device} layers={layers} initialViewState={INITIAL_VIEW_STATE} controller={true}>
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      maxZoom={16}
+    >
+      <DeckGL map={map} device={device}>
+        <ScreenGridLayer
+          id="grid"
+          // Sample row: {longitude: -72.0666, latitude: 42.1166, count: 1}
+          data={data}
+          loaders={[ParquetLoader]}
+          loadOptions={{parquet: {workerUrl: parquetWorkerUrl}}}
+          onDataLoad={table => {
+            if (isArrowTable(table)) {
+              onDataLoad?.(table.numRows);
+            }
+          }}
+          opacity={0.8}
+          getPosition={{sql: 'ARRAY[longitude, latitude]'}}
+          getWeight={{sql: 'count'}}
+          cellSizePixels={cellSize}
+          colorRange={colorRange}
+          gpuAggregation={gpuAggregation}
+          aggregation={aggregation}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

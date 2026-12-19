@@ -28,7 +28,7 @@
   const {I3SLoader} = loaders;
 
   const deckgl = new DeckGL({
-    mapStyle: 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',
+    mapStyle: 'https://tiles.openfreemap.org/styles/dark',
     initialViewState: INITIAL_VIEW_STATE,
     controller: true,
     layers: [
@@ -36,7 +36,7 @@
         id: 'tile-3d-layer',
         data:
           'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/SanFrancisco_Bldgs/SceneServer/layers/0',
-        loader: I3SLoader,
+        loaders: [I3SLoader],
         onTilesetLoad: (tileset) => {
           const {zoom, cartographicCenter} = tileset;
           const [longitude, latitude] = cartographicCenter;

@@ -68,6 +68,7 @@ export abstract class GPUTransitionBase<SettingsT extends TransitionSettings>
 
   start(transitionSettings: SettingsT, numInstances: number, duration: number = Infinity) {
     this.settings = transitionSettings;
+    this.attributeInTransition.numInstances = this.attribute.numInstances;
     this.currentStartIndices = this.attribute.startIndices;
     this.currentLength = getAttributeBufferLength(this.attribute, numInstances);
     this.transition.start({...transitionSettings, duration});
@@ -105,5 +106,8 @@ export abstract class GPUTransitionBase<SettingsT extends TransitionSettings>
       buffer.destroy();
     }
     this.buffers.length = 0;
+    // Safe: the clone holds transition buffers only as external buffers, so
+    // DataColumn.delete() destroys only the clone's own placeholder buffer.
+    this.attributeInTransition.delete();
   }
 }

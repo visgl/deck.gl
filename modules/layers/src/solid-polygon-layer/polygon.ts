@@ -4,14 +4,14 @@
 
 /* eslint-disable max-params */
 import earcut from 'earcut';
-import {modifyPolygonWindingDirection, WINDING} from '@math.gl/polygon';
+import {modifyPolygonWindingDirection} from '@math.gl/geometry/polygon';
 
-import type {PolygonWinding} from '@math.gl/polygon';
+import type {PolygonWinding} from '@math.gl/geometry/polygon';
 import type {Position} from '@deck.gl/core';
-import type {NumericArray} from '@math.gl/core';
+import type {NumericArray} from '@math.gl/core/matrix';
 
-const OUTER_POLYGON_WINDING = WINDING.CLOCKWISE;
-const HOLE_POLYGON_WINDING = WINDING.COUNTER_CLOCKWISE;
+const OUTER_POLYGON_WINDING = 'clockwise';
+const HOLE_POLYGON_WINDING = 'counter-clockwise';
 
 type WindingOptions = {
   start?: number;
@@ -27,23 +27,29 @@ const windingOptions: WindingOptions = {
 
 // 4 data formats are supported:
 
-/** Simple Polygon: an array of points */
-export type NestedSimplePolygonGeometry = Position[];
+/** Simple Polygon: an array of points.
+ * Each point is a `Position` or any array of numbers, so plain `number[][]` data
+ * (e.g. parsed JSON) is accepted without casting. Read-only arrays are accepted
+ * because polygons are never mutated.
+ */
+export type NestedSimplePolygonGeometry = ReadonlyArray<Position | Readonly<number[]>>;
 /** Complex Polygon: an array of array of points (array of rings)
  * with the first ring representing the outer hull and other rings representing holes
  */
-export type NestedComplexPolygonGeometry = Position[][];
+export type NestedComplexPolygonGeometry = ReadonlyArray<NestedSimplePolygonGeometry>;
 /** An array of numbers (flattened "simple polygon") */
 export type FlatSimplePolygonGeometry = NumericArray;
 /** Flattened "complex polygon" */
 export type FlatComplexPolygonGeometry = {positions: NumericArray; holeIndices: NumericArray};
 
+/** Any polygon format accepted by `SolidPolygonLayer`'s `getPolygon` accessor */
 export type PolygonGeometry =
   | NestedSimplePolygonGeometry
   | NestedComplexPolygonGeometry
   | FlatSimplePolygonGeometry
   | FlatComplexPolygonGeometry;
 
+/** A polygon in a flat format, as produced by `normalize` */
 export type NormalizedPolygonGeometry = FlatSimplePolygonGeometry | FlatComplexPolygonGeometry;
 
 /**
@@ -309,7 +315,8 @@ export function getSurfaceIndices(
   polygon: NormalizedPolygonGeometry,
   positionSize: number,
   preproject?: (xy: number[]) => number[],
-  full3d?: boolean
+  full3d?: boolean,
+  geocentric?: boolean
 ): number[] {
   let holeIndices = getHoleIndices(polygon);
   if (holeIndices) {
@@ -318,7 +325,15 @@ export function getSurfaceIndices(
 
   let positions = getPositions(polygon);
 
-  const is3d = full3d && positionSize === 3;
+  const is3d = full3d && (positionSize === 3 || geocentric);
+  let triangulationSize = positionSize;
+  if (is3d && positionSize === 2) {
+    // Geocentric tessellation needs XYZ even when the packed attribute is XY.
+    const xyz: number[] = [];
+    for (let i = 0; i < positions.length; i += 2) xyz.push(positions[i], positions[i + 1], 0);
+    positions = xyz;
+    triangulationSize = 3;
+  }
 
   if (preproject) {
     // When tesselating lnglat coordinates, project them to the common space for accuracy
@@ -328,12 +343,12 @@ export function getSurfaceIndices(
     positions = positions.slice();
 
     const p: number[] = [];
-    for (let i = 0; i < n; i += positionSize) {
+    for (let i = 0; i < n; i += triangulationSize) {
       p[0] = positions[i];
       p[1] = positions[i + 1];
 
       if (is3d) {
-        p[2] = positions[i + 2];
+        p[2] = positions[i + 2] ?? 0;
       }
 
       const xy = preproject(p);
@@ -346,6 +361,8 @@ export function getSurfaceIndices(
       }
     }
   }
+
+  const geocentricPositions = geocentric ? positions.slice() : null;
 
   if (is3d) {
     // calculate plane with largest area
@@ -375,6 +392,23 @@ export function getSurfaceIndices(
     }
   }
 
-  // Let earcut triangulate the polygon
-  return earcut(positions, holeIndices, positionSize);
+  const indices = earcut(positions, holeIndices, triangulationSize);
+  if (geocentricPositions) {
+    // Globe views cull inward-facing triangles. A planar earcut winding can face inward
+    // on either hemisphere; orient each triangle away from the geocentric origin.
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * triangulationSize;
+      const b = indices[i + 1] * triangulationSize;
+      const c = indices[i + 2] * triangulationSize;
+      const p = geocentricPositions;
+      const orientation =
+        p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) +
+        p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+        p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
+      if (orientation < 0) {
+        [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
+      }
+    }
+  }
+  return indices;
 }

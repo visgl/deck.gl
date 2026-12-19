@@ -22,8 +22,9 @@ copy-bundle:
 	cp $(WIDGET_DIST)/index.js.map $(NBEXT_STATIC)/index.js.map
 
 init:
-	. $(BIN)/activate; \
-	yarn bootstrap; \
+	. $(BIN)/activate && \
+	yarn install && \
+	yarn bootstrap && \
 	yarn build
 	$(MAKE) copy-bundle
 	uv pip install -r requirements/requirements.txt && \
@@ -31,7 +32,7 @@ init:
 	uv pip install -e .
 
 fast-build:
-	cd ../../modules/jupyter-widget; webpack; cd -
+	cd ../../modules/jupyter-widget && yarn build
 	$(MAKE) copy-bundle
 	uv pip install -e .
 
@@ -70,12 +71,14 @@ publish-pypi:
 	uv pip install build twine
 	rm -rf ./dist/*
 	python -m build
+	python check_dist.py dist/*
 	python -m twine upload dist/*
 
 publish-test-pypi:
 	uv pip install build twine
 	rm -rf ./dist/*
 	python -m build
+	python check_dist.py dist/*
 	python -m twine upload --repository-url https://test.pypi.org/legacy/ dist/*
 
 release:

@@ -5,10 +5,10 @@
 /* global fetch */
 import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {ScenegraphLayer} from '@deck.gl/mesh-layers';
+import {ScenegraphLayer} from '@deck.gl/react/mesh-layers';
 import {log} from '@deck.gl/core';
 import sampleData from './all.json';
 
@@ -31,12 +31,11 @@ const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 39.1,
   longitude: -94.57,
   zoom: 3.8,
-  maxZoom: 16,
   pitch: 0,
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 // https://openskynetwork.github.io/opensky-api/rest.html#response
 type Aircraft = [
@@ -118,6 +117,8 @@ export default function App({
   onDataLoad?: (count: number) => void;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [data, setData] = useState(DATA);
   const onDataLoadRef = useRef(onDataLoad);
 
@@ -141,44 +142,44 @@ export default function App({
     return () => abortController.abort();
   }, []);
 
-  const layer = new ScenegraphLayer<Aircraft>({
-    id: 'scenegraph-layer',
-    data,
-    pickable: true,
-    sizeScale,
-    scenegraph: MODEL_URL,
-    _animations: ANIMATIONS,
-    sizeMinPixels: 0.1,
-    sizeMaxPixels: 1.5,
-    getPosition: d => [
-      d[DATA_INDEX.LONGITUDE] ?? 0,
-      d[DATA_INDEX.LATITUDE] ?? 0,
-      d[DATA_INDEX.GEO_ALTITUDE] ?? 0
-    ],
-    getOrientation: d => {
-      const verticalRate = d[DATA_INDEX.VERTICAL_RATE] ?? 0;
-      const velocity = d[DATA_INDEX.VELOCITY] ?? 0;
-      // -90 looking up, +90 looking down
-      const pitch = (-Math.atan2(verticalRate, velocity) * 180) / Math.PI;
-      const yaw = -d[DATA_INDEX.TRUE_TRACK] ?? 0;
-      return [pitch, yaw, 90];
-    },
-    getScale: d => {
-      const lastContact = d[DATA_INDEX.LAST_CONTACT];
-      return lastContact < -DROP_IF_OLDER_THAN_SECONDS ? [0, 0, 0] : [1, 1, 1];
-    }
-  });
-
   return (
-    <DeckGL
-      device={device}
-      layers={[layer]}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
-      getTooltip={getTooltip}
+      maxZoom={16}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+        <ScenegraphLayer<Aircraft>
+          id="scenegraph-layer"
+          data={data}
+          pickable={true}
+          sizeScale={sizeScale}
+          scenegraph={MODEL_URL}
+          _animations={ANIMATIONS}
+          sizeMinPixels={0.1}
+          sizeMaxPixels={1.5}
+          getPosition={d => [
+            d[DATA_INDEX.LONGITUDE] ?? 0,
+            d[DATA_INDEX.LATITUDE] ?? 0,
+            d[DATA_INDEX.GEO_ALTITUDE] ?? 0
+          ]}
+          getOrientation={d => {
+            const verticalRate = d[DATA_INDEX.VERTICAL_RATE] ?? 0;
+            const velocity = d[DATA_INDEX.VELOCITY] ?? 0;
+            // -90 looking up, +90 looking down
+            const pitch = (-Math.atan2(verticalRate, velocity) * 180) / Math.PI;
+            const yaw = -d[DATA_INDEX.TRUE_TRACK] ?? 0;
+            return [pitch, yaw, 90];
+          }}
+          getScale={d => {
+            const lastContact = d[DATA_INDEX.LAST_CONTACT];
+            return lastContact < -DROP_IF_OLDER_THAN_SECONDS ? [0, 0, 0] : [1, 1, 1];
+          }}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

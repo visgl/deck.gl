@@ -70,7 +70,6 @@ import type {
 import type {
   A5LayerProps,
   WMSLayerProps,
-  GreatCircleLayerProps,
   S2LayerProps,
   QuadkeyLayerProps,
   TileLayerProps,
@@ -157,7 +156,6 @@ type BaseLayerProps = Pick<
   | 'pickable'
   | 'opacity'
   | 'coordinateOrigin'
-  | 'coordinateSystem'
   | 'wrapLongitude'
   | 'positionFormat'
   | 'colorFormat'
@@ -167,6 +165,8 @@ type BaseLayerProps = Pick<
   | 'autoHighlight'
 > & {
   data: any;
+  // Accept structured CRS definitions without expanding recursive PROJJSON types in the editor schema.
+  coordinateSystem?: string | Record<string, unknown>;
   modelMatrix?: number[];
   highlightColor?: number[];
 };
@@ -224,10 +224,6 @@ type ArcLayer = BaseLayerProps &
     getHeight?: number | AccessorFunction;
     getTilt?: number | AccessorFunction;
   };
-
-type GreatCircleLayer = Omit<ArcLayer, '@@type'> & {
-  '@@type': 'GreatCircleLayer';
-};
 
 type TextLayer = BaseLayerProps &
   Pick<
@@ -300,7 +296,7 @@ type IconLayer = BaseLayerProps &
   };
 
 type PointCloudLayer = BaseLayerProps &
-  Pick<PointCloudLayerProps, 'sizeUnits' | 'pointSize' | 'radiusPixels'> & {
+  Pick<PointCloudLayerProps, 'sizeUnits' | 'pointSize'> & {
     '@@type': 'PointCloudLayer';
     getPosition?: PositionValue | AccessorFunction;
     getNormal?: number[] | AccessorFunction;
@@ -353,7 +349,6 @@ type PathLayer = BaseLayerProps &
     | 'miterLimit'
     | 'billboard'
     | '_pathType'
-    | 'rounded'
   > & {
     '@@type': 'PathLayer';
     getPath?: number[][] | AccessorFunction;
@@ -385,7 +380,6 @@ type PolygonLayer = BaseLayerProps &
     getLineColor?: ColorValue | AccessorFunction;
     getLineWidth?: number | AccessorFunction;
     getElevation?: number | AccessorFunction;
-    getLineDashArray?: number[] | AccessorFunction;
   };
 
 type SolidPolygonLayer = BaseLayerProps &
@@ -648,7 +642,7 @@ type Tile3DLayer = Omit<BaseLayerProps, 'data'> &
   };
 
 type TerrainLayer = Omit<BaseLayerProps, 'data'> &
-  Pick<TerrainLayerProps, 'meshMaxError' | 'bounds' | 'color' | 'wireframe' | 'workerUrl'> & {
+  Pick<TerrainLayerProps, 'meshMaxError' | 'bounds' | 'color' | 'wireframe'> & {
     '@@type': 'TerrainLayer';
     texture?: string;
   };
@@ -685,7 +679,6 @@ type AnyLayer =
   | ScatterplotLayer
   | LineLayer
   | ArcLayer
-  | GreatCircleLayer
   | TextLayer
   | BitmapLayer
   | IconLayer

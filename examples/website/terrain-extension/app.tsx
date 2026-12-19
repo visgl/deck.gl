@@ -4,11 +4,11 @@
 
 import React, {useState, useEffect, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL, Html} from '@deck.gl/react';
 import type {Device} from '@luma.gl/core';
-import {_GlobeView as GlobeView, MapView} from '@deck.gl/core';
-import {TerrainLayer} from '@deck.gl/geo-layers';
-import {GeoJsonLayer, IconLayer, TextLayer} from '@deck.gl/layers';
+import {GlobeView, MapView} from '@deck.gl/react/core';
+import {TerrainLayer} from '@deck.gl/react/geo-layers';
+import {GeoJsonLayer, IconLayer, TextLayer} from '@deck.gl/react/layers';
 import {_TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
 
 import type {Color, MapViewState, PickingInfo} from '@deck.gl/core';
@@ -18,9 +18,6 @@ import type {TerrainLayerProps} from '@deck.gl/geo-layers';
 const DATA_URL_BASE =
   'https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/terrain';
 const DATA_URL = `${DATA_URL_BASE}/tour_de_france_2023.json`;
-
-// Set your mapbox token here
-const MAPBOX_TOKEN = process.env.MapboxAccessToken; // eslint-disable-line
 
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 43.09822,
@@ -32,16 +29,15 @@ const INITIAL_VIEW_STATE: MapViewState = {
   maxPitch: 89
 };
 
-const TERRAIN_IMAGE = `https://api.mapbox.com/v4/mapbox.terrain-rgb/{z}/{x}/{y}.png?access_token=${MAPBOX_TOKEN}`;
-const SURFACE_IMAGE = `https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.png?access_token=${MAPBOX_TOKEN}`;
+const TERRAIN_IMAGE = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+const SURFACE_IMAGE = 'https://tiles.versatiles.org/tiles/satellite/{z}/{x}/{y}.webp';
 
-// https://docs.mapbox.com/help/troubleshooting/access-elevation-data/#mapbox-terrain-rgb
-// Note - the elevation rendered by this example is greatly exagerated!
+// Mapterhorn serves Terrarium-encoded elevation tiles.
 const ELEVATION_DECODER: TerrainLayerProps['elevationDecoder'] = {
-  rScaler: 6553.6,
-  gScaler: 25.6,
-  bScaler: 0.1,
-  offset: -10000
+  rScaler: 256,
+  gScaler: 1,
+  bScaler: 1 / 256,
+  offset: -32768
 };
 
 const COLOR_SCHEME: Color[] = [
@@ -70,6 +66,9 @@ type Stage = {
   type: 'start' | 'finish';
 };
 type ViewType = 'MapView' | 'GlobeView';
+
+/** Drapes a layer on the terrain. Created once, so layers keep the same extension. */
+const TERRAIN_EXTENSIONS = [new TerrainExtension()];
 
 function getTooltip({object}: PickingInfo<Route>) {
   if (!object) return null;
@@ -111,72 +110,87 @@ export default function App({
     });
   }, [routes]);
 
-  const layers = [
-    new TerrainLayer({
-      id: 'terrain',
-      minZoom: 0,
-      strategy: 'no-overlap',
-      elevationDecoder: ELEVATION_DECODER,
-      elevationData: TERRAIN_IMAGE,
-      texture: SURFACE_IMAGE,
-      material: false,
-      maxRequests: 12,
-      operation: 'terrain+draw'
-    }),
-    new GeoJsonLayer<RouteProperties>({
-      id: 'gpx-routes',
-      data: routes,
-      getLineColor: f => COLOR_SCHEME[f.properties.day % COLOR_SCHEME.length],
-      getLineWidth: 30,
-      lineWidthMinPixels: 6,
-      pickable: true,
-      extensions: [new TerrainExtension()]
-    }),
-    new IconLayer<Stage>({
-      id: 'stage-icon',
-      data: stages,
-      iconAtlas: `${DATA_URL_BASE}/flag-icons.png`,
-      iconMapping: `${DATA_URL_BASE}/flag-icons.json`,
-      parameters: {
-        cullMode: 'none',
-        depthCompare: 'always'
-      },
-      getPosition: d => d.coordinates,
-      getIcon: d => (d.type === 'start' ? 'green' : 'checker'),
-      getSize: 32,
-      extensions: [new TerrainExtension()]
-    }),
-    new TextLayer<Stage>({
-      id: 'stage-label',
-      data: stages,
-      characterSet: 'auto',
-      parameters: {
-        // should not be occluded by terrain
-        cullMode: 'none',
-        depthCompare: 'always'
-      },
-      getPosition: d => d.coordinates,
-      getText: d => d.name,
-      getColor: [255, 255, 255],
-      getSize: 18,
-      getAlignmentBaseline: 'top',
-      extensions: [new TerrainExtension()]
-    })
-  ];
-
-  const deckView = useMemo(() => (view === 'GlobeView' ? new GlobeView() : new MapView()), [view]);
-
   return (
     <DeckGL
       device={device}
-      views={deckView}
       viewState={viewState}
       onViewStateChange={e => setViewState(e.viewState as MapViewState)}
       controller={true}
-      layers={layers}
       pickingRadius={5}
       getTooltip={getTooltip}
-    />
+    >
+      {view === 'GlobeView' ? <GlobeView /> : <MapView />}
+      <TerrainLayer
+        id="terrain"
+        minZoom={0}
+        maxZoom={12}
+        tileSize={512}
+        elevationDecoder={ELEVATION_DECODER}
+        elevationData={TERRAIN_IMAGE}
+        texture={SURFACE_IMAGE}
+        material={false}
+        maxRequests={12}
+        operation="terrain+draw"
+      />
+      <GeoJsonLayer<RouteProperties>
+        id="gpx-routes"
+        data={routes}
+        getLineColor={f => COLOR_SCHEME[f.properties.day % COLOR_SCHEME.length]}
+        getLineWidth={30}
+        lineWidthMinPixels={6}
+        pickable={true}
+        extensions={TERRAIN_EXTENSIONS}
+      />
+      <IconLayer<Stage>
+        id="stage-icon"
+        data={stages}
+        iconAtlas={`${DATA_URL_BASE}/flag-icons.png`}
+        iconMapping={`${DATA_URL_BASE}/flag-icons.json`}
+        parameters={{
+          cullMode: 'none',
+          depthCompare: 'always'
+        }}
+        getPosition={d => d.coordinates}
+        getIcon={d => (d.type === 'start' ? 'green' : 'checker')}
+        getSize={32}
+        extensions={TERRAIN_EXTENSIONS}
+      />
+      <TextLayer<Stage>
+        id="stage-label"
+        data={stages}
+        characterSet="auto"
+        parameters={{
+          // should not be occluded by terrain
+          cullMode: 'none',
+          depthCompare: 'always'
+        }}
+        getPosition={d => d.coordinates}
+        getText={d => d.name}
+        getColor={[255, 255, 255]}
+        getSize={18}
+        getAlignmentBaseline="top"
+        extensions={TERRAIN_EXTENSIONS}
+      />
+      <Html>
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            right: 0,
+            background: 'white',
+            padding: '2px 6px'
+          }}
+        >
+          <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
+            © Mapterhorn
+          </a>
+          {' | '}
+          <a href="https://versatiles.org/sources/" target="_blank" rel="noreferrer">
+            VersaTiles sources
+          </a>
+        </div>
+      </Html>
+    </DeckGL>
   );
 }
 

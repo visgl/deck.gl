@@ -2,13 +2,75 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 
-import {LayerTestCase, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {LayerTestCase, testInitializeLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {Tile3DLayer} from '@deck.gl/geo-layers';
-import {Deck, WebMercatorViewport} from '@deck.gl/core';
+import {normalizeCoordinateSystem} from '@deck.gl/geo-layers/tile-3d-layer/tile-3d-layer';
+import {Deck, LayerManager, WebMercatorViewport} from '@deck.gl/core';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
-import {getWebGPUTestDevice} from '@luma.gl/test-utils';
+import {getWebGLTestDevice, getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {TILE_TYPE} from '@loaders.gl/tiles-3d/tileset';
+
+test('Tile3DLayer#normalizeCoordinateSystem', () => {
+  // Loaders that predate the v9.3 string constants report numeric values, see issue #10368
+  expect(normalizeCoordinateSystem(-1)).toBe('default');
+  expect(normalizeCoordinateSystem(0)).toBe('cartesian');
+  expect(normalizeCoordinateSystem(1)).toBe('lnglat');
+  expect(normalizeCoordinateSystem(2)).toBe('meter-offsets');
+  expect(normalizeCoordinateSystem(3)).toBe('lnglat-offsets');
+
+  // String constants pass through untouched
+  expect(normalizeCoordinateSystem('meter-offsets')).toBe('meter-offsets');
+  expect(normalizeCoordinateSystem('lnglat')).toBe('lnglat');
+
+  // Unknown numeric values are passed through so that the core validation reports them
+  expect(normalizeCoordinateSystem(42)).toBe(42);
+});
+
+test('Tile3DLayer#mesh sub layer normalizes legacy numeric coordinateSystem', () => {
+  const layer = new Tile3DLayer({id: 'tile-3d-legacy-mesh'});
+  const tileHeader = {
+    id: 'legacy-mesh-tile',
+    type: TILE_TYPE.MESH,
+    content: {
+      attributes: {positions: {value: new Float32Array([0, 0, 0]), size: 3}},
+      indices: {value: new Uint16Array([0]), size: 1},
+      cartographicOrigin: [0, 0, 0],
+      // `@loaders.gl/tiles-3d/i3s` reports the pre-v9.3 numeric enum, see issue #10368
+      coordinateSystem: 2
+    }
+  };
+
+  // @ts-expect-error Calling the private sub layer factory for test-only validation.
+  const meshLayer = layer._makeSimpleMeshLayer(tileHeader);
+
+  expect(meshLayer.props.coordinateSystem, 'Normalizes to a string constant').toBe('meter-offsets');
+});
+
+test('Tile3DLayer converts normalized mesh colors at the sublayer boundary', () => {
+  const layer = new Tile3DLayer({_getMeshColor: () => [1, 0.5, 0]});
+  layer.context = {normalizedColors: true} as typeof layer.context;
+  const tileHeader = {
+    id: 'normalized-mesh-tile',
+    type: TILE_TYPE.MESH,
+    content: {
+      attributes: {positions: {value: new Float32Array([0, 0, 0]), size: 3}},
+      indices: {value: new Uint16Array([0]), size: 1},
+      cartographicOrigin: [0, 0, 0],
+      coordinateSystem: 'lnglat'
+    }
+  };
+
+  // @ts-expect-error Calling the private sublayer factory for test-only validation.
+  const normalized = layer._makeSimpleMeshLayer(tileHeader);
+  expect(normalized.props.getColor).toEqual([255, 128, 0, 255]);
+
+  layer.context.normalizedColors = false;
+  // @ts-expect-error Calling the private sublayer factory for test-only validation.
+  const legacy = layer._makeSimpleMeshLayer(tileHeader);
+  expect(legacy.props.getColor).toEqual([1, 0.5, 0]);
+});
 
 test('Tile3DLayer', async () => {
   const testCases: LayerTestCase<Tile3DLayer>[] = [
@@ -51,6 +113,52 @@ test('Tile3DLayer', async () => {
     testCases,
     onError: err => expect(err).toBeFalsy()
   });
+});
+
+test('Tile3DLayer reports a tileset load failure through onError', async () => {
+  const loadError = new Error('Failed to fetch tileset');
+  const fetch = vi.fn().mockRejectedValue(loadError);
+  const onError = vi.fn();
+  const {finalize} = testInitializeLayer({
+    layer: new Tile3DLayer({data: 'tileset.json', loadOptions: {core: {fetch}}}),
+    onError,
+    finalize: false
+  });
+
+  try {
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0][0].cause).toBe(loadError);
+  } finally {
+    finalize();
+  }
+});
+
+test('Tile3DLayer ignores a load failure for data it no longer loads', async () => {
+  let rejectOldLoad: (error: Error) => void = () => {};
+  const fetch = vi.fn((url: string) =>
+    url.includes('old')
+      ? new Promise<Response>((_, reject) => {
+          rejectOldLoad = reject;
+        })
+      : new Promise<Response>(() => {})
+  );
+  const onError = vi.fn();
+  const layerManager = new LayerManager(await getWebGLTestDevice(), {
+    viewport: new WebMercatorViewport({width: 100, height: 100, longitude: 0, latitude: 0, zoom: 1})
+  });
+  layerManager.setProps({onError});
+  const loadOptions = {core: {fetch}};
+
+  try {
+    layerManager.setLayers([new Tile3DLayer({id: 'tiles', data: 'old/tileset.json', loadOptions})]);
+    layerManager.setLayers([new Tile3DLayer({id: 'tiles', data: 'new/tileset.json', loadOptions})]);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    rejectOldLoad(new Error('Failed to fetch old tileset'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    layerManager.finalize();
+  }
 });
 
 test('Tile3DLayer loads and draws b3dm content on WebGPU', async ({skip}) => {

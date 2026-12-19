@@ -27,6 +27,9 @@
 .. image:: gallery/images/column_layer.png
    :width: 0
 
+.. image:: gallery/images/paris_trees.png
+   :width: 0
+
 .. image:: gallery/images/contour_layer.png
    :width: 0
 
@@ -64,9 +67,6 @@
    :width: 0
 
 .. image:: gallery/images/globe_view.png
-   :width: 0
-
-.. image:: gallery/images/great_circle_layer.png
    :width: 0
 
 .. image:: gallery/images/grid_layer.png
@@ -226,6 +226,8 @@
 
    gallery/column_layer
 
+   gallery/paris_trees
+
    gallery/contour_layer
 
    gallery/custom_layer
@@ -251,8 +253,6 @@
    gallery/geopandas_integration
 
    gallery/globe_view
-
-   gallery/great_circle_layer
 
    gallery/grid_layer
 

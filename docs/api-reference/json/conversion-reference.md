@@ -33,7 +33,7 @@ and used to resolve this JSON object–
     {
       "@@type": "ScatterplotLayer",
       "data": ...,
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
       "getRadius": 1
     }
   ]
@@ -47,7 +47,7 @@ it will replace the layers descriptor with
   layers: [
     new ScatterplotLayer({
       data: ...,
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
       getRadius: 1
     })
   ]
@@ -131,7 +131,7 @@ and used to resolve this JSON object–
     {
       "@@type": "ScatterplotLayer",
       "data": ...,
-      "getColor": [0, 128, 255],
+      "getFillColor": [0, 128, 255],
       "getRadius": {
         "@@function": "calculateRadius",
         "base": 2,
@@ -149,7 +149,7 @@ it will replace the layers descriptor with
   layers: [
     new ScatterplotLayer({
       data: ...,
-      getColor: [0, 128, 255],
+      getFillColor: [0, 128, 255],
       getRadius: 8
     })
   ]
@@ -217,50 +217,29 @@ Often deck.gl visualizations require access to particular enumerations. For this
  object can also contain a map of enumerations that should be made available to the @deck.gl/json string
 resolver. The `@@#` prefix on an enumeration triggers this lookup.
 
-For example, when this configuration is passed to the `JSONConverter`–
+For example, supply a named set of radius units in the `JSONConverter` configuration.
 
 ```js
-import GL from '@luma.gl/webgl/constants';
+import {ScatterplotLayer} from '@deck.gl/layers';
 
 const configuration = {
-  ...
+  classes: {ScatterplotLayer},
   enumerations: {
-    GL
+    RadiusUnits: {METERS: 'meters', PIXELS: 'pixels'}
   }
 };
 ```
 
-and used to resolve this JSON object–
+The following JSON creates a scatterplot with `radiusUnits` set to `'meters'`.
 
 ```json
 {
   "layers": [
     {
       "@@type": "ScatterplotLayer",
-      "data": ...,
-      "coordinateSystem": "meter-offsets",
-      "parameters": {
-        "blend": true,
-        "blendFunc": ["@@#GL.ONE", "@@#GL.ZERO", "@@#GL.SRC_ALPHA", "@@#GL.DST_ALPHA"]
-      }
+      "data": [],
+      "radiusUnits": "@@#RadiusUnits.METERS"
     }
-  ]
-}
-```
-
-the `@@#<enum-name>.<enum-value>` will be resolved to values in the `enumerations` config:
-
-```js
-{
-  layers: [
-    new ScatterplotLayer({
-      data: ...,
-      coordinateSystem: "meter-offsets",
-      parameters: {
-        blend: true,
-        blendFunc: [1, 0, 770, 772]
-      }
-    })
   ]
 }
 ```
@@ -290,8 +269,9 @@ from the JSON data rows.
 Passing `@@=-` will simply return a function of the format `(datum) => (datum)`. For example, if data were
 an array of coordinates (e.g., `[[0, 1], [0, 5]]`), passing `@@=-` would return those values.
 
-Additionally, `@@=` provides access to a small Javascript expression parser. You can apply basic Boolean,
-inline conditionals, and arithmetic operations via this parser.
+The default `@@=` accessor uses math.gl expressions. It supports Boolean operators, inline conditionals,
+arithmetic, and property access. Nested paths such as `@@=properties.height` return `undefined` when an
+intermediate property is missing. The accessor rejects function calls in expressions.
 For example, the following are all valid functions–
 
 ```json

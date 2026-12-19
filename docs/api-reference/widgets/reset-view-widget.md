@@ -69,7 +69,8 @@ new Deck({
 
 ```tsx
 import React from 'react';
-import {DeckGL, ResetViewWidget} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react';
+import {ResetViewWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
 function App() {
@@ -120,7 +121,7 @@ Tooltip message displayed while hovering a mouse over the widget.
 
 * Default: value of `label`
 
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `initialViewState` (ViewState, optional) {#initialviewstate}
 

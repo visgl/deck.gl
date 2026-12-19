@@ -1,24 +1,28 @@
+---
+description: "deck.gl maps large datasets to GPU-rendered layers, drawn through views over optional base maps."
+---
+
 # Introduction
   
 <p align="center">
   These docs are for
   &nbsp;
   <a href="https://github.com/visgl/deck.gl/blob/9.1-release/docs/README.md">
-    <img src="https://img.shields.io/badge/deck.gl-v9.1-brightgreen.svg?style=flat-square" />
+    <img alt="deck.gl v9.1 documentation" src="https://img.shields.io/badge/deck.gl-v9.1-brightgreen.svg?style=flat-square" />
   </a>
   <br />
   Looking for an old version?
   &nbsp;
   <a href="https://github.com/visgl/deck.gl/blob/8.9-release/docs/README.md">
-    <img src="https://img.shields.io/badge/deck.gl-v8.x-green.svg?style=flat-square" />
+    <img alt="deck.gl v8.x documentation" src="https://img.shields.io/badge/deck.gl-v8.x-green.svg?style=flat-square" />
   </a>
   &nbsp;
   <a href="https://github.com/visgl/deck.gl/blob/7.3-release/docs/README.md">
-    <img src="https://img.shields.io/badge/deck.gl-v7.x-green.svg?style=flat-square" />
+    <img alt="deck.gl v7.x documentation" src="https://img.shields.io/badge/deck.gl-v7.x-green.svg?style=flat-square" />
   </a>
   &nbsp;
   <a href="https://github.com/visgl/deck.gl/blob/6.4-release/docs/README.md">
-    <img src="https://img.shields.io/badge/deck.gl-v6.x-green.svg?style=flat-square" />
+    <img alt="deck.gl v6.x documentation" src="https://img.shields.io/badge/deck.gl-v6.x-green.svg?style=flat-square" />
   </a>
 </p>
 

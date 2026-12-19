@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {WebMercatorViewport, OrthographicViewport, _GlobeViewport} from '@deck.gl/core';
-import type {CoordinateSystem, Layer, ProjectUniforms, Viewport} from '@deck.gl/core';
-import * as vec3 from '@math.gl/core/vec3';
-import * as vec4 from '@math.gl/core/vec4';
-import type {NumericArray} from '@math.gl/core';
+import {WebMercatorViewport, OrthographicViewport, GlobeViewport} from '@deck.gl/core';
+import type {Layer, ProjectUniforms, Viewport} from '@deck.gl/core';
+import {vec3} from '@math.gl/core/matrix';
+import {vec4} from '@math.gl/core/matrix';
+import type {NumericArray} from '@math.gl/core/matrix';
 
-/** TILE_SIZE in the project shader module */
-const TILE_SIZE = 512;
+/** TILE_SIZE in the project shader module: the width of one world copy in flat common space */
+export const TILE_SIZE = 512;
 /** GLOBE_RADIUS / EARTH_RADIUS in the project shader module */
 const GLOBE_METERS_TO_COMMON = 256 / 6370972;
 
@@ -42,13 +42,14 @@ export function getMercatorReferenceViewport(viewport: Viewport): Viewport {
 
 /** False only for GlobeViewport, whose common space is a sphere. The single globe check in this module. */
 export function isFlatViewport(viewport: Viewport): boolean {
-  return !(viewport instanceof _GlobeViewport);
+  return !(viewport instanceof GlobeViewport);
 }
 
 /** Per-call overrides of the layer's coordinateSystem, coordinateOrigin and modelMatrix */
 export type FlatProjectOptions = {
-  fromCoordinateSystem?: CoordinateSystem;
-  fromCoordinateOrigin?: [number, number, number];
+  sourceCrs?: import('@math.gl/geospatial/projection-core').CRSDescriptor;
+  coordinateSystem?: 'cartesian' | 'meter-offsets';
+  coordinateOrigin?: [number, number, number];
   modelMatrix?: NumericArray | null;
 };
 
@@ -87,7 +88,7 @@ function projectGlobeMeterOffsetsToFlatCommon(
   position: number[],
   opts: FlatProjectOptions
 ): [number, number, number] {
-  const origin = opts.fromCoordinateOrigin ?? layer.props.coordinateOrigin;
+  const origin = opts.coordinateOrigin ?? layer.props.coordinateOrigin;
   const modelMatrix = opts.modelMatrix === undefined ? layer.props.modelMatrix : opts.modelMatrix;
   let [x, y, z = 0] = position;
   if (modelMatrix) {
@@ -95,13 +96,15 @@ function projectGlobeMeterOffsetsToFlatCommon(
   }
   // project.commonOrigin: sphere position of the coordinate origin
   const originCommon = viewport.projectPosition(origin);
-  // project_get_orientation_matrix(commonOrigin)
+  // project_get_orientation_matrix(commonOrigin): east, north and up
   const uz = vec3.normalize([] as number[], originCommon);
-  const ux = Math.abs(uz[2]) === 1 ? [1, 0, 0] : vec3.normalize([] as number[], [uz[1], -uz[0], 0]);
+  const horizontalLength = Math.hypot(uz[0], uz[1]);
+  const ux =
+    horizontalLength > 0 ? [-uz[1] / horizontalLength, uz[0] / horizontalLength, 0] : [1, 0, 0];
   const uy = vec3.cross([] as number[], uz, ux);
-  // enuMatrix * vec3(-x, -y, z) * metersToCommon
+  // enuMatrix * vec3(x, y, z) * metersToCommon
   const displaced = [0, 1, 2].map(
-    i => originCommon[i] + (ux[i] * -x + uy[i] * -y + uz[i] * z) * GLOBE_METERS_TO_COMMON
+    i => originCommon[i] + (ux[i] * x + uy[i] * y + uz[i] * z) * GLOBE_METERS_TO_COMMON
   );
   // project_globe_to_mercator_
   const lngLatZ = viewport.unprojectPosition(displaced);
@@ -121,27 +124,86 @@ export function projectBoundsToFlatCommon(
 ): Bounds {
   const a = projectToFlatCommon(layer, [bounds[0], bounds[1], 0], opts);
   const b = projectToFlatCommon(layer, [bounds[2], bounds[3], 0], opts);
-  if (
-    bounds[0] - bounds[2] > 180 &&
-    getLayerViewport(layer).isGeospatial &&
-    getSourceCoordinateSystem(layer, opts) === 'lnglat'
-  ) {
+  if (getLayerViewport(layer).isGeospatial && crossesAntimeridian(layer, bounds, opts)) {
     b[0] += TILE_SIZE;
   }
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+}
+
+/**
+ * Does a longitude interval contain a projection seam in its interior?
+ * Continuous bounds such as [170, 190] already have the right corner order.
+ * An endpoint exactly on the seam is valid for a single-sided polygon.
+ */
+export function spansAntimeridian(layer: Layer, bounds: Readonly<Bounds>): boolean {
+  if (getSourceCoordinateSystem(layer) !== 'lnglat') return false;
+  const left = Math.min(bounds[0], bounds[2]);
+  const right = Math.max(bounds[0], bounds[2]);
+  const nextSeam = 180 + 360 * (Math.floor((left - 180) / 360) + 1);
+  return bounds[0] - bounds[2] > 180 || nextSeam < right;
+}
+
+/** Tests whether longitude/latitude bounds take the shorter arc across the antimeridian. */
+export function crossesAntimeridian(
+  layer: Layer,
+  bounds: Readonly<Bounds>,
+  opts?: FlatProjectOptions
+): boolean {
+  return bounds[0] - bounds[2] > 180 && getSourceCoordinateSystem(layer, opts) === 'lnglat';
+}
+
+/**
+ * Returns the corners of `[minX, minY, maxX, maxY]`, from `[minX, minY]` to `[maxX, minY]`,
+ * `[maxX, maxY]` and `[minX, maxY]`. Edges are re-ordered as in `projectBoundsToFlatCommon()`.
+ * Lng/lat bounds with `minX - maxX > 180` cross the antimeridian.
+ */
+export function getBoundsCorners(
+  layer: Layer,
+  bounds: Readonly<[number, number, number, number]>,
+  opts?: FlatProjectOptions
+): number[][] {
+  let [minX, minY, maxX, maxY] = bounds;
+  if (crossesAntimeridian(layer, bounds, opts)) {
+    maxX += 360;
+  } else if (minX > maxX) {
+    [minX, maxX] = [maxX, minX];
+  }
+  if (minY > maxY) {
+    [minY, maxY] = [maxY, minY];
+  }
+  return [
+    [minX, minY, 0],
+    [maxX, minY, 0],
+    [maxX, maxY, 0],
+    [minX, maxY, 0]
+  ];
 }
 
 function getLayerViewport(layer: Layer): Viewport {
   return layer.internalState?.viewport || layer.context.viewport;
 }
 
-/** The coordinate system `position` is expressed in, with `default` resolved */
-function getSourceCoordinateSystem(layer: Layer, opts: FlatProjectOptions = {}): CoordinateSystem {
-  const coordinateSystem = opts.fromCoordinateSystem ?? layer.props.coordinateSystem;
-  if (coordinateSystem === 'default') {
-    return getLayerViewport(layer).isGeospatial ? 'lnglat' : 'cartesian';
+/** Input coordinate frame used for flat projection and angular bounds. */
+function getSourceCoordinateSystem(layer: Layer, opts: FlatProjectOptions = {}): string {
+  const coordinateSystem =
+    opts.coordinateSystem ?? opts.sourceCrs?.signature ?? layer.props.coordinateSystem;
+  switch (coordinateSystem) {
+    case 'cartesian':
+    case 'meter-offsets':
+    case 'lnglat-offsets':
+      return coordinateSystem;
   }
-  return coordinateSystem;
+  const sourceCrs = opts.sourceCrs ?? layer.internalState!.sourceCrs;
+  // The antimeridian threshold is in degrees, with longitude on the first axis.
+  if (
+    sourceCrs?.coordinateFrame === 'geographic' &&
+    sourceCrs.axis.startsWith('en') &&
+    sourceCrs.xUnit.degreesPerUnit === 1 &&
+    sourceCrs.yUnit.degreesPerUnit === 1
+  ) {
+    return 'lnglat';
+  }
+  return sourceCrs?.signature ?? 'cartesian';
 }
 
 /**
@@ -172,8 +234,18 @@ export function joinLayerBounds(
   for (const layer of layers) {
     const layerBounds = layer.getBounds();
     if (layerBounds) {
-      const bottomLeftCommon = layer.projectPosition(layerBounds[0], {viewport, autoOffset: false});
-      const topRightCommon = layer.projectPosition(layerBounds[1], {viewport, autoOffset: false});
+      // Attribute bounds already include CPU conversion and source-space transforms.
+      const options = layer.state.preproject
+        ? {
+            viewport,
+            autoOffset: false,
+            sourceCrs: layer.state.packedCrs!,
+            coordinateOrigin: [0, 0, 0] as [number, number, number],
+            modelMatrix: null
+          }
+        : {viewport, autoOffset: false};
+      const bottomLeftCommon = layer.projectPosition(layerBounds[0], options);
+      const topRightCommon = layer.projectPosition(layerBounds[1], options);
 
       bounds[0] = Math.min(bounds[0], bottomLeftCommon[0]);
       bounds[1] = Math.min(bounds[1], bottomLeftCommon[1]);

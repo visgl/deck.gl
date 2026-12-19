@@ -4,12 +4,13 @@
 
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Html} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 import {scaleLinear, scaleThreshold} from 'd3-scale';
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 import {load} from '@loaders.gl/core';
 
 import {Feature, LineString, MultiLineString} from 'geojson';
@@ -47,7 +48,7 @@ const INITIAL_VIEW_STATE: MapViewState = {
   maxZoom: 8
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 type Accident = {
   state: string;
@@ -143,59 +144,55 @@ export default function App({
   year?: number;
   mapStyle?: string;
 }) {
+  /** The MapLibre map, once react-map-gl has created it. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<PickingInfo<Road>>();
   const {incidents, fatalities} = useMemo(() => aggregateAccidents(accidents), [accidents]);
 
-  const layers = [
-    new GeoJsonLayer<RoadProperties>({
-      id: 'geojson',
-      data: roads,
-      lineWidthMinPixels: 0.5,
-
-      getLineColor: (f: Road) => {
-        if (!fatalities[year]) {
-          return [200, 200, 200];
-        }
-        const key = getKey(f.properties);
-        const fatalitiesPer1KMile = ((fatalities[year][key] || 0) / f.properties.length) * 1000;
-        return COLOR_SCALE(fatalitiesPer1KMile);
-      },
-      getLineWidth: (f: Road) => {
-        if (!incidents[year]) {
-          return 10;
-        }
-        const key = getKey(f.properties);
-        const incidentsPer1KMile = ((incidents[year][key] || 0) / f.properties.length) * 1000;
-        return WIDTH_SCALE(incidentsPer1KMile);
-      },
-
-      pickable: true,
-      onHover: setHoverInfo,
-
-      updateTriggers: {
-        getLineColor: {year},
-        getLineWidth: {year}
-      },
-
-      transitions: {
-        getLineColor: 1000,
-        getLineWidth: 1000
-      }
-    })
-  ];
-
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
-      pickingRadius={5}
+    <Map
+      ref={setMap}
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
+      minZoom={INITIAL_VIEW_STATE.minZoom}
+      maxZoom={INITIAL_VIEW_STATE.maxZoom}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-
-      {renderTooltip({incidents, fatalities, year, hoverInfo})}
-    </DeckGL>
+      <DeckGL map={map} device={device} pickingRadius={5}>
+        <GeoJsonLayer<RoadProperties>
+          id="geojson"
+          data={roads}
+          lineWidthMinPixels={0.5}
+          getLineColor={(f: Road) => {
+            if (!fatalities[year]) {
+              return [200, 200, 200];
+            }
+            const key = getKey(f.properties);
+            const fatalitiesPer1KMile = ((fatalities[year][key] || 0) / f.properties.length) * 1000;
+            return COLOR_SCALE(fatalitiesPer1KMile);
+          }}
+          getLineWidth={(f: Road) => {
+            if (!incidents[year]) {
+              return 10;
+            }
+            const key = getKey(f.properties);
+            const incidentsPer1KMile = ((incidents[year][key] || 0) / f.properties.length) * 1000;
+            return WIDTH_SCALE(incidentsPer1KMile);
+          }}
+          pickable={true}
+          onHover={setHoverInfo}
+          updateTriggers={{
+            getLineColor: {year},
+            getLineWidth: {year}
+          }}
+          transitions={{
+            getLineColor: 1000,
+            getLineWidth: 1000
+          }}
+        />
+        <Html pointerEvents="none">{renderTooltip({incidents, fatalities, year, hoverInfo})}</Html>
+      </DeckGL>
+    </Map>
   );
 }
 

@@ -54,7 +54,7 @@
 
     // Deck canvas
     const deckgl = new DeckGL({
-      mapStyle: 'https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json',
+      mapStyle: 'https://tiles.openfreemap.org/styles/positron',
       initialViewState: {
         longitude: CITIES[0].longitude,
         latitude: CITIES[0].latitude,
@@ -65,7 +65,7 @@
         new ScatterplotLayer({
           data: CITIES,
           getPosition: d => [d.longitude, d.latitude],
-          getColor: [255, 180, 0],
+          getFillColor: [255, 180, 0],
           radiusMinPixels: 10
         })
       ]

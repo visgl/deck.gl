@@ -10,11 +10,9 @@ The pattern atlas and mapping are the sprite sheet deck.gl ships for its own exa
 render tests.
 """
 
-import pandas as pd
 import pydeck as pdk
 
 DATA_URL = "https://raw.githubusercontent.com/visgl/deck.gl-data/master/examples/geojson/vancouver-blocks.json"
-df = pd.read_json(DATA_URL)
 
 DECKGL_RAW = "https://raw.githubusercontent.com/visgl/deck.gl/master"
 FILL_PATTERN_ATLAS = DECKGL_RAW + "/test/data/pattern.png"
@@ -22,7 +20,7 @@ FILL_PATTERN_MAPPING = DECKGL_RAW + "/test/data/pattern.json"
 
 layer = pdk.Layer(
     "GeoJsonLayer",
-    df,
+    DATA_URL,
     pickable=True,
     filled=True,
     stroked=True,
@@ -39,5 +37,9 @@ layer = pdk.Layer(
 )
 
 view_state = pdk.ViewState(latitude=49.253, longitude=-123.13, zoom=11.3)
-r = pdk.Deck(layers=[layer], initial_view_state=view_state)
+r = pdk.Deck(
+    layers=[layer],
+    initial_view_state=view_state,
+    map_style="https://tiles.openfreemap.org/styles/dark",
+)
 r.to_html("fill_style_extension.html")
