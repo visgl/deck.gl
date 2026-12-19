@@ -31,6 +31,7 @@ const majorAirports = airports.then(({features}) =>
 const GOOGLE_MAPS_API_KEY = process.env.GoogleMapsAPIKey; // eslint-disable-line
 const GOOGLE_MAP_ID = process.env.GoogleMapsMapId; // eslint-disable-line
 
+/** Shows the clicked airport's name and code. */
 function onClick(info: {object?: {properties: AirportProperties} | null}) {
   if (info.object) {
     // eslint-disable-next-line
@@ -38,6 +39,7 @@ function onClick(info: {object?: {properties: AirportProperties} | null}) {
   }
 }
 
+/** The airports and routes from London on a Google map. */
 function Root() {
   // The map rendered by <Map> below; useMap works anywhere inside <APIProvider>
   const map = useMap();

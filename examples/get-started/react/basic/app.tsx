@@ -38,7 +38,9 @@ const INITIAL_VIEW_STATE = {
   pitch: 30
 };
 
+/** The airports and routes from London, with a compass widget. */
 function Root() {
+  /** Shows the clicked airport's name and code. */
   const onClick = (info: {object?: {properties: AirportProperties} | null}) => {
     if (info.object) {
       // eslint-disable-next-line
