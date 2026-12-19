@@ -250,6 +250,9 @@ webglTest.each(gpuDebugTestCases)(
 
 webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', async source => {
   const canvas = document.createElement('canvas');
+  // The host, e.g. a basemap, sizes its own canvas.
+  canvas.width = 200;
+  canvas.height = 100;
   const gl = canvas.getContext('webgl2')!;
   const onDeviceInitialized = vi.fn();
   const deck = new Deck({
@@ -275,6 +278,13 @@ webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', asy
       expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
       deck.setProps({width: 64, height: 32});
       expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
+      // Deck draws at its own viewport size but never resizes the host's canvas or drawing buffer.
+      deck.redraw('host canvas size');
+      await waitForRender(deck);
+      expect([canvas.width, canvas.height], 'host canvas size').toEqual([200, 100]);
+      expect([gl.drawingBufferWidth, gl.drawingBufferHeight], 'host drawing buffer size').toEqual([
+        200, 100
+      ]);
     } finally {
       deck.finalize();
     }
