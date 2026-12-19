@@ -101,19 +101,21 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {OrthographicView} from '@deck.gl/core';
+import {OrthographicView} from '@deck.gl/react/core';
 
 
 
 function App() {
 
-  return <DeckGL
+  return (
 
-    // ...
+    <DeckGL /* ... */>
 
-    views={new OrthographicView()}
+      <OrthographicView id="ortho" />
 
-  />;
+    </DeckGL>
+
+  );
 
 }
 ```
@@ -327,7 +329,9 @@ import React, {useState, useCallback} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {OrthographicView, OrthographicViewState} from '@deck.gl/core';
+import {OrthographicView} from '@deck.gl/react/core';
+
+import type {OrthographicView as DeckOrthographicView, OrthographicViewState} from '@deck.gl/core';
 
 
 
@@ -353,9 +357,7 @@ function App() {
 
   return <>
 
-    <DeckGL
-
-      views={new OrthographicView()}
+    <DeckGL<DeckOrthographicView>
 
       controller
 
@@ -363,7 +365,11 @@ function App() {
 
       onViewStateChange={e => setViewState(e.viewState)}
 
-    />
+    >
+
+      <OrthographicView id="ortho" />
+
+    </DeckGL>
 
     <button onClick={onReset}>Reset</button>
 
@@ -377,6 +383,8 @@ function App() {
 deck.gl also supports multiple views by taking a `views` prop that is a list of `View` instances.
 
 Views allow the application to specify the position and extent of the viewport (i.e. the target rendering area on the screen) with `x` (left), `y` (top), `width` and `height`. These can be specified in either numbers or CSS-like percentage strings (e.g. `width: '50%'`), which is evaluated at runtime when the canvas resizes.
+
+In React, render each view as a child of `DeckGL`, such as `<MapView id="left" />` from `@deck.gl/react/core`. Give each view an explicit `id`, since view states, `layerFilter` and `onViewStateChange` refer to it. Nesting a layer inside a view does not draw it in that view only; use `layerFilter`. The `views` prop still works and is merged with the child views. See [`<deckView>`](https://deck.gl/next/docs/api-reference/react/native-elements.md#deckview).
 
 If [`Deck._canvases`](https://deck.gl/next/docs/api-reference/core/deck.md#_canvases) is supplied, each view may also specify a `canvasId`. In that mode:
 
@@ -472,7 +480,9 @@ import React, {useState} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {MapView, MapViewState} from '@deck.gl/core';
+import {MapView} from '@deck.gl/react/core';
+
+import type {MapView as DeckMapView, MapViewState} from '@deck.gl/core';
 
 
 
@@ -490,21 +500,23 @@ function App() {
 
 
 
-  return <DeckGL
+  return (
 
-    views={[
+    <DeckGL<DeckMapView[]>
 
-      new MapView({id: 'left', x: 0, width: '50%', controller: true}),
+      viewState={{left: viewState, right: viewState}}
 
-      new MapView({id: 'right', x: '50%', width: '50%', controller: true})
+      onViewStateChange={evt => setViewState(evt.viewState)}
 
-    ]}
+    >
 
-    viewState={viewState}
+      <MapView id="left" x={0} width="50%" controller />
 
-    onViewStateChange={evt => setViewState(evt.viewState)}
+      <MapView id="right" x="50%" width="50%" controller />
 
-  />;
+    </DeckGL>
+
+  );
 
 }
 ```
@@ -776,7 +788,9 @@ import React, {useState, useCallback} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {MapView, MapViewState} from '@deck.gl/core';
+import {MapView} from '@deck.gl/react/core';
+
+import type {MapView as DeckMapView, MapViewState} from '@deck.gl/core';
 
 
 
@@ -818,7 +832,7 @@ function App() {
 
   const onViewStateChange = useCallback(({viewId, viewState}: {
 
-    viewId: 'main' | 'minimap';
+    viewId: string;
 
     viewState: MapViewState;
 
@@ -868,25 +882,23 @@ function App() {
 
 
 
-  render() {
+  return (
 
-    return <DeckGL
-
-      views={[
-
-        new MapView({id: 'main', controller: true}),
-
-        new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
-
-      ]}
+    <DeckGL<DeckMapView[]>
 
       viewState={viewStates}
 
       onViewStateChange={onViewStateChange}
 
-    />;
+    >
 
-  }
+      <MapView id="main" controller />
+
+      <MapView id="minimap" x={10} y={10} width={300} height={200} controller />
+
+    </DeckGL>
+
+  );
 
 }
 ```
@@ -1114,15 +1126,25 @@ function updateCar(carPose: CarPos) {
 ```
 
 ```
-import React, {useMemo, useCallback} from 'react';
+import React, {useCallback} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {Deck, DeckProps, FirstPersonView, MapView} from '@deck.gl/core';
+import {FirstPersonView, MapView} from '@deck.gl/react/core';
 
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {MVTLayer} from '@deck.gl/react/geo-layers';
 
-import {MVTLayer} from '@deck.gl/geo-layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
+
+import type {
+
+  DeckProps,
+
+  FirstPersonView as DeckFirstPersonView,
+
+  MapView as DeckMapView
+
+} from '@deck.gl/core';
 
 
 
@@ -1140,53 +1162,9 @@ type CarPose = {
 
 /** Rerenders periodically to update the map with the car's latest position */
 
-function App({carPose}: {
+function App({carPose}: {carPose: CarPose}) {
 
-  carPos: CarPose;
-
-}) {
-
-
-
-  const layers = useMemo(() => [
-
-    new MVTLayer({
-
-      id: 'base-map',
-
-      // ...
-
-    }),
-
-    new SimpleMeshLayer<CarPose>({
-
-      id: 'car',
-
-      mesh: '/path/to/model.obj',
-
-      data: [carPose],
-
-      getPosition: (d: CarPose) => [d.longitude, d.latitude, 0],
-
-      getOrientation: (d: CarPos) => [0, -d.heading * Math.PI / 180, 0]
-
-    })
-
-  ], [carPos]);
-
-
-
-  const views = useMemo(() => [
-
-    new FirstPersonView({id: 'first-person'}),
-
-    new MapView({id: 'minimap', x: 10, y: 10, width: '20%', height: '20%'})
-
-  ], []);
-
-
-
-  const layerFilter: DeckProps["layerFilter"] = useCallback(({layer, viewport}) => {
+  const layerFilter: DeckProps['layerFilter'] = useCallback(({layer, viewport}) => {
 
     if (viewport.id === 'first-person' && layer.id === 'car') {
 
@@ -1202,41 +1180,63 @@ function App({carPose}: {
 
 
 
-  return <DeckGL
+  return (
 
-    views={views}
+    <DeckGL<[DeckFirstPersonView, DeckMapView]>
 
-    viewState={{
+      viewState={{
 
-      'first-person': {
+        'first-person': {
 
-        longitude: carPos.longitude,
+          longitude: carPose.longitude,
 
-        latitude: carPos.latitude,
+          latitude: carPose.latitude,
 
-        bearing: carPos.heading,
+          bearing: carPose.heading,
 
-        position: [0, 0, 2]
+          position: [0, 0, 2]
 
-      },
+        },
 
-      minimap: {
+        minimap: {
 
-        longitude: carPos.longitude,
+          longitude: carPose.longitude,
 
-        latitude: carPos.latitude,
+          latitude: carPose.latitude,
 
-        zoom: 10
+          zoom: 10
 
-      }
+        }
 
-    }}
+      }}
 
-    layers={layers}
+      layerFilter={layerFilter}
 
-    layerFilter={layerFilter}
+    >
 
-  />;
+      <FirstPersonView id="first-person" />
+
+      <MapView id="minimap" x={10} y={10} width="20%" height="20%" />
+
+      <MVTLayer id="base-map" /* ... */ />
+
+      <SimpleMeshLayer<CarPose>
+
+        id="car"
+
+        mesh="/path/to/model.obj"
+
+        data={[carPose]}
+
+        getPosition={d => [d.longitude, d.latitude, 0]}
+
+        getOrientation={d => [0, (-d.heading * Math.PI) / 180, 0]}
+
+      />
+
+    </DeckGL>
+
+  );
 
 }
 ```
@@ -1344,69 +1344,45 @@ const deck = new Deck<[MapView, MapView]>({
 ```
 
 ```
-import React, {useMemo, useCallback} from 'react';
+import React, {useCallback} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {DeckProps, MapView} from '@deck.gl/core';
+import {MapView} from '@deck.gl/react/core';
 
-import {MVTLayer} from '@deck.gl/geo-layers';
+import {MVTLayer} from '@deck.gl/react/geo-layers';
+
+import type {DeckProps} from '@deck.gl/core';
 
 
 
 function App() {
 
-  const views = useMemo(() => [
+  const layerFilter: DeckProps['layerFilter'] = useCallback(
 
-    new MapView({id: 'main', controller: true}),
+    ({layer, viewport}) => layer.id === `tiles-for-${viewport.id}`,
 
-    new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200})
+    []
 
-  ], []);
-
-
-
-  const layers = useMemo(() => [
-
-    new MVTLayer({
-
-      id: 'tiles-for-main',
-
-      // ...
-
-    }),
-
-    new MVTLayer({
-
-      id: 'tiles-for-minimap',
-
-      // ...
-
-    })
-
-  ], []);
+  );
 
 
 
-  const layerFilter: DeckProps["layerFilter"] = useCallback(({layer, viewport} => {
+  return (
 
-    return layer.id === `tiles-for-${viewport.id}`;
+    <DeckGL /* ... */ layerFilter={layerFilter}>
 
-  }), []);
+      <MapView id="main" controller />
 
+      <MapView id="minimap" x={10} y={10} width={300} height={200} />
 
+      <MVTLayer id="tiles-for-main" /* ... */ />
 
-  return <DeckGL
+      <MVTLayer id="tiles-for-minimap" /* ... */ />
 
-    // ...
+    </DeckGL>
 
-    views={views}
-
-    layers={layers}
-
-    layerFilter={layerFilter}
-
-  />;
+  );
 
 }
 ```
@@ -1474,7 +1450,7 @@ const layerFilter: DeckProps["layerFilter"] = ({layer, viewport, isPicking}) => 
 ```
 
 ```
-const layerFilter: DeckProps["layerFilter"] = useCallback(({layer, viewport, isPicking}) => {
+const layerFilter: DeckProps['layerFilter'] = useCallback(({layer, viewport, isPicking}) => {
 
   if (viewport.id === 'first-person' && layer.id === 'car') {
 
