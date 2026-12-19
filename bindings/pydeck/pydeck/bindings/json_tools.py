@@ -3,6 +3,9 @@ Support serializing objects into JSON
 """
 
 import json
+import math
+
+import numpy as np
 
 from pydeck.types.base import PydeckType
 
@@ -69,10 +72,47 @@ def lower_camel_case_keys(attrs):
         attrs[camel_key] = attrs.pop(snake_key)
 
 
+def _clean_json_value(value):
+    """Make a value from ``tolist()`` valid JSON.
+
+    NaN and +/-Infinity become None (``null``), since JSON.parse rejects them.
+    NumPy scalars that ``tolist()`` leaves as-is (e.g. ``np.longdouble``) become
+    plain Python numbers, so ``json.dumps`` doesn't call the default hook forever.
+    """
+    if isinstance(value, (list, tuple)):
+        return [_clean_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _clean_json_value(v) for k, v in value.items()}
+    if isinstance(value, np.generic):
+        if isinstance(value, np.bool_):
+            value = bool(value)
+        elif isinstance(value, np.integer):
+            value = int(value)
+        elif isinstance(value, np.floating):
+            value = float(value)
+        else:
+            return str(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def _numpy_to_json_value(o):
+    """Turn a NumPy array or scalar into plain JSON-friendly Python values"""
+    # Keep dates and durations as strings, like before NumPy values were converted
+    if o.dtype.kind in "mM":
+        return o.astype(str).tolist() if isinstance(o, np.ndarray) else str(o)
+    return _clean_json_value(o.tolist())
+
+
 def default_serialize(o, remap_function=lower_camel_case_keys):
     """Default method for rendering JSON from a dictionary"""
     if issubclass(type(o), PydeckType):
         return repr(o)
+
+    # NumPy arrays and scalars (np.int64, np.float32, np.bool_, ...) become plain Python values
+    if isinstance(o, (np.ndarray, np.generic)):
+        return _numpy_to_json_value(o)
 
     # Handle objects without __dict__ (e.g., pandas 3.x DataFrames if detection fails)
     try:
@@ -94,15 +134,39 @@ def default_serialize(o, remap_function=lower_camel_case_keys):
     return attrs
 
 
+def _replace_non_finite_numpy_floats(value):
+    """Replace non-finite NumPy float scalars in nested dicts, lists and tuples with None"""
+    if isinstance(value, np.floating):
+        return float(value) if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _replace_non_finite_numpy_floats(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_replace_non_finite_numpy_floats(v) for v in value]
+    return value
+
+
+def _serialize_non_finite_numpy_floats_as_null(o):
+    return _replace_non_finite_numpy_floats(default_serialize(o))
+
+
 def serialize(serializable, compact=False):
     """Takes a serializable object and JSONifies it"""
-    return json.dumps(
-        serializable,
+    options = dict(
         sort_keys=True,
-        default=default_serialize,
         indent=None if compact else 2,
         separators=(",", ":") if compact else None,
     )
+    try:
+        return json.dumps(serializable, default=default_serialize, allow_nan=False, **options)
+    except ValueError:
+        # np.float64 subclasses float, so json.dumps writes NaN/Infinity for it without calling
+        # default_serialize. Only when the fast pass hits a non-finite float, encode again and
+        # turn those NumPy floats into null. Plain Python floats keep the old output.
+        return json.dumps(
+            _replace_non_finite_numpy_floats(serializable),
+            default=_serialize_non_finite_numpy_floats_as_null,
+            **options,
+        )
 
 
 class JSONMixin(object):
