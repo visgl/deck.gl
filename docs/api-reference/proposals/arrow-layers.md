@@ -37,9 +37,8 @@ const layer = new ArrowScatterplotLayer({
 ```
 
 Each Arrow record batch becomes one GPU chunk, and constants stay constants. Columns that contain
-nulls are rejected unless you supply a replacement value, for example
-`getRadius: {source: 'radius', nullValue: 1}`. If a new column is rejected, the layer keeps
-drawing the previous vectors.
+nulls are rejected, so replace nulls before passing the column. If a new column is rejected, the
+layer keeps drawing the previous vectors.
 
 The other Arrow layers follow the same pattern:
 

@@ -69,7 +69,7 @@ const props = jsonConverter.convert(json);
 
 * `json` (object | string) - a parsed JSON object, or a JSON string to parse.
 
-Returns the converted object. Pass it to [`deck.setProps()`](../core/deck.md): each top-level key, such as `layers` or `initialViewState`, becomes a `Deck` prop. Throws an error if `json` is not an object.
+Returns the converted object. Pass it to [`deck.setProps()`](../core/deck.md): each top-level key, such as `layers` or `initialViewState`, becomes a `Deck` prop. If `json` is empty (`null`, `undefined` or `''`), returns the previous result. Throws an error if any other value does not parse to an object.
 
 `convert` remembers its last input. Calling it again with the same object returns the previous result without converting, so pass a new object or string after you edit the JSON.
 

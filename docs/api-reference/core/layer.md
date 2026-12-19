@@ -382,9 +382,7 @@ What `query` supports depends on `data`:
 
 Other inputs, such as a non-empty array of row objects, are reported through [`onError`](#onerror). Omit `query` to use the loaded data as-is.
 
-Remarks:
-
-* Deck loads the SQL parser the first time a layer uses `query`. To replace the parser, see Deck's [`sqlParser`](./deck.md#sqlparser).
+Deck loads the SQL parser the first time a layer uses `query`. To replace the parser, see Deck's [`sqlParser`](./deck.md#sqlparser).
 
 #### SQL accessor inputs {#sql-accessor-inputs}
 
