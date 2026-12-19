@@ -2,6 +2,52 @@
 
 ## Upgrading to v10[​](#upgrading-to-v10 "Direct link to Upgrading to v10")
 
+### Switching devices[​](#switching-devices "Direct link to Switching devices")
+
+A `Deck` keeps the device it was constructed with. `Deck.setProps({device})` no longer replaces it and logs a warning. Call `deck.finalize()` and create a new `Deck`, so the previous instance can release its resources.
+
+In React, `device` is read when `DeckGL` mounts. Changing it later has no effect and warns in development builds.
+
+| Before                                                       | Now                                                         |
+| ------------------------------------------------------------ | ----------------------------------------------------------- |
+| `deck.setProps({device})` to switch devices                  | `deck.finalize()`, then `new Deck({device})`                |
+| `<DeckGL device={device} />` re-rendered with another device | Change the `key` so React remounts it                       |
+| `<DeckGL device={device} />` mounted before `device` exists  | Mount it once the device exists, or pass the device promise |
+
+To switch devices in React, change the `key`. Keep controlled camera state in the parent to preserve it across remounts.
+
+```
+<DeckGL key={device.id} device={device} viewState={viewState}
+
+  onViewStateChange={({viewState}) => setViewState(viewState)} />
+```
+
+A device that arrives after the first render is ignored: `DeckGL` has already created its own. Wait for it, or pass the promise from `luma.createDevice()`. A promise has no `id`, so use a stable key such as the selected backend.
+
+```
+// Before: Deck switched to the device when it arrived
+
+const [device, setDevice] = useState<Device>();
+
+useEffect(() => void luma.createDevice({type}).then(setDevice), [type]);
+
+return <DeckGL device={device} />;
+
+
+
+// Now: mount when the device exists
+
+return device && <DeckGL key={device.id} device={device} />;
+
+
+
+// Or pass the promise
+
+const devicePromise = useMemo(() => luma.createDevice({type}), [type]);
+
+return <DeckGL key={type} device={devicePromise} />;
+```
+
 ### Default device[​](#default-device "Direct link to Default device")
 
 If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
