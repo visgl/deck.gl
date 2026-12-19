@@ -27,8 +27,14 @@ guide covers the same integration without `@deck.gl/react`.
   [Using with maps](../using-with-maps.md#reverse-controlled-maps).
 
 `GoogleMapsOverlay` waits for the map to report its rendering type before it creates its deck.gl
-instance, and creates a new one if the map changes between vector and raster, for example when the
-browser cannot run a vector map. The application does not need to handle either case.
+instance. It creates a new instance if the map changes between vector and raster, for example when
+the browser cannot run a vector map, and after the WebGL context is lost.
+
+:::caution
+The new deck.gl instance draws no layers. The root does not send its JSX layers to it again, so the
+layers stay missing until the overlay is recreated, for example by remounting `DeckGL`. See
+[#11755](https://github.com/visgl/deck.gl/issues/11755).
+:::
 
 `GoogleMapsOverlay` reads `interleaved` when it attaches to the map. When the prop changes, `DeckGL`
 detaches and finalizes the current overlay, creates a new one, and attaches it to the same map.
