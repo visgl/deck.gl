@@ -29,7 +29,7 @@ import {VERSION} from './init';
 const CREATED_BY_DECK = '_createdByDeck';
 
 import {luma} from '@luma.gl/core';
-import {attachWebGLContext, defaultDeviceType, getDeviceAdapters} from './device-adapters';
+import {defaultDeviceType, getDeviceAdapters} from './device-adapters';
 import type {WebGLDevice} from '@luma.gl/core/webgl';
 import {Timeline} from '@luma.gl/engine';
 import {AnimationLoop} from '@luma.gl/engine';
@@ -78,9 +78,20 @@ const isPromise = (value: unknown): value is PromiseLike<unknown> =>
 
 const getCursor = ({isDragging}) => (isDragging ? 'grabbing' : 'grab');
 
-/** GPU debug setting for a device Deck creates or attaches; `deviceProps.debug` wins. */
-function getDeviceDebug(props: Pick<DeckProps, 'debug' | 'deviceProps'>): boolean | undefined {
-  return props.deviceProps?.debug ?? props.debug;
+/**
+ * Resolve luma.gl options for creating a device or attaching to a shared context.
+ * Explicit device options take precedence over Deck defaults and the top-level debug flag.
+ */
+export function getDeviceProps({
+  deviceProps,
+  debug
+}: Pick<DeckProps, 'deviceProps' | 'debug'> = {}): CreateDeviceProps {
+  return {
+    // Concurrent initialization can attach to the same canvas before a previous Deck finalizes.
+    _reuseDevices: true,
+    ...deviceProps,
+    debug: deviceProps?.debug ?? debug
+  };
 }
 
 export type DeckMetrics = {
@@ -181,14 +192,11 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
    */
   _canvases?: (HTMLCanvasElement | string)[] | null;
 
-  /** Caller-owned GPU device. At construction, Deck also accepts a promise for the device. */
+  /** Caller-owned GPU device or device promise. Only used at construction. */
   device?: Device | Promise<Device> | null;
 
   /** Options for creating a device. The standard build prefers WebGPU and falls back to WebGL2. */
   deviceProps?: CreateDeviceProps;
-
-  /** WebGL context @deprecated Use props.deviceProps.webgl. Also note that preserveDrawingBuffers is true by default */
-  gl?: WebGL2RenderingContext | null;
 
   /**
    * The array of Layer instances to be rendered.
@@ -303,7 +311,6 @@ const defaultProps: DeckProps = {
   parent: null,
   device: null,
   deviceProps: {} as DeviceProps,
-  gl: null,
   canvas: null,
   _canvases: null,
   layers: [],
@@ -487,23 +494,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this._useCanvas(getDeviceCanvas(deviceOrPromise));
     }
 
-    // Attach a new luma.gl device to a WebGL2 context if supplied
-    if (!deviceOrPromise && props.gl) {
-      if (props.gl instanceof WebGLRenderingContext) {
-        log.error('WebGL1 context not supported.')();
-      }
-      this._useCanvas(props.gl.canvas);
-      deviceOrPromise = attachWebGLContext(props.gl, {
-        // Enable shader and pipeline caching for attached devices (matches _createDevice defaults)
-        // Without this, interleaved mode (e.g., MapboxOverlay) creates new pipelines every frame
-        _cacheShaders: true,
-        _cachePipelines: true,
-        _reuseDevices: true,
-        ...props.deviceProps,
-        debug: getDeviceDebug(props)
-      });
-    }
-
     // Create a new device
     if (!deviceOrPromise) {
       deviceOrPromise = this._createDevice(props);
@@ -518,7 +508,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       typedArrayManager.setOptions(props._typedArrayManagerProps);
     }
 
-    /** Captures the original loop so deferred startup can detect finalization or replacement. */
+    /** Captures the original loop so deferred startup can detect finalization. */
     const animationLoop = this.animationLoop;
     if (isPromise(deviceOrPromise)) {
       deviceOrPromise.then(
@@ -597,7 +587,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
-  /** Partially update props */
+  /** Update runtime props. The device is fixed at construction. */
   setProps(props: DeckProps<ViewsT>): void {
     this.stats.get('setProps Time').timeStart();
     props = resolveUndefinedProps(props);
@@ -615,7 +605,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     assert(!('_canvases' in props) || Array.isArray(props._canvases) === this._isMultiCanvasMode());
     /** Whether these props replace `getTooltip`. */
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
+    // Keep the constructor device, including while its promise is pending.
+    const {device} = this.props;
+    if (props.device && props.device !== device && props.device !== this.device) {
+      log.warn('Deck: `device` is fixed at construction. Create a new Deck to switch devices.')();
+    }
     Object.assign(this.props, props);
+    this.props.device = device;
     this._validateCanvasConfiguration(this.props);
     this._validateInternalPickingMode();
 
@@ -627,7 +623,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this._setCanvasSize(this.props);
     if (
       this._canvasContext &&
-      this.props.gl &&
       this.canvas &&
       !this.canvas.isConnected &&
       ('width' in props || 'height' in props)
@@ -650,29 +645,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       viewState: this._getViewState(),
       eventManagers: this.eventManagers
     });
-
-    if (props.device && !isPromise(props.device) && props.device.id !== this.device?.id) {
-      this._useCanvas(getDeviceCanvas(props.device));
-      const canvasContext = props.device.getDefaultCanvasContext();
-      this.animationLoop?.stop();
-      if (!this._isMultiCanvasMode() && this.canvas !== canvasContext.canvas) {
-        // remove old canvas if new one being used and de-register events
-        // TODO (ck): We might not own this canvas depending it's source, so removing it from the
-        // DOM here might be a bit unexpected but it should be ok for most users.
-        this.canvas?.remove();
-        this.eventManager?.destroy();
-
-        // ensure we will re-attach ourselves after createDevice callbacks
-        this.canvas = null;
-      }
-
-      this._setDeviceCanvasContext(props.device);
-
-      log.log(`recreating animation loop for new device! id=${props.device.id}`)();
-
-      this.animationLoop = this._createAnimationLoop(props.device, this.props);
-      this.animationLoop.start();
-    }
 
     // Update the animation loop
     this.animationLoop?.setProps(resolvedProps);
@@ -1344,7 +1316,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     assert(!props.canvas);
 
-    assert(!props.gl);
     const device = props.device;
     if (device && !isPromise(device)) {
       assert(!device.canvasContext || device.getDefaultCanvasContext().offscreenCanvas);
@@ -1534,8 +1505,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
 
-    // A detached host canvas has no CSS layout box. Use explicit viewport dimensions.
-    if (this.props.gl && canvas && !canvas.isConnected) {
+    // A detached canvas has no CSS layout box. Use explicit viewport dimensions.
+    if (canvas && !canvas.isConnected) {
       if (typeof this.props.width === 'number') {
         newWidth = this.props.width;
       }
@@ -1594,20 +1565,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     deviceOrPromise: Device | Promise<Device>,
     props: DeckProps<ViewsT>
   ): AnimationLoop {
-    const {
-      // width,
-      // height,
-      gl,
-      // debug,
-      onError
-      // onBeforeRender,
-      // onAfterRender,
-    } = props;
+    const {onError} = props;
 
     return new AnimationLoop({
       device: deviceOrPromise,
-      // TODO v9
-      autoResizeDrawingBuffer: !gl && !Array.isArray(props._canvases), // do not auto resize external or multi-canvas contexts
       autoResizeViewport: false,
       // @ts-expect-error luma.gl needs to accept Promise<void> return value
       onInitialize: context => this._setDevice(context.device),
@@ -1622,7 +1583,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /**
    * Counts `canvas` as the one this Deck renders to, uncounting the previous one. Every Deck
-   * counts its canvas, whether it created its device or was passed `device` or `gl`, so a context
+   * counts its canvas, whether it created its device or was passed `device`, so a context
    * is never released while another Deck renders with it. `finalize()` passes `null`.
    */
   private _useCanvas(canvas: DeviceCanvas | null): void {
@@ -1644,22 +1605,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const canvasContextProps =
       typeof canvasContextUserProps === 'object' ? canvasContextUserProps : undefined;
 
-    const deviceProps = {
-      _cacheShaders: true,
-      _cachePipelines: true,
-      ...props.deviceProps,
-      debug: getDeviceDebug(props)
-    };
+    const deviceProps = getDeviceProps(props);
 
     const canvas = this._createDeviceCanvas(props);
     // Track who created the canvas directly, including canvases in a different document.
     const ownsCanvas = this._isMultiCanvasMode() || canvas === this._ownedCanvas;
 
     const device = luma.createDevice({
-      // luma by default throws if a device is already attached
-      // asynchronous device creation could happen after finalize() is called
-      // TODO - createDevice should support AbortController?
-      _reuseDevices: true,
       ...deviceProps,
       type: deviceProps.type ?? defaultDeviceType,
       adapters: getDeviceAdapters(ownsCanvas, deviceProps.adapters),

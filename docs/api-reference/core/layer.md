@@ -60,7 +60,8 @@ deck.gl layers typically expect `data` to be one of the following types:
 - Any non-iterable object that contains a `length` field. deck.gl will not attempt to interpret its format, but simply call each accessor `length` times. (See remark below)
 - `String`: an URL pointing to the data source. deck.gl will attempt to fetch the remote content and parse it as JSON. The resulting object is then used as the value of the `data` prop.
 - `Promise`: the resolved value will be used as the value of the `data` prop.
-- `AsyncIterable`: an [async iterable](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/asyncIterator) object that yields data in batches. Batches may be row arrays, Arrow record batches, or Arrow tables. Promises resolving to an async iterable are also supported. Row-array processing can be customized with `dataTransform`.
+- An Apache Arrow `Table`: each row is one object. [SQL accessors](#sql-accessor-inputs) read its columns by name, and [`query`](#query) can filter or aggregate it. See [Using with Arrow](../../developer-guide/using-with-arrow.md).
+- `AsyncIterable`: an [async iterable](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/asyncIterator) object that yields data in batches. Batches may be row arrays, Arrow record batches, or Arrow tables, but not a mix of rows and Arrow. Promises resolving to an async iterable are also supported. See [`_dataLoadOptions`](#_dataloadoptions) for how batches are combined and [`dataTransform`](#datatransform) to process each batch.
 
 ##### data.attributes
 
@@ -315,59 +316,77 @@ And should return `true` if the two values are considered equal (no update neede
 
 * Default: `'auto'`
 
-Controls how URL data is loaded and how streamed data is consumed:
+Controls whether a URL is loaded all at once or in batches, and whether each streamed batch adds to the data or replaces it. Loading in batches lets the layer start drawing a large file before it has finished downloading.
 
-| Mode | URL loading | Stream consumption |
+| Mode | URL `data` | Async iterable `data` |
 | --- | --- | --- |
-| `'auto'` | Load completely using loaders.gl `load` | Append application-supplied chunks |
-| `'batched'` | Stream using loaders.gl `loadInBatches` | Append chunks |
-| `'snapshots'` | Stream using loaders.gl `loadInBatches` | Replace all data with each Arrow result |
+| `'auto'` | Loads the whole file, then draws it | Appends each batch |
+| `'batched'` | Loads in batches and appends each one | Appends each batch |
+| `'snapshots'` | Loads in batches; each Arrow result replaces all data | Each Arrow batch or table replaces all data |
 
-Streams can yield row arrays, Arrow `RecordBatch` objects, or Arrow tables.
-Each snapshot replaces the previous table with the entire current result. A snapshot can be one
-Arrow record batch or an Arrow table containing multiple record batches. Do not
-mix Arrow and row chunks in one stream. Deck discards loader metadata and passes plain row arrays or Arrow tables to layer props and callbacks.
+* A stream can yield row arrays, Arrow `RecordBatch` objects or Arrow tables, but not a mix of rows and Arrow.
+* `'snapshots'` requires Arrow results. Each one must contain every row to display at that point.
+* [`dataTransform`](#datatransform) receives each batch, including Arrow batches.
+* `loaders` and `loadOptions` are forwarded to loaders.gl. Changing the mode, `loaders` or `loadOptions` during batch loading reloads the same URL.
+* A custom [`fetch`](#fetch) still loads the URL, and may return an async iterable or a promise resolving to one.
 
-`loaders` and `loadOptions` are forwarded to loaders.gl. Changing the mode, or changing loaders
-or load options while batch loading is active, reloads the same URL. A custom `fetch` retains
-control over URL loading and may return an iterable or a promise resolving to one.
-
-Arrow is an optional dependency, imported only when an Arrow chunk arrives. `dataTransform`
-applies to row chunks; transform Arrow chunks in the producer instead. See
-[Streaming Arrow data](../../developer-guide/using-with-arrow.md#streaming-arrow-data).
+See [Streaming Arrow data](../../developer-guide/using-with-arrow.md#streaming-arrow-data) for an example.
 
 
 #### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
 
-Additional math.gl Arrow functions for this layer's SQL accessors. Functions
-override matching [Deck functions](./deck.md#sqlfunctions) by name.
+* Default: `[]`
+
+Extra math.gl Arrow functions that this layer's [SQL accessors](#sql-accessor-inputs) can call. Functions are matched by `name`, ignoring case, and replace a [Deck function](./deck.md#sqlfunctions) with the same name. They are not available to [`query`](#query).
+
+```ts
+new ScatterplotLayer({
+  data: table,
+  sqlFunctions: [WIND_SPEED], // a math.gl ArrowTableFunction named 'WIND_SPEED'
+  getRadius: {sql: 'WIND_SPEED(u, v)'}
+});
+```
 
 #### `query` (string, optional) {#query}
 
-SQL to execute when `data` is an Arrow table, a promise resolving
-to an Arrow table, or a URL. The result becomes the layer's loaded data and is
-available to accessor queries, accessors, and picking. The layer's data is the
-implicit source. `FROM data` is optional. Omit `query` to use the loaded data as-is.
+* Default: `null`
 
-For an in-memory Arrow table, the default parser also supports relational SQL with
-an explicit `FROM data`, for example
-`SELECT hex, SUM(count) AS visits FROM data GROUP BY hex`.
-math.gl executes the grouped query across the whole table. Nullish data and empty
-row arrays render as empty layers until data arrives.
+SQL that runs on the layer's data before anything is drawn. Use it to keep only some rows, pick columns, or aggregate. The result is an Arrow table that replaces the loaded data, so accessors, [SQL accessors](#sql-accessor-inputs), picking and `onDataLoad` all see the query result. In the query, the layer's data is the table `data`, and `FROM data` is optional.
 
-For URL inputs, provide a source-capable loader. To group a URL-backed table, use
-`FROM data GROUP BY` with one grouping column selected first, followed by named
-`COUNT`, `SUM`, `AVG`, `MIN`, or `MAX` aggregates. Loaders that support query pushdown
-can optimize loading based on the supplied query. When the layer has a custom
-`fetch`, SQL runs on the Arrow table returned by that function. Deck loads the SQL
-parser on first use.
+This example loads a JSON file of airports and draws only the most important ones (those with a low `scalerank`):
 
-#### SQL accessor inputs
+```ts
+import {JSONTableLoader} from '@loaders.gl/tables/json';
 
-Accessors that accept Arrow columns also accept `{sql: string}`. The expression
-evaluates against the loaded Arrow table after `query` and `dataTransform`. It returns
-one value per row, in source order. Use `query` for filtering or other operations
-that change the rows.
+new ScatterplotLayer({
+  data: 'airports.json',
+  loaders: [JSONTableLoader],
+  query: 'SELECT * WHERE scalerank < 4',
+  getPosition: {sql: 'ARRAY[longitude, latitude]'},
+  getRadius: {sql: 'FLOAT32(11 - scalerank)'}
+});
+```
+
+1. `JSONTableLoader` loads `airports.json` as an Arrow table.
+2. The query keeps the rows whose `scalerank` is below 4.
+3. The SQL accessors read `longitude`, `latitude` and `scalerank` from the remaining rows.
+
+What `query` supports depends on `data`:
+
+| `data` | Supported queries |
+| --- | --- |
+| Arrow table, or a promise resolving to one | `SELECT ... WHERE ...`, and `GROUP BY` when the query names `FROM data`, for example `SELECT hex, SUM(count) AS visits FROM data GROUP BY hex` |
+| URL | Requires a loader in `loaders` that can run queries, such as `JSONTableLoader`. A `GROUP BY` query must select one grouping column first, followed by named `COUNT`, `SUM`, `AVG`, `MIN` or `MAX` aggregates. Loaders that support query pushdown can use the query to load less data. |
+| URL with a custom [`fetch`](#fetch) | Runs on the Arrow table that `fetch` returns |
+| `null`, `undefined` or `[]` | Draws nothing until data arrives |
+
+Other inputs, such as a non-empty array of row objects, are reported through [`onError`](#onerror). Omit `query` to use the loaded data as-is.
+
+Deck loads the SQL parser the first time a layer uses `query`. To replace the parser, see Deck's [`sqlParser`](./deck.md#sqlparser).
+
+#### SQL accessor inputs {#sql-accessor-inputs}
+
+Any accessor that accepts an Arrow column also accepts an object `{sql: string}`. The SQL expression computes one value per row from the columns of the layer's table, so you can name columns instead of writing a callback. The layer's `data` must be an Arrow table: passed directly, loaded from a URL, or produced by [`query`](#query). Expressions run after `query` and `dataTransform`, and return one value per row in source order. To filter rows or change how many rows there are, use `query` instead.
 
 An Arrow-enabled position accessor can reference columns by name. If the
 loaded `data` table has separate `longitude` and `latitude` columns, this packs
@@ -384,17 +403,21 @@ in the range 0–1, this packs them into an 8-bit RGBA color with full opacity.
 getFillColor: {sql: 'RGBA8(red, green, blue, 1)'}
 ```
 
-Accessors can use top-level SQL scales. Numeric accessors accept linear, square-root,
-logarithmic, power, and symmetric-log scales with a numeric `RANGE`. Color
-accessors accept sequential, cyclic, diverging, ordinal, quantile, quantize, and
-threshold scales.
+To read one element of a list column, write `column[1]`; to read one field of a struct column, write `column.field`. These are shorthand for `LIST_EXTRACT(column, 1)` and `STRUCT_EXTRACT(column, 'field')`. List indices start at 1, negative indices count from the end, and a non-integer or out-of-range index returns null. To call your own functions, add them with [`sqlFunctions`](#sqlfunctions).
+
+An accessor can map values through a scale. The scale call must be the outermost function in the expression. Numeric accessors accept linear, square-root, logarithmic, power and symmetric-log scales with a numeric `RANGE`. This example gives a row with `value` 1 a radius of 10 and a row with `value` 4 a radius of 40:
+
+```ts
+getRadius: {sql: 'SCALE_LINEAR(value, DOMAIN(1, 4), RANGE(10, 40))'}
+```
+
+Color accessors accept sequential, cyclic, diverging, ordinal, quantile, quantize and threshold scales. This example colors each row by its temperature with the viridis palette:
 
 ```ts
 getFillColor: {sql: "SCALE_COLOR(temperature, DOMAIN(temperature), PALETTE('viridis'))"}
 ```
 
-The domain resolves against the complete loaded table. When data changes, existing
-rows can receive new colors. Missing values are transparent.
+`DOMAIN(temperature)` is computed from all rows of the loaded table. When data changes, the domain is recomputed, so existing rows can change color. Rows with a missing value are transparent. To read the resolved domain and colors, for example to draw a legend, call the experimental `_getResolvedColorScales()` method described below.
 
 For a fixed color scale, pass numeric stops to `DOMAIN` and one hex color
 per stop to `PALETTE`, in the same order. Each stop maps to its corresponding
@@ -408,12 +431,19 @@ In this example, counts of 1, 9, and 100 map to the three palette colors.
 
 #### `dataTransform` (Function, optional) {#datatransform}
 
-Executed to manipulate remote data when it's fetched. This callback applies when `data` is assigned a value that is either string (URL), Promise or an async iterable.
+Executed to manipulate data after it is loaded and before the layer uses it. This callback applies to every `data` value, including URLs, Promises and async iterables. When [`query`](#query) is set, it receives the query result.
 
 The function receives two arguments:
 
-- `data` - the newly fetched data. Arrow loads and stream chunks supply an Apache Arrow `Table`.
-- `previousData` - (only available when `data` is an async iterable) the previously transformed data. The first streamed Arrow chunk receives `undefined` for this argument. Without `dataTransform`, deck.gl appends new batches to the current data, or replaces it in snapshot mode.
+- `data` - the newly loaded data. Arrow tables, Arrow URL loads and Arrow stream chunks supply an Apache Arrow `Table`. For an async iterable, this is only the newest batch.
+- `previousData` - (only available when `data` is an async iterable) the value this function returned for the previous batch. The first batch receives `[]` for row data and `undefined` for Arrow data.
+
+For an async iterable, the return value replaces the layer's data, so include the earlier batches yourself. Without `dataTransform`, deck.gl appends each batch, or replaces the data in [snapshot mode](#_dataloadoptions).
+
+```ts
+// Row stream: keep only the visible rows of each batch
+dataTransform: (batch, previousData = []) => previousData.concat(batch.filter(d => d.visible))
+```
 
 And must return a valid `data` object: an array, an iterable or a non-iterable object that contains a `length` field. See documentation of the `data` prop for details.
 
@@ -774,7 +804,7 @@ The [Animations and Transitions](../../developer-guide/animations-and-transition
 
 The context object stores information that are shared by all layers.
 
-* `gl` ([WebGL2RenderingContext](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext)) - WebGL context of the current canvas.
+* `device` ([Device](https://luma.gl/docs/api-reference/core/device)) - The luma.gl device of the current canvas.
 * `viewport` ([Viewport](./viewport.md)) - The current viewport
 * `deck` ([Deck](./deck.md)) - The current deck.gl instance
 

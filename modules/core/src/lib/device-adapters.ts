@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import type {Adapter, Device, DeviceProps} from '@luma.gl/core';
+import type {Adapter} from '@luma.gl/core';
 import {bundledWebGPUAdapter} from './bundled-webgpu-adapter';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 
@@ -42,12 +42,4 @@ export function getDeviceAdapters(
             : props.createCanvasContext
       })
   }));
-}
-
-/** Attach Deck to a host application's existing WebGL2 context. */
-export function attachWebGLContext(
-  gl: WebGL2RenderingContext,
-  props: DeviceProps
-): Promise<Device> {
-  return webgl2Adapter.attach(gl, props);
 }

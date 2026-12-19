@@ -61,7 +61,6 @@ Unlike the other initialization settings in this section, `_canvases` is maintai
 Notes:
 
 * Do not supply `canvas` and `_canvases` together.
-* `_canvases` is not compatible with `gl`.
 * In multi-canvas mode, each canvas gets its own event manager and controller routing.
 * `_canvases: []` keeps the offscreen-backed device path active but does not create any presentation targets.
 
@@ -73,6 +72,7 @@ luma.gl Device used to manage the application's connection with the GPU. Will be
 
 At construction, you can pass a promise for a device that is being created or attached asynchronously.
 Deck waits for it before rendering and reports rejection through `onError`.
+To switch devices, call `deck.finalize()` and construct a new `Deck`.
 
 When a `Device` is supplied, Deck does not destroy it when finalized. While the `Deck` instance is active, Deck owns the `device.props.onResize` callback for the active render canvas context; use `DeckProps.onResize` to observe Deck canvas resizes.
 
@@ -81,10 +81,6 @@ When a `Device` is supplied, Deck does not destroy it when finalized. While the 
 Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). Standalone Deck uses the best available adapter by default, preferring WebGPU. See [device selection and migration](../../developer-guide/webgpu.md#device-selection-and-migration).
 
 Note that when using WebGL, `props.deviceProps.webgl` can be used to specify [WebGL context attributes](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#contextattributes).
-
-#### `gl` (WebGLContext) {#gl}
-
-WebGL context to use. This prop is deprecated and replaced by `device`.
 
 #### `id` (string) {#id}
 
@@ -117,7 +113,7 @@ new Deck({
 Notes:
 
 - Debug mode is slower as it will use synchronous operations to keep track of GPU state.
-- This option applies when Deck creates a device or attaches to a supplied `gl` context. It does not change an externally supplied `device` or an already initialized device.
+- This option applies when Deck creates a device. It does not change an externally supplied `device` or an already initialized device.
 - `deviceProps.debug`, if supplied, overrides this option.
 
 #### `_typedArrayManagerProps` (object) {#_typedarraymanagerprops}
@@ -208,22 +204,17 @@ Notes:
 - GPU `parameters` supplied to a view override the global `parameters` for layers rendered in that view.
 - GPU `parameters` supplied to individual layers override both view and global `parameters` when that layer is rendered.
 
-#### `sqlParser` (object, optional) {#sqlparser}
+#### `sqlParser` (SQLParser, optional) {#sqlparser}
 
-Overrides the parser for [layer queries](./layer.md#query) and Arrow accessor
-expressions. Deck loads the math.gl parser on first use. Supply `parseQuery` to
-override table query parsing and `parseExpression` to override accessor expression
-parsing.
+* Default: `undefined` (uses the math.gl SQL parser)
+
+Replaces the parser for [layer queries](./layer.md#query) and [SQL accessors](./layer.md#sql-accessor-inputs). Most apps can omit it. Supply `parseQuery` to parse `query` strings and `parseExpression` to parse SQL accessor expressions; a missing method keeps the default parser for that job. Deck loads the default parser the first time a layer needs it.
 
 #### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
 
-Additional math.gl Arrow functions available to SQL accessors in every layer. A
-layer can override a function by name through its own
-[`sqlFunctions`](./layer.md#sqlfunctions) prop. Function names are case-insensitive.
+* Default: `[]`
 
-SQL accessors can use `LIST_EXTRACT(column, index)` and
-`STRUCT_EXTRACT(column, 'field')` by default. List indices start at 1, negative
-indices count from the end, and a non-integer or out-of-range index returns null.
+Extra math.gl Arrow functions that [SQL accessors](./layer.md#sql-accessor-inputs) in every layer can call. Function names are case-insensitive. A layer's own [`sqlFunctions`](./layer.md#sqlfunctions) replace a Deck function with the same name.
 
 #### `layers` (LayersList) {#layers}
 
@@ -246,7 +237,7 @@ new Deck({
 
 #### `normalizedColors` (boolean, optional) {#normalizedcolors}
 
-Default: `false`.
+* Default: `false`
 
 When enabled, supported color props interpret plain JavaScript arrays as 0–1 channels,
 including arrays returned by accessor functions. Missing alpha is opaque. Color attributes and
