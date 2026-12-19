@@ -320,14 +320,15 @@ export function prepareRootUpdate(
  * props and no state. deck.gl can't initialize a layer twice, so without this a layer instance
  * from the `layers` prop or a `<deckLayer>` stays blank after the root's deck.gl instance is
  * replaced, as when a map root recreates its overlay. A layer this root sent before is sent as is.
+ * deck.gl matches a clone to the previous one by id, as it does for layers an app creates on each
+ * render.
  *
- * @param container - The root's container, which remembers the layers it sent and their clones
+ * @param container - The root's container, which records the layers it sent
  * @param layers - The layers to send, possibly nested
  * @returns The layers with the same structure, with clones in place of layers used elsewhere
  */
 function getLayersThisRootCanSend(container: Container, layers: LayersList): LayersList {
   const sentLayers = (container.sentLayers ??= new WeakSet());
-  const freshLayers = (container.freshLayers ??= new WeakMap());
   return layers.map(layer => {
     if (Array.isArray(layer)) {
       return getLayersThisRootCanSend(container, layer);
@@ -335,17 +336,8 @@ function getLayersThisRootCanSend(container: Container, layers: LayersList): Lay
     if (!(layer instanceof Layer) || sentLayers.has(layer)) {
       return layer;
     }
-    const fresh = freshLayers.get(layer);
-    if (fresh) {
-      return fresh;
-    }
-    if (layer.internalState) {
-      const clone = layer.clone({});
-      freshLayers.set(layer, clone);
-      sentLayers.add(clone);
-      return clone;
-    }
-    sentLayers.add(layer);
-    return layer;
+    const sent = layer.internalState ? layer.clone({}) : layer;
+    sentLayers.add(sent);
+    return sent;
   });
 }

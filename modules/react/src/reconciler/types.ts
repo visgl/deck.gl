@@ -54,19 +54,12 @@ export interface Container {
   duplicateIdWarnings?: ReadonlySet<string>;
 
   /**
-   * The layer instances this root has sent to deck.gl.
+   * The layer instances this root has sent to deck.gl. A layer with state that is not in this set
+   * was initialized by another deck.gl instance.
    *
    * @internal
    */
   sentLayers?: WeakSet<Layer>;
-
-  /**
-   * Clones of layers that another deck.gl instance initialized, by the layer the app passed. A
-   * root reuses a clone for as long as the app passes the same layer.
-   *
-   * @internal
-   */
-  freshLayers?: WeakMap<Layer, Layer>;
 }
 
 /**
