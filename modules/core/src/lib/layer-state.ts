@@ -36,6 +36,16 @@ export type ChangeFlags = {
 };
 
 export default class LayerState<LayerT extends Layer> extends ComponentState<LayerT> {
+  /** Aggregate request shared by successive owners of this state. */
+  queryPropsRequest?: {
+    /** Resolved data identity used to detect replacement tables. */
+    source: unknown;
+    /** Expression snapshot used to recognize equivalent requests on replacement layers. */
+    queries: Record<string, string | undefined>;
+    /** Keeps the layer loading until the aggregate request settles. */
+    pending: boolean;
+  };
+
   /** Evaluation of SQL accessors for the current loaded data. */
   accessorQueries?: {
     source: unknown;

@@ -128,6 +128,7 @@ const defaultProps: DefaultProps<LayerProps> = {
     optional: true
   },
   query: null,
+  _queryProps: {type: 'object', value: null, optional: true, compare: -1},
   sqlFunctions: {type: 'array', value: [], compare: true},
   dataTransform: {type: 'function', value: null, optional: true},
   _dataLoadOptions: 'auto',
@@ -280,7 +281,7 @@ type SharedLayerState = {
 
 /** Base class for deck.gl layers and their rendering lifecycle. */
 export default abstract class Layer<PropsT extends {} = {}> extends Component<
-  PropsT & Required<LayerProps>
+  PropsT & Required<LayerProps<PropsT>>
 > {
   /** Default props inherited by subclasses. */
   static defaultProps: DefaultProps = defaultProps;
@@ -428,6 +429,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.internalState
       ? !this.#coordinateSystemLoading &&
           !this.internalState.isAsyncPropLoading() &&
+          !this.internalState.queryPropsRequest?.pending &&
           !this.internalState.accessorQueries?.pending
       : false;
   }
@@ -1001,6 +1003,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       return;
     this.#updatePreprojection(this.internalState?.viewport || this.context.viewport);
     this.#updateAccessorQueries();
+    this.#updateQueryProps();
     // Keep the current attributes until the new rows and SQL columns can be applied together.
     if (this.internalState.accessorQueries?.pending) {
       return;
@@ -1701,6 +1704,61 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         ])
       ).values()
     );
+  }
+
+  /** Publish aggregate values only while this request still belongs to the current layer. */
+  #updateQueryProps(): void {
+    const state = this.internalState!;
+    const previous = state.queryPropsRequest;
+    const {data, _queryProps: queries} = this.props;
+    if (
+      !queries ||
+      !Object.keys(queries).length ||
+      data == null ||
+      (Array.isArray(data) && data.length === 0) ||
+      (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(data)))
+    ) {
+      if (previous) {
+        state.queryPropsRequest = undefined;
+        this._setDerivedProps(null);
+      }
+      return;
+    }
+    if (previous && previous.source === data && deepEqual(previous.queries, queries, 1)) return;
+
+    const request = {source: data, queries: {...queries}, pending: true};
+    state.queryPropsRequest = request;
+    const currentLayer = () => {
+      const layer = state.layer;
+      return state.queryPropsRequest === request &&
+        layer?.props.data === data &&
+        deepEqual(layer?.props._queryProps, queries, 1)
+        ? layer
+        : null;
+    };
+    void import('../arrow/query-props')
+      .then(({evaluateQueryProps}) => currentLayer() && evaluateQueryProps(data, request.queries))
+      .then(values => {
+        request.pending = false;
+        const layer = currentLayer();
+        if (layer && values) {
+          for (const name of Object.keys(values)) {
+            const type = layer.props[PROP_TYPES_SYMBOL][name];
+            if (type?.type !== 'number' || type.async) {
+              throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
+            }
+          }
+          layer._setDerivedProps(values as Partial<this['props']>);
+        }
+      })
+      .catch(error => {
+        request.pending = false;
+        const layer = currentLayer();
+        if (layer) {
+          layer._setDerivedProps(null);
+          layer.raiseError(error, 'evaluating _queryProps');
+        }
+      });
   }
 
   /** Evaluates opted-in SQL accessors against the loaded data, preserving source row order. */

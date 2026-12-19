@@ -21,7 +21,7 @@ export type AggregationLayerProps<DataT> = CompositeLayerProps & {
 export default abstract class AggregationLayer<
   DataT,
   ExtraPropsT extends {} = {}
-> extends CompositeLayer<Required<AggregationLayer<DataT>> & ExtraPropsT> {
+> extends CompositeLayer<Required<AggregationLayerProps<DataT>> & ExtraPropsT> {
   static layerName = 'AggregationLayer';
 
   state!: {

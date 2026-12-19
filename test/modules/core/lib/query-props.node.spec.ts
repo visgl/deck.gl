@@ -1,0 +1,174 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+import {expect, test, vi} from 'vitest';
+import {Layer, LayerManager, Viewport} from '@deck.gl/core';
+import {NullDevice} from '@luma.gl/core/test-utils';
+import {tableFromArrays} from 'apache-arrow';
+import type {QueryProps} from '../../../../modules/core/src/types/layer-props';
+import {evaluateQueryProps} from '../../../../modules/core/src/arrow/query-props';
+
+test('_queryProps evaluates aggregate-derived numeric layer values', async () => {
+  const table = tableFromArrays({population: [4, 9, 16]});
+  const values = await evaluateQueryProps(table, {
+    radiusScale: '100 / MAX(population)',
+    opacity: 'AVG(population) / SUM(population)',
+    elevationScale: 'MIN(population) * 2',
+    count: 'COUNT(*)',
+    perRow: '100 / COUNT(*)'
+  });
+  expect(values.radiusScale).toBe(6.25);
+  expect(values.opacity).toBeCloseTo(1 / 3);
+  expect(values.elevationScale).toBe(8);
+  expect(values.count).toBe(3);
+  // math.gl uses integer division for an integer literal and COUNT.
+  expect(values.perRow).toBe(33);
+});
+
+test('_queryProps rejects row values, extra columns and invalid results', () => {
+  const table = tableFromArrays({population: [0]});
+  for (const expression of [
+    'population',
+    'MAX(population), 2',
+    'MAX(population)) AS extra, (2',
+    'MAX(population)) AS value0 FROM data WHERE population > 0 --',
+    '',
+    '1 / MIN(population)',
+    "'text'"
+  ]) {
+    expect(() => evaluateQueryProps(table, {radiusScale: expression})).toThrow();
+  }
+  expect(() => evaluateQueryProps([], {opacity: 'COUNT(*)'})).toThrow('Arrow table');
+});
+
+class AggregateLayer extends Layer<{radiusScale?: number}> {
+  static layerName = 'AggregateLayer';
+  static defaultProps = {radiusScale: 1};
+  initializeState() {}
+}
+
+test('_queryProps follows the active owner and restores the latest caller value', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const data = tableFromArrays({population: [4, 20]});
+  const props = {data, _queryProps: {radiusScale: '100 / MAX(population)'}};
+  const onError = vi.fn(() => true);
+  const empty = new AggregateLayer({_queryProps: props._queryProps, onError});
+  const first = empty.clone({data});
+  try {
+    manager.setLayers([empty]);
+    await vi.waitFor(() => expect(empty.isLoaded).toBe(true));
+    expect(onError).not.toHaveBeenCalled();
+    manager.setLayers([first]);
+    expect(first.isLoaded).toBe(false);
+    const current = first.clone({radiusScale: 2});
+    manager.setLayers([current]);
+    await vi.waitFor(() => expect(current.isLoaded).toBe(true));
+    manager.updateLayers();
+    expect(current.clone({}).props.radiusScale).toBe(2);
+    expect(current.props.radiusScale).toBe(5);
+    const cleared = current.clone({_queryProps: null});
+    manager.setLayers([cleared]);
+    expect(cleared.props.radiusScale).toBe(2);
+    const missing = cleared.clone({data: null, _queryProps: props._queryProps});
+    manager.setLayers([missing]);
+    await vi.waitFor(() => expect(missing.isLoaded).toBe(true));
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('_queryProps rejects nonnumeric targets before publishing any values', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn(() => true);
+  const layer = new AggregateLayer({
+    data: tableFromArrays({v: [1]}),
+    // @ts-expect-error JavaScript callers can bypass the numeric target check.
+    _queryProps: {radiusScale: 'MAX(v) * 5', pickable: 'COUNT(*)'},
+    onError
+  });
+  try {
+    manager.setLayers([layer]);
+    await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+    expect(onError).toHaveBeenCalledOnce();
+    expect(layer.props.pickable).toBe(false);
+    expect(layer.props.radiusScale).toBe(1);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('_queryProps ignores superseded and removed requests', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn();
+  const first = new AggregateLayer({
+    data: tableFromArrays({v: [10]}),
+    _queryProps: {opacity: 'MAX(missing)'},
+    onError
+  });
+  try {
+    manager.setLayers([first]);
+    const next = first.clone({_queryProps: {opacity: 'MIN(v) / 20'}});
+    manager.setLayers([next]);
+    await vi.waitFor(() => expect(next.isLoaded).toBe(true));
+    manager.updateLayers();
+    expect(next.props.opacity).toBe(0.5);
+    manager.setLayers([first.clone({_queryProps: {opacity: 'MAX(missing)'}})]);
+    manager.setLayers([]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('_queryProps works with promised data and clears overrides on errors', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn(() => true);
+  const data = Promise.resolve(tableFromArrays({v: [2]}));
+  const layer = new AggregateLayer({
+    data,
+    opacity: 0.25,
+    _queryProps: {opacity: '1 / MAX(v)'},
+    onError
+  });
+  try {
+    manager.setLayers([layer]);
+    await data;
+    manager.updateLayers();
+    await vi.waitFor(() => expect(layer.isLoaded).toBe(true));
+    manager.updateLayers();
+    expect(layer.props.opacity).toBe(0.5);
+    const reload = layer.clone({data: Promise.reject(new Error('reload failed'))});
+    manager.setLayers([reload]);
+    expect(reload.props.opacity).toBe(0.5);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    manager.updateLayers();
+    expect(reload.props.opacity).toBe(0.5);
+    onError.mockClear();
+    const invalid = layer.clone({_queryProps: {opacity: 'MAX(missing)'}});
+    manager.setLayers([invalid]);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect(invalid.props.opacity).toBe(0.25);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('QueryProps maps only numeric properties to optional SQL strings', () => {
+  type Props = {radiusScale?: number; opacity?: number; pickable?: boolean; name?: string};
+  const valid: QueryProps<Props> = {radiusScale: 'MAX(radius)', opacity: 'AVG(opacity)'};
+  expect(valid.radiusScale).toBe('MAX(radius)');
+  // @ts-expect-error Boolean props are not queryable in the initial numeric-only API.
+  const invalid: QueryProps<Props> = {pickable: 'COUNT(*)'};
+  expect(invalid).toBeDefined();
+});
