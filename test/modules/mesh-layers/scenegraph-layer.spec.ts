@@ -16,6 +16,7 @@ import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
 import {ScenegraphLayer, type ScenegraphLayerProps} from '@deck.gl/mesh-layers';
 import source from '@deck.gl/mesh-layers/scenegraph-layer/scenegraph-layer.wgsl';
 import {CubeGeometry, Geometry, Model, GroupNode, ModelNode} from '@luma.gl/engine';
+import {log as lumaLog} from '@luma.gl/core';
 import {GLTFAnimator, type GLTFScenegraphs, type PBREnvironment} from '@luma.gl/engine/gltf';
 
 import {createPrefilteredEnvironment} from '@luma.gl/engine/lighting';
@@ -525,5 +526,43 @@ test('ScenegraphLayer#passes an orthographic direction and the flat environment 
       ],
       onError: error => expect(error).toBeFalsy()
     });
+  }
+});
+
+test('ScenegraphLayer#PBR draw does not warn about unused pbrProjectionUniforms', async () => {
+  const gltf = await load('/test/data/BoxAnimated.glb', GLTFLoader);
+  const warnSpy = vi.spyOn(lumaLog, 'warn');
+
+  try {
+    let modelBindings: Record<string, unknown>[] = [];
+    await testLayerAsync({
+      Layer: ScenegraphLayer,
+      onError: err => expect(err).toBeFalsy(),
+      testCases: [
+        {
+          props: {
+            id: 'scenegraph-pbr-no-projection-warning',
+            data: [{position: [0, 0]}],
+            scenegraph: gltf,
+            _lighting: 'pbr'
+          },
+          onAfterUpdate: ({layer}) => {
+            if (!layer.isLoaded || !layer.state.models.length) return;
+            modelBindings = layer.state.models.map(model => ({...model.bindings}));
+          }
+        }
+      ]
+    });
+
+    expect(modelBindings.length, 'the layer loaded and drew its PBR models').toBeGreaterThan(0);
+    const projectionWarnings = warnSpy.mock.calls.filter(args =>
+      args.some(arg => typeof arg === 'string' && arg.includes('pbrProjectionUniforms'))
+    );
+    expect(projectionWarnings).toEqual([]);
+    for (const bindings of modelBindings) {
+      expect(bindings).not.toHaveProperty('pbrProjectionUniforms');
+    }
+  } finally {
+    warnSpy.mockRestore();
   }
 });
