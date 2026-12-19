@@ -193,9 +193,9 @@ The "Layer" is a core concept of deck.gl. A deck.gl layer is a packaged visualiz
 
 #### using-with-arrow
 
-Columnar data stores each attribute, such as position or color, in a separate column.
+Apache Arrow is a format for tables. Instead of one
 
-- [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md): Columnar data stores each attribute, such as position or color, in a separate column.
+- [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md): Apache Arrow is a format for tables. Instead of one
 
 #### views
 

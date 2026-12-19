@@ -2,16 +2,18 @@
 
 ## Overview[​](#overview "Direct link to Overview")
 
-Private deck.gl layers backed by the Arrow adapters and `GPUVector` objects from `@luma.gl/engine/arrow`.
+`@deck.gl/proposals` is a private, experimental package. It is not published to npm, and its APIs can change at any time. Its layers are prototypes that draw Apache Arrow tables directly on the GPU. To use Arrow with the standard deck.gl layers, see [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md).
 
-The layers intentionally do not use deck.gl `AttributeManager` for Arrow columns. Arrow data is converted once into `GPUVector`/`GPUTable` inputs and bound directly to luma.gl models.
+These layers do not use deck.gl's `AttributeManager`. Each Arrow column is converted once into a luma.gl `GPUVector` (a GPU buffer that records its format and row count) and bound directly to the layer's model.
+
+In these prototype layers, an accessor string names a column, for example `getRadius: 'radius'`. The standard layers use `{sql: 'radius'}` for the same thing.
 
 ## GPUVector-first core family[​](#gpuvector-first-core-family "Direct link to GPUVector-first core family")
 
-Icon and Scatterplot follow a two-level contract:
+Icon and Scatterplot each come as a pair of layers:
 
-1. `@deck.gl/proposals/layers` renders aligned, batched, caller-owned GPUVectors.
-2. This package resolves Arrow columns, uploads adapter-owned GPUVectors, and releases them when the Arrow layer changes or finalizes.
+1. `GPUScatterplotLayer` and `GPUIconLayer` draw GPUVectors that you create and own. All vectors must have the same row count and batch boundaries.
+2. `ArrowScatterplotLayer` and `ArrowIconLayer` take Arrow columns, upload them as GPUVectors that the layer owns, render the matching GPU layer, and release the vectors when the data changes or the layer is removed.
 
 ```
 import {ArrowScatterplotLayer} from '@deck.gl/proposals/layers';
@@ -33,7 +35,12 @@ const layer = new ArrowScatterplotLayer({
 });
 ```
 
-The adapter preserves Arrow record-batch boundaries. Constants remain constants, null-containing columns are rejected until the caller selects an explicit replacement policy, and the GPU layer never observes an Arrow type. Fixed-width adapters build replacement vectors before releasing the current set; a rejected column releases partial uploads and retains the previous vectors. Path streams close their iterators when replaced, finalized, or when batch preparation fails. `ArrowTripsLayer` similarly converts aligned timestamp lists before delegating to the existing GPUVector path-storage model. `GeoArrowLayer` selects point, linestring, polygon, or multipolygon children from field extension metadata. Encoded and mixed geometry uses the GeoJSON renderer and picking returns the source Arrow row. Polygon extrusion, outlines, and extensions also use the standard GeoJSON renderer. Set `getElevation` to a constant or a source column for extruded polygons.
+Each Arrow record batch becomes one GPU chunk, and constants stay constants. Columns that contain nulls are rejected, so replace nulls before passing the column. If a new column is rejected, the layer keeps drawing the previous vectors.
+
+The other Arrow layers follow the same pattern:
+
+* `ArrowTripsLayer` converts aligned timestamp lists, then draws with the GPUVector path model.
+* `GeoArrowLayer` reads the geometry type (point, linestring, polygon, or multipolygon) from the geometry field's GeoArrow metadata and renders a matching child layer. Encoded or mixed geometry, polygon extrusion, outlines, and extensions use the standard GeoJSON renderer. Picking returns the source Arrow row. For extruded polygons, set `getElevation` to a constant or a source column.
 
 To load a GeoJSON file directly, pass its URL and `GeoJSONLoader`. The loader converts the file to an Arrow table with a GeoArrow geometry column. Set `loadOptions: {geoarrow: {encodingPreference: 'optimized'}}` to request native coordinate buffers when the input contains a single geometry type.
 
@@ -63,7 +70,7 @@ new GeoArrowLayer({
 });
 ```
 
-These Arrow layers intentionally accept only Arrow sources. Classic JavaScript arrays and legacy binary attributes belong in sibling adapters rather than alternate code paths here. A future unified deck.gl public layer may select those adapters internally while retaining the familiar layer names.
+These layers accept only Arrow sources. For JavaScript arrays or binary attributes, use the standard deck.gl layers.
 
 ## StorageGeoArrowLayer[​](#storagegeoarrowlayer "Direct link to StorageGeoArrowLayer")
 
@@ -149,9 +156,9 @@ The graph explorer uses algorithms from `@luma.gl/graph/gpu-graph-algorithms`. I
 
 Source snapshot: `visgl/luma.gl@23eb0f713e1f66dc8cf6c9b73aefbd740309de92`.
 
-This private package was copied from luma.gl's `modules/proposals`. Its package name is unchanged. It uses the local deck.gl core workspace and luma.gl 10 prereleases. Run `yarn build-private` and `yarn lint` from the repository root. Run `yarn test-private` for the module node and headless suites. The regular build and tests exclude these private prototypes. The copied examples and integration tests live in this repository. Gallery-specific assertions were adapted to the standalone example metadata.
+This private package was copied from luma.gl's `modules/proposals`. Its package name is unchanged. It uses the local deck.gl core workspace and luma.gl 10. Run `yarn build-private` and `yarn lint` from the repository root. Run `yarn test-private` for the module node and headless suites. The regular build and tests exclude these private prototypes. The copied examples and integration tests live in this repository. Gallery-specific assertions were adapted to the standalone example metadata.
 
-luma.gl alpha.6 publishes the required integrations, including Arrow and text under `@luma.gl/engine`. A regular workspace install supplies these dependencies.
+luma.gl 10 publishes the required integrations, including Arrow and text under `@luma.gl/engine`. A regular workspace install supplies these dependencies.
 
 Apache Arrow is also a peer dependency (`>=17.0.0`), so applications and the luma.gl adapter share the same Arrow types. Supply it in the consuming workspace. The deck.gl workspace already receives Arrow through its loaders.gl dependencies.
 
