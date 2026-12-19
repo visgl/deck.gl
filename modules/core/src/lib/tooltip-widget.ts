@@ -20,6 +20,7 @@ const defaultStyle: Partial<CSSStyleDeclaration> = {
   display: 'none'
 };
 
+/** Content returned by Deck’s getTooltip callback, or null to hide the tooltip. */
 export type TooltipContent =
   | null
   | string

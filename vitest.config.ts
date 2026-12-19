@@ -235,7 +235,9 @@ const projects = [
             enabled: true,
             include: [
               'test/modules/react/fiber/**/*.test-d.{ts,tsx}',
-              'test/modules/layers/**/*.test-d.ts'
+              'test/modules/layers/**/*.test-d.ts',
+              'test/modules/core/**/*.test-d.ts',
+              'test/modules/mesh-layers/**/*.test-d.ts'
             ],
             tsconfig: './test/modules/react/fiber/tsconfig.type-tests.json'
           },

@@ -430,6 +430,8 @@ Receives arguments:
 
 * `info` - the [picking info](../../developer-guide/interactivity.md#the-pickinginfo-object) describing the object being hovered.
 
+Import the return type with `import type {TooltipContent} from '@deck.gl/core'`.
+
 Returns one of the following:
 
 * `null` - the tooltip is hidden, with the CSS `display` property set to `none`.

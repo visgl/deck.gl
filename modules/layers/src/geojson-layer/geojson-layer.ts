@@ -25,6 +25,7 @@ import type {BinaryFeatureCollection} from '@loaders.gl/core/schema';
 import type {Feature, Geometry, GeoJSON} from 'geojson';
 
 import {replaceInRange} from '../utils';
+import type {UnpackedIcon} from '../icon-layer/icon-manager';
 import {BinaryFeatureTypes, binaryToFeatureForAccesor} from './geojson-binary';
 import {
   POINT_LAYER,
@@ -257,7 +258,8 @@ export type _GeoJsonLayerPointCircleProps<FeaturePropertiesT> = {
 type _GeojsonLayerIconPointProps<FeaturePropertiesT> = {
   iconAtlas?: any;
   iconMapping?: any;
-  getIcon?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, any>;
+  /** Icon name or unpacked icon for each point feature. */
+  getIcon?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, string | UnpackedIcon>;
   getIconSize?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;
   getIconColor?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, Color>;
   getIconAngle?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;
@@ -272,7 +274,8 @@ type _GeojsonLayerIconPointProps<FeaturePropertiesT> = {
 
 /** GeoJsonLayer properties forwarded to `TextLayer` if `pointType` is `'text'` */
 type _GeojsonLayerTextPointProps<FeaturePropertiesT> = {
-  getText?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, any>;
+  /** Text label for each point feature. */
+  getText?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, string>;
   getTextColor?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, Color>;
   getTextAngle?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;
   getTextSize?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;
@@ -317,8 +320,12 @@ const defaultProps: DefaultProps<GeoJsonLayerProps> = {
   _full3d: false,
   iconAtlas: {type: 'object', value: null},
   iconMapping: {type: 'object', value: {}},
-  getIcon: {type: 'accessor', arrow: 'row', value: f => f.properties.icon},
-  getText: {type: 'accessor', arrow: 'row', value: f => f.properties.text},
+  getIcon: {
+    type: 'accessor',
+    arrow: 'row',
+    value: f => (f.properties as {icon: string | UnpackedIcon}).icon
+  },
+  getText: {type: 'accessor', arrow: 'row', value: f => (f.properties as {text: string}).text},
 
   // Self props
   pointType: 'circle'
