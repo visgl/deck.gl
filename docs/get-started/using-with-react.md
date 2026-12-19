@@ -18,7 +18,9 @@ The renderer needs React 19.2 or later, and TypeScript 5.3 or later for its type
 
 `DeckGL` creates a browser renderer. In an application that uses React Server Components, put `'use client'` at the beginning of the module that imports `DeckGL`, or import it from an existing client-marked module. In traditional SSR without React Server Components, create a map or overlay after hydration in an effect.
 
-Server rendering a `DeckGL` root works without `ssr: false`. The standalone root renders its wrapper and canvas markup, a map root renders no markup, and deck.gl creates the renderer or overlay after hydration.
+Server rendering a `DeckGL` root works without `ssr: false`. The standalone root renders its wrapper and canvas markup, a map root renders no markup, and deck.gl creates the renderer or overlay after hydration. The [Next.js get-started example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react/nextjs) is set up this way.
+
+The standalone root draws its first frame after the page's `load` event. A `DeckGL` that hydrates while the page is still loading, such as next to a slow image or in a streamed response, stays blank until the page finishes loading. To draw right away, pass `deviceProps={{waitForPageLoad: false}}`.
 
 Some of deck.gl's dependencies, such as `d3-scale`, are ES modules only. If server rendering fails with `require() of ES Module`, set `"type": "module"` in your project's `package.json`, or load the component that renders `DeckGL` only on the client.
 
