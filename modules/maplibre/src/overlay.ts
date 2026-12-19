@@ -329,17 +329,7 @@ export default class MapLibreOverlay implements IControl {
       ...this._props,
       onViewStateChange: this._onViewStateChange,
       parent: container,
-      deviceProps: {
-        ...this._props.deviceProps,
-        // Overlay picking APIs are synchronous.
-        type: this._props.deviceProps?.type ?? 'webgl',
-        createCanvasContext: {
-          ...(typeof this._props.deviceProps?.createCanvasContext === 'object'
-            ? this._props.deviceProps.createCanvasContext
-            : undefined),
-          pixelSizeSource: 'css-dpr'
-        }
-      },
+      deviceProps: this._getDeviceProps(),
       parameters: {
         ...getMapLibreDefaultParameters(map, false),
         ...this._props.parameters
@@ -379,6 +369,7 @@ export default class MapLibreOverlay implements IControl {
       ...this._props,
       onViewStateChange: this._onViewStateChange,
       views: this._getViews(map),
+      deviceProps: this._getDeviceProps(),
       parameters: {
         ...getMapLibreDefaultParameters(map, true),
         ...this._props.parameters
@@ -389,6 +380,28 @@ export default class MapLibreOverlay implements IControl {
     this._resolveLayerGroups([], this._props.layers);
 
     return document.createElement('div');
+  }
+
+  /**
+   * Device props for the overlay's Deck in both modes. Tracks the canvas size the way the base
+   * map computes it, CSS size times `devicePixelRatio`. Page zoom changes the CSS size of the
+   * canvas without always changing its device pixel size.
+   */
+  private _getDeviceProps(): MapLibreOverlayProps['deviceProps'] {
+    return {
+      ...this._props.deviceProps,
+      // Overlay picking APIs are synchronous.
+      type: this._props.deviceProps?.type ?? 'webgl',
+      createCanvasContext: {
+        ...(typeof this._props.deviceProps?.createCanvasContext === 'object'
+          ? this._props.deviceProps.createCanvasContext
+          : undefined),
+        pixelSizeSource: 'css-dpr',
+        // In interleaved mode the map owns the canvas and its drawing buffer, so luma.gl only
+        // measures the canvas. An app's `autoResize` must not let it resize the map's canvas.
+        ...(this._interleaved ? {autoResize: false} : undefined)
+      }
+    };
   }
 
   private _onRemoveOverlaid(map: MapLibreMap): void {
