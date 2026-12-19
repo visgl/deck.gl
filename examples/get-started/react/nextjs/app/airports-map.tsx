@@ -40,10 +40,7 @@ export function AirportsMap() {
       .then(data => setAirports(data.features));
   }, []);
   /** Airports with a scale rank below four, for the route layer. */
-  const majorAirports = useMemo(
-    () => airports.filter(f => f.properties.scalerank < 4),
-    [airports]
-  );
+  const majorAirports = useMemo(() => airports.filter(f => f.properties.scalerank < 4), [airports]);
 
   const onClick = (info: {object?: {properties: AirportProperties} | null}) => {
     if (info.object) {
@@ -79,7 +76,7 @@ export function AirportsMap() {
       <ArcLayer<Airport>
         id="arcs"
         data={majorAirports}
-        getSourcePosition={f => [-0.4531566, 51.4709959]}
+        getSourcePosition={() => [-0.4531566, 51.4709959]}
         getTargetPosition={f => [f.geometry.coordinates[0], f.geometry.coordinates[1]]}
         getSourceColor={[0, 128, 200]}
         getTargetColor={[200, 0, 80]}
