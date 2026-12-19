@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, assert, log} from '@deck.gl/core';
+import {Deck, assert, log, _getDeviceProps} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {
   getViewState,
   assertMapboxMap,
@@ -270,7 +271,7 @@ export default class MapboxOverlay implements IControl {
         ...this._props,
         onViewStateChange: this._onViewStateChange,
         views: this._getViews(map),
-        gl,
+        device: this._props.device ?? webgl2Adapter.attach(gl, _getDeviceProps(this._props)),
         parameters: {...getDefaultParameters(map, true), ...this._props.parameters}
       })
     });

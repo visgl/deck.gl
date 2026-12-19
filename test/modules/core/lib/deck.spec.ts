@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView} from '@deck.gl/core';
+import {Deck, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -247,12 +248,15 @@ webglTest.each(gpuDebugTestCases)(
   }
 );
 
-webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
+webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', async source => {
   const canvas = document.createElement('canvas');
+  // The host, e.g. a basemap, sizes its own canvas.
+  canvas.width = 200;
+  canvas.height = 100;
   const gl = canvas.getContext('webgl2')!;
   const onDeviceInitialized = vi.fn();
   const deck = new Deck({
-    gl,
+    ...(source === 'gl' ? {gl} : {device: webgl2Adapter.attach(gl, _getDeviceProps())}),
     width: 1,
     height: 1,
     onDeviceInitialized,
@@ -261,13 +265,26 @@ webglTest('Deck#uses and preserves a caller-owned WebGL context', async () => {
   const loseContext = gl.getExtension('WEBGL_lose_context');
   try {
     try {
+      // A second overlay may attach before the first device finishes initializing.
+      const sharedDevice = await webgl2Adapter.attach(gl, _getDeviceProps());
       await waitForRender(deck);
+      expect(deck.device).toBe(sharedDevice);
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
+      // Without these an interleaved basemap creates new pipelines every frame (#9971).
+      expect(deck.device?.props._cacheShaders, 'attached device caches shaders').toBe(true);
+      expect(deck.device?.props._cachePipelines, 'attached device caches pipelines').toBe(true);
       expect(onDeviceInitialized).toHaveBeenCalledOnce();
       expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
       deck.setProps({width: 64, height: 32});
       expect(deck.getViewports()[0]).toMatchObject({width: 64, height: 32});
+      // Deck draws at its own viewport size but never resizes the host's canvas or drawing buffer.
+      deck.redraw('host canvas size');
+      await waitForRender(deck);
+      expect([canvas.width, canvas.height], 'host canvas size').toEqual([200, 100]);
+      expect([gl.drawingBufferWidth, gl.drawingBufferHeight], 'host drawing buffer size').toEqual([
+        200, 100
+      ]);
     } finally {
       deck.finalize();
     }
@@ -288,8 +305,9 @@ test('Deck#constructor', async () => {
   await new Promise<void>((resolve, reject) => {
     const deck = new Deck({
       device,
-      width: 1,
-      height: 1,
+      // Keep the shared canvas at its current size so initialization is the only resize.
+      width: null,
+      height: null,
 
       viewState: {
         longitude: 0,
