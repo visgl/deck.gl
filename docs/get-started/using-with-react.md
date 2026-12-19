@@ -177,5 +177,5 @@ Callbacks such as `onHover` and `onViewStateChange` can run on every animation f
 - [DeckGL API](../api-reference/react/deckgl.md) covers the root's props and lifecycle.
 - [Components](../api-reference/react/components.md) lists every component subpath.
 - [Debugging](../developer-guide/react/debugging.md) traces a problem through the renderer.
-- The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/get-started/react) are minimal applications, one per base map.
+- The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react) are minimal applications, one per base map.
 - To upgrade from deck.gl 9, see [Migrating from the previous API](../developer-guide/react/migrate-from-deckgl-react.md).
