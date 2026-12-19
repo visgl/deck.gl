@@ -152,5 +152,3 @@ When asked to "get ready for merge", do a full merge-readiness pass:
 - Before you change `@deck.gl/core`, look for earlier decisions about the behavior: search issues
   and PRs, read `dev-docs/RFCs`, and read `git log` and `git blame` for the lines you change. If a
   maintainer has stated a rule that the change would reverse, raise it in an issue first.
-- Fix a bug in the module that has it. When only one integration shows the bug, such as
-  `@deck.gl/google-maps` or a React map root, fix it there and leave core unchanged.
