@@ -400,18 +400,24 @@ test('Deck#ignores a device that resolves after finalization', async () => {
 
 test('Deck#setProps keeps the original device, canvas and managers', async () => {
   const deck = new Deck({width: 1, height: 1, device});
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
   try {
     await waitForRender(deck);
     const canvas = deck.getCanvas();
     const manager = deck.layerManager;
     const other = {id: 'another-device'} as Device;
+    // Resending the device Deck already has is not a switch.
+    deck.setProps({device});
+    expect(warn).not.toHaveBeenCalled();
     deck.setProps({device: other, pickingRadius: 7});
+    expect(warn, 'warns that the device cannot change').toHaveBeenCalledOnce();
     expect(deck.props.pickingRadius).toBe(7);
     expect(deck.props.device).toBe(device);
     expect(deck.device).toBe(device);
     expect(deck.getCanvas()).toBe(canvas);
     expect(deck.layerManager).toBe(manager);
   } finally {
+    warn.mockRestore();
     deck.finalize();
   }
 });

@@ -96,7 +96,7 @@ deck.gl reads some props only when it creates its device, canvas or event manage
 | `touchAction`, `eventRecognizerOptions` | Its event manager | No effect; dev warning |
 | `_typedArrayManagerProps` | The instance | No effect; dev warning |
 
-To switch devices, remount with `<DeckGL key={device.id} device={device} />`. The `_canvases` list can still change after creation. To draw one `Deck` into several canvases, use [`DeckCanvas`](https://visgl.github.io/deck.gl-community/docs/modules/react/api-reference/deck-canvas) from `@deck.gl-community/react`.
+To switch devices, remount with `<DeckGL key={device.id} device={device} />`. A device promise has no `id`, so key it on something stable, such as the selected backend. The `_canvases` list can still change after creation. To draw one `Deck` into several canvases, use [`DeckCanvas`](https://visgl.github.io/deck.gl-community/docs/modules/react/api-reference/deck-canvas) from `@deck.gl-community/react`.
 
 ## Root DOM and sizing
 

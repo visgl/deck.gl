@@ -617,6 +617,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const getTooltipChanged = 'getTooltip' in props && props.getTooltip !== this.props.getTooltip;
     // Keep the constructor device, including while its promise is pending.
     const {device} = this.props;
+    if (props.device && props.device !== device && props.device !== this.device) {
+      log.warn('Deck: `device` is fixed at construction. Create a new Deck to switch devices.')();
+    }
     Object.assign(this.props, props);
     this.props.device = device;
     this._validateCanvasConfiguration(this.props);

@@ -8,16 +8,43 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ### Switching devices
 
-`Deck.setProps({device})` no longer replaces the active GPU device. Call `deck.finalize()`
-and create a new `Deck` so the previous instance can release its resources.
+A `Deck` keeps the device it was constructed with. `Deck.setProps({device})` no longer replaces
+it and logs a warning. Call `deck.finalize()` and create a new `Deck`, so the previous instance
+can release its resources.
 
-In React, change the `key` when switching devices. Keep controlled camera state in the parent
-to preserve it across remounts. For a pending device promise, use a stable key such as the
-selected backend.
+In React, `device` is read when `DeckGL` mounts. Changing it later has no effect and warns in
+development builds.
+
+| Before | Now |
+| --- | --- |
+| `deck.setProps({device})` to switch devices | `deck.finalize()`, then `new Deck({device})` |
+| `<DeckGL device={device} />` re-rendered with another device | Change the `key` so React remounts it |
+| `<DeckGL device={device} />` mounted before `device` exists | Mount it once the device exists, or pass the device promise |
+
+To switch devices in React, change the `key`. Keep controlled camera state in the parent to
+preserve it across remounts.
 
 ```tsx
 <DeckGL key={device.id} device={device} viewState={viewState}
   onViewStateChange={({viewState}) => setViewState(viewState)} />
+```
+
+A device that arrives after the first render is ignored: `DeckGL` has already created its own.
+Wait for it, or pass the promise from `luma.createDevice()`. A promise has no `id`, so use a
+stable key such as the selected backend.
+
+```tsx
+// Before: Deck switched to the device when it arrived
+const [device, setDevice] = useState<Device>();
+useEffect(() => void luma.createDevice({type}).then(setDevice), [type]);
+return <DeckGL device={device} />;
+
+// Now: mount when the device exists
+return device && <DeckGL key={device.id} device={device} />;
+
+// Or pass the promise
+const devicePromise = useMemo(() => luma.createDevice({type}), [type]);
+return <DeckGL key={type} device={devicePromise} />;
 ```
 
 ### Default device
