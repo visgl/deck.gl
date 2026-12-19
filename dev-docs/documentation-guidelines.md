@@ -9,19 +9,20 @@ These guidelines apply to all documentation, whether it was typed by hand or dra
 
 ## Structure
 
-API reference pages for layers and extensions share one outline. The intro, demo and usage example go directly under the page title, without their own headings. The sections after them are `##` headings: keep them as they are and in this order, and leave out the ones that do not apply.
+API reference pages for layers and extensions share one outline, as in [`ScatterplotLayer`](../docs/api-reference/layers/scatterplot-layer.md). The demo, intro and usage example go directly under the page title, without their own headings. The sections after them are `##` headings: keep them as they are and in this order, and leave out the ones that do not apply.
 
-* **Title and intro** - One or two sentences on what the class does and which layers it works with.
 * **Demo** - An embedded demo (see [Demos and figures](#demos-and-figures)).
-* **Usage example** - A short code example with the recommended settings.
+* **Intro** - One or two sentences on what the class does and when to use it.
+* **Usage example** - A short code example with the recommended settings, in JavaScript, TypeScript and React tabs where the sibling pages have them.
 * **Installation** - The standard npm and script tag block.
 * **Constructor** - One bullet per option (extensions only).
-* **Properties** / **Layer Properties** - One `####` entry per prop.
+* **Properties** / **Layer Properties** - One `####` entry per prop, grouped under `###` headings such as "Render Options" and "Data Accessors".
+* **Sub Layers** - The sublayers of a composite layer.
 * **Remarks** - Actionable guidance that does not belong to a single prop. Use `###` subsections when there is more than one topic.
 * **Limitations** - What does not work, as a list. If there is only one limitation, it can go in Remarks instead.
 * **Source** - A link to the source directory.
 
-Developer guide pages are organized around a task (e.g. "Loading data", "Using with GlobeView") and do not need to follow this outline.
+Developer guide pages are organized around a task (e.g. "Loading data", "Using with GlobeView") and do not need to follow this outline. Start a guide with what the reader will be able to do and a short example that runs, then give each task its own section. A guide owns its explanation: reference pages link to it in one sentence and do not repeat it.
 
 
 ## Guidelines
@@ -30,12 +31,14 @@ Developer guide pages are organized around a task (e.g. "Loading data", "Using w
 
 * Say what something does, then when to use it. From [`PathLayer`](../docs/api-reference/layers/path-layer.md#billboard): "If `true`, extrude the path in screen space (width always faces the camera)."
 * One idea per sentence. If a sentence needs a semicolon and two qualifying clauses, split it or drop the clauses.
-* Use the words the reader already knows: "too small when zoomed out", not "below the minimum projected size"; "screen pixels", not "nominal zoom-stable projected pixels". Introduce a deck.gl term only when the reader needs it to read other pages, and link to where it is defined.
-* Use the present tense. Write "draws", not "will draw".
+* Use the words the reader already knows, such as "too small when zoomed out" and "screen pixels". Introduce a deck.gl term only when the reader needs it to read other pages, and link to where it is defined.
+* Use the present tense: "draws".
+* State what is true. Avoid "X, not Y" constructions and extra commas.
 * Give a concrete number when explaining units: "`[4, 5]` on a 10 pixel wide path draws 20 pixel dashes separated by 25 pixel gaps."
 * Pick one or two examples instead of listing every synonym. "Routes and GPS traces" reads better than "routes, GPS traces, railway alignments, and XYZ trajectories".
 * Do not describe how good the feature is. Words like "powerful", "robust", "seamless" or "simply" do not help the reader.
 * Do not use bold lead-ins in bullet lists, except for the symptom in a troubleshooting entry.
+* Break up more than about 25 lines of prose with a heading, a list, a table or code.
 
 ### Properties
 
@@ -50,7 +53,9 @@ The units of `getDashArray`:
 ...
 ```
 
+* Give every optional prop a `* Default:` line.
 * Start with one sentence on what the prop controls. Put units, ranges and the effect of each value next.
+* Link concepts instead of explaining them again: accessor types to [Accessors](../docs/developer-guide/using-layers.md#accessors), units to [Supported units](../docs/developer-guide/coordinate-systems.md#supported-units).
 * Describe accessors with the standard bullets: "If a number is provided, it is used as the ... for all objects." and "If a function is provided, it is called on each object to retrieve its ...".
 * Mention a limitation on the prop itself only if it changes how the prop is used, e.g. "Only applies to `PathLayer` and its composites." Collect the rest under Limitations.
 * Keep implementation detail out: shader defines, attribute names, CPU passes and coverage math belong in the source and the RFCs. Performance costs are the exception, stated as what the user pays: "uses one more vertex attribute".
@@ -60,8 +65,8 @@ The units of `getDashArray`:
 
 * Show only the props relevant to the page and use `// ...` for the rest.
 * Mark the props a class adds, e.g. `// props added by PathStyleExtension`, as in [`FillStyleExtension`](../docs/api-reference/extensions/fill-style-extension.md).
-* Use the settings you would recommend, not the defaults kept for compatibility.
-* Prefer real-looking data (`d => d.path`, `[-122.45, 37.78]`) over placeholders like `foo`.
+* Use the settings you would recommend, even where a default is kept for compatibility.
+* Use real public data where you can, as `ScatterplotLayer` does with BART stations. Otherwise use real-looking data (`d => d.path`, `[-122.45, 37.78]`) in place of placeholders like `foo`.
 
 ### Remarks and Limitations
 
@@ -81,12 +86,14 @@ Do not use Remarks to announce new or changed support (e.g. "now supports X"); p
 
 Limitations lists what does not work: unsupported layers, devices or views, and hardware limits. Keep each entry to one or two sentences, and link to the issue or RFC if a fix is planned.
 
+Size a caveat to its consequence. If it keeps the reader from getting the class to work, warn once at the top of the page and say what to do, as [`DataFilterExtension`](../docs/api-reference/extensions/data-filter-extension.md) does. If it changes how one prop is used, put it on that prop. List the rest under Limitations.
+
 ### Demos and figures
 
 * Prefer an interactive demo when the reader would want to change a value and see the result. Doc demos live in `website/src/doc-demos/` and are imported into the page, e.g. `ToggleWidgetDemo` in [`ToggleWidget`](../docs/api-reference/widgets/toggle-widget.md).
 * Use a static figure when there is nothing to change, such as a diagram of how views are laid out.
-* Host images in [visgl/deck.gl-data](https://github.com/visgl/deck.gl-data), not in this repository.
-* Put titles and captions in the Markdown, not in the image. Label every row or panel.
+* Host images in [visgl/deck.gl-data](https://github.com/visgl/deck.gl-data).
+* Put titles and captions in the Markdown and keep the image free of text. Label every row or panel.
 * Show one variable per figure. Check that it reads on both the light and dark site themes.
 * Do not use before/after images of bug fixes or render test output in reference pages. Those belong in the PR, the issue or `docs/whats-new.md`.
 
