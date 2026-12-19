@@ -171,6 +171,39 @@ test('GlobeView#position is continuous across zoom 12', () => {
   }
 });
 
+test('GlobeView#position is continuous across zoom 12 beyond the Mercator latitude cap', () => {
+  // WebMercatorViewport clamps at MAX_LATITUDE, where its position algebra no longer
+  // matches GlobeViewport, so GlobeView keeps the globe projection near the poles.
+  const view = new GlobeView({id: 'globe'});
+  const {width, height, longitude} = TEST_VIEWPORTS[0];
+  const latitude = 89;
+  for (const position of [
+    [0, 0, 2000],
+    [500, 0, 0],
+    [0, 500, 0],
+    [100, 100, 0]
+  ]) {
+    const [below, above] = [12, 12.000001].map(zoom =>
+      view.makeViewport({width, height, viewState: {longitude, latitude, zoom, position}})
+    );
+    expect(
+      above instanceof GlobeViewport,
+      'Viewport stays on the globe beyond MAX_LATITUDE'
+    ).toBeTruthy();
+    for (const point of [
+      [longitude, latitude, 0],
+      [longitude, latitude, 2000]
+    ]) {
+      const [x0, y0] = below.project(point);
+      const [x1, y1] = above.project(point);
+      expect(
+        Math.hypot(x1 - x0, y1 - y0),
+        `${JSON.stringify(point)} with position ${JSON.stringify(position)} at latitude ${latitude}`
+      ).toBeLessThan(0.5);
+    }
+  }
+});
+
 test('GlobeViewport#project, unproject', () => {
   const oldEpsilon = config.EPSILON;
   config.EPSILON = 1e-7;
