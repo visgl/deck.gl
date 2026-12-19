@@ -217,6 +217,15 @@ export interface RootOptions {
  */
 export type ViewOrViews = View | View[] | null;
 
+/** Options for {@link ReconcilerRoot.render}. */
+export type RenderOptions = {
+  /**
+   * Commit the render now instead of scheduling it. `DeckGL` sets it, so its JSX children reach
+   * deck.gl in the same commit as the props it passes to `configure`.
+   */
+  sync?: boolean;
+};
+
 /**
  * Reconciler root instance with rendering methods.
  *
@@ -234,7 +243,7 @@ export interface ReconcilerRoot {
   containerInfo: Container;
 
   /** Renders React elements into the deck.gl scene */
-  render: (element: ReactNode) => void;
+  render: (element: ReactNode, options?: RenderOptions) => void;
 
   /** Configures the underlying Deck or externally owned overlay instance. */
   configure: (props: DeckGLConfiguration) => void;

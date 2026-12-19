@@ -24,6 +24,7 @@ import type {
   JsxDescriptors,
   Props,
   ReconcilerRoot,
+  RenderOptions,
   RootElement,
   RootOptions
 } from './types';
@@ -470,9 +471,10 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
   /**
    * Renders `children` into the root. Before the first `configure`, the render commits
    * synchronously, so `configure` can create deck.gl with its layers, views, widgets and effects.
+   * After it, the render is scheduled, unless `options.sync` asks for it to commit now.
    */
-  function render(children: ReactNode) {
-    if (configured) {
+  function render(children: ReactNode, options?: RenderOptions) {
+    if (configured && !options?.sync) {
       renderer.updateContainer(children, container, null, noop);
     } else {
       renderer.updateContainerSync(children, container, null, noop);
