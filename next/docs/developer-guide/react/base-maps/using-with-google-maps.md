@@ -22,7 +22,7 @@ deck.gl's [Using with Google Maps](https://deck.gl/next/docs/developer-guide/bas
 
 `GoogleMapsOverlay` draws one deck.gl `MapView`, which follows the Google map's camera. It does not support views beside the map. The root does not send JSX views, such as `<MapView>` or `<deckView>`, to the overlay. Do not pass `views`.
 
-The Google Maps overlay excludes `width`, `height`, `gl` and `deviceProps` in addition to the map-owned props listed in [Props a map root takes](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
+The Google Maps overlay excludes `width`, `height` and `deviceProps` in addition to the map-owned props listed in [Props a map root takes](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
 
 ## Install[​](#install "Direct link to Install")
 

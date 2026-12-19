@@ -100,7 +100,7 @@ deck.gl reads some props only when it creates its device, canvas or event manage
 | --------------------------------------- | ------------------------- | -------------------------------------------------------- |
 | `canvas`                                | Its canvas                | Creates a new root, with a new `Deck`                    |
 | `interleaved` (map roots)               | The overlay               | Creates a new overlay; see [`interleaved`](#interleaved) |
-| `device`, `deviceProps`, `gl`           | Its GPU device            | No effect; dev warning                                   |
+| `device`, `deviceProps`                 | Its GPU device            | No effect; dev warning                                   |
 | `debug`                                 | Its GPU device            | No effect; dev warning                                   |
 | `touchAction`, `eventRecognizerOptions` | Its event manager         | No effect; dev warning                                   |
 | `_typedArrayManagerProps`               | The instance              | No effect; dev warning                                   |

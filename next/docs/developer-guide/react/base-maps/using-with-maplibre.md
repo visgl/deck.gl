@@ -16,7 +16,7 @@ deck.gl's [Using with MapLibre](https://deck.gl/next/docs/developer-guide/base-m
 
 MapLibre interleaved rendering requires WebGL2 and supports one interleaved overlay per map. Use `beforeId` to position deck layers. In shared-context mode, configure MSAA and pixel ratio on the host map with `canvasContextAttributes.antialias` and `pixelRatio`; deck's `useDevicePixels` and `device` do not control that context.
 
-The MapLibre overlay excludes `width`, `height`, and `gl` in addition to the map-owned props listed in [Props a map root takes](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
+The MapLibre overlay excludes `width` and `height` in addition to the map-owned props listed in [Props a map root takes](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#provider-prop-boundary).
 
 ## Install[​](#install "Direct link to Install")
 

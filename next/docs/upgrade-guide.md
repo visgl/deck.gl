@@ -50,13 +50,31 @@ return <DeckGL key={type} device={devicePromise} />;
 
 ### Default device[​](#default-device "Direct link to Default device")
 
-If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass the existing `gl` or luma.gl `device` directly.
+If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass a luma.gl `device` directly.
 
 On WebGPU, the `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration).
 
 Replace `MVTLayer.getRenderedFeatures()` with `await layer.getRenderedFeaturesAsync()` on WebGPU. The synchronous method requires WebGL2.
 
 `SnapshotTestRunner` and `InteractionTestRunner` also inherit Deck’s default. To preserve WebGL2 reference images or run GLSL-only layers, pass `deviceProps` in the runner’s Deck props, for example `new SnapshotTestRunner({deviceProps: {type: 'webgl'}})`.
+
+### `Deck` `gl` prop[​](#deck-gl-prop "Direct link to deck-gl-prop")
+
+The deprecated `gl` prop is removed. To draw into a WebGL2 context you already have, attach a luma.gl device to it and pass that as `device`. `attach` returns a promise, which `Deck` accepts at construction. A context that already has a device attached gets the same device back.
+
+| Removed          | Use                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `new Deck({gl})` | `new Deck({device: webgl2Adapter.attach(gl)})`, with `webgl2Adapter` from `@luma.gl/core/webgl` |
+
+`Deck` used to apply its `debug` and `deviceProps` props to the device it attached. They now have no effect on a device you attach yourself, so pass those settings to `attach`:
+
+```
+const device = webgl2Adapter.attach(gl, {debug: true});
+
+new Deck({device});
+```
+
+The basemap overlays attach to the map's context themselves and still apply `debug`. Deck no longer sets `_cacheShaders` and `_cachePipelines` on an attached device; luma.gl turns both on by default.
 
 ### `onWebGLInitialized` and `context.gl`[​](#onwebglinitialized-and-contextgl "Direct link to onwebglinitialized-and-contextgl")
 
