@@ -6,7 +6,7 @@ import {getInstalledPackages, warnMissingDependencies} from './vite-local-depend
 
 const rootDir = join(__dirname, '..');
 
-// Packages that must have a single copy shared by the example and the deck.gl sources
+/** Packages that must have a single copy shared by the example and the deck.gl sources. */
 const EXAMPLE_PACKAGES = ['react', 'react-dom', 'mapbox-gl', 'maplibre-gl'];
 
 function aliasScopedPackages(scope) {
