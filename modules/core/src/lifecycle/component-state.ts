@@ -32,6 +32,8 @@ type AsyncPropState = {
   pendingLoadCount: number;
   /** Latest resolved load, (earlier loads will be ignored) */
   resolvedLoadCount: number;
+  /** Request currently processing a batch, including batches after the first publication. */
+  processingLoadCount?: number;
 };
 
 export default class ComponentState<ComponentT extends Component> {
@@ -96,7 +98,8 @@ export default class ComponentState<ComponentT extends Component> {
       return Boolean(
         asyncProp &&
           asyncProp.pendingLoadCount > 0 &&
-          asyncProp.pendingLoadCount !== asyncProp.resolvedLoadCount
+          (asyncProp.pendingLoadCount !== asyncProp.resolvedLoadCount ||
+            asyncProp.processingLoadCount === asyncProp.pendingLoadCount)
       );
     }
     for (const key in this.asyncProps) {
@@ -128,10 +131,16 @@ export default class ComponentState<ComponentT extends Component> {
       this._createAsyncPropData(propName, defaultValues[propName]);
       /** Whether this input finished resolving without waiting for a promise or stream. */
       const resolved = this._updateAsyncProp(propName, value);
-      // Use transformed value before notifying callbacks that read component props.
-      resolvedValues[propName] = this.getAsyncProp(propName);
-      if (resolved) {
-        this._onResolve(propName, resolvedValues[propName]);
+      if (!resolved && this.isAsyncPropLoading(propName)) {
+        // A pending transform needs the state-backed getter and the original input for cloning.
+        originalValues[propName] = value;
+        delete resolvedValues[propName];
+      } else {
+        // Use transformed value before notifying callbacks that read component props.
+        resolvedValues[propName] = this.getAsyncProp(propName);
+        if (resolved) {
+          this._onResolve(propName, resolvedValues[propName]);
+        }
       }
     }
 
@@ -198,8 +207,8 @@ export default class ComponentState<ComponentT extends Component> {
     }
 
     // interprets promise and track the "loading"
-    if (value instanceof Promise) {
-      this._watchPromise(propName, value);
+    if (typeof value?.then === 'function') {
+      this._watchPromise(propName, Promise.resolve(value));
       return false;
     }
 
@@ -209,8 +218,7 @@ export default class ComponentState<ComponentT extends Component> {
     }
 
     // else, normal, non-async value. Just store value for now
-    this._setPropValue(propName, value);
-    return true;
+    return this._setPropValue(propName, value);
   }
 
   // Whenever async props are changing, we need to make a copy of oldProps
@@ -242,17 +250,22 @@ export default class ComponentState<ComponentT extends Component> {
   }
 
   // Set normal, non-async value
-  private _setPropValue(propName: string, value: any) {
+  private _setPropValue(propName: string, value: any): boolean {
     // Save the current value before overwriting so that diffProps can access both
     this._freezeAsyncOldProps();
 
     const asyncProp = this.asyncProps[propName];
     if (asyncProp) {
       value = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, value));
+      if (propName === 'data' && typeof value?.then === 'function') {
+        this._watchPromise(propName, Promise.resolve(value), true);
+        return false;
+      }
       asyncProp.resolvedValue = value;
       asyncProp.pendingLoadCount++;
       asyncProp.resolvedLoadCount = asyncProp.pendingLoadCount;
     }
+    return true;
   }
 
   // Set a just resolved async value, calling onAsyncPropUpdates if value changes asynchronously
@@ -273,13 +286,13 @@ export default class ComponentState<ComponentT extends Component> {
   }
 
   // Tracks a promise, sets the prop when loaded, handles load count
-  private _watchPromise(propName: string, promise: Promise<any>) {
+  private _watchPromise(propName: string, promise: Promise<any>, processed = false) {
     const asyncProp = this.asyncProps[propName];
     if (asyncProp) {
       asyncProp.pendingLoadCount++;
       const loadCount = asyncProp.pendingLoadCount;
       promise
-        .then(data => {
+        .then(async data => {
           if (!this.component) {
             // This component state has been finalized
             return;
@@ -289,10 +302,17 @@ export default class ComponentState<ComponentT extends Component> {
             // post processing, which would release the current value.
             return;
           }
-          if (propName === 'data' && isAsyncIterable(data)) {
+          if (!processed && propName === 'data' && isAsyncIterable(data)) {
             return this._resolveAsyncIterable(propName, data, loadCount);
           }
-          data = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, data));
+          if (!processed) {
+            data = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, data));
+            if (propName === 'data' && typeof data?.then === 'function') {
+              processed = true;
+              data = await data;
+              if (!this.component || loadCount !== asyncProp.pendingLoadCount) return;
+            }
+          }
           this._setAsyncPropValue(propName, data, loadCount);
           if (this.component && loadCount === asyncProp.pendingLoadCount) {
             this._onResolve(propName, data);
@@ -300,6 +320,10 @@ export default class ComponentState<ComponentT extends Component> {
         })
         .catch(error => {
           if (this.component && loadCount === asyncProp.pendingLoadCount) {
+            if (processed) {
+              asyncProp.resolvedLoadCount = loadCount;
+              this.onAsyncPropUpdated(propName, asyncProp.resolvedValue);
+            }
             this._onError(propName, error);
           }
         });
@@ -337,10 +361,12 @@ export default class ComponentState<ComponentT extends Component> {
           return;
         }
         const result = processChunk(chunk);
+        if (result instanceof Promise) asyncProp.processingLoadCount = loadCount;
         const update = result instanceof Promise ? await result : result;
         if (!isCurrent()) {
           return;
         }
+        asyncProp.processingLoadCount = undefined;
         if (update) {
           published = true;
           lastResult = update.value;
@@ -359,6 +385,7 @@ export default class ComponentState<ComponentT extends Component> {
       }
     } catch (error) {
       if (isCurrent()) {
+        asyncProp.processingLoadCount = undefined;
         this._onError(propName, error as Error);
       }
     }

@@ -425,11 +425,25 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
   /** Returns true if all async resources are loaded */
   get isLoaded(): boolean {
-    return this.internalState
-      ? !this.#coordinateSystemLoading &&
-          !this.internalState.isAsyncPropLoading() &&
-          !this.internalState.accessorQueries?.pending
-      : false;
+    const state = this.internalState;
+    if (
+      !state ||
+      this.#coordinateSystemLoading ||
+      state.isAsyncPropLoading() ||
+      state.accessorQueries?.pending
+    ) {
+      return false;
+    }
+    // Async data is published before the next layer update starts SQL evaluation.
+    if (this.props[ACCESSOR_QUERIES_SYMBOL]) {
+      const {data} = this.props;
+      return (
+        data == null ||
+        (Array.isArray(data) && data.length === 0) ||
+        state.accessorQueries?.source === data
+      );
+    }
+    return true;
   }
 
   /** Whether the source CRS is available for lifecycle and draw operations. */

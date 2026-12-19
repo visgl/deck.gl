@@ -185,7 +185,7 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     let kind: 'rows' | 'arrow' | undefined;
     let arrowStream: ArrowStreamProcessor | undefined;
 
-    return chunk => {
+    return async chunk => {
       if (chunk?.batchType === 'metadata' || chunk?.shape === 'metadata') {
         return null;
       }
@@ -197,16 +197,12 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
         }
         kind = 'arrow';
         const snapshot = _dataLoadOptions === 'snapshots';
-        if (arrowStream) {
-          return {value: arrowStream(arrow, snapshot, dataTransform)};
-        }
-        return import('../arrow/arrow-stream-processor').then(({createArrowStreamProcessor}) => {
-          if (!isCurrent()) {
-            return null;
-          }
+        if (!arrowStream) {
+          const {createArrowStreamProcessor} = await import('../arrow/arrow-stream-processor');
+          if (!isCurrent()) return null;
           arrowStream = createArrowStreamProcessor();
-          return {value: arrowStream(arrow, snapshot, dataTransform)};
-        });
+        }
+        return {value: await arrowStream(arrow, snapshot, dataTransform)};
       }
       if (_dataLoadOptions === 'snapshots') {
         throw new Error('snapshots requires Arrow chunks');
@@ -222,7 +218,8 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
         Array.isArray(chunk.data)
           ? chunk.data
           : chunk;
-      data = dataTransform ? dataTransform(rows, data) : data.concat(rows);
+      data = dataTransform ? await dataTransform(rows, data) : data.concat(rows);
+      if (!isCurrent()) return null;
       // Used by the default _dataDiff function.
       Object.defineProperty(data, '__diff', {
         enumerable: false,
