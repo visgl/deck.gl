@@ -40,7 +40,27 @@ function releasedAfterCommit(): Promise<void> {
 // Mock the reconciler module
 vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
   const {_RootErrorBoundary, _useReactTooltip} = await importOriginal();
-  const mockRender = vi.fn<() => void>();
+  /**
+   * Finds the element in a rendered tree that applies DeckGL's props when the root commits, and
+   * calls it, as the commit's layout effect would.
+   */
+  const applyCommittedConfig = (node: unknown): boolean => {
+    if (!node || typeof node !== 'object') {
+      return false;
+    }
+    if (Array.isArray(node)) {
+      return node.some(applyCommittedConfig);
+    }
+    const props = (node as {props?: {apply?: unknown; config?: unknown; children?: unknown}}).props;
+    if (props && typeof props.apply === 'function' && 'config' in props) {
+      (props.apply as () => void)();
+      return true;
+    }
+    return applyCommittedConfig(props?.children);
+  };
+  const mockRender = vi.fn<(tree?: unknown) => void>(tree => {
+    applyCommittedConfig(tree);
+  });
   const mockConfigure = vi.fn<() => void>();
   const mockDeckGL = {};
   const mockRoots = new Map();

@@ -3,11 +3,19 @@
 // Copyright (c) vis.gl contributors
 
 // A render that changes DeckGL's props and its JSX children reaches deck.gl in one commit, so
-// deck.gl never draws a frame with the new camera and the old layers. Suspense and transitions
-// inside DeckGL keep working.
+// deck.gl never draws a frame with the new camera and the old layers. Effects inside DeckGL keep
+// their timing, and Suspense and transitions inside DeckGL keep working.
 
 import {Deck, OrthographicView, type Layer} from '@deck.gl/core';
-import {act, Suspense, startTransition, useState, useTransition, type ReactNode} from 'react';
+import {
+  act,
+  Suspense,
+  startTransition,
+  useEffect,
+  useState,
+  useTransition,
+  type ReactNode
+} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot, type Root} from 'react-dom/client';
 import {expect, test} from 'vitest';
@@ -43,12 +51,13 @@ function mount() {
       return deck;
     },
     /** A DeckGL with the given children, and its instance in `deck`. */
-    tree(props: {x?: number; children?: ReactNode}) {
+    tree(props: {x?: number; children?: ReactNode; onAfterRender?: () => void}) {
       return (
         <DeckGL
           views={VIEW}
           viewState={{target: [props.x ?? 0, 0, 0], zoom: 0}}
           onDeckChange={onDeckChange}
+          onAfterRender={props.onAfterRender}
         >
           {props.children}
         </DeckGL>
@@ -81,11 +90,23 @@ function outsideAct(fn: () => void) {
   }
 }
 
-webglTest('a synchronous render hands deck.gl the camera and the JSX layers together', async () => {
+webglTest('deck.gl draws each camera with the JSX layers rendered for it', async () => {
   const test = mount();
+  /** The camera's x and the layer's `radiusScale` in each frame deck.gl drew. */
+  const drawn: [number, number][] = [];
+  const onAfterRender = () => {
+    const deck = test.deck;
+    if (!deck) {
+      return;
+    }
+    const x = (deck.props.viewState as {target: number[]}).target[0];
+    const layer = (deck.props.layers as Layer[])[0];
+    drawn.push([x, (layer.props as {radiusScale: number}).radiusScale]);
+  };
   const frame = (x: number) =>
     test.tree({
       x,
+      onAfterRender,
       children: (
         <ScatterplotLayer id="points" data={DATA} getPosition={getPosition} radiusScale={x} />
       )
@@ -94,11 +115,45 @@ webglTest('a synchronous render hands deck.gl the camera and the JSX layers toge
     await act(async () => test.reactRoot.render(frame(1)));
     await waitFor(() => Boolean(test.deck?.isInitialized));
 
-    outsideAct(() => flushSync(() => test.reactRoot.render(frame(2))));
+    // An animation loop renders a new camera and layer on every frame, as a replay does.
+    for (let x = 2; x < 32; x++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      outsideAct(() => flushSync(() => test.reactRoot.render(frame(x))));
+    }
+    await waitFor(() => drawn.some(([x]) => x === 31));
 
-    // Before deck.gl's next frame, it has both the new camera and the layer rendered with it.
-    expect(test.deck!.props.viewState).toEqual({target: [2, 0, 0], zoom: 0});
+    expect(drawn.length).toBeGreaterThan(10);
+    expect(
+      drawn.filter(([x, scale]) => x !== scale),
+      'frames that drew a camera with another frame’s layer'
+    ).toEqual([]);
+  } finally {
+    test.unmount();
+  }
+});
+
+webglTest('effects inside DeckGL run after the app’s render, as React schedules them', async () => {
+  const test = mount();
+  const log: string[] = [];
+  function Child({x}: {x: number}) {
+    useEffect(() => {
+      log.push(`effect ${x}`);
+    }, [x]);
+    return <ScatterplotLayer id="points" data={DATA} getPosition={getPosition} radiusScale={x} />;
+  }
+  try {
+    await act(async () => test.reactRoot.render(test.tree({x: 1, children: <Child x={1} />})));
+    await waitFor(() => Boolean(test.deck?.isInitialized));
+    log.length = 0;
+
+    outsideAct(() =>
+      flushSync(() => test.reactRoot.render(test.tree({x: 2, children: <Child x={2} />})))
+    );
+    expect(log, 'no effect runs inside the app’s render').toEqual([]);
+
+    await waitFor(() => log.includes('effect 2'));
     expect(layersOf(test.deck)).toEqual(['points:2']);
+    expect(test.deck!.props.viewState).toEqual({target: [2, 0, 0], zoom: 0});
   } finally {
     test.unmount();
   }
