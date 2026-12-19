@@ -924,7 +924,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.context.viewport);
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-      this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
+      this.internalState.onAsyncPropUpdated = (_name, _value, layer) => layer.#onAsyncPropUpdated();
 
       // Ensure any async props are updated
       this.internalState.setAsyncProps(this.props);
