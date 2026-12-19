@@ -268,6 +268,9 @@ webglTest.each(['gl', 'device'])('Deck#preserves caller WebGL context (%s)', asy
       expect(deck.device).toBe(sharedDevice);
       expect(deck.device?.type).toBe('webgl');
       expect(deck.device?.getDefaultCanvasContext().canvas).toBe(canvas);
+      // Without these an interleaved basemap creates new pipelines every frame (#9971).
+      expect(deck.device?.props._cacheShaders, 'attached device caches shaders').toBe(true);
+      expect(deck.device?.props._cachePipelines, 'attached device caches pipelines').toBe(true);
       expect(onDeviceInitialized).toHaveBeenCalledOnce();
       expect(onDeviceInitialized.mock.calls[0][0].handle).toBe(gl);
       deck.setProps({width: 64, height: 32});
