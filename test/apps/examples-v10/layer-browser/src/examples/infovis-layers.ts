@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import PlotLayer from '../../../website/plot/plot-layer';
+import PlotLayer from '../../../../../../examples/website/plot/plot-layer';
 
 // TODO - add point cloud layer for 'cartesian'
 

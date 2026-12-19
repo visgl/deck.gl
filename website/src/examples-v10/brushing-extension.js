@@ -5,7 +5,7 @@
 import React, {Component} from 'react';
 import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
 import {readableInteger} from '../utils/format-utils';
-import App, {inFlowColor, outFlowColor} from 'v10-website-examples/brushing/app';
+import App, {inFlowColor, outFlowColor} from 'website-examples/brushing/app';
 
 import {makeExample} from '../components';
 
@@ -28,7 +28,7 @@ class BrushingDemo extends Component {
   };
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/brushing`;
+  static code = `${GITHUB_TREE}/examples/website/brushing`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

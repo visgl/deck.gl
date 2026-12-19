@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {GITHUB_TREE, MAPBOX_STYLES} from '../constants/defaults';
-import App, {ROAD_STYLE} from 'v10-website-examples/path-style-extension/app';
+import App, {ROAD_STYLE} from 'website-examples/path-style-extension/app';
 
 import {makeExample} from '../components';
 
@@ -33,7 +33,7 @@ class PathStyleExtensionDemo extends Component {
   static title = 'Street Design Anatomy';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/path-style-extension`;
+  static code = `${GITHUB_TREE}/examples/website/path-style-extension`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

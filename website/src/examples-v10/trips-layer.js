@@ -6,7 +6,7 @@ import React, {Component} from 'react';
 
 import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
 import {readableInteger} from '../utils/format-utils';
-import App from 'v10-website-examples/trips/app';
+import App from 'website-examples/trips/app';
 
 import {makeExample} from '../components';
 
@@ -31,7 +31,7 @@ class TripsDemo extends Component {
   ];
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/trips`;
+  static code = `${GITHUB_TREE}/examples/website/trips`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

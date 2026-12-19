@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/360-video/app';
+import App from 'website-examples/360-video/app';
 
 import {makeExample} from '../components';
 
@@ -14,7 +14,7 @@ class FirstPersonViewDemo extends Component {
   static title = '360 Video: NASA Astronaut Training';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/360-video`;
+  static code = `${GITHUB_TREE}/examples/website/360-video`;
 
   /** Renders the description, legend, and data summary. */
   static renderInfo() {

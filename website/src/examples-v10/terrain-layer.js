@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Component} from 'react';
-import App from 'v10-website-examples/terrain/app';
+import App from 'website-examples/terrain/app';
 import {GITHUB_TREE, MAPBOX_STYLES} from '../constants/defaults';
 
 import {makeExample} from '../components';
@@ -64,7 +64,7 @@ class TerrainDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/terrain`;
+  static code = `${GITHUB_TREE}/examples/website/terrain`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

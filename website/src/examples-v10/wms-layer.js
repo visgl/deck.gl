@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/wms/app';
+import App from 'website-examples/wms/app';
 import styled from 'styled-components';
 
 import {makeExample} from '../components';
@@ -56,7 +56,7 @@ class WMSDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/wms`;
+  static code = `${GITHUB_TREE}/examples/website/wms`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

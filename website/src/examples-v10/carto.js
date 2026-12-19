@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/carto-sql/app';
+import App from 'website-examples/carto-sql/app';
 
 import {makeExample} from '../components';
 
@@ -25,7 +25,7 @@ class CartoSQLDemo extends Component {
   static title = 'CARTO Spatial Features — USA';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/carto-sql`;
+  static code = `${GITHUB_TREE}/examples/website/carto-sql`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

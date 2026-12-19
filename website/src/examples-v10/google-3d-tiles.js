@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {MAPBOX_STYLES, GITHUB_TREE} from '../constants/defaults';
-import App, {COLORS} from 'v10-website-examples/google-3d-tiles/app';
+import App, {COLORS} from 'website-examples/google-3d-tiles/app';
 
 import {makeExample} from '../components';
 
@@ -14,7 +14,7 @@ class Google3dTilesDemo extends Component {
   static title = 'Photorealistic 3D Tiles';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/google-3d-tiles`;
+  static code = `${GITHUB_TREE}/examples/website/google-3d-tiles`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

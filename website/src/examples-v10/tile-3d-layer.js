@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {MAPBOX_STYLES, GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/3d-tiles/app';
+import App from 'website-examples/3d-tiles/app';
 
 import {makeExample} from '../components';
 
@@ -17,7 +17,7 @@ class Tiles3DDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/3d-tiles`;
+  static code = `${GITHUB_TREE}/examples/website/3d-tiles`;
 
   /** Interactive controls and their initial values. */
   static parameters = {};

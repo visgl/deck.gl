@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/plot/app';
+import App from 'website-examples/plot/app';
 import {_memoize as memoize} from '@deck.gl/core';
 
 import {makeExample} from '../components';
@@ -19,7 +19,7 @@ class PlotDemo extends Component {
   static title = '3D Surface Explorer';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/plot`;
+  static code = `${GITHUB_TREE}/examples/website/plot`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

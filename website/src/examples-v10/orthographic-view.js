@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {DATA_URI, GITHUB_TREE} from '../constants/defaults';
-import App, {colorScale} from 'v10-website-examples/orthographic/app';
+import App, {colorScale} from 'website-examples/orthographic/app';
 import {readableInteger} from '../utils/format-utils';
 
 import {makeExample} from '../components';
@@ -21,7 +21,7 @@ class OrthographicViewDemo extends Component {
   };
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/orthographic`;
+  static code = `${GITHUB_TREE}/examples/website/orthographic`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

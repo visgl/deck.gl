@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {MAPBOX_STYLES, GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/collision-filter/app';
+import App from 'website-examples/collision-filter/app';
 
 import {makeExample} from '../components';
 
@@ -14,7 +14,7 @@ class CollisionDemo extends Component {
   static title = 'Mexico principals roads';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/collision-filter`;
+  static code = `${GITHUB_TREE}/examples/website/collision-filter`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

@@ -4,7 +4,7 @@
 
 import React, {Component, createRef} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
-import {renderToDOM} from 'v10-website-examples/google-3d/app';
+import {renderToDOM} from 'website-examples/google-3d/app';
 
 import {makeExample} from '../components';
 
@@ -14,7 +14,7 @@ class GoogleMapsDemo extends Component {
   static title = 'Animated Truck Routes';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/google-3d`;
+  static code = `${GITHUB_TREE}/examples/website/google-3d`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

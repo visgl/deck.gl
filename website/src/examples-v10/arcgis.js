@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/i3s/app';
+import App from 'website-examples/i3s/app';
 
 import {makeExample} from '../components';
 
@@ -14,7 +14,7 @@ class ArcGISDemo extends Component {
   static title = 'San Francisco 3D Buildings';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/i3s`;
+  static code = `${GITHUB_TREE}/examples/website/i3s`;
 
   /** Renders the description, legend, and data summary. */
   static renderInfo(meta) {

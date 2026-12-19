@@ -4,7 +4,7 @@
 
 import React, {Component} from 'react';
 import {MAPBOX_STYLES, DATA_URI, GITHUB_TREE} from '../constants/defaults';
-import App from 'v10-website-examples/mask-extension/app';
+import App from 'website-examples/mask-extension/app';
 
 import {makeExample} from '../components';
 
@@ -20,7 +20,7 @@ class MaskExtensionDemo extends Component {
   };
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/mask-extension`;
+  static code = `${GITHUB_TREE}/examples/website/mask-extension`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
