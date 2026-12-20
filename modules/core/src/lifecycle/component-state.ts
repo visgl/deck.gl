@@ -216,7 +216,7 @@ export default class ComponentState<ComponentT extends Component> {
 
   // Updates all async/overridden props (when new props come in)
   // Checks if urls have changed, starts loading, or removes override
-  setAsyncProps(props: ComponentT['props']) {
+  setAsyncProps(props: ComponentT['props'], refresh = false) {
     this.component = (props[COMPONENT_SYMBOL] as ComponentT) || this.component;
 
     if (this.derivedProps && this.component) {
@@ -233,8 +233,9 @@ export default class ComponentState<ComponentT extends Component> {
 
     // TODO - use async props from the layer's prop types
     for (const propName in resolvedValues) {
-      const value = resolvedValues[propName];
       this._createAsyncPropData(propName, defaultValues[propName]);
+      // A request refresh must start from the input that preceded dataTransform.
+      const value = refresh ? this.asyncProps[propName]!.lastValue : resolvedValues[propName];
       /** Whether this input finished resolving without waiting for a promise or stream. */
       const resolved = this._updateAsyncProp(propName, value);
       // A derived query can turn an in-memory input into a pending request.
