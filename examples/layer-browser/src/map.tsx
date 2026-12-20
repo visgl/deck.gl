@@ -115,8 +115,16 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
   const [queriedItems, setQueriedItems] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [viewState, setViewState] = useState(INITIAL_INFOVIS_VIEW_STATE);
-  /** The base map camera in multiview mode, where deck.gl owns the camera. */
+  /**
+   * The base map camera, shared by the map root and multiview mode so that switching modes
+   * keeps the location. Multiview mode drives it on every frame. The map root owns its camera
+   * and reports it here when a move ends; its map reads it again only when it mounts.
+   */
   const [basemapViewState, setBasemapViewState] = useState(INITIAL_MAP_VIEW_STATE);
+  const onMapMoveEnd = useCallback(({viewState: mapCamera}) => {
+    const {longitude, latitude, zoom, pitch, bearing} = mapCamera;
+    setBasemapViewState({longitude, latitude, zoom, pitch, bearing});
+  }, []);
   /** The overlay of the map root or the Deck of the standalone root. Both can pick. */
   const deckRef = useRef(null);
 
@@ -248,7 +256,12 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
           ))}
         </StandaloneDeckGL>
       ) : (
-        <Map ref={setMap} mapStyle={MAP_STYLE} initialViewState={INITIAL_MAP_VIEW_STATE}>
+        <Map
+          ref={setMap}
+          mapStyle={MAP_STYLE}
+          initialViewState={basemapViewState}
+          onMoveEnd={onMapMoveEnd}
+        >
           <DeckGL {...deckProps} map={map} interleaved={interleaved}>
             {/* The interleaved overlay draws only the map's view. */}
             {!interleaved && renderMapViews(settings)}
