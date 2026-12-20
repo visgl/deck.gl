@@ -51,6 +51,14 @@ export interface Container extends FiberContainer {
    * @internal
    */
   duplicateIdWarnings?: ReadonlySet<string>;
+
+  /**
+   * A `configure` to run when the root next commits, before its children reach deck.gl. `DeckGL`
+   * sets it so that its props and the children rendered with them arrive in one commit.
+   *
+   * @internal
+   */
+  pendingConfigure?: (() => void) | null;
 }
 
 /**
@@ -129,6 +137,12 @@ export interface ReconcilerRoot extends FiberRoot<Container> {
 
   /** Configures the underlying Deck or externally owned overlay instance. */
   configure: (props: DeckGLConfiguration) => void;
+
+  /**
+   * @internal Runs `apply` when the root next commits, before its children reach deck.gl. A later
+   * call replaces an `apply` that has not run yet.
+   */
+  configureOnCommit: (apply: () => void) => void;
 
   /** @internal Whether this root was created for an external overlay control. */
   isExternalOverlay: boolean;

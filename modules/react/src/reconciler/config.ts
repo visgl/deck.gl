@@ -120,6 +120,14 @@ export const deckAdapter: RendererAdapter<DeckNode, Container> = {
     const prop = DESCRIPTOR_PROPS[type];
     return Boolean(prop && oldProps[prop] === newProps[prop]);
   },
+  prepareForCommit(container) {
+    // Runs the `configure` that `DeckGL` deferred with `configureOnCommit`, so its props reach
+    // deck.gl before the children rendered with them, in the same commit. The shared renderer
+    // skips this for the teardown commit, which has already reported `null`.
+    const pendingConfigure = container.pendingConfigure;
+    container.pendingConfigure = null;
+    pendingConfigure?.();
+  },
   commit,
   onError(error) {
     log.error('DeckGL error', error)();

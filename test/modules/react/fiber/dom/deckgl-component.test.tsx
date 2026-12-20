@@ -56,7 +56,18 @@ vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
         state.setDeckGL(options?.createExternalOverlay?.(props) ?? deck);
       }
     };
-    root.render = mockRender;
+    /** The configure `DeckGL` asked to run when the root next commits. */
+    let pendingConfigure: (() => void) | null = null;
+    root.configureOnCommit = apply => {
+      pendingConfigure = apply;
+    };
+    // A render commits at once here, and runs the pending configure first, as a commit does.
+    root.render = () => {
+      const apply = pendingConfigure;
+      pendingConfigure = null;
+      apply?.();
+      mockRender();
+    };
     root.unmount = () => {
       mockUnmountAtNode(node);
       unmount();

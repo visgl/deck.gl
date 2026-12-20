@@ -61,6 +61,23 @@ test('ComponentState#imports', () => {
   expect(ComponentState, 'ComponentState import ok').toBeTruthy();
 });
 
+test('pending updates follow the lifecycle state across multiple replacements', async () => {
+  const data = makePromise<number[]>();
+  const first = new TestComponent({data});
+  const last = new TestComponent({data});
+  const state = new ComponentState(first);
+  const owners: TestComponent[] = [];
+  state.onAsyncPropUpdated = (_name, _value, owner) => owners.push(owner);
+  for (const component of [first, new TestComponent({data}), last]) {
+    state.setAsyncProps(component.props);
+  }
+  data.resolve([1]);
+  await data;
+  expect(owners).toHaveLength(1);
+  expect(owners[0]).toBe(last);
+  state.finalize();
+});
+
 test('ComponentState#finalize', async () => {
   const component = new TestComponent({});
   // @ts-expect-error

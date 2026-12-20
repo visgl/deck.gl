@@ -17,7 +17,7 @@ import {hasSameConfigProperties} from '../shared/has-same-config-properties';
 import {useEffectEvent} from '../shared/use-effect-event';
 import {useInstanceRef} from './use-instance-ref';
 import type {DeckGLRootProps, DeckGLProps, OnDeckChange} from '../types/index';
-import {FiberProvider, useRootBridge} from '@vis.gl/react-fiber';
+import {FiberProvider, useRethrowContentError, useRootBridge} from '@vis.gl/react-fiber';
 import {createHtmlRoot} from './html';
 import {useDeckConnection} from './viewport-hooks';
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -136,6 +136,17 @@ type ComponentProps<Props, Instance extends DeckGLRenderer, MapT = never> = Deck
   MapT
 >;
 
+/**
+ * Gives the root's commit a layout effect whenever `DeckGL`'s props change. React runs
+ * `prepareForCommit`, which applies the props before the children reach deck.gl, only for a commit
+ * with effects, and the children alone may not have any. The effect also applies the props, in
+ * case the commit had run without them.
+ */
+function CommitConfig({config, apply}: {config: DeckGLConfiguration; apply: () => void}): null {
+  useIsomorphicLayoutEffect(apply, [config]);
+  return null;
+}
+
 function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = never>(
   options?: CreateDeckGLOptions<Props, Instance, MapT>
 ) {
@@ -216,6 +227,9 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     const {Bridge, contextValues} = useRootBridge();
+    // An error from props applied in the root's commit, rethrown here so the application's error
+    // boundaries handle it, as they do errors from the root's children.
+    const handleRootError = useRethrowContentError();
     const connection = useDeckConnection('DeckGL');
     const wrapper = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);
@@ -280,27 +294,58 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       root.containerInfo.createHtmlRoot = () => createHtmlRoot(connection);
       rootConfig = {...rootConfig, onAfterRender: connection.wrapAfterRender(config.onAfterRender)};
 
-      const tree = <Bridge>{children}</Bridge>;
-      // A new root commits its first tree before `configure`, which creates deck.gl with it.
-      const isNewRoot = configured.current?.root !== root;
-      if (isNewRoot) {
-        root.render(tree);
-      }
-
-      // Each `configure` calls deck.gl `setProps`. Only call it for a new root or a changed
-      // config; new children reach deck.gl through the render commit alone.
-      if (isNewRoot || configured.current?.config !== config) {
+      /**
+       * Passes the props to deck.gl with `configure`, unless this root already has them. Only a
+       * new root or a changed config calls deck.gl `setProps`.
+       */
+      const applyConfig = () => {
+        if (configured.current?.root === root && configured.current.config === config) {
+          return;
+        }
         configured.current = {config, root};
         root.configure(rootConfig);
         overlay.current = root.store.getState().deckgl as Instance | null;
         notifyDeckChange(overlay.current);
         // `useDeck` returns the new instance before its first frame
         connection.notify();
-      }
-      if (!isNewRoot) {
+      };
+      /**
+       * Applies the props when the root commits, just before the children reach deck.gl. An
+       * error goes to the same handler as one thrown while the children render.
+       */
+      const applyConfigOnCommit = () => {
+        // A new root is configured below, after its first commit.
+        if (configured.current?.root !== root) {
+          return;
+        }
+        try {
+          applyConfig();
+        } catch (error) {
+          handleRootError(error as Error);
+        }
+      };
+
+      const tree = (
+        <>
+          <Bridge>{children}</Bridge>
+          {/* Beside the bridge, so it adds nothing to the ids of the children's elements. */}
+          <CommitConfig config={config} apply={applyConfigOnCommit} />
+        </>
+      );
+      if (configured.current?.root !== root) {
+        // A new root commits its first tree before `configure`, which creates deck.gl with it.
+        root.render(tree);
+        applyConfig();
+      } else if (children != null) {
+        // JSX children reach deck.gl in a later task, when the root commits. The props wait for that
+        // commit, so deck.gl never draws them with layers from an earlier render.
+        root.configureOnCommit(applyConfigOnCommit);
+        root.render(tree);
+      } else {
+        applyConfig();
         root.render(tree);
       }
-    }, [children, config, Bridge, contextValues, connection]);
+    }, [children, config, Bridge, contextValues, handleRootError, connection]);
 
     // A layout cleanup releases the old root before a replacement root's layout effect
     // configures it, so `onDeckChange` reports `null` before the new instance. An owned canvas
