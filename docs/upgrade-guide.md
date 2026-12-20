@@ -163,6 +163,14 @@ Before, the `ZoomWidget` was drawn over the canvas in the top-right corner, on t
 
 `DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
 
+### Custom effects and passes
+
+The `target` render option is renamed to `framebuffer`, matching luma.gl. It is the framebuffer that a custom `Effect`'s `preRender` and `postRender` receive and that `LayersPass.render()` takes.
+
+| Renamed | Use |
+| --- | --- |
+| `target` in `PreRenderOptions`, `PostRenderOptions` and `LayersPassRenderOptions` | `framebuffer` |
+
 ### PostProcessEffect
 
 Pass a luma.gl `EffectDefinition` to [`PostProcessEffect`](./api-reference/core/post-process-effect.md) in place of a `ShaderPass`. For built-in effects, use the corresponding definition from `@luma.gl/engine/effects`, such as `vignetteEffect`. Group uniform values by shader module name, for example `{uniforms: {vignette: {radius: 0.5}}}`. The React component takes the definition through its `definition` prop.
