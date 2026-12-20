@@ -255,9 +255,9 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard. */
   onInteractionStateChange?: (state: InteractionState) => void;
   /** Called just before the canvas rerenders. */
-  onBeforeRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
+  onBeforeRender?: (context: {device: Device}) => void;
   /** Called right after the canvas rerenders. */
-  onAfterRender?: (context: {device: Device; gl?: WebGL2RenderingContext}) => void;
+  onAfterRender?: (context: {device: Device}) => void;
   /** Called once after gl context and all Deck components are created. */
   onLoad?: () => void;
   /** Called if deck.gl encounters an error.
@@ -1884,10 +1884,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   ) {
     const {device} = this.layerManager!.context;
-    // The WebGL context passed to the render callbacks; undefined on WebGPU
-    const gl = device.type === 'webgl' ? (device.handle as WebGL2RenderingContext) : undefined;
-
-    this.props.onBeforeRender({device, gl});
+    this.props.onBeforeRender({device});
 
     // Reuse the renderer's visibility decisions without invoking user filters again.
     const renderedLayers = new Map<Viewport, Set<Layer>>();
@@ -1950,7 +1947,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       });
     }
 
-    this.props.onAfterRender({device, gl});
+    this.props.onAfterRender({device});
   }
 
   // Callbacks

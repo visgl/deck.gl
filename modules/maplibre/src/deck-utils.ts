@@ -342,9 +342,8 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
     });
   } else {
     const device = (deck as any).device;
-    const gl = device?.gl;
-    deck.props.onBeforeRender?.({device, gl});
-    deck.props.onAfterRender?.({device, gl});
+    deck.props.onBeforeRender?.({device});
+    deck.props.onAfterRender?.({device});
   }
 
   (deck.userData as UserData).currentViewport = null;
