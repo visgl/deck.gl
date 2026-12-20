@@ -1872,7 +1872,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   _drawLayers(
     redrawReason: string,
     renderOptions?: {
-      target?: Framebuffer;
+      framebuffer?: Framebuffer;
       layerFilter?: (context: FilterContext) => boolean;
       layers?: Layer[];
       viewports?: Viewport[];
@@ -1892,7 +1892,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     // Reuse the renderer's visibility decisions without invoking user filters again.
     const renderedLayers = new Map<Viewport, Set<Layer>>();
     const opts = {
-      target: this.props._framebuffer,
+      framebuffer: this.props._framebuffer,
       layers: this.layerManager!.getLayers(),
       viewports: this.viewManager!.getViewports(),
       onViewportActive: this.layerManager!.activateViewport,
@@ -1914,7 +1914,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     if (
       this._isMultiCanvasMode() &&
       opts.pass === 'screen' &&
-      !opts.target &&
+      !opts.framebuffer &&
       this._canvasManager.order.length
     ) {
       for (const canvasId of this._canvasManager.order) {
@@ -1930,7 +1930,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         this.deckRenderer?.renderLayers({
           ...opts,
           canvasContext: target.presentationContext,
-          target: framebuffer,
+          framebuffer,
           viewports: canvasViewports,
           clearCanvas: canvasViewports.length ? opts.clearCanvas : true
         });
