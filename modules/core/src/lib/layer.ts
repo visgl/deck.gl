@@ -429,7 +429,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.internalState
       ? !this.#coordinateSystemLoading &&
           !this.internalState.isAsyncPropLoading() &&
-          !this.internalState.hasPendingQueries
+          !this.internalState.accessorQueries?.pending
       : false;
   }
 
@@ -975,7 +975,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // Ensure any async props are updated
     this.internalState.setAsyncProps(this.props);
 
-    this.#updateAccessorQueries();
+    this.#updateSQLQueries();
     this.#diffProps(this.props, this.internalState.getLastProps() as Layer<PropsT>['props']);
   }
 
@@ -988,10 +988,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     )
       return;
     this.#updatePreprojection(this.internalState?.viewport || this.context.viewport);
-    this.#updateAccessorQueries();
-    this.internalState.updateQueryProps();
+    this.#updateSQLQueries();
     // Keep the current attributes until the new rows and SQL columns can be applied together.
-    if (this.internalState.hasPendingQueries) {
+    if (this.internalState.accessorQueries?.pending) {
       return;
     }
     // Call subclass lifecycle method
@@ -1678,48 +1677,71 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return changed || geometryChanged;
   }
 
-  /** Evaluates opted-in SQL accessors against the loaded data, preserving source row order. */
-  #updateAccessorQueries(): void {
+  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
+  #getSQLFunctions() {
+    return Array.from(
+      new Map(
+        [...(this.context.sqlFunctions ?? []), ...(this.props.sqlFunctions ?? [])].map(fn => [
+          fn.name.toUpperCase(),
+          fn
+        ])
+      ).values()
+    );
+  }
+
+  /**
+   * Resolve row accessors and scalar props in one request per table and SQL configuration.
+   * Both evaluators are synchronous once loaded. The existing request owns lazy imports,
+   * readiness and stale results across layer replacement. A failure in either output
+   * leaves the other usable.
+   *
+   * Inputs are the source table, expressions, parser and functions. Published values
+   * are outputs only. ComponentState applies them through the ordinary prop diff.
+   * Initial values precede the first draw. Later changes, including enabling and
+   * clearing aggregates, use normal transitions. No separate scheduler, animation
+   * cancellation or per-frame SQL evaluation belongs in this path.
+   */
+  #updateSQLQueries(): void {
     const state = this.internalState!;
+    const previous = state.accessorQueries;
     const queries = this.props[ACCESSOR_QUERIES_SYMBOL];
-    if (!queries) {
-      state.accessorQueries = undefined;
-      return;
-    }
-    const source = this.props.data;
+    const queryProps = this.props._queryProps;
+    const source = queries || queryProps ? this.props.data : null;
     if (
       source == null ||
       (Array.isArray(source) && source.length === 0) ||
       (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(source)))
     ) {
       state.accessorQueries = undefined;
+      if (previous?.queryProps) state.setDerivedProps(null);
       return;
     }
+    if (previous?.queryProps && !queryProps) state.setDerivedProps(null);
     const parseExpression = this.context.sqlParser?.parseExpression;
-    const functions = state.getSQLFunctions();
+    const functions = this.#getSQLFunctions();
     const expressions = Object.fromEntries(
-      Object.entries(queries).map(([name, query]) => [name, query.sql])
+      Object.entries(queries ?? {}).map(([name, query]) => [name, query.sql])
     );
-    const previous = state.accessorQueries;
     const matches = (layer: Layer) => {
-      const inputs = layer.props[ACCESSOR_QUERIES_SYMBOL];
+      const inputs = layer.props[ACCESSOR_QUERIES_SYMBOL] ?? {};
       return (
-        inputs &&
+        deepEqual(layer.props._queryProps, queryProps, 1) &&
         layer.props.data === source &&
         layer.context.sqlParser?.parseExpression === parseExpression &&
-        deepEqual(state.getSQLFunctions(), functions, 1) &&
+        deepEqual(layer.#getSQLFunctions(), functions, 1) &&
         Object.keys(inputs).length === Object.keys(expressions).length &&
         Object.entries(expressions).every(([name, sql]) => inputs[name]?.sql === sql)
       );
     };
     const apply = (layer: Layer, columns: NonNullable<typeof previous>['columns']) => {
-      for (const [name, input] of Object.entries(layer.props[ACCESSOR_QUERIES_SYMBOL]!)) {
+      for (const [name, input] of Object.entries(layer.props[ACCESSOR_QUERIES_SYMBOL] ?? {})) {
         input.column = columns?.[name];
       }
     };
     if (
       previous &&
       previous.source === source &&
+      deepEqual(previous.queryProps, queryProps, 1) &&
       previous.parseExpression === parseExpression &&
       deepEqual(previous.functions, functions, 1) &&
       deepEqual(previous.expressions, expressions, 1)
@@ -1731,6 +1753,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const request: NonNullable<typeof state.accessorQueries> = {
       source,
       expressions,
+      queryProps,
       parseExpression,
       functions,
       scales: previous?.scales,
@@ -1739,40 +1762,42 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     state.accessorQueries = request;
     apply(this, undefined);
 
-    const currentLayer = () => {
-      const layer = state.layer;
-      return state.accessorQueries === request && layer && matches(layer) ? layer : null;
-    };
-    void import('../arrow/accessor-queries')
-      .then(({evaluateAccessorQueries}) =>
+    const accessors =
+      queries &&
+      import('../arrow/accessor-queries').then(({evaluateAccessorQueries}) =>
         evaluateAccessorQueries(source, expressions, parseExpression, previous, functions)
-      )
-      .then(
-        ({table, scales}) => {
-          const layer = currentLayer();
-          if (layer) {
-            request.table = table;
-            request.scales = Object.keys(scales).length ? scales : undefined;
-            request.pending = false;
-            request.columns = Object.fromEntries(
-              Object.keys(expressions).map(name => [name, table.getChild(name)!])
-            );
-            apply(layer, request.columns);
-            layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
-            layer.setNeedsUpdate();
-          }
-        },
-        error => {
-          const layer = currentLayer();
-          if (layer) {
-            request.scales = undefined;
-            request.pending = false;
-            layer.setNeedsUpdate();
-            layer.raiseError(error, 'evaluating SQL accessors');
-            layer.setChangeFlags({dataChanged: 'SQL accessor evaluation failed'});
-          }
-        }
       );
+    const aggregates =
+      queryProps && Object.keys(queryProps).length
+        ? import('../arrow/query-props').then(({evaluateQueryProps}) =>
+            evaluateQueryProps(source, queryProps, functions, this.props[PROP_TYPES_SYMBOL])
+          )
+        : null;
+    void Promise.allSettled([accessors, aggregates]).then(([rows, props]) => {
+      const layer = state.layer;
+      if (!layer || state.accessorQueries !== request || !matches(layer)) return;
+      request.pending = false;
+      if (rows.status === 'fulfilled' && rows.value) {
+        const {table, scales} = rows.value;
+        request.table = table;
+        request.scales = Object.keys(scales).length ? scales : undefined;
+        request.columns = Object.fromEntries(
+          Object.keys(expressions).map(name => [name, table.getChild(name)!])
+        );
+        apply(layer, request.columns);
+      } else {
+        request.scales = undefined;
+      }
+      if (queries) layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
+      if (queryProps) {
+        state.setDerivedProps(
+          props.status === 'fulfilled' ? (props.value as Partial<this['props']> | null) : null
+        );
+      }
+      layer.setNeedsUpdate();
+      if (rows.status === 'rejected') layer.raiseError(rows.reason, 'evaluating SQL accessors');
+      if (props.status === 'rejected') layer.raiseError(props.reason, 'evaluating _queryProps');
+    });
   }
 
   /** Update attribute transitions. This is called in drawLayer, no model updates required. */
@@ -1945,10 +1970,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       }
     }
 
-    // trigger uniform transitions
-    if (changeFlags.transitionsChanged) {
+    // Only a layer with a previous render state has values to animate from.
+    if (changeFlags.transitionsChanged && this.internalState?.propsInTransition) {
       for (const key in changeFlags.transitionsChanged) {
-        if (this.internalState?.isInitialQueryProp(key)) continue;
         // prop changed and transition is enabled
         // @ts-ignore (TS2531) internalState is always defined when this method is called
         this.internalState.uniformTransitions.add(

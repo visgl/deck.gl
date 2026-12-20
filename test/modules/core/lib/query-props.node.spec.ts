@@ -229,31 +229,6 @@ test('aggregate transitions start only on later results and respect SQL function
   }
 });
 
-test.each([5, 10])('the first aggregate cancels a caller transition to %i', async radiusScale => {
-  const device = new NullDevice({});
-  const manager = new LayerManager(device, {viewport: new Viewport()});
-  const onInterrupt = vi.fn();
-  const first = new AggregateLayer({
-    data: tableFromArrays({v: [5]}),
-    radiusScale: 1,
-    transitions: {radiusScale: {duration: 1000, onInterrupt}}
-  });
-  try {
-    manager.setLayers([first]);
-    const next = first.clone({radiusScale, _queryProps: {radiusScale: 'MAX(v)'}});
-    manager.setLayers([next]);
-    expect(next.hasUniformTransition()).toBe(true);
-    await vi.waitFor(() => expect(next.isLoaded).toBe(true));
-    manager.updateLayers();
-    expect(onInterrupt).toHaveBeenCalledOnce();
-    expect(next.hasUniformTransition()).toBe(false);
-    expect(next.internalState!.propsInTransition?.radiusScale).toBe(5);
-  } finally {
-    manager.finalize();
-    device.destroy();
-  }
-});
-
 test('a failed aggregate leaves caller transitions enabled', async () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
@@ -276,65 +251,28 @@ test('a failed aggregate leaves caller transitions enabled', async () => {
   }
 });
 
-test('interrupt callbacks can replace the query with a new caller transition', async () => {
+test('enabling and clearing an aggregate on a rendered layer uses normal transitions', async () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
-  const replacement = new AggregateLayer({radiusScale: 7, transitions: {radiusScale: 1000}});
-  const onInterrupt = vi.fn().mockImplementationOnce(() => manager.setLayers([replacement]));
+  const onStart = vi.fn();
   const first = new AggregateLayer({
     data: tableFromArrays({v: [5]}),
-    transitions: {radiusScale: {duration: 1000, onInterrupt}}
+    radiusScale: 2,
+    transitions: {radiusScale: {duration: 1000, onStart}}
   });
   try {
     manager.setLayers([first]);
-    manager.setLayers([first.clone({radiusScale: 3, _queryProps: {radiusScale: 'MAX(v)'}})]);
-    await vi.waitFor(() => expect(onInterrupt).toHaveBeenCalledOnce());
-    expect(replacement.props.radiusScale).toBe(7);
-    expect(replacement.hasUniformTransition()).toBe(true);
-    expect(replacement.isLoaded).toBe(true);
-  } finally {
-    manager.finalize();
-    device.destroy();
-  }
-});
-
-test('interrupt callbacks observe the published aggregate on an equivalent owner', async () => {
-  const device = new NullDevice({});
-  const manager = new LayerManager(device, {viewport: new Viewport()});
-  const data = tableFromArrays({v: [5]});
-  const queries = {radiusScale: 'MAX(v)', opacity: 'MIN(v) / 10'};
-  const replacement = new AggregateLayer({
-    data,
-    _queryProps: queries,
-    radiusScale: 7,
-    transitions: {radiusScale: 1000, opacity: 1000}
-  });
-  const observed: unknown[] = [];
-  const first = new AggregateLayer({data});
-  const next = first.clone({
-    radiusScale: 3,
-    opacity: 0.25,
-    _queryProps: queries,
-    transitions: {
-      opacity: 1000,
-      radiusScale: {
-        duration: 1000,
-        onInterrupt: () => {
-          observed.push(next.isLoaded, next.props.radiusScale);
-          manager.setLayers([replacement]);
-        }
-      }
-    }
-  });
-  try {
-    manager.setLayers([first]);
+    const next = first.clone({_queryProps: {radiusScale: 'MAX(v)'}});
     manager.setLayers([next]);
-    await vi.waitFor(() => expect(observed).toHaveLength(2));
-    expect(observed).toEqual([true, 5]);
-    expect(replacement.props.radiusScale).toBe(5);
-    expect(replacement.hasUniformTransition()).toBe(false);
+    await vi.waitFor(() => expect(next.isLoaded).toBe(true));
     manager.updateLayers();
-    expect(replacement.internalState!.propsInTransition?.opacity).toBe(0.5);
+    expect(onStart).toHaveBeenCalledOnce();
+    expect(next.props.radiusScale).toBe(5);
+    expect(next.internalState!.propsInTransition?.radiusScale).toBe(2);
+    const cleared = next.clone({_queryProps: null});
+    manager.setLayers([cleared]);
+    expect(cleared.props.radiusScale).toBe(2);
+    expect(onStart).toHaveBeenCalledTimes(2);
   } finally {
     manager.finalize();
     device.destroy();

@@ -4,21 +4,31 @@
 
 import {parseSQLSelectStatement} from '@math.gl/sql/parser';
 import {queryArrowSQL} from '@math.gl/sql/query';
+import type {PropType} from '../lifecycle/prop-types';
 import type {SQLFunctions} from '../types/layer-props';
 import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isArrowTable} from './upstream-math/is-arrow-table';
 
-/** Evaluate all numeric overrides in one aggregate projection without modifying the input table. */
+/**
+ * Evaluate one aggregate projection over the published table, without changing its rows.
+ * This synchronous evaluator owns SQL and numeric target validation only. The shared
+ * SQL request decides whether the result still belongs to the current layer.
+ * Throw before publication if any expression or target is invalid.
+ */
 export function evaluateQueryProps(
   input: unknown,
   queries: Record<string, string | undefined>,
-  functions?: SQLFunctions
+  functions?: SQLFunctions,
+  propTypes?: Record<string, PropType>
 ): Record<string, number> {
   const table = unwrapLoaderArrowResult(input);
   if (!isArrowTable(table)) throw new Error('_queryProps requires an Arrow table');
 
   const names = Object.keys(queries);
   const columns = names.map((name, index) => {
+    if (propTypes && (propTypes[name]?.type !== 'number' || propTypes[name].async)) {
+      throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
+    }
     const expression = queries[name];
     if (typeof expression !== 'string' || !expression.trim()) {
       throw new Error(`_queryProps.${name} requires a SQL expression`);

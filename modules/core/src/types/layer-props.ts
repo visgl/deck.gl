@@ -169,7 +169,12 @@ export interface LayerProps<ExtraProps = {}> {
   data?: unknown;
   /** SQL executed on an Arrow table or URL supplied to `data`. Requires a SQL parser. */
   query?: string | null;
-  /** Experimental scalar aggregates evaluated against the loaded Arrow table. */
+  /**
+   * Experimental SQL aggregates for synchronous numeric props. Each expression
+   * produces one finite value over the loaded Arrow table. Initial values are
+   * ready before drawing. Enabling, changing or clearing a query on a rendered
+   * layer follows the same transition rules as changing the target prop directly.
+   */
   _queryProps?: LayerQueryProps<
     ExtraProps,
     QueryProps<Omit<this, '_queryProps'> & ExtraProps>

@@ -6,8 +6,6 @@
 import type {ResolvedScale} from '@math.gl/core/color';
 import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
 import {compareLoaderOptions} from '@loaders.gl/core';
-import {PROP_TYPES_SYMBOL} from '../lifecycle/constants';
-import {deepEqual} from '../utils/deep-equal';
 import ComponentState, {type StreamProcessor} from '../lifecycle/component-state';
 import type {ArrowStreamProcessor} from '../arrow/arrow-stream-processor';
 import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
@@ -38,24 +36,12 @@ export type ChangeFlags = {
 };
 
 export default class LayerState<LayerT extends Layer> extends ComponentState<LayerT> {
-  /** Aggregate request shared by successive owners of this state. */
-  private queryPropsRequest?: {
-    /** Resolved data identity used to detect replacement tables. */
-    source: unknown;
-    /** Expression snapshot used to recognize equivalent requests on replacement layers. */
-    queries: Record<string, string | undefined>;
-    /** Functions in scope when the aggregate evaluation started. */
-    functions: SQLFunctions;
-    /** The first successful result establishes the starting values for transitions. */
-    initial: boolean;
-    /** Suppress transitions only while publishing the first successful result. */
-    status: 'pending' | 'publishing' | 'settled';
-  };
-
-  /** Evaluation of SQL accessors for the current loaded data. */
+  /** Shared SQL request. Its identity scopes both outputs to the current input table. */
   accessorQueries?: {
     source: unknown;
     expressions: Record<string, string>;
+    /** Aggregate expressions are inputs. Resolved values live only in ComponentState. */
+    queryProps?: Record<string, string | undefined> | null;
     parseExpression: SQLParser['parseExpression'];
     /** Effective function declarations used by this evaluation. */
     functions?: SQLFunctions;
@@ -146,126 +132,6 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   get layer(): LayerT | null {
     return this.component;
-  }
-
-  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
-  getSQLFunctions() {
-    const layer = this.layer!;
-    return Array.from(
-      new Map(
-        [...(layer.context.sqlFunctions ?? []), ...(layer.props.sqlFunctions ?? [])].map(fn => [
-          fn.name.toUpperCase(),
-          fn
-        ])
-      ).values()
-    );
-  }
-
-  /** Keep attributes and aggregate values from the same input together. */
-  get hasPendingQueries(): boolean {
-    const request = this.queryPropsRequest;
-    return Boolean(this.accessorQueries?.pending || (request && request.status !== 'settled'));
-  }
-
-  /** The first aggregate establishes a target without animating from the caller default. */
-  isInitialQueryProp(key: string): boolean {
-    const request = this.queryPropsRequest;
-    return Boolean(
-      request?.initial && request.status === 'publishing' && Object.hasOwn(request.queries, key)
-    );
-  }
-
-  /**
-   * Start one aggregate evaluation per published table and SQL configuration.
-   * Only this producer restricts targets to numeric props. ComponentState receives
-   * resolved values and has no knowledge of SQL, pending requests or animation.
-   * Recheck ownership on completion because layers can be replaced or finalized.
-   */
-  updateQueryProps(): void {
-    const previous = this.queryPropsRequest;
-    const layer = this.layer;
-    if (!layer || (!previous && !layer.props._queryProps)) return;
-    const {data, _queryProps: queries} = layer.props;
-    if (
-      !queries ||
-      !Object.keys(queries).length ||
-      data == null ||
-      (Array.isArray(data) && data.length === 0) ||
-      (this.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(data)))
-    ) {
-      if (previous) {
-        this.queryPropsRequest = undefined;
-        this.setDerivedProps(null);
-      }
-      return;
-    }
-    const functions = this.getSQLFunctions();
-    if (
-      previous &&
-      previous.source === data &&
-      deepEqual(previous.queries, queries, 1) &&
-      deepEqual(previous.functions, functions, 1)
-    )
-      return;
-
-    const request: NonNullable<typeof this.queryPropsRequest> = {
-      source: data,
-      queries: {...queries},
-      functions,
-      initial: previous?.initial ?? true,
-      status: 'pending'
-    };
-    this.queryPropsRequest = request;
-    const currentLayer = () => {
-      const layer = this.layer;
-      return this.queryPropsRequest === request &&
-        layer?.props.data === data &&
-        deepEqual(layer?.props._queryProps, queries, 1) &&
-        deepEqual(this.getSQLFunctions(), functions, 1)
-        ? layer
-        : null;
-    };
-    void import('../arrow/query-props')
-      .then(
-        ({evaluateQueryProps}) =>
-          currentLayer() && evaluateQueryProps(data, request.queries, functions)
-      )
-      .then(values => {
-        const layer = currentLayer();
-        if (!layer || !values) {
-          request.status = 'settled';
-          return;
-        }
-        for (const name of Object.keys(values)) {
-          const type = layer.props[PROP_TYPES_SYMBOL][name];
-          if (type?.type !== 'number' || type.async) {
-            throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
-          }
-        }
-        const {initial} = request;
-        request.status = 'publishing';
-        this.setDerivedProps(values as Partial<LayerT['props']>);
-        request.initial = false;
-        request.status = 'settled';
-
-        // Publish before cancelling. onInterrupt can read props or replace the owner.
-        if (initial) {
-          for (const name of Object.keys(values)) {
-            if (!currentLayer()) return;
-            this.uniformTransitions.remove(name);
-          }
-        }
-        currentLayer()?.setNeedsUpdate();
-      })
-      .catch(error => {
-        request.status = 'settled';
-        const layer = currentLayer();
-        if (layer) {
-          this.setDerivedProps(null);
-          layer.setNeedsUpdate();
-          layer.raiseError(error, 'evaluating _queryProps');
-        }
-      });
   }
 
   /* Override base Component methods with Layer-specific handling */

@@ -480,3 +480,43 @@ test('SQL accessors resolve numeric, cyclic, and threshold scales', () => {
   expect(Array.from(table.getChild('getFillColor')!.get(0))).toEqual([0, 0, 0, 255]);
   expect(Array.from(table.getChild('getFillColor')!.get(2))).toEqual([255, 255, 255, 255]);
 });
+
+test('one SQL request preserves the other output when an expression fails or clears', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onError = vi.fn(() => true);
+  const first = new QueryLayer({
+    data: tableFromArrays({x: [1, 2], y: [3, 4]}),
+    getPosition: {sql: 'FLOAT64x2(x, y)'},
+    _queryProps: {opacity: 'MAX(missing)'},
+    onError
+  });
+  try {
+    manager.setLayers([first]);
+    await vi.waitFor(() => expect(first.isLoaded).toBe(true));
+    expect(onError).toHaveBeenCalledOnce();
+    expect((first.props.getPosition as Vector).length).toBe(2);
+    expect(first.props.opacity).toBe(1);
+
+    const second = first.clone({
+      getPosition: {sql: 'FLOAT64x2(missing, y)'},
+      _queryProps: {opacity: 'MAX(x) / 4'}
+    });
+    manager.setLayers([second]);
+    await vi.waitFor(() => expect(second.isLoaded).toBe(true));
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(second.props.opacity).toBe(0.5);
+
+    const cleared = first.clone({_queryProps: null});
+    manager.setLayers([cleared]);
+    // Clearing does not wait for the remaining accessor import to finish.
+    expect(cleared.props.opacity).toBe(1);
+    await vi.waitFor(() => expect(cleared.isLoaded).toBe(true));
+    expect(cleared.props.opacity).toBe(1);
+    expect((cleared.props.getPosition as Vector).length).toBe(2);
+    expect(onError).toHaveBeenCalledTimes(2);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});

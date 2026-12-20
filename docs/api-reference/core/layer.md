@@ -429,6 +429,10 @@ What happens, step by step, for three cities with populations of 2,000,000,
    to `radiusScale` animate over 500 ms. Removing `_queryProps` restores your
    latest `radiusScale`.
 
+If you add `_queryProps` to a layer that has already drawn, its first result
+uses the same transition as a direct change to `radiusScale`. Clearing the
+query also follows the layer's transition settings.
+
 | | `radiusScale` the app set | `radiusScale` the layer draws with |
 | --- | --- | --- |
 | Before the first result | `1` (default) | Waiting for the result |
