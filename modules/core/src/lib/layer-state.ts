@@ -48,8 +48,8 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     functions: SQLFunctions;
     /** The first successful result establishes the starting values for transitions. */
     initial: boolean;
-    /** Keeps the layer loading until the aggregate request settles. */
-    pending: boolean;
+    /** Suppress transitions only while publishing the first successful result. */
+    status: 'pending' | 'publishing' | 'settled';
   };
 
   /** Evaluation of SQL accessors for the current loaded data. */
@@ -163,13 +163,15 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   /** Keep attributes and aggregate values from the same input together. */
   get hasPendingQueries(): boolean {
-    return Boolean(this.accessorQueries?.pending || this.queryPropsRequest?.pending);
+    return Boolean(this.accessorQueries?.pending || this.queryPropsRequest?.status === 'pending');
   }
 
   /** The first aggregate establishes a target without animating from the caller default. */
   isInitialQueryProp(key: string): boolean {
     const request = this.queryPropsRequest;
-    return Boolean(request?.initial && !request.pending && Object.hasOwn(request.queries, key));
+    return Boolean(
+      request?.initial && request.status === 'publishing' && Object.hasOwn(request.queries, key)
+    );
   }
 
   /**
@@ -205,12 +207,12 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     )
       return;
 
-    const request = {
+    const request: NonNullable<typeof this.queryPropsRequest> = {
       source: data,
       queries: {...queries},
       functions,
       initial: previous?.initial ?? true,
-      pending: true
+      status: 'pending'
     };
     this.queryPropsRequest = request;
     const currentLayer = () => {
@@ -228,7 +230,6 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
           currentLayer() && evaluateQueryProps(data, request.queries, functions)
       )
       .then(values => {
-        request.pending = false;
         const layer = currentLayer();
         if (layer && values) {
           for (const name of Object.keys(values)) {
@@ -239,15 +240,21 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
           }
           // A transition can already be running, even if the result equals its target.
           if (request.initial) {
-            for (const name of Object.keys(values)) this.uniformTransitions.remove(name);
+            for (const name of Object.keys(values)) {
+              this.uniformTransitions.remove(name);
+              // onInterrupt can synchronously replace the layer or its request.
+              if (!currentLayer()) return;
+            }
           }
+          request.status = 'publishing';
           this.setDerivedProps(values as Partial<LayerT['props']>);
           request.initial = false;
+          request.status = 'settled';
           layer.setNeedsUpdate();
         }
       })
       .catch(error => {
-        request.pending = false;
+        request.status = 'settled';
         const layer = currentLayer();
         if (layer) {
           this.setDerivedProps(null);

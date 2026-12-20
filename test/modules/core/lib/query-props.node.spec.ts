@@ -253,3 +253,45 @@ test.each([5, 10])('the first aggregate cancels a caller transition to %i', asyn
     device.destroy();
   }
 });
+
+test('a failed aggregate leaves caller transitions enabled', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onStart = vi.fn();
+  const first = new AggregateLayer({
+    data: tableFromArrays({v: [5]}),
+    _queryProps: {radiusScale: 'MAX(missing)'},
+    transitions: {radiusScale: {duration: 1000, onStart}},
+    onError: () => true
+  });
+  try {
+    manager.setLayers([first]);
+    await vi.waitFor(() => expect(first.isLoaded).toBe(true));
+    manager.updateLayers();
+    manager.setLayers([first.clone({radiusScale: 3})]);
+    expect(onStart).toHaveBeenCalledOnce();
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('interrupting a transition can invalidate the aggregate before publication', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const replacement = new AggregateLayer({radiusScale: 3});
+  const onInterrupt = vi.fn(() => manager.setLayers([replacement]));
+  const first = new AggregateLayer({
+    data: tableFromArrays({v: [5]}),
+    transitions: {radiusScale: {duration: 1000, onInterrupt}}
+  });
+  try {
+    manager.setLayers([first]);
+    manager.setLayers([first.clone({radiusScale: 3, _queryProps: {radiusScale: 'MAX(v)'}})]);
+    await vi.waitFor(() => expect(onInterrupt).toHaveBeenCalledOnce());
+    expect(replacement.props.radiusScale).toBe(3);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
