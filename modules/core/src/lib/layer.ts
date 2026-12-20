@@ -775,6 +775,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
     // Call subclass lifecycle method
     return (
+      !this.internalState.propsInTransition ||
       this.internalState.needsUpdate ||
       this.internalState.changeFlags.projectionChanged ||
       this.hasUniformTransition() ||
@@ -1094,7 +1095,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       internalState.preprojectionChanged = false;
       internalState.resetOldProps();
       internalState.flushDerivedProps();
-      internalState.needsFollowUp = internalState.needsUpdate;
     }
   }
 

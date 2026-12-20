@@ -66,9 +66,8 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   attributeManager: AttributeManager | null;
   needsRedraw: boolean;
-  needsUpdate: boolean;
-  /** An override published after update cleanup requires one more pass. */
-  needsFollowUp = false;
+  /** Explicit update requests are separate from the initial render. */
+  needsUpdate = false;
   /**
    * Sublayers rendered in a previous cycle
    */
@@ -124,7 +123,6 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     super(layer);
     this.attributeManager = attributeManager;
     this.needsRedraw = true;
-    this.needsUpdate = true;
     this.subLayers = null;
     this.usesPickingColorCache = false;
     this.disabledPickingIndices = [];

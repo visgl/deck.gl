@@ -422,7 +422,8 @@ export default class LayerManager {
     // Allocate array for generated layers
     const generatedLayers: Layer[] = [];
 
-    // Match sublayers
+    // Consume the current pass before matching. Only new requests can schedule another.
+    this._needsUpdate = false;
     this._updateSublayersRecursively(newLayers, oldLayerMap, generatedLayers);
 
     // Finalize unmatched layers
@@ -430,9 +431,8 @@ export default class LayerManager {
 
     let needsUpdate: string | false = false;
     for (const layer of generatedLayers) {
-      if (layer.internalState?.needsFollowUp) {
-        layer.internalState.needsFollowUp = false;
-        needsUpdate = 'derived props changed';
+      if (this._needsUpdate && layer.internalState?.needsUpdate) {
+        needsUpdate = this._needsUpdate;
         break;
       }
       if (layer.hasUniformTransition()) {
