@@ -381,7 +381,7 @@ new ScatterplotLayer({
   getRadius: {sql: 'population'},
   radiusUnits: 'pixels',
   _queryProps: {radiusScale: '100 / MAX(population)'},
-  transitions: {radiusScale: 500} // animate when the computed value arrives
+  transitions: {radiusScale: 500} // animate later changes
 });
 ```
 
@@ -397,31 +397,40 @@ the layer's data as an Arrow table:
 What happens, step by step, for three cities with populations of 2,000,000,
 5,000,000 and 8,000,000:
 
-1. The layer is created. Until a result arrives, it draws with the `radiusScale`
-   you passed, or the default `1`.
+1. The layer waits for the first aggregate before drawing the Arrow rows.
 2. The Arrow table finishes loading, and `query` and `dataTransform` run if set.
 3. deck.gl runs every `_queryProps` formula over the whole table:
    `100 / MAX(population)` is `100 / 8,000,000 = 0.0000125`.
-4. The layer redraws with `radiusScale: 0.0000125`. The largest city gets a
-   100-pixel radius and the smallest a 25-pixel radius. Because `transitions`
-   lists `radiusScale`, the change animates over 500 ms.
-5. When `data` or `_queryProps` changes, the formulas run again. If you remove
-   `_queryProps`, the layer goes back to your own `radiusScale`.
+4. The first draw uses `radiusScale: 0.0000125` immediately. The largest city
+   gets a 100-pixel radius and the smallest a 25-pixel radius.
+5. When `data` or `_queryProps` changes, the formulas run again. Later changes
+   to `radiusScale` animate over 500 ms. Removing `_queryProps` restores your
+   latest `radiusScale`.
 
 | | `radiusScale` the app set | `radiusScale` the layer draws with |
 | --- | --- | --- |
-| Before the result arrives | `1` (default) | `1` |
+| Before the first result | `1` (default) | Waiting for the result |
 | After the result arrives | `1` | `0.0000125` |
 | After `_queryProps` is removed | `1` | `1` |
 
-`layer.props.radiusScale` reports the value the layer draws with. Your props
-object and the rows of the table are not modified.
+`layer.props.radiusScale` reports the effective target value. During a transition,
+the drawn radius interpolates toward that target. Your props object and the rows
+of the table stay unchanged.
 
 Limitations:
 
 - Experimental: the name and behavior may change in a future release.
-- Arrow tables only. Row arrays report an error. While `data` is `null`, an
-  empty array or still loading, the formulas are skipped without an error.
+- Arrow tables only. Row arrays report an error. The layer skips `null` and
+  empty arrays. During a reload, the old table keeps its scale until new rows arrive.
+- Each streamed batch evaluates the formulas over the whole table displayed so
+  far. To compute a single scale for the entire dataset, load the complete table first.
+- Tile URL templates are not Arrow tables. Tile layers do not forward the parent
+  formulas. For consistent sizes across tiles, supply a shared scale explicitly.
+- Formulas use math.gl's aggregate SQL grammar and the layer and Deck
+  `sqlFunctions`. The accessor hook `sqlParser.parseExpression` does not parse
+  aggregate SELECT statements.
+- Integer results outside JavaScript's safe integer range report an error.
+  Cast to `FLOAT64` explicitly if rounding is acceptable.
 - Targets must be props that take a plain number, such as `radiusScale`,
   `opacity` or `elevationScale`. Accessors such as `getRadius`, and boolean,
   color or string props, can't be targets.

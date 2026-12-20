@@ -4,13 +4,15 @@
 
 import {parseSQLSelectStatement} from '@math.gl/sql/parser';
 import {queryArrowSQL} from '@math.gl/sql/query';
+import type {SQLFunctions} from '../types/layer-props';
 import {unwrapLoaderArrowResult} from '../utils/loader-utils';
 import {isArrowTable} from './upstream-math/is-arrow-table';
 
 /** Evaluate all numeric overrides in one aggregate projection without modifying the input table. */
 export function evaluateQueryProps(
   input: unknown,
-  queries: Record<string, string | undefined>
+  queries: Record<string, string | undefined>,
+  functions?: SQLFunctions
 ): Record<string, number> {
   const table = unwrapLoaderArrowResult(input);
   if (!isArrowTable(table)) throw new Error('_queryProps requires an Arrow table');
@@ -38,12 +40,16 @@ export function evaluateQueryProps(
   ) {
     throw new Error('_queryProps requires one scalar expression per prop');
   }
-  const result = queryArrowSQL(sql, new Map([['data', table]]));
+  const result = queryArrowSQL(sql, new Map([['data', table]]), {functions});
   return Object.fromEntries(
     names.map((name, index) => {
       const raw = result.getChildAt(index + 1)?.get(0);
-      const value =
-        typeof raw === 'bigint' && Number.isSafeInteger(Number(raw)) ? Number(raw) : raw;
+      if (typeof raw === 'bigint' && !Number.isSafeInteger(Number(raw))) {
+        throw new Error(
+          `_queryProps.${name} exceeds the safe integer range. Use CAST(... AS FLOAT64) to allow rounding.`
+        );
+      }
+      const value = typeof raw === 'bigint' ? Number(raw) : raw;
       if (typeof value !== 'number' || !Number.isFinite(value)) {
         throw new Error(`_queryProps.${name} must evaluate to a finite number`);
       }

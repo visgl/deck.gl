@@ -5,8 +5,8 @@
 import {expect, test, vi} from 'vitest';
 import {Layer, LayerManager, Viewport} from '@deck.gl/core';
 import {NullDevice} from '@luma.gl/core/test-utils';
-import {tableFromArrays} from 'apache-arrow';
-import type {QueryProps} from '../../../../modules/core/src/types/layer-props';
+import {Field, Float64, tableFromArrays, vectorFromArray} from 'apache-arrow';
+import type {_QueryProps as QueryProps} from '@deck.gl/core';
 import {evaluateQueryProps} from '../../../../modules/core/src/arrow/query-props';
 
 test('_queryProps evaluates aggregate-derived numeric layer values', async () => {
@@ -171,4 +171,60 @@ test('QueryProps maps only numeric properties to optional SQL strings', () => {
   // @ts-expect-error Boolean props are not queryable in the initial numeric-only API.
   const invalid: QueryProps<Props> = {pickable: 'COUNT(*)'};
   expect(invalid).toBeDefined();
+});
+
+test('_queryProps explains unsafe integer results and honors explicit casts', () => {
+  const cities = tableFromArrays({population: new Int32Array([8000000])});
+  expect(
+    evaluateQueryProps(cities, {radiusScale: '100 / CAST(MAX(population) AS FLOAT64)'}).radiusScale
+  ).toBeCloseTo(0.0000125, 10);
+  const table = tableFromArrays({v: new BigInt64Array([9007199254740993n])});
+  expect(() => evaluateQueryProps(table, {radiusScale: 'MAX(v)'})).toThrow(/safe integer.*CAST/);
+  expect(evaluateQueryProps(table, {radiusScale: 'CAST(MAX(v) AS FLOAT64)'}).radiusScale).toBe(
+    9007199254740992
+  );
+});
+
+test('aggregate transitions start only on later results and respect SQL function changes', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onStart = vi.fn();
+  const declaration = (offset: number) => ({
+    name: 'ADJUST',
+    prototypes: [
+      {
+        arguments: [new Field('value', new Float64())],
+        result: new Field('adjusted', new Float64()),
+        evaluate: ([values]) =>
+          vectorFromArray(
+            Array.from(values, value => value + offset),
+            new Float64()
+          )
+      }
+    ]
+  });
+  const first = new AggregateLayer({
+    data: tableFromArrays({v: [2]}),
+    transitions: {radiusScale: {duration: 100, onStart}},
+    _queryProps: {radiusScale: 'MAX(ADJUST(v))'}
+  });
+  try {
+    manager.setProps({sqlFunctions: [declaration(3)]});
+    manager.setLayers([first]);
+    await vi.waitFor(() => expect(first.props.radiusScale).toBe(5));
+    manager.updateLayers();
+    expect(onStart).not.toHaveBeenCalled();
+    const same = first.clone({data: tableFromArrays({v: [2]})});
+    manager.setLayers([same]);
+    await vi.waitFor(() => expect(same.isLoaded).toBe(true));
+    expect(manager.needsUpdate()).toBeTruthy();
+    manager.updateLayers();
+    const next = same.clone({sqlFunctions: [declaration(4)]});
+    manager.setLayers([next]);
+    await vi.waitFor(() => expect(next.props.radiusScale).toBe(6));
+    expect(onStart).toHaveBeenCalledOnce();
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
 });

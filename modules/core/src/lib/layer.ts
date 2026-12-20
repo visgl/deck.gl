@@ -1009,7 +1009,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     this.#updateAccessorQueries();
     this.#updateQueryProps();
     // Keep the current attributes until the new rows and SQL columns can be applied together.
-    if (this.internalState.accessorQueries?.pending) {
+    if (
+      this.internalState.accessorQueries?.pending ||
+      this.internalState.queryPropsRequest?.pending
+    ) {
       return;
     }
     // Call subclass lifecycle method
@@ -1133,7 +1136,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     renderPassParameters?: RenderPassParameters;
   }): void {
     // SQL accessors can defer the first update that creates the layer models.
-    if (this.props[ACCESSOR_QUERIES_SYMBOL] && !this.internalState?.propsInTransition) {
+    if (
+      (this.props[ACCESSOR_QUERIES_SYMBOL] || this.props._queryProps) &&
+      !this.internalState?.propsInTransition
+    ) {
       return;
     }
     this.#updateAttributeTransition();
@@ -1723,20 +1729,37 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       }
       return;
     }
-    if (previous && previous.source === data && deepEqual(previous.queries, queries, 1)) return;
+    const functions = this.#getSQLFunctions();
+    if (
+      previous &&
+      previous.source === data &&
+      deepEqual(previous.queries, queries, 1) &&
+      deepEqual(previous.functions, functions, 1)
+    )
+      return;
 
-    const request = {source: data, queries: {...queries}, pending: true};
+    const request = {
+      source: data,
+      queries: {...queries},
+      functions,
+      initial: previous?.initial ?? true,
+      pending: true
+    };
     state.queryPropsRequest = request;
     const currentLayer = () => {
       const layer = state.layer;
       return state.queryPropsRequest === request &&
         layer?.props.data === data &&
-        deepEqual(layer?.props._queryProps, queries, 1)
+        deepEqual(layer?.props._queryProps, queries, 1) &&
+        deepEqual(layer.#getSQLFunctions(), functions, 1)
         ? layer
         : null;
     };
     void import('../arrow/query-props')
-      .then(({evaluateQueryProps}) => currentLayer() && evaluateQueryProps(data, request.queries))
+      .then(
+        ({evaluateQueryProps}) =>
+          currentLayer() && evaluateQueryProps(data, request.queries, functions)
+      )
       .then(values => {
         request.pending = false;
         const layer = currentLayer();
@@ -1748,6 +1771,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
             }
           }
           layer._setDerivedProps(values as Partial<this['props']>);
+          request.initial = false;
+          layer.setNeedsUpdate();
         }
       })
       .catch(error => {
@@ -1755,6 +1780,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         const layer = currentLayer();
         if (layer) {
           layer._setDerivedProps(null);
+          layer.setNeedsUpdate();
           layer.raiseError(error, 'evaluating _queryProps');
         }
       });
@@ -2030,6 +2056,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // trigger uniform transitions
     if (changeFlags.transitionsChanged) {
       for (const key in changeFlags.transitionsChanged) {
+        const request = this.internalState?.queryPropsRequest;
+        if (request?.initial && !request.pending && Object.hasOwn(request.queries, key)) continue;
         // prop changed and transition is enabled
         // @ts-ignore (TS2531) internalState is always defined when this method is called
         this.internalState.uniformTransitions.add(

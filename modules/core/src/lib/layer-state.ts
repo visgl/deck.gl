@@ -42,6 +42,10 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     source: unknown;
     /** Expression snapshot used to recognize equivalent requests on replacement layers. */
     queries: Record<string, string | undefined>;
+    /** Functions in scope when the aggregate evaluation started. */
+    functions: SQLFunctions;
+    /** The first successful result establishes the starting values for transitions. */
+    initial: boolean;
     /** Keeps the layer loading until the aggregate request settles. */
     pending: boolean;
   };
