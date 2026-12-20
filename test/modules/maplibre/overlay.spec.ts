@@ -25,6 +25,11 @@ import {
   addProtocol as addProtocolV6,
   removeProtocol as removeProtocolV6
 } from 'maplibre-gl-v6';
+import {
+  Map as MapLibreV622Map,
+  addProtocol as addProtocolV622,
+  removeProtocol as removeProtocolV622
+} from 'maplibre-gl-v6-22';
 import {test, expect, vi} from 'vitest';
 import 'maplibre-gl-v5/dist/maplibre-gl.css';
 
@@ -143,7 +148,8 @@ function readColorCentroids(map: MapLibreMap): Promise<({x: number; y: number} |
   });
 }
 
-// Aliases in modules/maplibre/package.json pin the earliest supported release of each major.
+// Aliases in modules/maplibre/package.json pin the earliest supported release of each major, and
+// 6.22.0, whose globe camera targets the terrain at every zoom.
 // Add an alias, import, and entry here when supporting a new major.
 const MAPLIBRE_VERSIONS = [
   {
@@ -163,6 +169,12 @@ const MAPLIBRE_VERSIONS = [
     MapClass: MapLibreV6Map,
     addProtocol: addProtocolV6,
     removeProtocol: removeProtocolV6
+  },
+  {
+    version: '6.22.0',
+    MapClass: MapLibreV622Map,
+    addProtocol: addProtocolV622,
+    removeProtocol: removeProtocolV622
   }
 ];
 
