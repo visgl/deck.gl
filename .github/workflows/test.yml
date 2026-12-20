@@ -120,11 +120,12 @@ jobs:
           yarn bootstrap
           node -e "console.log('React', require('react/package.json').version)"
 
+      # Runtime tests only: the type tests need the built packages, and test-webgl-unit runs them.
       - name: Run React tests
         env:
           RENDER_TEST_DEVICE: webgl
         run: |
-          yarn ocular-test react
+          yarn vitest run --project react test.ts test.tsx
           yarn vitest run --project headless test/modules/react
 
   test-render-webgl:
