@@ -634,6 +634,7 @@ __metadata:
     "@types/react": "npm:^19.2.0"
     "@types/react-dom": "npm:^19.2.3"
     "@types/react-reconciler": "npm:0.33.0"
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
     client-only: "npm:^0.0.1"
     its-fine: "npm:^2.0.0"
     react: "npm:^19.2.0"
@@ -4141,6 +4142,31 @@ __metadata:
     ocular-publish: scripts/publish.js
     ocular-test: scripts/test.js
   checksum: 10c0/fc51c3e3589c33e605a297db7bd5b575b9aa00f14f52014a8f90564957a79c5ed155a34ece504679a3ebf89ce0e8b53061ec0000902697fdf28bd75daac6532d
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-fiber@npm:1.0.0-alpha.3":
+  version: 1.0.0-alpha.3
+  resolution: "@vis.gl/react-fiber@npm:1.0.0-alpha.3"
+  dependencies:
+    client-only: "npm:^0.0.1"
+    use-sync-external-store: "npm:^1.4.0"
+  peerDependencies:
+    its-fine: "*"
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-reconciler: "*"
+  dependenciesMeta:
+    esbuild:
+      built: true
+  peerDependenciesMeta:
+    its-fine:
+      optional: true
+    react-dom:
+      optional: true
+    react-reconciler:
+      optional: true
+  checksum: 10c0/90ac3811da5bb6686cacc48823360f970a48b6fc6347370efed66ef801232acceb2c288d2434c19c33c81ba24d93b9126c8d2891177e38fc89ef58ac20a836fd
   languageName: node
   linkType: hard
 
@@ -11101,6 +11127,15 @@ __metadata:
     querystringify: "npm:^2.1.1"
     requires-port: "npm:^1.0.0"
   checksum: 10c0/bd5aa9389f896974beb851c112f63b466505a04b4807cea2e5a3b7092f6fbb75316f0491ea84e44f66fed55f1b440df5195d7e3a8203f64fcefa19d182f5be87
+  languageName: node
+  linkType: hard
+
+"use-sync-external-store@npm:^1.4.0":
+  version: 1.7.0
+  resolution: "use-sync-external-store@npm:1.7.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/6bae7cb778ce611131ec830c4e469fbc2872acefc25d2e4cf1c28b8628690689770742a9f2f0642c95134f9c77041fee60f0352f81ca43f96643b0ed01774726
   languageName: node
   linkType: hard
 
