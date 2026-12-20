@@ -7,6 +7,7 @@ import type {Layer, View} from '@deck.gl/core';
 import {Deck, _deepEqual, assert, log} from '@deck.gl/core';
 import {RENDERER_PACKAGE_NAME, RENDERER_VERSION} from '../shared/constants';
 import {createStore, noop} from '../shared/index';
+import {version as reactVersion} from 'react';
 import type {ReactNode} from 'react';
 import reactReconciler from 'react-reconciler';
 import type {HostConfig} from 'react-reconciler';
@@ -99,6 +100,11 @@ export function registerWithDevTools(): void {
 }
 
 registerWithDevTools();
+
+// npm and pnpm only warn when a peer is missing or out of range, so say which React is too old.
+if (Number(reactVersion.split('.')[0]) < 19) {
+  log.warn(`DeckGL: requires React 19, found ${reactVersion}`)();
+}
 
 /**
  * Active reconciler roots registry

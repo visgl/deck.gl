@@ -4,7 +4,8 @@
 
 // Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
 
-import {Activity, useEffect, useRef, useState} from 'react';
+import * as React from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
 import type {MapViewState} from '@deck.gl/core';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
@@ -17,6 +18,12 @@ import {
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
 import {HtmlViewContext, findViewport, useDeckConnection, useViewState} from './viewport-hooks';
+
+/**
+ * React's `Activity`, from React 19.2. Read by a computed name, so bundlers don't report a missing
+ * export on React 19.0 and 19.1.
+ */
+const Activity = (React as Partial<typeof React>)[('Activity' + '') as 'Activity'];
 
 /**
  * Props of `<Html>`.
@@ -300,9 +307,16 @@ export function Html<ViewStateT = MapViewState>({
   /** Whether the children render visible, which needs a placed element and a shown tree. */
   const shown = useRef(false);
 
-  /** Renders the latest children, hidden in an `Activity` while the element is hidden. */
+  /**
+   * Renders the latest children, hidden in an `Activity` while the element is hidden. Before
+   * React 19.2, which has no `Activity`, they stay rendered while it is hidden.
+   */
   const renderContent = () => {
-    const tree = <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>;
+    const tree = Activity ? (
+      <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>
+    ) : (
+      content.current
+    );
     if (mounted.current) {
       mounted.current.update(tree);
     } else if (contentElement) {
@@ -313,7 +327,8 @@ export function Html<ViewStateT = MapViewState>({
   /**
    * Places the element and hides it when it can't be placed. While it is hidden, the children are
    * in a hidden `Activity`: React cleans up their effects and runs them again once they are shown,
-   * so content that measures itself never reads the hidden element's empty box.
+   * so content that measures itself never reads the hidden element's empty box. Before React 19.2
+   * it can.
    */
   const place = () => {
     if (!element) {
