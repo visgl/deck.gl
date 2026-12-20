@@ -595,3 +595,33 @@ test('Local projection overrides ignore unsupported source CRS on CPU and GPU pa
     manager.finalize();
   }
 });
+
+test('initial derived coordinates defer the first update until the effective CRS resolves', async () => {
+  const request = deferredCRS();
+  const getCRS = vi.spyOn(projectionEngine, 'getCRS').mockReturnValue(request.promise);
+  const manager = new LayerManager(device, {viewport: new WebMercatorViewport()});
+  const layer = new PositionLayer({
+    coordinateSystem: 'WGS84',
+    data: [[20, 60, 120]],
+    getPosition: p => p
+  });
+  const initialize = layer.initializeState.bind(layer);
+  vi.spyOn(layer, 'initializeState').mockImplementation(() => {
+    initialize();
+    layer.internalState!._setDerivedProps({coordinateSystem: 'test:derived'});
+  });
+  const update = vi.spyOn(layer, 'updateState');
+  try {
+    manager.setLayers([layer]);
+    expect(update).not.toHaveBeenCalled();
+    expect(layer.isLoaded).toBe(false);
+    request.resolve(source);
+    await resolveCRS('test:derived');
+    manager.updateLayers();
+    expect(update).toHaveBeenCalledOnce();
+    expect(layer.state.sourceCrs).toBe(source);
+  } finally {
+    manager.finalize();
+    getCRS.mockRestore();
+  }
+});

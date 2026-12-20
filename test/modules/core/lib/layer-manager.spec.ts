@@ -367,3 +367,24 @@ test('LayerManager consumes composite state changes in the current pass', () => 
     manager.finalize();
   }
 });
+
+test('a transition callback can publish an override during update', () => {
+  const timeline = new Timeline();
+  const manager = new LayerManager(device, {viewport: new Viewport(), timeline});
+  const layer = new TestLayer({id: 'transition-write', opacity: 0});
+  const next = layer.clone({
+    opacity: 1,
+    transitions: {
+      opacity: {duration: 100, onEnd: () => next.internalState!._setDerivedProps({pickable: true})}
+    }
+  });
+  try {
+    manager.setLayers([layer]);
+    manager.setLayers([next]);
+    timeline.setTime(200);
+    manager.updateLayers();
+    expect(next.props.pickable).toBe(true);
+  } finally {
+    manager.finalize();
+  }
+});

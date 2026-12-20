@@ -146,6 +146,22 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   /* Override base Component methods with Layer-specific handling */
 
+  /** Re-evaluate request settings against the caller input, never the overridden data. */
+  protected override _onDerivedPropsChanged(previous: LayerT['props']): void {
+    const layer = this.layer!;
+    const {props} = layer;
+    if (
+      props.query !== previous.query ||
+      props._dataLoadOptions !== previous._dataLoadOptions ||
+      (props.query &&
+        (props.fetch !== previous.fetch ||
+          props.loaders !== previous.loaders ||
+          props.loadOptions !== previous.loadOptions))
+    ) {
+      this.setAsyncProps(layer._originalProps);
+    }
+  }
+
   /** Reloads the same layer's data if its query parser is replaced or installed. */
   refreshQueryParser(): void {
     const layer = this.layer;

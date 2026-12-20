@@ -521,7 +521,8 @@ export default class LayerManager {
     return undefined;
   }
 
-  private _resolveLayerCrs(layer: Layer, initialViewport?: Viewport): boolean {
+  /** @internal Resolve the effective coordinate system before preparing layer positions. */
+  _resolveLayerCrs(layer: Layer, initialViewport?: Viewport): boolean {
     const viewport = layer.internalState?.viewport || initialViewport || this.context.viewport!;
     const coordinateSystem =
       (layer.props.coordinateSystem ?? 'default') === 'default'

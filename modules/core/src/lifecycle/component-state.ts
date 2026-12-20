@@ -102,7 +102,8 @@ export default class ComponentState<ComponentT extends Component> {
     const {props: previous, _originalProps: props} = this.component;
     this.derivedProps = next;
     this.component.props = next ? this._applyDerivedProps(props, next) : props;
-    if (notify) this._notifyPropsUpdated(previous);
+    this._onDerivedPropsChanged(previous);
+    if (notify) this._notifyPropsUpdated(this.getPropsForDiff(previous));
   }
 
   /** @internal Publish the last write once declarative props have been restored. */
@@ -236,6 +237,12 @@ export default class ComponentState<ComponentT extends Component> {
       this._createAsyncPropData(propName, defaultValues[propName]);
       /** Whether this input finished resolving without waiting for a promise or stream. */
       const resolved = this._updateAsyncProp(propName, value);
+      // A derived query can turn an in-memory input into a pending request.
+      if (this.isAsyncPropLoading(propName)) {
+        originalValues[propName] = value;
+        delete resolvedValues[propName];
+        continue;
+      }
       // Use transformed value before notifying callbacks that read component props.
       resolvedValues[propName] = this.getAsyncProp(propName);
       if (resolved) {
@@ -252,6 +259,9 @@ export default class ComponentState<ComponentT extends Component> {
       }
     }
   }
+
+  /** Reconcile any requests whose settings changed with the effective values. */
+  protected _onDerivedPropsChanged(_previous: ComponentT['props']): void {}
 
   /* Placeholder methods for subclassing */
 
