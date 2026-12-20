@@ -185,49 +185,56 @@ test('_queryProps explains unsafe integer results and honors explicit casts', ()
   );
 });
 
-test('aggregate transitions start only on later results and respect SQL function changes', async () => {
-  const device = new NullDevice({});
-  const manager = new LayerManager(device, {viewport: new Viewport()});
-  const onStart = vi.fn();
-  const declaration = (offset: number) => ({
-    name: 'ADJUST',
-    prototypes: [
-      {
-        arguments: [new Field('value', new Float64())],
-        result: new Field('adjusted', new Float64()),
-        evaluate: ([values]) =>
-          vectorFromArray(
-            Array.from(values, value => value + offset),
-            new Float64()
-          )
-      }
-    ]
-  });
-  const first = new AggregateLayer({
-    data: tableFromArrays({v: [2]}),
-    transitions: {radiusScale: {duration: 100, onStart}},
-    _queryProps: {radiusScale: 'MAX(ADJUST(v))'}
-  });
-  try {
-    manager.setProps({sqlFunctions: [declaration(3)]});
-    manager.setLayers([first]);
-    await vi.waitFor(() => expect(first.props.radiusScale).toBe(5));
-    manager.updateLayers();
-    expect(onStart).not.toHaveBeenCalled();
-    const same = first.clone({data: tableFromArrays({v: [2]})});
-    manager.setLayers([same]);
-    await vi.waitFor(() => expect(same.isLoaded).toBe(true));
-    expect(manager.needsUpdate()).toBeTruthy();
-    manager.updateLayers();
-    const next = same.clone({sqlFunctions: [declaration(4)]});
-    manager.setLayers([next]);
-    await vi.waitFor(() => expect(next.props.radiusScale).toBe(6));
-    expect(onStart).toHaveBeenCalledOnce();
-  } finally {
-    manager.finalize();
-    device.destroy();
+test.each([false, true])(
+  'initial aggregate precedes the first draw (promised: %s)',
+  async promised => {
+    const device = new NullDevice({});
+    const manager = new LayerManager(device, {viewport: new Viewport()});
+    const onStart = vi.fn();
+    const declaration = (offset: number) => ({
+      name: 'ADJUST',
+      prototypes: [
+        {
+          arguments: [new Field('value', new Float64())],
+          result: new Field('adjusted', new Float64()),
+          evaluate: ([values]) =>
+            vectorFromArray(
+              Array.from(values, value => value + offset),
+              new Float64()
+            )
+        }
+      ]
+    });
+    const data = tableFromArrays({v: [2]});
+    const first = new AggregateLayer({
+      data: promised ? Promise.resolve(data) : data,
+      transitions: {radiusScale: {duration: 100, onStart}},
+      _queryProps: {radiusScale: 'MAX(ADJUST(v))'}
+    });
+    try {
+      manager.setProps({sqlFunctions: [declaration(3)]});
+      manager.setLayers([first]);
+      await vi.waitFor(() => {
+        manager.updateLayers();
+        expect(first.props.radiusScale).toBe(5);
+      });
+      manager.updateLayers();
+      expect(onStart).not.toHaveBeenCalled();
+      const same = first.clone({data: tableFromArrays({v: [2]})});
+      manager.setLayers([same]);
+      await vi.waitFor(() => expect(same.isLoaded).toBe(true));
+      expect(manager.needsUpdate()).toBeTruthy();
+      manager.updateLayers();
+      const next = same.clone({sqlFunctions: [declaration(4)]});
+      manager.setLayers([next]);
+      await vi.waitFor(() => expect(next.props.radiusScale).toBe(6));
+      expect(onStart).toHaveBeenCalledOnce();
+    } finally {
+      manager.finalize();
+      device.destroy();
+    }
   }
-});
+);
 
 test('a failed aggregate leaves caller transitions enabled', async () => {
   const device = new NullDevice({});

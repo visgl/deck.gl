@@ -988,9 +988,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     )
       return;
     this.#updatePreprojection(this.internalState?.viewport || this.context.viewport);
-    this.#updateSQLQueries();
-    // Keep the current attributes until the new rows and SQL columns can be applied together.
-    if (this.internalState.accessorQueries?.pending) {
+    if (this.#updateSQLQueries()) {
       return;
     }
     // Call subclass lifecycle method
@@ -1700,8 +1698,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
    * Initial values precede the first draw. Later changes, including enabling and
    * clearing aggregates, use normal transitions. No separate scheduler, animation
    * cancellation or per-frame SQL evaluation belongs in this path.
+   *
+   * @returns Whether to wait for input rows or SQL results before updating. An empty
+   * placeholder during an async load must not become the first transition baseline.
    */
-  #updateSQLQueries(): void {
+  #updateSQLQueries(): boolean {
     const state = this.internalState!;
     const previous = state.accessorQueries;
     const queries = this.props[ACCESSOR_QUERIES_SYMBOL];
@@ -1714,7 +1715,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     ) {
       state.accessorQueries = undefined;
       if (previous?.queryProps) state.setDerivedProps(null);
-      return;
+      return Boolean((queries || queryProps) && state.isAsyncPropLoading('data'));
     }
     if (previous?.queryProps && !queryProps) state.setDerivedProps(null);
     const parseExpression = this.context.sqlParser?.parseExpression;
@@ -1747,7 +1748,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       deepEqual(previous.expressions, expressions, 1)
     ) {
       apply(this, previous.columns);
-      return;
+      return previous.pending;
     }
 
     const request: NonNullable<typeof state.accessorQueries> = {
@@ -1798,6 +1799,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       if (rows.status === 'rejected') layer.raiseError(rows.reason, 'evaluating SQL accessors');
       if (props.status === 'rejected') layer.raiseError(props.reason, 'evaluating _queryProps');
     });
+    return true;
   }
 
   /** Update attribute transitions. This is called in drawLayer, no model updates required. */
