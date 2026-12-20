@@ -1750,23 +1750,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       return previous.pending;
     }
 
-    const request: NonNullable<typeof state.accessorQueries> = {
-      source,
-      expressions,
-      queryProps,
-      parseExpression,
-      functions,
-      scales: queries ? previous?.scales : undefined,
-      table: sameRows ? previous.table : undefined,
-      columns: sameRows ? previous.columns : undefined,
-      pending: true
-    };
-    state.accessorQueries = request;
-    apply(this, request.columns);
-
+    const columns = sameRows ? previous.columns : undefined;
     const accessors =
       queries &&
-      !request.columns &&
+      !columns &&
       import('../arrow/accessor-queries').then(({evaluateAccessorQueries}) =>
         evaluateAccessorQueries(source, expressions, parseExpression, previous, functions)
       );
@@ -1776,11 +1763,22 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
             evaluateQueryProps(source, queryProps, functions, this.props[PROP_TYPES_SYMBOL])
           )
         : null;
+    const request: NonNullable<typeof state.accessorQueries> = {
+      source,
+      expressions,
+      queryProps,
+      parseExpression,
+      functions,
+      scales: queries ? previous?.scales : undefined,
+      table: sameRows ? previous.table : undefined,
+      columns,
+      pending: Boolean(accessors || aggregates)
+    };
+    state.accessorQueries = request;
+    apply(this, columns);
+
     if (!aggregates && previous?.queryProps) state.setDerivedProps(null);
-    if (!accessors && !aggregates) {
-      request.pending = false;
-      return false;
-    }
+    if (!request.pending) return false;
     void Promise.allSettled([accessors, aggregates]).then(([rows, props]) => {
       const layer = state.layer;
       if (!layer || state.accessorQueries !== request || !matches(layer)) return;
