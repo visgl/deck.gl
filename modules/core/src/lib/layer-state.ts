@@ -163,7 +163,8 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   /** Keep attributes and aggregate values from the same input together. */
   get hasPendingQueries(): boolean {
-    return Boolean(this.accessorQueries?.pending || this.queryPropsRequest?.status === 'pending');
+    const request = this.queryPropsRequest;
+    return Boolean(this.accessorQueries?.pending || (request && request.status !== 'settled'));
   }
 
   /** The first aggregate establishes a target without animating from the caller default. */
@@ -230,28 +231,30 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
           currentLayer() && evaluateQueryProps(data, request.queries, functions)
       )
       .then(values => {
-        request.status = 'settled';
         const layer = currentLayer();
-        if (layer && values) {
-          for (const name of Object.keys(values)) {
-            const type = layer.props[PROP_TYPES_SYMBOL][name];
-            if (type?.type !== 'number' || type.async) {
-              throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
-            }
-          }
-          // A transition can already be running, even if the result equals its target.
-          if (request.initial) {
-            for (const name of Object.keys(values)) {
-              this.uniformTransitions.remove(name);
-              // onInterrupt can synchronously replace the layer or its request.
-              if (!currentLayer()) return;
-            }
-          }
-          request.status = 'publishing';
-          this.setDerivedProps(values as Partial<LayerT['props']>);
-          request.initial = false;
+        if (!layer || !values) {
           request.status = 'settled';
-          layer.setNeedsUpdate();
+          return;
+        }
+        for (const name of Object.keys(values)) {
+          const type = layer.props[PROP_TYPES_SYMBOL][name];
+          if (type?.type !== 'number' || type.async) {
+            throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
+          }
+        }
+        const {initial} = request;
+        request.status = 'publishing';
+        this.setDerivedProps(values as Partial<LayerT['props']>);
+        request.initial = false;
+        request.status = 'settled';
+        layer.setNeedsUpdate();
+
+        // Publish before cancelling. onInterrupt can read props or replace the owner.
+        if (initial) {
+          for (const name of Object.keys(values)) {
+            if (!currentLayer()) return;
+            this.uniformTransitions.remove(name);
+          }
         }
       })
       .catch(error => {

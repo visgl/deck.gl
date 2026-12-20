@@ -276,7 +276,7 @@ test('a failed aggregate leaves caller transitions enabled', async () => {
   }
 });
 
-test('interrupting a transition can invalidate the aggregate before publication', async () => {
+test('interrupt callbacks can replace the query with a new caller transition', async () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
   const replacement = new AggregateLayer({radiusScale: 7, transitions: {radiusScale: 1000}});
@@ -292,6 +292,45 @@ test('interrupting a transition can invalidate the aggregate before publication'
     expect(replacement.props.radiusScale).toBe(7);
     expect(replacement.hasUniformTransition()).toBe(true);
     expect(replacement.isLoaded).toBe(true);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});
+
+test('interrupt callbacks observe the published aggregate on an equivalent owner', async () => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const data = tableFromArrays({v: [5]});
+  const queries = {radiusScale: 'MAX(v)'};
+  const replacement = new AggregateLayer({
+    data,
+    _queryProps: queries,
+    radiusScale: 7,
+    transitions: {radiusScale: 1000}
+  });
+  const observed: unknown[] = [];
+  const first = new AggregateLayer({data});
+  const next = first.clone({
+    radiusScale: 3,
+    _queryProps: queries,
+    transitions: {
+      radiusScale: {
+        duration: 1000,
+        onInterrupt: () => {
+          observed.push(next.isLoaded, next.props.radiusScale);
+          manager.setLayers([replacement]);
+        }
+      }
+    }
+  });
+  try {
+    manager.setLayers([first]);
+    manager.setLayers([next]);
+    await vi.waitFor(() => expect(observed).toHaveLength(2));
+    expect(observed).toEqual([true, 5]);
+    expect(replacement.props.radiusScale).toBe(5);
+    expect(replacement.hasUniformTransition()).toBe(false);
   } finally {
     manager.finalize();
     device.destroy();
