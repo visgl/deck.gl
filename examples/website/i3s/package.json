@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@loaders.gl/tiles-3d": "~5.0.10",
-    "deck.gl": "^10.0.0-alpha.4",
+    "deck.gl": "^10.0.0-rc.1",
     "maplibre-gl": "^5.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
