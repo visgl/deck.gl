@@ -128,7 +128,7 @@
     "build": "node build-cjs.mjs"
   },
   "dependencies": {
-    "@vis.gl/react-fiber": "1.0.0-alpha.2",
+    "@vis.gl/react-fiber": "1.0.0-alpha.3",
     "client-only": "^0.0.1"
   },
   "peerDependencies": {
