@@ -59,6 +59,8 @@ function shake(viewState) {
  * @param onFrame Called once per frame
  */
 function useAnimationFrame(active, onFrame) {
+  /** The latest `onFrame`. It is updated on every render, so the loop below calls the current
+   * callback without restarting when only the callback changes. */
   const callback = useRef(onFrame);
   callback.current = onFrame;
 
@@ -66,7 +68,9 @@ function useAnimationFrame(active, onFrame) {
     if (!active) {
       return undefined;
     }
+    /** The pending animation frame, cancelled when the loop stops. */
     let handle = 0;
+    /** Calls the current callback and schedules the next frame. */
     const loop = () => {
       callback.current();
       handle = window.requestAnimationFrame(loop);
