@@ -99,10 +99,12 @@ describe('<Html> shares its view in MapViewContext', () => {
     const parent = document.createElement('div');
     let stillRenders = 0;
     const hosts = new Set<unknown>();
+    let lastView: MapView | null = null;
     function Camera() {
       const view = useMapView();
       const viewState = useMapViewState();
       if (!view || !viewState) return null;
+      lastView = view;
       hosts.add(view.host);
       return (
         <output>
@@ -138,6 +140,10 @@ describe('<Html> shares its view in MapViewContext', () => {
       await act(async () => overlay.draw([viewport('main', 3)]));
       expect(parent.querySelector('.main')?.textContent).toBe('deck/3');
       expect(stillRenders, 'a view reader that reads no camera').toBe(rendersBeforeMove);
+
+      // A map overlay removed from its map clears `_deck`
+      (overlay as {_deck?: unknown})._deck = undefined;
+      expect(lastView!.host, 'the overlay, once its Deck is gone').toBe(overlay);
     } finally {
       await act(async () => app.unmount());
       parent.remove();

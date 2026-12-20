@@ -73,9 +73,10 @@ function createMapView(
   let lastState: MapViewContextState | null = null;
   return {
     hostType: 'deck',
-    // Map overlays expose their underlying Deck through the same property used for view state.
+    // Map overlays expose their underlying Deck through the same property used for view state. An
+    // overlay removed from its map clears `_deck`; the overlay is the host then.
     get host() {
-      return '_deck' in instance ? instance._deck : instance;
+      return ('_deck' in instance ? instance._deck : null) ?? instance;
     },
     getViewState() {
       const viewport = findViewport(connection, viewId);
