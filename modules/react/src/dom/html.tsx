@@ -4,12 +4,17 @@
 
 // Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
 
-import {Activity, useMemo} from 'react';
+import {Activity, useContext, useMemo} from 'react';
 import type {CSSProperties, ReactElement, ReactNode} from 'react';
 import type {MapViewState, Viewport} from '@deck.gl/core';
 import type {DeckConnection} from './deck-connection';
 import {Dom, type DomNode, type MountedReactContent} from '@vis.gl/react-fiber';
-import {MapViewContext, type MapViewContextValue} from '@vis.gl/react-fiber/context';
+import {
+  MapViewContext,
+  type MapView,
+  type MapViewState as MapViewContextState
+} from '@vis.gl/react-fiber/context';
+import type {DeckGLRenderer} from '../shared/store';
 import {
   HtmlViewContext,
   findViewport,
@@ -18,43 +23,84 @@ import {
   useViewState
 } from './viewport-hooks';
 
-/** Publish only geographic cameras. Other views still support the deck.gl viewport hooks. */
-function MapViewProvider({children}: {children: ReactNode}) {
-  const instance = useDeck();
-  const state = useViewState<MapViewState & {padding?: Viewport['padding']}>();
-  const value = useMemo<MapViewContextValue | null>(() => {
-    if (
-      !instance ||
-      !state ||
-      !Number.isFinite(state.longitude) ||
-      !Number.isFinite(state.latitude) ||
-      !Number.isFinite(state.zoom)
-    ) {
-      return null;
-    }
-    const {longitude, latitude, zoom, bearing = 0, pitch = 0, padding} = state;
-    return {
-      hostType: 'deck',
-      // Map overlays expose their underlying Deck through the same property used for view state.
-      host: '_deck' in instance ? instance._deck : instance,
-      viewState: {
-        longitude,
-        latitude,
-        zoom,
-        bearing,
-        pitch,
-        padding: padding
-          ? {
-              top: padding.top ?? 0,
-              bottom: padding.bottom ?? 0,
-              left: padding.left ?? 0,
-              right: padding.right ?? 0
-            }
-          : undefined
+/** The camera of a deck.gl view as `MapViewContext` publishes it, or `null` if it is not geographic. */
+function toMapViewState(
+  state: (MapViewState & {padding?: Viewport['padding']}) | null
+): MapViewContextState | null {
+  if (
+    !state ||
+    !Number.isFinite(state.longitude) ||
+    !Number.isFinite(state.latitude) ||
+    !Number.isFinite(state.zoom)
+  ) {
+    return null;
+  }
+  const {longitude, latitude, zoom, bearing = 0, pitch = 0, padding} = state;
+  return {
+    longitude,
+    latitude,
+    zoom,
+    bearing,
+    pitch,
+    padding: padding
+      ? {
+          top: padding.top ?? 0,
+          bottom: padding.bottom ?? 0,
+          left: padding.left ?? 0,
+          right: padding.right ?? 0
+        }
+      : undefined
+  };
+}
+
+/**
+ * A `MapView` for one deck.gl view. Its camera comes from the frames the connection captures, and
+ * stays the same object until the view's viewport changes, as `useSyncExternalStore` needs.
+ */
+function createMapView(
+  connection: DeckConnection,
+  instance: DeckGLRenderer,
+  viewId: string | undefined
+): MapView {
+  let lastViewport: Viewport | null = null;
+  let lastState: MapViewContextState | null = null;
+  return {
+    hostType: 'deck',
+    // Map overlays expose their underlying Deck through the same property used for view state.
+    get host() {
+      return '_deck' in instance ? instance._deck : instance;
+    },
+    getViewState() {
+      const viewport = findViewport(connection, viewId);
+      if (viewport !== lastViewport) {
+        lastViewport = viewport;
+        lastState = viewport
+          ? toMapViewState(
+              connection.getViewState(viewport.id) as
+                | (MapViewState & {padding?: Viewport['padding']})
+                | null
+            )
+          : null;
       }
-    };
-  }, [instance, state]);
-  return <MapViewContext.Provider value={value}>{children}</MapViewContext.Provider>;
+      return lastState;
+    },
+    subscribe: connection.subscribe
+  };
+}
+
+/**
+ * Publishes the view to `MapViewContext`. The `MapView` stays the same while the camera moves, so
+ * this does not render again each frame: only the components that read the camera do.
+ */
+function MapViewProvider({children}: {children: ReactNode}) {
+  const connection = useDeckConnection('Html');
+  const instance = useDeck();
+  const viewId = useContext(HtmlViewContext);
+  const view = useMemo(
+    () => (instance ? createMapView(connection, instance, viewId) : null),
+    [connection, instance, viewId]
+  );
+  return <MapViewContext.Provider value={view}>{children}</MapViewContext.Provider>;
 }
 
 /**
