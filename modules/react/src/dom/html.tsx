@@ -4,9 +4,15 @@
 
 // Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
 
-import {Activity, useEffect, useRef, useState} from 'react';
+import {Activity, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import type {MapViewState} from '@deck.gl/core';
+import type {MapViewState, Viewport} from '@deck.gl/core';
+import {
+  MapViewContext,
+  type MapView,
+  type MapViewState as MapViewContextState
+} from '@vis.gl/react-fiber/context';
+import type {DeckGLRenderer} from '../shared/store';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckConnection} from './deck-connection';
 // Through the reconciler entry, so the CommonJS bundles share one copy
@@ -16,7 +22,93 @@ import {
   _useRethrowContentError as useRethrowContentError,
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
-import {HtmlViewContext, findViewport, useDeckConnection, useViewState} from './viewport-hooks';
+import {
+  HtmlViewContext,
+  findViewport,
+  useDeck,
+  useDeckConnection,
+  useViewState
+} from './viewport-hooks';
+
+/** The camera of a deck.gl view as `MapViewContext` publishes it, or `null` if it is not geographic. */
+function toMapViewState(
+  state: (MapViewState & {padding?: Viewport['padding']}) | null
+): MapViewContextState | null {
+  if (
+    !state ||
+    !Number.isFinite(state.longitude) ||
+    !Number.isFinite(state.latitude) ||
+    !Number.isFinite(state.zoom)
+  ) {
+    return null;
+  }
+  const {longitude, latitude, zoom, bearing = 0, pitch = 0, padding} = state;
+  return {
+    longitude,
+    latitude,
+    zoom,
+    bearing,
+    pitch,
+    padding: padding
+      ? {
+          top: padding.top ?? 0,
+          bottom: padding.bottom ?? 0,
+          left: padding.left ?? 0,
+          right: padding.right ?? 0
+        }
+      : undefined
+  };
+}
+
+/**
+ * A `MapView` for one deck.gl view. Its camera comes from the frames the connection captures, and
+ * stays the same object until the view's viewport changes, as `useSyncExternalStore` needs.
+ */
+function createMapView(
+  connection: DeckConnection,
+  instance: DeckGLRenderer,
+  viewId: string | undefined
+): MapView {
+  let lastViewport: Viewport | null = null;
+  let lastState: MapViewContextState | null = null;
+  return {
+    hostType: 'deck',
+    // Map overlays expose their underlying Deck through the same property used for view state.
+    get host() {
+      return '_deck' in instance ? instance._deck : instance;
+    },
+    getViewState() {
+      const viewport = findViewport(connection, viewId);
+      if (viewport !== lastViewport) {
+        lastViewport = viewport;
+        lastState = viewport
+          ? toMapViewState(
+              connection.getViewState(viewport.id) as
+                | (MapViewState & {padding?: Viewport['padding']})
+                | null
+            )
+          : null;
+      }
+      return lastState;
+    },
+    subscribe: connection.subscribe
+  };
+}
+
+/**
+ * Publishes the view to `MapViewContext`. The `MapView` stays the same while the camera moves, so
+ * this does not render again each frame: only the components that read the camera do.
+ */
+function MapViewProvider({children}: {children: ReactNode}) {
+  const connection = useDeckConnection('Html');
+  const instance = useDeck();
+  const viewId = useContext(HtmlViewContext);
+  const view = useMemo(
+    () => (instance ? createMapView(connection, instance, viewId) : null),
+    [connection, instance, viewId]
+  );
+  return <MapViewContext.Provider value={view}>{children}</MapViewContext.Provider>;
+}
 
 /**
  * Props of `<Html>`.
@@ -372,7 +464,9 @@ export function Html<ViewStateT = MapViewState>({
   useIsomorphicLayoutEffect(() => {
     content.current = (
       <HtmlViewContext.Provider value={viewId}>
-        {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+        <MapViewProvider>
+          {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+        </MapViewProvider>
       </HtmlViewContext.Provider>
     );
     renderContent();

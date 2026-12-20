@@ -97,7 +97,23 @@ import {DeckGL} from '@deck.gl/react/maplibre';
 
 ## Attach the overlay to the host map
 
-Keep the host map in React state and pass it in `map`:
+Inside a React Map GL `<Map>` (8.1 and later), the Mapbox and MapLibre roots find the map
+themselves:
+
+```tsx
+<Map mapStyle={MAP_STYLE} initialViewState={INITIAL_VIEW_STATE}>
+  <DeckGL interleaved>
+    {/* Layer components, such as <ScatterplotLayer /> */}
+  </DeckGL>
+</Map>;
+```
+
+A root attaches only to a map of its kind: the MapLibre root to React Map GL's MapLibre `<Map>`,
+the Mapbox root to its Mapbox `<Map>`. An explicit `map` prop wins. If you attach the overlay
+yourself, as below, pass `map={null}` so it isn't added twice.
+
+With other map components, or an earlier React Map GL, keep the host map in React state and pass
+it in `map`:
 
 ```tsx
 const [map, setMap] = useState<MapRef | null>(null);
@@ -151,8 +167,9 @@ a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
 the view's area under the deck.gl canvas. An [`<Html>` function child](../../api-reference/react/html.md#children)
-receives the view's view state, which react-map-gl's `Map` takes as props. The map renders
-in the same frame as deck.gl, so it stays in step with the layers. The
+receives the view's view state, which react-map-gl's `Map` takes as props. React Map GL 8.1 and
+later reads the camera itself, so `<Html behind><Map interactive={false} /></Html>` needs no
+function child. The map renders in the same frame as deck.gl, so it stays in step with the layers. The
 [MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
 [Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 
