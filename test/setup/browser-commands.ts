@@ -129,6 +129,19 @@ async function dispatchCanvasMouseMove(frame: any, x: number, y: number) {
 }
 
 /**
+ * Counts the pixels that are not fully transparent in at least one of two RGBA buffers.
+ */
+function countNonEmptyPixels(data1: Uint8Array, data2: Uint8Array): number {
+  let count = 0;
+  for (let i = 3; i < data1.length; i += 4) {
+    if (data1[i] > 0 || data2[i] > 0) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
  * Captures a screenshot and compares it with a golden image.
  * Replaces browserTestDriver_captureAndDiffScreen from @probe.gl/test-utils
  */
@@ -226,9 +239,14 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
     includeAA: options.includeAA ?? false
   });
 
-  const totalPixels = width * height;
+  // With includeEmpty: false, score only pixels drawn in either image, as probe.gl's diffImages
+  // did. Otherwise a small feature that is missing entirely is outweighed by the empty background.
+  const totalPixels =
+    options.includeEmpty === false ? countNonEmptyPixels(goldenData, actualData) : width * height;
   const matchedPixels = totalPixels - mismatchedPixels;
-  const matchPercentage = ((matchedPixels / totalPixels) * 100).toFixed(2);
+  // Two fully transparent images match.
+  const matchPercentage =
+    totalPixels > 0 ? ((matchedPixels / totalPixels) * 100).toFixed(2) : '100.00';
 
   // threshold in options refers to minimum match percentage (e.g., 0.99 = 99%)
   const requiredMatchPercentage = (options.threshold ?? 0.99) * 100;
