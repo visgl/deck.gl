@@ -247,7 +247,6 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
         this.setDerivedProps(values as Partial<LayerT['props']>);
         request.initial = false;
         request.status = 'settled';
-        layer.setNeedsUpdate();
 
         // Publish before cancelling. onInterrupt can read props or replace the owner.
         if (initial) {
@@ -256,6 +255,7 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
             this.uniformTransitions.remove(name);
           }
         }
+        currentLayer()?.setNeedsUpdate();
       })
       .catch(error => {
         request.status = 'settled';

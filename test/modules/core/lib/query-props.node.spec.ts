@@ -302,19 +302,21 @@ test('interrupt callbacks observe the published aggregate on an equivalent owner
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
   const data = tableFromArrays({v: [5]});
-  const queries = {radiusScale: 'MAX(v)'};
+  const queries = {radiusScale: 'MAX(v)', opacity: 'MIN(v) / 10'};
   const replacement = new AggregateLayer({
     data,
     _queryProps: queries,
     radiusScale: 7,
-    transitions: {radiusScale: 1000}
+    transitions: {radiusScale: 1000, opacity: 1000}
   });
   const observed: unknown[] = [];
   const first = new AggregateLayer({data});
   const next = first.clone({
     radiusScale: 3,
+    opacity: 0.25,
     _queryProps: queries,
     transitions: {
+      opacity: 1000,
       radiusScale: {
         duration: 1000,
         onInterrupt: () => {
@@ -331,6 +333,8 @@ test('interrupt callbacks observe the published aggregate on an equivalent owner
     expect(observed).toEqual([true, 5]);
     expect(replacement.props.radiusScale).toBe(5);
     expect(replacement.hasUniformTransition()).toBe(false);
+    manager.updateLayers();
+    expect(replacement.internalState!.propsInTransition?.opacity).toBe(0.5);
   } finally {
     manager.finalize();
     device.destroy();
