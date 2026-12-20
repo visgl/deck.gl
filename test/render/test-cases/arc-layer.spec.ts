@@ -260,6 +260,87 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/great-circle-modified-segments.png'
+  },
+  {
+    // A 3.5 m great-circle arc, shorter than 32-bit longitudes can resolve; drawn wide so that a
+    // missing arc fails the 99% match threshold
+    // Golden: a thick horizontal bar through the center, green on the left fading to blue on the right
+    name: 'great-circle-short',
+    viewState: {
+      latitude: 37.773456,
+      longitude: -122.444301,
+      zoom: 22,
+      pitch: 0,
+      bearing: 0
+    },
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short',
+        data: [{source: [-122.444321, 37.773456], target: [-122.444281, 37.773456]}],
+        getWidth: 50,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short.png'
+  },
+  {
+    // The same 3.5 m arc across the antimeridian
+    // Golden: a thick horizontal bar through the center, green on the left fading to blue on the right
+    name: 'great-circle-short-antimeridian',
+    viewState: {
+      latitude: 0,
+      longitude: 180,
+      zoom: 22,
+      pitch: 0,
+      bearing: 0
+    },
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-antimeridian',
+        data: [{source: [179.999984, 0], target: [-179.999984, 0]}],
+        getWidth: 50,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short-antimeridian.png'
+  },
+  {
+    // Raised arcs just below (front) and above (back) the 1e-4 radian short-arc cutoff
+    // Golden: two raised arcs of the same shape, one behind the other
+    name: 'great-circle-short-cutoff',
+    viewState: {
+      latitude: 0.001,
+      longitude: 0.0029,
+      zoom: 15.5,
+      pitch: 60,
+      bearing: 0
+    },
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-cutoff',
+        data: [
+          {source: [0, 0], target: [0.0056723, 0]},
+          {source: [0, 0.002], target: [0.0057869, 0.002]}
+        ],
+        getWidth: 5,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short-cutoff.png'
   }
 ];
 

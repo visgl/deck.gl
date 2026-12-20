@@ -83,6 +83,19 @@ vec3 interpolateFlat(vec3 source, vec3 target, float segmentRatio) {
 /* Great circle interpolation
  * http://www.movable-type.co.uk/scripts/latlong.html
  */
+
+// Below this angular distance (about 640 m), the great circle stays within 5 mm of the straight line
+// in longitude and latitude, and 32-bit spherical interpolation can't resolve the segments.
+const float SHORT_ARC_ANGLE = 1e-4;
+
+// Longitude and latitude offset from source to target, including the 64-bit low parts.
+vec2 getShortArcOffset() {
+  vec2 offset = (instanceTargetPositions.xy - instanceSourcePositions.xy) +
+    (instanceTargetPositions64Low.xy - instanceSourcePositions64Low.xy);
+  // Cross the antimeridian the short way
+  offset.x -= 360.0 * round(offset.x / 360.0);
+  return offset;
+}
 float getAngularDist (vec2 source, vec2 target) {
   vec2 sourceRadians = radians(source);
   vec2 targetRadians = radians(target);
@@ -155,7 +168,10 @@ void main(void) {
     vec3 currPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, segmentRatio);
     vec3 nextPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, nextSegmentRatio);
 
-    if (abs(currPos.x - prevPos.x) > 180.0) {
+    bool isShortArc = angularDist < SHORT_ARC_ANGLE;
+    if (isShortArc) {
+      // Short arcs are not split at the antimeridian
+    } else if (abs(currPos.x - prevPos.x) > 180.0) {
       indexDir = -1.0;
       isValid = 0.0;
     } else if (abs(currPos.x - nextPos.x) > 180.0) {
@@ -175,6 +191,17 @@ void main(void) {
 
     vec3 currPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, segmentRatio);
     vec3 nextPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, nextSegmentRatio);
+
+    if (isShortArc) {
+      // Interpolate linearly and keep the rounding error of the 32-bit result in the low part
+      vec2 offset = getShortArcOffset();
+      currPos.xy = instanceSourcePositions.xy + offset * segmentRatio;
+      nextPos.xy = instanceSourcePositions.xy + offset * nextSegmentRatio;
+      currPos64Low.xy = (instanceSourcePositions.xy - currPos.xy) + offset * segmentRatio +
+        instanceSourcePositions64Low.xy;
+      nextPos64Low.xy = (instanceSourcePositions.xy - nextPos.xy) + offset * nextSegmentRatio +
+        instanceSourcePositions64Low.xy;
+    }
   
     curr = project_position_to_clipspace(currPos, currPos64Low, vec3(0.0), geometry.position);
     next = project_position_to_clipspace(nextPos, nextPos64Low, vec3(0.0));

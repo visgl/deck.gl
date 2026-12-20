@@ -90,6 +90,24 @@ fn getAngularDistance(source: vec2<f32>, targetPosition: vec2<f32>) -> f32 {
   return 2.0 * asin(sqrt(a));
 }
 
+// Below this angular distance (about 640 m), the great circle stays within 5 mm of the straight line
+// in longitude and latitude, and 32-bit spherical interpolation can't resolve the segments.
+const SHORT_ARC_ANGLE: f32 = 1e-4;
+
+// Longitude and latitude offset from source to target, including the 64-bit low parts.
+fn getShortArcOffset(
+  sourcePosition: vec3<f32>,
+  sourcePosition64Low: vec3<f32>,
+  targetPosition: vec3<f32>,
+  targetPosition64Low: vec3<f32>
+) -> vec2<f32> {
+  var offset = (targetPosition.xy - sourcePosition.xy) +
+    (targetPosition64Low.xy - sourcePosition64Low.xy);
+  // Cross the antimeridian the short way
+  offset.x -= 360.0 * round(offset.x / 360.0);
+  return offset;
+}
+
 fn interpolateGreatCircle(
   source: vec3<f32>,
   targetPosition: vec3<f32>,
@@ -188,7 +206,10 @@ fn vertexMain(
       attributes.instanceHeights
     );
 
-    if (abs(currentPosition.x - previousPosition.x) > 180.0) {
+    let isShortArc = angularDistance < SHORT_ARC_ANGLE;
+    if (isShortArc) {
+      // Short arcs are not split at the antimeridian
+    } else if (abs(currentPosition.x - previousPosition.x) > 180.0) {
       indexDirection = -1.0;
       isValid = 0.0;
     } else if (abs(currentPosition.x - nextPosition.x) > 180.0) {
@@ -208,16 +229,38 @@ fn vertexMain(
       segmentRatio = mix(segmentRatio, nextRatio, ratio);
     }
 
-    let currentPosition64Low = mix(
+    var currentPosition64Low = mix(
       attributes.instanceSourcePositions64Low,
       attributes.instanceTargetPositions64Low,
       segmentRatio
     );
-    let nextPosition64Low = mix(
+    var nextPosition64Low = mix(
       attributes.instanceSourcePositions64Low,
       attributes.instanceTargetPositions64Low,
       nextRatio
     );
+
+    if (isShortArc) {
+      // Interpolate linearly and keep the rounding error of the 32-bit result in the low part
+      let offset = getShortArcOffset(
+        attributes.instanceSourcePositions,
+        attributes.instanceSourcePositions64Low,
+        attributes.instanceTargetPositions,
+        attributes.instanceTargetPositions64Low
+      );
+      let sourcePosition = attributes.instanceSourcePositions.xy;
+      let sourcePosition64Low = attributes.instanceSourcePositions64Low.xy;
+      currentPosition = vec3<f32>(sourcePosition + offset * segmentRatio, currentPosition.z);
+      nextPosition = vec3<f32>(sourcePosition + offset * nextRatio, nextPosition.z);
+      currentPosition64Low = vec3<f32>(
+        (sourcePosition - currentPosition.xy) + offset * segmentRatio + sourcePosition64Low,
+        currentPosition64Low.z
+      );
+      nextPosition64Low = vec3<f32>(
+        (sourcePosition - nextPosition.xy) + offset * nextRatio + sourcePosition64Low,
+        nextPosition64Low.z
+      );
+    }
     let currentProjection = project_position_to_clipspace_and_commonspace(
       currentPosition,
       currentPosition64Low,
