@@ -18,6 +18,7 @@ import {useEffectEvent} from '../shared/use-effect-event';
 import {useInstanceRef} from './use-instance-ref';
 import type {DeckGLRootProps, DeckGLProps, OnDeckChange} from '../types/index';
 import {FiberProvider, useRethrowContentError, useRootBridge} from '@vis.gl/react-fiber';
+import {useMapView} from '@vis.gl/react-fiber/context';
 import {createHtmlRoot} from './html';
 import {useDeckConnection} from './viewport-hooks';
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -128,6 +129,11 @@ export interface CreateDeckGLOptions<Props, Instance extends DeckGLRenderer, Map
    * `attach`, a `map` prop is an ordinary prop that reaches the overlay like any other.
    */
   attach?: (map: MapT, overlay: Instance) => () => void;
+  /**
+   * `MapView` host types whose host the root attaches to when it has no `map` prop, such as
+   * `'maplibre'` for a root under React Map GL's `<Map>`. Requires `attach`.
+   */
+  hostTypes?: readonly string[];
 }
 
 type ComponentProps<Props, Instance extends DeckGLRenderer, MapT = never> = DeckGLRootProps<
@@ -181,10 +187,20 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     // ordinary prop that the overlay may declare and read itself.
     let map: MapT | null | undefined;
     let deckglProps: object = rootProps;
+    // The nearest map that provides a `MapView`, such as React Map GL's `<Map>`
+    const enclosingView = useMapView();
     if (attach) {
       const {map: hostMap, ...overlayProps} = rootProps;
       map = hostMap;
       deckglProps = overlayProps;
+      // Without a `map` prop, attach to an enclosing map of a type this root supports
+      if (
+        map === undefined &&
+        enclosingView &&
+        options?.hostTypes?.includes(enclosingView.hostType)
+      ) {
+        map = enclosingView.host as MapT;
+      }
     }
     // `getTooltip` can return React content, which the default tooltip shows. Changing `canvas`
     // creates a new root and tooltip, and taking the overlay off its map removes the overlay's
