@@ -50,7 +50,18 @@ test('SQL accessors resolve through core, keep source rows, and survive cloning'
     expect(cloned.props.getPosition).toBe(positions);
     expect(parseExpression).toHaveBeenCalledTimes(1);
 
-    const changed = cloned.clone({getPosition: {sql: 'FLOAT64x2(y, x)'}});
+    const scaled = cloned.clone({_queryProps: {opacity: 'MAX(x) / 4'}});
+    manager.setLayers([scaled]);
+    expect(scaled.props.getPosition).toBe(positions);
+    await vi.waitFor(() => expect(scaled.props.opacity).toBe(0.5));
+    manager.updateLayers();
+    const cleared = scaled.clone({_queryProps: null});
+    manager.setLayers([cleared]);
+    expect(cleared.props.getPosition).toBe(positions);
+    expect(cleared.isLoaded).toBe(true);
+    expect(parseExpression).toHaveBeenCalledOnce();
+
+    const changed = cleared.clone({getPosition: {sql: 'FLOAT64x2(y, x)'}});
     manager.setLayers([changed]);
     await vi.waitFor(() => expect(changed.isLoaded).toBe(true));
     manager.updateLayers();

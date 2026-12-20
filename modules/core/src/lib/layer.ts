@@ -1717,7 +1717,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       if (previous?.queryProps) state.setDerivedProps(null);
       return Boolean((queries || queryProps) && state.isAsyncPropLoading('data'));
     }
-    if (previous?.queryProps && !queryProps) state.setDerivedProps(null);
     const parseExpression = this.context.sqlParser?.parseExpression;
     const functions = this.#getSQLFunctions();
     const expressions = Object.fromEntries(
@@ -1739,14 +1738,14 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         input.column = columns?.[name];
       }
     };
-    if (
+    // Scalar expressions do not change row columns. Keep them available during resolution.
+    const sameRows =
       previous &&
       previous.source === source &&
-      deepEqual(previous.queryProps, queryProps, 1) &&
       previous.parseExpression === parseExpression &&
       deepEqual(previous.functions, functions, 1) &&
-      deepEqual(previous.expressions, expressions, 1)
-    ) {
+      deepEqual(previous.expressions, expressions, 1);
+    if (sameRows && deepEqual(previous.queryProps, queryProps, 1)) {
       apply(this, previous.columns);
       return previous.pending;
     }
@@ -1757,14 +1756,17 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       queryProps,
       parseExpression,
       functions,
-      scales: previous?.scales,
+      scales: queries ? previous?.scales : undefined,
+      table: sameRows ? previous.table : undefined,
+      columns: sameRows ? previous.columns : undefined,
       pending: true
     };
     state.accessorQueries = request;
-    apply(this, undefined);
+    apply(this, request.columns);
 
     const accessors =
       queries &&
+      !request.columns &&
       import('../arrow/accessor-queries').then(({evaluateAccessorQueries}) =>
         evaluateAccessorQueries(source, expressions, parseExpression, previous, functions)
       );
@@ -1774,6 +1776,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
             evaluateQueryProps(source, queryProps, functions, this.props[PROP_TYPES_SYMBOL])
           )
         : null;
+    if (!aggregates && previous?.queryProps) state.setDerivedProps(null);
+    if (!accessors && !aggregates) {
+      request.pending = false;
+      return false;
+    }
     void Promise.allSettled([accessors, aggregates]).then(([rows, props]) => {
       const layer = state.layer;
       if (!layer || state.accessorQueries !== request || !matches(layer)) return;
@@ -1786,11 +1793,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
           Object.keys(expressions).map(name => [name, table.getChild(name)!])
         );
         apply(layer, request.columns);
-      } else {
+      } else if (rows.status === 'rejected') {
         request.scales = undefined;
       }
-      if (queries) layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
-      if (queryProps) {
+      if (accessors) layer.setChangeFlags({dataChanged: 'SQL accessors resolved'});
+      if (aggregates) {
         state.setDerivedProps(
           props.status === 'fulfilled' ? (props.value as Partial<this['props']> | null) : null
         );
