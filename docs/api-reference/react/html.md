@@ -92,7 +92,6 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 - Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.
 - On the server, `<Html>` renders nothing.
 - To place content in a React render, such as an SVG overlay, project positions with [`useProjection`](hooks.md#useprojection).
-- A React Map GL `<Map>` (8.2 and later) inside `<Html behind>` follows the view's camera without props. See [Reverse-controlled maps](../../developer-guide/react/using-with-maps.md#reverse-controlled-maps).
 
 ## Source
 
