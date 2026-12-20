@@ -416,15 +416,26 @@ function App() {
   const [flights, setFlights] = useState<Flight[]>([]);
 
   useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let isActive = true;
+
     const update = async () => {
       // `queryServer` is a hypothetical function that contacts a server to fetch a list of flight locations
       const newFlights: Flight[] = await queryServer({time: Date.now()});
+      if (!isActive) {
+        return;
+      }
       setFlights(newFlights);
       // refresh again after 60 seconds
-      setTimeout(update, 60000);
+      timeoutId = setTimeout(update, 60000);
     };
 
     update();
+    // Stop polling when the component unmounts
+    return () => {
+      isActive = false;
+      clearTimeout(timeoutId);
+    };
   }, []);
 
   const layers: LayersList = [
