@@ -826,8 +826,9 @@ export function prepareUpdate(
  */
 export function prepareForCommit(container: Container): Record<string, unknown> | null {
   const pendingConfigure = container.pendingConfigure;
-  if (pendingConfigure) {
-    container.pendingConfigure = null;
+  container.pendingConfigure = null;
+  // The commit that unmounts the tree applies no props: teardown has already reported `null`.
+  if (pendingConfigure && !container.unmounting) {
     pendingConfigure();
   }
   return null;

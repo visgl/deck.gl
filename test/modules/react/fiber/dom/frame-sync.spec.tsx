@@ -235,6 +235,37 @@ webglTest('a widget moved from JSX into the widgets prop stays mounted', async (
   }
 });
 
+webglTest('unmounting before the children commit does not apply their props', async () => {
+  const container = document.createElement('div');
+  Object.assign(container.style, {height: '200px', position: 'relative', width: '300px'});
+  document.body.append(container);
+  const reactRoot = createRoot(container);
+  /** Each instance `onDeckChange` received, in order. */
+  const instances: (Deck | null)[] = [];
+  const tree = (x: number) => (
+    <DeckGL
+      views={VIEW}
+      viewState={{target: [x, 0, 0], zoom: 0}}
+      onDeckChange={instance => instances.push(instance as Deck | null)}
+    >
+      <ScatterplotLayer id="points" data={DATA} getPosition={getPosition} radiusScale={x} />
+    </DeckGL>
+  );
+  await act(async () => reactRoot.render(tree(1)));
+  await waitFor(() => Boolean(instances.at(-1)?.isInitialized));
+
+  // New props and children, then an unmount in the same task, before the children commit.
+  outsideAct(() => {
+    flushSync(() => reactRoot.render(tree(2)));
+    flushSync(() => reactRoot.unmount());
+  });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  container.remove();
+
+  expect(instances.at(-1), 'the last notification is the teardown').toBeNull();
+  expect(instances.filter(Boolean), 'one instance, reported once').toHaveLength(1);
+});
+
 webglTest('effects inside DeckGL run after the app’s render, as React schedules them', async () => {
   const test = mount();
   const log: string[] = [];

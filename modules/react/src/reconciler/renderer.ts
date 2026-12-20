@@ -292,6 +292,8 @@ export function unmountAtNode(node: RootElement) {
     // Commit the unmount now, so the tree's layout and passive effect cleanups run while Deck is
     // still live. On a concurrent root, `updateContainer` would only schedule it.
     root.containerInfo.unmounting = true;
+    // Props waiting for a commit of the children belong to a tree that is going away.
+    root.containerInfo.pendingConfigure = null;
     renderer.updateContainerSync(null, root.container, null, noop);
     renderer.flushSyncWork();
 
