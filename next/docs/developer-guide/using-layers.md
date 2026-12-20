@@ -242,7 +242,7 @@ const deckInstance = new Deck({
 
   },
 
-  controller: true
+  controller: true,
 
   layers
 
@@ -260,7 +260,7 @@ type Flight = {
 
   callSign: string;
 
-  lng: number;
+  lon: number;
 
   lat: number;
 
@@ -284,7 +284,7 @@ const layers: LayersList = [
 
     data: flights,
 
-    getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+    getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
 
     getFillColor: [255, 255, 255],
 
@@ -302,7 +302,7 @@ const layers: LayersList = [
 
     getText: (d: Flight) => d.callSign,
 
-    getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+    getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
 
     getSize: 12
 
@@ -324,7 +324,7 @@ const deckInstance = new Deck({
 
   },
 
-  controller: true
+  controller: true,
 
   layers
 
@@ -372,7 +372,7 @@ function App() {
 
       data: flights,
 
-      getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
 
       getFillColor: [255, 255, 255],
 
@@ -390,7 +390,7 @@ function App() {
 
       getText: (d: Flight) => d.callSign,
 
-      getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
 
       getSize: 12
 
@@ -478,7 +478,7 @@ async function update() {
 
         data: flights,
 
-        getPosition: d => [d.lng, d.lat, d.alt],
+        getPosition: d => [d.lon, d.lat, d.alt],
 
         getFillColor: [255, 0, 0],
 
@@ -576,7 +576,7 @@ async function update() {
 
         data: flights,
 
-        getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+        getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
 
         getFillColor: [255, 0, 0],
 
@@ -594,7 +594,7 @@ async function update() {
 
         getText: (d: Flight) => d.callSign,
 
-        getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+        getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
 
         getSize: 12
 
@@ -620,7 +620,7 @@ import {DeckGL} from '@deck.gl/react';
 
 import {LayersList} from '@deck.gl/core';
 
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
 
 
@@ -646,23 +646,45 @@ function App() {
 
   useEffect(() => {
 
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+    let isActive = true;
+
+
+
     const update = async () => {
 
       // `queryServer` is a hypothetical function that contacts a server to fetch a list of flight locations
 
       const newFlights: Flight[] = await queryServer({time: Date.now()});
 
-      setFlight(newFlights);
+      if (!isActive) {
+
+        return;
+
+      }
+
+      setFlights(newFlights);
 
       // refresh again after 60 seconds
 
-      setTimeout(update, 60000);
+      timeoutId = setTimeout(update, 60000);
 
     };
 
 
 
     update();
+
+    // Stop polling when the component unmounts
+
+    return () => {
+
+      isActive = false;
+
+      clearTimeout(timeoutId);
+
+    };
 
   }, []);
 
@@ -676,7 +698,7 @@ function App() {
 
       data: flights,
 
-      getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
 
       getFillColor: [255, 0, 0],
 
@@ -694,7 +716,7 @@ function App() {
 
       getText: (d: Flight) => d.callSign,
 
-      getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
 
       getSize: 12
 
