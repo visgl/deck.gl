@@ -404,7 +404,7 @@ function render() {
   <TabItem value="react" label="React">
 
 ```tsx
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useMemo} from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
@@ -418,13 +418,18 @@ function App() {
   const [loadedData, setLoadedData] = useState<DataType[]>([]);
 
   useEffect(() => {
+    let isActive = true;
     (async () => {
-      while (true) {
+      while (isActive) {
         const chunk = await fetchNextChunk();
-        if (!chunk) break;
+        if (!chunk || !isActive) break;
         setLoadedData(current => current.concat(chunk));
       }
     })();
+    // Stop loading when the component unmounts
+    return () => {
+      isActive = false;
+    };
   }, []);
   
   const layers = [
@@ -451,13 +456,18 @@ function App() {
   const [dataChunks, setDataChunks] = useState<DataType[][]>([]);
 
   useEffect(() => {
+    let isActive = true;
     (async () => {
-      while (true) {
+      while (isActive) {
         const chunk = await fetchNextChunk();
-        if (!chunk) break;
+        if (!chunk || !isActive) break;
         setDataChunks(current => current.concat([chunk]));
       }
     })();
+    // Stop loading when the component unmounts
+    return () => {
+      isActive = false;
+    };
   }, []);
   
   const layers = dataChunks.map((chunk: DataType[], chunkIndex: number) =>
@@ -490,12 +500,15 @@ async function* getData() {
   }
 }
 
-function App() {  
+function App() {
+  // Create the iterable once; a new one on every render would restart loading
+  const data = useMemo(() => getData(), []);
+
   const layers = [
     new ScatterplotLayer<DataType>({
       id: 'points',
       // When a new chunk arrives, deck.gl only updates the sub buffers for the new rows
-      data: getData(),
+      data,
       getPosition: (d: DataType) => d.position
     })
   ];
