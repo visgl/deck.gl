@@ -94,7 +94,7 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 
 ## Remarks
 
-- Children first mount when the target viewport is available and the element has been positioned. If the view temporarily disappears, [`Activity`](https://react.dev/reference/react/Activity) preserves child state and restarts effects when the view returns.
+- The element is hidden until deck.gl has drawn its view, and its children first mount then, so content that measures itself sees its laid-out size. If the view goes away, the children keep their state in a hidden [`Activity`](https://react.dev/reference/react/Activity), and their effects run again when the view returns.
 - On a [map root](deckgl.md#map-root-properties), deck.gl draws only after its overlay is added to the map. Add the overlay with the [`map`](deckgl.md#map) prop, or from a component outside `<Html>`: an effect inside `<Html>` that adds it never runs, and the map stays empty.
 - Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
 - Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.

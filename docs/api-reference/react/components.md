@@ -23,9 +23,8 @@ A component takes the props of the class's constructor and builds a new instance
 It renders that instance as a [native element](native-elements.md). deck.gl matches the new
 layer with the previous one by `id` and updates only what changed.
 
-Nest [`<Html>`](html.md) in a view component to place its content in that view, including
-when the renderer generates the view ID. Layers still use the usual [`layerFilter`](../core/deck.md#layerfilter)
-to control which views draw them.
+An [`<Html>`](html.md#viewid) nested in a view component is placed in that view. Nesting does not
+filter layers: use [`layerFilter`](../core/deck.md#layerfilter) to choose the views that draw them.
 
 ```tsx
 import {MapView} from '@deck.gl/react/core';
