@@ -97,7 +97,7 @@ import {DeckGL} from '@deck.gl/react/maplibre';
 
 ## Attach the overlay to the host map
 
-Inside a React Map GL `<Map>` (8.1 and later), the Mapbox and MapLibre roots find the map
+Inside a React Map GL `<Map>` (8.2 and later), the Mapbox and MapLibre roots find the map
 themselves:
 
 ```tsx
@@ -167,7 +167,7 @@ a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
 the view's area under the deck.gl canvas. An [`<Html>` function child](../../api-reference/react/html.md#children)
-receives the view's view state, which react-map-gl's `Map` takes as props. React Map GL 8.1 and
+receives the view's view state, which react-map-gl's `Map` takes as props. React Map GL 8.2 and
 later reads the camera itself, so `<Html behind><Map interactive={false} /></Html>` needs no
 function child. The map renders in the same frame as deck.gl, so it stays in step with the layers. The
 [MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
