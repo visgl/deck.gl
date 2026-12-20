@@ -926,6 +926,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
 
       // Ensure any async props are updated
+      const initialProps = this.props;
       this.internalState.setAsyncProps(this.props);
 
       // Call subclass lifecycle methods
@@ -950,6 +951,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         extensionsChanged: true
       });
 
+      if (!areCRSEqual(initialProps.coordinateSystem, this.props.coordinateSystem)) {
+        this.context.layerManager._resolveLayerCrs(this, initialViewport);
+      }
       this._update();
     } finally {
       this.context.viewport = previousViewport;
@@ -1020,17 +1024,12 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const internalState = this.internalState as LayerState<this>;
 
     const currentViewport = context.viewport;
-    const propsInTransition = this.#updateUniformTransition();
-    internalState.propsInTransition = propsInTransition;
-    // Use the first eligible viewport retained by this layer for lifecycle updates
-    // In multi-view applications, a layer may only be drawn in one of the views
-    // Which would make the "active" viewport different from the shared context
-    context.viewport = internalState.viewport || currentViewport;
-    // Overwrite this.props during update to use in-transition prop values
+    // Transition callbacks may publish values before updateState runs.
     internalState.deferDerivedProps = true;
-    this.props = propsInTransition;
-
     try {
+      internalState.propsInTransition = this.#updateUniformTransition();
+      context.viewport = internalState.viewport || currentViewport;
+      this.props = internalState.propsInTransition;
       const updateParams = this.#getUpdateParams();
       const oldModels = this.getModels();
       const coordinateSystemChanged = !areCRSEqual(
