@@ -162,7 +162,7 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
           props.loaders !== previous.loaders ||
           props.loadOptions !== previous.loadOptions))
     ) {
-      this.setAsyncProps(layer._originalProps);
+      this.setAsyncProps(layer._originalProps, true);
     }
   }
 

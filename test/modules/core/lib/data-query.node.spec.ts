@@ -176,18 +176,26 @@ test('effective queries refresh a reused layer and restore the original table', 
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
   const data = tableFromArrays({value: [1, 2]});
-  const layer = new QueryLayer({data});
+  const layer = new QueryLayer({
+    data,
+    dataTransform: table =>
+      tableFromArrays({
+        value: Array.from((table as typeof data).getChild('value')!, (v: number) => v * 10)
+      })
+  });
   try {
     manager.setLayers([layer]);
     for (const value of [2, 1]) {
       layer.internalState!._setDerivedProps({query: `SELECT * WHERE value = ${value}`});
       manager.updateLayers();
       await vi.waitFor(() => expect((layer.props.data as typeof data).numRows).toBe(1));
-      await vi.waitFor(() => expect((layer.props.data as typeof data).get(0)?.value).toBe(value));
+      await vi.waitFor(() =>
+        expect((layer.props.data as typeof data).get(0)?.value).toBe(value * 10)
+      );
     }
     layer.internalState!._setDerivedProps(null);
     manager.updateLayers();
-    expect(layer.props.data).toBe(data);
+    expect(Array.from((layer.props.data as typeof data).getChild('value')!)).toEqual([10, 20]);
   } finally {
     manager.finalize();
     device.destroy();
