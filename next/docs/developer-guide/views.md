@@ -608,7 +608,7 @@ function onViewStateChange({viewId, viewState}) {
 
   if (viewId === 'main') {
 
-    // When user moves the camera in the first-person view, the minimap should follow
+    // Keep the minimap centered on the main view
 
     currentViewState = {
 
@@ -616,7 +616,7 @@ function onViewStateChange({viewId, viewState}) {
 
       minimap: {
 
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
 
         longitude: viewState.longitude,
 
@@ -632,11 +632,11 @@ function onViewStateChange({viewId, viewState}) {
 
     currentViewState = {
 
-      main: currentViewStates.main,
+      main: currentViewState.main,
 
       minimap: {
 
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
 
         zoom: viewState.zoom
 
@@ -664,7 +664,7 @@ const deckInstance = new Deck({
 
   ],
 
-  viewState: currentViewState
+  viewState: currentViewState,
 
   onViewStateChange
 
@@ -712,7 +712,7 @@ let currentViewState: {
 
 function onViewStateChange({viewId, viewState}: {
 
-  viewId: 'main' | 'minimap';
+  viewId: string;
 
   viewState: MapViewState;
 
@@ -720,7 +720,7 @@ function onViewStateChange({viewId, viewState}: {
 
   if (viewId === 'main') {
 
-    // When user moves the camera in the first-person view, the minimap should follow
+    // Keep the minimap centered on the main view
 
     currentViewState = {
 
@@ -728,7 +728,7 @@ function onViewStateChange({viewId, viewState}: {
 
       minimap: {
 
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
 
         longitude: viewState.longitude,
 
@@ -744,11 +744,11 @@ function onViewStateChange({viewId, viewState}: {
 
     currentViewState = {
 
-      main: currentViewStates.main,
+      main: currentViewState.main,
 
       minimap: {
 
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
 
         zoom: viewState.zoom
 
@@ -776,7 +776,7 @@ const deckInstance = new Deck<[MapView, MapView]>({
 
   ],
 
-  viewState: currentViewState
+  viewState: currentViewState,
 
   onViewStateChange
 
