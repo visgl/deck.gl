@@ -136,9 +136,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/aggregation-layers@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/aggregation-layers@npm:10.0.0-beta.1"
+"@deck.gl/aggregation-layers@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/aggregation-layers@npm:10.0.0-rc.1"
   dependencies:
     "@luma.gl/graph": "npm:~10.0.6"
     "@luma.gl/shaders": "npm:~10.0.6"
@@ -150,13 +150,13 @@ __metadata:
     "@deck.gl/layers": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
-  checksum: 10c0/9e18f660ff547df8417df3aada853123ca5401a556cb9a9c3a65f30b507168412a3373bfd4e7be151eb2789fdeb337f147b23e872988a4918c97bf1919812fed
+  checksum: 10c0/fe852a7db97869bd3d5de22bde826561b4b65e567482652676fbe5e685ac15334357832e7234f08fbf58b3712c9c2f252b432d8f3248231ce29fa53a1a1ade38
   languageName: node
   linkType: hard
 
-"@deck.gl/arcgis@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/arcgis@npm:10.0.0-beta.1"
+"@deck.gl/arcgis@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/arcgis@npm:10.0.0-rc.1"
   dependencies:
     esri-loader: "npm:^3.7.0"
   peerDependencies:
@@ -164,13 +164,13 @@ __metadata:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
-  checksum: 10c0/7167ae4e0906cdbda9a5388013a4020da5904952ffb0a054ea1e1ed6936d999e752028e1f211a26111d52b38042afd3ab7b8f5c47fdf2b7e74fbba0e149a561a
+  checksum: 10c0/6ba271264135c15e496bddb5e52645bde1eebd1bb677b675e7994f20116829f2da555ec2be36a572bd7fd3442fb1569ff60dddbfc94a1a03d6fee147ce4b91f1
   languageName: node
   linkType: hard
 
-"@deck.gl/carto@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/carto@npm:10.0.0-beta.1"
+"@deck.gl/carto@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/carto@npm:10.0.0-rc.1"
   dependencies:
     "@carto/api-client": "npm:^0.5.19"
     "@loaders.gl/compression": "npm:~5.0.10"
@@ -199,13 +199,13 @@ __metadata:
     "@deck.gl/layers": ~10.0.0-alpha
     "@loaders.gl/core": ~5.0.10
     "@luma.gl/core": ~10.0.6
-  checksum: 10c0/69946ce172858c29f769400cbeebcbff58b8aba0ea19668b6bae644dfe8e174a5f4145702fd95aa9fe362ead49678c84502362517e13f0e2ae8dde50fd696dbe
+  checksum: 10c0/204d0c9de650ae898dab368526ec7d5dca072c7ba0eec893abbd87844fcdae8eea5457bdbbb6baa385b273c9d4b490c2960bfce3d21c335b481c933d14e64c74
   languageName: node
   linkType: hard
 
-"@deck.gl/core@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/core@npm:10.0.0-beta.1"
+"@deck.gl/core@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/core@npm:10.0.0-rc.1"
   dependencies:
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/images": "npm:~5.0.10"
@@ -226,13 +226,13 @@ __metadata:
   peerDependenciesMeta:
     apache-arrow:
       optional: true
-  checksum: 10c0/9cb8cb378e55817902b2308ea5d209e9d696d2e9265237b3101bb08f1a7442397b03a9f0c313a5fbfbdafcf251dfcd6367b695af0708d867e98e2b5df5830732
+  checksum: 10c0/9c3eba7bf9f277d6ccaaa93f46d72e49c7a69c972adf2908404fb92010f5a7470635cb395a2c34cd267cccadc9d5926a98c169dd946e879e0ff7201291a4684f
   languageName: node
   linkType: hard
 
-"@deck.gl/extensions@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/extensions@npm:10.0.0-beta.1"
+"@deck.gl/extensions@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/extensions@npm:10.0.0-rc.1"
   dependencies:
     "@luma.gl/core": "npm:~10.0.6"
     "@luma.gl/shaders": "npm:~10.0.6"
@@ -241,13 +241,13 @@ __metadata:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
-  checksum: 10c0/d3022b8e85b4090d4b2ba3e403a7f6861e9b7af4686a96305b0fdc6fc7356f46e0610bbbd49ddc765376000d053b2b5cac05ce5dde648185be53fd0a0f0b9cec
+  checksum: 10c0/b0a9254014b88424d6d5e5ec779ec6ca7e64d24163d01efaaf3614813cf941b8ac2ffbc440e137b7c49581a0a6fb0bb3e914dadba398c350bdcc9714ab4df81d
   languageName: node
   linkType: hard
 
-"@deck.gl/geo-layers@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/geo-layers@npm:10.0.0-beta.1"
+"@deck.gl/geo-layers@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/geo-layers@npm:10.0.0-rc.1"
   dependencies:
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/ogc": "npm:~5.0.10"
@@ -273,13 +273,13 @@ __metadata:
     "@loaders.gl/core": ~5.0.10
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
-  checksum: 10c0/b141b6526f4607e94062559dc0590d1671d52085d5fae4bf63b7fafc04a2ca86ce7ab5d14f44ea1969c01fe3397daead3ce1c122bf4c8303b4bf6546265e7070
+  checksum: 10c0/81c22ac8e54f16ad628e0d2965ab1a032aee7fff691dbe5bea6da364e9af31bfa7e27e834fdbd908936672e87b041024c2fa8a75a154dd6a54147a374e68e31f
   languageName: node
   linkType: hard
 
-"@deck.gl/google-maps@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/google-maps@npm:10.0.0-beta.1"
+"@deck.gl/google-maps@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/google-maps@npm:10.0.0-rc.1"
   dependencies:
     "@luma.gl/core": "npm:~10.0.6"
     "@math.gl/core": "npm:~5.0.6"
@@ -287,24 +287,24 @@ __metadata:
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
-  checksum: 10c0/751f22cdf8bf664d56f32b2a52d25effb0f3f3f9d2782fae0dded0a2f80d81d39964dbcc34572849e996d32c44a03bcb3b7867234e43371f6b40b5f04a14bfee
+  checksum: 10c0/2d2218d7df551c8f391098c956a87971593f7f4ba83921c6d2115566a324f42179c292f404ef2aeb636c0d887f10df98f94a247939b1b339f92e65fc98c5241b
   languageName: node
   linkType: hard
 
-"@deck.gl/json@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/json@npm:10.0.0-beta.1"
+"@deck.gl/json@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/json@npm:10.0.0-rc.1"
   dependencies:
     "@math.gl/sql": "npm:~5.0.6"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
-  checksum: 10c0/4b7730635c837fd0b47d1c05d0b2d030e957b48313b2cb2b329e19c99de5a575e28ed0cecd88743e8f86b582f8ca003160c095e96c32d10a5a4ceab02578c615
+  checksum: 10c0/33e9df88d54b2e508ec353d544fbe312ae8fcacb96239cace896dcd97594336c457029409885d0ae406cabc0632c4964fe6a606681afe5b333e43979d36f3e8d
   languageName: node
   linkType: hard
 
-"@deck.gl/layers@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/layers@npm:10.0.0-beta.1"
+"@deck.gl/layers@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/layers@npm:10.0.0-rc.1"
   dependencies:
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/images": "npm:~5.0.10"
@@ -320,13 +320,13 @@ __metadata:
     "@loaders.gl/core": ~5.0.10
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
-  checksum: 10c0/22e7db43cd91aa1df5e808d24d06006c5164beb4ff7a12a820f8d71aa03d95fa7d0fa4f5cbd72a428d38e939ac99f040e937c236bf206aad3ae8357cd249fb97
+  checksum: 10c0/b5d140fc407c761dba848af315d5b02f0c76d51ad457e52a5e65aae8bc8a0f97aeaa99e446d730fc83be428b97bb983f42e1ba0c9f50994db0f20fdf3adf451e
   languageName: node
   linkType: hard
 
-"@deck.gl/mapbox@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/mapbox@npm:10.0.0-beta.1"
+"@deck.gl/mapbox@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/mapbox@npm:10.0.0-rc.1"
   dependencies:
     "@math.gl/core": "npm:~5.0.6"
     "@math.gl/geospatial": "npm:~5.0.6"
@@ -334,26 +334,26 @@ __metadata:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
     "@math.gl/geospatial": ~5.0.6
-  checksum: 10c0/4685b19057471436ef890c3fefa7726d5d2bf542212b6bba18a84d595c5a64d8fc7e706284c29bc74f4bc8501f67fd7b767e8fbbcab98b820ebff0152cb20b12
+  checksum: 10c0/819e0627585a74d4db3a4ad86a3bd9386198c1c56ab48f18645c7a70a7c01a199a20f6ee9b3ed22f449b45bc48d2e5d923cebc7466623b84e52ab84ec763116d
   languageName: node
   linkType: hard
 
-"@deck.gl/maplibre@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/maplibre@npm:10.0.0-beta.1"
+"@deck.gl/maplibre@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/maplibre@npm:10.0.0-rc.1"
   dependencies:
     "@math.gl/core": "npm:~5.0.6"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
     maplibre-gl: ^4.5.1 || ^5.0.0 || ^6.0.0
-  checksum: 10c0/afec7ec8cea371e589f822ed33818b31062f4345d9b038a189bc710362fcc578f9955d7d38bd25dea000d7a8da717620cafaf8e36acb4ed748ba695636351017
+  checksum: 10c0/065895697bbec1530a158fd26f5ac4bb3df06e2327fa91ffb2e94677cf18e9a30370f08f0036672715c6d66015d9d01864f88c194a06f6e661799b0816f5033a
   languageName: node
   linkType: hard
 
-"@deck.gl/mesh-layers@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/mesh-layers@npm:10.0.0-beta.1"
+"@deck.gl/mesh-layers@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/mesh-layers@npm:10.0.0-rc.1"
   dependencies:
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/scene": "npm:~5.0.10"
@@ -365,13 +365,13 @@ __metadata:
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
     "@luma.gl/shaders": ~10.0.6
-  checksum: 10c0/22808cf25e987b3f315f6a7d9186c62944441bc7f0a395bce943cb23a8f930f787d8d6cfdd3b8711ecdbe0052a7f1cf73c4fc084dc6b356dcb7a6ef53c54148a
+  checksum: 10c0/d1f8f93f7e04957f43fef2a1038789180992ca0410f41165359ec20198e57ae71af74dba6a7c8a2b06774c422d59f492459f8a4fff6fc8ec38b870db2fba8f44
   languageName: node
   linkType: hard
 
-"@deck.gl/react@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/react@npm:10.0.0-beta.1"
+"@deck.gl/react@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/react@npm:10.0.0-rc.1"
   dependencies:
     client-only: "npm:^0.0.1"
     its-fine: "npm:^2.0.0"
@@ -403,13 +403,15 @@ __metadata:
       optional: true
     "@deck.gl/mesh-layers":
       optional: true
-  checksum: 10c0/17d50d64183affd16a2c6d9e86ce823ed2600b18a805c2c2c1ab46f93f1ecc3f6f2b8ea41d42ab5d44dacb261c0120be600b20bc2598ea8e5747a6a8ec692203
+    "@deck.gl/widgets":
+      optional: true
+  checksum: 10c0/198c8051161878b3354b770c1a777a5cf260be3e091da6202bb4731fc42d6726b796cc4e0c61c09292aa6f3b2a52a20ea6c8b484fa368e38495a6cdbd1da6ea3
   languageName: node
   linkType: hard
 
-"@deck.gl/widgets@npm:10.0.0-beta.1":
-  version: 10.0.0-beta.1
-  resolution: "@deck.gl/widgets@npm:10.0.0-beta.1"
+"@deck.gl/widgets@npm:10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "@deck.gl/widgets@npm:10.0.0-rc.1"
   dependencies:
     "@floating-ui/dom": "npm:^1.7.5"
     preact: "npm:^10.17.0"
@@ -417,7 +419,7 @@ __metadata:
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
-  checksum: 10c0/27573307de2f71c6ae341d9a108d63438aab46976cfb294d246686c4226752adf5c11ddbf2df679f3b98509e4aeb4cd1762a062ec0c649214937d65be19c04df
+  checksum: 10c0/bee15339f745a6f54066602b84395a066108f677afbb6e79adac74fbaa35b127bb7f1d14c8046eb1b382ca6cc84d774b63cefc16e5ff0167156ed40c293b7ff7
   languageName: node
   linkType: hard
 
@@ -1887,24 +1889,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"deck.gl@npm:^10.0.0-alpha.4":
-  version: 10.0.0-beta.1
-  resolution: "deck.gl@npm:10.0.0-beta.1"
+"deck.gl@npm:^10.0.0-rc.1":
+  version: 10.0.0-rc.1
+  resolution: "deck.gl@npm:10.0.0-rc.1"
   dependencies:
-    "@deck.gl/aggregation-layers": "npm:10.0.0-beta.1"
-    "@deck.gl/arcgis": "npm:10.0.0-beta.1"
-    "@deck.gl/carto": "npm:10.0.0-beta.1"
-    "@deck.gl/core": "npm:10.0.0-beta.1"
-    "@deck.gl/extensions": "npm:10.0.0-beta.1"
-    "@deck.gl/geo-layers": "npm:10.0.0-beta.1"
-    "@deck.gl/google-maps": "npm:10.0.0-beta.1"
-    "@deck.gl/json": "npm:10.0.0-beta.1"
-    "@deck.gl/layers": "npm:10.0.0-beta.1"
-    "@deck.gl/mapbox": "npm:10.0.0-beta.1"
-    "@deck.gl/maplibre": "npm:10.0.0-beta.1"
-    "@deck.gl/mesh-layers": "npm:10.0.0-beta.1"
-    "@deck.gl/react": "npm:10.0.0-beta.1"
-    "@deck.gl/widgets": "npm:10.0.0-beta.1"
+    "@deck.gl/aggregation-layers": "npm:10.0.0-rc.1"
+    "@deck.gl/arcgis": "npm:10.0.0-rc.1"
+    "@deck.gl/carto": "npm:10.0.0-rc.1"
+    "@deck.gl/core": "npm:10.0.0-rc.1"
+    "@deck.gl/extensions": "npm:10.0.0-rc.1"
+    "@deck.gl/geo-layers": "npm:10.0.0-rc.1"
+    "@deck.gl/google-maps": "npm:10.0.0-rc.1"
+    "@deck.gl/json": "npm:10.0.0-rc.1"
+    "@deck.gl/layers": "npm:10.0.0-rc.1"
+    "@deck.gl/mapbox": "npm:10.0.0-rc.1"
+    "@deck.gl/maplibre": "npm:10.0.0-rc.1"
+    "@deck.gl/mesh-layers": "npm:10.0.0-rc.1"
+    "@deck.gl/react": "npm:10.0.0-rc.1"
+    "@deck.gl/widgets": "npm:10.0.0-rc.1"
     "@loaders.gl/core": "npm:~5.0.10"
     "@luma.gl/core": "npm:~10.0.6"
     "@luma.gl/engine": "npm:~10.0.6"
@@ -1922,7 +1924,7 @@ __metadata:
       optional: true
     react-dom:
       optional: true
-  checksum: 10c0/9e7578b685481872a31bc53e42e80777a01d0fcfb7168a68f3888e46e1f43a820801d4fcd374d57e980323fad96118f5bc4bd4197697b68089201534d47e99ea
+  checksum: 10c0/79c0b3c063778200a89a80178c7a82a1d6e99191098168ad8dc151dc569ab6f71ef78ff7c9c6534102e0c85c57194aca463871857d354273bf4bde82786eb1cc
   languageName: node
   linkType: hard
 
@@ -1937,7 +1939,7 @@ __metadata:
     "@mui/material": "npm:^9.6.0"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
-    deck.gl: "npm:^10.0.0-alpha.4"
+    deck.gl: "npm:^10.0.0-rc.1"
     maplibre-gl: "npm:^5.0.0"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.0"

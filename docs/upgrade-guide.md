@@ -51,7 +51,7 @@ return <DeckGL key={type} device={devicePromise} />;
 
 If your application creates a standalone Deck without supplying a device or context, Deck now prefers WebGPU. To keep WebGL2, set `deviceProps: {type: 'webgl'}`. Use this setting if you pass a canvas that already has a WebGL2 context, or pass a luma.gl `device` directly.
 
-On WebGPU, the `gl` argument to `onBeforeRender` and `onAfterRender` is undefined, and `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
+On WebGPU, `pickAsync: 'sync'` reports an error. See [device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
 Replace `MVTLayer.getRenderedFeatures()` with `await layer.getRenderedFeaturesAsync()` on WebGPU. The synchronous method requires WebGL2.
 
@@ -74,7 +74,7 @@ new Deck({device});
 
 The basemap overlays attach to the map's context themselves and still apply `debug`. Deck no longer sets `_cacheShaders` and `_cachePipelines` on an attached device; luma.gl turns both on by default.
 
-### `onWebGLInitialized` and `context.gl`
+### `onWebGLInitialized`, `context.gl` and `gl` in render callbacks
 
 The deprecated WebGL handles are removed. Read the context from the luma.gl device; `device.handle` is the `WebGL2RenderingContext` when `device.type` is `'webgl'`.
 
@@ -82,6 +82,7 @@ The deprecated WebGL handles are removed. Read the context from the luma.gl devi
 | --- | --- |
 | `Deck` `onWebGLInitialized` prop | `onDeviceInitialized`, which receives the `device` on both backends |
 | `context.gl` in layers and extensions | `context.device` |
+| `gl` in the `onBeforeRender` and `onAfterRender` callbacks | `device` |
 | `gl` in the `ScenegraphLayer` `_imageBasedLightingEnvironment` callback | `device` |
 
 ### Controller transitions
