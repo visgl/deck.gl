@@ -107,7 +107,7 @@ For [Tile2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-lay
 
 ### @deck.gl/react[​](#deckglreact "Direct link to @deck.gl/react")
 
-`@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19.2 or later.
+`@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19 or later.
 
 * The previous API is removed. To move to the renderer, follow [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md).
 * HTML and function children of `DeckGL` move into [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md). A function child of `<Html>` receives the view state of its view:
@@ -184,7 +184,7 @@ Before, the `ZoomWidget` was drawn over the canvas in the top-right corner, on t
 
 ### `deck.gl` package[​](#deckgl-package "Direct link to deckgl-package")
 
-`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
+`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](https://deck.gl/next/docs/api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.0.0`.
 
 ### Custom effects and passes[​](#custom-effects-and-passes "Direct link to Custom effects and passes")
 

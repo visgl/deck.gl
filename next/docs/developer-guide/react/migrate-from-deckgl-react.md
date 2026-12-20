@@ -4,7 +4,7 @@ This page lists the changes to make when you move an app from the deck.gl 9 Reac
 
 ## Requirements[​](#requirements "Direct link to Requirements")
 
-* React 19.2 or later.
+* React 19 or later.
 * deck.gl 10.
 * TypeScript 5.3 or later, if you use TypeScript. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`.
 * A client module: in an app that uses React Server Components, import `DeckGL` from a `'use client'` module. See [Render on the client](https://deck.gl/next/docs/get-started/using-with-react.md#using-deckgl-with-ssr).

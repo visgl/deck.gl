@@ -7,12 +7,12 @@
 This walkthrough uses the deck.gl 10 prerelease. Pin all deck.gl packages, including any base map packages you add, to the same version:
 
 ```
-npm install react@^19.2.0 react-dom@^19.2.0 @deck.gl/react@10.0.0-alpha.3 @deck.gl/core@10.0.0-alpha.3 @deck.gl/layers@10.0.0-alpha.3 @deck.gl/widgets@10.0.0-alpha.3
+npm install react@^19.0.0 react-dom@^19.0.0 @deck.gl/react@10.0.0-alpha.3 @deck.gl/core@10.0.0-alpha.3 @deck.gl/layers@10.0.0-alpha.3 @deck.gl/widgets@10.0.0-alpha.3
 ```
 
 For deck.gl 9.4, follow the [deck.gl 9.4 React walkthrough](https://github.com/visgl/deck.gl/blob/v9.4.2/docs/get-started/using-with-react.md). The v10 React component subpaths used below are not available in v9.
 
-The renderer needs React 19.2 or later, and TypeScript 5.3 or later for its types. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) lists what to install.
+The renderer needs React 19 or later. On React 19.0 and 19.1, npm and pnpm warn that `react-reconciler` expects React 19.2; the renderer works on those versions, so the warning is safe to ignore. It also needs TypeScript 5.3 or later for its types. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) lists what to install.
 
 ## Render on the client[​](#using-deckgl-with-ssr "Direct link to Render on the client")
 
