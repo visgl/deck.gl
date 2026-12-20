@@ -54,12 +54,11 @@ export default class UniformTransitionManager {
     transitions.set(key, transition);
   }
 
+  /** Detach before onInterrupt can install a replacement for the same key. */
   remove(key) {
-    const {transitions} = this;
-    if (transitions.has(key)) {
-      transitions.get(key).cancel();
-      transitions.delete(key);
-    }
+    const transition = this.transitions.get(key);
+    this.transitions.delete(key);
+    transition?.cancel();
   }
 
   update() {

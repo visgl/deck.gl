@@ -230,6 +230,7 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
           currentLayer() && evaluateQueryProps(data, request.queries, functions)
       )
       .then(values => {
+        request.status = 'settled';
         const layer = currentLayer();
         if (layer && values) {
           for (const name of Object.keys(values)) {

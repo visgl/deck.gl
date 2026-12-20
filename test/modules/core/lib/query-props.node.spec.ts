@@ -279,8 +279,8 @@ test('a failed aggregate leaves caller transitions enabled', async () => {
 test('interrupting a transition can invalidate the aggregate before publication', async () => {
   const device = new NullDevice({});
   const manager = new LayerManager(device, {viewport: new Viewport()});
-  const replacement = new AggregateLayer({radiusScale: 3});
-  const onInterrupt = vi.fn(() => manager.setLayers([replacement]));
+  const replacement = new AggregateLayer({radiusScale: 7, transitions: {radiusScale: 1000}});
+  const onInterrupt = vi.fn().mockImplementationOnce(() => manager.setLayers([replacement]));
   const first = new AggregateLayer({
     data: tableFromArrays({v: [5]}),
     transitions: {radiusScale: {duration: 1000, onInterrupt}}
@@ -289,7 +289,9 @@ test('interrupting a transition can invalidate the aggregate before publication'
     manager.setLayers([first]);
     manager.setLayers([first.clone({radiusScale: 3, _queryProps: {radiusScale: 'MAX(v)'}})]);
     await vi.waitFor(() => expect(onInterrupt).toHaveBeenCalledOnce());
-    expect(replacement.props.radiusScale).toBe(3);
+    expect(replacement.props.radiusScale).toBe(7);
+    expect(replacement.hasUniformTransition()).toBe(true);
+    expect(replacement.isLoaded).toBe(true);
   } finally {
     manager.finalize();
     device.destroy();
