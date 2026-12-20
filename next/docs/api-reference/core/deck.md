@@ -711,7 +711,6 @@ Called just before the canvas rerenders.
 Receives a context object with:
 
 * `device` - the luma.gl device used for rendering.
-* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 #### `onAfterRender` (Function)[​](#onafterrender "Direct link to onafterrender")
 
@@ -720,7 +719,6 @@ Called right after the canvas rerenders.
 Receives a context object with:
 
 * `device` - the luma.gl device used for rendering.
-* `gl` (optional) - the WebGL2 context, available only on the WebGL2 backend.
 
 #### `onError` (Function)[​](#onerror "Direct link to onerror")
 
