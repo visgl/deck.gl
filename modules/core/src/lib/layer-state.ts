@@ -66,8 +66,7 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
 
   attributeManager: AttributeManager | null;
   needsRedraw: boolean;
-  /** Explicit update requests are separate from the initial render. */
-  needsUpdate = false;
+  needsUpdate: boolean;
   /**
    * Sublayers rendered in a previous cycle
    */
@@ -123,6 +122,7 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     super(layer);
     this.attributeManager = attributeManager;
     this.needsRedraw = true;
+    this.needsUpdate = true;
     this.subLayers = null;
     this.usesPickingColorCache = false;
     this.disabledPickingIndices = [];
@@ -133,22 +133,6 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
   }
 
   /* Override base Component methods with Layer-specific handling */
-
-  /** Re-evaluate request settings against the caller input, never the overridden data. */
-  protected override _onDerivedPropsChanged(previous: LayerT['props']): void {
-    const layer = this.layer!;
-    const {props} = layer;
-    if (
-      props.query !== previous.query ||
-      props._dataLoadOptions !== previous._dataLoadOptions ||
-      (props.query &&
-        (props.fetch !== previous.fetch ||
-          props.loaders !== previous.loaders ||
-          props.loadOptions !== previous.loadOptions))
-    ) {
-      this.setAsyncProps(layer._originalProps, true);
-    }
-  }
 
   /** Reloads the same layer's data if its query parser is replaced or installed. */
   refreshQueryParser(): void {

@@ -28,7 +28,7 @@ export class CascadeCasterPass extends LayersPass {
     this._drawIntoPass(view.renderPass, viewport, {
       ...options,
       pass: 'shadow',
-      target: view.framebuffer,
+      framebuffer: view.framebuffer,
       effects: undefined,
       shaderModuleProps: {
         // A depth attachment cannot be bound for sampling in the same pass.

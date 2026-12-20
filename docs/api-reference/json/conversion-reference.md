@@ -7,12 +7,20 @@ description: "Reference for the @deck.gl/json prefixes: @@type, @@function, @@# 
 | Prefix | Description | Example usage |
 | --- | --- | --- |
 | `@@type` | Interpret a string as a JavaScript class or React component, resolving in the JSONConfiguration. | `"@@type": "ScatterplotLayer"`
-| `@@function` | Interpret a string as a JavaScript function, resolving in the JSONConfiguration. | `"@@function": "calculateRadius"`
+| `@@function` | Call a function registered in the JSONConfiguration, passing the object's other keys as its argument, and use the return value. | `"@@function": "calculateRadius"`
 | `@@=` | Interpret the rest of the string as a function, parsing unquoted character strings as identifiers | `"@@=[lng, lat]"`
 | `@@#` | Interpret the rest of the string as a constant, resolving in the JSON configuration | `"@@#MapController"`
 | `@@#<enum-name>.<enum-value>` | Interpret the rest of the string as a enumeration, resolving in the JSON configuration | `"@@#GL.ONE"`
 
-The @deck.g/json framework inspects the "raw" parsed JSON data structure before supplying it to deck.gl as props. This conversion process replaces certain objects in the structure with instances of objects.
+The @deck.gl/json framework inspects the "raw" parsed JSON data structure before supplying it to deck.gl as props. This conversion process replaces certain objects in the structure with instances of objects.
+
+For each value in the JSON, `JSONConverter.convert()` does one of the following:
+
+1. An object with `@@type` becomes a class instance, such as `new ScatterplotLayer({...})`. Its other keys are converted first and become the constructor props.
+2. An object with `@@function` is replaced by the return value of the named function.
+3. A string starting with `@@=` becomes an accessor function.
+4. A string starting with `@@#` is replaced by a constant or enumeration value.
+5. Everything else, such as numbers, plain strings and plain objects like `{"sql": "..."}`, is kept as is.
 
 ## Classes and using `@@type`
 
@@ -54,7 +62,7 @@ it will replace the layers descriptor with
 }
 ```
 
-A warning will be raised if the named layer is not registered.
+A warning will be raised if the named layer is not registered, and the object is replaced with `null`.
 
 Whenever the `JSONConverter` component finds the `@@type` field, it looks into the "class catalog"
 like that in the configuration object above. These classes can be layers, views, or other objects,
@@ -263,15 +271,19 @@ Functions are parsed from value strings with a `@@=` prefix.
         "getPosition": "@@=[lng, lat]",
 ```
 
-In this case, a function is generated of the format `(datum) => [datum["lng"], datum["lng"]]`, reading
+In this case, a function is generated of the format `(datum) => [datum["lng"], datum["lat"]]`, reading
 from the JSON data rows.
 
 Passing `@@=-` will simply return a function of the format `(datum) => (datum)`. For example, if data were
 an array of coordinates (e.g., `[[0, 1], [0, 5]]`), passing `@@=-` would return those values.
 
-The default `@@=` accessor uses math.gl expressions. It supports Boolean operators, inline conditionals,
-arithmetic, and property access. Nested paths such as `@@=properties.height` return `undefined` when an
-intermediate property is missing. The accessor rejects function calls in expressions.
+Expressions cannot call functions: `"@@=Math.round(value)"` throws an error during conversion, so JSON
+cannot run code. If you need logic that an expression cannot express, register your accessor function in
+`constants` and refer to it with `@@#`, for example `"getRadius": "@@#getStationRadius"`.
+
+`@@=` expressions can use arithmetic (`+`, `-`, `*`, `/`, `%`), comparisons (`>`, `<=`, `===`), `&&`, `||`, `!`,
+the `? :` conditional, array literals such as `[lng, lat]`, and dot paths such as `properties.height`. A dot
+path returns `undefined` if a step along the way is missing, instead of throwing.
 For example, the following are all valid functions–
 
 ```json
@@ -283,7 +295,39 @@ For example, the following are all valid functions–
 Each would be evaluated to an expression equivalent to–
 
 ```javascript
-datum => [datum.lng, datum.lat, altitudeMeters / 1000]
+datum => [datum.lng, datum.lat, datum.altitudeMeters]
 datum => [datum.color / 255, 200, 20]
 datum => datum.value > 10 ? [255, 0, 0] : [0, 255, 200]
 ```
+
+## Arrow data and SQL
+
+When a layer's data is an [Apache Arrow](../../developer-guide/using-with-arrow.md) table, deck.gl can compute layer values with SQL instead of JavaScript. Two props carry SQL:
+
+- [`query`](../core/layer.md#query) - a SQL string that selects, filters or groups the rows the layer draws.
+- [SQL accessors](../core/layer.md#sql-accessor-inputs) - an accessor value of the form `{"sql": "..."}` that computes one value per row.
+
+Both are plain JSON values, so they need no `@@` prefix. `JSONConverter` passes them to the layer unchanged, and the layer runs the SQL after its data loads.
+
+```json
+{
+  "@@type": "ScatterplotLayer",
+  "data": "stations.arrow",
+  "getPosition": {"sql": "FLOAT64x2(longitude, latitude)"},
+  "getFillColor": {"sql": "SCALE_COLOR(visits, DOMAIN(visits), PALETTE('viridis'))"},
+  "getRadius": 200
+}
+```
+
+The layer still needs its `data` to load as an Arrow table, and JSON text cannot hold one. The application has to supply it, for example by setting `data` in a `preProcessClassProps` hook or by configuring a loader that reads the URL as Arrow. See [`query`](../core/layer.md#query) for the data inputs SQL accepts.
+
+`@@=` and `{"sql": "..."}` look alike but work differently:
+
+| | `@@=` expression | `{"sql": "..."}` accessor |
+| --- | --- | --- |
+| Example | `"@@=[lng, lat]"` | `{"sql": "FLOAT64x2(lng, lat)"}` |
+| Language | JavaScript-like expression | SQL expression |
+| Converted by | `JSONConverter`, into a JavaScript function | the layer, after `data` loads |
+| Reads from | one row object at a time | the loaded Arrow table |
+
+Use `@@=` when `data` is an array of JSON objects. Use `{"sql": "..."}` when `data` is an Arrow table.

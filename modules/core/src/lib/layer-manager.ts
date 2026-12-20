@@ -422,8 +422,7 @@ export default class LayerManager {
     // Allocate array for generated layers
     const generatedLayers: Layer[] = [];
 
-    // Consume the current pass before matching. Only new requests can schedule another.
-    this._needsUpdate = false;
+    // Match sublayers
     this._updateSublayersRecursively(newLayers, oldLayerMap, generatedLayers);
 
     // Finalize unmatched layers
@@ -431,10 +430,6 @@ export default class LayerManager {
 
     let needsUpdate: string | false = false;
     for (const layer of generatedLayers) {
-      if (this._needsUpdate && layer.internalState?.needsUpdate) {
-        needsUpdate = this._needsUpdate;
-        break;
-      }
       if (layer.hasUniformTransition()) {
         needsUpdate = `Uniform transition in ${layer}`;
         break;
@@ -521,8 +516,7 @@ export default class LayerManager {
     return undefined;
   }
 
-  /** @internal Resolve the effective coordinate system before preparing layer positions. */
-  _resolveLayerCrs(layer: Layer, initialViewport?: Viewport): boolean {
+  private _resolveLayerCrs(layer: Layer, initialViewport?: Viewport): boolean {
     const viewport = layer.internalState?.viewport || initialViewport || this.context.viewport!;
     const coordinateSystem =
       (layer.props.coordinateSystem ?? 'default') === 'default'

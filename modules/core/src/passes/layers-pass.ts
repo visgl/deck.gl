@@ -45,8 +45,8 @@ const PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {
 };
 
 export type LayersPassRenderOptions = {
-  /** @deprecated TODO v9 recommend we rename this to framebuffer to minimize confusion */
-  target?: Framebuffer | null;
+  /** Framebuffer to draw into. Defaults to the canvas context's current framebuffer. */
+  framebuffer?: Framebuffer | null;
   /** Canvas context that provides framebuffer dimensions and pixel conversion. */
   canvasContext?: CanvasContext | PresentationContext;
   isPicking?: boolean;
@@ -121,7 +121,7 @@ export default class LayersPass extends Pass {
   private _renderLayers(options: LayersPassRenderOptions): RenderStats[] {
     this._activatedLayers.clear();
     const {canvasContext = this.device.canvasContext!} = options;
-    const framebuffer = options.target ?? canvasContext.getCurrentFramebuffer();
+    const framebuffer = options.framebuffer ?? canvasContext.getCurrentFramebuffer();
     if (!framebuffer) {
       return [];
     }
@@ -187,7 +187,7 @@ export default class LayersPass extends Pass {
               const stats = this._drawLayersInViewport(
                 renderPass,
                 {
-                  target: framebuffer,
+                  framebuffer,
                   canvasContext,
                   shaderModuleProps,
                   viewport: subViewport,
@@ -230,7 +230,7 @@ export default class LayersPass extends Pass {
       layers,
       shaderModuleProps = {},
       canvasContext = this.device.canvasContext!,
-      target
+      framebuffer
     } = options;
     this._activatedLayers.clear();
     this._lastRenderIndex = -1;
@@ -242,13 +242,13 @@ export default class LayersPass extends Pass {
         layers,
         shaderModuleProps,
         canvasContext,
-        target,
+        framebuffer,
         viewport,
         pass: options.pass || 'unknown',
         normalizedColors: options.normalizedColors
       },
       drawLayerParams,
-      target ? [0, 0, target.width, target.height] : undefined
+      framebuffer ? [0, 0, framebuffer.width, framebuffer.height] : undefined
     );
   }
 
@@ -343,7 +343,7 @@ export default class LayersPass extends Pass {
       layers,
       shaderModuleProps: globalModuleParameters,
       pass,
-      target,
+      framebuffer,
       canvasContext,
       viewport,
       view,
@@ -353,7 +353,7 @@ export default class LayersPass extends Pass {
       layers: Layer[];
       shaderModuleProps: Record<string, any>;
       pass: string;
-      target?: Framebuffer | null;
+      framebuffer?: Framebuffer | null;
       canvasContext: CanvasContext | PresentationContext;
       viewport: Viewport;
       view?: View;
@@ -368,7 +368,7 @@ export default class LayersPass extends Pass {
       getGLViewport(this.device, {
         canvasContext,
         shaderModuleProps: globalModuleParameters,
-        target,
+        framebuffer,
         viewport
       });
 
@@ -407,7 +407,7 @@ export default class LayersPass extends Pass {
         }
 
         const clearRenderPass = this.device.beginRenderPass({
-          framebuffer: target,
+          framebuffer,
           parameters: {
             viewport: glViewport,
             scissorRect: glViewport
@@ -661,12 +661,12 @@ function getGLViewport(
   {
     canvasContext = device.canvasContext!,
     shaderModuleProps,
-    target,
+    framebuffer,
     viewport
   }: {
     canvasContext?: CanvasContext | PresentationContext;
     shaderModuleProps: any;
-    target?: Framebuffer | null;
+    framebuffer?: Framebuffer | null;
     viewport: Viewport;
   }
 ): [number, number, number, number] {
@@ -675,7 +675,7 @@ function getGLViewport(
 
   // Default framebuffer is used when writing to canvas
   const [, drawingBufferHeight] = canvasContext.getDrawingBufferSize();
-  const height = target ? target.height : drawingBufferHeight;
+  const height = framebuffer ? framebuffer.height : drawingBufferHeight;
 
   // Viewports are in top-left CSS coordinates. WebGPU framebuffers also have a top-left origin,
   // WebGL framebuffers have a bottom-left origin.
