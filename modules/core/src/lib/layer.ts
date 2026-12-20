@@ -290,7 +290,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
   static layerName: string = 'Layer';
 
   /** Framework-owned lifecycle state maintained by the layer manager. */
-  declare internalState: LayerState<this> | null;
+  internalState: LayerState<this> | null = null;
 
   /** Tracks the layer’s current lifecycle stage. */
   lifecycle: Lifecycle = LIFECYCLE.NO_STATE; // Helps track and debug the life cycle of the layers
@@ -429,8 +429,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.internalState
       ? !this.#coordinateSystemLoading &&
           !this.internalState.isAsyncPropLoading() &&
-          !this.internalState.queryPropsRequest?.pending &&
-          !this.internalState.accessorQueries?.pending
+          !this.internalState.hasPendingQueries
       : false;
   }
 
@@ -926,9 +925,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.context.viewport);
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
+      this.internalState.onPropsUpdated = layer => layer.#onPropsUpdated();
 
       // Ensure any async props are updated
-      const initialProps = this.props;
       this.internalState.setAsyncProps(this.props);
 
       // Call subclass lifecycle methods
@@ -938,12 +937,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       for (const extension of this.props.extensions) {
         extension.initializeState.call(this, this.context, extension);
       }
-
-      // Initial overrides define the starting values. Only subsequent writes transition.
-      this.internalState.onEffectivePropsUpdated = (layer, props, oldProps) => {
-        layer.#diffProps(props, oldProps);
-        layer.setNeedsUpdate();
-      };
+      // End subclass lifecycle methods
 
       // initializeState callback tends to clear state
       this.setChangeFlags({
@@ -953,9 +947,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         extensionsChanged: true
       });
 
-      if (!areCRSEqual(initialProps.coordinateSystem, this.props.coordinateSystem)) {
-        this.context.layerManager._resolveLayerCrs(this, initialViewport);
-      }
       this._update();
     } finally {
       this.context.viewport = previousViewport;
@@ -981,20 +972,11 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // We keep the state ref on old layers to support async actions
     // oldLayer.state = null;
 
-    // Synchronous onDataLoad callbacks can publish overrides during ownership transfer.
-    const previous = oldLayer.props;
-    this.internalState.deferDerivedProps = true;
-    try {
-      this.internalState.setAsyncProps(this.props);
-      this.#updateAccessorQueries();
-    } finally {
-      // Include synchronous overrides in the single diff below.
-      this.internalState.flushDerivedProps(false);
-    }
-    if (this.internalState.hasOverriddenChanges(this._originalProps)) {
-      this.setChangeFlags({propsChanged: 'overridden input changed'});
-    }
-    this.#diffProps(this.props, this.internalState.getPropsForDiff(previous));
+    // Ensure any async props are updated
+    this.internalState.setAsyncProps(this.props);
+
+    this.#updateAccessorQueries();
+    this.#diffProps(this.props, this.internalState.getLastProps() as Layer<PropsT>['props']);
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
@@ -1007,12 +989,9 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       return;
     this.#updatePreprojection(this.internalState?.viewport || this.context.viewport);
     this.#updateAccessorQueries();
-    this.#updateQueryProps();
+    this.internalState.updateQueryProps();
     // Keep the current attributes until the new rows and SQL columns can be applied together.
-    if (
-      this.internalState.accessorQueries?.pending ||
-      this.internalState.queryPropsRequest?.pending
-    ) {
+    if (this.internalState.hasPendingQueries) {
       return;
     }
     // Call subclass lifecycle method
@@ -1030,12 +1009,16 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const internalState = this.internalState as LayerState<this>;
 
     const currentViewport = context.viewport;
-    // Transition callbacks may publish values before updateState runs.
-    internalState.deferDerivedProps = true;
+    const propsInTransition = this.#updateUniformTransition();
+    internalState.propsInTransition = propsInTransition;
+    // Use the first eligible viewport retained by this layer for lifecycle updates
+    // In multi-view applications, a layer may only be drawn in one of the views
+    // Which would make the "active" viewport different from the shared context
+    context.viewport = internalState.viewport || currentViewport;
+    // Overwrite this.props during update to use in-transition prop values
+    this.props = propsInTransition;
+
     try {
-      internalState.propsInTransition = this.#updateUniformTransition();
-      context.viewport = internalState.viewport || currentViewport;
-      this.props = internalState.propsInTransition;
       const updateParams = this.#getUpdateParams();
       const oldModels = this.getModels();
       const coordinateSystemChanged = !areCRSEqual(
@@ -1099,8 +1082,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       internalState.needsUpdate = false;
       internalState.preprojectionChanged = false;
       internalState.resetOldProps();
-      internalState.flushDerivedProps();
-      internalState.needsFollowUp = internalState.needsUpdate;
     }
   }
 
@@ -1150,7 +1131,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // `internalState.propsInTransition` could be missing if `updateState` failed
     // @ts-ignore (TS2339) internalState is alwasy defined when this method is called
     this.props = this.internalState.propsInTransition || currentProps;
-    this.internalState!.deferDerivedProps = true;
 
     try {
       // TODO/ib - hack move to luma Model.draw
@@ -1177,7 +1157,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.#drawWithRenderPassParameters(opts);
     } finally {
       this.props = currentProps;
-      this.internalState!.flushDerivedProps();
     }
 
     // End lifecycle method
@@ -1699,93 +1678,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return changed || geometryChanged;
   }
 
-  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
-  #getSQLFunctions() {
-    return Array.from(
-      new Map(
-        [...(this.context.sqlFunctions ?? []), ...(this.props.sqlFunctions ?? [])].map(fn => [
-          fn.name.toUpperCase(),
-          fn
-        ])
-      ).values()
-    );
-  }
-
-  /** Publish aggregate values only while this request still belongs to the current layer. */
-  #updateQueryProps(): void {
-    const state = this.internalState!;
-    const previous = state.queryPropsRequest;
-    const {data, _queryProps: queries} = this.props;
-    if (
-      !queries ||
-      !Object.keys(queries).length ||
-      data == null ||
-      (Array.isArray(data) && data.length === 0) ||
-      (state.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(data)))
-    ) {
-      if (previous) {
-        state.queryPropsRequest = undefined;
-        this._setDerivedProps(null);
-      }
-      return;
-    }
-    const functions = this.#getSQLFunctions();
-    if (
-      previous &&
-      previous.source === data &&
-      deepEqual(previous.queries, queries, 1) &&
-      deepEqual(previous.functions, functions, 1)
-    )
-      return;
-
-    const request = {
-      source: data,
-      queries: {...queries},
-      functions,
-      initial: previous?.initial ?? true,
-      pending: true
-    };
-    state.queryPropsRequest = request;
-    const currentLayer = () => {
-      const layer = state.layer;
-      return state.queryPropsRequest === request &&
-        layer?.props.data === data &&
-        deepEqual(layer?.props._queryProps, queries, 1) &&
-        deepEqual(layer.#getSQLFunctions(), functions, 1)
-        ? layer
-        : null;
-    };
-    void import('../arrow/query-props')
-      .then(
-        ({evaluateQueryProps}) =>
-          currentLayer() && evaluateQueryProps(data, request.queries, functions)
-      )
-      .then(values => {
-        request.pending = false;
-        const layer = currentLayer();
-        if (layer && values) {
-          for (const name of Object.keys(values)) {
-            const type = layer.props[PROP_TYPES_SYMBOL][name];
-            if (type?.type !== 'number' || type.async) {
-              throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
-            }
-          }
-          layer._setDerivedProps(values as Partial<this['props']>);
-          request.initial = false;
-          layer.setNeedsUpdate();
-        }
-      })
-      .catch(error => {
-        request.pending = false;
-        const layer = currentLayer();
-        if (layer) {
-          layer._setDerivedProps(null);
-          layer.setNeedsUpdate();
-          layer.raiseError(error, 'evaluating _queryProps');
-        }
-      });
-  }
-
   /** Evaluates opted-in SQL accessors against the loaded data, preserving source row order. */
   #updateAccessorQueries(): void {
     const state = this.internalState!;
@@ -1804,7 +1696,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       return;
     }
     const parseExpression = this.context.sqlParser?.parseExpression;
-    const functions = this.#getSQLFunctions();
+    const functions = state.getSQLFunctions();
     const expressions = Object.fromEntries(
       Object.entries(queries).map(([name, query]) => [name, query.sql])
     );
@@ -1815,7 +1707,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
         inputs &&
         layer.props.data === source &&
         layer.context.sqlParser?.parseExpression === parseExpression &&
-        deepEqual(layer.#getSQLFunctions(), functions, 1) &&
+        deepEqual(state.getSQLFunctions(), functions, 1) &&
         Object.keys(inputs).length === Object.keys(expressions).length &&
         Object.entries(expressions).every(([name, sql]) => inputs[name]?.sql === sql)
       );
@@ -2056,8 +1948,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     // trigger uniform transitions
     if (changeFlags.transitionsChanged) {
       for (const key in changeFlags.transitionsChanged) {
-        const request = this.internalState?.queryPropsRequest;
-        if (request?.initial && !request.pending && Object.hasOwn(request.queries, key)) continue;
+        if (this.internalState?.isInitialQueryProp(key)) continue;
         // prop changed and transition is enabled
         // @ts-ignore (TS2531) internalState is always defined when this method is called
         this.internalState.uniformTransitions.add(
@@ -2110,6 +2001,13 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
 
     this.internalState.needsRedraw = this.internalState.needsRedraw && !opts.clearRedrawFlags;
     return redraw;
+  }
+
+  /** Diff resolved props on the current layer. */
+  #onPropsUpdated(): void {
+    // @ts-ignore TS2531 this method can only be called internally with internalState assigned
+    this.#diffProps(this.props, this.internalState.getLastProps());
+    this.setNeedsUpdate();
   }
 }
 

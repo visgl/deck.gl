@@ -118,7 +118,8 @@ for (const interleaved of [false, true]) {
             resolve();
           };
           overlay.setProps({
-            onAfterRender: ({gl}) => {
+            onAfterRender: ({device: renderDevice}) => {
+              const gl = renderDevice?.handle as WebGL2RenderingContext | undefined;
               const deck = overlay._deck;
               // isLoaded stays false until the layer manager has taken up this case's label
               if (!gl || !deck?.isInitialized || !label.isLoaded) {

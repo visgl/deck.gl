@@ -13,7 +13,6 @@ import {
 } from './constants';
 import type {Vector} from 'apache-arrow';
 import {PropType} from './prop-types';
-import type ComponentState from './component-state';
 import {createProps} from './create-props';
 
 let counter = 0;
@@ -34,13 +33,11 @@ export default class Component<PropsT extends {} = {}> {
   static defaultProps: Readonly<{}> = {};
 
   id: string;
-  /** Values currently exposed to lifecycle methods and other consumers. */
+  /** Effective values read by lifecycle consumers. */
   props: StatefulComponentProps<PropsT>;
-  /** @internal Caller props retained for cloning and clearing derived values. */
+  /** @internal Caller props retained for cloning and clearing resolved overrides. */
   readonly _originalProps: StatefulComponentProps<PropsT>;
   count: number;
-  /** State attached by the lifecycle owner during initialization. */
-  internalState: ComponentState<this> | null = null;
 
   constructor(...propObjects: Partial<PropsT>[]) {
     // Merge supplied props with default props and freeze them.
@@ -50,15 +47,6 @@ export default class Component<PropsT extends {} = {}> {
 
     this.id = this.props.id; // The layer's id, used for matching with layers from last render cycle
     this.count = counter++; // Keep track of how many layer instances you are generating
-  }
-
-  /**
-   * @internal Replace effective prop values without changing caller inputs or starting new loads.
-   * Calls during update or draw take effect on the following update.
-   * Pass null to clear overrides. Requires initialized lifecycle state.
-   */
-  protected _setDerivedProps(overrides: Partial<PropsT> | null): void {
-    this.internalState?._setDerivedProps(overrides as Partial<this['props']> | null);
   }
 
   // clone this layer with modified props

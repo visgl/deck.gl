@@ -430,11 +430,6 @@ export default class LayerManager {
 
     let needsUpdate: string | false = false;
     for (const layer of generatedLayers) {
-      if (layer.internalState?.needsFollowUp) {
-        layer.internalState.needsFollowUp = false;
-        needsUpdate = 'derived props changed';
-        break;
-      }
       if (layer.hasUniformTransition()) {
         needsUpdate = `Uniform transition in ${layer}`;
         break;
@@ -521,8 +516,7 @@ export default class LayerManager {
     return undefined;
   }
 
-  /** @internal Resolve the effective coordinate system before preparing layer positions. */
-  _resolveLayerCrs(layer: Layer, initialViewport?: Viewport): boolean {
+  private _resolveLayerCrs(layer: Layer, initialViewport?: Viewport): boolean {
     const viewport = layer.internalState?.viewport || initialViewport || this.context.viewport!;
     const coordinateSystem =
       (layer.props.coordinateSystem ?? 'default') === 'default'

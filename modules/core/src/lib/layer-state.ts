@@ -6,6 +6,8 @@
 import type {ResolvedScale} from '@math.gl/core/color';
 import type {CRSDescriptor} from '@math.gl/geospatial/projection-core';
 import {compareLoaderOptions} from '@loaders.gl/core';
+import {PROP_TYPES_SYMBOL} from '../lifecycle/constants';
+import {deepEqual} from '../utils/deep-equal';
 import ComponentState, {type StreamProcessor} from '../lifecycle/component-state';
 import type {ArrowStreamProcessor} from '../arrow/arrow-stream-processor';
 import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
@@ -37,7 +39,7 @@ export type ChangeFlags = {
 
 export default class LayerState<LayerT extends Layer> extends ComponentState<LayerT> {
   /** Aggregate request shared by successive owners of this state. */
-  queryPropsRequest?: {
+  private queryPropsRequest?: {
     /** Resolved data identity used to detect replacement tables. */
     source: unknown;
     /** Expression snapshot used to recognize equivalent requests on replacement layers. */
@@ -81,8 +83,6 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
   attributeManager: AttributeManager | null;
   needsRedraw: boolean;
   needsUpdate: boolean;
-  /** An override published after update cleanup requires one more pass. */
-  needsFollowUp = false;
   /**
    * Sublayers rendered in a previous cycle
    */
@@ -148,23 +148,116 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
     return this.component;
   }
 
-  /* Override base Component methods with Layer-specific handling */
-
-  /** Re-evaluate request settings against the caller input, never the overridden data. */
-  protected override _onDerivedPropsChanged(previous: LayerT['props']): void {
+  /** Merges Deck and layer declarations by SQL name, with the layer taking precedence. */
+  getSQLFunctions() {
     const layer = this.layer!;
-    const {props} = layer;
-    if (
-      props.query !== previous.query ||
-      props._dataLoadOptions !== previous._dataLoadOptions ||
-      (props.query &&
-        (props.fetch !== previous.fetch ||
-          props.loaders !== previous.loaders ||
-          props.loadOptions !== previous.loadOptions))
-    ) {
-      this.setAsyncProps(layer._originalProps, true);
-    }
+    return Array.from(
+      new Map(
+        [...(layer.context.sqlFunctions ?? []), ...(layer.props.sqlFunctions ?? [])].map(fn => [
+          fn.name.toUpperCase(),
+          fn
+        ])
+      ).values()
+    );
   }
+
+  /** Keep attributes and aggregate values from the same input together. */
+  get hasPendingQueries(): boolean {
+    return Boolean(this.accessorQueries?.pending || this.queryPropsRequest?.pending);
+  }
+
+  /** The first aggregate establishes a target without animating from the caller default. */
+  isInitialQueryProp(key: string): boolean {
+    const request = this.queryPropsRequest;
+    return Boolean(request?.initial && !request.pending && Object.hasOwn(request.queries, key));
+  }
+
+  /**
+   * Start one aggregate evaluation per published table and SQL configuration.
+   * Only this producer restricts targets to numeric props. ComponentState receives
+   * resolved values and has no knowledge of SQL, pending requests or animation.
+   * Recheck ownership on completion because layers can be replaced or finalized.
+   */
+  updateQueryProps(): void {
+    const previous = this.queryPropsRequest;
+    const layer = this.layer;
+    if (!layer || (!previous && !layer.props._queryProps)) return;
+    const {data, _queryProps: queries} = layer.props;
+    if (
+      !queries ||
+      !Object.keys(queries).length ||
+      data == null ||
+      (Array.isArray(data) && data.length === 0) ||
+      (this.isAsyncPropLoading('data') && !isArrowTable(unwrapLoaderArrowResult(data)))
+    ) {
+      if (previous) {
+        this.queryPropsRequest = undefined;
+        this.setDerivedProps(null);
+      }
+      return;
+    }
+    const functions = this.getSQLFunctions();
+    if (
+      previous &&
+      previous.source === data &&
+      deepEqual(previous.queries, queries, 1) &&
+      deepEqual(previous.functions, functions, 1)
+    )
+      return;
+
+    const request = {
+      source: data,
+      queries: {...queries},
+      functions,
+      initial: previous?.initial ?? true,
+      pending: true
+    };
+    this.queryPropsRequest = request;
+    const currentLayer = () => {
+      const layer = this.layer;
+      return this.queryPropsRequest === request &&
+        layer?.props.data === data &&
+        deepEqual(layer?.props._queryProps, queries, 1) &&
+        deepEqual(this.getSQLFunctions(), functions, 1)
+        ? layer
+        : null;
+    };
+    void import('../arrow/query-props')
+      .then(
+        ({evaluateQueryProps}) =>
+          currentLayer() && evaluateQueryProps(data, request.queries, functions)
+      )
+      .then(values => {
+        request.pending = false;
+        const layer = currentLayer();
+        if (layer && values) {
+          for (const name of Object.keys(values)) {
+            const type = layer.props[PROP_TYPES_SYMBOL][name];
+            if (type?.type !== 'number' || type.async) {
+              throw new Error(`_queryProps.${name} requires a synchronous numeric prop`);
+            }
+          }
+          // A transition can already be running, even if the result equals its target.
+          if (request.initial) {
+            for (const name of Object.keys(values)) this.uniformTransitions.remove(name);
+          }
+          this.setDerivedProps(values as Partial<LayerT['props']>);
+          request.initial = false;
+          layer.setNeedsUpdate();
+        }
+      })
+      .catch(error => {
+        request.pending = false;
+        const layer = currentLayer();
+        if (layer) {
+          this.setDerivedProps(null);
+          layer.setNeedsUpdate();
+          layer.raiseError(error, 'evaluating _queryProps');
+        }
+      });
+  }
+
+  /* Override base Component methods with Layer-specific handling */
 
   /** Reloads the same layer's data if its query parser is replaced or installed. */
   refreshQueryParser(): void {

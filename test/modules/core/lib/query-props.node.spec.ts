@@ -228,3 +228,28 @@ test('aggregate transitions start only on later results and respect SQL function
     device.destroy();
   }
 });
+
+test.each([5, 10])('the first aggregate cancels a caller transition to %i', async radiusScale => {
+  const device = new NullDevice({});
+  const manager = new LayerManager(device, {viewport: new Viewport()});
+  const onInterrupt = vi.fn();
+  const first = new AggregateLayer({
+    data: tableFromArrays({v: [5]}),
+    radiusScale: 1,
+    transitions: {radiusScale: {duration: 1000, onInterrupt}}
+  });
+  try {
+    manager.setLayers([first]);
+    const next = first.clone({radiusScale, _queryProps: {radiusScale: 'MAX(v)'}});
+    manager.setLayers([next]);
+    expect(next.hasUniformTransition()).toBe(true);
+    await vi.waitFor(() => expect(next.isLoaded).toBe(true));
+    manager.updateLayers();
+    expect(onInterrupt).toHaveBeenCalledOnce();
+    expect(next.hasUniformTransition()).toBe(false);
+    expect(next.internalState!.propsInTransition?.radiusScale).toBe(5);
+  } finally {
+    manager.finalize();
+    device.destroy();
+  }
+});

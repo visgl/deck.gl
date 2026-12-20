@@ -171,33 +171,3 @@ test('URL queries use a custom fetch and refresh when it changes', async () => {
   await vi.waitFor(() => expect(state.getAsyncProp('data').get(0)?.value).toBe(3));
   expect(replacement).toHaveBeenCalledOnce();
 });
-
-test('effective queries refresh a reused layer and restore the original table', async () => {
-  const device = new NullDevice({});
-  const manager = new LayerManager(device, {viewport: new Viewport()});
-  const data = tableFromArrays({value: [1, 2]});
-  const layer = new QueryLayer({
-    data,
-    dataTransform: table =>
-      tableFromArrays({
-        value: Array.from((table as typeof data).getChild('value')!, (v: number) => v * 10)
-      })
-  });
-  try {
-    manager.setLayers([layer]);
-    for (const value of [2, 1]) {
-      layer.internalState!._setDerivedProps({query: `SELECT * WHERE value = ${value}`});
-      manager.updateLayers();
-      await vi.waitFor(() => expect((layer.props.data as typeof data).numRows).toBe(1));
-      await vi.waitFor(() =>
-        expect((layer.props.data as typeof data).get(0)?.value).toBe(value * 10)
-      );
-    }
-    layer.internalState!._setDerivedProps(null);
-    manager.updateLayers();
-    expect(Array.from((layer.props.data as typeof data).getChild('value')!)).toEqual([10, 20]);
-  } finally {
-    manager.finalize();
-    device.destroy();
-  }
-});

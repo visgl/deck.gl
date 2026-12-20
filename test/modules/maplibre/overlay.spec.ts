@@ -365,7 +365,8 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
         const overlay = new MapLibreOverlay({
           interleaved,
           device: interleaved ? undefined : device,
-          onAfterRender: ({gl}) => {
+          onAfterRender: ({device: renderDevice}) => {
+            const gl = renderDevice?.handle as WebGL2RenderingContext | undefined;
             if (!gl || interleaved) {
               return;
             }

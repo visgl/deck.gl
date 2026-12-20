@@ -294,13 +294,16 @@ test('AttributeManager buffer groups are shared across model step modes', () => 
     {a: 3, b: 4}
   ]);
 
-  // Layer.updateAttributes uploads once, then binds each model without reporting new changes.
-  attributeManager.getBufferGroupBindings(attributeManager.getAttributes());
-  const instancedBindings = attributeManager.getBufferGroupBindings({}, {isInstanced: true});
+  const attributes = attributeManager.getAttributes();
+  const instancedBindings = attributeManager.getBufferGroupBindings(attributes, {
+    isInstanced: true
+  });
   const packedBuffer = instancedBindings.buffers['group-a'];
   const deleteSpy = vi.spyOn(packedBuffer, 'delete');
 
-  const vertexBindings = attributeManager.getBufferGroupBindings({}, {isInstanced: false});
+  const vertexBindings = attributeManager.getBufferGroupBindings(attributes, {
+    isInstanced: false
+  });
 
   expect(instancedBindings.bufferLayouts[0].stepMode).toBe('instance');
   expect(vertexBindings.bufferLayouts[0].stepMode).toBe('vertex');
