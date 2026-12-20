@@ -166,10 +166,18 @@ In a reverse-controlled map, deck.gl owns the camera and the base map follows it
 a minimap or in several views that each have a base map.
 
 Render the map in [`<Html behind viewId>`](../../api-reference/react/html.md), which places it in
-the view's area under the deck.gl canvas. An [`<Html>` function child](../../api-reference/react/html.md#children)
-receives the view's view state, which react-map-gl's `Map` takes as props. React Map GL 8.2 and
-later reads the camera itself, so `<Html behind><Map interactive={false} /></Html>` needs no
-function child. The map renders in the same frame as deck.gl, so it stays in step with the layers. The
+the view's area under the deck.gl canvas. React Map GL 8.2 and later follows the view's camera
+without props:
+
+```tsx
+<Html behind viewId="minimap">
+  <Map mapStyle={MAP_STYLE} interactive={false} />
+</Html>;
+```
+
+With other map components, or an earlier React Map GL, use an
+[`<Html>` function child](../../api-reference/react/html.md#children), which receives the view's
+view state to pass to the map as props. The map renders in the same frame as deck.gl, so it stays in step with the layers. The
 [MapLibre](../base-maps/using-with-maplibre.md#example-reverse-controlled) and
 [Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 
