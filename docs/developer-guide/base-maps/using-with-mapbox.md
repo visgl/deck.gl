@@ -138,7 +138,7 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 <Tabs groupId="language">
   <TabItem value="scripting" label="Scripting">
 
-```js
+```html
 <script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet" />

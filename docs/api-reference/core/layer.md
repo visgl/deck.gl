@@ -98,7 +98,7 @@ Whether the layer is visible. Under most circumstances, using `visible` prop to 
 
 ```ts
 const layers = [
-  new MyLayer({data: ..., visible: showMyLayer})
+  new MyLayer({data, visible: showMyLayer})
 ];
 ```
 
@@ -107,7 +107,7 @@ with
 ```ts
 const layers = [];
 if (showMyLayer) {
-  layers.push(new MyLayer({data: ...}));
+  layers.push(new MyLayer({data}));
 }
 ```
 
@@ -454,7 +454,7 @@ This function is called when the data changes, either shallowly when `dataCompar
 
 
 ```ts
-let data: DataType[] = [...];
+let data: DataType[] = [/* ... */];
 
 function updateData(index: number, item: DataType) {
   // make a shallow copy
@@ -521,8 +521,8 @@ type DataType = {
   position: [x: number, y: number];
   gender: 'M'|'F';
 };
-const data: DataType[] = [...];
-const deckInstance = new Deck({...});
+const data: DataType[] = [/* ... */];
+const deckInstance = new Deck({/* ... */});
 
 function render({maleColor, femaleColor}: {
   maleColor: Color;
@@ -530,7 +530,7 @@ function render({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
     })
   ];
@@ -548,7 +548,7 @@ function render({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
       // getFillColor should be re-evaluated when something in [maleColor, femaleColor] changes
       updateTriggers: {
@@ -574,8 +574,8 @@ type DataType = {
   position: [x: number, y: number];
   gender: 'M'|'F';
 };
-const data: DataType[] = [...];
-const deckInstance = new Deck({...});
+const data: DataType[] = [/* ... */];
+const deckInstance = new Deck({/* ... */});
 
 function App({maleColor, femaleColor}: {
   maleColor: Color;
@@ -583,7 +583,7 @@ function App({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
     })
   ];
@@ -604,7 +604,7 @@ function App({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
       // getFillColor should be re-evaluated when something in [maleColor, femaleColor] changes
       updateTriggers: {
@@ -654,7 +654,7 @@ const layer = new HexagonLayer({
   data: './data.csv',
   loaders: [CSVLoader],
   loadOptions: {csv: {shape: 'object-row-table'}},
-  ...
+  // ...
 });
 ```
 

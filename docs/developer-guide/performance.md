@@ -51,9 +51,9 @@ type Settings = {
   minTime: number;
   maxTime: number;
 }
-const DATA: DataType[] = [...];
+const DATA: DataType[] = [/* ... */];
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 ```ts title="Bad practice"
@@ -112,7 +112,7 @@ type Settings = {
   minTime: number;
   maxTime: number;
 }
-const DATA: DataType[] = [...];
+const DATA: DataType[] = [/* ... */];
 ```
 
 ```tsx title="Bad practice"
@@ -177,9 +177,9 @@ type CensusTract = {
   centroid: [longitude: number, latitude: number];
   populationsByYear: {[year: number]: number};
 };
-const DATA: CensusTract[] = [...];
+const DATA: CensusTract[] = [/* ... */];
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 ```ts title="Bad practice"
@@ -239,7 +239,7 @@ type CensusTract = {
   centroid: [longitude: number, latitude: number];
   populationsByYear: {[year: number]: number};
 };
-const DATA: CensusTract[] = [...];
+const DATA: CensusTract[] = [/* ... */];
 ```
 
 ```tsx title="Bad practice"
@@ -517,7 +517,7 @@ Removing a layer will lose all of its internal states, including generated buffe
 import {Deck} from '@deck.gl/core';
 import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 ```ts title="Bad practice"
@@ -661,7 +661,7 @@ type DataType = {
   position: [x: number, y: number];
   size: number;
 };
-const data: DataType[] = [...];
+const data: DataType[] = [/* ... */];
 const radiusAnimation = animate({
   from: 10, // start radius
   to: 50, // end radius
@@ -671,7 +671,7 @@ const radiusAnimation = animate({
   onUpdate: updateLayers
 });
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 ```ts title="Bad practice"
@@ -721,7 +721,7 @@ type DataType = {
   position: [x: number, y: number];
   size: number;
 };
-const data: DataType[] = [...];
+const data: DataType[] = [/* ... */];
 
 function App() {
   const [radius, setRadius] = useState<number>(0);
@@ -738,9 +738,14 @@ function App() {
 
     return () => radiusAnimation.stop();
   }, []);
+
+  // ...
+}
 ```
 
 ```tsx title="Bad practice"
+function App() {
+  // ...
   const layers = [
     new ScatterplotLayer<DataType>({
       data,
@@ -761,6 +766,8 @@ function App() {
 ```
 
 ```tsx title="Good practice"
+function App() {
+  // ...
   const layers = [
     new ScatterplotLayer<DataType>({
       data,
@@ -791,7 +798,7 @@ type CensusTract = {
   populationsByYear: {[year: number]: number};
 };
 
-const DATA: CensusTract[] = [...];
+const DATA: CensusTract[] = [/* ... */];
 ```
 
 ```ts title="Bad practice"
@@ -966,7 +973,7 @@ type DataType = {
   position: [x: number, y: number, z: number];
   color: [r: number, g: number, b: number];
 };
-const POINT_CLOUD_DATA: DataType[] = [...];
+const POINT_CLOUD_DATA: DataType[] = [/* ... */];
 
 // Calculate attributes on the main thread
 const layer = new PointCloudLayer<DataType>({

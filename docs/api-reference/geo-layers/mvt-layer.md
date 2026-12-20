@@ -372,8 +372,8 @@ const onViewportLoad = tiles => {
   });
 };
 new MVTLayer({
-  id: "..."
-  data: "..."
+  id: "...",
+  data: "...",
   onViewportLoad
 })
 ```

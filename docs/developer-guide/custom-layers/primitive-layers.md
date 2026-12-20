@@ -46,7 +46,7 @@ A choice to make is whether your GPU primitives (draw calls) should be instanced
 import {Model, CubeGeometry} from '@luma.gl/core';
 
 export default class CubeLayer extends Layer {
-  ...
+  // ...
   _getModel(gl) {
     return new Model(gl, Object.assign({}, this.getShaders(), {
       id: this.props.id,
@@ -63,7 +63,7 @@ export default class CubeLayer extends Layer {
 import {Model, Geometry} from '@luma.gl/core';
 
 export default class MyLayer extends Layer {
-  ...
+  // ...
   _getModel(gl) {
     return new Model(gl, Object.assign({}, this.getShaders(), {
       id: this.props.id,
@@ -73,7 +73,7 @@ export default class MyLayer extends Layer {
       }),
       vertexCount: 0,
       isIndexed: true
-    });
+    }));
   }
 }
 ```

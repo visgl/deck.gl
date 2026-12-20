@@ -8,6 +8,7 @@
 import {DeckGL} from '@deck.gl/react';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {CollisionFilterExtension} from '@deck.gl/extensions';
+import {ScatterplotLayer} from '@deck.gl/layers';
 import {PointLabelLayer} from '@deck.gl/carto';
 
 type Airport = {
@@ -133,23 +134,23 @@ The layer automatically positions labels based on the following properties:
 Example layouts:
 ```js
 // Right-aligned labels
-{
+const rightAligned = {
   getTextAnchor: 'start',
   getAlignmentBaseline: 'center'
-}
+};
 
 // Labels above points
-{
+const above = {
   getTextAnchor: 'middle',
   getAlignmentBaseline: 'bottom'
-}
+};
 
 // Labels with secondary text below
-{
+const withSecondaryText = {
   getTextAnchor: 'start',
   getAlignmentBaseline: 'center',
   getSecondaryText: d => d.subtitle
-}
+};
 ```
 
 ### Collision Detection

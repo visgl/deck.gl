@@ -145,7 +145,7 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 <Tabs groupId="language">
   <TabItem value="scripting" label="Scripting">
 
-```js
+```html
 <script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <script src="https://unpkg.com/maplibre-gl@^4.0.0/dist/maplibre-gl.js"></script>
 <link href="https://unpkg.com/maplibre-gl@^4.0.0/dist/maplibre-gl.css" rel="stylesheet" />
