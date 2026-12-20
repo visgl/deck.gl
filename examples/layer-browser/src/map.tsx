@@ -6,7 +6,7 @@
 
 import React, {useCallback, useEffect, useImperativeHandle, useRef, useState} from 'react';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL as StandaloneDeckGL} from '@deck.gl/react';
+import {DeckGL as StandaloneDeckGL, Html} from '@deck.gl/react';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {FirstPersonView, MapView, OrbitView} from '@deck.gl/react/core';
 
@@ -17,6 +17,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 /** The view of the map root that follows the MapLibre camera. */
 const MAPLIBRE_VIEW_ID = 'maplibre';
+
+/** The map view of multiview mode, which shares the canvas with a first-person view. */
+const BASEMAP_VIEW_ID = 'basemap';
 
 const INITIAL_MAP_VIEW_STATE = {
   latitude: 37.752,
@@ -85,22 +88,8 @@ function useAnimationFrame(active, onFrame) {
  * `orthographic`, deck.gl projects it orthographically while the map stays in perspective, so
  * the two only line up at pitch 0.
  */
-function renderMapViews({multiview, orthographic}) {
-  const mapView = (
-    <MapView key="maplibre" id={MAPLIBRE_VIEW_ID} orthographic={orthographic} repeat />
-  );
-  if (multiview) {
-    return [
-      mapView,
-      <FirstPersonView
-        key="first-person"
-        id="first-person"
-        height="50%"
-        viewState={{id: MAPLIBRE_VIEW_ID, position: [0, 0, 50]}}
-      />
-    ];
-  }
-  return mapView;
+function renderMapViews({orthographic}) {
+  return <MapView key="maplibre" id={MAPLIBRE_VIEW_ID} orthographic={orthographic} repeat />;
 }
 
 /**
@@ -110,7 +99,15 @@ function renderMapViews({multiview, orthographic}) {
  * The `ref` receives `pickObjects` and `pickMultipleObjects`, which log and display their results.
  */
 export default function DeckMap({ref, layers, effects, settings, shakeCamera, onClick}) {
-  const {infovis, pickingRadius, drawPickingColors, useDevicePixels, interleaved} = settings;
+  const {
+    infovis,
+    multiview,
+    orthographic,
+    pickingRadius,
+    drawPickingColors,
+    useDevicePixels,
+    interleaved
+  } = settings;
 
   const [map, setMap] = useState(null);
   const [hoveredItem, setHoveredItem] = useState(null);
@@ -118,6 +115,8 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
   const [queriedItems, setQueriedItems] = useState(null);
   const [metrics, setMetrics] = useState(null);
   const [viewState, setViewState] = useState(INITIAL_INFOVIS_VIEW_STATE);
+  /** The base map camera in multiview mode, where deck.gl owns the camera. */
+  const [basemapViewState, setBasemapViewState] = useState(INITIAL_MAP_VIEW_STATE);
   /** The overlay of the map root or the Deck of the standalone root. Both can pick. */
   const deckRef = useRef(null);
 
@@ -142,6 +141,8 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
   useAnimationFrame(shakeCamera, () => {
     if (infovis) {
       setViewState(shake);
+    } else if (multiview) {
+      setBasemapViewState(shake);
     } else if (map) {
       const {lng, lat} = map.getCenter();
       const {latitude, longitude} = shake({latitude: lat, longitude: lng});
@@ -163,6 +164,11 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
   );
   const onMetrics = useCallback(value => setMetrics({...value}), []);
   const onViewStateChange = useCallback(params => setViewState(params.viewState), []);
+  const onBasemapViewStateChange = useCallback(params => {
+    if (params.viewId === BASEMAP_VIEW_ID) {
+      setBasemapViewState(params.viewState);
+    }
+  }, []);
 
   // Only show infovis layers in infovis mode and vice versa
   const layerFilter = useCallback(
@@ -198,6 +204,45 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
           onViewStateChange={onViewStateChange}
         >
           <OrbitView id="infovis" controller fov={50} minZoom={0} maxZoom={20} />
+          {layers.map(layer => (
+            <deckLayer key={layer.id} layer={layer} />
+          ))}
+        </StandaloneDeckGL>
+      ) : multiview ? (
+        // Two views split the canvas, so deck.gl owns the camera and the map follows the
+        // bottom view from behind the canvas.
+        <StandaloneDeckGL
+          {...deckProps}
+          viewState={{[BASEMAP_VIEW_ID]: basemapViewState}}
+          onViewStateChange={onBasemapViewStateChange}
+        >
+          <FirstPersonView
+            id="first-person"
+            height="50%"
+            viewState={{id: BASEMAP_VIEW_ID, position: [0, 0, 50]}}
+          />
+          <MapView
+            id={BASEMAP_VIEW_ID}
+            controller
+            y="50%"
+            height="50%"
+            orthographic={orthographic}
+          />
+          <Html behind viewId={BASEMAP_VIEW_ID}>
+            {mapViewState => (
+              <Map
+                longitude={mapViewState.longitude}
+                latitude={mapViewState.latitude}
+                zoom={mapViewState.zoom}
+                pitch={mapViewState.pitch}
+                bearing={mapViewState.bearing}
+                reuseMaps
+                mapStyle={MAP_STYLE}
+                interactive={false}
+                style={{width: '100%', height: '100%'}}
+              />
+            )}
+          </Html>
           {layers.map(layer => (
             <deckLayer key={layer.id} layer={layer} />
           ))}
