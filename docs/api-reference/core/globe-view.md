@@ -65,7 +65,9 @@ Lowest visible elevation in meters when `GlobeView` switches to Web Mercator abo
 
 #### `maximumElevation` (number, optional) {#maximumelevation}
 
-Highest elevation, in meters, that stays visible above the globe surface. Default `0`. Set `maximumElevation` when rendering high-altitude data (such as satellites or orbits) so the automatic far plane extends past the far side of the globe without changing the camera or requiring manual `farZ` / `farZMultiplier` tuning.
+* Default: `0`
+
+Highest elevation, in meters, that stays visible above the globe surface. Set `maximumElevation` when rendering high-altitude data (such as satellites or orbits) so the automatic far plane extends past the far side of the globe without changing the camera or requiring manual `farZ` / `farZMultiplier` tuning.
 
 #### `parameters` (object, optional) {#parameters}
 
