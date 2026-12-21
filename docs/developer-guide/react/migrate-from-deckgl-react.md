@@ -7,7 +7,7 @@ renderer. In deck.gl 10, `@deck.gl/react` is the renderer, and the previous API 
 
 ## Requirements
 
-- React 19.2 or later.
+- React 19 or later.
 - deck.gl 10.
 - TypeScript 5.3 or later, if you use TypeScript. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`.
 - A client module: in an app that uses React Server Components, import `DeckGL` from a
