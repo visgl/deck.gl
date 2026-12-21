@@ -318,7 +318,7 @@ export default class MapLibreOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
-      _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
+      _overlayInput: map,
       onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
@@ -361,7 +361,7 @@ export default class MapLibreOverlay implements IControl {
   private _onAddInterleaved(map: MapLibreMap): HTMLDivElement {
     this._deck = createMapLibreInterleavedDeck(map, {
       ...this._props,
-      _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
+      _overlayInput: map,
       onViewStateChange: this._onViewStateChange,
       views: this._getViews(map),
       parameters: {

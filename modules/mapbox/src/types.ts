@@ -108,6 +108,8 @@ export interface Map extends Evented {
   getContainer(): HTMLElement;
 
   getCanvas(): HTMLCanvasElement;
+  /** Move the camera by a screen-space offset. */
+  panBy(offset: [number, number], options: {duration: number}): void;
   /** Map panning handler, when the map is interactive. */
   dragPan?: {isEnabled(): boolean; disable(): void; enable(): void};
 

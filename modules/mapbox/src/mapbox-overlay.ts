@@ -202,7 +202,7 @@ export default class MapboxOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
-      _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
+      _overlayInput: map,
       onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
@@ -260,7 +260,7 @@ export default class MapboxOverlay implements IControl {
       map,
       deck: new Deck({
         ...this._props,
-        _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
+        _overlayInput: map,
         onViewStateChange: this._onViewStateChange,
         views: this._getViews(map),
         device: this._props.device ?? webgl2Adapter.attach(gl, _getDeviceProps(this._props)),

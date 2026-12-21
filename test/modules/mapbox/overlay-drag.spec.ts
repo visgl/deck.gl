@@ -5,17 +5,22 @@
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
-import {device} from '@deck.gl/test-utils';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import mapboxgl from 'mapbox-gl';
 import {type IControl, Map as MapLibreMap} from 'maplibre-gl-v5';
 import {expect, test, vi} from 'vitest';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import 'maplibre-gl-v5/dist/maplibre-gl.css';
 
-const webglTest = device.type === 'webgl' ? test : test.skip;
+const webgpu = import.meta.env.RENDER_TEST_DEVICE === 'webgpu';
 
 /** Dispatch the pointer events Deck sees and the matching mouse events the map sees. */
-function drag(canvas: HTMLCanvasElement, startX = 200, end: 'up' | 'cancel' = 'up') {
+async function drag(
+  canvas: HTMLCanvasElement,
+  startX = 200,
+  end: 'up' | 'cancel' = 'up',
+  afterMove?: (dx: number) => Promise<void>
+) {
   const {left, top} = canvas.getBoundingClientRect();
   for (const [type, dx] of [
     ['down', 0],
@@ -39,12 +44,16 @@ function drag(canvas: HTMLCanvasElement, startX = 200, end: 'up' | 'cancel' = 'u
       })
     );
     canvas.dispatchEvent(new MouseEvent(type === 'cancel' ? 'mouseup' : 'mouse' + type, options));
+    if (afterMove && type === 'move') {
+      await afterMove(dx);
+    }
   }
 }
 
 for (const library of ['MapLibre', 'Mapbox']) {
-  for (const interleaved of [false, true]) {
-    webglTest(`${library} layer drag, interleaved: ${interleaved}`, async () => {
+  // Interleaved overlays share the host map's WebGL context.
+  for (const interleaved of webgpu ? [false] : [false, true]) {
+    test(`${library} layer drag, interleaved: ${interleaved}`, async () => {
       const container = document.createElement('div');
       Object.assign(container.style, {width: '400px', height: '300px'});
       document.body.append(container);
@@ -77,7 +86,12 @@ for (const library of ['MapLibre', 'Mapbox']) {
           onDragEnd
         });
         const rootDragStart = vi.fn();
-        const props = {interleaved, layers: [layer], onDragStart: rootDragStart};
+        const props = {
+          interleaved,
+          layers: [layer],
+          onDragStart: rootDragStart,
+          deviceProps: webgpu ? {type: 'webgpu' as const, adapters: [webgpuAdapter]} : undefined
+        };
         let overlay: MapboxOverlay | MapLibreOverlay;
         if (map instanceof mapboxgl.Map) {
           overlay = new MapboxOverlay(props);
@@ -87,7 +101,13 @@ for (const library of ['MapLibre', 'Mapbox']) {
           // The overlay compiles against v6, but this regression was reported on v5.
           map.addControl(overlay as unknown as IControl);
         }
-        await expect.poll(() => overlay.pickObject({x: 200, y: 150})?.object).toBe(point);
+        const pickCenter = async () => {
+          const opts = {x: 200, y: 150};
+          return webgpu
+            ? (await layer.context?.deck?.pickObjectAsync(opts))?.object
+            : overlay.pickObject(opts)?.object;
+        };
+        await expect.poll(pickCenter, {timeout: 5000}).toBe(point);
 
         // A double click must reach the layer even without a Deck controller.
         const canvas = map.getCanvas();
@@ -113,7 +133,8 @@ for (const library of ['MapLibre', 'Mapbox']) {
           if (!enabled) {
             map.dragPan.disable();
           }
-          drag(map.getCanvas());
+          await drag(map.getCanvas());
+          await expect.poll(() => onDragEnd.mock.calls.length).toBe(1);
           await new Promise(resolve => requestAnimationFrame(resolve));
           expect(onDragStart).toHaveBeenCalledTimes(1);
           expect(onDrag).toHaveBeenCalledTimes(1);
@@ -130,31 +151,37 @@ for (const library of ['MapLibre', 'Mapbox']) {
         }
 
         map.dragPan.enable();
-        drag(map.getCanvas(), 200, 'cancel');
+        await drag(map.getCanvas(), 200, 'cancel');
+        await expect.poll(() => onDragStart.mock.calls.length).toBe(1);
         expect(map.dragPan.isEnabled()).toBe(true);
         expect(rootDragStart).not.toHaveBeenCalled();
         onDragStart.mockClear();
 
         // All moves and the release happen before the asynchronous pick can resolve.
         overlay.setProps({pickAsync: 'async'});
-        drag(canvas);
+        await drag(canvas);
         await expect.poll(() => onDragStart.mock.calls.length).toBe(1);
         await new Promise(resolve => requestAnimationFrame(resolve));
         expect(map.getCenter().lng).toBeCloseTo(0);
         expect(map.dragPan.isEnabled()).toBe(true);
         onDragStart.mockClear();
 
-        // An unclaimed gesture still reaches the map and the Deck callback.
-        drag(map.getCanvas(), 80);
-        await expect.poll(() => map.getCenter().lng).not.toBeCloseTo(0);
+        // A quick drag on empty space ends before the pick resolves. At zoom 2,
+        // a 60 px drag moves the center by 60 * 360 / 2048 degrees.
+        await drag(map.getCanvas(), 80);
+        await expect.poll(() => map.getCenter().lng).toBeCloseTo(-10.546875);
         expect(onDragStart).not.toHaveBeenCalled();
         expect(rootDragStart).toHaveBeenCalledTimes(1);
         map.stop();
         map.setCenter([0, 0]);
-        await expect.poll(() => overlay.pickObject({x: 200, y: 150})?.object).toBe(point);
+        await expect.poll(pickCenter, {timeout: 5000}).toBe(point);
+        // Let the pick resolve mid-drag. A declined gesture must keep moving the map.
         onDragStart.mockReturnValue(false);
-        drag(map.getCanvas());
-        await expect.poll(() => map.getCenter().lng).not.toBeCloseTo(0);
+        await drag(canvas, 200, 'up', async dx => {
+          await expect.poll(() => onDragStart.mock.calls.length).toBe(1);
+          // Check before pointerup starts the map's inertia animation.
+          await expect.poll(() => map.getCenter().lng).toBeCloseTo((-dx * 360) / 2048);
+        });
         expect(onDragStart).toHaveBeenCalledTimes(1);
         expect(rootDragStart).toHaveBeenCalledTimes(2);
       } finally {

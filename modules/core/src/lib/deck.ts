@@ -278,7 +278,8 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
 
   /** Internal input target for overlays that share pointer gestures with a host map. */
   _overlayInput?: {
-    canvas: HTMLCanvasElement;
+    getCanvas(): HTMLCanvasElement;
+    panBy(offset: [number, number], options: {duration: number}): void;
     dragPan?: {isEnabled(): boolean; disable(): void; enable(options?: unknown): void};
   };
   /** (Experimental) Replace the default redraw procedure */
@@ -467,6 +468,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _pendingPointerDown: PickByPointOptions | null = null;
   /** The gesture awaiting a potentially asynchronous pick from the host canvas. */
   private _pendingDragStart: MjolnirGestureEvent | null = null;
+  /** Track cumulative pointer displacement while the host's native drag is suspended. */
+  private _deferredPan: {x: number; y: number; active: boolean} | null = null;
   /** Panning is restored only if this gesture suspended it. */
   private _resumePan: (() => void) | null = null;
 
@@ -1162,13 +1165,20 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /** Discard late drag claims and leave an initially disabled map alone. */
   private _releaseDrag = (): void => {
     this._pendingDragStart = null;
-    const win = this.props._overlayInput?.canvas.ownerDocument.defaultView;
+    if (this._deferredPan) {
+      this._deferredPan.active = false;
+      this._deferredPan = null;
+    }
+    const win = this.props._overlayInput?.getCanvas().ownerDocument.defaultView;
     win?.removeEventListener('blur', this._releaseDrag);
     this._resumePan?.();
     this._resumePan = null;
   };
 
-  private _dispatchPickingEvent(info: PickingInfo, event: MjolnirGestureEvent): void {
+  private _dispatchPickingEvent(
+    info: PickingInfo,
+    event: MjolnirGestureEvent
+  ): boolean | undefined {
     if (!this.layerManager || !this.widgetManager) {
       return;
     }
@@ -1190,7 +1200,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this._pendingDragStart = null;
       if (handled) {
         this._claimDrag();
-      } else {
+      } else if (!this._deferredPan) {
         this._releaseDrag();
       }
     }
@@ -1198,6 +1208,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       rootHandler?.(info, event);
       this.widgetManager.onEvent(info, event);
     }
+    return handled;
   }
 
   private _pickAsync(
@@ -1859,7 +1870,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     if (!this._isMultiCanvasMode()) {
       const eventRoot =
-        this.props._overlayInput?.canvas ?? (this.canvas && this._getEventRoot(this.canvas));
+        this.props._overlayInput?.getCanvas() ?? (this.canvas && this._getEventRoot(this.canvas));
       assert(eventRoot);
       this.eventManager = this._createEventManager(eventRoot);
       this.eventManagers = {[DEFAULT_CANVAS_ID]: this.eventManager};
@@ -2070,11 +2081,14 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /** Internal use only: event handler for click & drag */
   _onEvent = (event: MjolnirGestureEvent) => {
+    let pan = this._deferredPan;
     if (event.type === 'panstart' && this.props._overlayInput) {
       this._pendingDragStart = event;
-      const win = this.props._overlayInput.canvas.ownerDocument.defaultView;
+      const win = this.props._overlayInput.getCanvas().ownerDocument.defaultView;
       win?.addEventListener('blur', this._releaseDrag);
     } else if (event.type === 'panend') {
+      // A completed drag can outlive the pending pick. Cancellation discards it instead.
+      this._deferredPan = null;
       this._releaseDrag();
     }
     const eventHandlerProp = EVENT_HANDLERS[event.type];
@@ -2120,8 +2134,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
         this._dispatchPickingEvent(this._lastPointerDownInfo, event);
         return;
       }
-      // Async-only devices must hold the gesture until the layer decides.
+      // Disabling dragPan resets the host's pointer-down state. If the layer declines,
+      // continue this gesture with panBy, including moves made before the pick resolved.
       this._claimDrag();
+      if (this._resumePan) {
+        pan = {x: 0, y: 0, active: true};
+        this._deferredPan = pan;
+      }
     }
 
     const pointerDownInfoPromise =
@@ -2130,7 +2149,19 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     pointerDownInfoPromise
       .then(info => {
-        this._dispatchPickingEvent(info, event);
+        const handled = this._dispatchPickingEvent(info, event);
+        if (pan?.active && this.layerManager && event.type.startsWith('pan')) {
+          if (event.type === 'panstart' && handled) {
+            pan.active = false;
+            return;
+          }
+          const {deltaX = 0, deltaY = 0} = event;
+          if (deltaX !== pan.x || deltaY !== pan.y) {
+            this.props._overlayInput?.panBy([pan.x - deltaX, pan.y - deltaY], {duration: 0});
+            pan.x = deltaX;
+            pan.y = deltaY;
+          }
+        }
       })
       .catch(error => this.props.onError?.(error));
   };
