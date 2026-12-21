@@ -26,16 +26,14 @@ yarn add @deck.gl/mapbox mapbox-gl
 
 ## Examples[​](#examples "Direct link to Examples")
 
-Keep the map in React state and pass it in [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map). [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` adds and removes the overlay.
+Inside a React Map GL `<Map>` (8.2 and later), `DeckGL` finds the map. For a map you create yourself, keep it in React state and pass it in [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map). [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` adds and removes the overlay.
 
 ### React Map GL[​](#react-map-gl "Direct link to React Map GL")
 
-Give Mapbox options to React Map GL. Its callback ref stores the map in state.
+Give Mapbox options to React Map GL. `DeckGL` inside its `<Map>` finds the map. With React Map GL before 8.2, store the map from a callback ref (`ref={setMap}`) and pass it in `map`.
 
 ```
-import {useState} from 'react';
-
-import Map, {type MapRef} from 'react-map-gl/mapbox';
+import Map from 'react-map-gl/mapbox';
 
 import {DeckGL} from '@deck.gl/react/mapbox';
 
@@ -43,15 +41,9 @@ import {DeckGL} from '@deck.gl/react/mapbox';
 
 export function MapboxMap() {
 
-  const [map, setMap] = useState<MapRef | null>(null);
-
-
-
   return (
 
     <Map
-
-      ref={setMap}
 
       mapboxAccessToken={import.meta.env.VITE_MAPBOX_ACCESS_TOKEN}
 
@@ -61,7 +53,7 @@ export function MapboxMap() {
 
     >
 
-      <DeckGL map={map} interleaved>
+      <DeckGL interleaved>
 
         {/* Layer components, such as <ScatterplotLayer /> */}
 
@@ -152,7 +144,7 @@ export function ManualMapboxMap() {
 
 ### React Map GL `useControl`[​](#react-map-gl-usecontrol "Direct link to react-map-gl-usecontrol")
 
-deck.gl's own guides attach the overlay with React Map GL's `useControl` hook, which doesn't work with `DeckGL`. Pass the map in `map` instead. [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) explains why.
+deck.gl's own guides attach the overlay with React Map GL's `useControl` hook, which doesn't work with `DeckGL`. Render `DeckGL` inside React Map GL's `<Map>`, or pass the map in `map`. [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) explains why.
 
 ### Mapbox token and alternatives[​](#mapbox-token-and-alternatives "Direct link to Mapbox token and alternatives")
 

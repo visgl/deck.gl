@@ -59,16 +59,14 @@ MapLibre loads a same-origin worker URL directly, so a Content Security Policy n
 
 ## Examples[​](#examples "Direct link to Examples")
 
-Keep the map in React state and pass it in [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map). [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` adds and removes the overlay.
+Inside a React Map GL `<Map>` (8.2 and later), `DeckGL` finds the map. For a map you create yourself, keep it in React state and pass it in [`map`](https://deck.gl/next/docs/api-reference/react/deckgl.md#map). [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` adds and removes the overlay.
 
 ### React Map GL[​](#react-map-gl "Direct link to React Map GL")
 
-The React Map GL MapLibre component owns all MapLibre options. It can contain provider `DeckGL` because that component does not render a host child. Its callback ref stores the map in state.
+The React Map GL MapLibre component owns all MapLibre options. It can contain provider `DeckGL` because that component does not render a host child, and finds the map itself. With React Map GL before 8.2, store the map from a callback ref (`ref={setMap}`) and pass it in `map`.
 
 ```
-import {useState} from 'react';
-
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 
 import {DeckGL} from '@deck.gl/react/maplibre';
 
@@ -76,15 +74,9 @@ import {DeckGL} from '@deck.gl/react/maplibre';
 
 export function MapLibreMap() {
 
-  const [map, setMap] = useState<MapRef | null>(null);
-
-
-
   return (
 
     <Map
-
-      ref={setMap}
 
       mapStyle="https://demotiles.maplibre.org/style.json"
 
@@ -94,7 +86,7 @@ export function MapLibreMap() {
 
     >
 
-      <DeckGL map={map} interleaved>
+      <DeckGL interleaved>
 
         {/* Layer components, such as <ScatterplotLayer /> */}
 
@@ -187,7 +179,7 @@ export function ManualMapLibreMap() {
 
 ### React Map GL `useControl`[​](#react-map-gl-usecontrol "Direct link to react-map-gl-usecontrol")
 
-deck.gl's own guides attach the overlay with React Map GL's `useControl` hook, which doesn't work with `DeckGL`. Pass the map in `map` instead. [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) explains why.
+deck.gl's own guides attach the overlay with React Map GL's `useControl` hook, which doesn't work with `DeckGL`. Render `DeckGL` inside React Map GL's `<Map>`, or pass the map in `map`. [Attach the overlay to the host map](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) explains why.
 
 ### Choosing a map tile service[​](#choosing-a-map-tile-service "Direct link to Choosing a map tile service")
 
