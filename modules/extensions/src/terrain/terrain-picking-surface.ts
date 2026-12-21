@@ -34,7 +34,13 @@ void main() {
   vTexCoords = texCoords;
   vec4 elevation = texture(heightMap, texCoords);
   vKnown = elevation.a;
-  vec3 position = project_position(vec3(positions, elevation.r), vec3(positions64Low, 0.0));
+  vec3 position = project_position(vec3(positions, 0.0), vec3(positions64Low, 0.0));
+  // Raises the ground like the terrain module raises offset layers
+  if (project.projectionMode == PROJECTION_MODE_GLOBE) {
+    position += normalize(position) * elevation.r * length(position.xy) / length(position) * PI;
+  } else {
+    position.z += elevation.r;
+  }
   gl_Position = project_common_position_to_clipspace(vec4(position, 1.0));
   vDepth = gl_Position.z / gl_Position.w;
 }

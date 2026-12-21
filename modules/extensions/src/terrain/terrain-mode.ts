@@ -14,7 +14,5 @@ export const TERRAIN_MODE = {
   /** A terrain layer rendering to screen, using the cover fbo as texture */
   USE_COVER_ONLY: 4,
   /** Draped layer is rendered into a texture, and never to screen */
-  SKIP: 5,
-  /** An offset layer reading ground elevation in meters from the height map */
-  USE_HEIGHT_MAP_METERS: 6
+  SKIP: 5
 };

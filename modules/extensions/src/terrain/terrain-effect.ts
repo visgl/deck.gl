@@ -11,6 +11,7 @@ import {TerrainPass} from './terrain-pass';
 import {TerrainPickingPass, TerrainPickingPassRenderOptions} from './terrain-picking-pass';
 import {HeightMapBuilder} from './height-map-builder';
 import {TerrainPickingSurface} from './terrain-picking-surface';
+import {ExternalHeightMap} from './external-height-map';
 import {getExternalTerrain} from './external-terrain';
 import {makeViewport} from '../utils/projection-utils';
 
@@ -47,8 +48,8 @@ export class TerrainEffect implements Effect {
   private externalTerrainLayerId: string | null = null;
   /** The `id` of the external terrain that the height map holds */
   private externalHeightMapId: string | null = null;
-  /** True if the height map holds meters drawn by external terrain, until a terrain layer draws it */
-  private heightMapInMeters: boolean = false;
+  /** Draws the elevation of external terrain into the height map */
+  private externalHeightMap?: ExternalHeightMap;
   /**
    * Layers draped over the external terrain, with the options to draw them and the `layerFilter`
    * of Deck when they were last drawn
@@ -197,7 +198,6 @@ export class TerrainEffect implements Effect {
         isPicking: this.isPicking,
         heightMap: this.heightMap?.getRenderFramebuffer()?.colorAttachments[0].texture || null,
         heightMapBounds: this.heightMap?.bounds,
-        heightMapInMeters: this.heightMapInMeters,
         dummyHeightMap: this.dummyHeightMap!,
         terrainCover,
         useTerrainHeightMap: terrainDrawMode === 'offset' && this.hasTerrain,
@@ -215,6 +215,9 @@ export class TerrainEffect implements Effect {
   cleanup({deck}: EffectContext): void {
     this._setExternalTerrain(null);
     this.deck = undefined;
+
+    this.externalHeightMap?.delete();
+    this.externalHeightMap = undefined;
 
     this.pickingSurface?.delete();
     this.pickingSurface = undefined;
@@ -248,7 +251,6 @@ export class TerrainEffect implements Effect {
       return;
     }
 
-    this.heightMapInMeters = false;
     this.terrainPass.renderHeightMap(this.heightMap, {
       ...opts,
       layers: terrainLayers,
@@ -286,7 +288,7 @@ export class TerrainEffect implements Effect {
 
   /**
    * Asks the external terrain for the ground heights under the offset layers and the pickable draped
-   * layers, in meters, when the viewport, the layers or the terrain change: the tiles a host draws
+   * layers when the viewport, the layers or the terrain change: the tiles a host draws
    * depend on its camera. It covers the layers of every `layerFilter`, since a host that draws the
    * layers in groups shares one height map between them.
    */
@@ -322,10 +324,9 @@ export class TerrainEffect implements Effect {
       width: Math.ceil(renderViewport.width),
       height: Math.ceil(renderViewport.height)
     });
-    framebuffer.device.beginRenderPass({framebuffer, clearColor: [0, 0, 0, 0]}).end();
-    externalTerrain.renderHeightMap({framebuffer, bounds});
+    this.externalHeightMap ??= new ExternalHeightMap(framebuffer.device);
+    this.externalHeightMap.render(externalTerrain, framebuffer, bounds);
     this.externalHeightMapId = externalTerrain.id;
-    this.heightMapInMeters = true;
   }
 
   /**

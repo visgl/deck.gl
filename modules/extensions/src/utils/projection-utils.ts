@@ -25,6 +25,9 @@ const MERCATOR_REFERENCE_VIEWPORT = new WebMercatorViewport({
   zoom: 0
 });
 
+/** Common space units per meter at the equator, which grow by 1 / cos(latitude) */
+export const MERCATOR_UNITS_PER_METER = MERCATOR_REFERENCE_VIEWPORT.distanceScales.unitsPerMeter[2];
+
 /** Project lng/lat to absolute Mercator common space. */
 export function lngLatToMercatorCommon(lngLat: number[]): [number, number] {
   const [x, y] = MERCATOR_REFERENCE_VIEWPORT.projectPosition(lngLat);
@@ -35,6 +38,11 @@ export function lngLatToMercatorCommon(lngLat: number[]): [number, number] {
 export function mercatorCommonToLngLat(xy: number[]): [number, number] {
   const [lng, lat] = MERCATOR_REFERENCE_VIEWPORT.unprojectPosition([xy[0], xy[1], 0]);
   return [lng, lat];
+}
+
+/** Converts y in absolute Mercator common space to radians, which are 0 at the equator. */
+export function mercatorCommonToRadians(y: number): number {
+  return (y / TILE_SIZE) * 2 * Math.PI - Math.PI;
 }
 
 /** Returns a Mercator viewport for bounds computation, bypassing GlobeView. */
