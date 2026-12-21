@@ -13,11 +13,18 @@ import type {FilterContext} from '../passes/layers-pass';
 import type {LayersList, LayerContext} from './layer-manager';
 import type {CompositeLayerProps, Accessor, AccessorContext, Color} from '../types/layer-props';
 import {ConstructorOf} from '../types/types';
+import type {DefaultProps} from '../lifecycle/prop-types';
 import {
   ACCESSOR_QUERIES_SYMBOL,
   PROP_TYPES_SYMBOL,
   ROW_ACCESSOR_COLUMNS_SYMBOL
 } from '../lifecycle/constants';
+
+const defaultProps: DefaultProps<CompositeLayerProps> = {
+  // Compared down to the values of each sub layer's props, so that an equal object that an
+  // application creates on every render is not a change
+  _subLayerProps: {type: 'object', value: null, optional: true, compare: 3}
+};
 
 const TRACE_RENDER_LAYERS = 'compositeLayer.renderLayers';
 
@@ -25,6 +32,7 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
   PropsT & Required<CompositeLayerProps>
 > {
   static layerName: string = 'CompositeLayer';
+  static defaultProps = defaultProps;
 
   /** `true` if this layer renders other layers */
   get isComposite(): boolean {
