@@ -112,3 +112,9 @@ def test_serialize_numpy_datetimes_as_strings():
         "times": ["2026-01-02T03:04:05.123456789"],
         "duration": "90 seconds",
     }
+
+
+def test_serialize_numpy_object_array_with_datetimes():
+    values = np.array([np.timedelta64(90, "s"), np.datetime64("2026-01-02"), 1], dtype=object)
+    actual = json.loads(serialize({"values": values}))
+    assert actual == {"values": ["90 seconds", "2026-01-02", 1]}

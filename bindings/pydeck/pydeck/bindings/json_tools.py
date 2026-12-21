@@ -84,6 +84,9 @@ def _clean_json_value(value):
     if isinstance(value, dict):
         return {k: _clean_json_value(v) for k, v in value.items()}
     if isinstance(value, np.generic):
+        # np.timedelta64 subclasses np.signedinteger, so check dates and durations first
+        if isinstance(value, (np.datetime64, np.timedelta64)):
+            return str(value)
         if isinstance(value, np.bool_):
             value = bool(value)
         elif isinstance(value, np.integer):
