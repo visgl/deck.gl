@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {Deck, WebMercatorViewport} from '@deck.gl/core';
+import {Deck, GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
+import type {Viewport} from '@deck.gl/core';
 import {Tile3DLayer} from '@deck.gl/geo-layers';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 
@@ -27,7 +28,8 @@ class UnculledTile3DLayer extends Tile3DLayer {
   }
 }
 
-async function createDeck(LayerClass: typeof Tile3DLayer) {
+/** Creates a Deck that renders the test tileset, and waits until it has loaded. */
+function createDeck(LayerClass: typeof Tile3DLayer): {deck: Deck; loaded: Promise<void>} {
   const layer = new LayerClass({
     id: 'tiles',
     data: './test/data/3d-tiles/tileset.json',
@@ -44,7 +46,7 @@ async function createDeck(LayerClass: typeof Tile3DLayer) {
     controller: false,
     layers: [layer]
   });
-  await new Promise<void>(resolve => {
+  const loaded = new Promise<void>(resolve => {
     deck.setProps({
       onAfterRender: () => {
         // @ts-expect-error private member
@@ -54,7 +56,18 @@ async function createDeck(LayerClass: typeof Tile3DLayer) {
       }
     });
   });
-  return deck;
+  return {deck, loaded};
+}
+
+/** Loads the tileset, picks a grid of points and releases the Deck, also when a step fails. */
+async function pickTileset(LayerClass: typeof Tile3DLayer): Promise<Set<string>> {
+  const {deck, loaded} = createDeck(LayerClass);
+  try {
+    await loaded;
+    return pickGrid(deck);
+  } finally {
+    deck.finalize();
+  }
 }
 
 function pickGrid(deck: Deck): Set<string> {
@@ -70,13 +83,8 @@ function pickGrid(deck: Deck): Set<string> {
 }
 
 test('Tile3DLayer#picking finds every tile that is drawn under the pick point', async () => {
-  const reference = await createDeck(UnculledTile3DLayer);
-  const expected = pickGrid(reference);
-  reference.finalize();
-
-  const deck = await createDeck(Tile3DLayer);
-  const actual = pickGrid(deck);
-  deck.finalize();
+  const expected = await pickTileset(UnculledTile3DLayer);
+  const actual = await pickTileset(Tile3DLayer);
 
   expect(expected.size, 'the tile covers part of the screen').toBeGreaterThan(20);
   const missed = [...expected].filter(point => !actual.has(point));
@@ -106,15 +114,39 @@ test('Tile3DLayer#filterSubLayer skips tiles away from the pick area when pickin
     ]
   };
   const layer = new Tile3DLayer({id: 'tiles'});
-  const filter = (x: number, y: number, isPicking = true) =>
+  const filter = (
+    x: number,
+    y: number,
+    {isPicking = true, subLayerProps = {}, filterViewport = viewport as Viewport} = {}
+  ) =>
     layer.filterSubLayer({
-      layer: {props: {tile}},
-      viewport,
+      layer: {props: {tile, ...subLayerProps}},
+      viewport: filterViewport,
       isPicking,
       cullRect: {x, y, width: 1, height: 1}
     } as unknown as Parameters<Tile3DLayer['filterSubLayer']>[0]);
 
   expect(filter(WIDTH / 2, HEIGHT / 2), 'pick area inside the tile').toBe(true);
   expect(filter(0, 0), 'pick area outside the tile').toBe(false);
-  expect(filter(0, 0, false), 'not picking').toBe(true);
+  expect(filter(0, 0, {isPicking: false}), 'not picking').toBe(true);
+
+  // The right edge of the tile on screen, which its top corners set, and a pick area 6 pixels past it
+  const edgeX = Math.max(
+    ...[-d, d].map(dy => viewport.project([longitude + d, latitude + dy, 50])[0])
+  );
+  const pastEdge = Math.ceil(edgeX) + 6;
+  expect(filter(pastEdge, HEIGHT / 2), '6 pixels past the edge of a mesh').toBe(false);
+  expect(
+    filter(pastEdge, HEIGHT / 2, {subLayerProps: {pointSize: 10, sizeUnits: 'pixels'}}),
+    '6 pixels past the edge, inside 10-pixel points'
+  ).toBe(true);
+  expect(
+    filter(0, 0, {subLayerProps: {pointSize: 1, sizeUnits: 'meters'}}),
+    'points sized in meters'
+  ).toBe(true);
+
+  const globe = new GlobeViewport({width: WIDTH, height: HEIGHT, longitude, latitude, zoom: 3});
+  // GlobeViewport ids differ from the Web Mercator viewport's
+  tile.viewportIds.push(globe.id);
+  expect(filter(0, 0, {filterViewport: globe}), 'a globe viewport').toBe(true);
 });

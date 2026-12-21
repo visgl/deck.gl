@@ -18,7 +18,8 @@ import {
   UpdateParameters,
   Viewport,
   DefaultProps,
-  LayerContext
+  LayerContext,
+  WebMercatorViewport
 } from '@deck.gl/core';
 import {PointCloudLayer} from '@deck.gl/layers';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
@@ -113,14 +114,20 @@ const PICKING_CULL_MARGIN = 2;
 const BOX_CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /**
- * Whether the tile's bounding box, projected to the screen, overlaps the rectangle.
- * Returns true when this cannot be decided, so that the tile is still drawn.
+ * Whether the tile's bounding box, projected to the screen and widened by `margin` pixels,
+ * overlaps the rectangle. Returns true when this cannot be decided, so that the tile is still drawn.
  */
 function isTileNearRect(
   tile: Tile3D,
   viewport: Viewport,
-  rect: NonNullable<FilterContext['cullRect']>
+  rect: NonNullable<FilterContext['cullRect']>,
+  margin: number
 ): boolean {
+  // Web Mercator maps a longitude/latitude box to a box, so its corners bound it on screen.
+  // Other projections, such as a globe, curve the box outside its corners.
+  if (!(viewport instanceof WebMercatorViewport)) {
+    return true;
+  }
   let bounds: [number[], number[]];
   try {
     bounds = tile.boundingBox;
@@ -131,7 +138,7 @@ function isTileNearRect(
     return true;
   }
   const [min, max] = bounds;
-  // A box that spans a large part of the globe is curved, its corners do not bound it on screen
+  // Keep very large boxes, such as a global root tile, which can cross the antimeridian
   if (max[0] - min[0] > 10 || max[1] - min[1] > 10) {
     return true;
   }
@@ -179,10 +186,10 @@ function isTileNearRect(
   const left = rect.x - viewport.x;
   const top = rect.y - viewport.y;
   return (
-    maxX + PICKING_CULL_MARGIN >= left &&
-    minX - PICKING_CULL_MARGIN <= left + rect.width &&
-    maxY + PICKING_CULL_MARGIN >= top &&
-    minY - PICKING_CULL_MARGIN <= top + rect.height
+    maxX + margin >= left &&
+    minX - margin <= left + rect.width &&
+    maxY + margin >= top &&
+    minY - margin <= top + rect.height
   );
 }
 
@@ -298,8 +305,16 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
 
     // When picking, skip tiles whose bounding volume does not reach the pick area on screen.
     // Avoids unnecessary draw calls.
-    if (isPicking && cullRect && !isTileNearRect(tile, viewport, cullRect)) {
-      return false;
+    if (isPicking && cullRect) {
+      // Points are drawn, and picked, up to `pointSize` pixels outside the tile's bounds
+      const {pointSize, sizeUnits} = layer.props as {pointSize?: number; sizeUnits?: string};
+      if (pointSize !== undefined && sizeUnits !== 'pixels') {
+        return true;
+      }
+      const margin = PICKING_CULL_MARGIN + (pointSize ?? 0);
+      if (!isTileNearRect(tile, viewport, cullRect, margin)) {
+        return false;
+      }
     }
 
     return true;
