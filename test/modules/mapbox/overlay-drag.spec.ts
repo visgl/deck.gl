@@ -166,6 +166,58 @@ for (const library of ['MapLibre', 'Mapbox']) {
         expect(map.dragPan.isEnabled()).toBe(true);
         onDragStart.mockClear();
 
+        if (webgpu) {
+          // Finish an empty drag and start another before the first GPU read completes.
+          await drag(canvas, 80);
+          await drag(canvas);
+          await expect.poll(() => rootDragStart.mock.calls.length).toBe(1);
+          await expect.poll(() => onDragStart.mock.calls.length).toBe(1);
+          expect.soft(map.getCenter().lng, 'superseded drag').toBeCloseTo(0);
+          map.setCenter([0, 0]);
+          await expect.poll(pickCenter, {timeout: 5000}).toBe(point);
+          rootDragStart.mockClear();
+          onDragStart.mockClear();
+
+          // The first overlay declines the drag. A second overlay claims the drag.
+          const claim = vi.fn(() => true);
+          const top = {
+            layers: [layer.clone({onDragStart: claim})]
+          };
+          let remove: () => void;
+          let second: MapboxOverlay | MapLibreOverlay;
+          if (map instanceof mapboxgl.Map) {
+            const control = new MapboxOverlay(top);
+            map.addControl(control);
+            second = control;
+            remove = () => map.removeControl(control);
+          } else {
+            second = new MapLibreOverlay(top);
+            const control = second as unknown as IControl;
+            map.addControl(control);
+            remove = () => map.removeControl(control);
+          }
+          try {
+            await expect.poll(() => second.pickObject({x: 200, y: 150})?.object).toBe(point);
+            onDragStart.mockReturnValue(false);
+            await drag(canvas);
+            await expect.poll(() => rootDragStart.mock.calls.length).toBe(1);
+            expect(claim).toHaveBeenCalledTimes(1);
+            expect.soft(map.getCenter().lng, 'stacked claim').toBeCloseTo(0);
+            expect(map.dragPan.isEnabled()).toBe(true);
+
+            // Two misses should move the shared camera exactly once.
+            await drag(canvas, 80);
+            await expect.poll(() => rootDragStart.mock.calls.length).toBe(2);
+            await expect.poll(() => map.getCenter().lng).toBeCloseTo(-10.546875);
+            map.setCenter([0, 0]);
+            await expect.poll(pickCenter, {timeout: 5000}).toBe(point);
+          } finally {
+            remove();
+          }
+          rootDragStart.mockClear();
+          onDragStart.mockClear();
+        }
+
         // A quick drag on empty space ends before the pick resolves. At zoom 2,
         // a 60 px drag moves the center by 60 * 360 / 2048 degrees.
         await drag(map.getCanvas(), 80);
