@@ -20,10 +20,71 @@ import {
   ROW_ACCESSOR_COLUMNS_SYMBOL
 } from '../lifecycle/constants';
 
+/** Returns `true` for an object literal or `Object.create(null)`, which is safe to compare by its keys */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** Returns `true` if both objects have the same keys and `isEqual` holds for each pair of values */
+function keysEqual(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  isEqual: (valueA: unknown, valueB: unknown) => boolean
+): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) {
+    return false;
+  }
+  return keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && isEqual(a[key], b[key]));
+}
+
+/**
+ * Compares one overriding prop value. Plain arrays and plain objects, such as a color or
+ * `updateTriggers`, are equal when their elements are the same references. Anything else,
+ * including functions, promises and typed arrays, is compared by reference.
+ */
+function overridingValueEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((element, i) => element === b[i]);
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    return keysEqual(a, b, (valueA, valueB) => valueA === valueB);
+  }
+  return false;
+}
+
+/**
+ * Compares two `_subLayerProps` values by sub layer id and then by prop, so that an equal
+ * object that an application creates on every render is not a change.
+ */
+function subLayerPropsEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) {
+    return false;
+  }
+  return keysEqual(
+    a,
+    b,
+    (propsA, propsB) =>
+      propsA === propsB ||
+      (isPlainObject(propsA) &&
+        isPlainObject(propsB) &&
+        keysEqual(propsA, propsB, overridingValueEqual))
+  );
+}
+
+/** Prop types shared by every composite layer */
 const defaultProps: DefaultProps<CompositeLayerProps> = {
-  // Compared down to the values of each sub layer's props, so that an equal object that an
-  // application creates on every render is not a change
-  _subLayerProps: {type: 'object', value: null, optional: true, compare: 3}
+  _subLayerProps: {type: 'object', value: null, optional: true, equal: subLayerPropsEqual}
 };
 
 const TRACE_RENDER_LAYERS = 'compositeLayer.renderLayers';
@@ -32,6 +93,7 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
   PropsT & Required<CompositeLayerProps>
 > {
   static layerName: string = 'CompositeLayer';
+  /** Prop types shared by every composite layer, merged into each subclass's `defaultProps` */
   static defaultProps = defaultProps;
 
   /** `true` if this layer renders other layers */
@@ -226,13 +288,16 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
       operation
     };
 
-    const overridingSublayerProps =
+    let overridingSublayerProps =
       overridingProps && sublayerProps.id && overridingProps[sublayerProps.id];
     const overridingSublayerTriggers =
       overridingSublayerProps && overridingSublayerProps.updateTriggers;
     const sublayerId = sublayerProps.id || 'sublayer';
 
     if (overridingSublayerProps) {
+      // Wrap accessors in a copy. The application's object keeps its own functions, so the
+      // next render compares them with the same functions.
+      overridingSublayerProps = {...overridingSublayerProps};
       const propTypes = this.props[PROP_TYPES_SYMBOL];
       const subLayerPropTypes = sublayerProps.type ? sublayerProps.type._propTypes : {};
       for (const key in overridingSublayerProps) {

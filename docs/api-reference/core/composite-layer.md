@@ -26,7 +26,7 @@ Inherits from all [Base Layer](./layer.md) properties.
 
 Key is the id of a sublayer and value is an object used to override the props of the sublayer. For a list of ids rendered by each composite layer, consult the *Sub Layers* section in each layer's documentation.
 
-The object is compared with its previous value down to the individual prop values (three levels), so an equal object created on every render does not update the layer. Values deeper than that, and accessor functions, are compared by reference.
+The object is compared with its previous value by sub layer id and then by prop, so an equal object created on every render does not update the layer. A prop value that is a plain array or plain object is compared by its elements. Any other value, including functions and promises, is compared by reference.
 
 Example: make only the [point features](../layers/geojson-layer#sub-layers) in a GeoJsonLayer respond to hover and click
 

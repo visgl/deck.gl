@@ -251,6 +251,52 @@ test('CompositeLayer#getSubLayerProps(accessor)', () => {
   testLayer({Layer: TestWrapperLayer, testCases, onError: err => expect(err).toBeFalsy()});
 });
 
+test('CompositeLayer#_subLayerProps keeps the application accessor', () => {
+  let renders = 0;
+  class AccessorLayer extends CompositeLayer {
+    renderLayers() {
+      renders++;
+      return [new TestLayer(this.getSubLayerProps({id: 'child'}))];
+    }
+  }
+  AccessorLayer.layerName = 'AccessorLayer';
+  AccessorLayer.defaultProps = {
+    getColor: {type: 'accessor', value: [0, 0, 0]}
+  };
+
+  const getColor = () => [255, 0, 0];
+  const firstOverrides = {child: {getColor}};
+  let rendersBefore = 0;
+
+  testLayer({
+    Layer: AccessorLayer,
+    testCases: [
+      {
+        props: {id: 'accessor-layer', data: [], _subLayerProps: firstOverrides},
+        onAfterUpdate: () => {
+          expect(
+            firstOverrides.child.getColor,
+            'the application object keeps its function after a render'
+          ).toBe(getColor);
+        }
+      },
+      {
+        updateProps: {_subLayerProps: {child: {getColor}}},
+        onBeforeUpdate: () => {
+          rendersBefore = renders;
+        },
+        onAfterUpdate: () => {
+          expect(
+            renders - rendersBefore,
+            'a new object with the same accessor renders no sub layers'
+          ).toBe(0);
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+});
+
 test('CompositeLayer#getSubLayerRow, getSubLayerAccessor', () => {
   const layer = new TestCompositeLayer(Object.assign({id: BASE_LAYER_ID}, BASE_LAYER_PROPS));
 
