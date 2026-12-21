@@ -39,6 +39,7 @@ export type ExternalTerrain = {
 
 /** Props of a layer with `operation: 'terrain'` that stands for terrain drawn by another renderer */
 export type ExternalTerrainLayerProps = {
+  /** The terrain that the layer stands for */
   externalTerrain?: ExternalTerrain | null;
 };
 

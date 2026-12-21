@@ -21,6 +21,7 @@ type HeightUnitsProps = {
   unitsPerMeter: number;
 };
 
+/** Uniforms of the conversion from meters to common space units */
 const heightUnits = {
   name: 'heightUnits',
   fs: /* glsl */ `
@@ -58,6 +59,7 @@ export class ExternalHeightMap {
   /** Converts the elevation map into the height map */
   private converter: ClipSpace;
 
+  /** Creates the elevation map and the converter on the device that owns the height map. */
   constructor(device: Device) {
     this.elevationMap = createRenderTarget(device, {
       id: 'external-elevation-map',

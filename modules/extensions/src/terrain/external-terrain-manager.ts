@@ -23,13 +23,17 @@ const HEIGHT_MAP_PADDING = 32;
 
 /** What the manager shares with the TerrainEffect, which owns and releases it */
 export type ExternalTerrainManagerProps = {
+  /** The device that draws the terrain and the layers */
   device: Device;
+  /** The Deck whose `layerFilter` applies to the draped layers */
   deck: Deck<any>;
   /** The height map that offset layers read, if the device supports it */
   heightMap?: HeightMapBuilder;
   /** An empty texture as placeholder */
   dummyHeightMap: Texture;
+  /** Draws the draped layers into a framebuffer of the terrain's renderer */
   terrainPass: TerrainPass;
+  /** Draws the picking colors of the draped layers */
   terrainPickingPass: TerrainPickingPass;
 };
 
@@ -39,6 +43,7 @@ export type ExternalTerrainManagerProps = {
  * a surface in its place when picking.
  */
 export class ExternalTerrainManager {
+  /** Resources shared with the TerrainEffect */
   private props: ExternalTerrainManagerProps;
   /** The terrain that the layers follow */
   private terrain: ExternalTerrain | null = null;
@@ -68,6 +73,7 @@ export class ExternalTerrainManager {
     return device.type === 'webgl';
   }
 
+  /** Creates a manager that follows no terrain yet. */
   constructor(props: ExternalTerrainManagerProps) {
     this.props = props;
   }

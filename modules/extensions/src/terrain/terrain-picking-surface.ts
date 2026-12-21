@@ -20,6 +20,7 @@ import type {Bounds} from '../utils/projection-utils';
  */
 const GRID_SIZE = 255;
 
+/** Raises the grid by the elevation in the height map, along the normal of the ground on a globe */
 const vs = /* glsl */ `\
 #version 300 es
 in vec2 positions;
@@ -85,17 +86,24 @@ void main() {
  * over it can be picked: a grid raised by the height map, showing the draped layers' picking colors.
  */
 export class TerrainPickingSurface {
+  /** Draws the picking colors */
   private model: Model;
+  /** Draws the depth */
   private depthModel: Model;
   /** Longitudes and latitudes of the grid in float32 */
   private positions: Buffer;
   /** What float32 leaves out of `positions`, which grid cells at high zoom need */
   private positions64Low: Buffer;
+  /** Where each vertex reads the height map and the picking cover */
   private texCoords: Buffer;
+  /** Two triangles for each cell of the grid */
   private indices: Buffer;
+  /** Picking colors of the draped layers over the area of the height map */
   private pickingCover: Framebuffer;
+  /** The area that the grid covers in Web Mercator common space */
   private bounds: Bounds | null = null;
 
+  /** Creates the grid, which covers nothing until `setBounds` is called. */
   constructor(device: Device) {
     this.pickingCover = createRenderTarget(device, {
       id: 'terrain-picking-surface',
@@ -200,6 +208,7 @@ export class TerrainPickingSurface {
     model.draw(renderPass);
   }
 
+  /** Releases the GPU resources. */
   delete(): void {
     this.model.destroy();
     this.depthModel.destroy();
@@ -211,6 +220,7 @@ export class TerrainPickingSurface {
     this.pickingCover.destroy();
   }
 
+  /** Creates a model of the grid, which the picking and the depth pass draw with their own shader. */
   private _createModel(device: Device, id: string, fragmentShader: string): Model {
     return new Model(device, {
       id,
@@ -236,6 +246,7 @@ export class TerrainPickingSurface {
   }
 }
 
+/** Returns texture coordinates for the vertices of the grid, row by row from the first row of the height map. */
 function getTexCoords(): Float32Array {
   const texCoords = new Float32Array(GRID_SIZE * GRID_SIZE * 2);
   for (let row = 0; row < GRID_SIZE; row++) {
@@ -247,6 +258,7 @@ function getTexCoords(): Float32Array {
   return texCoords;
 }
 
+/** Returns the vertex indices of the two triangles in each cell of the grid. */
 function getIndices(): Uint16Array {
   const indices = new Uint16Array((GRID_SIZE - 1) * (GRID_SIZE - 1) * 6);
   let i = 0;
