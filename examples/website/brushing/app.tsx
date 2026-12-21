@@ -3,9 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 /* global fetch */
-import React, {useState, useMemo} from 'react';
+import React, {useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {ScatterplotLayer, ArcLayer} from '@deck.gl/react/layers';
@@ -123,8 +123,6 @@ export default function App({
   opacity?: number;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const layerData = useMemo(() => getLayerData(data), [data]);
   const radiusScale = useMemo(() => {
     return (
@@ -136,14 +134,8 @@ export default function App({
   }, [layerData]);
 
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={15}
-    >
-      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={15}>
+      <DeckGL device={device} getTooltip={getTooltip}>
         {layerData && (
           <>
             <ScatterplotLayer<MigrationFlow, BrushingExtensionProps<MigrationFlow>>

@@ -4,7 +4,7 @@
 
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {Tile3DLayer} from '@deck.gl/react/geo-layers';
@@ -37,8 +37,6 @@ export default function App({
   mapStyle?: string;
   updateAttributions?: (attributions: any) => void;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [ionTileset, setIonTileset] = useState<CesiumIonTilesetMetadata | null>(null);
 
   useEffect(() => {
@@ -63,7 +61,6 @@ export default function App({
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -71,7 +68,7 @@ export default function App({
       minZoom={2}
       maxPitch={60}
     >
-      <DeckGL map={map} device={device}>
+      <DeckGL device={device}>
         {ionTileset && (
           <Tile3DLayer
             id="tile-3d-layer"
