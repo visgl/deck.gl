@@ -309,7 +309,7 @@ function App({year}: {
 
 A common technique for handling big datasets on the client side is to load data in chunks. We want to update the visualization whenever a new chunk comes in. If we append the new chunk to an existing data array, deck.gl will recalculate the whole buffers, even for the previously loaded chunks where nothing have changed:
 
-In these examples, `fetchNextChunk()` returns a promise that resolves to the next array of rows or `null` when loading is complete.
+In these examples, `fetchChunk(index)` returns a promise that resolves to the rows at a zero-based chunk index or `null` when loading is complete. Each React effect starts at index zero so it can restart without skipping rows.
 
 <Tabs groupId="language">
   <TabItem value="ts" label="TypeScript">
@@ -327,8 +327,9 @@ const deckInstance = new Deck({/* ... */});
 
 ```ts title="Bad practice"
 let loadedData: DataType[] = [];
+let index = 0;
 let chunk: DataType[] | null;
-while (chunk = await fetchNextChunk()) {
+while (chunk = await fetchChunk(index++)) {
   loadedData = loadedData.concat(chunk);
   render();
 }
@@ -352,8 +353,9 @@ To avoid doing this, we instead generate one layer for each chunk:
 
 ```ts title="Good practice"
 let dataChunks: DataType[][] = [];
+let index = 0;
 let chunk: DataType[] | null;
-while (chunk = await fetchNextChunk()) {
+while (chunk = await fetchChunk(index++)) {
   dataChunks.push(chunk);
   render();
 }
@@ -380,8 +382,9 @@ Starting v7.2.0, support for async iterables is added to efficiently update laye
 ```ts title="Good alternative"
 // Create an async iterable
 async function* getData() {
+  let index = 0;
   let chunk: DataType[] | null;
-  while (chunk = await fetchNextChunk()) {
+  while (chunk = await fetchChunk(index++)) {
     yield chunk;
   }
 }
@@ -420,8 +423,8 @@ function App() {
   useEffect(() => {
     let isActive = true;
     (async () => {
-      while (isActive) {
-        const chunk = await fetchNextChunk();
+      for (let index = 0; isActive; index++) {
+        const chunk = await fetchChunk(index);
         if (!chunk || !isActive) break;
         setLoadedData(current => current.concat(chunk));
       }
@@ -458,8 +461,8 @@ function App() {
   useEffect(() => {
     let isActive = true;
     (async () => {
-      while (isActive) {
-        const chunk = await fetchNextChunk();
+      for (let index = 0; isActive; index++) {
+        const chunk = await fetchChunk(index);
         if (!chunk || !isActive) break;
         setDataChunks(current => current.concat([chunk]));
       }
@@ -494,8 +497,9 @@ Starting v7.2.0, support for async iterables is added to efficiently update laye
 ```tsx title="Good alternative"
 // Create an async iterable
 async function* getData() {
+  let index = 0;
   let chunk: DataType[] | null;
-  while (chunk = await fetchNextChunk()) {
+  while (chunk = await fetchChunk(index++)) {
     yield chunk;
   }
 }
