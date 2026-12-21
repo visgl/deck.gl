@@ -98,11 +98,25 @@ new Deck({deviceProps: {type: 'webgl'}, layers});
 ```
 
 Keep WebGL2 if you pass a canvas that already has a WebGL2 context, call the synchronous picking
-methods, or use custom GLSL layers. On WebGPU, `pickAsync: 'sync'` reports an error, and
+methods, or draw [custom layers with GLSL shaders](#custom-glsl-layers). On WebGPU, `pickAsync: 'sync'` reports an error, and
 `MVTLayer.getRenderedFeatures()` is replaced by `await layer.getRenderedFeaturesAsync()`. See
 [Device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
 The Mapbox, MapLibre and Google Maps overlays keep WebGL2.
+
+#### Custom GLSL layers
+
+This applies if you write a custom layer, or create a `Model` from `getShaders()`, with GLSL shaders
+only, and let a standalone `Deck` pick its device. On WebGPU the layer fails to draw, with a
+`luma.gl assertion failed` error from `GPUVectorModel` followed by
+`Cannot read properties of undefined (reading 'shaderInputs')`. Request WebGL2:
+
+```ts
+new Deck({deviceProps: {type: 'webgl'}, layers: [new MyGLSLLayer()]});
+```
+
+To run the layer on WebGPU too, return WGSL shader code as `source` from `getShaders()`, next to
+`vs` and `fs`.
 
 #### Switching devices
 
