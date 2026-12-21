@@ -35,7 +35,7 @@ export class TerrainEffect implements Effect {
   private terrainCovers: Map<string, TerrainCover> = new Map();
   /** True if a terrain layer is present, which offset and draped layers follow */
   private hasTerrain: boolean = false;
-  /** Lets the layers follow terrain drawn by another renderer */
+  /** Lets the layers follow terrain drawn by another renderer, if the device supports it */
   private externalTerrainManager?: ExternalTerrainManager;
 
   setup({device, deck}: EffectContext) {
@@ -54,14 +54,16 @@ export class TerrainEffect implements Effect {
       log.warn('Terrain offset mode is not supported by this browser')();
     }
 
-    this.externalTerrainManager = new ExternalTerrainManager({
-      device,
-      deck,
-      heightMap: this.heightMap,
-      dummyHeightMap: this.dummyHeightMap,
-      terrainPass: this.terrainPass,
-      terrainPickingPass: this.terrainPickingPass
-    });
+    if (ExternalTerrainManager.isSupported(device)) {
+      this.externalTerrainManager = new ExternalTerrainManager({
+        device,
+        deck,
+        heightMap: this.heightMap,
+        dummyHeightMap: this.dummyHeightMap,
+        terrainPass: this.terrainPass,
+        terrainPickingPass: this.terrainPickingPass
+      });
+    }
 
     deck._addDefaultShaderPlugin(terrainPlugin);
   }
@@ -89,7 +91,11 @@ export class TerrainEffect implements Effect {
 
     if (!isPicking) {
       // Includes terrain layers that have not loaded yet, which keep the draped layers hidden
-      const allTerrainLayers = opts.layers.filter(l => l.props.operation.includes('terrain'));
+      let allTerrainLayers = opts.layers.filter(l => l.props.operation.includes('terrain'));
+      if (!this.externalTerrainManager && allTerrainLayers.some(getExternalTerrain)) {
+        log.warn('TerrainExtension cannot follow the terrain of a base map on WebGPU')();
+        allTerrainLayers = allTerrainLayers.filter(l => !getExternalTerrain(l));
+      }
       this.hasTerrain = allTerrainLayers.length > 0;
       this.externalTerrainManager?.setTerrainLayers(allTerrainLayers);
     }

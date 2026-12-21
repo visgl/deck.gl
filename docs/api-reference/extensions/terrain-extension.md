@@ -126,6 +126,8 @@ How data should be fitted to the terrain surface. If not specified, will be auto
 
 ## Limitations
 
+Layers cannot follow `externalTerrain` on WebGPU. They draw as they would without any terrain.
+
 When using `terrainDrawMode: 'offset'` on WebGPU, a custom layer with `operation: 'terrain'` must
 return three-dimensional bounds from `getBounds()`. Return `[[minX, minY, minZ], [maxX, maxY, maxZ]]`
 in the terrain layer's coordinate system and include the full elevation range of the surface.

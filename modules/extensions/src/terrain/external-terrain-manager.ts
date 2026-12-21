@@ -63,6 +63,11 @@ export class ExternalTerrainManager {
   /** What the picking surface draws in the current pass, if anything */
   private pickingSurfaceMode: 'color' | 'depth' | null = null;
 
+  /** The shaders that convert the elevation and draw the picking surface are GLSL only */
+  static isSupported(device: Device): boolean {
+    return device.type === 'webgl';
+  }
+
   constructor(props: ExternalTerrainManagerProps) {
     this.props = props;
   }
