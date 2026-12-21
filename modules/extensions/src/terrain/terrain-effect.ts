@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Device, Parameters, RenderPass, Texture} from '@luma.gl/core';
+import {Texture} from '@luma.gl/core';
 import {log} from '@deck.gl/core';
 
 import {terrainPlugin, TerrainModuleProps} from './shader-module';
@@ -10,19 +10,10 @@ import {TerrainCover} from './terrain-cover';
 import {TerrainPass} from './terrain-pass';
 import {TerrainPickingPass, TerrainPickingPassRenderOptions} from './terrain-picking-pass';
 import {HeightMapBuilder} from './height-map-builder';
-import {TerrainPickingSurface} from './terrain-picking-surface';
-import {ExternalHeightMap} from './external-height-map';
+import {ExternalTerrainManager} from './external-terrain-manager';
 import {getExternalTerrain} from './external-terrain';
-import {makeViewport} from '../utils/projection-utils';
 
-import type {Deck, Effect, EffectContext, PreRenderOptions, Layer, Viewport} from '@deck.gl/core';
-import type {ExternalTerrain, ExternalTerrainDrapeRenderer} from './external-terrain';
-
-/**
- * Pixels around the offset layers covered by a height map of external terrain, which keeps
- * objects on the edge of the layers' bounds, or a single point, inside the height map
- */
-const EXTERNAL_HEIGHT_MAP_PADDING = 32;
+import type {Effect, EffectContext, PreRenderOptions, Layer, Viewport} from '@deck.gl/core';
 
 /** Class to manage terrain effect */
 export class TerrainEffect implements Effect {
@@ -42,38 +33,12 @@ export class TerrainEffect implements Effect {
   private terrainPickingPass!: TerrainPickingPass;
   /** One texture for each primitive terrain layer, into which the draped layers render */
   private terrainCovers: Map<string, TerrainCover> = new Map();
-  /** Terrain drawn by another renderer, which a terrain layer stands for */
-  private externalTerrain: ExternalTerrain | null = null;
-  /** The layer that stands for the external terrain, which draws it in the picking pass */
-  private externalTerrainLayerId: string | null = null;
-  /** The `id` of the external terrain that the height map holds */
-  private externalHeightMapId: string | null = null;
-  /** Draws the elevation of external terrain into the height map */
-  private externalHeightMap?: ExternalHeightMap;
-  /**
-   * Layers draped over the external terrain, with the options to draw them and the `layerFilter`
-   * of Deck when they were last drawn
-   */
-  private externalDrape: {
-    layers: Layer[];
-    opts: PreRenderOptions;
-    viewport: Viewport;
-    layerFilter: Deck['props']['layerFilter'];
-  } | null = null;
   /** True if a terrain layer is present, which offset and draped layers follow */
   private hasTerrain: boolean = false;
-  private device?: Device;
-  private deck?: Deck<any>;
-  /** Stands in for the external terrain in the picking buffer, once draped layers are pickable */
-  private pickingSurface?: TerrainPickingSurface;
-  /** True if the external terrain layer draws the picking surface in the current picking pass */
-  private drawsPickingSurface: boolean = false;
-  /** True if the current picking pass draws depth rather than picking colors */
-  private isPickingZ: boolean = false;
+  /** Lets the layers follow terrain drawn by another renderer */
+  private externalTerrainManager?: ExternalTerrainManager;
 
   setup({device, deck}: EffectContext) {
-    this.device = device;
-    this.deck = deck;
     this.dummyHeightMap = device.createTexture({
       width: 1,
       height: 1,
@@ -89,18 +54,24 @@ export class TerrainEffect implements Effect {
       log.warn('Terrain offset mode is not supported by this browser')();
     }
 
+    this.externalTerrainManager = new ExternalTerrainManager({
+      device,
+      deck,
+      heightMap: this.heightMap,
+      dummyHeightMap: this.dummyHeightMap,
+      terrainPass: this.terrainPass,
+      terrainPickingPass: this.terrainPickingPass
+    });
+
     deck._addDefaultShaderPlugin(terrainPlugin);
   }
 
   preRender(opts: PreRenderOptions): void {
-    this.drawsPickingSurface = false;
     // @ts-expect-error pickZ only defined in picking pass
-    this.isPickingZ = Boolean(opts.pickZ);
-    if (this.isPickingZ) {
+    if (opts.pickZ) {
       // Do not update if picking attributes
       this.isDrapingEnabled = false;
-      // The external terrain layer draws the depth of the surface that the picking pass drew
-      this.drawsPickingSurface = Boolean(this.externalTerrain && this.pickingSurface);
+      this.externalTerrainManager?.prePickDepth();
       return;
     }
 
@@ -119,27 +90,20 @@ export class TerrainEffect implements Effect {
     if (!isPicking) {
       // Includes terrain layers that have not loaded yet, which keep the draped layers hidden
       const allTerrainLayers = opts.layers.filter(l => l.props.operation.includes('terrain'));
-      // Visible terrain layers take precedence over hidden ones, and those that deck.gl draws over
-      // terrain drawn by another renderer
-      const visibleTerrainLayers = allTerrainLayers.filter(l => l.props.visible);
-      const leadingTerrainLayers =
-        visibleTerrainLayers.length > 0 ? visibleTerrainLayers : allTerrainLayers;
-      const externalTerrainLayer = leadingTerrainLayers.every(getExternalTerrain)
-        ? leadingTerrainLayers[0]
-        : undefined;
-      this._setExternalTerrain(
-        externalTerrainLayer ? getExternalTerrain(externalTerrainLayer) : null
-      );
-      this.externalTerrainLayerId = externalTerrainLayer?.id ?? null;
       this.hasTerrain = allTerrainLayers.length > 0;
+      this.externalTerrainManager?.setTerrainLayers(allTerrainLayers);
     }
 
-    if (this.externalTerrain) {
+    // Filter out the terrain effect itself to avoid feedback loops when rendering terrain covers
+    // (the terrain cover FBO would be both read and written to). Other effects like MaskEffect
+    // need to be passed through so they can apply to draped layers.
+    const drapeOpts = {...opts, effects: opts.effects?.filter(e => e !== this)};
+
+    if (this.externalTerrainManager?.isActive) {
       if (isPicking) {
-        this._updateExternalPickingSurface(layers, viewport, opts);
+        this.externalTerrainManager.prePick(layers, viewport, drapeOpts);
       } else {
-        this._updateExternalHeightMap(this.externalTerrain, opts.layers, viewport);
-        this._updateExternalDrape(this.externalTerrain, opts, viewport);
+        this.externalTerrainManager.preRender(viewport, drapeOpts);
         // Covers of terrain layers that deck.gl drew before
         this._pruneTerrainCovers();
       }
@@ -161,14 +125,7 @@ export class TerrainEffect implements Effect {
     }
 
     const drapeLayers = layers.filter(l => l.state.terrainDrawMode === 'drape');
-    // Filter out the terrain effect itself to avoid feedback loops when rendering terrain covers
-    // (the terrain cover FBO would be both read and written to). Other effects like MaskEffect
-    // need to be passed through so they can apply to draped layers.
-    const nonTerrainEffects = opts.effects?.filter(e => e !== this);
-    this._updateTerrainCovers(terrainLayers, drapeLayers, viewport, {
-      ...opts,
-      effects: nonTerrainEffects
-    });
+    this._updateTerrainCovers(terrainLayers, drapeLayers, viewport, drapeOpts);
   }
 
   getShaderModuleProps(
@@ -204,23 +161,14 @@ export class TerrainEffect implements Effect {
         terrainSkipRender:
           (terrainDrawMode === 'drape' && this.hasTerrain) ||
           !layer.props.operation.includes('draw'),
-        drawPickingSurface:
-          this.drawsPickingSurface && layer.id === this.externalTerrainLayerId
-            ? this._drawPickingSurface
-            : null
+        drawPickingSurface: this.externalTerrainManager?.getPickingSurfaceRenderer(layer) ?? null
       }
     };
   }
 
   cleanup({deck}: EffectContext): void {
-    this._setExternalTerrain(null);
-    this.deck = undefined;
-
-    this.externalHeightMap?.delete();
-    this.externalHeightMap = undefined;
-
-    this.pickingSurface?.delete();
-    this.pickingSurface = undefined;
+    this.externalTerrainManager?.delete();
+    this.externalTerrainManager = undefined;
 
     if (this.dummyHeightMap) {
       this.dummyHeightMap.destroy();
@@ -267,208 +215,6 @@ export class TerrainEffect implements Effect {
       }
     });
   }
-
-  /**
-   * Hands the draped layers to new external terrain, and takes them back from the previous one.
-   * A new object with the same `id` is the same terrain, so it only receives the renderer.
-   */
-  private _setExternalTerrain(externalTerrain: ExternalTerrain | null) {
-    const previous = this.externalTerrain;
-    if (externalTerrain === previous) {
-      return;
-    }
-    this.externalTerrain = externalTerrain;
-    if (externalTerrain?.id !== previous?.id) {
-      previous?.setDrapeRenderer?.(null);
-      this.externalHeightMapId = null;
-      this.externalDrape = null;
-    }
-    externalTerrain?.setDrapeRenderer?.(this._renderExternalDrape);
-  }
-
-  /**
-   * Asks the external terrain for the ground heights under the offset layers and the pickable draped
-   * layers when the viewport, the layers or the terrain change: the tiles a host draws
-   * depend on its camera. It covers the layers of every `layerFilter`, since a host that draws the
-   * layers in groups shares one height map between them.
-   */
-  private _updateExternalHeightMap(
-    externalTerrain: ExternalTerrain,
-    layers: Layer[],
-    viewport: Viewport
-  ) {
-    const layersOnTerrain = layers.filter(
-      l =>
-        !l.isComposite &&
-        l.props.visible &&
-        (l.state.terrainDrawMode === 'offset' ||
-          (l.state.terrainDrawMode === 'drape' && l.props.pickable))
-    );
-    if (!this.heightMap || layersOnTerrain.length === 0) {
-      return;
-    }
-    const shouldUpdate = this.heightMap.shouldUpdate({
-      layers: layersOnTerrain,
-      viewport,
-      padding: EXTERNAL_HEIGHT_MAP_PADDING
-    });
-    if (!shouldUpdate && externalTerrain.id === this.externalHeightMapId) {
-      return;
-    }
-    const framebuffer = this.heightMap.getRenderFramebuffer();
-    const {renderViewport, bounds} = this.heightMap;
-    if (!framebuffer || !renderViewport || !bounds) {
-      return;
-    }
-    framebuffer.resize({
-      width: Math.ceil(renderViewport.width),
-      height: Math.ceil(renderViewport.height)
-    });
-    this.externalHeightMap ??= new ExternalHeightMap(framebuffer.device);
-    this.externalHeightMap.render(externalTerrain, framebuffer, bounds);
-    this.externalHeightMapId = externalTerrain.id;
-  }
-
-  /**
-   * Draws the picking colors of the draped layers over the height map's bounds, like a terrain cover,
-   * for the surface that the external terrain layer draws in its place
-   */
-  private _updateExternalPickingSurface(
-    layers: Layer[],
-    viewport: Viewport,
-    opts: PreRenderOptions
-  ) {
-    const drapeLayers = layers.filter(l => l.state.terrainDrawMode === 'drape');
-    const bounds = this.heightMap?.renderViewport ? this.heightMap.bounds : null;
-    const coverViewport =
-      bounds && makeViewport({bounds, zoom: Math.ceil(viewport.zoom + 0.5), viewport});
-    if (!drapeLayers.some(l => l.props.pickable) || !bounds || !coverViewport || !this.device) {
-      return;
-    }
-    this.pickingSurface ??= new TerrainPickingSurface(this.device);
-    this.pickingSurface.setBounds(bounds);
-    const framebuffer = this.pickingSurface.getPickingCover(
-      coverViewport.width,
-      coverViewport.height
-    );
-    this.terrainPickingPass.renderPickingCover(framebuffer, coverViewport, {
-      ...opts,
-      effects: opts.effects?.filter(e => e !== this),
-      layers: drapeLayers,
-      shaderModuleProps: {
-        terrain: {
-          dummyHeightMap: this.dummyHeightMap,
-          terrainSkipRender: false
-        },
-        project: {
-          devicePixelRatio: 1
-        }
-      }
-    });
-    this.drawsPickingSurface = true;
-  }
-
-  /** Draws the picking surface when the external terrain layer draws in the picking pass */
-  private _drawPickingSurface = ({
-    renderPass,
-    parameters,
-    shaderModuleProps
-  }: {
-    renderPass: RenderPass;
-    parameters: Parameters;
-    shaderModuleProps: Record<string, any>;
-  }) => {
-    const heightMap = this.heightMap?.getRenderFramebuffer()?.colorAttachments[0].texture;
-    if (heightMap) {
-      this.pickingSurface?.draw({
-        renderPass,
-        parameters,
-        project: shaderModuleProps.project,
-        heightMap,
-        depth: this.isPickingZ
-      });
-    }
-  };
-
-  /**
-   * Remembers the draped layers for the external terrain, and tells it when they, or the
-   * `layerFilter` of Deck, change
-   */
-  private _updateExternalDrape(
-    externalTerrain: ExternalTerrain,
-    opts: PreRenderOptions,
-    viewport: Viewport
-  ) {
-    const layers = opts.layers.filter(l => !l.isComposite && l.state.terrainDrawMode === 'drape');
-    const previousLayers = this.externalDrape?.layers ?? [];
-    const layerFilter = this.deck?.props.layerFilter ?? null;
-    let changed =
-      layers.length !== previousLayers.length ||
-      layers.some((l, i) => l.id !== previousLayers[i].id) ||
-      layerFilter !== (this.externalDrape?.layerFilter ?? null);
-    for (const layer of layers) {
-      if (layer.state.terrainCoverNeedsRedraw) {
-        layer.state.terrainCoverNeedsRedraw = false;
-        changed = true;
-      }
-    }
-    this.externalDrape = {
-      layers,
-      opts: {...opts, effects: opts.effects?.filter(e => e !== this)},
-      viewport,
-      layerFilter
-    };
-    if (changed) {
-      externalTerrain.onDrapeChange?.(layers);
-    }
-  }
-
-  /** Draws the draped layers into a framebuffer of the external terrain's renderer */
-  private _renderExternalDrape: ExternalTerrainDrapeRenderer = ({
-    framebuffer,
-    bounds,
-    layerFilter,
-    devicePixelRatio = 1
-  }) => {
-    const drape = this.externalDrape;
-    // The host may draw before the next preRender, after layers were updated or removed
-    const layers = drape?.layers
-      .map(layer => layer.getCurrentLayer())
-      .filter(layer => layer !== null);
-    if (!drape || !layers?.length) {
-      return;
-    }
-    const width = framebuffer.width / devicePixelRatio;
-    const height = framebuffer.height / devicePixelRatio;
-    const viewport = makeViewport({
-      bounds,
-      width,
-      height,
-      // Given, because makeViewport caps the zoom it derives at 20
-      zoom: Math.log2(Math.min(width / (bounds[2] - bounds[0]), height / (bounds[3] - bounds[1]))),
-      viewport: drape.viewport
-    });
-    if (!viewport) {
-      return;
-    }
-    const deckLayerFilter = this.deck?.props.layerFilter;
-    this.terrainPass.renderDrapedLayers(framebuffer, viewport, {
-      ...drape.opts,
-      views: undefined,
-      layers,
-      layerFilter: context =>
-        (!deckLayerFilter || deckLayerFilter(context)) && (!layerFilter || layerFilter(context)),
-      shaderModuleProps: {
-        terrain: {
-          dummyHeightMap: this.dummyHeightMap,
-          terrainSkipRender: false
-        },
-        project: {
-          devicePixelRatio
-        }
-      }
-    });
-  };
 
   private _updateTerrainCovers(
     terrainLayers: Layer[],
