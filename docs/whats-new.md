@@ -4,122 +4,179 @@ This page contains highlights of each deck.gl release. Also check our [vis.gl bl
 
 ## deck.gl v10
 
-Target release date: EOY 2026. Alpha releases available.
+Release date: December 2026
 
-v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, SQL expression powered big data library. It brings support for non-mercator projection and initial hooks for advanced GPU compute integration.
+deck.gl v10 renders with WebGPU by default, takes Apache Arrow tables and SQL expressions as layer
+inputs, and draws maps in projections other than Web Mercator. `@deck.gl/react` is rewritten as a
+React renderer. v10 requires luma.gl v10, loaders.gl v5 and math.gl v5. See the
+[upgrade guide](./upgrade-guide.md#upgrading-to-v10) for the changes your application needs.
 
-> v10.0 is intended as a pre-release of the new v10 API for early adopters. We wanted to get the new capabilities into the hands of users as soon as possible, which means that some APIs have not yet settled and may change in v10.1.
+Some v10 APIs are experimental: their names start with an underscore, or their pages say so. They
+may change in a minor release.
 
-*The highlights below describe goals for v10. Some features are still in development.*
+### WebGPU
 
-### GPU
-
-- [**Deck**](./api-reference/core/deck.md#device) accepts a device promise at construction, so applications can create a Deck while their GPU device initializes.
-- [**Post-processing effects**](./api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
-- [**Shadows**](./developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
-
-  ![Nine tall pillars over North America on a GlobeView at 22:00 UTC. Each casts a soft shadow toward the east, longer where the sun is lower.](/images/shadows/sunlight-globe-wide.png)
-
-- [**WebGPU by default**](./developer-guide/webgpu.md#device-selection-and-migration) — Standalone Deck instances prefer WebGPU and fall back to WebGL2 when a WebGPU adapter is unavailable.
-- [**ContextMenuWidget**](./api-reference/widgets/context-menu-widget.md) — Right-click menus now pick objects asynchronously on WebGPU and WebGL2.
-- [**MVTLayer**](./api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync) — Query rendered features on WebGPU or WebGL2 with `await layer.getRenderedFeaturesAsync()`.
-- [**Arc height**](./api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
-- [**GPU vectors**](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) — Layers now accept chunked GPU buffers enabling integration with luma.gl’s new GPU Graph. Arc, Line, Column, and GridCell accept packed XY position buffers.
+- [WebGPU by default](./developer-guide/webgpu.md#device-selection-and-migration). A standalone
+  `Deck` uses WebGPU when the browser provides an adapter, and WebGL2 otherwise. Set
+  `deviceProps: {type: 'webgl'}` to keep WebGL2.
+- [`Deck`](./api-reference/core/deck.md#device) accepts a device promise, such as the one
+  `luma.createDevice()` returns, so you can create a `Deck` while the device initializes.
+- [Post-processing effects](./api-reference/core/post-process-effect.md) run on WebGPU and take luma.gl
+  effect definitions, including multipass effects and render targets that persist across frames.
+- `DataFilterExtension`, `Fp64Extension`, `BrushingExtension`, `MaskExtension` and
+  `TerrainExtension` run on WebGPU. See the [WebGPU extension table](./developer-guide/webgpu.md#extensions).
+- [`MVTLayer.getRenderedFeaturesAsync()`](./api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync)
+  returns the rendered features on WebGPU and WebGL2.
+- [`ContextMenuWidget`](./api-reference/widgets/context-menu-widget.md) picks objects asynchronously,
+  so right-click menus work on WebGPU.
 
 ### Apache Arrow
 
-- [**Arrow data**](./api-reference/core/layer.md#data) — The Layer `data` prop now supports Arrow tables
-- [**Arrow loading**](./developer-guide/using-with-arrow.md#loading-and-updates) — `data` URLs now load Arrow tables instead of JS arrays.
-- [**Arrow streaming**](./developer-guide/using-with-arrow.md#streaming-arrow-data) — Layer data prop accepts `AsyncIterable<arrow.RecordBatch>` and incrementally transforms and renders RecordBatches as they arrive.
-- [**Arrow accessors**](./developer-guide/using-with-arrow.md#supplying-columns) — Layer accessors now support Arrow columns (`arrow.Vector`s)
-- [**GeoArrow**](./api-reference/proposals/arrow-layers.md) 🚧 — Full support for GeoArrow and GeoParquet source data and `geoarrow.union` and `geoarrow.wkb` rendering.
+- [Arrow tables](./api-reference/core/layer.md#data). A layer's `data` can be an Arrow `Table`. Each
+  row is one object. See [Using with Arrow](./developer-guide/using-with-arrow.md).
+- [Arrow columns as accessors](./developer-guide/using-with-arrow.md#supplying-columns). Pass an Arrow
+  `Vector` to an accessor such as `getPosition` to read values straight from the column.
+- [Streaming](./developer-guide/using-with-arrow.md#streaming-arrow-data). `data` accepts an async
+  iterable of Arrow record batches, and draws each batch as it arrives.
+- [GPU vectors](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) (experimental).
+  `ArcLayer`, `LineLayer`, `ColumnLayer` and `GridCellLayer` accept positions as luma.gl
+  `GPUVector`s that are already on the GPU, for example the output of a luma.gl compute step.
+- [`GeoJsonLayer`](./api-reference/layers/geojson-layer.md) accepts an Arrow table with a GeoArrow
+  geometry column.
 
 ### SQL
 
-- [**SQL table transforms**](./api-reference/core/layer.md#query) — Use SQL to transform Arrow tables after loading.
-- [**SQL accessors**](./api-reference/core/layer.md#sql-accessor-inputs) — Use SQL select expressions to extract layer attributes from your loaded data.
-- [**SQL query pushdowns**](./api-reference/core/layer.md#query) — data loaders skip work your query doesn’t need (such as loading unused columns, rows, etc from the source data)
+![Earthquakes of magnitude 5 and above around the Pacific, loaded from Parquet as an Arrow table, sized by magnitude and colored by depth with SQL accessors. A legend widget shows the depth color scale.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-arrow-sql.jpg?raw=true)
+
+- [`query`](./api-reference/core/layer.md#query) runs SQL on a layer's data before it is drawn, to
+  filter rows, select columns or aggregate. With a loaders.gl source that supports it, the query
+  also limits what is loaded.
+- [SQL accessors](./api-reference/core/layer.md#sql-accessor-inputs) compute an attribute from the
+  data's columns with a SQL expression, such as `getPosition: {sql: 'FLOAT64x2(longitude, latitude)'}`.
+- [Color scales](./api-reference/core/layer.md#sql-accessor-inputs) map column values to colors in a
+  SQL accessor, such as `SCALE_COLOR(temperature, DOMAIN(temperature), PALETTE('viridis'))`.
+- [`_LegendWidget`](./api-reference/widgets/color-scale-widget.md) (experimental), from
+  `@deck.gl/widgets`, draws a legend for the color scales of the visible layers.
 
 ### Projections
 
-- **Non Web Mercator projections**  —  [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) 🧪 renders longitude/latitude data in a planar projection specified by an EPSG code or PROJ string.
-- [**Source data CRS**](./developer-guide/coordinate-systems.md#positions) is preserved during loading and projected automatically
-- **Curved geometry** — Set [`resolution`](./api-reference/core/view.md#resolution) to subdivide paths, polygons, and bitmaps so they follow the projection’s curves.
-- [**Tiled layers**](./api-reference/core/custom-projection-view.md#tiled-layers) — `TileLayer`, `MVTLayer` and `TerrainLayer` support Web Mercator tiles in `_CustomProjectionView`.
+![One day of long-haul flights on great circles, drawn in four views: Web Mercator, Equal Earth and north polar Lambert azimuthal equal-area with _CustomProjectionView, and GlobeView.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.jpg?raw=true)
 
-### Colors
+- [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) (experimental) draws
+  longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or
+  PROJJSON. `TileLayer`, `MVTLayer` and `TerrainLayer` draw Web Mercator tiles in it. See
+  [Tiled layers](./api-reference/core/custom-projection-view.md#tiled-layers).
+- [`coordinateSystem`](./api-reference/core/layer.md#coordinatesystem) accepts any CRS, so a layer can
+  draw data in its source CRS, such as `'EPSG:32633'`, without converting it first.
+- [`resolution`](./api-reference/core/view.md#resolution) subdivides paths, polygons and bitmaps so
+  that they follow the curves of the projection.
 
-- [**Normalized colors**](./developer-guide/using-layers.md#normalized-colors) — Set `normalizedColors` to use RGB values from 0 to 1.
-- [**Color scales**](./api-reference/core/layer.md#sql-accessor-inputs) — Map Arrow values to colors with SQL.
-- [`_LegendWidget`](./api-reference/widgets/color-scale-widget.md) 🧪 displays legends for SQL color scales on visible layers.
+### Lighting and effects
 
-### ArcGIS
+![Vancouver property blocks extruded by value under an evening SunLight with castShadows. Taller blocks cast long shadows across their neighbors.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows.jpg?raw=true)
 
-The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.x starting with 5.2.12, alongside 4.x.
-
-### Mapbox and MapLibre
-
-`MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or `viewId: 'maplibre'` in the map's control corners, next to native controls such as `NavigationControl`. See Using Widgets for [Mapbox](./api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](./api-reference/maplibre/overview.md#using-widgets).
+- [Shadows](./developer-guide/shadows.md). Set
+  [`castShadows`](./api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or
+  `SunLight` to cast soft shadows from that light, on WebGPU and WebGL2 and on `GlobeView`.
 
 ### React
 
-The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, widgets and effects are React elements.
+`@deck.gl/react` is a React renderer: layers, views, widgets and effects are React elements. It
+requires React 19. To move from the previous API, see
+[Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
 
-- [**React components**](./api-reference/react/overview.md) 🚧 — Compose views, layers, and widgets in JSX, including custom layers wrapped with component factories.
-- **Map integrations** 🚧 — Use dedicated React entry points for [Mapbox](./developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](./developer-guide/react/base-maps/using-with-maplibre.md), and [Google Maps](./developer-guide/react/base-maps/using-with-google-maps.md).
-- **Migration** — The previous React API is removed. See the [upgrade guide](./upgrade-guide.md#deckglreact) and [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
-- [**React widget UI**](./developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
-- [**View hooks**](./api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](./api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](./api-reference/react/hooks.md#usedeck). [`useAfterRender`](./api-reference/react/hooks.md#useafterrender) runs a callback after each frame without a React render.
-- [**`<Html>`**](./api-reference/react/html.md) 🧪 — Renders HTML inside `DeckGL`: over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame. A [function child](./api-reference/react/html.md#children) gets the view's view state, to control a base map under the canvas.
-- **React Map GL** 🧪 — With React Map GL 8.2 and later, a `<Map>` inside [`<Html behind>`](./developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the view's camera without props, and a map root inside a `<Map>` [attaches to it](./developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) without the `map` prop.
-- **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, the built-in widgets' tooltip props, and `PopupWidget`'s `content` and `marker` take React content, rendered with the app's context.
+- [Components](./api-reference/react/overview.md). Compose views, layers and widgets in JSX, and
+  wrap custom layers with component factories.
+- Map integrations. `@deck.gl/react` has entry points for
+  [Mapbox](./developer-guide/react/base-maps/using-with-mapbox.md),
+  [MapLibre](./developer-guide/react/base-maps/using-with-maplibre.md) and
+  [Google Maps](./developer-guide/react/base-maps/using-with-google-maps.md).
+- [Hooks](./api-reference/react/hooks.md). Components inside `DeckGL` read a view's view state with
+  [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with
+  [`useProjection`](./api-reference/react/hooks.md#useprojection), get the `Deck` with
+  [`useDeck`](./api-reference/react/hooks.md#usedeck), and run code after each frame with
+  [`useAfterRender`](./api-reference/react/hooks.md#useafterrender).
+- [`<Html>`](./api-reference/react/html.md) renders HTML over the canvas, in a view's area, pinned to
+  a position, or behind the canvas. Pinned content moves with the camera in the same frame.
+- React content in widgets. `DeckGL`'s `getTooltip`, the tooltip props of the built-in widgets, and
+  `PopupWidget`'s `content` and `marker` accept React elements, rendered with the app's context.
+- [Custom widget UI](./developer-guide/custom-widgets/react-widgets.md).
+  `createWidgetComponent(Class, {render})` renders a custom widget's UI with React.
+- React Map GL. With React Map GL 8.2, currently in beta, a `<Map>` inside
+  [`<Html behind>`](./developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the
+  view's camera without props.
 
 ### Views
 
-- [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation` to keep below-ellipsoid terrain and 3D Tiles visible in top-down views. Below-ellipsoid camera targets also extend the automatic far plane.
+- [`GlobeView`](./api-reference/core/globe-view.md), `GlobeViewport` and `GlobeController` are no
+  longer experimental. Import them without the underscore.
+- [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep
+  terrain and 3D Tiles below the ellipsoid visible in top-down views.
+- On `GlobeView`, meshes and point clouds in `'meter-offsets'`, including `Tile3DLayer` glTF and
+  point-cloud tiles, are lit by their local east, north and up.
 
-- [`GlobeView`](./api-reference/core/globe-view.md), [`GlobeViewport`](./api-reference/core/globe-viewport.md) and [`GlobeController`](./api-reference/core/globe-controller.md) are now officially supported and no longer experimental.
+### Layers and extensions
 
-- `GlobeView` lights `'meter-offsets'` meshes and point clouds, including [`Tile3DLayer`](./api-reference/geo-layers/tile-3d-layer.md) glTF and point-cloud tiles, in the east, north and up of their coordinate origin instead of as if at the north pole.
+- [`ArcLayer`](./api-reference/layers/arc-layer.md#heightmode) adds `heightMode`. Set it to
+  `'absolute'` to raise every arc's midpoint by the same distance, however far apart its ends are.
+- [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts a triangle mesh through
+  `positions`, `texCoords` and `indices`, to draw an image on a custom surface.
+- [`MaskExtension`](./api-reference/extensions/mask-extension.md) on a `HeatmapLayer` removes the
+  source points outside the mask.
+- [`BrushingExtension`](./api-reference/extensions/brushing-extension.md) works on `GlobeView`.
+  [`brushingRadius`](./api-reference/extensions/brushing-extension.md#brushingradius) is in meters at
+  every zoom level on `MapView`.
 
-### Extensions
+### Tile layers
 
-- [MaskExtension](./api-reference/extensions/mask-extension.md) now supports [GlobeView](./api-reference/core/globe-view.md).
-- [`MaskExtension`](./api-reference/extensions/mask-extension.md) now limits the source points that contribute to a heatmap. Set `maskByInstance: false` to clip the rendered heatmap.
-- [`BrushingExtension`](./api-reference/extensions/brushing-extension.md) works in `GlobeView`, comparing `brushingRadius` against the 3D distance between the pointer and each object.
-- [`BrushingExtension`](./api-reference/extensions/brushing-extension.md#brushingradius) measures `brushingRadius` in meters on `MapView` at every zoom level; below zoom 12 it was previously shrunk by cos(latitude).
+- [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and
+  [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. The
+  layer also loads lower resolution tiles and shows them while sharper tiles load, which leaves
+  fewer blank areas while the camera moves.
+- [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts
+  `_maxNewTilesPerFrame` (experimental), which spreads the creation of hidden tiles over several
+  frames.
+- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and
+  [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) (experimental) share loaded tiles across
+  layers and views. They report loading progress for each view, read
+  [PMTiles archives](./api-reference/geo-layers/mvt-2d-layer.md#pmtiles) with MVT or MLT tiles, and
+  support projected WMTS services through
+  [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids).
+- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) accepts
+  `_preloadTransitionTarget` (experimental), which loads the tiles at the end of a camera transition
+  while the camera moves.
+- [`_Terrain2DLayer`](./api-reference/geo-layers/terrain-2d-layer.md) (experimental) draws height
+  fields in orthographic views.
 
-### Layers
+### Aggregation layers
 
-- [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
+- [`GridLayer`](./api-reference/aggregation-layers/grid-layer.md),
+  [`HexagonLayer`](./api-reference/aggregation-layers/hexagon-layer.md),
+  [`ScreenGridLayer`](./api-reference/aggregation-layers/screen-grid-layer.md) and
+  [`ContourLayer`](./api-reference/aggregation-layers/contour-layer.md) accept a
+  [custom aggregator](./api-reference/aggregation-layers/aggregator.md).
+- With GPU vector inputs, the GPU aggregators of these layers apply `ClipExtension`,
+  `BrushingExtension` and numeric `DataFilterExtension`. See
+  [GPU column extensions](./api-reference/aggregation-layers/aggregator.md#gpu-column-extensions).
 
-- [`TextLayer`](./api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/engine/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.
+### Base maps
 
-### Tile Layers
+![A MapLibre map of San Francisco. In the top-right corner, deck.gl zoom, compass and fullscreen widgets stack above the MapLibre NavigationControl.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-map-widgets.jpg?raw=true)
 
-- [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md#loading-and-rendering) reports loaded, failed and pending requests per view and waits for visible sublayers before reporting readiness. [MVT2DLayer](./api-reference/geo-layers/mvt-2d-layer.md#cartesian-tiles) renders and picks vector features in Cartesian grids.
-
-- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) from `@loaders.gl/tiles/tileset-2d` to share loaded tiles across layers and views. `_MVT2DLayer` can render [PMTiles archives](./api-reference/geo-layers/mvt-2d-layer.md#pmtiles) containing MVT or MLT tiles.
-- [`_Terrain2DLayer`](./api-reference/geo-layers/terrain-2d-layer.md) draws shared Cartesian height fields in orthographic views.
-
-- Experimental `_Tile2DLayer` supports [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) for projected WMTS services.
-
-- [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
-
-- [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) and `Tile2DLayer` accept an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
-
-- [`Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](./api-reference/core/deck.md#_gettransitiontarget).
-
-### Aggregation Layers
-
-- [GridLayer](./api-reference/aggregation-layers/grid-layer.md), [HexagonLayer](./api-reference/aggregation-layers/hexagon-layer.md), [ScreenGridLayer](./api-reference/aggregation-layers/screen-grid-layer.md), and [ContourLayer](./api-reference/aggregation-layers/contour-layer.md) now accept [custom aggregators](./api-reference/aggregation-layers/aggregator.md) with GPUVector results.
-- The aggregation layers support clipping, brushing, and numeric filtering extensions with [GPUVector inputs](./api-reference/aggregation-layers/aggregator.md#gpu-column-extensions).
+- `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or
+  `viewId: 'maplibre'` in the map's control corners, next to native controls such as
+  `NavigationControl`. See Using Widgets for
+  [Mapbox](./api-reference/mapbox/mapbox-overlay.md#using-widgets) and
+  [MapLibre](./api-reference/maplibre/overview.md#using-widgets).
+- The Mapbox, MapLibre and Google Maps overlays add
+  [`getViewports()`](./api-reference/mapbox/mapbox-overlay.md#getviewports), which returns the
+  viewports of the last render.
+- The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for
+  JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
 
 ### Examples
 
-- The [Examples catalog](/examples) includes demos that use Arrow loading and SQL accessors.
-- The [Old Maps example](/examples/bitmap-layer) uses clickable pins to navigate between scans.
-- The prerelease `/examples-v10` routes are retired. Open `/test/apps/examples-v10` on the local development site to run the remaining v10 demos.
+- The [examples](/examples) load Arrow and Parquet data and style it with SQL accessors.
 
 ---
 
