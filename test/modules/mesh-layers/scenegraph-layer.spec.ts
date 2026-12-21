@@ -287,6 +287,56 @@ test('ScenegraphLayer#draws blended models after opaque models', () => {
   layerManager.finalize();
 });
 
+test('ScenegraphLayer#lists models of nodes hidden in getScene', () => {
+  const createNode = (id: string, display: boolean) =>
+    new ModelNode({
+      display,
+      model: new Model(device, {
+        id,
+        geometry: new CubeGeometry(),
+        vs,
+        fs,
+        modules: [project32],
+        parameters: id === 'hidden-blended' ? {blend: true, depthWriteEnabled: false} : {},
+        disableWarnings: true
+      })
+    });
+  const hidden = createNode('hidden', false);
+  const viewport = new OrbitView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const layer = new ScenegraphLayer({
+    id: 'scenegraph-hidden',
+    data: [{position: [0, 0, 0]}],
+    getPosition: d => d.position,
+    scenegraph: true as any,
+    getScene: () =>
+      new GroupNode([
+        createNode('visible', true),
+        new GroupNode([hidden, createNode('hidden-blended', false)])
+      ])
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  layerManager.setLayers([layer]);
+
+  const ids = layer.getModels().map(model => model.id);
+  expect(ids.sort(), 'hidden models are listed too').toEqual([
+    'hidden',
+    'hidden-blended',
+    'visible'
+  ]);
+  expect(layer.state.blendedModels.size).toBe(1);
+
+  // Showing the node later draws it with the layer's project uniforms.
+  hidden.display = true;
+  const setProps = vi.spyOn(hidden.model.shaderInputs, 'setProps');
+  layer.setShaderModuleProps({project: {viewport}});
+  expect(setProps).toHaveBeenCalled();
+  layerManager.finalize();
+});
+
 /** Creates a small prefiltered environment for the tests. */
 function createEnvironment() {
   const source = device.createTexture({
