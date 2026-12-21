@@ -463,6 +463,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     unproject3D: false
   };
 
+  /** Original pick options for deciding a host drag before an async read completes. */
+  private _pendingPointerDown: PickByPointOptions | null = null;
   /** The gesture awaiting a potentially asynchronous pick from the host canvas. */
   private _pendingDragStart: MjolnirGestureEvent | null = null;
   /** Panning is restored only if this gesture suspended it. */
@@ -552,6 +554,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.animationLoop = null;
     this._hoverPickSequence++;
     this._pointerDownPickSequence++;
+    this._pendingPointerDown = null;
     this._lastPointerDownInfo = null;
     this._lastPointerDownInfoPromise = null;
 
@@ -1187,6 +1190,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       this._pendingDragStart = null;
       if (handled) {
         this._claimDrag();
+      } else {
+        this._releaseDrag();
       }
     }
     if (!handled) {
@@ -1389,9 +1394,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     });
 
     for (const eventType in EVENT_HANDLERS) {
-      if (eventType === 'dblclick') {
-        // Use watch (passive) so the dblclick recognizer is only enabled by the
-        // controller's doubleClickZoom option — not by the picking system.
+      if (eventType === 'dblclick' && !this.props._overlayInput) {
+        // Standalone views defer to doubleClickZoom. Overlays have no Deck controller.
         eventManager.watch(eventType, this._onEvent);
       } else {
         eventManager.on(eventType, this._onEvent);
@@ -2102,6 +2106,24 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
+    if (event === this._pendingDragStart) {
+      // The map handles the next mouse move synchronously. Reuse a resolved pick, or
+      // read the original press position now if the WebGL read is still pending.
+      if (this._pendingPointerDown && this.device?.type === 'webgl') {
+        const info = this._getFirstPickedInfo(this._pickPointSync(this._pendingPointerDown));
+        this._pointerDownPickSequence++;
+        this._pendingPointerDown = null;
+        this._lastPointerDownInfo = info;
+        this._lastPointerDownInfoPromise = Promise.resolve(info);
+      }
+      if (this._lastPointerDownInfo) {
+        this._dispatchPickingEvent(this._lastPointerDownInfo, event);
+        return;
+      }
+      // Async-only devices must hold the gesture until the layer decides.
+      this._claimDrag();
+    }
+
     const pointerDownInfoPromise =
       this._lastPointerDownInfoPromise ||
       Promise.resolve(this._getLastPointerDownPickingInfo(pos.x, pos.y, canvasId, layers));
@@ -2128,6 +2150,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     const layers = this.layerManager?.getLayers() || [];
     const pointerDownPickSequence = ++this._pointerDownPickSequence;
+    this._pendingPointerDown = null;
 
     if (internalPickingMode === 'sync') {
       const pickedInfo = this._pickPointSync({
@@ -2142,12 +2165,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    const pickPromise = this._pickPointAsync(
-      this._getPointPickOptions(pos.x, pos.y, {canvasId}, layers)
-    )
+    const options = this._getPointPickOptions(pos.x, pos.y, {canvasId}, layers);
+    this._pendingPointerDown = options;
+    const pickPromise = this._pickPointAsync(options)
       .then(pickResult => this._getFirstPickedInfo(pickResult))
       .then(info => {
         if (pointerDownPickSequence === this._pointerDownPickSequence) {
+          this._pendingPointerDown = null;
           this._lastPointerDownInfo = info;
         }
         return info;
@@ -2159,6 +2183,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
             ? this._getLastPointerDownPickingInfo(pos.x, pos.y, canvasId, layers)
             : ({} as PickingInfo);
         if (pointerDownPickSequence === this._pointerDownPickSequence) {
+          this._pendingPointerDown = null;
           this._lastPointerDownInfo = fallbackInfo;
         }
         return fallbackInfo;

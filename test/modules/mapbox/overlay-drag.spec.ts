@@ -61,6 +61,7 @@ for (const library of ['MapLibre', 'Mapbox']) {
       try {
         await expect.poll(() => map.loaded()).toBe(true);
         const point = {position: [0, 0] as [number, number]};
+        const onClick = vi.fn();
         const onDragStart = vi.fn(() => true);
         const onDrag = vi.fn();
         const onDragEnd = vi.fn();
@@ -70,6 +71,7 @@ for (const library of ['MapLibre', 'Mapbox']) {
           pickable: true,
           radiusUnits: 'pixels',
           getRadius: 12,
+          onClick,
           onDragStart,
           onDrag,
           onDragEnd
@@ -86,6 +88,24 @@ for (const library of ['MapLibre', 'Mapbox']) {
           map.addControl(overlay as unknown as IControl);
         }
         await expect.poll(() => overlay.pickObject({x: 200, y: 150})?.object).toBe(point);
+
+        // A double click must reach the layer even without a Deck controller.
+        const canvas = map.getCanvas();
+        const {left, top} = canvas.getBoundingClientRect();
+        for (const type of ['pointerdown', 'pointerup', 'pointerdown', 'pointerup']) {
+          canvas.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: 1,
+              pointerType: 'mouse',
+              buttons: type === 'pointerdown' ? 1 : 0,
+              clientX: left + 200,
+              clientY: top + 150,
+              bubbles: true
+            })
+          );
+        }
+        await expect.poll(() => onClick.mock.calls.length).toBe(1);
+        expect(onClick.mock.calls[0][1]).toMatchObject({type: 'dblclick', tapCount: 2});
 
         const inertia = {deceleration: 1200};
         map.dragPan.enable(inertia);
@@ -113,6 +133,15 @@ for (const library of ['MapLibre', 'Mapbox']) {
         drag(map.getCanvas(), 200, 'cancel');
         expect(map.dragPan.isEnabled()).toBe(true);
         expect(rootDragStart).not.toHaveBeenCalled();
+        onDragStart.mockClear();
+
+        // All moves and the release happen before the asynchronous pick can resolve.
+        overlay.setProps({pickAsync: 'async'});
+        drag(canvas);
+        await expect.poll(() => onDragStart.mock.calls.length).toBe(1);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        expect(map.getCenter().lng).toBeCloseTo(0);
+        expect(map.dragPan.isEnabled()).toBe(true);
         onDragStart.mockClear();
 
         // An unclaimed gesture still reaches the map and the Deck callback.
