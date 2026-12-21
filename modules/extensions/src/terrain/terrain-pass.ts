@@ -80,13 +80,13 @@ export class TerrainPass extends LayersPass {
 
   /** Draws draped layers into a framebuffer of another renderer, over what it holds */
   renderDrapedLayers(
-    target: Framebuffer,
+    framebuffer: Framebuffer,
     viewport: Viewport,
     opts: Partial<TerrainPassRenderOptions>
   ) {
     this.render({
       ...opts,
-      framebuffer: target,
+      framebuffer,
       pass: 'terrain-cover-external',
       layers: opts.layers!,
       viewports: [viewport],

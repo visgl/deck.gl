@@ -313,17 +313,17 @@ export class TerrainEffect implements Effect {
     if (!shouldUpdate && externalTerrain.id === this.externalHeightMapId) {
       return;
     }
-    const target = this.heightMap.getRenderFramebuffer();
+    const framebuffer = this.heightMap.getRenderFramebuffer();
     const {renderViewport, bounds} = this.heightMap;
-    if (!target || !renderViewport || !bounds) {
+    if (!framebuffer || !renderViewport || !bounds) {
       return;
     }
-    target.resize({
+    framebuffer.resize({
       width: Math.ceil(renderViewport.width),
       height: Math.ceil(renderViewport.height)
     });
-    target.device.beginRenderPass({framebuffer: target, clearColor: [0, 0, 0, 0]}).end();
-    externalTerrain.renderHeightMap({target, bounds});
+    framebuffer.device.beginRenderPass({framebuffer, clearColor: [0, 0, 0, 0]}).end();
+    externalTerrain.renderHeightMap({framebuffer, bounds});
     this.externalHeightMapId = externalTerrain.id;
     this.heightMapInMeters = true;
   }
@@ -346,8 +346,11 @@ export class TerrainEffect implements Effect {
     }
     this.pickingSurface ??= new TerrainPickingSurface(this.device);
     this.pickingSurface.setBounds(bounds);
-    const target = this.pickingSurface.getPickingCover(coverViewport.width, coverViewport.height);
-    this.terrainPickingPass.renderPickingCover(target, coverViewport, {
+    const framebuffer = this.pickingSurface.getPickingCover(
+      coverViewport.width,
+      coverViewport.height
+    );
+    this.terrainPickingPass.renderPickingCover(framebuffer, coverViewport, {
       ...opts,
       effects: opts.effects?.filter(e => e !== this),
       layers: drapeLayers,
@@ -421,7 +424,7 @@ export class TerrainEffect implements Effect {
 
   /** Draws the draped layers into a framebuffer of the external terrain's renderer */
   private _renderExternalDrape: ExternalTerrainDrapeRenderer = ({
-    target,
+    framebuffer,
     bounds,
     layerFilter,
     devicePixelRatio = 1
@@ -434,8 +437,8 @@ export class TerrainEffect implements Effect {
     if (!drape || !layers?.length) {
       return;
     }
-    const width = target.width / devicePixelRatio;
-    const height = target.height / devicePixelRatio;
+    const width = framebuffer.width / devicePixelRatio;
+    const height = framebuffer.height / devicePixelRatio;
     const viewport = makeViewport({
       bounds,
       width,
@@ -448,7 +451,7 @@ export class TerrainEffect implements Effect {
       return;
     }
     const deckLayerFilter = this.deck?.props.layerFilter;
-    this.terrainPass.renderDrapedLayers(target, viewport, {
+    this.terrainPass.renderDrapedLayers(framebuffer, viewport, {
       ...drape.opts,
       views: undefined,
       layers,

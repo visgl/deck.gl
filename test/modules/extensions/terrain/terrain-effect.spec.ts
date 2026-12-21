@@ -364,7 +364,7 @@ test('TerrainEffect#external terrain', async () => {
     externalTerrain.renderHeightMap,
     'External terrain draws the height map'
   ).toHaveBeenCalled();
-  const [{target: heightMap, bounds}] = externalTerrain.renderHeightMap.mock.lastCall!;
+  const [{framebuffer: heightMap, bounds}] = externalTerrain.renderHeightMap.mock.lastCall!;
   const [x, y] = VIEWPORT.projectFlat(SUMMIT);
   expect(
     bounds[0] < x && x < bounds[2] && bounds[1] < y && y < bounds[3],
@@ -381,8 +381,8 @@ test('TerrainEffect#external terrain', async () => {
   expect(externalTerrain.renderHeightMap, 'Height map is up to date').not.toHaveBeenCalled();
   device.beginRenderPass({framebuffer: heightMap, clearColor: [1000, 0, 0, 1]}).end();
   let pixelsHandedOver: number[] = [];
-  externalTerrain.renderHeightMap.mockImplementationOnce(({target}) => {
-    pixelsHandedOver = Array.from(device.readPixelsToArrayWebGL(target));
+  externalTerrain.renderHeightMap.mockImplementationOnce(({framebuffer}) => {
+    pixelsHandedOver = Array.from(device.readPixelsToArrayWebGL(framebuffer));
   });
   externalTerrain.id = 'terrain-with-more-tiles';
   lifecycle.render();
@@ -414,13 +414,13 @@ test('TerrainEffect#external terrain', async () => {
   // A tile inside the glacier
   const tileBounds = [x - 0.05, y - 0.05, x + 0.05, y + 0.05];
   const tile = device.createFramebuffer({width: 4, height: 4, colorAttachments: ['rgba8unorm']});
-  renderDrape({target: tile, bounds: tileBounds});
+  renderDrape({framebuffer: tile, bounds: tileBounds});
   expect(Array.from(device.readPixelsToArrayWebGL(tile)), 'Draped layer is drawn').toEqual(
     Array.from({length: 16}, () => [255, 0, 0, 255]).flat()
   );
   device.beginRenderPass({framebuffer: tile, clearColor: [0, 0, 0, 0]}).end();
   renderDrape({
-    target: tile,
+    framebuffer: tile,
     bounds: tileBounds,
     layerFilter: ({layer}) => layer.id !== 'glacier'
   });
@@ -434,11 +434,11 @@ test('TerrainEffect#external terrain', async () => {
     externalTerrain.onDrapeChange,
     "Deck's layer filter changes what the draped layers draw"
   ).toHaveBeenCalledTimes(1);
-  renderDrape({target: tile, bounds: tileBounds});
+  renderDrape({framebuffer: tile, bounds: tileBounds});
   expect(Array.from(device.readPixelsToArrayWebGL(tile)), "Deck's layer filter").toEqual(
     new Array(64).fill(0)
   );
-  renderDrape({target: tile, bounds: tileBounds, layerFilter: () => true});
+  renderDrape({framebuffer: tile, bounds: tileBounds, layerFilter: () => true});
   expect(
     Array.from(device.readPixelsToArrayWebGL(tile)),
     "Deck's layer filter and the host's"
@@ -594,8 +594,8 @@ webglTest('TerrainEffect#picks layers draped over external terrain', async () =>
   const webglContext = canvas.getContext('webgl2', {preserveDrawingBuffer: true});
   const externalTerrain = {
     id: 'terrain',
-    renderHeightMap: ({target}: {target: Framebuffer}) => {
-      target.device.beginRenderPass({framebuffer: target, clearColor: [2000, 0, 0, 1]}).end();
+    renderHeightMap: ({framebuffer}: {framebuffer: Framebuffer}) => {
+      framebuffer.device.beginRenderPass({framebuffer, clearColor: [2000, 0, 0, 1]}).end();
     }
   };
   // Away from the center of the view, and at different latitudes
@@ -696,8 +696,8 @@ webglTest('TerrainEffect#picks draped layers across a switch of the terrain sour
   const webglContext = canvas.getContext('webgl2', {preserveDrawingBuffer: true});
   const externalTerrain = {
     id: 'terrain',
-    renderHeightMap: ({target}: {target: Framebuffer}) => {
-      target.device.beginRenderPass({framebuffer: target, clearColor: [500, 0, 0, 1]}).end();
+    renderHeightMap: ({framebuffer}: {framebuffer: Framebuffer}) => {
+      framebuffer.device.beginRenderPass({framebuffer, clearColor: [500, 0, 0, 1]}).end();
     },
     setDrapeRenderer: vi.fn()
   };
@@ -783,10 +783,8 @@ webglTest('TerrainEffect#raises offset layers by the ground height at their lati
   const groundHeight = 1000000;
   const externalTerrain = {
     id: 'terrain',
-    renderHeightMap: ({target}: {target: Framebuffer}) => {
-      target.device
-        .beginRenderPass({framebuffer: target, clearColor: [groundHeight, 0, 0, 1]})
-        .end();
+    renderHeightMap: ({framebuffer}: {framebuffer: Framebuffer}) => {
+      framebuffer.device.beginRenderPass({framebuffer, clearColor: [groundHeight, 0, 0, 1]}).end();
     }
   };
   const deck = new Deck({

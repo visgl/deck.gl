@@ -9,8 +9,8 @@ import type {Bounds} from '../utils/projection-utils';
 /** Draws the layers draped over the ground into a framebuffer of the host, without clearing it. */
 export type ExternalTerrainDrapeRenderer = (opts: {
   /** The framebuffer of the host to draw into */
-  target: Framebuffer;
-  /** The area that `target` covers in Web Mercator common space, with `minY` in its first row */
+  framebuffer: Framebuffer;
+  /** The area that `framebuffer` covers in Web Mercator common space, with `minY` in its first row */
   bounds: Bounds;
   /** Selects the layers to draw, by the root layer as in `Deck.layerFilter`, which also applies */
   layerFilter?: (context: FilterContext) => boolean;
@@ -26,11 +26,11 @@ export type ExternalTerrain = {
   /** Identifies the surface, and changes whenever it changes other than by camera movement. */
   id: string;
   /**
-   * Draws the ground elevation in meters into the red channel of `target`, which is cleared, and 1
-   * into its alpha where the elevation is known. `bounds` is the area that `target` covers in Web
+   * Draws the ground elevation in meters into the red channel of `framebuffer`, which is cleared, and 1
+   * into its alpha where the elevation is known. `bounds` is the area that `framebuffer` covers in Web
    * Mercator common space, with `minY` in its first row.
    */
-  renderHeightMap: (opts: {target: Framebuffer; bounds: Bounds}) => void;
+  renderHeightMap: (opts: {framebuffer: Framebuffer; bounds: Bounds}) => void;
   /** Receives the function that draws the draped layers, or `null` when they stop following this terrain. */
   setDrapeRenderer?: (render: ExternalTerrainDrapeRenderer | null) => void;
   /** Called with the draped layers when they, or what they draw, change. */

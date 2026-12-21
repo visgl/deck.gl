@@ -82,15 +82,15 @@ export class TerrainPickingPass extends PickLayersPass {
     });
   }
 
-  /** Draws the picking colors of layers draped over terrain of another renderer into `target` */
+  /** Draws the picking colors of layers draped over terrain of another renderer into `framebuffer` */
   renderPickingCover(
-    target: Framebuffer,
+    framebuffer: Framebuffer,
     viewport: Viewport,
     opts: Partial<TerrainPickingPassRenderOptions>
   ) {
     this.render({
       ...opts,
-      pickingFBO: target,
+      pickingFBO: framebuffer,
       pass: 'terrain-cover-picking-external',
       layers: opts.layers!,
       viewports: [viewport],
