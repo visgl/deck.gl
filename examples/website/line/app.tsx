@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState} from 'react';
+import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {LineLayer, ScatterplotLayer} from '@deck.gl/react/layers';
 import {isArrowTable} from '@math.gl/core/arrow';
@@ -71,19 +71,11 @@ export default function App({
   widgets?: Widget[];
   onDataLoad?: (count: number) => void;
 }) {
-  const [map, setMap] = useState<MapRef | null>(null);
   const isWebGPU = device?.type === 'webgpu';
 
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={16}
-    >
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={16}>
       <DeckGL
-        map={map}
         device={device}
         widgets={widgets}
         pickingRadius={5}

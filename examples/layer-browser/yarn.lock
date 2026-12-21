@@ -5,10 +5,11 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@deck.gl/react@npm:^10.0.0-rc.1":
-  version: 10.0.0-rc.1
-  resolution: "@deck.gl/react@npm:10.0.0-rc.1"
+"@deck.gl/react@npm:^10.0.0-rc.2":
+  version: 10.0.0-rc.2
+  resolution: "@deck.gl/react@npm:10.0.0-rc.2"
   dependencies:
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
     client-only: "npm:^0.0.1"
     its-fine: "npm:^2.0.0"
     react-reconciler: "npm:0.33.0"
@@ -22,8 +23,8 @@ __metadata:
     "@deck.gl/maplibre": ~10.0.0-alpha
     "@deck.gl/mesh-layers": ~10.0.0-alpha
     "@deck.gl/widgets": ~10.0.0-alpha
-    react: ^19.2.0
-    react-dom: ^19.2.0
+    react: ^19.0.0
+    react-dom: ^19.0.0
   peerDependenciesMeta:
     "@deck.gl/aggregation-layers":
       optional: true
@@ -41,7 +42,7 @@ __metadata:
       optional: true
     "@deck.gl/widgets":
       optional: true
-  checksum: 10c0/198c8051161878b3354b770c1a777a5cf260be3e091da6202bb4731fc42d6726b796cc4e0c61c09292aa6f3b2a52a20ea6c8b484fa368e38495a6cdbd1da6ea3
+  checksum: 10c0/74ab78d969d1ad6c8173dd58585fac30c3bc366e926451f8ebfccce8256c81daca80f4fb12230de4a0c6a0116742b3c3e4f1bf83c120f6b1a7bce5f218630462
   languageName: node
   linkType: hard
 
@@ -476,9 +477,36 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vis.gl/react-mapbox@npm:8.1.3":
-  version: 8.1.3
-  resolution: "@vis.gl/react-mapbox@npm:8.1.3"
+"@vis.gl/react-fiber@npm:1.0.0-alpha.3":
+  version: 1.0.0-alpha.3
+  resolution: "@vis.gl/react-fiber@npm:1.0.0-alpha.3"
+  dependencies:
+    client-only: "npm:^0.0.1"
+    use-sync-external-store: "npm:^1.4.0"
+  peerDependencies:
+    its-fine: "*"
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-reconciler: "*"
+  dependenciesMeta:
+    esbuild:
+      built: true
+  peerDependenciesMeta:
+    its-fine:
+      optional: true
+    react-dom:
+      optional: true
+    react-reconciler:
+      optional: true
+  checksum: 10c0/90ac3811da5bb6686cacc48823360f970a48b6fc6347370efed66ef801232acceb2c288d2434c19c33c81ba24d93b9126c8d2891177e38fc89ef58ac20a836fd
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-mapbox@npm:8.2.0-beta.1":
+  version: 8.2.0-beta.1
+  resolution: "@vis.gl/react-mapbox@npm:8.2.0-beta.1"
+  dependencies:
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
   peerDependencies:
     mapbox-gl: ">=3.5.0"
     react: ">=16.3.0"
@@ -486,15 +514,16 @@ __metadata:
   peerDependenciesMeta:
     mapbox-gl:
       optional: true
-  checksum: 10c0/c080dfc1d11e4e848204314f892c9e621b0827955d9b74fc3c7909c0699aeba6322e3459a3c5d4638a3c340e292255e1fc6b6ab80023b2e6e1d24b1e46f9c10b
+  checksum: 10c0/710563b7ee96ea1f9b7c54697ba97eb6575f96523ce328fc38bc33ee317a5a1de14b6b227d36ee4edec752f23280473081ff0823325fbdb7a1eba67e6b392d97
   languageName: node
   linkType: hard
 
-"@vis.gl/react-maplibre@npm:8.1.3":
-  version: 8.1.3
-  resolution: "@vis.gl/react-maplibre@npm:8.1.3"
+"@vis.gl/react-maplibre@npm:8.2.0-beta.1":
+  version: 8.2.0-beta.1
+  resolution: "@vis.gl/react-maplibre@npm:8.2.0-beta.1"
   dependencies:
     "@maplibre/maplibre-gl-style-spec": "npm:^19.2.1"
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
   peerDependencies:
     maplibre-gl: ">=4.0.0"
     react: ">=16.3.0"
@@ -502,7 +531,7 @@ __metadata:
   peerDependenciesMeta:
     maplibre-gl:
       optional: true
-  checksum: 10c0/d1bee5b3d8b2251709565f71d6ea1d216b65d141a2dbd999ced6dd12e34a55cbedd76d7883ce9a7f976de83b0bd99336cfb61f5a048dffd1f75b645a138e63ba
+  checksum: 10c0/fceb5ba68eeb8e8318d9b12d46f427ca885f4b10d6db814f675ce9cc4b7b41681ff1c84a9358325b2a052628f47ae45a00bdd5299e09354e8406047d8527068e
   languageName: node
   linkType: hard
 
@@ -720,7 +749,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-examples-layer-browser@workspace:."
   dependencies:
-    "@deck.gl/react": "npm:^10.0.0-rc.1"
+    "@deck.gl/react": "npm:^10.0.0-rc.2"
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/pointclouds": "npm:~5.0.10"
     "@loaders.gl/scene": "npm:~5.0.10"
@@ -735,7 +764,7 @@ __metadata:
     react: "npm:^19.2.0"
     react-autobind: "npm:^1.0.6"
     react-dom: "npm:^19.2.0"
-    react-map-gl: "npm:^8.0.0"
+    react-map-gl: "npm:^8.2.0-beta.1"
     react-stats-zavatta: "npm:^0.0.6"
     typescript: "npm:^4.6.0"
     vite: "npm:^8.4.2"
@@ -1334,12 +1363,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-map-gl@npm:^8.0.0":
-  version: 8.1.3
-  resolution: "react-map-gl@npm:8.1.3"
+"react-map-gl@npm:^8.2.0-beta.1":
+  version: 8.2.0-beta.1
+  resolution: "react-map-gl@npm:8.2.0-beta.1"
   dependencies:
-    "@vis.gl/react-mapbox": "npm:8.1.3"
-    "@vis.gl/react-maplibre": "npm:8.1.3"
+    "@vis.gl/react-mapbox": "npm:8.2.0-beta.1"
+    "@vis.gl/react-maplibre": "npm:8.2.0-beta.1"
   peerDependencies:
     mapbox-gl: ">=1.13.0"
     maplibre-gl: ">=1.13.0"
@@ -1350,7 +1379,7 @@ __metadata:
       optional: true
     maplibre-gl:
       optional: true
-  checksum: 10c0/f30e5911b200beccd538c4f24ebb271ab57a571e1545f061592a757cb6172a6347871ab39c252d18568d853d30894a68e90faa6c586128fa596c50018ee385da
+  checksum: 10c0/c30bfc23bc225fdba8c84ac1343cc18c1dba0d7136a66a57e268e634cc12e90f019619e848b1a2207208bd633101a45ae3eb23982293daab33413d6659e449ee
   languageName: node
   linkType: hard
 
@@ -1708,6 +1737,15 @@ __metadata:
     is-extendable: "npm:^0.1.1"
     set-value: "npm:^2.0.1"
   checksum: 10c0/8758d880cb9545f62ce9cfb9b791b2b7a206e0ff5cc4b9d7cd6581da2c6839837fbb45e639cf1fd8eef3cae08c0201b614b7c06dd9f5f70d9dbe7c5fe2fbf592
+  languageName: node
+  linkType: hard
+
+"use-sync-external-store@npm:^1.4.0":
+  version: 1.7.0
+  resolution: "use-sync-external-store@npm:1.7.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/6bae7cb778ce611131ec830c4e469fbc2872acefc25d2e4cf1c28b8628690689770742a9f2f0642c95134f9c77041fee60f0352f81ca43f96643b0ed01774726
   languageName: node
   linkType: hard
 
