@@ -104,11 +104,6 @@ export class HeightMapBuilder {
       this.layersBounds = layers.map(layer => layer.getBounds());
       const referenceViewport = getMercatorReferenceViewport(viewport);
       this.layersBoundsCommon = joinLayerBounds(layers, referenceViewport);
-      if (this.layersBoundsCommon && padding) {
-        const margin = padding / viewport.scale;
-        const [minX, minY, maxX, maxY] = this.layersBoundsCommon;
-        this.layersBoundsCommon = [minX - margin, minY - margin, maxX + margin, maxY + margin];
-      }
       if (this.device.type === 'webgpu') {
         let minHeight = 0;
         let maxHeight = 0;
@@ -142,11 +137,12 @@ export class HeightMapBuilder {
     if (!this.layersBoundsCommon) {
       this.renderViewport = null;
     } else if (layersChanged || viewportChanged) {
+      const margin = padding / viewport.scale;
+      const [minX, minY, maxX, maxY] = this.layersBoundsCommon;
+      const paddedBounds: Bounds = [minX - margin, minY - margin, maxX + margin, maxY + margin];
       // On GlobeView, viewport bounds are sphere cartesian — skip intersection
       const bounds =
-        viewport instanceof GlobeViewport
-          ? this.layersBoundsCommon
-          : getRenderBounds(this.layersBoundsCommon, viewport);
+        viewport instanceof GlobeViewport ? paddedBounds : getRenderBounds(paddedBounds, viewport);
       if (bounds[2] <= bounds[0] || bounds[3] <= bounds[1]) {
         this.renderViewport = null;
         return false;
