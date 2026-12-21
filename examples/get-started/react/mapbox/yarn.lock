@@ -5,9 +5,9 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@deck.gl/core@npm:^10.0.0-rc.1":
-  version: 10.0.0-rc.1
-  resolution: "@deck.gl/core@npm:10.0.0-rc.1"
+"@deck.gl/core@npm:^10.0.0-rc.2":
+  version: 10.0.0-rc.2
+  resolution: "@deck.gl/core@npm:10.0.0-rc.2"
   dependencies:
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/images": "npm:~5.0.10"
@@ -28,13 +28,13 @@ __metadata:
   peerDependenciesMeta:
     apache-arrow:
       optional: true
-  checksum: 10c0/9c3eba7bf9f277d6ccaaa93f46d72e49c7a69c972adf2908404fb92010f5a7470635cb395a2c34cd267cccadc9d5926a98c169dd946e879e0ff7201291a4684f
+  checksum: 10c0/d1baf0040eb99da050209d36241d7c31b8e2d5fa385c868e947111f3df2bf931ca9ef526fc7cf9d8f38d3d2fa28d3b1941f36d5dffb509e1e177dfd7d6fd4013
   languageName: node
   linkType: hard
 
-"@deck.gl/layers@npm:^10.0.0-rc.1":
-  version: 10.0.0-rc.1
-  resolution: "@deck.gl/layers@npm:10.0.0-rc.1"
+"@deck.gl/layers@npm:^10.0.0-rc.2":
+  version: 10.0.0-rc.2
+  resolution: "@deck.gl/layers@npm:10.0.0-rc.2"
   dependencies:
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/images": "npm:~5.0.10"
@@ -50,13 +50,13 @@ __metadata:
     "@loaders.gl/core": ~5.0.10
     "@luma.gl/core": ~10.0.6
     "@luma.gl/engine": ~10.0.6
-  checksum: 10c0/b5d140fc407c761dba848af315d5b02f0c76d51ad457e52a5e65aae8bc8a0f97aeaa99e446d730fc83be428b97bb983f42e1ba0c9f50994db0f20fdf3adf451e
+  checksum: 10c0/0fbb3bf853ed11770da0ed8363c3447fa2bd3a2137a8fdfbcfe4f2db85d43d65126abbe81744be62f51fe23029a35374e4ea51a77a875b297420fa5a8d31df83
   languageName: node
   linkType: hard
 
-"@deck.gl/mapbox@npm:^10.0.0-rc.1":
-  version: 10.0.0-rc.1
-  resolution: "@deck.gl/mapbox@npm:10.0.0-rc.1"
+"@deck.gl/mapbox@npm:^10.0.0-rc.2":
+  version: 10.0.0-rc.2
+  resolution: "@deck.gl/mapbox@npm:10.0.0-rc.2"
   dependencies:
     "@math.gl/core": "npm:~5.0.6"
     "@math.gl/geospatial": "npm:~5.0.6"
@@ -64,14 +64,15 @@ __metadata:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
     "@math.gl/geospatial": ~5.0.6
-  checksum: 10c0/819e0627585a74d4db3a4ad86a3bd9386198c1c56ab48f18645c7a70a7c01a199a20f6ee9b3ed22f449b45bc48d2e5d923cebc7466623b84e52ab84ec763116d
+  checksum: 10c0/8a676128aa4bed5b3f4040b85bb2b3eed08a35b7f3ba3475e4f76ad047e439666965cedad1098bddd92399757bda904ea34579ce65cf44c6cffe1b3d3ada0c52
   languageName: node
   linkType: hard
 
-"@deck.gl/react@npm:^10.0.0-rc.1":
-  version: 10.0.0-rc.1
-  resolution: "@deck.gl/react@npm:10.0.0-rc.1"
+"@deck.gl/react@npm:^10.0.0-rc.2":
+  version: 10.0.0-rc.2
+  resolution: "@deck.gl/react@npm:10.0.0-rc.2"
   dependencies:
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
     client-only: "npm:^0.0.1"
     its-fine: "npm:^2.0.0"
     react-reconciler: "npm:0.33.0"
@@ -85,8 +86,8 @@ __metadata:
     "@deck.gl/maplibre": ~10.0.0-alpha
     "@deck.gl/mesh-layers": ~10.0.0-alpha
     "@deck.gl/widgets": ~10.0.0-alpha
-    react: ^19.2.0
-    react-dom: ^19.2.0
+    react: ^19.0.0
+    react-dom: ^19.0.0
   peerDependenciesMeta:
     "@deck.gl/aggregation-layers":
       optional: true
@@ -104,7 +105,7 @@ __metadata:
       optional: true
     "@deck.gl/widgets":
       optional: true
-  checksum: 10c0/198c8051161878b3354b770c1a777a5cf260be3e091da6202bb4731fc42d6726b796cc4e0c61c09292aa6f3b2a52a20ea6c8b484fa368e38495a6cdbd1da6ea3
+  checksum: 10c0/74ab78d969d1ad6c8173dd58585fac30c3bc366e926451f8ebfccce8256c81daca80f4fb12230de4a0c6a0116742b3c3e4f1bf83c120f6b1a7bce5f218630462
   languageName: node
   linkType: hard
 
@@ -656,10 +657,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deckgl-example-react-map-gl-mapbox@workspace:."
   dependencies:
-    "@deck.gl/core": "npm:^10.0.0-rc.1"
-    "@deck.gl/layers": "npm:^10.0.0-rc.1"
-    "@deck.gl/mapbox": "npm:^10.0.0-rc.1"
-    "@deck.gl/react": "npm:^10.0.0-rc.1"
+    "@deck.gl/core": "npm:^10.0.0-rc.2"
+    "@deck.gl/layers": "npm:^10.0.0-rc.2"
+    "@deck.gl/mapbox": "npm:^10.0.0-rc.2"
+    "@deck.gl/react": "npm:^10.0.0-rc.2"
     mapbox-gl: "npm:^3.0.0"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.0"
