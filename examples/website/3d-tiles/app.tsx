@@ -4,7 +4,7 @@
 
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map} from 'react-map-gl/maplibre';
+import {Map, type MapRef} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {Tile3DLayer} from '@deck.gl/react/geo-layers';
@@ -37,6 +37,8 @@ export default function App({
   mapStyle?: string;
   updateAttributions?: (attributions: any) => void;
 }) {
+  /** The MapLibre map, to move the camera once the tileset loads. */
+  const [map, setMap] = useState<MapRef | null>(null);
   const [ionTileset, setIonTileset] = useState<CesiumIonTilesetMetadata | null>(null);
 
   useEffect(() => {
@@ -61,6 +63,7 @@ export default function App({
 
   return (
     <Map
+      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
