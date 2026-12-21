@@ -830,25 +830,16 @@ for (const interleaved of [false, true]) {
         // @ts-expect-error layerManager is protected
         await waitForRender(() => deck.isInitialized && deck.layerManager.getLayers().length === 1);
 
-        // Overlaid: the map has the pointer and the overlay forwards its events.
-        // Interleaved: deck.gl listens on the map's canvas.
+        // Both modes listen on the map canvas, even when Deck draws on its own canvas.
         const movePointer = (type: 'move' | 'leave') => {
-          if (interleaved) {
-            const {left, top} = map.getCanvas().getBoundingClientRect();
-            map.getCanvas().dispatchEvent(
-              new MouseEvent(`mouse${type}`, {
-                clientX: left + 200,
-                clientY: top + 150,
-                bubbles: true
-              })
-            );
-          } else {
-            const mapEventType = type === 'move' ? 'mousemove' : 'mouseout';
-            map.fire(mapEventType, {
-              point: {x: 200, y: 150},
-              originalEvent: new MouseEvent(mapEventType)
-            });
-          }
+          const {left, top} = map.getCanvas().getBoundingClientRect();
+          map.getCanvas().dispatchEvent(
+            new MouseEvent(`mouse${type}`, {
+              clientX: left + 200,
+              clientY: top + 150,
+              bubbles: true
+            })
+          );
         };
 
         for (const type of ['move', 'leave'] as const) {

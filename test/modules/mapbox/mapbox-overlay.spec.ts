@@ -528,9 +528,9 @@ test('MapboxOverlay#overlaid redraws brushing layers when the map pointer moves'
   // @ts-expect-error layerManager is protected
   await expect.poll(() => deck.isInitialized && deck.layerManager.getLayers().length).toBe(1);
 
-  for (const type of ['mousemove', 'mouseout']) {
+  for (const type of ['mousemove', 'mouseleave']) {
     deck.needsRedraw({clearRedrawFlags: true});
-    map.fire({type, point: {x: 1, y: 1}, originalEvent: {clientX: 1, clientY: 1}});
+    map.getCanvas().dispatchEvent(new MouseEvent(type, {clientX: 1, clientY: 1}));
     expect(deck.needsRedraw(), type).toBeTruthy();
   }
 

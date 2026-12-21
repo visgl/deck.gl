@@ -17,8 +17,7 @@ import {
 } from './deck-utils';
 import {DeckWidgetControl} from './deck-widget-control';
 
-import type {Map, IControl, MapMouseEvent, ControlPosition} from './types';
-import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
+import type {Map, IControl, ControlPosition} from './types';
 import type {DeckProps, LayersList, Viewport, Widget, WidgetPlacement} from '@deck.gl/core';
 
 import {resolveLayerGroups} from './resolve-layer-groups';
@@ -59,6 +58,7 @@ export type MapboxOverlayProps = Omit<
   | 'parent'
   | 'canvas'
   | '_customRender'
+  | '_overlayInput'
   | 'viewState'
   | 'initialViewState'
   | 'controller'
@@ -96,7 +96,6 @@ export default class MapboxOverlay implements IControl {
   /** Empty control-slot placeholder; the canvas is mounted separately in `_container`. */
   private _controlContainer?: HTMLDivElement;
   private _interleaved: boolean;
-  private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
   /**
    * The map controls that hold the widgets with `viewId: 'mapbox'`, one for each placement in
    * use. A control stays on the map until the overlay is removed, so its widgets keep their slot
@@ -203,6 +202,7 @@ export default class MapboxOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
+      _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
       onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
@@ -227,14 +227,6 @@ export default class MapboxOverlay implements IControl {
       this._canvasObserver.observe(map.getCanvas());
     }
     map.on('render', this._updateViewState);
-    map.on('mousedown', this._handleMouseEvent);
-    map.on('dragstart', this._handleMouseEvent);
-    map.on('drag', this._handleMouseEvent);
-    map.on('dragend', this._handleMouseEvent);
-    map.on('mousemove', this._handleMouseEvent);
-    map.on('mouseout', this._handleMouseEvent);
-    map.on('click', this._handleMouseEvent);
-    map.on('dblclick', this._handleMouseEvent);
 
     this._updateContainerSize();
     // Directly after the map's canvas, so deck.gl draws above the map and below everything the
@@ -268,6 +260,7 @@ export default class MapboxOverlay implements IControl {
       map,
       deck: new Deck({
         ...this._props,
+        _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
         onViewStateChange: this._onViewStateChange,
         views: this._getViews(map),
         device: this._props.device ?? webgl2Adapter.attach(gl, _getDeviceProps(this._props)),
@@ -374,14 +367,6 @@ export default class MapboxOverlay implements IControl {
     this._canvasObserver?.disconnect();
     this._canvasObserver = undefined;
     map.off('render', this._updateViewState);
-    map.off('mousedown', this._handleMouseEvent);
-    map.off('dragstart', this._handleMouseEvent);
-    map.off('drag', this._handleMouseEvent);
-    map.off('dragend', this._handleMouseEvent);
-    map.off('mousemove', this._handleMouseEvent);
-    map.off('mouseout', this._handleMouseEvent);
-    map.off('click', this._handleMouseEvent);
-    map.off('dblclick', this._handleMouseEvent);
     this._deck?.finalize();
     // Mapbox leaves removing the element to the control. A canvas that Deck does not own, such
     // as the `device` prop's, would otherwise stay in this container and stop resizing with the map.
@@ -516,88 +501,6 @@ export default class MapboxOverlay implements IControl {
       if (deck.isInitialized) {
         deck.redraw();
       }
-    }
-  };
-
-  // eslint-disable-next-line complexity
-  private _handleMouseEvent = (event: MapMouseEvent) => {
-    const deck = this._deck;
-    if (!deck || !deck.isInitialized) {
-      return;
-    }
-
-    const mockEvent: {
-      type: string;
-      deltaX?: number;
-      deltaY?: number;
-      offsetCenter: {x: number; y: number};
-      srcEvent: MapMouseEvent;
-      tapCount?: number;
-    } = {
-      type: event.type,
-      offsetCenter: event.point,
-      srcEvent: event
-    };
-
-    const lastDown = this._lastMouseDownPoint;
-    if (!event.point && lastDown) {
-      // drag* events do not contain a `point` field
-      mockEvent.deltaX = event.originalEvent.clientX - lastDown.clientX;
-      mockEvent.deltaY = event.originalEvent.clientY - lastDown.clientY;
-      mockEvent.offsetCenter = {
-        x: lastDown.x + mockEvent.deltaX,
-        y: lastDown.y + mockEvent.deltaY
-      };
-    }
-
-    switch (mockEvent.type) {
-      case 'mousedown':
-        deck._onPointerDown(mockEvent as unknown as MjolnirPointerEvent);
-        this._lastMouseDownPoint = {
-          ...event.point,
-          clientX: event.originalEvent.clientX,
-          clientY: event.originalEvent.clientY
-        };
-        break;
-
-      case 'dragstart':
-        mockEvent.type = 'panstart';
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'drag':
-        mockEvent.type = 'panmove';
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'dragend':
-        mockEvent.type = 'panend';
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'click':
-        mockEvent.tapCount = 1;
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'dblclick':
-        mockEvent.type = 'click';
-        mockEvent.tapCount = 2;
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'mousemove':
-        mockEvent.type = 'pointermove';
-        deck._onPointerMove(mockEvent as unknown as MjolnirPointerEvent);
-        break;
-
-      case 'mouseout':
-        mockEvent.type = 'pointerleave';
-        deck._onPointerMove(mockEvent as unknown as MjolnirPointerEvent);
-        break;
-
-      default:
-        return;
     }
   };
 }

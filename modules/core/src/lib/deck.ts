@@ -276,6 +276,11 @@ export type DeckProps<ViewsT extends ViewOrViews = null> = {
   /** Called when the user releases from dragging the canvas. */
   onDragEnd?: ((info: PickingInfo, event: MjolnirGestureEvent) => void) | null;
 
+  /** Internal input target for overlays that share pointer gestures with a host map. */
+  _overlayInput?: {
+    canvas: HTMLCanvasElement;
+    dragPan?: {isEnabled(): boolean; disable(): void; enable(options?: unknown): void};
+  };
   /** (Experimental) Replace the default redraw procedure */
   _customRender?: ((reason: string) => void) | null;
   /** (Experimental) Called once every second with performance metrics. */
@@ -458,6 +463,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     unproject3D: false
   };
 
+  /** The gesture awaiting a potentially asynchronous pick from the host canvas. */
+  private _pendingDragStart: MjolnirGestureEvent | null = null;
+  /** Panning is restored only if this gesture suspended it. */
+  private _resumePan: (() => void) | null = null;
+
   /**
    * Pick and store the object under the pointer on `pointerdown`.
    * This object is reused for subsequent `onClick` and `onDrag*` callbacks.
@@ -534,6 +544,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /** Stop rendering and dispose all resources */
   finalize() {
+    this._releaseDrag();
     this._restoreDeviceResizeHandler();
 
     this.animationLoop?.stop();
@@ -1133,6 +1144,27 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
+  /** Suspend the map before it receives the mouse or touch move following the pointer move. */
+  private _claimDrag(): void {
+    const input = this.props._overlayInput;
+    const dragPan = input?.dragPan;
+    if (input && dragPan?.isEnabled()) {
+      // Both hosts reset custom inertia options when enable() is called without arguments.
+      const options = '_inertiaOptions' in dragPan ? dragPan._inertiaOptions : undefined;
+      dragPan.disable();
+      this._resumePan = () => dragPan.enable(options);
+    }
+  }
+
+  /** Discard late drag claims and leave an initially disabled map alone. */
+  private _releaseDrag = (): void => {
+    this._pendingDragStart = null;
+    const win = this.props._overlayInput?.canvas.ownerDocument.defaultView;
+    win?.removeEventListener('blur', this._releaseDrag);
+    this._resumePan?.();
+    this._resumePan = null;
+  };
+
   private _dispatchPickingEvent(info: PickingInfo, event: MjolnirGestureEvent): void {
     if (!this.layerManager || !this.widgetManager) {
       return;
@@ -1150,6 +1182,12 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
     if (layerHandler) {
       handled = layerHandler.call(layer, info, event);
+    }
+    if (event === this._pendingDragStart) {
+      this._pendingDragStart = null;
+      if (handled) {
+        this._claimDrag();
+      }
     }
     if (!handled) {
       rootHandler?.(info, event);
@@ -1323,7 +1361,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   private _createEventManager(root: HTMLElement): EventManager {
+    // Mjolnir sets these styles on construction. The host map owns its canvas styles.
+    const hostStyle = this.props._overlayInput && {
+      touchAction: root.style.touchAction,
+      outline: root.style.outline
+    };
     const eventManager = new EventManager(root, {
+      tabIndex: this.props._overlayInput ? root.tabIndex : undefined,
       touchAction: this.props.touchAction,
       recognizers: Object.keys(RECOGNIZERS).map((eventName: string) => {
         // Resolve recognizer settings
@@ -1352,6 +1396,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       } else {
         eventManager.on(eventType, this._onEvent);
       }
+    }
+    if (hostStyle) {
+      eventManager.on('pancancel', this._releaseDrag);
+      Object.assign(root.style, hostStyle);
     }
     return eventManager;
   }
@@ -1806,7 +1854,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this.animationLoop.attachTimeline(timeline);
 
     if (!this._isMultiCanvasMode()) {
-      const eventRoot = this.canvas && this._getEventRoot(this.canvas);
+      const eventRoot =
+        this.props._overlayInput?.canvas ?? (this.canvas && this._getEventRoot(this.canvas));
       assert(eventRoot);
       this.eventManager = this._createEventManager(eventRoot);
       this.eventManagers = {[DEFAULT_CANVAS_ID]: this.eventManager};
@@ -2017,6 +2066,13 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /** Internal use only: event handler for click & drag */
   _onEvent = (event: MjolnirGestureEvent) => {
+    if (event.type === 'panstart' && this.props._overlayInput) {
+      this._pendingDragStart = event;
+      const win = this.props._overlayInput.canvas.ownerDocument.defaultView;
+      win?.addEventListener('blur', this._releaseDrag);
+    } else if (event.type === 'panend') {
+      this._releaseDrag();
+    }
     const eventHandlerProp = EVENT_HANDLERS[event.type];
     const pos = event.offsetCenter;
     const canvasId = this._getCanvasIdFromEvent(event);

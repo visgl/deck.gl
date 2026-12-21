@@ -26,11 +26,6 @@ export interface Evented {
   once(type: string, listener: Listener);
 }
 
-export type Point = {
-  x: number;
-  y: number;
-};
-
 export type LngLat = {
   lng: number;
   lat: number;
@@ -73,14 +68,6 @@ export interface CustomLayerInterface {
   render(gl: WebGLRenderingContext, matrix: number[]): void;
 }
 
-export type MapMouseEvent = {
-  type: string;
-  target: Map;
-  originalEvent: MouseEvent;
-  point: Point;
-  lngLat: LngLat;
-};
-
 /**
  * A minimal type that represents Mapbox.Map
  * Only losely typed for compatibility
@@ -121,6 +108,8 @@ export interface Map extends Evented {
   getContainer(): HTMLElement;
 
   getCanvas(): HTMLCanvasElement;
+  /** Map panning handler, when the map is interactive. */
+  dragPan?: {isEnabled(): boolean; disable(): void; enable(): void};
 
   getCenter(): LngLat;
   getZoom(): number;

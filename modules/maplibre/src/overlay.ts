@@ -17,14 +17,7 @@ import {resolveMapLibreLayerGroups} from './resolve-layer-groups';
 import {DeckWidgetControl} from './deck-widget-control';
 
 import type {DeckProps, LayersList, Viewport, Widget, WidgetPlacement} from '@deck.gl/core';
-import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {ControlPosition, IControl, Map as MapLibreMap} from 'maplibre-gl';
-
-type MapLibreInputEvent = {
-  type: string;
-  originalEvent?: Event;
-  point?: {x: number; y: number};
-};
 
 /**
  * Class of the element that holds every widget of an overlay. ThemeWidget in `@deck.gl/widgets`
@@ -63,6 +56,7 @@ export type MapLibreOverlayProps = Omit<
   | 'parent'
   | 'canvas'
   | '_customRender'
+  | '_overlayInput'
   | 'viewState'
   | 'initialViewState'
   | 'controller'
@@ -99,8 +93,6 @@ export default class MapLibreOverlay implements IControl {
   private _widgetControls: Partial<Record<WidgetPlacement, DeckWidgetControl>> = {};
   /** The widgets whose `_container` prop this overlay set to one of its widget controls. */
   private _widgetsInControls = new Set<Widget<any>>();
-
-  private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
 
   /** Creates a MapLibre overlay. */
   constructor(props: MapLibreOverlayProps) {
@@ -326,6 +318,7 @@ export default class MapLibreOverlay implements IControl {
 
     this._deck = new Deck<any>({
       ...this._props,
+      _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
       onViewStateChange: this._onViewStateChange,
       parent: container,
       deviceProps: {
@@ -349,14 +342,6 @@ export default class MapLibreOverlay implements IControl {
 
     map.on('resize', this._updateContainerSize);
     map.on('render', this._updateViewState);
-    map.on('mousedown', this._handleMouseEvent);
-    map.on('dragstart', this._handleMouseEvent);
-    map.on('drag', this._handleMouseEvent);
-    map.on('dragend', this._handleMouseEvent);
-    map.on('mousemove', this._handleMouseEvent);
-    map.on('mouseout', this._handleMouseEvent);
-    map.on('click', this._handleMouseEvent);
-    map.on('dblclick', this._handleMouseEvent);
 
     this._updateContainerSize();
     // Directly after the map's canvas, so deck.gl draws above the map and below everything
@@ -376,6 +361,7 @@ export default class MapLibreOverlay implements IControl {
   private _onAddInterleaved(map: MapLibreMap): HTMLDivElement {
     this._deck = createMapLibreInterleavedDeck(map, {
       ...this._props,
+      _overlayInput: {canvas: map.getCanvas(), dragPan: map.dragPan},
       onViewStateChange: this._onViewStateChange,
       views: this._getViews(map),
       parameters: {
@@ -393,14 +379,6 @@ export default class MapLibreOverlay implements IControl {
   private _onRemoveOverlaid(map: MapLibreMap): void {
     map.off('resize', this._updateContainerSize);
     map.off('render', this._updateViewState);
-    map.off('mousedown', this._handleMouseEvent);
-    map.off('dragstart', this._handleMouseEvent);
-    map.off('drag', this._handleMouseEvent);
-    map.off('dragend', this._handleMouseEvent);
-    map.off('mousemove', this._handleMouseEvent);
-    map.off('mouseout', this._handleMouseEvent);
-    map.off('click', this._handleMouseEvent);
-    map.off('dblclick', this._handleMouseEvent);
     this._deck?.finalize();
     // MapLibre leaves removing the element to the control. A canvas that Deck does not own, such
     // as the `device` prop's, would otherwise stay in this container and stop resizing with the map.
@@ -491,90 +469,6 @@ export default class MapLibreOverlay implements IControl {
       if (deck.isInitialized) {
         deck.redraw();
       }
-    }
-  };
-
-  // eslint-disable-next-line complexity
-  private _handleMouseEvent = (event: MapLibreInputEvent) => {
-    const deck = this._deck;
-    if (!deck || !deck.isInitialized) {
-      return;
-    }
-
-    const mockEvent: {
-      type: string;
-      deltaX?: number;
-      deltaY?: number;
-      offsetCenter: {x: number; y: number};
-      srcEvent: MapLibreInputEvent;
-      tapCount?: number;
-    } = {
-      type: event.type,
-      offsetCenter: event.point || {x: 0, y: 0},
-      srcEvent: event
-    };
-
-    const lastDown = this._lastMouseDownPoint;
-    if (!event.point && lastDown && event.originalEvent instanceof MouseEvent) {
-      mockEvent.deltaX = event.originalEvent.clientX - lastDown.clientX;
-      mockEvent.deltaY = event.originalEvent.clientY - lastDown.clientY;
-      mockEvent.offsetCenter = {
-        x: lastDown.x + mockEvent.deltaX,
-        y: lastDown.y + mockEvent.deltaY
-      };
-    }
-
-    switch (mockEvent.type) {
-      case 'mousedown':
-        deck._onPointerDown(mockEvent as unknown as MjolnirPointerEvent);
-        if (!(event.originalEvent instanceof MouseEvent)) {
-          return;
-        }
-        this._lastMouseDownPoint = {
-          ...mockEvent.offsetCenter,
-          clientX: event.originalEvent.clientX,
-          clientY: event.originalEvent.clientY
-        };
-        break;
-
-      case 'dragstart':
-        mockEvent.type = 'panstart';
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'drag':
-        mockEvent.type = 'panmove';
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'dragend':
-        mockEvent.type = 'panend';
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'click':
-        mockEvent.tapCount = 1;
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'dblclick':
-        mockEvent.type = 'click';
-        mockEvent.tapCount = 2;
-        deck._onEvent(mockEvent as unknown as MjolnirGestureEvent);
-        break;
-
-      case 'mousemove':
-        mockEvent.type = 'pointermove';
-        deck._onPointerMove(mockEvent as unknown as MjolnirPointerEvent);
-        break;
-
-      case 'mouseout':
-        mockEvent.type = 'pointerleave';
-        deck._onPointerMove(mockEvent as unknown as MjolnirPointerEvent);
-        break;
-
-      default:
-        return;
     }
   };
 }

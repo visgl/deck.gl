@@ -211,6 +211,12 @@ Mapbox GL JS creates its WebGL context with `antialias: false` by default. In in
 
 Set `antialiasing: true` on those layers to have them compute edge coverage in the shader instead. On composite layers the prop is named `lineAntialiasing` ([GeoJsonLayer](../layers/geojson-layer.md#lineantialiasing), [PolygonLayer](../layers/polygon-layer.md#lineantialiasing)). Alternatively, create the Mapbox map with `antialias: true` to enable MSAA for the shared context. For a MapLibre map, see [`@deck.gl/maplibre`](../maplibre/overview.md#antialiasing).
 
+### Dragging objects
+
+Return `true` from a pickable layer's `onDragStart` to keep the map still while dragging the object.
+The layer receives `onDrag` and `onDragEnd` for the object under the pointer when the gesture began.
+These callbacks work in both overlaid and interleaved mode, even when `dragPan` is disabled.
+
 ### Multi-view usage
 
 When using `MapboxOverlay` with multiple views passed to the `views` prop, only one of the views can match the base map and receive interaction.

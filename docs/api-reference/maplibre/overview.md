@@ -93,6 +93,14 @@ new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', befo
 - `getViewports()` is the equivalent of `deck.getViewports()`, and returns an empty list before the control has drawn and after it is removed.
 - `finalize()` removes the control and releases its resources.
 
+### Dragging objects
+
+Return `true` from a pickable layer's `onDragStart` to keep the map still while dragging the object.
+The layer receives `onDrag` and `onDragEnd` for the object under the pointer when the gesture began.
+These callbacks work in both overlaid and interleaved mode, even when `dragPan` is disabled.
+
+MapLibre controls the camera, so `onInteractionStateChange` is unavailable. Use the map's `movestart` and `moveend` events to track camera movement.
+
 ### Using Widgets
 
 deck.gl [widgets](../widgets/overview.md) work with `MapLibreOverlay`. The widget's `viewId` prop picks where it goes.
