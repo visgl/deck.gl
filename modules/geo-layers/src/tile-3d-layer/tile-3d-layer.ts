@@ -106,6 +106,86 @@ type _Tile3DLayerProps<DataT> = {
   _getMeshColor?: (tile: Tile3D) => Color;
 };
 
+/** Screen margin, in pixels, added around a tile's projected bounds before comparing to a pick area. */
+const PICKING_CULL_MARGIN = 2;
+
+/** Corner order for the 8 corners of a cartographic [min, max] box. */
+const BOX_CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * Whether the tile's bounding box, projected to the screen, overlaps the rectangle.
+ * Returns true when this cannot be decided, so that the tile is still drawn.
+ */
+function isTileNearRect(
+  tile: Tile3D,
+  viewport: Viewport,
+  rect: NonNullable<FilterContext['cullRect']>
+): boolean {
+  let bounds: [number[], number[]];
+  try {
+    bounds = tile.boundingBox;
+  } catch {
+    return true;
+  }
+  if (!bounds) {
+    return true;
+  }
+  const [min, max] = bounds;
+  // A box that spans a large part of the globe is curved, its corners do not bound it on screen
+  if (max[0] - min[0] > 10 || max[1] - min[1] > 10) {
+    return true;
+  }
+
+  const {viewProjectionMatrix, width, height} = viewport;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const corner of BOX_CORNERS) {
+    const common = viewport.projectPosition([
+      corner & 1 ? max[0] : min[0],
+      corner & 2 ? max[1] : min[1],
+      corner & 4 ? max[2] : min[2]
+    ]);
+    const [x, y, z] = common;
+    const w =
+      viewProjectionMatrix[3] * x +
+      viewProjectionMatrix[7] * y +
+      viewProjectionMatrix[11] * z +
+      viewProjectionMatrix[15];
+    if (!(w > 0)) {
+      // A corner at or behind the camera has no usable screen position
+      return true;
+    }
+    const clipX =
+      viewProjectionMatrix[0] * x +
+      viewProjectionMatrix[4] * y +
+      viewProjectionMatrix[8] * z +
+      viewProjectionMatrix[12];
+    const clipY =
+      viewProjectionMatrix[1] * x +
+      viewProjectionMatrix[5] * y +
+      viewProjectionMatrix[9] * z +
+      viewProjectionMatrix[13];
+    const screenX = ((clipX / w + 1) / 2) * width;
+    const screenY = ((1 - clipY / w) / 2) * height;
+    minX = Math.min(minX, screenX);
+    maxX = Math.max(maxX, screenX);
+    minY = Math.min(minY, screenY);
+    maxY = Math.max(maxY, screenY);
+  }
+
+  // The pick area is in canvas pixels, the projection is relative to the viewport
+  const left = rect.x - viewport.x;
+  const top = rect.y - viewport.y;
+  return (
+    maxX + PICKING_CULL_MARGIN >= left &&
+    minX - PICKING_CULL_MARGIN <= left + rect.width &&
+    maxY + PICKING_CULL_MARGIN >= top &&
+    minY - PICKING_CULL_MARGIN <= top + rect.height
+  );
+}
+
 /** Render 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [`ESRI I3S`](https://github.com/Esri/i3s-spec) */
 export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> extends CompositeLayer<
   ExtraPropsT & Required<_Tile3DLayerProps<DataT>>
@@ -216,18 +296,10 @@ export default class Tile3DLayer<DataT = any, ExtraPropsT extends {} = {}> exten
       return false;
     }
 
-    // When picking, skip tiles whose content center is far from the
-    // pick point on screen. Avoids unnecessary draw calls.
-    if (isPicking && cullRect && tile.content?.cartographicOrigin) {
-      const [sx, sy] = viewport.project(tile.content.cartographicOrigin);
-      const cx = cullRect.x + cullRect.width / 2;
-      const cy = cullRect.y + cullRect.height / 2;
-      const threshold = Math.max(viewport.width, viewport.height) / 4;
-      const dx = sx - cx;
-      const dy = sy - cy;
-      if (dx * dx + dy * dy > threshold * threshold) {
-        return false;
-      }
+    // When picking, skip tiles whose bounding volume does not reach the pick area on screen.
+    // Avoids unnecessary draw calls.
+    if (isPicking && cullRect && !isTileNearRect(tile, viewport, cullRect)) {
+      return false;
     }
 
     return true;
