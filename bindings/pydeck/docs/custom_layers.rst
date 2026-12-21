@@ -3,16 +3,46 @@ Custom layers
 
 Custom deck.gl layers are available in pydeck, loaded dynamically.
 
-Layers are loaded dynamically by the frontend, when the output from
-:meth:`pydeck.bindings.deck.Deck.show` or :meth:`pydeck.bindings.deck.Deck.to_html` is called and loaded.
-Register a library with ``pydeck.settings.register_library(name, uri)`` or by setting
-``pydeck.settings.custom_libraries`` directly. Once loaded, the library's uppercase-named exports (layers,
-extensions, widgets, ...) are available as ``@@type`` values, for example ``pydeck.Layer("TagmapLayer", ...)``.
+A custom layer is a deck.gl layer class that pydeck does not include, such as one you wrote in JavaScript
+or one published on npm. Using one takes three steps:
 
-Custom layers must subclass deck.gl's ``Layer`` or ``CompositeLayer`` classes and must be built against the
-deck.gl that is already loaded on the page: mark ``@deck.gl/*`` and ``@luma.gl/*`` as externals and read them
-from the ``deck`` and ``luma`` globals that pydeck's bundle exposes. A bundle that carries its own copy of
-deck.gl makes ``instanceof`` checks fail, and its layers are silently dropped.
+1. Build or find a JavaScript library that exports the layer class.
+2. Register the library with ``pydeck.settings.register_library`` before you call
+   :meth:`pydeck.bindings.deck.Deck.show` or :meth:`pydeck.bindings.deck.Deck.to_html`.
+3. Use the class name as the layer ``type``, for example ``pydeck.Layer("TagmapLayer", data)``.
+
+When the output loads in the browser, pydeck's frontend loads each registered library and makes its
+exports whose names start with a capital letter (layers, extensions, widgets, ...) available by name.
+
+How you register the library depends on how it is published:
+
+.. list-table::
+   :header-rows: 1
+
+   * - The library is
+     - Register it with
+     - See
+   * - A classic script (UMD or IIFE) that sets a global
+     - ``register_library("MyLayers", uri)``
+     - `Classic script bundles`_
+   * - An ES module file at a URL
+     - ``register_library("MyLayers", uri, module=True)``
+     - `ES module bundles`_
+   * - A package published on npm (experimental)
+     - ``register_library(npm="package-name")``
+     - `Importing deck.gl by package name (experimental)`_
+
+You can also set ``pydeck.settings.custom_libraries`` directly to a list of
+``{"libraryName": ..., "resourceUri": ...}`` entries. Add ``"module": True`` to an entry for an ES module.
+
+A custom layer must extend deck.gl's ``Layer`` or ``CompositeLayer`` class, and it must use the copy of
+deck.gl that pydeck has already loaded on the page, not a copy of its own. pydeck exposes its copy as the
+``deck`` and ``luma`` globals. When you build your library, mark ``@deck.gl/*`` and ``@luma.gl/*`` as
+externals so that its imports read from these globals.
+
+If the bundle includes its own deck.gl, deck.gl does not recognize the bundle's layers as layers (its
+``instanceof`` checks fail), and they are silently dropped, so nothing is drawn. If the bundled copy is a
+different deck.gl version, loading it fails instead with a "multiple versions detected" error.
 
 Classic script bundles
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -63,7 +93,7 @@ ES module libraries can also import these packages by name, and receive the copi
 
 ``@deck.gl/core``, ``@deck.gl/layers``, ``@deck.gl/extensions``, ``@deck.gl/aggregation-layers``,
 ``@deck.gl/geo-layers``, ``@deck.gl/mesh-layers``, ``@deck.gl/widgets``, ``@luma.gl/core``,
-``@luma.gl/engine``, ``@luma.gl/shaders`` (and ``/wgsl``), ``@luma.gl/core/webgl``, ``@luma.gl/core/webgl-constants``,
+``@luma.gl/engine``, ``@luma.gl/shaders`` (and ``/wgsl``), ``@luma.gl/core/webgl``,
 ``@loaders.gl/core`` and ``@math.gl/core``.
 
 Before it loads the first ``module=True`` library, pydeck adds an

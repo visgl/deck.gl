@@ -9,8 +9,9 @@ import {TerrainEffect} from '@deck.gl/extensions/terrain/terrain-effect';
 import {TERRAIN_MODE} from '@deck.gl/extensions/terrain/shader-module';
 import {GeoJsonLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {TerrainLayer} from '@deck.gl/geo-layers';
-import {TerrainLoader} from '@loaders.gl/raster/terrain/index';
-import {Matrix4} from '@math.gl/core';
+import {TerrainLoader} from '@loaders.gl/raster/terrain';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
+import {Matrix4} from '@math.gl/core/matrix';
 
 import type {Framebuffer} from '@luma.gl/core';
 import type {ExternalTerrain} from '@deck.gl/extensions/terrain/external-terrain';
@@ -221,6 +222,59 @@ test('TerrainEffect#without draw operation', async () => {
   uniforms = getLayerUniforms(meshLayer);
   expect(uniforms.mode, 'TERRAIN_MODE.SKIP').toBe(TERRAIN_MODE.SKIP);
   expect(model.bindings.terrain_map?.width, 'Terrain cover using empty texture').toBe(1);
+
+  lifecycle.finalize();
+});
+
+test('TerrainEffect#releases covers of removed terrain layers', async () => {
+  const terrainEffect = new TerrainEffect();
+
+  const data = [
+    [-122.45, 37.75],
+    [-122.35, 37.85]
+  ];
+  const terrainLayerA = new ScatterplotLayer({
+    id: 'terrain-a',
+    data,
+    getPosition: d => d,
+    operation: 'terrain+draw'
+  });
+  const terrainLayerB = new ScatterplotLayer({
+    id: 'terrain-b',
+    data,
+    getPosition: d => d,
+    operation: 'terrain+draw'
+  });
+  const drapeLayer = new ScatterplotLayer({
+    id: 'drape',
+    data,
+    getPosition: d => d,
+    extensions: [new TerrainExtension()],
+    terrainDrawMode: 'drape'
+  });
+
+  const lifecycle = new LifecycleTester();
+  await lifecycle.update({
+    viewport: new WebMercatorViewport({
+      width: 800,
+      height: 600,
+      longitude: -122.4,
+      latitude: 37.8,
+      zoom: 10
+    }),
+    effects: [terrainEffect],
+    layers: [terrainLayerA, terrainLayerB, drapeLayer]
+  });
+  const texture = terrainEffect.terrainCovers.get('terrain-b')?.getRenderFramebuffer()
+    ?.colorAttachments[0].texture;
+  expect(texture, 'Terrain cover is rendered').toBeTruthy();
+
+  // Removing a terrain layer, e.g. when a terrain tile is evicted, prunes its cover
+  await lifecycle.update({
+    layers: [terrainLayerA, drapeLayer]
+  });
+  expect(terrainEffect.terrainCovers.has('terrain-b'), 'Terrain cover is pruned').toBe(false);
+  expect(texture.destroyed, 'Pruned terrain cover releases its texture').toBe(true);
 
   lifecycle.finalize();
 });
@@ -552,7 +606,7 @@ webglTest('TerrainEffect#picks layers draped over external terrain', async () =>
     [longitude - 0.004, latitude + 0.001]
   ];
   const deck = new Deck({
-    gl: webglContext!,
+    device: webgl2Adapter.attach(webglContext!),
     width: 600,
     height: 300,
     useDevicePixels: false,
@@ -678,7 +732,7 @@ webglTest('TerrainEffect#picks draped layers across a switch of the terrain sour
     extensions: [new TerrainExtension()]
   });
   const deck = new Deck({
-    gl: webglContext!,
+    device: webgl2Adapter.attach(webglContext!),
     width: 600,
     height: 300,
     useDevicePixels: false,
@@ -736,7 +790,7 @@ webglTest('TerrainEffect#raises offset layers by the ground height at their lati
     }
   };
   const deck = new Deck({
-    gl: webglContext!,
+    device: webgl2Adapter.attach(webglContext!),
     width: 600,
     height: 300,
     useDevicePixels: false,

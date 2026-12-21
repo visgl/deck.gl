@@ -3,8 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 /* global google, document */
-import {Deck, MapView} from '@deck.gl/core';
-import {Matrix4, Vector2} from '@math.gl/core';
+import {Deck, MapView, _getDeviceProps} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
+import {Matrix4, Vector2} from '@math.gl/core/matrix';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 export const POSITIONING_CONTAINER_ID = 'deck-gl-google-maps-container';
 
@@ -51,14 +52,18 @@ export function createDeckInstance(
     mouseout: null
   };
 
+  const {gl, ...deckProps} = props;
   const newDeck = new Deck({
-    ...props,
+    ...deckProps,
     // The basemap owns the shared canvas in interleaved mode; Deck only forwards the preferred DPR.
     // In non-interleaved mode this still feeds the luma canvas context that Deck creates.
     useDevicePixels: props.useDevicePixels ?? true,
-    ...(!props.gl && {
+    ...(gl && {device: props.device ?? webgl2Adapter.attach(gl, _getDeviceProps(props))}),
+    ...(!gl && {
       deviceProps: {
         ...props.deviceProps,
+        // Overlay picking APIs are synchronous.
+        type: props.deviceProps?.type ?? 'webgl',
         createCanvasContext: {
           ...(typeof props.deviceProps?.createCanvasContext === 'object'
             ? props.deviceProps.createCanvasContext
@@ -122,6 +127,33 @@ export function destroyDeckInstance(deck: Deck) {
   deck.finalize();
   // Deck does not remove a canvas it does not own, such as the `device` prop's
   deck.props.parent?.remove();
+}
+
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * Google Maps has no general camera animation, so transitions jump, as its own zoom buttons do
+ * on vector maps. deck.gl's zoom is one less than Google Maps' zoom.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(
+  map: google.maps.Map,
+  viewState: {
+    longitude?: number;
+    latitude?: number;
+    zoom?: number;
+    bearing?: number;
+    pitch?: number;
+  }
+): void {
+  const {longitude, latitude, zoom, bearing, pitch} = viewState;
+  map.moveCamera({
+    ...(longitude !== undefined &&
+      latitude !== undefined && {center: {lat: latitude, lng: longitude}}),
+    ...(zoom !== undefined && {zoom: zoom + 1}),
+    ...(bearing !== undefined && {heading: bearing}),
+    ...(pitch !== undefined && {tilt: pitch})
+  });
 }
 
 /* eslint-disable max-statements */

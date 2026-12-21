@@ -45,6 +45,31 @@ subdirectories may add local guidance.
 - Do not make up an issue number. Ask the contributor for it if it is not known, and remove the
   line if there is none.
 
+## Documentation
+
+- Follow `dev-docs/documentation-guidelines.md`. Read two or three pages in the same `docs/`
+  folder first and match their outline and phrasing.
+- Write for readers who know JavaScript and web maps (MapLibre, Mapbox, Google Maps). Few know
+  WebGL or deck.gl internals. Say what a prop does, then when to use it, one idea per sentence.
+- Use plain technical English: concrete nouns and verbs, only the terms the reader needs, claims
+  qualified to their evidence, and the shortest form that keeps the technical meaning. State what
+  is true; avoid "X, not Y" constructions.
+- Describe current behavior only. Version history goes in `docs/whats-new.md`, breaking changes in
+  `docs/upgrade-guide.md`, and design rationale or internals in `dev-docs/RFCs/`.
+- Rewrite text from RFCs, PR descriptions or code comments to follow these guidelines before it
+  goes into the docs, and leave the implementation detail behind. Check every claim about
+  defaults, units and behavior against the source.
+- Host images in `visgl/deck.gl-data`. Prefer a demo in `website/src/doc-demos/` when the reader
+  would want to change a value.
+
+## Canvas Sizing
+
+- Run `yarn test-canvas-sizing` when a change touches how `Deck` creates or attaches its device or
+  sizes its canvas and drawing buffer, the Mapbox, MapLibre or Google Maps overlays, or the luma.gl
+  version. See "When to run it" in `test/modules/canvas-sizing/README.md`, which also lists the
+  manual checks the suite cannot make.
+- When fixing a sizing bug, add a scenario or check to that suite that fails without the fix.
+
 ## Ready For Merge
 
 When asked to "get ready for merge", do a full merge-readiness pass:
@@ -70,6 +95,11 @@ When asked to "get ready for merge", do a full merge-readiness pass:
   description was drafted.
 - In the final handoff, call out which merge-readiness gates passed, which were not run, and any
   remaining risk or unrelated pre-existing failures.
+
+## Source Code
+
+- Add TSDoc comments to classes, functions, methods, types, interfaces, constants, and fields,
+  including internal declarations.
 
 ## Code Style
 

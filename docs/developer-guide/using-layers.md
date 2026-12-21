@@ -102,6 +102,49 @@ If an accessor prop is set to a constant value, the value is applied to all obje
 The rest of the props are typically numeric or boolean values that apply to the whole layer. These include props that define the render options (opacity, extrusion of the PolygonLayer, font family of the TextLayer, etc.), [coordinate system](./coordinate-systems.md), and [interactivity](./interactivity.md).
 
 
+## Normalized colors
+
+Set [`normalizedColors: true`](../api-reference/core/deck.md#normalizedcolors) on Deck to use
+0–1 RGB or RGBA arrays for supported colors. The option defaults to `false`, which uses the
+legacy 0–255 convention. With the option enabled, divide each channel of an application-supplied
+plain byte array by 255, including alpha when present. A missing alpha channel is opaque and
+an explicit zero is transparent. The same rule applies to plain arrays returned by accessors.
+
+```js
+new Deck({
+  normalizedColors: true,
+  layers: [
+    new ScatterplotLayer({
+      data: [{position: [0, 0]}],
+      getPosition: d => d.position,
+      // Formerly [255, 128, 0, 192].
+      getFillColor: [1, 128 / 255, 0, 192 / 255]
+    })
+  ]
+});
+```
+
+| Surface | Supported inputs |
+| --- | --- |
+| Basic layers | ScatterplotLayer fill and stroke, LineLayer and ArcLayer colors, PathLayer strokes, PolygonLayer and SolidPolygonLayer fills, strokes and wireframes, IconLayer and PointCloudLayer colors, ColumnLayer fill and line |
+| Bitmap and text | BitmapLayer tint and transparent colors, TextLayer outline colors |
+| GeoJSON | Top-level GeoJsonLayer color accessors |
+| Mesh and terrain | Top-level SimpleMeshLayer and ScenegraphLayer instance colors, TerrainLayer fallback color, and Tile3DLayer point and mesh fallback colors |
+| Vector tiles | GeoJSON color accessor forwarding in the default TileLayer and MVTLayer renderers |
+| Extensions and effects | FillStyleExtension pattern backgrounds and ambient, directional, point and sun light RGB |
+| Views and picking | View clear colors and top-level layer highlight colors |
+
+Built-in palettes and omitted color props retain their colors. `Uint8Array` and
+`Uint8ClampedArray` colors retain their byte interpretation. Explicit binary attributes, Arrow
+colors, existing GPU columns, and tile-supplied colors keep the encoding defined by their
+formats. The default vector-tile renderer forwards user styling to GeoJsonLayer. Custom
+`renderSubLayers` callbacks supply child colors in the convention expected by the child.
+LightingEffect shadow tints already use normalized RGBA. Color attribute transitions use
+the WebGL backend.
+
+Attribute and palette RGB(A) channels are clamped to 0–1 and rounded to a byte when packed.
+The option changes how you supply colors for standard dynamic range rendering.
+
 ## Rendering Layers
 
 deck.gl allows you to render multiple layers using the same or different data sets. You simply provide an array of layer instances to the [Deck](../api-reference/core/deck.md) class (pure JS) or [DeckGL](../api-reference/react/deckgl.md) component (React) and they will be rendered in order.
@@ -142,7 +185,7 @@ const deckInstance = new Deck({
     latitude: 37.8,
     zoom: 8
   },
-  controller: true
+  controller: true,
   layers
 });
 ```
@@ -156,7 +199,7 @@ import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
 type Flight = {
   callSign: string;
-  lng: number;
+  lon: number;
   lat: number;
   alt: number;
 };
@@ -168,7 +211,7 @@ const layers: LayersList = [
   new ScatterplotLayer<Flight>({
     id: 'circles',
     data: flights,
-    getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+    getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
     getFillColor: [255, 255, 255],
     getRadius: 3,
     radiusUnits: 'pixels'
@@ -177,7 +220,7 @@ const layers: LayersList = [
     id: 'labels',
     data: flights,
     getText: (d: Flight) => d.callSign,
-    getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+    getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
     getSize: 12
   })
 ];
@@ -188,7 +231,7 @@ const deckInstance = new Deck({
     latitude: 37.8,
     zoom: 8
   },
-  controller: true
+  controller: true,
   layers
 });
 ```
@@ -217,7 +260,7 @@ function App() {
     new ScatterplotLayer<Flight>({
       id: 'circles',
       data: flights,
-      getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
       getFillColor: [255, 255, 255],
       getRadius: 3,
       radiusUnits: 'pixels'
@@ -226,7 +269,7 @@ function App() {
       id: 'labels',
       data: flights,
       getText: (d: Flight) => d.callSign,
-      getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
       getSize: 12
     })
   ];
@@ -279,7 +322,7 @@ async function update() {
       new ScatterplotLayer({
         id: 'circles',
         data: flights,
-        getPosition: d => [d.lng, d.lat, d.alt],
+        getPosition: d => [d.lon, d.lat, d.alt],
         getFillColor: [255, 0, 0],
         getRadius: 3,
         radiusUnits: 'pixels'
@@ -333,7 +376,7 @@ async function update() {
       new ScatterplotLayer<Flight>({
         id: 'circles',
         data: flights,
-        getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+        getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
         getFillColor: [255, 0, 0],
         getRadius: 3,
         radiusUnits: 'pixels'
@@ -342,7 +385,7 @@ async function update() {
         id: 'labels',
         data: flights,
         getText: (d: Flight) => d.callSign,
-        getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+        getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
         getSize: 12
       })
     ]
@@ -360,7 +403,7 @@ async function update() {
 import React, {useState, useEffect} from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {LayersList} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
 type Flight = {
   callSign: string;
@@ -373,22 +416,33 @@ function App() {
   const [flights, setFlights] = useState<Flight[]>([]);
 
   useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let isActive = true;
+
     const update = async () => {
       // `queryServer` is a hypothetical function that contacts a server to fetch a list of flight locations
       const newFlights: Flight[] = await queryServer({time: Date.now()});
-      setFlight(newFlights);
+      if (!isActive) {
+        return;
+      }
+      setFlights(newFlights);
       // refresh again after 60 seconds
-      setTimeout(update, 60000);
+      timeoutId = setTimeout(update, 60000);
     };
 
     update();
+    // Stop polling when the component unmounts
+    return () => {
+      isActive = false;
+      clearTimeout(timeoutId);
+    };
   }, []);
 
   const layers: LayersList = [
     new ScatterplotLayer<Flight>({
       id: 'circles',
       data: flights,
-      getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
       getFillColor: [255, 0, 0],
       getRadius: 3,
       radiusUnits: 'pixels'
@@ -397,7 +451,7 @@ function App() {
       id: 'labels',
       data: flights,
       getText: (d: Flight) => d.callSign,
-      getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
       getSize: 12
     })
   ];
@@ -454,14 +508,14 @@ Consider the code below, `getRadius` is shallowly changed every time `render()` 
 function render() {
   const layer = new ScatterplotLayer({
     ...
-    getColor: x => x.color, // this creates a new function every render
+    getFillColor: x => x.color, // this creates a new function every render
     getRadius: this._getRadius.bind(this) // bind generates a new function every render
   });
   deck.setProps([layer]);
 }
 ```
 
-In another example, `getColor` is shallowly changed, so would its execution result:
+In another example, `getFillColor` is shallowly changed, so would its execution result:
 
 ```js
 const DATA = [...];
@@ -475,7 +529,7 @@ function render() {
   const layer = new ScatterplotLayer({
     data: DATA,
     ...
-    getColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
+    getFillColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
   });
   deck.setProps([layer]);
 }

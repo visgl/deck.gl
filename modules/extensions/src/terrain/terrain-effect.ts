@@ -220,7 +220,7 @@ export class TerrainEffect implements Effect {
     this.pickingSurface = undefined;
 
     if (this.dummyHeightMap) {
-      this.dummyHeightMap.delete();
+      this.dummyHeightMap.destroy();
       this.dummyHeightMap = undefined;
     }
 
@@ -255,6 +255,7 @@ export class TerrainEffect implements Effect {
       shaderModuleProps: {
         terrain: {
           heightMapBounds: this.heightMap.bounds,
+          heightMapRange: this.heightMap.heightRange,
           dummyHeightMap: this.dummyHeightMap,
           drawToTerrainHeightMap: true
         },

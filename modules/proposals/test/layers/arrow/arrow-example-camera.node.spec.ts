@@ -3,11 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
-import {createArrowTextLayerDeck} from '../../../../../examples/proposals/arrow-text-layer/app';
-import {createArrowPolygonLayerDeck} from '../../../../../examples/proposals/arrow-polygon-layer/app';
+import {createArrowTextLayerDeck} from '../../../../../test/apps/examples-v10/proposals/arrow-text-layer/app';
+import {createArrowPolygonLayerDeck} from '../../../../../test/apps/examples-v10/proposals/arrow-polygon-layer/app';
 
 const sources = vi.hoisted(() => ({text: null as any, polygon: null as any}));
-vi.mock('../../../../../examples/proposals/arrow-deck', () => ({
+vi.mock('../../../../../test/apps/examples-v10/proposals/arrow-deck', () => ({
   ArrowDeck: class {
     props: any;
     constructor(props: any) {
@@ -19,15 +19,18 @@ vi.mock('../../../../../examples/proposals/arrow-deck', () => ({
   }
 }));
 vi.mock('@luma.gl/engine/text', () => ({buildSdfFontAtlas: () => ({})}));
-vi.mock('../../../../../examples/proposals/arrow-text-layer/arrow-text-data-source', () => ({
-  ArrowTextDataSource: class {
-    constructor(props: any) {
-      sources.text = props;
-    }
-  }
-}));
 vi.mock(
-  '../../../../../examples/proposals/shared/arrow/arrow-polygons/arrow-polygon-data-source',
+  '../../../../../test/apps/examples-v10/proposals/arrow-text-layer/arrow-text-data-source',
+  () => ({
+    ArrowTextDataSource: class {
+      constructor(props: any) {
+        sources.text = props;
+      }
+    }
+  })
+);
+vi.mock(
+  '../../../../../test/apps/examples-v10/proposals/shared/arrow/arrow-polygons/arrow-polygon-data-source',
   () => ({
     ArrowPolygonDataSource: class {
       constructor(props: any) {

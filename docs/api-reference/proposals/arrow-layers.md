@@ -2,20 +2,27 @@
 
 ## Overview
 
-Private deck.gl layers backed by the Arrow adapters and `GPUVector` objects from
-`@luma.gl/engine/arrow`.
+`@deck.gl/proposals` is a private, experimental package. It is not published to npm, and its
+APIs can change at any time. Its layers are prototypes that draw Apache Arrow tables directly on
+the GPU. To use Arrow with the standard deck.gl layers, see
+[Using with Arrow](../../developer-guide/using-with-arrow.md).
 
-The layers intentionally do not use deck.gl `AttributeManager` for Arrow columns.
-Arrow data is converted once into `GPUVector`/`GPUTable` inputs and bound directly
-to luma.gl models.
+These layers do not use deck.gl's `AttributeManager`. Each Arrow column is converted once into a
+luma.gl `GPUVector` (a GPU buffer that records its format and row count) and bound directly to
+the layer's model.
+
+In these prototype layers, an accessor string names a column, for example `getRadius: 'radius'`.
+The standard layers use `{sql: 'radius'}` for the same thing.
 
 ## GPUVector-first core family
 
-Arc, Column, GridCell, Icon, Line, PointCloud, and Scatterplot follow a two-level contract:
+Icon and Scatterplot each come as a pair of layers:
 
-1. `@deck.gl/proposals/layers` renders aligned, batched, caller-owned GPUVectors.
-2. This package resolves Arrow columns, uploads adapter-owned GPUVectors, and releases them when the
-   Arrow layer changes or finalizes.
+1. `GPUScatterplotLayer` and `GPUIconLayer` draw GPUVectors that you create and own. All vectors
+   must have the same row count and batch boundaries.
+2. `ArrowScatterplotLayer` and `ArrowIconLayer` take Arrow columns, upload them as GPUVectors that
+   the layer owns, render the matching GPU layer, and release the vectors when the data changes or
+   the layer is removed.
 
 ```ts
 import {ArrowScatterplotLayer} from '@deck.gl/proposals/layers';
@@ -29,19 +36,82 @@ const layer = new ArrowScatterplotLayer({
 });
 ```
 
-The adapter preserves Arrow record-batch boundaries. Constants remain constants, null-containing
-columns are rejected until the caller selects an explicit replacement policy, and the GPU layer
-never observes an Arrow type. Fixed-width adapters build replacement vectors before
-releasing the current set; a rejected column releases partial uploads and retains the
-previous vectors. Path streams close their iterators when replaced, finalized, or
-when batch preparation fails. `ArrowTripsLayer` similarly converts aligned timestamp lists before
-delegating to the existing GPUVector path-storage model. `GeoArrowLayer` selects point,
-linestring, polygon, or multipolygon children from field extension metadata without converting to
-GeoJSON.
+Each Arrow record batch becomes one GPU chunk, and constants stay constants. Columns that contain
+nulls are rejected, so replace nulls before passing the column. If a new column is rejected, the
+layer keeps drawing the previous vectors.
 
-These Arrow layers intentionally accept only Arrow sources. Classic JavaScript arrays and legacy binary
-attributes belong in sibling adapters rather than alternate code paths here. A future unified
-deck.gl public layer may select those adapters internally while retaining the familiar layer names.
+The other Arrow layers follow the same pattern:
+
+- `ArrowTripsLayer` converts aligned timestamp lists, then draws with the GPUVector path model.
+- `GeoArrowLayer` reads the geometry type (point, linestring, polygon, or multipolygon) from the
+  geometry field's GeoArrow metadata and renders a matching child layer. Encoded or mixed
+  geometry, polygon extrusion, outlines, and extensions use the standard GeoJSON renderer.
+  Picking returns the source Arrow row. For extruded polygons, set `getElevation` to a constant or
+  a source column.
+
+To load a GeoJSON file directly, pass its URL and `GeoJSONLoader`. The loader converts the file to
+an Arrow table with a GeoArrow geometry column. Set
+`loadOptions: {geoarrow: {encodingPreference: 'optimized'}}` to request native coordinate buffers
+when the input contains a single geometry type.
+
+If the table has multiple geometry columns, set `getGeometry` to the field name, for example
+`getGeometry: 'footprint'`. The layer uses the declared primary geometry when available,
+then the first field with GeoArrow extension metadata.
+To render multiple geometry columns, pass the same table to several layers with different
+`getGeometry` values.
+A layer `query` can also project or alias a geometry field. Select the alias with `getGeometry`
+if the projected table still has multiple geometry columns.
+
+To render a derived geometry per source row, pass a SQL accessor such as
+`getGeometry: {sql: 'ST_PointOnSurface(footprint)'}`. Supply spatial functions with
+`sqlFunctions: POSTGIS_SPATIAL_FUNCTIONS` from `@math.gl/geospatial/st-functions`.
+Styling and picking refer to the source rows. The
+[spatial SQL example](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals/geoarrow-sql)
+shows centroid, interior point, and envelope expressions.
+
+```ts
+import {GeoArrowLayer} from '@deck.gl/proposals/layers';
+import {GeoJSONLoader} from '@loaders.gl/tables/geojson';
+
+new GeoArrowLayer({
+  id: 'boundaries',
+  data: '/data/boundaries.geojson',
+  loaders: [GeoJSONLoader],
+  getFillColor: [93, 138, 82, 255],
+  pickable: true
+});
+```
+
+These layers accept only Arrow sources. For JavaScript arrays or binary attributes, use the
+standard deck.gl layers.
+
+## StorageGeoArrowLayer
+
+Use `StorageGeoArrowLayer` on WebGPU to render native GeoArrow points, linestrings,
+polygons, and multipolygons from an Arrow table or record batch. Lines and polygon
+fills use storage-buffer models. Points use GPUVector vertex attributes and
+upload XY coordinates as Float32. Picking returns the original Arrow row across
+record batches. Polygon rings are tessellated during preparation.
+
+Polygon fills use deck.gl projection and support pitched and rotated
+`MapView` cameras. Linestrings still require an orthographic view because their
+stroke shader transforms positions and widths using viewport target and zoom.
+
+```ts
+import {StorageGeoArrowLayer} from '@deck.gl/proposals/layers';
+
+new StorageGeoArrowLayer({
+  id: 'storage-boundaries',
+  data: arrowTable,
+  getGeometry: 'geometry',
+  getFillColor: [93, 138, 82, 255],
+  pickable: true
+});
+```
+
+Polygon rendering supports flat fills. The layer reports an error for inputs that
+require another renderer, including encoded geometry, polygon outlines
+and extrusion, and layer extensions.
 
 ## When to use graph layers
 
@@ -55,23 +125,23 @@ adapts existing GPU results to real deck.gl layers; it does not replace the unde
 
 ## Graph effects and layers
 
-`GPUGraphDeckEffect` composes topology, vertex degree, PageRank, weak components, deterministic
+The graph explorer example’s local `GraphExplorerEffect` composes topology, vertex degree, PageRank, weak components, deterministic
 communities, neighborhood search, and progressive force layout inside deck.gl's existing frame.
 Deck owns queue submission; the effect retains original source and target edge partitions,
 including empty batches, without staging or reading graph data back to the CPU.
 
 ```ts
 import {GPUGraphEdgeLayer, GPUGraphNodeLayer} from '@deck.gl/proposals/layers';
-import {GPUGraphDeckEffect, type GPUGraphDeckDataset} from '@deck.gl/proposals/effects';
+import {GraphExplorerEffect, type GraphExplorerDataset} from './graph-explorer-effect';
 
-const dataset: GPUGraphDeckDataset = {
+const dataset: GraphExplorerDataset = {
   vertexCount,
   sourceChunks,
   targetChunks,
   positions,
   velocities
 };
-const effect = new GPUGraphDeckEffect(device, dataset);
+const effect = new GraphExplorerEffect(device, dataset);
 ```
 
 `GPUGraphNodeLayer` consumes the exact progressive position allocation alongside resident community,
@@ -87,7 +157,7 @@ keeps all 1,048,576 source vertices and 2,097,343 directed edges resident while 
 vertex and bounding visible edges to 65,536.
 
 ```ts
-const sampledEffect = new GPUGraphDeckEffect(device, dataset, {
+const sampledEffect = new GraphExplorerEffect(device, dataset, {
   layoutMode: 'sampled',
   addSampledLayoutToGraph: addApplicationOwnedSampledLayout
 });
@@ -98,8 +168,7 @@ the supplied graph and existing layout; it does not transfer ownership or add an
 dependency to this package. Omitting the optional configuration retains the regular exact-layout
 constructor shown above.
 
-The graph algorithms remain in `@luma.gl/graph/gpu-graph-algorithms`; only this existing private adapter
-package depends on deck.gl. Its diagnostics report actual resident populations, visible edge
+The graph explorer uses algorithms from `@luma.gl/graph/gpu-graph-algorithms`. Its diagnostics report resident populations, visible edge
 detail, CPU encoding, and frame cadence without inventing GPU timings or claiming convergence for
 a fixed iteration budget.
 
@@ -108,13 +177,13 @@ a fixed iteration budget.
 Source snapshot: `visgl/luma.gl@23eb0f713e1f66dc8cf6c9b73aefbd740309de92`.
 
 This private package was copied from luma.gl's `modules/proposals`. Its package name
-is unchanged. It uses the local deck.gl core workspace and luma.gl 10 prereleases.
+is unchanged. It uses the local deck.gl core workspace and luma.gl 10.
 Run `yarn build-private` and `yarn lint` from the repository root. Run
 `yarn test-private` for the module node and headless suites. The regular build and
 tests exclude these private prototypes. The copied examples and integration tests live in this repository.
 Gallery-specific assertions were adapted to the standalone example metadata.
 
-luma.gl alpha.6 publishes the required integrations, including Arrow and text under
+luma.gl 10 publishes the required integrations, including Arrow and text under
 `@luma.gl/engine`. A regular workspace install supplies these dependencies.
 
 Apache Arrow is also a peer dependency (`>=17.0.0`), so applications and the luma.gl
@@ -124,6 +193,6 @@ workspace already receives Arrow through its loaders.gl dependencies.
 ## Examples and integration tests
 
 The original standalone examples and their shared fixtures are available in
-[`examples/proposals`](https://github.com/visgl/deck.gl/tree/master/examples/proposals). Run `yarn build-private-examples`
+[`test/apps/examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals). Run `yarn build-private-examples`
 after installing workspace dependencies. `yarn test-private` includes the copied
 example integration tests alongside the module tests.

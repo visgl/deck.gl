@@ -19,7 +19,7 @@ import {
 } from '@deck.gl/core';
 import {GridCellLayer} from '@deck.gl/layers';
 import {Buffer} from '@luma.gl/core';
-import {Matrix4} from '@math.gl/core';
+import {Matrix4} from '@math.gl/core/matrix';
 
 import {CustomTFContext} from '../tf-utils/tf-context';
 import {tensorToBuffer} from '../tf-utils/tensor-data';
@@ -80,7 +80,7 @@ export class HistogramLayer<DataT = any> extends CompositeLayer<
 
     this.setState({
       aggregationAttributes: attributeManager,
-      tfContext: CustomTFContext.getDefaultContext(context.gl)
+      tfContext: CustomTFContext.getDefaultContext(context.device.handle as WebGL2RenderingContext)
     });
   }
 

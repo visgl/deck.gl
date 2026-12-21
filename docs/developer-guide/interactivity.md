@@ -481,7 +481,7 @@ const layer = new ScatterplotLayer({
   getRadius: 1000,
   getFillColor: [255, 255, 0],
   // Required to enable picking
-  pickable: true
+  pickable: true,
   // Callback when the pointer enters or leaves an object
   onHover: (info, event) => console.log('Hovered:', info, event),
   // Callback when the pointer clicks on an object
@@ -509,7 +509,7 @@ const layer = new ScatterplotLayer<DataType>({
   getRadius: 1000,
   getFillColor: [255, 255, 0],
   // Required to enable picking
-  pickable: true
+  pickable: true,
   // Callback when the pointer enters or leaves an object
   onHover: (info: PickingInfo<DataType>, event: MjolnirEvent) => console.log('Hovered:', info, event),
   // Callback when the pointer clicks on an object

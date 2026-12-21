@@ -3,15 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 /* global document */
-/* eslint-disable no-console */
-import React, {PureComponent} from 'react';
+import React, {useCallback, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import DeckGL from '@deck.gl/react';
-import {MVTLayer} from '@deck.gl/geo-layers';
+import {DeckGL, Html} from '@deck.gl/react';
+import {MVTLayer} from '@deck.gl/react/geo-layers';
 
-// Set your mapbox token here
-const MAPBOX_TOKEN = process.env.MapboxAccessToken; // eslint-disable-line
-
+/** The starting camera. */
 const INITIAL_VIEW_STATE = {
   bearing: 0,
   pitch: 0,
@@ -20,6 +17,7 @@ const INITIAL_VIEW_STATE = {
   zoom: 12
 };
 
+/** Styles of the vector tile features. */
 const MAP_LAYER_STYLES = {
   maxZoom: 14,
 
@@ -44,54 +42,33 @@ const MAP_LAYER_STYLES = {
   pointRadiusUnits: 'pixels'
 };
 
-class Root extends PureComponent {
-  constructor(props) {
-    super(props);
-    this._onClick = this._onClick.bind(this);
-    this.state = {
-      clickedItem: null
-    };
-  }
+/** Renders Mapbox vector tiles, and shows the properties of the feature that was clicked. */
+function Root() {
+  /** The feature that was clicked last, if any. */
+  const [clickedItem, setClickedItem] = useState(null);
+  /** Keeps the clicked feature. A click on the background clears it. */
+  const onClick = useCallback(info => setClickedItem(info.object), []);
 
-  _onClick(info) {
-    this.setState({clickedItem: info.object});
-  }
-
-  _renderClickedItem() {
-    const {clickedItem} = this.state;
-    if (!clickedItem || !clickedItem.properties) {
-      return null;
-    }
-
-    return (
-      <div className="clicked-info">
-        id: {clickedItem.id} {JSON.stringify(clickedItem.properties)}
-      </div>
-    );
-  }
-
-  render() {
-    return (
-      <DeckGL
-        initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        onClick={this._onClick}
-        layers={[
-          new MVTLayer({
-            ...MAP_LAYER_STYLES,
-            data: 'https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt',
-
-            onClick: this._onClick.bind(this),
-            pickable: true,
-            autoHighlight: true,
-            binary: true
-          })
-        ]}
-      >
-        {this._renderClickedItem()}
-      </DeckGL>
-    );
-  }
+  return (
+    <DeckGL initialViewState={INITIAL_VIEW_STATE} controller={true} onClick={onClick}>
+      <MVTLayer
+        {...MAP_LAYER_STYLES}
+        id="mvt-layer"
+        data="https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt"
+        onClick={onClick}
+        pickable={true}
+        autoHighlight={true}
+        binary={true}
+      />
+      {clickedItem?.properties && (
+        <Html>
+          <div className="clicked-info">
+            id: {clickedItem.id} {JSON.stringify(clickedItem.properties)}
+          </div>
+        </Html>
+      )}
+    </DeckGL>
+  );
 }
 
 const container = document.body.appendChild(document.createElement('div'));
