@@ -35,7 +35,9 @@ may change in a minor release.
   `LineLayer` also reads [colors and widths](./api-reference/layers/line-layer.md#gpuvector-inputs-unstable)
   this way.
 
-![30,000 particles moving through a simulated wind field over a world map. A WebGPU compute shader advances the particles each frame and writes their trails to GPU buffers, which LineLayer draws without copying them through the CPU. Jet streams glow across both mid-latitudes.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gpu-wind.webp?raw=true)
+<video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-wind-melissa.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-wind-melissa-poster.jpg?raw=true"
+  autoPlay muted loop playsInline style={{width: '100%'}}
+  aria-label="Hurricane Melissa from 26 to 30 October 2025 on a globe, drawn from NOAA GFS 0.25° surface wind. A WebGPU compute shader moves 300,000 particles through the wind each frame and writes their trails to GPU buffers, which LineLayer draws without copying them through the CPU. The camera dives from the whole globe onto the storm, follows it across Jamaica and eastern Cuba, then pulls back." />
 
 ### Apache Arrow
 
@@ -64,7 +66,9 @@ may change in a minor release.
 
 ### Projections
 
-![A world map that changes projection as it plays: Equal Earth fades into a Lambert azimuthal equal-area map, whose center slides from the equator to the south pole. The view then zooms onto Antarctica in Antarctic Polar Stereographic, with its research stations labeled. The caption shows the crs string of each frame.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projection-morph.webp?raw=true)
+<video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projection-morph.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projection-morph-poster.jpg?raw=true"
+  autoPlay muted loop playsInline style={{width: '100%'}}
+  aria-label="A world map that changes projection as it plays: Equal Earth fades into a Lambert azimuthal equal-area map, whose center slides from the equator to the south pole. The view then zooms onto Antarctica in Antarctic Polar Stereographic, with its research stations labeled. The caption shows the crs string of each frame." />
 
 - [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) (experimental) draws
   longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or
@@ -77,7 +81,9 @@ may change in a minor release.
 
 ### Lighting and effects
 
-![A day of sunlight over Vancouver on 1 July, from 06:30 to 20:45. Property blocks extruded by value cast shadows that swing from west to east as the SunLight timestamp advances.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows-timelapse.webp?raw=true)
+<video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows-timelapse.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows-timelapse-poster.jpg?raw=true"
+  autoPlay muted loop playsInline style={{width: '100%'}}
+  aria-label="A day of sunlight over Vancouver on 1 July, from 06:30 to 20:45. Property blocks extruded by value cast shadows that swing from west to east as the SunLight timestamp advances." />
 
 - [Shadows](./developer-guide/shadows.md). Set
   [`castShadows`](./api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or
