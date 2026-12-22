@@ -78,7 +78,7 @@ When added to a layer via the `extensions` prop, the `BrushingExtension` adds th
 
 #### `brushingRadius` (number) {#brushingradius}
 
-The brushing radius centered at the pointer, in meters. If a data object is within this circle, it is rendered; otherwise it is hidden.
+The brushing radius centered at the pointer, in meters. If a data object is within this circle, it is rendered; otherwise it is hidden. On `MapView`, radii of hundreds of kilometers are approximate.
 
 
 #### `brushingEnabled` (boolean, optional) {#brushingenabled}

@@ -265,7 +265,7 @@ With zero tolerance and no `resolution` grid, the bitmap draws as one quad.
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) if the `image` prop is an URL
+- [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) if the `image` prop is an URL
 
 #### `textureParameters` (object) {#textureparameters}
 
@@ -349,26 +349,40 @@ The [picking info](../../developer-guide/interactivity.md#the-pickinginfo-object
 
 Note that the `bitmap` field can be `null` if on mouse leave or if the bitmap has not yet loaded.
 
-The following code reads the picked pixel color from the bitmap when the layer is clicked:
+This WebGL example copies one RGBA8 pixel into a readback buffer on click. Readback can stall rendering, so avoid doing this on every pointer move. For WebGPU, supply an image texture created with `Texture.COPY_SRC` in its usage flags.
 
 ```ts
+import {BitmapLayer, type BitmapLayerPickingInfo} from '@deck.gl/layers';
+import {Buffer, Texture} from '@luma.gl/core';
+
+async function readPixel(texture: Texture, [x, y]: [number, number]) {
+  const region = {x, y, width: 1, height: 1};
+  const {byteLength} = texture.computeMemoryLayout(region);
+  const buffer = texture.device.createBuffer({
+    byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  try {
+    texture.readBuffer(region, buffer);
+    const bytes = await buffer.readAsync();
+    return Array.from(bytes.subarray(0, 4));
+  } finally {
+    buffer.destroy();
+  }
+}
+
 new BitmapLayer({
   image: './my-image.png',
   bounds: [-122.45, 37.75, -122.43, 37.78],
   pickable: true,
-  onClick: ({bitmap, layer}) => {
-    if (bitmap) {
-      const {device} = layer.context;
-      const pixelColor = device.readPixelsToArrayWebGL(layer.props.image, {
-        sourceX: bitmap.pixel[0],
-        sourceY: bitmap.pixel[1],
-        sourceWidth: 1,
-        sourceHeight: 1
-      });
-      console.log('Color at picked pixel:', pixelColor);
+  onClick: info => {
+    const {bitmap, layer} = info as BitmapLayerPickingInfo;
+    const image = layer instanceof BitmapLayer && layer.props.image;
+    if (bitmap && image instanceof Texture) {
+      readPixel(image, bitmap.pixel).then(console.log).catch(console.error);
     }
   }
-})
+});
 ```
 
 ## Source

@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {_Tileset2D as Tileset2D, Tile2DHeader} from '@deck.gl/geo-layers';
+import {_Tileset2D as Tileset2D, _Tile2DHeader as Tile2DHeader} from '@deck.gl/geo-layers';
 import {WebMercatorViewport, OrthographicView, Viewport, GlobeViewport} from '@deck.gl/core';
 import {Matrix4} from '@math.gl/core/matrix';
 import {Tileset2D as SharedTileset} from '@loaders.gl/tiles/tileset-2d';

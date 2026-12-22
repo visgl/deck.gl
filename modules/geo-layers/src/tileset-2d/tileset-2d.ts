@@ -173,7 +173,11 @@ type ConsumerState<DataT = any> = {
   /** Coverage ancestors prefetched for this consumer, by request rank. */
   prefetchTiles: Map<Tile2DHeader<DataT>, number>;
 };
-/** Tile-content cache with a compatibility default view and independent registered consumers. */
+
+/**
+ * Tile cache for TileLayer and MVTLayer. Tile2DLayer and MVT2DLayer use
+ * the separate Tileset2D class from `@loaders.gl/tiles/tileset-2d`.
+ */
 export class Tileset2D<DataT = any, ViewStateT = Viewport> {
   /** Live counters describing shared tileset state. */
   readonly stats: Stats;
