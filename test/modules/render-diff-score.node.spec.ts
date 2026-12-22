@@ -1,0 +1,72 @@
+// deck.gl
+// SPDX-License-Identifier: MIT
+// Copyright (c) vis.gl contributors
+
+import {expect, test} from 'vitest';
+import {scoreRenderDiff} from '../setup/render-diff-score';
+
+const WIDTH = 100;
+const HEIGHT = 100;
+
+/** Returns a transparent RGBA image with an opaque red square at the given rows and columns. */
+function makeImage(square?: {x: number; y: number; size: number}): Uint8Array {
+  const data = new Uint8Array(WIDTH * HEIGHT * 4);
+  if (square) {
+    for (let y = square.y; y < square.y + square.size; y++) {
+      for (let x = square.x; x < square.x + square.size; x++) {
+        data.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
+      }
+    }
+  }
+  return data;
+}
+
+// A 5x5 square covers 0.25% of the frame
+const SMALL_SQUARE = {x: 10, y: 10, size: 5};
+
+test('scoreRenderDiff fails a missing small feature when includeEmpty is false', () => {
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage(SMALL_SQUARE),
+    actualData: makeImage(),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('0.00');
+});
+
+test('scoreRenderDiff scores the whole frame when includeEmpty is not false', () => {
+  for (const includeEmpty of [undefined, true]) {
+    const {matchPercentage} = scoreRenderDiff({
+      goldenData: makeImage(SMALL_SQUARE),
+      actualData: makeImage(),
+      width: WIDTH,
+      height: HEIGHT,
+      includeEmpty
+    });
+    expect(matchPercentage, `includeEmpty: ${includeEmpty}`).toBe('99.75');
+  }
+});
+
+test('scoreRenderDiff matches two transparent images', () => {
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage(),
+    actualData: makeImage(),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('100.00');
+});
+
+test('scoreRenderDiff scores a moved feature over the pixels drawn in either image', () => {
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage(SMALL_SQUARE),
+    actualData: makeImage({x: 12, y: 10, size: 5}),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  // 35 pixels drawn in either image, 15 of them in both
+  expect(matchPercentage).toBe('42.86');
+});

@@ -11,10 +11,10 @@
  */
 
 import type {BrowserCommand} from 'vitest/node';
-import pixelmatch from 'pixelmatch';
 import sharp from 'sharp';
 import fs from 'fs';
 import path from 'path';
+import {scoreRenderDiff} from './render-diff-score';
 
 // Types matching the existing interface from globals.d.ts
 interface DiffOptions {
@@ -129,19 +129,6 @@ async function dispatchCanvasMouseMove(frame: any, x: number, y: number) {
 }
 
 /**
- * Counts the pixels that are not fully transparent in at least one of two RGBA buffers.
- */
-function countNonEmptyPixels(data1: Uint8Array, data2: Uint8Array): number {
-  let count = 0;
-  for (let i = 3; i < data1.length; i += 4) {
-    if (data1[i] > 0 || data2[i] > 0) {
-      count++;
-    }
-  }
-  return count;
-}
-
-/**
  * Captures a screenshot and compares it with a golden image.
  * Replaces browserTestDriver_captureAndDiffScreen from @probe.gl/test-utils
  */
@@ -227,26 +214,15 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
   const goldenData = await goldenSharp.ensureAlpha().raw().toBuffer();
   const actualData = await actualSharp.ensureAlpha().raw().toBuffer();
 
-  // Create diff buffer
-  const diffData = Buffer.alloc(width * height * 4);
-
-  // Compare images using pixelmatch
-  // threshold: Matching threshold, ranges from 0 to 1. Smaller = more sensitive
-  // Default probe.gl uses tolerance: 0.1 for the color difference threshold
-  const pixelmatchThreshold = options.tolerance ?? 0.1;
-  const mismatchedPixels = pixelmatch(goldenData, actualData, diffData, width, height, {
-    threshold: pixelmatchThreshold,
-    includeAA: options.includeAA ?? false
+  const {matchedPixels, matchPercentage, diffData} = scoreRenderDiff({
+    goldenData,
+    actualData,
+    width,
+    height,
+    tolerance: options.tolerance,
+    includeAA: options.includeAA,
+    includeEmpty: options.includeEmpty
   });
-
-  // With includeEmpty: false, score only pixels drawn in either image, as probe.gl's diffImages
-  // did. Otherwise a small feature that is missing entirely is outweighed by the empty background.
-  const totalPixels =
-    options.includeEmpty === false ? countNonEmptyPixels(goldenData, actualData) : width * height;
-  const matchedPixels = totalPixels - mismatchedPixels;
-  // Two fully transparent images match.
-  const matchPercentage =
-    totalPixels > 0 ? ((matchedPixels / totalPixels) * 100).toFixed(2) : '100.00';
 
   // threshold in options refers to minimum match percentage (e.g., 0.99 = 99%)
   const requiredMatchPercentage = (options.threshold ?? 0.99) * 100;
