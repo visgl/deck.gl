@@ -3,8 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test} from 'vitest';
-import {Deck, WebMercatorViewport} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {Deck, LayerManager, MapView, WebMercatorViewport} from '@deck.gl/core';
+import {PathLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {Fp64Extension} from '@deck.gl/extensions';
 import {Buffer, luma, Texture} from '@luma.gl/core';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
@@ -173,4 +173,52 @@ test('Fp64Extension#WebGPU Mercator boundaries, matrix ordering and clip depth',
     input.destroy();
     output.destroy();
   }
+});
+
+// PathLayer billboards keep the fp64 projection of project64 on WebGPU.
+test('Fp64Extension#WebGPU PathLayer billboard pipeline', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+  const viewport = new MapView().makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: -122.45, latitude: 37.78, zoom: 12}
+  });
+  const errors: Error[] = [];
+  const layerManager = new LayerManager(webgpuDevice, {viewport});
+  layerManager.setProps({onError: error => errors.push(error)});
+
+  webgpuDevice.handle.pushErrorScope('validation');
+  for (const billboard of [false, true]) {
+    layerManager.setLayers([
+      new PathLayer({
+        id: `fp64-path-billboard-${billboard}`,
+        data: [
+          {
+            path: [
+              [-122.453, 37.782],
+              [-122.454, 37.781],
+              [-122.455, 37.783]
+            ]
+          }
+        ],
+        getPath: d => d.path,
+        billboard,
+        extensions: [new Fp64Extension()]
+      })
+    ]);
+    const model = (layerManager.layers[0] as PathLayer).state.model;
+    expect(model, 'creates the path pipeline').toBeDefined();
+    expect(model?.source, 'billboards use the fp64 projection').toMatch(
+      /let prevProjection = project_position_to_clipspace_and_commonspace\(/
+    );
+  }
+  await webgpuDevice.handle.queue.onSubmittedWorkDone();
+  expect(await webgpuDevice.handle.popErrorScope(), 'pipelines pass WebGPU validation').toBeNull();
+  expect(errors).toEqual([]);
+
+  layerManager.finalize();
 });

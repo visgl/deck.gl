@@ -19,6 +19,8 @@ type Project64ModuleProps = {
 export default {
   name: 'project64',
   dependencies: [project, fp64],
+  // Lets shaders keep the fp64 project_position_to_clipspace path, e.g. PathLayer billboards
+  defines: {PROJECT64: 1},
   vs: project64Shader,
   source,
   getUniforms,

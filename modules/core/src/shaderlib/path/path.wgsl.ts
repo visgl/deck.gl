@@ -71,7 +71,6 @@ export function makePathShaderWGSL({
 } = {}): string {
   return /* wgsl */ `\
 const EPSILON: f32 = 0.001;
-const ZERO_OFFSET: vec3<f32> = vec3<f32>(0.0, 0.0, 0.0);
 
 struct JoinResult {
   offset: vec3<f32>,
@@ -346,37 +345,67 @@ ${vertexEntry} {
   DECKGL_FILTER_SIZE(&size, geometry);
   widthPixels = size.x;
 
-  if (path.billboard != 0) {
+  // Project each point once and call getLineJoinOffset once. A copy in each extrusion
+  // branch doubles the size of the compiled shader.
+  let prevPositionCommon = project_position_vec3_f64(prevPosition, prevPosition64Low);
+  let currPositionCommon = project_position_vec3_f64(currPosition, currPosition64Low);
+  let nextPositionCommon = project_position_vec3_f64(nextPosition, nextPosition64Low);
+
+  // Inputs of getLineJoinOffset: common space, or clip space for billboard paths
+  var joinPrevPosition = prevPositionCommon;
+  var joinCurrPosition = currPositionCommon;
+  var joinNextPosition = nextPositionCommon;
+  var joinWidth = vec2<f32>(
+    project_pixel_size_float(widthPixels),
+    project_pixel_size_float(widthPixels)
+  );
+  var clipPosition = vec4<f32>(0.0);
 #ifdef DASH_ENABLED
+  var billboardPathLength = 1.0;
+  var billboardPathRange = vec2<f32>(0.0, 1.0);
+#endif
+
+  if (path.billboard != 0) {
+#ifdef PROJECT64
+    // Fp64Extension replaces project_position_to_clipspace_and_commonspace with an fp64 version
     let prevProjection = project_position_to_clipspace_and_commonspace(
-      prevPosition, prevPosition64Low, ZERO_OFFSET
+      prevPosition, prevPosition64Low, vec3<f32>(0.0)
+    );
+    let currProjection = project_position_to_clipspace_and_commonspace(
+      currPosition, currPosition64Low, vec3<f32>(0.0)
     );
     let nextProjection = project_position_to_clipspace_and_commonspace(
-      nextPosition, nextPosition64Low, ZERO_OFFSET
+      nextPosition, nextPosition64Low, vec3<f32>(0.0)
     );
-    let prevPositionCommon = prevProjection.commonPosition.xyz;
-    let nextPositionCommon = nextProjection.commonPosition.xyz;
     var prevPositionScreen = prevProjection.clipPosition;
-    var nextPositionScreen = nextProjection.clipPosition;
-#else
-    var prevPositionScreen = project_position_to_clipspace(
-      prevPosition, prevPosition64Low, ZERO_OFFSET
-    );
-    var nextPositionScreen = project_position_to_clipspace(
-      nextPosition, nextPosition64Low, ZERO_OFFSET
-    );
-#endif
-    let currProjection = project_position_to_clipspace_and_commonspace(
-      currPosition, currPosition64Low, ZERO_OFFSET
-    );
-    geometry.position = currProjection.commonPosition;
     var currPositionScreen = currProjection.clipPosition;
+    var nextPositionScreen = nextProjection.clipPosition;
+    geometry.position = currProjection.commonPosition;
+    let billboardPrevCommon = prevProjection.commonPosition.xyz;
+    let billboardCurrCommon = currProjection.commonPosition.xyz;
+    let billboardNextCommon = nextProjection.commonPosition.xyz;
+#else
+    var prevPositionScreen = project_common_position_to_clipspace(vec4<f32>(prevPositionCommon, 1.0));
+    var currPositionScreen = project_common_position_to_clipspace(vec4<f32>(currPositionCommon, 1.0));
+    var nextPositionScreen = project_common_position_to_clipspace(vec4<f32>(nextPositionCommon, 1.0));
+    geometry.position = vec4<f32>(currPositionCommon, 1.0);
+    let billboardPrevCommon = prevPositionCommon;
+    let billboardCurrCommon = currPositionCommon;
+    let billboardNextCommon = nextPositionCommon;
+#endif
 #ifdef DASH_ENABLED
-    let currPositionCommon = currProjection.commonPosition.xyz;
     let sourcePathStartScreen = mix(currPositionScreen, prevPositionScreen, isEnd);
     let sourcePathEndScreen = mix(nextPositionScreen, currPositionScreen, isEnd);
-    let billboardPathRange = getClippedPathRange(
-      sourcePathStartScreen.w, sourcePathEndScreen.w
+    billboardPathRange = getClippedPathRange(sourcePathStartScreen.w, sourcePathEndScreen.w);
+    let currentDeltaCommon = select(
+      billboardNextCommon - billboardCurrCommon,
+      billboardCurrCommon - billboardPrevCommon,
+      isEnd > 0.0
+    );
+    billboardPathLength = select(
+      0.0,
+      length(currentDeltaCommon) * project.scale / (widthPixels * project.focalDistance),
+      widthPixels > 0.0
     );
 #endif
 
@@ -384,97 +413,55 @@ ${vertexEntry} {
     nextPositionScreen = clipLine(nextPositionScreen, currPositionScreen);
     currPositionScreen = clipLine(currPositionScreen, mix(nextPositionScreen, prevPositionScreen, isEnd));
 
+    joinPrevPosition = prevPositionScreen.xyz / prevPositionScreen.w;
+    joinCurrPosition = currPositionScreen.xyz / currPositionScreen.w;
+    joinNextPosition = nextPositionScreen.xyz / nextPositionScreen.w;
+    joinWidth = project_pixel_size_to_clipspace(vec2<f32>(widthPixels, widthPixels));
+    clipPosition = currPositionScreen;
+  }
+
 #ifdef ANTIALIASING
-    let coverageScale = select(
-      1.0,
-      (widthPixels + 0.5 / project.devicePixelRatio) / max(widthPixels, 1e-6),
-      widthPixels > 0.0
-    );
+  let coverageScale = select(
+    1.0,
+    (widthPixels + 0.5 / project.devicePixelRatio) / max(widthPixels, 1e-6),
+    widthPixels > 0.0
+  );
 #endif
+  let join = getLineJoinOffset(
+    joinPrevPosition,
+    joinCurrPosition,
+    joinNextPosition,
+    joinWidth,
 #ifdef DASH_ENABLED
-    let currentDeltaCommon = select(
-      nextPositionCommon - currPositionCommon,
-      currPositionCommon - prevPositionCommon,
-      isEnd > 0.0
-    );
-    let billboardPathLength = select(
-      0.0,
-      length(currentDeltaCommon) * project.scale / (widthPixels * project.focalDistance),
-      widthPixels > 0.0
-    );
-#endif
-    let join = getLineJoinOffset(
-      prevPositionScreen.xyz / prevPositionScreen.w,
-      currPositionScreen.xyz / currPositionScreen.w,
-      nextPositionScreen.xyz / nextPositionScreen.w,
-      project_pixel_size_to_clipspace(vec2<f32>(widthPixels, widthPixels)),
-#ifdef DASH_ENABLED
-      billboardPathLength,
-      billboardPathRange,
+    billboardPathLength,
+    billboardPathRange,
 #endif
 #ifdef ANTIALIASING
-      coverageScale,
+    coverageScale,
 #endif
-      attributes.positions,
-      attributes.instanceTypes
-    );
-    geometry.uv = join.pathPosition;
+    attributes.positions,
+    attributes.instanceTypes
+  );
+
+  if (path.billboard != 0) {
     geometry.screenSpaceOffset = join.offset;
     varyings.position = vec4<f32>(
-      currPositionScreen.xyz + join.offset * currPositionScreen.w,
-      currPositionScreen.w
+      clipPosition.xyz + join.offset * clipPosition.w,
+      clipPosition.w
     );
-    varyings.vCornerOffset = join.cornerOffset;
-    varyings.vMiterLength = join.miterLength;
-    varyings.vPathPosition = join.pathPosition;
-    varyings.vPathLength = join.pathLength;
-#ifdef DASH_ENABLED
-    varyings.vDashSegment = join.dashSegment;
-#endif
-    varyings.vJointType = join.jointType;
   } else {
-    let prevPositionCommon = project_position_vec3_f64(prevPosition, prevPosition64Low);
-    let currPositionCommon = project_position_vec3_f64(currPosition, currPosition64Low);
-    let nextPositionCommon = project_position_vec3_f64(nextPosition, nextPosition64Low);
-
-    let width = vec2<f32>(
-      project_pixel_size_float(widthPixels),
-      project_pixel_size_float(widthPixels)
-    );
-#ifdef ANTIALIASING
-    let coverageScale = select(
-      1.0,
-      (widthPixels + 0.5 / project.devicePixelRatio) / max(widthPixels, 1e-6),
-      widthPixels > 0.0
-    );
-#endif
-    let join = getLineJoinOffset(
-      prevPositionCommon,
-      currPositionCommon,
-      nextPositionCommon,
-      width,
-#ifdef DASH_ENABLED
-      1.0,
-      vec2<f32>(0.0, 1.0),
-#endif
-#ifdef ANTIALIASING
-      coverageScale,
-#endif
-      attributes.positions,
-      attributes.instanceTypes
-    );
     geometry.position = vec4<f32>(currPositionCommon + join.offset, 1.0);
-    geometry.uv = join.pathPosition;
     varyings.position = project_common_position_to_clipspace(geometry.position);
-    varyings.vCornerOffset = join.cornerOffset;
-    varyings.vMiterLength = join.miterLength;
-    varyings.vPathPosition = join.pathPosition;
-    varyings.vPathLength = join.pathLength;
-#ifdef DASH_ENABLED
-    varyings.vDashSegment = join.dashSegment;
-#endif
-    varyings.vJointType = join.jointType;
   }
+  geometry.uv = join.pathPosition;
+  varyings.vCornerOffset = join.cornerOffset;
+  varyings.vMiterLength = join.miterLength;
+  varyings.vPathPosition = join.pathPosition;
+  varyings.vPathLength = join.pathLength;
+#ifdef DASH_ENABLED
+  varyings.vDashSegment = join.dashSegment;
+#endif
+  varyings.vJointType = join.jointType;
 
   var dashSegment = vec2<f32>(0.0);
 #ifdef DASH_ENABLED
