@@ -279,12 +279,18 @@ float dashPatternCoverage(
       // neighboring segment's pattern rather than this one's. A footprint that reaches past
       // the joint would read this pattern's gap there, half covering every joint pixel and
       // drawing seams across a stroke shorter than one dash. Slide the footprint back inside
-      // the segment. Segments shorter than the footprint, and fragments beyond the segment ends
-      // (caps, joins), keep the centered footprint.
-      float segmentPosition = vDashSegment.x;
-      if (vDashSegment.y > filterWidth && segmentPosition >= 0.0 && segmentPosition <= vDashSegment.y) {
-        filterCenter += clamp(segmentPosition, 0.5 * filterWidth, vDashSegment.y - 0.5 * filterWidth) -
-          segmentPosition;
+      // the segment. Capping the slide at half a footprint keeps coverage continuous into join
+      // and cap fragments beyond the segment ends. Segments shorter than the footprint keep it
+      // centered. Justified dashes end every segment on a half dash, so their pattern already
+      // matches across joints and the centered footprint is correct.
+      if (pathStyle.dashAlignMode == 0.0 && vDashSegment.y > filterWidth) {
+        float halfFilter = 0.5 * filterWidth;
+        float segmentPosition = vDashSegment.x;
+        filterCenter += clamp(
+          clamp(segmentPosition, halfFilter, vDashSegment.y - halfFilter) - segmentPosition,
+          -halfFilter,
+          halfFilter
+        );
       }
 #endif
       dashCoverage = dashPatternCoverage(filterCenter, solidLength, unitLength, filterWidth);
