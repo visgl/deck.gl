@@ -18,11 +18,11 @@ Release date: December 2026
         <p><i>Projections</i></p>
       </td>
       <td>
-        <a href="#lighting-and-effects"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-clouds.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-clouds.jpg?raw=true" autoPlay muted loop playsInline aria-label="Procedural clouds drifting over a globe as daylight crosses it, from deck.gl-community" /></a>
+        <a href="#lighting-and-effects"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-shadows.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-shadows.jpg?raw=true" autoPlay muted loop playsInline aria-label="Building shadows sweeping across Vancouver from sunrise to sunset, cast by LightingEffect" /></a>
         <p><i>Lighting and effects</i></p>
       </td>
       <td>
-        <a href="#base-maps"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" autoPlay muted loop playsInline aria-label="A dive from the globe into lower Manhattan on tangram.gl's TRON basemap in GlobeView" /></a>
+        <a href="#base-maps"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" autoPlay muted loop playsInline aria-label="A flight from the globe into lower Manhattan on tangram.gl's TRON basemap in GlobeView" /></a>
         <p><i>Basemaps on the globe</i></p>
       </td>
     </tr>
@@ -213,8 +213,8 @@ These examples from other vis.gl projects use deck.gl v10.
   <tbody>
     <tr>
       <td>
-        <a href="https://loaders.gl/examples/3d-tiles"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-tile-fold.jpg?raw=true" alt="Photorealistic 3D tiles of Angkor Wat, with the ground curling up overhead" /></a>
-        <p><i>Tile Fold, loaders.gl</i></p>
+        <a href="https://loaders.gl/examples/celestial"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-celestial.jpg?raw=true" alt="The core of the Milky Way drawn from Gaia DR3 stars" /></a>
+        <p><i>Celestial atlas, loaders.gl</i></p>
       </td>
       <td>
         <a href="https://visgl.github.io/math.gl/examples/bathymetry"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-bathymetry.jpg?raw=true" alt="The ocean floor on a globe, with depth exaggerated 100 times" /></a>
