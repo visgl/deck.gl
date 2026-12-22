@@ -177,7 +177,8 @@ const optimizeDepsConfig = {
     'mapbox-gl',
     'maplibre-gl'
   ],
-  // MapLibre v6 is native ESM. Add future ESM-only major aliases here.
+  // MapLibre v6 is native ESM. Add each v6 alias here. test/modules/maplibre/README.md says why
+  // each MapLibre alias exists.
   exclude: ['maplibre-gl-v6', 'maplibre-gl-v6-22']
 };
 
