@@ -226,6 +226,40 @@ export default class DeckPicker {
   }
 
   /**
+   * Returns the result of a point pick that has no viewport or no pickable layer to sample.
+   * A hover still updates the last picked object, so leaving the canvas sends the last hovered
+   * layer its leave event and clears its auto highlight.
+   */
+  private _getEmptyPickResult({
+    layers,
+    viewports,
+    x,
+    y,
+    mode,
+    pixelRatio
+  }: {
+    layers: Layer[];
+    viewports: Viewport[];
+    x: number;
+    y: number;
+    mode: string;
+    pixelRatio: number;
+  }): {result: PickingInfo[]; emptyInfo: PickingInfo} {
+    const infos = processPickInfo({
+      pickInfo: {pickedColor: null, pickedObjectIndex: -1},
+      lastPickedInfo: this.lastPickedInfo,
+      mode,
+      layers,
+      viewports,
+      x,
+      y,
+      pixelRatio
+    });
+    const result = Array.from(infos.values()).filter(info => info.layer);
+    return {result, emptyInfo: infos.get(null) as PickingInfo};
+  }
+
+  /**
    * Pick the closest object at the given coordinate
    */
   // eslint-disable-next-line max-statements,complexity
@@ -252,10 +286,7 @@ export default class DeckPicker {
     const pickableLayers = this._getPickable(layers);
 
     if (!pickableLayers || viewports.length === 0) {
-      return {
-        result: [],
-        emptyInfo: getEmptyPickingInfo({viewports, x, y, pixelRatio})
-      };
+      return this._getEmptyPickResult({layers, viewports, x, y, mode, pixelRatio});
     }
 
     this._resizeBuffer(canvasContext);
@@ -418,10 +449,7 @@ export default class DeckPicker {
     const pickableLayers = this._getPickable(layers);
 
     if (!pickableLayers || viewports.length === 0) {
-      return {
-        result: [],
-        emptyInfo: getEmptyPickingInfo({viewports, x, y, pixelRatio})
-      };
+      return this._getEmptyPickResult({layers, viewports, x, y, mode, pixelRatio});
     }
 
     this._resizeBuffer(canvasContext);
