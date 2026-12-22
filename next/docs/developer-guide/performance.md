@@ -496,6 +496,8 @@ function App({year}: {
 
 A common technique for handling big datasets on the client side is to load data in chunks. We want to update the visualization whenever a new chunk comes in. If we append the new chunk to an existing data array, deck.gl will recalculate the whole buffers, even for the previously loaded chunks where nothing have changed:
 
+In these examples, `fetchChunk(index)` returns a promise that resolves to the rows at a zero-based chunk index or `null` when loading is complete. Each React effect starts at index zero so it can restart without skipping rows.
+
 * TypeScript
 * React
 
@@ -514,7 +516,7 @@ type DataType = {
 
 
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 Bad practice
@@ -522,9 +524,11 @@ Bad practice
 ```
 let loadedData: DataType[] = [];
 
-let chunk: DataType[];
+let index = 0;
 
-while (chunk = await fetchNextChunk()) {
+let chunk: DataType[] | null;
+
+while (chunk = await fetchChunk(index++)) {
 
   loadedData = loadedData.concat(chunk);
 
@@ -568,9 +572,11 @@ Good practice
 ```
 let dataChunks: DataType[][] = [];
 
-let chunk: DataType[];
+let index = 0;
 
-while (chunk = await fetchNextChunk()) {
+let chunk: DataType[] | null;
+
+while (chunk = await fetchChunk(index++)) {
 
   dataChunks.push(chunk);
 
@@ -600,7 +606,9 @@ function render() {
 
       getPosition: (d: DataType) => d.position
 
-    });
+    })
+
+  );
 
 
 
@@ -618,9 +626,11 @@ Good alternative
 
 async function* getData() {
 
-  let chunk: DataType[];
+  let index = 0;
 
-  while (chunk = await fetchNextChunk()) {
+  let chunk: DataType[] | null;
+
+  while (chunk = await fetchChunk(index++)) {
 
     yield chunk;
 
@@ -656,7 +666,7 @@ function render() {
 ```
 
 ```
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useMemo} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
@@ -682,17 +692,29 @@ function App() {
 
   useEffect(() => {
 
+    let isActive = true;
+
     (async () => {
 
-      let chunk: DataType[];
+      for (let index = 0; isActive; index++) {
 
-      while (chunk = await fetchNextChunk()) {
+        const chunk = await fetchChunk(index);
+
+        if (!chunk || !isActive) break;
 
         setLoadedData(current => current.concat(chunk));
 
       }
 
     })();
+
+    // Stop loading when the component unmounts
+
+    return () => {
+
+      isActive = false;
+
+    };
 
   }, []);
 
@@ -742,17 +764,29 @@ function App() {
 
   useEffect(() => {
 
+    let isActive = true;
+
     (async () => {
 
-      let chunk: DataType[];
+      for (let index = 0; isActive; index++) {
 
-      while (chunk = await fetchNextChunk()) {
+        const chunk = await fetchChunk(index);
+
+        if (!chunk || !isActive) break;
 
         setDataChunks(current => current.concat([chunk]));
 
       }
 
     })();
+
+    // Stop loading when the component unmounts
+
+    return () => {
+
+      isActive = false;
+
+    };
 
   }, []);
 
@@ -776,7 +810,9 @@ function App() {
 
       getPosition: (d: DataType) => d.position
 
-    });
+    })
+
+  );
 
 
 
@@ -800,9 +836,11 @@ Good alternative
 
 async function* getData() {
 
-  let chunk: DataType[];
+  let index = 0;
 
-  while (chunk = await fetchNextChunk()) {
+  let chunk: DataType[] | null;
+
+  while (chunk = await fetchChunk(index++)) {
 
     yield chunk;
 
@@ -812,17 +850,23 @@ async function* getData() {
 
 
 
-function App() {  
+function App() {
+
+  // Create the iterable once; a new one on every render would restart loading
+
+  const data = useMemo(() => getData(), []);
+
+
 
   const layers = [
 
     new ScatterplotLayer<DataType>({
 
-      id: 'points';
+      id: 'points',
 
       // When a new chunk arrives, deck.gl only updates the sub buffers for the new rows
 
-      data: getData(),
+      data,
 
       getPosition: (d: DataType) => d.position
 
