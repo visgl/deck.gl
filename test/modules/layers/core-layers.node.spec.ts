@@ -101,8 +101,8 @@ test('PointCloudLayer', () => {
     assert: (cond, msg) => expect(cond).toBeTruthy(),
     onBeforeUpdate: ({testCase}) => console.log(testCase.title),
     onAfterUpdate: ({layer}) => {
-      expect(getLayerUniforms(layer).pointSize, 'should update pointSize').toBe(
-        layer.props.radiusPixels
+      expect(getLayerUniforms(layer).radiusPixels, 'should update pointSize').toBe(
+        layer.props.pointSize
       );
     }
   });

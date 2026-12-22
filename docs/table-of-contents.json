@@ -135,7 +135,6 @@
           "api-reference/aggregation-layers/contour-layer",
           "api-reference/geo-layers/geohash-layer",
           "api-reference/layers/geojson-layer",
-          "api-reference/geo-layers/great-circle-layer",
           "api-reference/layers/grid-cell-layer",
           "api-reference/aggregation-layers/grid-layer",
           "api-reference/geo-layers/h3-cluster-layer",
@@ -145,6 +144,7 @@
           "api-reference/layers/icon-layer",
           "api-reference/layers/line-layer",
           "api-reference/geo-layers/mvt-layer",
+          "api-reference/geo-layers/mvt-2d-layer",
           "api-reference/layers/path-layer",
           "api-reference/layers/point-cloud-layer",
           "api-reference/layers/polygon-layer",
@@ -156,8 +156,12 @@
           "api-reference/mesh-layers/simple-mesh-layer",
           "api-reference/layers/solid-polygon-layer",
           "api-reference/geo-layers/terrain-layer",
+          "api-reference/geo-layers/terrain-2d-layer",
           "api-reference/layers/text-layer",
           "api-reference/geo-layers/tile-layer",
+          "api-reference/geo-layers/tile-2d-layer",
+          "api-reference/geo-layers/tileset-2d",
+          "api-reference/geo-layers/tile-2d-header",
           "api-reference/geo-layers/tile-3d-layer",
           "api-reference/geo-layers/trips-layer",
           "api-reference/geo-layers/wms-layer"
@@ -170,11 +174,7 @@
           "api-reference/proposals/overview",
           "api-reference/proposals/layers",
           "api-reference/proposals/arrow-layers",
-          "api-reference/proposals/gpu-layers",
-          "api-reference/proposals/tile-2d-layer",
-          "api-reference/proposals/mvt-2d-layer",
-          "api-reference/proposals/tileset-2d",
-          "api-reference/proposals/tile-2d-header"
+          "api-reference/proposals/gpu-layers"
         ]
       },
       {
@@ -361,16 +361,7 @@
           "api-reference/react/components",
           "api-reference/react/native-elements",
           "api-reference/react/hooks",
-          "api-reference/react/html",
-          {
-            "type": "category",
-            "label": "@deck.gl/react/legacy",
-            "items": [
-              "api-reference/react/legacy/overview",
-              "api-reference/react/legacy/deckgl",
-              "api-reference/react/legacy/use-widget"
-            ]
-          }
+          "api-reference/react/html"
         ]
       },
       {

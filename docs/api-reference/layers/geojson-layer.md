@@ -30,9 +30,10 @@ const layer = new GeoJsonLayer({
 
   getFillColor: [160, 160, 180, 200],
   getLineColor: f => {
-    const hex = f.properties.color;
-    // convert to RGB
-    return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+    const hex = f.properties.color?.replace(/^#/, '');
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+    const rgb = parseInt(hex, 16);
+    return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
   },
   getLineWidth: 20,
   getPointRadius: 4,
@@ -56,7 +57,7 @@ new Deck({
   <TabItem value="ts" label="TypeScript">
 
 ```ts
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 import {GeoJsonLayer} from '@deck.gl/layers';
 import type {Feature, Geometry} from 'geojson';
 
@@ -75,10 +76,11 @@ const layer = new GeoJsonLayer<PropertiesType>({
   pickable: true,
 
   getFillColor: [160, 160, 180, 200],
-  getLineColor: (f: Feature<Geometry, PropertiesType>) => {
-    const hex = f.properties.color;
-    // convert to RGB
-    return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+  getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+    const hex = f.properties.color?.replace(/^#/, '');
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+    const rgb = parseInt(hex, 16);
+    return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
   },
   getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
   getLineWidth: 20,
@@ -93,7 +95,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({object}: PickingInfo<Feature<Geometry, PropertiesType>>) => object && object.properties.name,
+  getTooltip: ({object}) => object?.properties.name ?? null,
   layers: [layer]
 });
 ```
@@ -106,7 +108,6 @@ import React from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {GeoJsonLayer} from '@deck.gl/layers';
 import type {Feature, Geometry} from 'geojson';
-import type {PickingInfo} from '@deck.gl/core';
 
 type PropertiesType = {
   name: string;
@@ -124,10 +125,11 @@ function App() {
     pickable: true,
 
     getFillColor: [160, 160, 180, 200],
-    getLineColor: (f: Feature<Geometry, PropertiesType>) => {
-      const hex = f.properties.color;
-      // convert to RGB
-      return hex ? hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16)) : [0, 0, 0];
+    getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+      const hex = f.properties.color?.replace(/^#/, '');
+      if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+      const rgb = parseInt(hex, 16);
+      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
     },
     getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
     getLineWidth: 20,
@@ -142,7 +144,7 @@ function App() {
       zoom: 11
     }}
     controller
-    getTooltip={({object}: PickingInfo<Feature<Geometry, PropertiesType>>) => object && object.properties.name}
+    getTooltip={({object}) => object?.properties.name ?? null}
     layers={[layer]}
   />;
 }
@@ -194,7 +196,7 @@ The `GeoJSONLayer` accepts any of the following formats passed to the `data` pro
 * A valid GeoJSON `FeatureCollection`, `Feature`, `Geometry` or `GeometryCollection` object.
 * An array of GeoJSON `Feature` objects.
 * An URL or Promise that resolves to the above formats.
-* loaders.gl's [flat GeoJSON format](https://loaders.gl/modules/gis/docs/api-reference/geojson-to-binary).
+* loaders.gl's [flat GeoJSON format](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary).
 
 #### `pointType` (string, optional) {#pointtype}
 
@@ -483,13 +485,13 @@ The GeoJsonLayer renders the following sublayers:
 
 This section is about the special requirements when [supplying attributes directly](../../developer-guide/performance.md#supply-attributes-directly) to a `GeoJsonLayer`.
 
-The most common way to supply binary data is to use the [flat GeoJSON format](https://loaders.gl/modules/gis/docs/api-reference/geojson-to-binary), this is done by default when using the [MVTLayer](../geo-layers/mvt-layer.md). 
+The most common way to supply binary data is to use the [flat GeoJSON format](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary), this is done by default when using the [MVTLayer](../geo-layers/mvt-layer.md). 
 
 With binary data, accessors such as `getFillColor` get an object `{properties, id}` in place of a full GeoJSON feature. `properties` holds the string and numeric properties of the feature. `id` is set only when `fields` has an `id` for that feature.
 
 ### Binary format details
 
-In general this format is not intended to be human readable, and rather than being edited by hand should be generated with [geojsonToBinary](https://loaders.gl/modules/gis/docs/api-reference/geojson-to-binary). The purpose of this section is to help explain how this format works.
+In general this format is not intended to be human readable, and rather than being edited by hand should be generated with [geojsonToBinary](https://loaders.gl/docs/modules/gis/api-reference/geojson-to-binary). The purpose of this section is to help explain how this format works.
 
 At the top level the data is grouped by geometry type, into points, lines and polygons:
 

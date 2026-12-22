@@ -5,8 +5,8 @@
 import {expect, test, vi} from 'vitest';
 import type {RenderPass} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
-import {GPUCulledTraceLayer} from '../../../../../examples-v10/gpu-graph/culled-trace/gpu-culled-trace-layer';
-import {GPUCulledArrowTextLayer} from '../../../../../examples-v10/gpu-graph/culled-trace/gpu-culled-arrow-text-layer';
+import {GPUCulledTraceLayer} from '../../../../../test/apps/examples-v10/gpu-graph/culled-trace/gpu-culled-trace-layer';
+import {GPUCulledArrowTextLayer} from '../../../../../test/apps/examples-v10/gpu-graph/culled-trace/gpu-culled-arrow-text-layer';
 
 for (const text of [false, true]) {
   test(`${text ? 'text' : 'trace'} forwards scoped options to the indirect draw`, () => {

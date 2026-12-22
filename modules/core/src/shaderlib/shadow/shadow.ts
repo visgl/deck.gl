@@ -297,8 +297,8 @@ const shadowModule = {
 
   getUniforms: createShadowUniforms,
   uniformTypes: {
-    drawShadowMap: 'f32',
-    useShadowMap: 'f32',
+    drawShadowMap: 'i32',
+    useShadowMap: 'i32',
     color: 'vec4<f32>',
     lightId: 'i32',
     lightCount: 'f32',
