@@ -294,6 +294,55 @@ test('DeckPicker#async hover pick that finishes after a pointerleave keeps the h
   deckPicker.finalize();
 });
 
+test('DeckPicker#hover clears a hovered layer that becomes unpickable', () => {
+  const deckPicker = new DeckPicker(device);
+  const view = new MapView();
+  const viewport = view.makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  const makeLayers = (pickable: boolean) => [
+    new ScatterplotLayer({
+      id: 'hovered',
+      data: [{position: [0, 0]}],
+      radiusMinPixels: 100,
+      pickable,
+      autoHighlight: true
+    }),
+    // Another pickable layer keeps the normal picking path active.
+    new ScatterplotLayer({id: 'other', data: [{position: [90, 60]}], pickable: true})
+  ];
+  const pick = (layers: ScatterplotLayer[]) =>
+    deckPicker.pickObject({
+      layers,
+      views: [view],
+      viewports: [viewport],
+      effects: [],
+      onViewportActive: layerManager.activateViewport,
+      x: 1,
+      y: 1,
+      mode: 'hover'
+    });
+
+  let layers = makeLayers(true);
+  layerManager.setLayers(layers);
+  expect(pick(layers).result[0].picked, 'the layer is hovered').toBe(true);
+
+  layers = makeLayers(false);
+  layerManager.setLayers(layers);
+  const updateAutoHighlight = vi.spyOn(layers[0], 'updateAutoHighlight');
+  const output = pick(layers);
+  expect(output.result.map(info => [info.layer?.id, info.picked])).toEqual([['hovered', false]]);
+  expect(updateAutoHighlight, 'the auto highlight is cleared').toHaveBeenCalledWith(
+    expect.objectContaining({picked: false})
+  );
+
+  layerManager.finalize();
+  deckPicker.finalize();
+});
+
 test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async ({skip}) => {
   const webgpuDevice = await getWebGPUTestDevice();
   if (!webgpuDevice) {

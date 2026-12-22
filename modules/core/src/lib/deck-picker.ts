@@ -404,7 +404,8 @@ export default class DeckPicker {
         pickInfo,
         lastPickedInfo: this.lastPickedInfo,
         mode,
-        layers: pickableLayers,
+        // All layers, so a hovered layer that became unpickable still gets its leave event.
+        layers,
         viewports,
         x,
         y,
@@ -573,7 +574,8 @@ export default class DeckPicker {
         pickInfo,
         lastPickedInfo: this.lastPickedInfo,
         mode,
-        layers: pickableLayers,
+        // All layers, so a hovered layer that became unpickable still gets its leave event.
+        layers,
         viewports,
         x,
         y,
