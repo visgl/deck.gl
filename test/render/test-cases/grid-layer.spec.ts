@@ -34,6 +34,8 @@ const PROPS = {
 
 const GOLDEN_IMAGE = './test/render/golden-images/grid-lnglat.png';
 const GOLDEN_IMAGE_SIDE = './test/render/golden-images/grid-lnglat-side.png';
+// CPU and GPU aggregation draw a few cells differently from the side
+const GOLDEN_IMAGE_SIDE_CPU = './test/render/golden-images/grid-lnglat-side-cpu.png';
 
 function getMean(pts, key) {
   const filtered = pts.filter(pt => Number.isFinite(pt[key]));
@@ -143,7 +145,7 @@ const testCases = [
         elevationScale: 5
       })
     ],
-    goldenImage: GOLDEN_IMAGE_SIDE
+    goldenImage: GOLDEN_IMAGE_SIDE_CPU
   },
   {
     name: 'grid-layer#gpu:side',

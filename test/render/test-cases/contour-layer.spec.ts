@@ -104,7 +104,8 @@ const testCases = [
         gpuAggregation: false
       })
     ],
-    goldenImage: './test/render/golden-images/contour-lnglat.png'
+    // CPU and GPU aggregation trace a few small contours differently
+    goldenImage: './test/render/golden-images/contour-lnglat-cpu-aggregation.png'
   },
   {
     name: 'contour-lnglat',
