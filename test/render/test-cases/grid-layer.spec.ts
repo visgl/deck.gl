@@ -34,7 +34,7 @@ const PROPS = {
 
 const GOLDEN_IMAGE = './test/render/golden-images/grid-lnglat.png';
 const GOLDEN_IMAGE_SIDE = './test/render/golden-images/grid-lnglat-side.png';
-// CPU and GPU aggregation draw a few cells differently from the side
+/** CPU and GPU aggregation draw a few cells differently from the side. */
 const GOLDEN_IMAGE_SIDE_CPU = './test/render/golden-images/grid-lnglat-side-cpu.png';
 
 function getMean(pts, key) {
