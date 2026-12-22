@@ -56,13 +56,19 @@ function countNonEmptyPixels(data1: Uint8Array, data2: Uint8Array): number {
 }
 
 /**
+ * Lowest alpha that counts as drawn in `getCoverageDifference`. Fainter pixels, such as the
+ * fringe at the end of a dash, come and go between GPUs and are hard to see.
+ */
+const MIN_COVERAGE_ALPHA = 8;
+
+/**
  * Returns the difference between the numbers of drawn pixels in two images. Only presence counts,
  * so a font that antialiases lighter does not change it.
  */
 function getCoverageDifference(data1: Uint8Array, data2: Uint8Array): number {
   let difference = 0;
   for (let i = 3; i < data1.length; i += 4) {
-    difference += Number(data1[i] > 0) - Number(data2[i] > 0);
+    difference += Number(data1[i] >= MIN_COVERAGE_ALPHA) - Number(data2[i] >= MIN_COVERAGE_ALPHA);
   }
   return Math.abs(difference);
 }
@@ -152,6 +158,12 @@ export function scoreRenderDiff(input: RenderDiffInput): RenderDiffScore {
   // Default probe.gl uses tolerance: 0.1 for the color difference threshold
   const options = {threshold: input.tolerance ?? 0.1, includeAA: input.includeAA ?? false};
   let mismatchedPixels = pixelmatch(goldenData, actualData, diffData, width, height, options);
+  // pixelmatch blends translucent pixels with the background, so a faint feature matches an empty
+  // pixel. When scoring drawn pixels, count at least the area that was lost or gained.
+  const coverageDifference = getCoverageDifference(goldenData, actualData);
+  if (input.includeEmpty === false) {
+    mismatchedPixels = Math.max(mismatchedPixels, coverageDifference);
+  }
 
   // With includeEmpty: false, score only pixels drawn in either image, as probe.gl's diffImages
   // did. Otherwise a small feature that is missing entirely is outweighed by the empty background.
@@ -192,7 +204,6 @@ export function scoreRenderDiff(input: RenderDiffInput): RenderDiffScore {
     // Each pixel may pick its own neighbor, so a missing feature beside a matching one would be
     // forgiven. A shift keeps the drawn area, so count at least the area that was lost or gained,
     // but never more than without the shift search.
-    const coverageDifference = getCoverageDifference(goldenData, actualData);
     mismatchedPixels = Math.min(
       unshiftedMismatches,
       Math.max(mismatchedPixels, coverageDifference)

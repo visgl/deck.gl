@@ -11,15 +11,15 @@ const WIDTH = 100;
 const HEIGHT = 100;
 
 /**
- * Returns a transparent RGBA image with an opaque red square at the given rows and columns,
- * clipped at the left edge.
+ * Returns a transparent RGBA image with a red square at the given rows and columns, opaque
+ * unless `alpha` is given, clipped at the left edge.
  */
-function makeImage(square?: {x: number; y: number; size: number}): Uint8Array {
+function makeImage(square?: {x: number; y: number; size: number; alpha?: number}): Uint8Array {
   const data = new Uint8Array(WIDTH * HEIGHT * 4);
   if (square) {
     for (let y = square.y; y < square.y + square.size; y++) {
       for (let x = Math.max(0, square.x); x < square.x + square.size; x++) {
-        data.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
+        data.set([255, 0, 0, square.alpha ?? 255], (y * WIDTH + x) * 4);
       }
     }
   }
@@ -32,6 +32,17 @@ const SMALL_SQUARE = {x: 10, y: 10, size: 5};
 test('scoreRenderDiff fails a missing small feature when includeEmpty is false', () => {
   const {matchPercentage} = scoreRenderDiff({
     goldenData: makeImage(SMALL_SQUARE),
+    actualData: makeImage(),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('0.00');
+});
+
+test('scoreRenderDiff fails a missing translucent feature when includeEmpty is false', () => {
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage({...SMALL_SQUARE, alpha: 20}),
     actualData: makeImage(),
     width: WIDTH,
     height: HEIGHT,
