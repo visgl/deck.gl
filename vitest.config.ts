@@ -178,7 +178,7 @@ const optimizeDepsConfig = {
     'maplibre-gl'
   ],
   // MapLibre v6 is native ESM. Add future ESM-only major aliases here.
-  exclude: ['maplibre-gl-v6', 'maplibre-gl-v6-22']
+  exclude: ['maplibre-gl-v6', 'maplibre-gl-v6-22', 'maplibre-gl-v6-23']
 };
 
 // Server configuration for serving test data files with correct MIME types

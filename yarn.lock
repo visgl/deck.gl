@@ -581,6 +581,7 @@ __metadata:
     maplibre-gl-v5: "npm:maplibre-gl@5.0.0"
     maplibre-gl-v6: "npm:maplibre-gl@6.0.0"
     maplibre-gl-v6-22: "npm:maplibre-gl@6.22.0"
+    maplibre-gl-v6-23: "npm:maplibre-gl@6.23.1"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.7
@@ -2415,12 +2416,39 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@maplibre/maplibre-gl-style-spec@npm:^27.6.0":
+  version: 27.6.0
+  resolution: "@maplibre/maplibre-gl-style-spec@npm:27.6.0"
+  dependencies:
+    "@mapbox/jsonlint-lines-primitives": "npm:^2.0.3"
+    "@mapbox/unitbezier": "npm:^1.0.0"
+    json-stringify-pretty-compact: "npm:^4.0.0"
+    minimist: "npm:^1.2.8"
+    quickselect: "npm:^3.0.0"
+    tinyqueue: "npm:^3.0.0"
+  bin:
+    gl-style-format: dist/gl-style-format.mjs
+    gl-style-migrate: dist/gl-style-migrate.mjs
+    gl-style-validate: dist/gl-style-validate.mjs
+  checksum: 10c0/323f3bc86757e3384ce38a54f4e5797e4b13971f8c0338f74c74ba8366366c266591300fa2a0882a38383b85fbd87b022a264b7d892836ce701a875a5b3f56f8
+  languageName: node
+  linkType: hard
+
 "@maplibre/mlt@npm:^1.1.12, @maplibre/mlt@npm:^1.1.6, @maplibre/mlt@npm:^1.1.8, @maplibre/mlt@npm:^1.4.0":
   version: 1.4.0
   resolution: "@maplibre/mlt@npm:1.4.0"
   dependencies:
     "@mapbox/point-geometry": "npm:^1.1.0"
   checksum: 10c0/8c6c71a798afdc30ef6cd314f3e1cd7d5c977fa3593f6c3f719236305316b48fc2809f8076065fccb0da661fbb5c00928bffa65c6bad8cdf3394679b40acd7d7
+  languageName: node
+  linkType: hard
+
+"@maplibre/mlt@npm:^1.6.0":
+  version: 1.6.1
+  resolution: "@maplibre/mlt@npm:1.6.1"
+  dependencies:
+    "@mapbox/point-geometry": "npm:^1.1.0"
+  checksum: 10c0/ce69faef694e7a23876f6b2ad4f982ac9c382975fd30d1c3732426b24f2a0dd7a5b8d8bd6ba651d152f54963072afff545d95e53b75e977f1e2c0bca5b520335
   languageName: node
   linkType: hard
 
@@ -2432,6 +2460,17 @@ __metadata:
     "@types/geojson": "npm:^7946.0.16"
     pbf: "npm:^5.1.2"
   checksum: 10c0/62cf2e714c819f9448302d922e9fd415c5182fd208d1a3e38cb453641aea7d8b740c3d9225dec4594435d4952a9ca0aee87fd538aecd3698572bb6e7598ac17f
+  languageName: node
+  linkType: hard
+
+"@maplibre/vt-pbf@npm:^4.3.5":
+  version: 4.3.5
+  resolution: "@maplibre/vt-pbf@npm:4.3.5"
+  dependencies:
+    "@mapbox/point-geometry": "npm:^1.1.0"
+    "@types/geojson": "npm:^7946.0.16"
+    pbf: "npm:^5.2.1"
+  checksum: 10c0/1e84f793a0ab26a00eb2c4e9a86b27a4e81e2e40112dfeaefc4d484c73b08e6b532dae76263036d9a365d2a9e068a4e92da37f6dfc54cb9c52a006170a50d16b
   languageName: node
   linkType: hard
 
@@ -6216,6 +6255,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"earcut@npm:^3.2.5":
+  version: 3.2.5
+  resolution: "earcut@npm:3.2.5"
+  checksum: 10c0/4b05ca129533a2e2e197ac167b07c326f62b7df06d388112aca2c5d073811ef06b332284d0fb382394e5927db0059f2ad13504a84bfb4f021e94c80996aa9295
+  languageName: node
+  linkType: hard
+
 "ejs@npm:5.0.1":
   version: 5.0.1
   resolution: "ejs@npm:5.0.1"
@@ -8350,6 +8396,32 @@ __metadata:
     tinyqueue: "npm:^3.0.0"
     zustand: "npm:^5.1.0"
   checksum: 10c0/bd70f33865941babc3ac4fa9ae847c00ecd7ced8270affbb1a792ccb6e7aac3f1b193cbaebf2ff8b36d18ef1ee389583140ee1c86f8e9598cce9bd6ef0f642e4
+  languageName: node
+  linkType: hard
+
+"maplibre-gl-v6-23@npm:maplibre-gl@6.23.1":
+  version: 6.23.1
+  resolution: "maplibre-gl@npm:6.23.1"
+  dependencies:
+    "@mapbox/point-geometry": "npm:^1.1.0"
+    "@mapbox/tiny-sdf": "npm:^2.3.0"
+    "@mapbox/unitbezier": "npm:^1.0.0"
+    "@mapbox/vector-tile": "npm:^3.0.0"
+    "@maplibre/geojson-vt": "npm:^7.0.1"
+    "@maplibre/maplibre-gl-style-spec": "npm:^27.6.0"
+    "@maplibre/mlt": "npm:^1.6.0"
+    "@maplibre/vt-pbf": "npm:^4.3.5"
+    "@types/geojson": "npm:^7946.0.16"
+    bidi-js: "npm:^1.1.0"
+    earcut: "npm:^3.2.5"
+    gl-matrix: "npm:^3.4.4"
+    kdbush: "npm:^4.1.0"
+    murmurhash-js: "npm:^1.0.0"
+    pbf: "npm:^5.2.1"
+    potpack: "npm:^2.1.0"
+    tinyqueue: "npm:^3.0.0"
+    zustand: "npm:^5.1.0"
+  checksum: 10c0/eb71bde31cfd2d6e463a6a13991eda1d23ea24866dae82f9eec93a75d380518e43092090bd45c6937e6d22abf7a92e7e313488c899e21c03d800847a98e579dc
   languageName: node
   linkType: hard
 
