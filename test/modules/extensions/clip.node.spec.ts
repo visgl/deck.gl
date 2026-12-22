@@ -49,6 +49,27 @@ test('ClipExtension projects WebGPU geometry into the aggregation viewport', () 
   expect(clip.bounds).toEqual([-10, -20, -6, -16]);
 });
 
+test('ClipExtension shears a Cartesian clip polygon in the WebGPU aggregation viewport', () => {
+  const aggregatorViewport = {isGeospatial: false, scale: 8};
+  const layer = {
+    props: {
+      clipBounds: [0, 0, 4, 4],
+      modelMatrix: [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    },
+    context: {viewport: {isGeospatial: false, scale: 1}},
+    state: {clipByInstance: false, aggregatorType: 'webgpu', aggregatorViewport},
+    projectPosition: ([x, y]: number[], options?: {viewport?: unknown}) =>
+      options?.viewport === aggregatorViewport ? [x + y - 10, y - 20, 0] : [x + y, y, 0]
+  } as unknown as Layer<Required<ClipExtensionProps>>;
+  const {clip} = new ClipExtension().getAggregationShaderProps.call(layer);
+  expect(clip.polygonSize).toBe(4);
+  expect(clip.polygon.slice(0, 2)).toEqual([
+    [-10, -20, -6, -20],
+    [-2, -16, -6, -16]
+  ]);
+  expect(clip.bounds).toEqual([-10, -20, -2, -16]);
+});
+
 test.each([NaN, Infinity])('ClipExtension drops an outline vertex with %s', invalid => {
   const clip = getClipUniforms(position => {
     const [x, y] = position;

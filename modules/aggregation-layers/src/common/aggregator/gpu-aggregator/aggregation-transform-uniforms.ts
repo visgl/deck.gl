@@ -28,8 +28,8 @@ export const aggregatorTransformUniforms = {
   vs: uniformBlock,
   uniformTypes: {
     binIdRange: 'vec4<i32>',
-    isCount: 'vec3<f32>',
-    isMean: 'vec3<f32>',
+    isCount: 'vec3<i32>',
+    isMean: 'vec3<i32>',
     naN: 'f32'
   }
 } as const satisfies ShaderModule<AggregatorTransformProps>;

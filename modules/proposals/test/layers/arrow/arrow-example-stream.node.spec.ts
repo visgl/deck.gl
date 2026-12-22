@@ -4,23 +4,26 @@
 
 import {expect, test, vi} from 'vitest';
 import type {ArrowPathLayer} from '@deck.gl/proposals/layers';
-import type {ArrowPathDataSourceProps} from '../../../../../examples-v10/proposals/arrow-path-layer/arrow-path-data-source';
-import {MEASURE_SWEEP_DURATION} from '../../../../../examples-v10/proposals/shared/arrow/arrow-lines/arrow-line-data';
-import {createArrowPathLayerDeck} from '../../../../../examples-v10/proposals/arrow-path-layer/app';
+import type {ArrowPathDataSourceProps} from '../../../../../test/apps/examples-v10/proposals/arrow-path-layer/arrow-path-data-source';
+import {MEASURE_SWEEP_DURATION} from '../../../../../test/apps/examples-v10/proposals/shared/arrow/arrow-lines/arrow-line-data';
+import {createArrowPathLayerDeck} from '../../../../../test/apps/examples-v10/proposals/arrow-path-layer/app';
 
 const callbacks = vi.hoisted(() => ({
   onDataUpdated: null as ArrowPathDataSourceProps['onDataUpdated'] | null
 }));
-vi.mock('../../../../../examples-v10/proposals/arrow-path-layer/arrow-path-data-source', () => ({
-  ArrowPathDataSource: class {
-    constructor(props: ArrowPathDataSourceProps) {
-      callbacks.onDataUpdated = props.onDataUpdated;
+vi.mock(
+  '../../../../../test/apps/examples-v10/proposals/arrow-path-layer/arrow-path-data-source',
+  () => ({
+    ArrowPathDataSource: class {
+      constructor(props: ArrowPathDataSourceProps) {
+        callbacks.onDataUpdated = props.onDataUpdated;
+      }
+      initialize(): void {}
+      finalize(): void {}
     }
-    initialize(): void {}
-    finalize(): void {}
-  }
-}));
-vi.mock('../../../../../examples-v10/proposals/arrow-deck', () => ({
+  })
+);
+vi.mock('../../../../../test/apps/examples-v10/proposals/arrow-deck', () => ({
   ArrowDeck: class {
     props: any;
     constructor(props: any) {

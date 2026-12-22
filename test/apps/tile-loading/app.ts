@@ -5,7 +5,8 @@
 import {Deck, FlyToInterpolator, MapView, WebMercatorViewport} from '@deck.gl/core';
 import type {MapViewState} from '@deck.gl/core';
 import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
-import {_Tile2DLayer as Tile2DLayer, type TileLoadProps} from '@deck.gl/geo-layers';
+import {_Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
+import type {TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
 
 /** Content of one synthetic tile. */
 type TileContent = {

@@ -78,19 +78,25 @@ export default class DeckRenderer {
     /** Reports screen-layer eligibility to the caller. */
     onLayerEligible?: LayersPassRenderOptions['onLayerEligible'];
     effects: Effect[];
-    target?: Framebuffer | null;
+    framebuffer?: Framebuffer | null;
     canvasContext?: CanvasContext | PresentationContext;
     layerFilter?: LayerFilter;
     clearStack?: boolean;
     clearCanvas?: boolean;
   }) {
+    const canvasContext = opts.canvasContext ?? this.device.canvasContext;
+    const framebuffer = opts.framebuffer ?? canvasContext?.getCurrentFramebuffer();
+    if (!framebuffer) {
+      return;
+    }
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
     const renderOpts: LayersPassRenderOptions = {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
       normalizedColors: this.normalizedColors,
-      ...opts
+      ...opts,
+      framebuffer
     };
 
     if (!opts.viewports.length) {
@@ -104,13 +110,15 @@ export default class DeckRenderer {
       this._preRender(renderOpts.effects, renderOpts);
     }
 
-    const outputBuffer = this.lastPostProcessEffect ? this.renderBuffers[0] : renderOpts.target;
+    const outputBuffer = this.lastPostProcessEffect
+      ? this.renderBuffers[0]
+      : renderOpts.framebuffer;
 
     if (this.lastPostProcessEffect) {
       renderOpts.clearColor = [0, 0, 0, 0];
       renderOpts.clearCanvas = true;
     }
-    const renderResult = layerPass.render({...renderOpts, target: outputBuffer});
+    const renderResult = layerPass.render({...renderOpts, framebuffer: outputBuffer});
     const renderStats = 'stats' in renderResult ? renderResult.stats : renderResult;
 
     if (renderOpts.effects) {
@@ -198,7 +206,7 @@ export default class DeckRenderer {
 
   private _postRender(effects: Effect[], opts: LayersPassRenderOptions) {
     const {renderBuffers} = this;
-    const target = opts.target ?? opts.canvasContext?.getCurrentFramebuffer() ?? opts.target;
+    const {framebuffer} = opts;
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
@@ -207,11 +215,11 @@ export default class DeckRenderer {
     };
     for (const effect of effects) {
       if (effect.postRender) {
-        // If not the last post processing effect, unset the target so that
+        // If not the last post processing effect, unset the framebuffer so that
         // it only renders between the swap buffers
-        params.target = effect.id === this.lastPostProcessEffect ? target : undefined;
+        params.framebuffer = effect.id === this.lastPostProcessEffect ? framebuffer : undefined;
         const buffer = effect.postRender(params);
-        // Buffer cannot be null if target is unset
+        // Buffer cannot be null if framebuffer is unset
         params.inputBuffer = buffer!;
         params.swapBuffer = buffer === renderBuffers[0] ? renderBuffers[1] : renderBuffers[0];
       }
