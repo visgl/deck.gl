@@ -320,7 +320,7 @@ type DataType = {
   position: [longitude: number, latitude: number];
 };
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 ```ts title="Bad practice"
@@ -366,7 +366,8 @@ function render() {
       // only the 11th layer's buffers need to be generated
       data: chunk,
       getPosition: (d: DataType) => d.position
-    });
+    })
+  );
 
   deckInstance.setProps({layers});
 }
@@ -464,7 +465,8 @@ function App() {
       // only the 11th layer's buffers need to be generated
       data: chunk,
       getPosition: (d: DataType) => d.position
-    });
+    })
+  );
 
   return <DeckGL
     // ...
@@ -487,7 +489,7 @@ async function* getData() {
 function App() {  
   const layers = [
     new ScatterplotLayer<DataType>({
-      id: 'points';
+      id: 'points',
       // When a new chunk arrives, deck.gl only updates the sub buffers for the new rows
       data: getData(),
       getPosition: (d: DataType) => d.position
