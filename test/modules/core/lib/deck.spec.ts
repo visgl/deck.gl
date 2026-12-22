@@ -601,8 +601,13 @@ test('Deck#host canvas size applies before the canvas context observes it', asyn
     expect(canvasContext.getCSSSize(), 'luma.gl gets the host size back').toEqual([23, 29]);
     expect(resizeEvents.length, 'onResize does not fire again').toBe(1);
 
+    // A hidden map reports a zero size. The observed size applies again.
     deck._setHostCanvasSize(0, 29);
-    expect(deck.width, 'a zero size is ignored').toBe(23);
+    canvasContext.setCSSSize(0, 0);
+    // @ts-expect-error testing private resize hook
+    deck._onCanvasContextResize(canvasContext);
+    expect([deck.width, deck.height], 'a zero size clears the host size').toEqual([0, 0]);
+    expect(canvasContext.getCSSSize(), 'luma.gl keeps its observed size').toEqual([0, 0]);
   } finally {
     canvasContext.setCSSSize(...initialCSSSize);
     deck.finalize();

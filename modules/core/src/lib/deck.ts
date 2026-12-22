@@ -1550,19 +1550,21 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
    * `ResizeObserver` callbacks. Deck would otherwise draw that frame at its previous size (#11668).
    * Map overlays call this with the map's size before they build a viewport or redraw. The size
    * applies until the next call, because a canvas sized to whole device pixels can report a CSS
-   * size a fraction of a pixel off the size the map projects with.
+   * size a fraction of a pixel off the size the map projects with. A size that is not positive,
+   * such as a hidden map's, clears it, and the canvas context's observed size applies again.
    * @param width CSS width in pixels.
    * @param height CSS height in pixels.
    */
   _setHostCanvasSize(width: number, height: number): void {
-    if (!(width > 0 && height > 0) || this._isMultiCanvasMode()) {
+    if (this._isMultiCanvasMode()) {
       return;
     }
+    const size: [number, number] | null = width > 0 && height > 0 ? [width, height] : null;
     const [hostWidth, hostHeight] = this._hostCanvasSize || [];
-    if (hostWidth === width && hostHeight === height) {
+    if (hostWidth === size?.[0] && hostHeight === size?.[1]) {
       return;
     }
-    this._hostCanvasSize = [width, height];
+    this._hostCanvasSize = size;
     this._updateCanvasSize();
   }
 
