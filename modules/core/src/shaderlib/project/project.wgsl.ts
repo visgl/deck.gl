@@ -226,10 +226,23 @@ fn project_needs_rotation(commonPosition: vec3<f32>) -> RotationResult {
 }
 
 // Projects a normal vector from the current coordinate system to world space.
+// Normals transform by the inverse transpose of the position transform. For meter offsets,
+// that is the inverse transpose of the local Jacobian: the inverse transpose of
+// meterOffsetsMatrix, then the inverse of the per-axis scale. In a projection that shears,
+// the Jacobian itself would turn a normal away from its surface.
+fn project_meter_offset_normal_(normal: vec3<f32>) -> vec3<f32> {
+  let m = project.meterOffsetsMatrix;
+  let determinant = m.x * m.w - m.z * m.y;
+  let xy = mat2x2<f32>(m.w, -m.z, -m.y, m.x) * normal.xy / determinant;
+  return vec3<f32>(xy, normal.z) / project.commonUnitsPerMeter;
+}
+
 fn project_normal(vector: vec3<f32>) -> vec3<f32> {
   let normal_modelspace = project.modelMatrix * vec4<f32>(vector, 0.0);
-  let normal_offset = vec3<f32>(project_meter_offset_(normal_modelspace.xy), normal_modelspace.z);
-  var n = normalize(normal_offset * project.commonUnitsPerMeter);
+  var n = normalize(normal_modelspace.xyz * project.commonUnitsPerMeter);
+  if (project.projectionMode == PROJECTION_MODE_METER_OFFSETS) {
+    n = normalize(project_meter_offset_normal_(normal_modelspace.xyz));
+  }
   let rotResult = project_needs_rotation(geometry.position.xyz);
   if (rotResult.needsRotation) {
     n = rotResult.transform * n;
