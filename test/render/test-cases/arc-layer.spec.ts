@@ -313,6 +313,8 @@ const testCases = [
         getTargetColor: [0, 128, 200]
       })
     ],
+    // A split at the wrong crossing leaves a gap that still scores above 99%
+    imageDiffOptions: {threshold: 0.998},
     goldenImage: './test/render/golden-images/great-circle-short-antimeridian.png'
   },
   {
@@ -333,6 +335,8 @@ const testCases = [
         getTargetColor: [0, 128, 200]
       })
     ],
+    // A split at the wrong crossing leaves a gap that still scores above 99%
+    imageDiffOptions: {threshold: 0.998},
     goldenImage: './test/render/golden-images/great-circle-short-antimeridian-submeter.png'
   },
   {
@@ -354,6 +358,8 @@ const testCases = [
         getTargetColor: [0, 128, 200]
       })
     ],
+    // A split at the wrong crossing leaves a gap that still scores above 99%
+    imageDiffOptions: {threshold: 0.998},
     goldenImage: './test/render/golden-images/great-circle-short-antimeridian-target-side.png'
   },
   {

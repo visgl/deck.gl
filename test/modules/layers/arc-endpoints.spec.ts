@@ -78,6 +78,9 @@ const cases = [
 // Equatorial fixtures: longitude is linear in spherical arc length. Keeping
 // the reference independent of the shader isolates its altitude and seam handling.
 const raisedCases = [
+  // Below ArcLayer's short-arc cutoff of 1e-4 radians (0.00573 degrees)
+  {name: '0.001 degree span', lon: 12, span: 0.001, zoom: 16},
+  {name: 'dateline 0.001 degree span', lon: 179.9995, span: 0.001, repeat: true, zoom: 16},
   {name: '0.0099 degree span', lon: 12, span: 0.0099},
   {name: '0.0101 degree span', lon: 12, span: 0.0101},
   {name: 'dateline 0.0099 degree span', lon: 179.9951, span: 0.0099, repeat: true},
@@ -87,7 +90,15 @@ const raisedCases = [
 ];
 
 for (const backend of ['webgl', 'webgpu'] as const) {
-  for (const {name, lon, span, repeat = false, negative = false, reverse = false} of raisedCases) {
+  for (const {
+    name,
+    lon,
+    span,
+    repeat = false,
+    negative = false,
+    reverse = false,
+    zoom
+  } of raisedCases) {
     test(`ArcLayer equatorial elevation: ${backend} ${name}`, async ({skip}) => {
       const device = backend === 'webgpu' ? await getWebGPUTestDevice('core') : webglDevice;
       if (!device) return skip();
@@ -97,7 +108,8 @@ for (const backend of ['webgl', 'webgpu'] as const) {
         sourcePosition: [lon, 0, z0],
         targetPosition: [wrap(lon + span), 0, z1]
       };
-      const height = negative ? -1 : 140;
+      // Keep the raised arc on screen at higher zooms
+      const height = negative ? -1 : 140 / 2 ** ((zoom ?? 12) - 12);
       const altitude = (t: number) => {
         if (!negative) return z0 + (z1 - z0) * t + 4 * t * (1 - t) * height;
         // Legacy signed relative-height curve: both endpoints must use the
@@ -138,7 +150,7 @@ for (const backend of ['webgl', 'webgpu'] as const) {
         initialViewState: {
           longitude: lon + span / 2,
           latitude: 0,
-          zoom: negative ? 20 : 12,
+          zoom: zoom ?? (negative ? 20 : 12),
           pitch: 55
         },
         _framebuffer: framebuffer,
