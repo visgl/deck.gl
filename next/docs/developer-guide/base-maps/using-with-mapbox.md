@@ -242,7 +242,7 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 </script>
 ```
 
-With `@deck.gl/react`, render the map in `<Html behind>` under the deck.gl canvas. React Map GL 8.2 and later follows the view's camera without props. See [Reverse-controlled maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md).
+With `@deck.gl/react`, render the map in `<Html behind>` under the deck.gl canvas. React Map GL 8.2 and later follows the view's camera without props, and leaves input to deck.gl's controller. See [Reverse-controlled maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md).
 
 ```
 import React from 'react';
@@ -284,8 +284,6 @@ function App() {
           mapStyle="mapbox://styles/mapbox/light-v9"
 
           mapboxAccessToken="<mapbox_access_token>"
-
-          interactive={false}
 
         />
 
