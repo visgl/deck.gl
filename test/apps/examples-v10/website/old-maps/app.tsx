@@ -151,6 +151,7 @@ function getTooltip({layer, object}: PickingInfo<OldMap>) {
   return map ? `${map.title}\n${map.author}, ${map.date}` : null;
 }
 
+/** The pin layer as a JSX element for `DeckGL`. */
 const PinLayer = createLayerComponent(DeckPinLayer);
 
 // Flights are tagged with the map they fly to, which is passed on to their move events

@@ -422,7 +422,7 @@ Receives arguments:
 
 Returns one of the following:
 
-* `null` - the tooltip is hidden, with the CSS `display` property set to `none`.
+* `null` or `undefined` - the tooltip is hidden, with the CSS `display` property set to `none`.
 * A string - the string is rendered in a tooltip with the default CSS styling described below.
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.

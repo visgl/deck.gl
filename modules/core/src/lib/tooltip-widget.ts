@@ -20,8 +20,13 @@ const defaultStyle: Partial<CSSStyleDeclaration> = {
   display: 'none'
 };
 
+/**
+ * What `getTooltip` returns: text, an object with text, HTML or an element and its styles, or
+ * `null` or `undefined` for no tooltip.
+ */
 export type TooltipContent =
   | null
+  | undefined
   | string
   | {
       text?: string;
