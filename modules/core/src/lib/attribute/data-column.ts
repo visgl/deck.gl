@@ -493,6 +493,7 @@ export default class DataColumn<Options, State> {
     // Allocate at least one element to ensure a valid buffer
     const value = typedArrayManager.allocate(oldValue, numInstances + 1, {
       size: this.size,
+      padding: this._getAllocationPadding(),
       type: this.settings.defaultType,
       copy
     });
@@ -533,6 +534,11 @@ export default class DataColumn<Options, State> {
   }
 
   // PRIVATE HELPER METHODS
+  /** Elements after the extra row that shaders can read (neighbor rows, end padding). */
+  protected _getAllocationPadding(): number {
+    return 0;
+  }
+
   private _shouldSplitDoublePrecisionValue(
     value: NumericArray | null
   ): value is Float32Array | Float64Array {

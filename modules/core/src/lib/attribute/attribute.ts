@@ -485,6 +485,19 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     return true;
   }
 
+  protected override _getAllocationPadding(): number {
+    // A first typed array has the exact size. The GPU buffer has the length of the typed array,
+    // so reserve the rows that shaders read past `numInstances + 1`.
+    const {endPadding = 0, shaderAttributes} = this.settings;
+    let rowPadding = 1;
+    if (shaderAttributes) {
+      for (const shaderAttribute of Object.values(shaderAttributes)) {
+        rowPadding = Math.max(rowPadding, shaderAttribute.vertexOffset ?? 0);
+      }
+    }
+    return Math.max((rowPadding - 1) * this.size, endPadding - this.size, 0);
+  }
+
   getVertexOffset(row: number): number {
     const {startIndices} = this;
     const vertexIndex = startIndices
