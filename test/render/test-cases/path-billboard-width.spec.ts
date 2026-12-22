@@ -113,18 +113,18 @@ async function measureBillboardPath(
 
 describe.each(['webgl', 'webgpu'] as const)('PathLayer billboard sizing on %s', deviceType => {
   describe.runIf(isRenderTestDeviceEnabled(deviceType))('pixel measurements', () => {
-    // Golden: a 40-pixel billboard stroke on the globe.
+    // Expect: a 40-pixel billboard stroke on the globe.
     test('preserves GlobeView billboard width', async () => {
       const {width} = await measureBillboardPath(deviceType, 1.5, {}, true);
       expect(Math.abs(width - 40)).toBeLessThanOrEqual(2);
     });
-    // Golden: a 40-pixel red vertical stroke at every camera altitude.
+    // Expect: a 40-pixel red vertical stroke at every camera altitude.
     test.each([1, 1.5, 3])('preserves width at altitude %s', async altitude => {
       const {width} = await measureBillboardPath(deviceType, altitude);
       expect(Math.abs(width - 40)).toBeLessThanOrEqual(1);
     });
 
-    // Golden: clamping and widthScale each produce the same 40-pixel stroke.
+    // Expect: clamping and widthScale each produce the same 40-pixel stroke.
     test.each([
       {widthUnits: 'meters', getWidth: 0, widthMinPixels: 40},
       {widthUnits: 'common', getWidth: 1000, widthMaxPixels: 40},
@@ -134,7 +134,7 @@ describe.each(['webgl', 'webgpu'] as const)('PathLayer billboard sizing on %s', 
       expect(Math.abs(width - 40)).toBeLessThanOrEqual(1);
     });
 
-    // Golden: width-relative dashes span 40 pixels; explicit pixel dashes span 20.
+    // Expect: width-relative dashes span 40 pixels; explicit pixel dashes span 20.
     test.each([
       {dashUnits: 'widths', getDashArray: [2, 2], expected: 40},
       {dashUnits: 'pixels', getDashArray: [20, 20], expected: 20}
