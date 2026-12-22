@@ -88,7 +88,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {H3HexagonLayer} from '@deck.gl/geo-layers';
+import {H3HexagonLayer} from '@deck.gl/react/geo-layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -97,28 +97,30 @@ type DataType = {
 };
 
 function App() {
-  const layer = new H3HexagonLayer<DataType>({
-    id: 'H3HexagonLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.h3cells.json',
-
-    extruded: true,
-    getHexagon: (d: DataType) => d.hex,
-    getFillColor: (d: DataType) => [255, (1 - d.count / 500) * 255, 0],
-    getElevation: (d: DataType) => d.count,
-    elevationScale: 20,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.hex} count: ${object.count}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) =>
+        object && `${object.hex} count: ${object.count}`
+      }
+    >
+      <H3HexagonLayer<DataType>
+        id="H3HexagonLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.h3cells.json"
+        extruded
+        getHexagon={(d: DataType) => d.hex}
+        getFillColor={(d: DataType) => [255, (1 - d.count / 500) * 255, 0]}
+        getElevation={(d: DataType) => d.count}
+        elevationScale={20}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 

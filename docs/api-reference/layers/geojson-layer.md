@@ -106,7 +106,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 import type {Feature, Geometry} from 'geojson';
 
 type PropertiesType = {
@@ -115,38 +115,37 @@ type PropertiesType = {
 };
 
 function App() {
-  const layer = new GeoJsonLayer<PropertiesType>({
-    id: 'GeoJsonLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json',
-
-    stroked: false,
-    filled: true,
-    pointType: 'circle+text',
-    pickable: true,
-
-    getFillColor: [160, 160, 180, 200],
-    getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
-      const hex = f.properties.color?.replace(/^#/, '');
-      if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
-      const rgb = parseInt(hex, 16);
-      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
-    },
-    getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
-    getLineWidth: 20,
-    getPointRadius: 4,
-    getTextSize: 12
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}) => object?.properties.name ?? null}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}) => object?.properties.name ?? null}
+    >
+      <GeoJsonLayer<PropertiesType>
+        id="GeoJsonLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json"
+        stroked={false}
+        filled
+        pointType="circle+text"
+        pickable
+        getFillColor={[160, 160, 180, 200]}
+        getLineColor={(f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+          const hex = f.properties.color?.replace(/^#/, '');
+          if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+          const rgb = parseInt(hex, 16);
+          return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
+        }}
+        getText={(f: Feature<Geometry, PropertiesType>) => f.properties.name}
+        getLineWidth={20}
+        getPointRadius={4}
+        getTextSize={12}
+      />
+    </DeckGL>
+  );
 }
 ```
 

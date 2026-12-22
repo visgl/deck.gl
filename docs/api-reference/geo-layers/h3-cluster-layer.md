@@ -89,7 +89,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {H3ClusterLayer} from '@deck.gl/geo-layers';
+import {H3ClusterLayer} from '@deck.gl/react/geo-layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -99,28 +99,28 @@ type DataType = {
 };
 
 function App() {
-  const layer = new H3ClusterLayer<DataType>({
-    id: 'H3ClusterLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.h3clusters.json',
-    
-    stroked: true,
-    getHexagons: (d: DataType) => d.hexIds,
-    getFillColor: (d: DataType) => [255, (1 - d.mean / 500) * 255, 0],
-    getLineColor: [255, 255, 255],
-    lineWidthMinPixels: 2,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && `density: ${object.mean}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) => object && `density: ${object.mean}`}
+    >
+      <H3ClusterLayer<DataType>
+        id="H3ClusterLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.h3clusters.json"
+        stroked
+        getHexagons={(d: DataType) => d.hexIds}
+        getFillColor={(d: DataType) => [255, (1 - d.mean / 500) * 255, 0]}
+        getLineColor={[255, 255, 255]}
+        lineWidthMinPixels={2}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 

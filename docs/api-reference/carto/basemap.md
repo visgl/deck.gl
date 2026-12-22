@@ -21,16 +21,17 @@ npm install @deck.gl/core @deck.gl/layers @deck.gl/carto
 ```
 
 ```tsx
-import {useState} from 'react';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {BASEMAP} from '@deck.gl/carto';
 
 function App() {
-  const [map, setMap] = useState<MapRef | null>(null);
   return (
-    <Map ref={setMap} initialViewState={INITIAL_VIEW_STATE} mapStyle={BASEMAP.POSITRON}>
-      <DeckGL map={map} layers={layers} />
+    <Map initialViewState={INITIAL_VIEW_STATE} mapStyle={BASEMAP.POSITRON}>
+      <DeckGL>
+        <ScatterplotLayer id="points" data={DATA} getPosition={d => d.position} />
+      </DeckGL>
     </Map>
   );
 }
