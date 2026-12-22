@@ -206,6 +206,7 @@ Three differences cause most surprises:
 
 * `getDashArray` takes a single dash and gap. Dash-dot patterns are not supported.
 * `ScatterplotLayer` and `TextLayer` support `getDashArray` and `dashGapPickable` only.
+* In `dashMode: 'path'`, dash positions are measured in the projection of the first view that draws the layer. To show the same dashed path in a `MapView` and a `GlobeView`, create one layer per view and filter each with `layerFilter`. See [GlobeView limitations](https://deck.gl/next/docs/api-reference/core/globe-view.md#limitations).
 * WebGL2 guarantees 16 vertex attributes and `PathLayer` already uses 13. A dash pattern, `'path'` mode, and an offset use one each, so enabling all three leaves no room for another extension that adds attributes.
 
 ## Source[​](#source "Direct link to Source")
