@@ -81,6 +81,10 @@ export class TerrainEffect implements Effect {
 
     const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
     if (terrainLayers.length === 0) {
+      // A picking pass can cull terrain that still supplies the current screen pass.
+      if (!isPicking) {
+        this._updateHeightMap(terrainLayers, viewport, opts);
+      }
       return;
     }
 

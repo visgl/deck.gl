@@ -30,7 +30,7 @@ export type TerrainModuleProps = {
   /** Union of terrain layers' bounds, used to limit height-map clamping to the terrain extent. */
   terrainBounds?: Bounds | null;
   /** Individual layer bounds for off-map anchors inside the combined extent. */
-  tileBounds: Texture;
+  tileBounds?: Texture;
   heightMapRange?: [number, number];
   dummyHeightMap: Texture;
   terrainCover?: TerrainCover | null;

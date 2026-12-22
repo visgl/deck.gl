@@ -468,9 +468,29 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
       },
       35,
       0,
-      terrain
+      // Rendering the zero reference finalized the previous terrain layer.
+      terrain.clone({})
     );
     expect(pixelDifference(zeroReference, fittedOutside)).toBeLessThan(0.08);
+  });
+
+  it('clears off-map offsets when the last terrain source is removed', async () => {
+    const path = [
+      [-320, 0],
+      [320, 0]
+    ];
+    const zero = await renderFrame({data: [{path}]}, 35);
+    const elevated = await renderFrame({data: [{path: path.map(([x, y]) => [x, y, 60])}]}, 35);
+    const terrain = createTerrain(() => 60).clone({getScale: [4, 4, 1]});
+    const props = {
+      data: [{path}],
+      extensions: [new TerrainExtension()],
+      terrainDrawMode: 'offset' as const
+    };
+    const before = await renderFrame(props, 35, 0, terrain);
+    const after = await renderFrame(props, 35);
+    expect(pixelDifference(elevated, before)).toBeLessThan(0.08);
+    expect(pixelDifference(zero, after)).toBeLessThan(0.08);
   });
 
   it('does not extend the height map edge into a gap between terrain tiles', async () => {
