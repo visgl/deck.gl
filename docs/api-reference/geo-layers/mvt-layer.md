@@ -152,7 +152,7 @@ document.body.appendChild(attribution);
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {MVTLayer} from '@deck.gl/geo-layers';
+import {MVTLayer} from '@deck.gl/react/geo-layers';
 import type {MVTLayerPickingInfo} from '@deck.gl/geo-layers';
 import type {Feature, Geometry} from 'geojson';
 
@@ -164,57 +164,69 @@ type PropertiesType = {
 };
 
 function App() {
-  const layer = new MVTLayer<PropertiesType>({
-    id: 'MVTLayer',
-    data: 'https://tiles.openfreemap.org/planet',
-    minZoom: 0,
-    maxZoom: 14,
-    getFillColor: (f: Feature<Geometry, PropertiesType>) => {
-      switch (f.properties.layerName) {
-        case 'poi':
-          return [255, 0, 0];
-        case 'water':
-          return [120, 150, 180];
-        case 'building':
-          return [218, 218, 218];
-        default:
-          return [240, 240, 240];
-      }
-    },
-    getLineWidth: (f: Feature<Geometry, PropertiesType>) => {
-      switch (f.properties.class) {
-        case 'street':
-          return 6;
-        case 'motorway':
-          return 10;
-        default:
-          return 1;
-      }
-    },
-    getLineColor: [192, 192, 192],
-    getPointRadius: 2,
-    pointRadiusUnits: 'pixels',
-    stroked: false,
-    picking: true
-  });
-
-  return <>
-    <DeckGL
-      initialViewState={{
-        longitude: -122.4,
-        latitude: 37.74,
-        zoom: 11
-      }}
-      controller
-      getTooltip={({object}: MVTLayerPickingInfo<PropertiesType>) => object && (object.properties.name || object.properties.layerName)}
-      layers={[layer]}
-    />
-    <div style={{position: 'absolute', right: 0, bottom: 0, background: 'rgba(255,255,255,0.8)', padding: '0 5px', font: '12px/20px sans-serif'}}>
-      <a href="https://openfreemap.org/">OpenFreeMap</a>{' '}
-      <a href="https://openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
-      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
-    </div>
-  </>;
+  return (
+    <>
+      <DeckGL
+        initialViewState={{
+          longitude: -122.4,
+          latitude: 37.74,
+          zoom: 11
+        }}
+        controller
+        getTooltip={({object}: MVTLayerPickingInfo<PropertiesType>) =>
+          object && (object.properties.name || object.properties.layerName)
+        }
+      >
+        <MVTLayer<PropertiesType>
+          id="MVTLayer"
+          data="https://tiles.openfreemap.org/planet"
+          minZoom={0}
+          maxZoom={14}
+          getFillColor={(f: Feature<Geometry, PropertiesType>) => {
+            switch (f.properties.layerName) {
+              case 'poi':
+                return [255, 0, 0];
+              case 'water':
+                return [120, 150, 180];
+              case 'building':
+                return [218, 218, 218];
+              default:
+                return [240, 240, 240];
+            }
+          }}
+          getLineWidth={(f: Feature<Geometry, PropertiesType>) => {
+            switch (f.properties.class) {
+              case 'street':
+                return 6;
+              case 'motorway':
+                return 10;
+              default:
+                return 1;
+            }
+          }}
+          getLineColor={[192, 192, 192]}
+          getPointRadius={2}
+          pointRadiusUnits="pixels"
+          stroked={false}
+          pickable
+        />
+      </DeckGL>
+      <div
+        style={{
+          position: 'absolute',
+          right: 0,
+          bottom: 0,
+          background: 'rgba(255,255,255,0.8)',
+          padding: '0 5px',
+          font: '12px/20px sans-serif'
+        }}
+      >
+        <a href="https://openfreemap.org/">OpenFreeMap</a>{' '}
+        <a href="https://openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+      </div>
+    </>
+  );
 }
 ```
 

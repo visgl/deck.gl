@@ -91,7 +91,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {SolidPolygonLayer} from '@deck.gl/layers';
+import {SolidPolygonLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type ZipCode = {
@@ -102,29 +102,31 @@ type ZipCode = {
 };
 
 function App() {
-  const layer = new SolidPolygonLayer<ZipCode>({
-    id: 'SolidPolygonLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-zipcodes.json',
-
-    extruded: true,
-    wireframe: true,
-    getPolygon: (d: ZipCode) => d.contour,
-    getElevation: (d: ZipCode) => d.population / d.area / 10,
-    getFillColor: (d: ZipCode) => [d.population / d.area / 60, 140, 0],
-    getLineColor: [80, 80, 80],
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<ZipCode>) => object && `${object.zipcode}\nPopulation: ${object.population}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<ZipCode>) =>
+        object && `${object.zipcode}\nPopulation: ${object.population}`
+      }
+    >
+      <SolidPolygonLayer<ZipCode>
+        id="SolidPolygonLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-zipcodes.json"
+        extruded
+        wireframe
+        getPolygon={(d: ZipCode) => d.contour}
+        getElevation={(d: ZipCode) => d.population / d.area / 10}
+        getFillColor={(d: ZipCode) => [d.population / d.area / 60, 140, 0]}
+        getLineColor={[80, 80, 80]}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 

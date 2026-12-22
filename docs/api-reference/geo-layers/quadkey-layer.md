@@ -88,7 +88,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {QuadkeyLayer} from '@deck.gl/geo-layers';
+import {QuadkeyLayer} from '@deck.gl/react/geo-layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -97,28 +97,35 @@ type DataType = {
 };
 
 function App() {
-  const layer = new QuadkeyLayer<DataType>({
-    id: 'QuadkeyLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.quadkeys.json',
-    
-    extruded: true,
-    getQuadkey: (d: DataType) => d.quadkey,
-    getFillColor: (d: DataType) => [d.value * 128, (1 - d.value) * 255, (1 - d.value) * 255, 180],
-    getElevation: (d: DataType) => d.value,
-    elevationScale: 1000,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.quadkey} value: ${object.value}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) =>
+        object && `${object.quadkey} value: ${object.value}`
+      }
+    >
+      <QuadkeyLayer<DataType>
+        id="QuadkeyLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.quadkeys.json"
+        extruded
+        getQuadkey={(d: DataType) => d.quadkey}
+        getFillColor={(d: DataType) => [
+          d.value * 128,
+          (1 - d.value) * 255,
+          (1 - d.value) * 255,
+          180
+        ]}
+        getElevation={(d: DataType) => d.value}
+        elevationScale={1000}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 

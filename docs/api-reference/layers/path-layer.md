@@ -92,7 +92,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {PathLayer} from '@deck.gl/layers';
+import {PathLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type BartLine = {
@@ -102,30 +102,30 @@ type BartLine = {
 };
 
 function App() {
-  const layer = new PathLayer<BartLine>({
-    id: 'PathLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-lines.json',
-
-    getColor: (d: BartLine) => {
-      const hex = d.color;
-      // convert to RGB
-      return hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16));
-    },
-    getPath: (d: BartLine) => d.path,
-    getWidth: 100,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartLine>) => object && object.name}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartLine>) => object && object.name}
+    >
+      <PathLayer<BartLine>
+        id="PathLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-lines.json"
+        getColor={(d: BartLine) => {
+          const hex = d.color;
+          // convert to RGB
+          return hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16));
+        }}
+        getPath={(d: BartLine) => d.path}
+        getWidth={100}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 

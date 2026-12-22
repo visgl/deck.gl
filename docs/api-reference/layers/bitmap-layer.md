@@ -68,27 +68,28 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {BitmapLayer} from '@deck.gl/layers';
+import {BitmapLayer} from '@deck.gl/react/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
 
 function App() {
-  const layer = new BitmapLayer({
-    id: 'BitmapLayer',
-    bounds: [-122.519, 37.7045, -122.355, 37.829],
-    image: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-districts.png',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({bitmap}: BitmapLayerPickingInfo) => bitmap && `${bitmap.pixel}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({bitmap}: BitmapLayerPickingInfo) => bitmap && `${bitmap.pixel}`}
+    >
+      <BitmapLayer
+        id="BitmapLayer"
+        bounds={[-122.519, 37.7045, -122.355, 37.829]}
+        image="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-districts.png"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 

@@ -145,7 +145,7 @@ On Google Maps, call `overlay.setMap(map)` and `overlay.setMap(null)` instead.
 The effect must depend on the instance, because `onDeckChange` reports `null` and then a new
 instance when the overlay is recreated.
 
-React Map GL's `useControl` hook, which deck.gl's own guides use, doesn't work with `DeckGL`.
+React Map GL's `useControl` hook, which the [`MapboxOverlay`](../../api-reference/mapbox/mapbox-overlay.md) page uses to add the overlay class, doesn't work with `DeckGL`.
 `useControl` creates its control once, when it mounts, and keeps it. `DeckGL` creates its own
 overlay, and a new one when `interleaved` changes, so `useControl` would hold the wrong instance.
 
