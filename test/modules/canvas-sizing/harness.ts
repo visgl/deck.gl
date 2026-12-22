@@ -138,6 +138,8 @@ export class Fixture {
   markers: [number, number][] = [];
   /** Errors that Deck reported through `onError`. */
   readonly errors: string[] = [];
+  /** Draws at a size other than the map's, recorded by `recordDraws`. */
+  readonly drawFailures: string[] = [];
 
   /** Creates the container and adds it to the page. Call `create` to mount the integration. */
   constructor(options: FixtureOptions) {
@@ -345,6 +347,41 @@ export class Fixture {
     Object.assign(this.container.style, {width: `${width}px`, height: `${height}px`});
   }
 
+  /**
+   * Checks each Deck draw until the returned function is called: Deck must draw at the size the map
+   * draws at in the same frame, as `map.transform` gives it (#11668). Failures go in `drawFailures`.
+   * @returns Stops recording.
+   */
+  recordDraws(): () => void {
+    const deck = this.getDeck()!;
+    const {onAfterRender} = deck.props;
+    let draw = 0;
+    deck.setProps({
+      onAfterRender: context => {
+        draw++;
+        const {width, height} = (
+          this.map as unknown as {transform: {width: number; height: number}}
+        ).transform;
+        const canvasContext = (
+          deck as unknown as {device: Device}
+        ).device.getDefaultCanvasContext();
+        const [cssWidth, cssHeight] = canvasContext.getCSSSize();
+        const sizes = [deck.width, deck.height, cssWidth, cssHeight];
+        // The first few are enough to see the pattern.
+        if (
+          sizes.join() !== [width, height, width, height].join() &&
+          this.drawFailures.length < 3
+        ) {
+          this.drawFailures.push(
+            `draw ${draw} at ${deck.width}x${deck.height} (canvas context ${cssWidth}x${cssHeight}), map ${width}x${height}`
+          );
+        }
+        onAfterRender?.(context);
+      }
+    });
+    return () => deck.setProps({onAfterRender});
+  }
+
   /** The canvas that holds deck.gl's pixels. */
   getRenderCanvas(): HTMLCanvasElement {
     if (this.interleaved) return this.map!.getCanvas();
@@ -412,6 +449,7 @@ export function checkFixture(fixture: Fixture): string[] {
     return ['Deck is not initialized'];
   }
   const {clientWidth: cssWidth, clientHeight: cssHeight} = fixture.container;
+  fixture.drawFailures.forEach(fail);
 
   // 1. Deck's size and viewport follow the container.
   const viewport = deck.getViewports()[0];
