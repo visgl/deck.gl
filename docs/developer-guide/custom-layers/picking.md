@@ -84,7 +84,7 @@ Populate the attribute by providing the logical object index for every rendered 
 ```js
 class MyLayer extends Layer {
 
-  ...
+  // ...
 
   calculatePickingIndexes(attribute) {
       const {data} = this.props;
@@ -112,7 +112,7 @@ import {picking, getShaderAssembler} from '@deck.gl/core';
 
 new Model(device, {
   shaderAssembler: getShaderAssembler('glsl'),
-  ...
+  // ...
   vs: CUSTOM_VS,
   fs: CUSTOM_FS,
   modules: [picking]

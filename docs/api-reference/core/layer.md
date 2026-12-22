@@ -98,7 +98,7 @@ Whether the layer is visible. Under most circumstances, using `visible` prop to 
 
 ```ts
 const layers = [
-  new MyLayer({data: ..., visible: showMyLayer})
+  new MyLayer({data, visible: showMyLayer})
 ];
 ```
 
@@ -107,7 +107,7 @@ with
 ```ts
 const layers = [];
 if (showMyLayer) {
-  layers.push(new MyLayer({data: ...}));
+  layers.push(new MyLayer({data}));
 }
 ```
 
@@ -454,7 +454,7 @@ This function is called when the data changes, either shallowly when `dataCompar
 
 
 ```ts
-let data: DataType[] = [...];
+let data: DataType[] = [/* ... */];
 
 function updateData(index: number, item: DataType) {
   // make a shallow copy
@@ -521,8 +521,8 @@ type DataType = {
   position: [x: number, y: number];
   gender: 'M'|'F';
 };
-const data: DataType[] = [...];
-const deckInstance = new Deck({...});
+const data: DataType[] = [/* ... */];
+const deckInstance = new Deck({/* ... */});
 
 function render({maleColor, femaleColor}: {
   maleColor: Color;
@@ -530,7 +530,7 @@ function render({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
     })
   ];
@@ -548,7 +548,7 @@ function render({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
       // getFillColor should be re-evaluated when something in [maleColor, femaleColor] changes
       updateTriggers: {
@@ -574,8 +574,8 @@ type DataType = {
   position: [x: number, y: number];
   gender: 'M'|'F';
 };
-const data: DataType[] = [...];
-const deckInstance = new Deck({...});
+const data: DataType[] = [/* ... */];
+const deckInstance = new Deck({/* ... */});
 
 function App({maleColor, femaleColor}: {
   maleColor: Color;
@@ -583,7 +583,7 @@ function App({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
     })
   ];
@@ -604,7 +604,7 @@ function App({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
       // getFillColor should be re-evaluated when something in [maleColor, femaleColor] changes
       updateTriggers: {
@@ -654,7 +654,7 @@ const layer = new HexagonLayer({
   data: './data.csv',
   loaders: [CSVLoader],
   loadOptions: {csv: {shape: 'object-row-table'}},
-  ...
+  // ...
 });
 ```
 
@@ -719,9 +719,10 @@ The function receives two arguments:
 
 #### `parameters` (object, optional) {#parameters}
 
-Deprecated. Existing values still apply while rendering this layer. Custom layers
-that issue their own model draws can supply draw-scoped pipeline parameters through
-`Model.draw()`.
+GPU parameters such as blending, depth testing and face culling, applied while this layer
+draws. For example, `parameters: {depthCompare: 'always'}` draws the layer over the layers
+before it. These values take precedence over the `parameters` of `Deck` and the view, and over
+parameters set on the layer's models, such as a glTF material's blending.
 
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
@@ -738,7 +739,7 @@ continue to apply. Composite layers forward the setting to sublayers.
 #### `getPolygonOffset` (Function, optional) {#getpolygonoffset}
 
 Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset
-can still be set through the legacy `parameters` prop with `depthBiasSlopeScale` for
+can be set through the [`parameters`](#parameters) prop with `depthBiasSlopeScale` for
 the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and
 return `[factor, units]`. deck.gl rounds the units to an integer on both backends.
 `getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses

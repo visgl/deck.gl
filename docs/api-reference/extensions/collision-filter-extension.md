@@ -46,10 +46,10 @@ new CollisionFilterExtension();
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -79,17 +79,17 @@ For example, here the icon and text features will avoid colliding with each othe
 ```js
 const layers = [
   new ScatterplotLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'visualization'
   }),
   new IconLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'legend'
   }),
   new TextLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'legend'
   })

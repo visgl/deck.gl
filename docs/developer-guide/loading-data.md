@@ -281,7 +281,7 @@ new MVTLayer({
       workerUrl: '/static/mvt-worker.js'
     }
   }
-}
+});
 ```
 
 If the layer is used in an environment that does not support web workers, or you need to debug the loader code on the main thread, you may import the full loader like this:
@@ -339,11 +339,11 @@ function svgToDataUrlBase64(svg: string): string {
 }
 
 const layer = new IconLayer({
-  getIcon: d => {
+  getIcon: d => ({
     url: svgToDataUrl(createSVGIcon(d.value)),
     width: 24,
     height: 24
-  }
+  })
 })
 ```
 

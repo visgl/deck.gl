@@ -262,7 +262,7 @@ export default function DeckMap({ref, layers, effects, settings, shakeCamera, on
           initialViewState={basemapViewState}
           onMoveEnd={onMapMoveEnd}
         >
-          <DeckGL {...deckProps} map={map} interleaved={interleaved}>
+          <DeckGL {...deckProps} interleaved={interleaved}>
             {/* The interleaved overlay draws only the map's view. */}
             {!interleaved && renderMapViews(settings)}
             {layers.map(layer => (
