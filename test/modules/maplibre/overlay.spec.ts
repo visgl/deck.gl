@@ -326,7 +326,8 @@ test('MapLibreOverlay moves the map to the view state the app returns', () => {
 test('MapLibreOverlay targets the terrain elevation like the MapLibre camera', () => {
   const TEST_CASES = [
     {projection: 'mercator', zoom: 10, position: [0, 0, 125]},
-    // MapLibre's globe camera targets sea level, it transitions to Web Mercator from zoom 11 to 12
+    // The mock map has no version, so it follows MapLibre before 6.22: the globe camera targets
+    // sea level and transitions to Web Mercator from zoom 11 to 12
     {projection: 'globe', zoom: 10, position: [0, 0, 0]},
     {projection: 'globe', zoom: 11.5, position: [0, 0, 62.5]},
     {projection: 'globe', zoom: 12, position: [0, 0, 125]},
