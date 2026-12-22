@@ -19,6 +19,16 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ## deck.gl v9.4
 
+#### deck.gl [v9.4.3] - Dec 21 2026
+
+- fix(core): copy the views array before applying the controller prop (#10974)
+- fix(aggregation-layers): GPU aggregation with only COUNT channels (#10905)
+- fix(json): merge only own configuration keys (#11790)
+- fix(core): sync a reused attached context's drawing buffer (#11610)
+- fix(core): turn off lighting for material false (#11576)
+- fix(core): reuse the device when attaching to an existing WebGL context (#11608)
+- fix(aggregation-layers): remove unused Heatmap sampler (#11564)
+
 #### deck.gl [v9.4.2] - Nov 23 2026
 
 - fix(widgets): respect the id prop on TimelineWidget and TooltipWidget (#11099)
