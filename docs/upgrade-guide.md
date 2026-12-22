@@ -238,12 +238,26 @@ This applies if you use one of these APIs. Replace it as shown:
 | `compare: true` on a `'function'` prop in a custom layer's `defaultProps` | `ignore: false` |
 | `_Component` and `_ComponentState` from `@deck.gl/core` | No replacement |
 
-#### Deprecated `parameters` and `getPolygonOffset`
+#### WebGL parameter names
 
-This applies if you set the [`parameters`](./api-reference/core/layer.md#parameters) or
-`getPolygonOffset` layer props. Both are deprecated and keep working. Replace
-`getPolygonOffset: null` with `autoDepthBias: false`. Pass GPU parameters as luma.gl strings, such
-as `blendColorSrcFactor: 'src-alpha'`, instead of WebGL constants.
+This applies if the `parameters` of a layer, a view or `Deck` use WebGL names, such as
+`depthTest: false`, or WebGL constants. deck.gl v10 ignores them. Use the luma.gl
+[GPU parameters](https://luma.gl/docs/api-reference/core/parameters) instead:
+
+| WebGL name | luma.gl parameters |
+| --- | --- |
+| `depthTest: false` | `depthCompare: 'always'` and `depthWriteEnabled: false` |
+| `depthMask: false` | `depthWriteEnabled: false` |
+| `depthFunc: GL.LEQUAL` | `depthCompare: 'less-equal'` |
+| `blendFunc: [GL.SRC_ALPHA, GL.ONE]` | `blendColorSrcFactor: 'src-alpha'` and `blendColorDstFactor: 'one'`, and the same `blendAlphaSrcFactor` and `blendAlphaDstFactor` |
+| `cull: true` and `cullFace: GL.BACK` | `cullMode: 'back'` |
+| `polygonOffset: [factor, units]` | `depthBiasSlopeScale: factor` and `depthBias: units` |
+
+#### `getPolygonOffset`
+
+This applies if you set the `getPolygonOffset` layer prop. It is deprecated and still works.
+Replace `getPolygonOffset: null` with
+[`autoDepthBias: false`](./api-reference/core/layer.md#autodepthbias).
 
 #### `A5Layer`
 
