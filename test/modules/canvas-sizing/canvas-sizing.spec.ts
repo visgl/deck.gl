@@ -12,6 +12,7 @@ import {
   checkFixture,
   Fixture,
   INTEGRATIONS,
+  nextFrame,
   setViewportSize,
   settle,
   type FixtureOptions,
@@ -92,6 +93,28 @@ const SCENARIOS: Scenario[] = [
     async run(fixture) {
       fixture.container.style.display = 'block';
       await fixture.waitForDeck();
+    }
+  },
+  {
+    name: 'every draw during resizes and a drag matches the map',
+    issues: '#11668',
+    integrations: MAP_INTEGRATIONS,
+    async run(fixture) {
+      const stopRecording = fixture.recordDraws();
+      for (const [width, height] of [
+        [523, 317],
+        [611, 401]
+      ]) {
+        fixture.resize(width, height);
+        await settle();
+      }
+      // A drag resizes once per frame.
+      for (let step = 1; step <= 20; step++) {
+        fixture.resize(400 + 7 * step, 300 + 3 * step);
+        await nextFrame();
+      }
+      await settle();
+      stopRecording();
     }
   },
   {
