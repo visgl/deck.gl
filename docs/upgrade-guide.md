@@ -100,11 +100,10 @@ replaced the default, which for some props threw an error or stopped rendering. 
 leaving a prop out still keeps its current value. To keep the previous behavior of these props,
 pass the value in the last column:
 
-| Prop | `undefined` now | Previous behavior |
+| Prop | `undefined` now | To keep the previous behavior, pass |
 | --- | --- | --- |
 | `width`, `height` | `'100%'` | `null`, to leave the canvas size to your CSS |
 | `onError` | Logs the error | `null`, to ignore errors |
-| `debug` | `false` | `true` |
 | `layers`, `widgets` in `setProps` | Removes them | Leave the prop out to keep the current ones |
 | `useDevicePixels` | `true` | `false` |
 | `touchAction` | `'none'` | The `touch-action` value you want, such as `'manipulation'` |
@@ -121,7 +120,7 @@ longer included unless your view state sets them. Read them from your
 #### `@deck.gl/react`
 
 This applies if you use `@deck.gl/react`. It is now a React renderer: layers, views, widgets and
-effects are React elements. It requires React 19 or later, and the previous API is removed.
+effects are React elements. It requires React 19, and the previous API is removed.
 Follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
 
 Move HTML and function children of `DeckGL` into [`<Html>`](./api-reference/react/html.md). A
@@ -452,7 +451,7 @@ render option to `framebuffer` in `PreRenderOptions`, `PostRenderOptions` and
 ### luma.gl, loaders.gl and math.gl
 
 This applies if your application depends on luma.gl, loaders.gl or math.gl directly. Update
-luma.gl to `~10.0.6`, loaders.gl to `~5.0.10` and math.gl to `~5.0.6`. Several packages were
+luma.gl to `~10.0.7`, loaders.gl to `~5.0.10` and math.gl to `~5.0.6`. Several packages were
 merged into others, so update these imports and add the package that now contains them to your
 dependencies:
 
@@ -464,7 +463,7 @@ dependencies:
 | luma.gl glTF, effects, text, splats and Arrow rendering | The corresponding `@luma.gl/engine` subpath, such as `@luma.gl/engine/gltf` |
 | luma.gl 2D text renderer and font atlases | `@luma.gl/engine/text/2d` and `@luma.gl/engine/text/fonts` |
 | `@luma.gl/graph` `/gpu-data`, `/gpu-tables`, `/gpu-core`, `/gpu-graph` | `@luma.gl/graph/api` |
-| luma.gl graph inspectors | `@luma.gl/graph/api/diagnostics` |
+| luma.gl graph inspectors | `@luma.gl/graph/api` |
 | luma.gl evaluator operations | `@luma.gl/graph/gpgpu`, and `@luma.gl/graph/gpgpu/webgpu` on WebGPU |
 | luma.gl Arrow conversion helpers | `@luma.gl/graph/arrow` |
 | luma.gl test utilities | `@luma.gl/core/test-utils` |

@@ -53,10 +53,10 @@ may change in a minor release.
 - [`ContextMenuWidget`](./api-reference/widgets/context-menu-widget.md) picks objects asynchronously,
   so right-click menus work on WebGPU.
 - [GPU vectors](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) (experimental).
-  `ArcLayer`, `LineLayer`, `ColumnLayer` and `GridCellLayer` read positions from luma.gl
-  `GPUVector`s that are already on the GPU, such as the output of a compute shader.
-  `LineLayer` also reads [colors and widths](./api-reference/layers/line-layer.md#gpuvector-inputs-unstable)
-  this way.
+  Core, mesh and aggregation layers, such as `ScatterplotLayer`, `LineLayer`, `ScenegraphLayer` and
+  `HeatmapLayer`, read attributes from luma.gl `GPUVector`s that are already on the GPU, such as
+  the output of a compute shader. Each layer lists the props it accepts under "GPUVector inputs" on
+  its API page, for example [`LineLayer`](./api-reference/layers/line-layer.md#gpuvector-inputs-unstable).
 
 <video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-wind-melissa.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-wind-melissa-poster.jpg?raw=true"
   autoPlay muted loop playsInline style={{width: '100%'}}
