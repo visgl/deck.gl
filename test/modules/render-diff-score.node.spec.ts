@@ -5,7 +5,9 @@
 import {expect, test} from 'vitest';
 import {scoreRenderDiff} from '../setup/render-diff-score';
 
+/** Width of the test images in pixels. */
 const WIDTH = 100;
+/** Height of the test images in pixels. */
 const HEIGHT = 100;
 
 /** Returns a transparent RGBA image with an opaque red square at the given rows and columns. */
@@ -21,7 +23,7 @@ function makeImage(square?: {x: number; y: number; size: number}): Uint8Array {
   return data;
 }
 
-// A 5x5 square covers 0.25% of the frame
+/** A 5x5 square, which covers 0.25% of the frame. */
 const SMALL_SQUARE = {x: 10, y: 10, size: 5};
 
 test('scoreRenderDiff fails a missing small feature when includeEmpty is false', () => {
