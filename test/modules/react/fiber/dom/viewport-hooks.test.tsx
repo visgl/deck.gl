@@ -366,56 +366,61 @@ describe('view hooks on a map root', () => {
     }
   });
 
-  it('retains HTML roots while the enclosing view is hidden and releases removed keys', async () => {
-    const {MapDeckGL, overlays} = createFakeMapRoot();
-    const parent = document.body.appendChild(document.createElement('div'));
-    const canvas = parent.appendChild(document.createElement('canvas'));
-    const tree = (mode: 'visible' | 'hidden', keys: string[]) => (
-      <MapDeckGL>
-        <Activity mode={mode}>
-          <MapView id="main">
-            {keys.map(key => (
-              <Html key={key}>
-                <input name={key} defaultValue={key} />
-              </Html>
-            ))}
-          </MapView>
-        </Activity>
-      </MapDeckGL>
-    );
-    const app = render(tree('visible', ['a', 'b']));
-    const overlay = overlays[0];
-    Object.assign(overlay, {getCanvas: () => canvas});
-    const input = (name: string) => parent.querySelector<HTMLInputElement>(`input[name="${name}"]`);
-    try {
-      await act(async () => overlay.draw([viewport('main', 1)]));
-      const a = input('a')!;
-      const b = input('b')!;
-      b.value = 'edited';
-      await act(async () => app.rerender(tree('hidden', ['a', 'b'])));
-      await act(async () => overlay.draw([viewport('main', 2)]));
-      expect(b.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(true);
+  // `Activity` arrived in React 19.2; CI's React 19.0 job skips this test.
+  it.skipIf(!Activity)(
+    'retains HTML roots while the enclosing view is hidden and releases removed keys',
+    async () => {
+      const {MapDeckGL, overlays} = createFakeMapRoot();
+      const parent = document.body.appendChild(document.createElement('div'));
+      const canvas = parent.appendChild(document.createElement('canvas'));
+      const tree = (mode: 'visible' | 'hidden', keys: string[]) => (
+        <MapDeckGL>
+          <Activity mode={mode}>
+            <MapView id="main">
+              {keys.map(key => (
+                <Html key={key}>
+                  <input name={key} defaultValue={key} />
+                </Html>
+              ))}
+            </MapView>
+          </Activity>
+        </MapDeckGL>
+      );
+      const app = render(tree('visible', ['a', 'b']));
+      const overlay = overlays[0];
+      Object.assign(overlay, {getCanvas: () => canvas});
+      const input = (name: string) =>
+        parent.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+      try {
+        await act(async () => overlay.draw([viewport('main', 1)]));
+        const a = input('a')!;
+        const b = input('b')!;
+        b.value = 'edited';
+        await act(async () => app.rerender(tree('hidden', ['a', 'b'])));
+        await act(async () => overlay.draw([viewport('main', 2)]));
+        expect(b.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(true);
 
-      await act(async () => app.rerender(tree('visible', ['b', 'a'])));
-      expect(input('a')).toBe(a);
-      expect(input('b')).toBe(b);
-      expect(b.value).toBe('edited');
-      expect(b.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(false);
+        await act(async () => app.rerender(tree('visible', ['b', 'a'])));
+        expect(input('a')).toBe(a);
+        expect(input('b')).toBe(b);
+        expect(b.value).toBe('edited');
+        expect(b.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(false);
 
-      await act(async () => app.rerender(tree('visible', ['b'])));
-      await act(async () => overlay.draw([viewport('main', 3)]));
-      expect(a.isConnected).toBe(false);
-      expect(input('b')).toBe(b);
-      expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(1);
-      await act(async () => app.rerender(tree('visible', ['b', 'a'])));
-      expect(input('a')).not.toBe(a);
-      expect(input('a')?.value).toBe('a');
-    } finally {
-      await act(async () => app.unmount());
-      parent.remove();
+        await act(async () => app.rerender(tree('visible', ['b'])));
+        await act(async () => overlay.draw([viewport('main', 3)]));
+        expect(a.isConnected).toBe(false);
+        expect(input('b')).toBe(b);
+        expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(1);
+        await act(async () => app.rerender(tree('visible', ['b', 'a'])));
+        expect(input('a')).not.toBe(a);
+        expect(input('a')?.value).toBe('a');
+      } finally {
+        await act(async () => app.unmount());
+        parent.remove();
+      }
+      expect(parent.querySelector('[data-deck-html]')).toBeNull();
     }
-    expect(parent.querySelector('[data-deck-html]')).toBeNull();
-  });
+  );
 
   it('places Html and Dom in the enclosing MapView and honors an explicit Html viewId', async () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
