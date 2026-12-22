@@ -8,7 +8,6 @@
 import {DeckGL} from '@deck.gl/react';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {CollisionFilterExtension} from '@deck.gl/extensions';
-import {ScatterplotLayer} from '@deck.gl/layers';
 import {PointLabelLayer} from '@deck.gl/carto';
 
 type Airport = {
