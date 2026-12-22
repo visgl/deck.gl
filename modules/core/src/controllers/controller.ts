@@ -473,7 +473,13 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
     this.transitionManager.updateTransition();
   }
 
-  /** Experimental. The destination of the active view state transition, or null. */
+  /** Experimental. Returns the destination and remaining time of the active transition, or null. */
+  _getTransitionTarget(): TransitionTarget | null {
+    // Honor overrides of the method shipped in v10 alpha.
+    return this.getTransitionTarget();
+  }
+
+  /** @deprecated Use _getTransitionTarget() to read the active transition destination. */
   getTransitionTarget(): TransitionTarget | null {
     return this.transitionManager.getTransitionTarget();
   }

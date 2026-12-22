@@ -13,7 +13,6 @@ import {
   Layer,
   LayerDataSource,
   LayersList,
-  log,
   Unit,
   Material,
   UpdateParameters,
@@ -182,13 +181,6 @@ type _PolygonLayerProps<DataT = unknown> = {
   getElevation?: ArrowAccessor<DataT, number>;
 
   /**
-   * This property has been moved to `PathStyleExtension`.
-   *
-   * @deprecated
-   */
-  getLineDashArray?: Accessor<DataT, number> | null;
-
-  /**
    * If `false`, will skip normalizing the coordinates returned by `getPolygon`.
    *
    * **Note**: This prop is experimental
@@ -279,10 +271,6 @@ export default class PolygonLayer<DataT = any, ExtraProps extends {} = {}> exten
       paths: [],
       pathsDiff: null
     };
-
-    if (this.props.getLineDashArray) {
-      log.removed('getLineDashArray', 'PathStyleExtension')();
-    }
   }
 
   updateState({changeFlags}: UpdateParameters<this>) {
@@ -375,7 +363,6 @@ export default class PolygonLayer<DataT = any, ExtraProps extends {} = {}> exten
       getFillColor,
       getLineColor,
       getLineWidth,
-      getLineDashArray,
       getElevation,
       getPolygon,
       updateTriggers,
@@ -496,15 +483,13 @@ export default class PolygonLayer<DataT = any, ExtraProps extends {} = {}> exten
           },
 
           getColor: this.getSubLayerAccessor(strokeColor),
-          getWidth: this.getSubLayerAccessor(getLineWidth),
-          getDashArray: this.getSubLayerAccessor(getLineDashArray)
+          getWidth: this.getSubLayerAccessor(getLineWidth)
         },
         this.getSubLayerProps({
           id: 'stroke',
           updateTriggers: updateTriggers && {
             getWidth: updateTriggers.getLineWidth,
-            getColor: strokeColorTrigger,
-            getDashArray: updateTriggers.getLineDashArray
+            getColor: strokeColorTrigger
           }
         }),
         {

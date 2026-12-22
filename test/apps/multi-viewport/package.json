@@ -1,10 +1,10 @@
 {
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
+    "start-local": "vite --config ../../../examples/vite.config.v10.local.mjs"
   },
   "dependencies": {
-    "@math.gl/core": "^5.0.6",
+    "@math.gl/core": "~5.0.6",
     "deck.gl": "^10.0.0-alpha.2",
     "maplibre-gl": "^5.24.1",
     "react": "^19.2.0",

@@ -604,11 +604,11 @@ export default class SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}> e
         model,
         renderPass,
         rowIndexOffset => model.shaderInputs.setProps({simpleMesh: {rowIndexOffset}}),
-        opts.modelDrawOptions,
+        this.getModelDrawOptions(model, opts),
         this.getNumInstances()
       );
     } else {
-      model.draw(renderPass, opts.modelDrawOptions);
+      model.draw(renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 
