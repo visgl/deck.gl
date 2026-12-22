@@ -138,6 +138,8 @@ export class Fixture {
   markers: [number, number][] = [];
   /** Errors that Deck reported through `onError`. */
   readonly errors: string[] = [];
+  /** Draws at a size other than the map's, recorded by `recordDraws`. */
+  readonly drawFailures: string[] = [];
 
   /** Creates the container and adds it to the page. Call `create` to mount the integration. */
   constructor(options: FixtureOptions) {
@@ -345,6 +347,50 @@ export class Fixture {
     Object.assign(this.container.style, {width: `${width}px`, height: `${height}px`});
   }
 
+  /**
+   * Checks each Deck draw until the returned function is called: Deck must draw at the size the map
+   * draws at in the same frame (#11668). Failures go in `drawFailures`. Both maps size their camera
+   * to the container's client size in `map.resize()`, which then fires `resize`, so that size is
+   * read at each `resize`. MapLibre v6 has no `map.transform` to read it from.
+   * @returns Stops recording.
+   */
+  recordDraws(): () => void {
+    const deck = this.getDeck()!;
+    const map = this.map!;
+    const {onAfterRender} = deck.props;
+    let mapSize = [this.container.clientWidth, this.container.clientHeight];
+    const onMapResize = () => {
+      mapSize = [this.container.clientWidth, this.container.clientHeight];
+    };
+    map.on('resize', onMapResize);
+    let draw = 0;
+    deck.setProps({
+      onAfterRender: context => {
+        draw++;
+        const [width, height] = mapSize;
+        const canvasContext = (
+          deck as unknown as {device: Device}
+        ).device.getDefaultCanvasContext();
+        const [cssWidth, cssHeight] = canvasContext.getCSSSize();
+        const sizes = [deck.width, deck.height, cssWidth, cssHeight];
+        // The first few are enough to see the pattern.
+        if (
+          sizes.join() !== [width, height, width, height].join() &&
+          this.drawFailures.length < 3
+        ) {
+          this.drawFailures.push(
+            `draw ${draw} at ${deck.width}x${deck.height} (canvas context ${cssWidth}x${cssHeight}), map ${width}x${height}`
+          );
+        }
+        onAfterRender?.(context);
+      }
+    });
+    return () => {
+      map.off('resize', onMapResize);
+      deck.setProps({onAfterRender});
+    };
+  }
+
   /** The canvas that holds deck.gl's pixels. */
   getRenderCanvas(): HTMLCanvasElement {
     if (this.interleaved) return this.map!.getCanvas();
@@ -412,6 +458,7 @@ export function checkFixture(fixture: Fixture): string[] {
     return ['Deck is not initialized'];
   }
   const {clientWidth: cssWidth, clientHeight: cssHeight} = fixture.container;
+  fixture.drawFailures.forEach(fail);
 
   // 1. Deck's size and viewport follow the container.
   const viewport = deck.getViewports()[0];

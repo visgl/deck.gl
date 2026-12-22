@@ -567,6 +567,48 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
   }
 });
 
+test('Deck#host canvas size applies before the canvas context observes it', async () => {
+  // A basemap resizes and draws in one frame, before ResizeObserver callbacks run (#11668).
+  const resizeEvents: Array<{width: number; height: number}> = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    onResize: dimensions => resizeEvents.push(dimensions)
+  });
+
+  await waitForRender(deck);
+  // @ts-expect-error testing private field
+  const canvasContext: CanvasContext = deck._canvasContext;
+  // The canvas context is the shared test device's. Restore its size for the tests that follow.
+  const initialCSSSize = canvasContext.getCSSSize();
+
+  try {
+    resizeEvents.length = 0;
+    deck._setHostCanvasSize(23, 29);
+    expect([deck.width, deck.height], 'Deck takes the host size').toEqual([23, 29]);
+    expect(canvasContext.getCSSSize(), 'luma.gl takes the host size').toEqual([23, 29]);
+    expect(resizeEvents, 'onResize fires once').toEqual([{width: 23, height: 29}]);
+
+    // The observer later reports the canvas a fraction of a pixel off, as MapLibre canvases
+    // sized to whole device pixels are. The host size still applies.
+    canvasContext.setCSSSize(23.328125, 29.328125);
+    // @ts-expect-error testing private resize hook
+    deck._onCanvasContextResize(canvasContext);
+    expect([deck.width, deck.height], 'the host size outlasts an observed size').toEqual([23, 29]);
+    expect(canvasContext.getCSSSize(), 'luma.gl gets the host size back').toEqual([23, 29]);
+    expect(resizeEvents.length, 'onResize does not fire again').toBe(1);
+
+    deck._setHostCanvasSize(0, 29);
+    expect(deck.width, 'a zero size is ignored').toBe(23);
+  } finally {
+    canvasContext.setCSSSize(...initialCSSSize);
+    deck.finalize();
+  }
+});
+
 webglTest('Deck#reattached context syncs a drawing buffer resized while detached', async () => {
   // A map with `reuseMaps` keeps its context between mounts. If its canvas is resized while no
   // overlay is attached, the next Deck must not keep the stale drawing buffer size (#10688).

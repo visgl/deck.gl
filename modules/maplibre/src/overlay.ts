@@ -385,6 +385,7 @@ export default class MapLibreOverlay implements IControl {
     });
 
     map.on('styledata', this._handleStyleChange);
+    map.on('resize', this._updateHostCanvasSize);
     this._resolveLayerGroups([], this._props.layers);
 
     return document.createElement('div');
@@ -411,6 +412,7 @@ export default class MapLibreOverlay implements IControl {
 
   private _onRemoveInterleaved(map: MapLibreMap): void {
     map.off('styledata', this._handleStyleChange);
+    map.off('resize', this._updateHostCanvasSize);
     map.off('sourcedata', this._handleSourceData);
     const appliedLayers = this._appliedLayers ?? this._props.layers;
     this._appliedLayers = undefined;
@@ -464,6 +466,23 @@ export default class MapLibreOverlay implements IControl {
         width: `${clientWidth}px`,
         height: `${clientHeight}px`
       });
+      // The map draws at this size in this frame, before Deck's canvas observes it (#11668).
+      // Only Deck's own canvas fills this container; the canvas of a `device` prop keeps its size.
+      if (this._props.device === undefined) {
+        this._deck?._setHostCanvasSize(clientWidth, clientHeight);
+      }
+    }
+  };
+
+  /**
+   * Gives an interleaved Deck the size the map draws at, when MapLibre fires `resize`. The map has
+   * then sized its camera to the container, and draws at that size before Deck's canvas context
+   * observes it (#11668).
+   */
+  private _updateHostCanvasSize = () => {
+    const container = this._map?.getContainer();
+    if (container) {
+      this._deck?._setHostCanvasSize(container.clientWidth, container.clientHeight);
     }
   };
 

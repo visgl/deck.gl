@@ -394,6 +394,8 @@ export default class GoogleMapsOverlay {
       // @ts-expect-error altitude is accepted by WebMercatorViewport but not exposed by type
       viewState: {altitude, ...rest} as MapViewState
     });
+    // The map draws at this size in this frame, before Deck's canvas observes it (#11668)
+    deck._setHostCanvasSize(width, height);
     // Deck is initialized
     deck.redraw();
   }
@@ -405,11 +407,14 @@ export default class GoogleMapsOverlay {
 
     const deck = this._deck;
 
+    const viewProps = getViewPropsFromCoordinateTransformer(this._map, transformer);
     deck.setProps({
-      ...getViewPropsFromCoordinateTransformer(this._map, transformer),
+      ...viewProps,
       // Using external gl context - do not set css size
       ...(interleaved && {width: null, height: null})
     });
+    // The map draws at this size in this frame, before Deck's canvas observes it (#11668)
+    deck._setHostCanvasSize(viewProps.width, viewProps.height);
 
     if (interleaved && deck.isInitialized) {
       // @ts-expect-error
