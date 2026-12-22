@@ -250,6 +250,50 @@ for (const async of [false, true]) {
   });
 }
 
+test('DeckPicker#async hover pick that finishes after a pointerleave keeps the hover cleared', async () => {
+  const deckPicker = new DeckPicker(device);
+  const view = new MapView();
+  const viewport = view.makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  const layer = new ScatterplotLayer({
+    data: [{position: [0, 0]}],
+    radiusMinPixels: 100,
+    pickable: true,
+    autoHighlight: true
+  });
+  layerManager.setLayers([layer]);
+  const updateAutoHighlight = vi.spyOn(layer, 'updateAutoHighlight');
+  const getOptions = (viewports: (typeof viewport)[]) => ({
+    layers: [layer],
+    views: [view],
+    viewports,
+    effects: [],
+    onViewportActive: layerManager.activateViewport,
+    x: 1,
+    y: 1,
+    mode: 'hover'
+  });
+
+  // The hover pick waits for its readback while the pointer leaves the canvas.
+  const hoverPick = deckPicker.pickObjectAsync(getOptions([viewport]));
+  await deckPicker.pickObjectAsync(getOptions([]));
+  const staleOutput = await hoverPick;
+
+  expect(staleOutput.result, 'the stale hover pick reports nothing').toEqual([]);
+  expect(deckPicker.lastPickedInfo.layerId, 'the hover stays cleared').toBe(null);
+  expect(
+    updateAutoHighlight,
+    'the stale pick does not highlight the layer'
+  ).not.toHaveBeenCalledWith(expect.objectContaining({picked: true}));
+
+  layerManager.finalize();
+  deckPicker.finalize();
+});
+
 test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async ({skip}) => {
   const webgpuDevice = await getWebGPUTestDevice();
   if (!webgpuDevice) {
