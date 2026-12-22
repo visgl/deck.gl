@@ -6,6 +6,29 @@ This page contains highlights of each deck.gl release. Also check our [vis.gl bl
 
 Release date: December 2026
 
+<table style={{border: 0}} align="center">
+  <tbody>
+    <tr>
+      <td>
+        <a href="#webgpu"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-melissa.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-melissa.jpg?raw=true" autoPlay muted loop playsInline aria-label="Hurricane Melissa's winds on a globe, moved by a WebGPU compute shader" /></a>
+        <p><i>GPU compute</i></p>
+      </td>
+      <td>
+        <a href="#projections"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-myriahedral.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-myriahedral.jpg?raw=true" autoPlay muted loop playsInline aria-label="A globe unfolding into a flat myriahedral map and folding back, from math.gl" /></a>
+        <p><i>Projections</i></p>
+      </td>
+      <td>
+        <a href="#lighting-and-effects"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-clouds.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-clouds.jpg?raw=true" autoPlay muted loop playsInline aria-label="Procedural clouds drifting over a globe as daylight crosses it, from deck.gl-community" /></a>
+        <p><i>Lighting and effects</i></p>
+      </td>
+      <td>
+        <a href="#base-maps"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" autoPlay muted loop playsInline aria-label="A dive from the globe into lower Manhattan on tangram.gl's TRON basemap in GlobeView" /></a>
+        <p><i>Basemaps on the globe</i></p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
 deck.gl v10 renders with WebGPU by default, takes Apache Arrow tables and SQL expressions as layer
 inputs, and draws maps in projections other than Web Mercator. `@deck.gl/react` is rewritten as a
 React renderer. v10 requires luma.gl v10, loaders.gl v5 and math.gl v5. See the
@@ -182,9 +205,34 @@ requires React 19. To move from the previous API, see
 - The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for
   JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
 
-### Examples
+### Built with v10
 
-- The [examples](/examples) load Arrow and Parquet data and style it with SQL accessors.
+These examples from other vis.gl projects use deck.gl v10.
+
+<table style={{border: 0}} align="center">
+  <tbody>
+    <tr>
+      <td>
+        <a href="https://loaders.gl/examples/3d-tiles"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-tile-fold.jpg?raw=true" alt="Photorealistic 3D tiles of Angkor Wat, with the ground curling up overhead" /></a>
+        <p><i>Tile Fold, loaders.gl</i></p>
+      </td>
+      <td>
+        <a href="https://visgl.github.io/math.gl/examples/bathymetry"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-bathymetry.jpg?raw=true" alt="The ocean floor on a globe, with depth exaggerated 100 times" /></a>
+        <p><i>Bathymetry, math.gl</i></p>
+      </td>
+      <td>
+        <a href="https://visgl.github.io/deck.gl-community/examples/layers/hdr-night-lighting"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-night-lighting.jpg?raw=true" alt="A riverfront at night lit by point lights, with HDR bloom" /></a>
+        <p><i>HDR night lighting, deck.gl-community</i></p>
+      </td>
+      <td>
+        <a href="https://luma.gl/examples/deck/gpu-spatial-taxi"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-taxi.jpg?raw=true" alt="A radius query over 1 million New York taxi trips held on the GPU" /></a>
+        <p><i>GPU taxi query, luma.gl</i></p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+- The [deck.gl examples](/examples) load Arrow and Parquet data and style it with SQL accessors.
 
 ---
 
