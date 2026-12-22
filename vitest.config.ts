@@ -254,11 +254,8 @@ const projects = [
         server: serverConfig,
         test: {
           name: 'headless',
-          // Temporarily exclude the full interaction suite from required
-          // automated runs. These browser-input tests have become flaky across
-          // headless and render, so keep them in `browser` only for manual
-          // debugging until the shared interaction harness is reworked.
-          include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', ...privateBrowserTests],
+          // Unit and browser-input interaction tests. test-webgpu runs them on WebGPU too.
+          include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
           exclude: [
             ...excludedTests,
             'test/modules/**/*.node.spec.ts',
@@ -355,7 +352,7 @@ const projects = [
         }
       },
 
-      // Render project - visual regression and interaction tests (separate from headless for easier debugging)
+      // Render project - visual regression tests (separate from headless for easier debugging)
       // Used by test-render
       {
         extends: true,
@@ -366,9 +363,7 @@ const projects = [
         server: serverConfig,
         test: {
           name: 'render',
-          // Temporarily exclude the full interaction suite from required
-          // automated runs. Keep render focused on visual regression until the
-          // flaky browser-input specs are stabilized in a later pass.
+          // Visual regression only. The interaction suite runs in the headless project.
           include: ['test/render/**/*.spec.ts'],
           globals: false,
           testTimeout: 300000, // Render tests need longer timeout
