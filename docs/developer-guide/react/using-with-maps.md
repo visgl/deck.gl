@@ -171,7 +171,7 @@ without props:
 
 ```tsx
 <Html behind viewId="minimap">
-  <Map mapStyle={MAP_STYLE} interactive={false} />
+  <Map mapStyle={MAP_STYLE} />
 </Html>;
 ```
 
@@ -182,7 +182,9 @@ view state to pass to the map as props. The map renders in the same frame as dec
 [Mapbox](../base-maps/using-with-mapbox.md#example-reverse-controlled) guides have an example.
 
 Users pan and zoom the map through deck.gl's controller, which moves the camera that the map
-follows. `interactive={false}` keeps the map from also handling that input. The map's controls,
+follows. A React Map GL map that follows the view takes no input of its own. A map that gets the
+view state from a function child needs `interactive={false}`, so it doesn't also handle that
+input. The map's controls,
 such as its attribution, stay above the canvas. MapLibre GL resizes the map with its element.
 Mapbox GL resizes it only when the window does, so call `map.resize()` after the view's size
 changes.
