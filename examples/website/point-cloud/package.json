@@ -9,12 +9,12 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@loaders.gl/pointclouds": "~5.0.8",
+    "@loaders.gl/pointclouds": "~5.0.10",
     "@math.gl/core": "~5.0.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "apache-arrow": "^21.2.0",
-    "deck.gl": "^10.0.0-alpha.4",
+    "deck.gl": "^10.0.0-rc.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

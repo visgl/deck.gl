@@ -254,3 +254,31 @@ test('MaskEffect publishes the mask viewport bounds regardless of source coordin
     layerManager.finalize();
   }
 });
+
+test('MaskEffect#preRender ignores the layerFilter of one draw', () => {
+  const deckLayerFilter = vi.fn(() => true);
+  const maskEffect = new MaskEffect();
+  maskEffect.setup({device, deck: {props: {layerFilter: deckLayerFilter}}} as any);
+
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([TEST_MASK_LAYER, TEST_LAYER]);
+  layerManager.updateLayers();
+
+  const spy = vi.spyOn((maskEffect as any).maskPass, 'render');
+
+  // An interleaved overlay draws one map slot with a filter for that slot only
+  const slotLayerFilter = vi.fn(() => false);
+  maskEffect.preRender({
+    pass: 'screen',
+    layers: layerManager.getLayers(),
+    layerFilter: slotLayerFilter,
+    onViewportActive: layerManager.activateViewport,
+    viewports: [testViewport]
+  } as any);
+
+  expect(spy, 'Mask renders').toHaveBeenCalledTimes(1);
+  expect(spy.mock.calls[0][0].layerFilter, 'Mask uses the deck layerFilter').toBe(deckLayerFilter);
+
+  maskEffect.cleanup();
+  layerManager.finalize();
+});

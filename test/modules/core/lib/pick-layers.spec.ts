@@ -801,9 +801,7 @@ test('pickingTest#unproject3D', async () => {
 test('pickingTest#mask layers', async () => {
   // At zoom 0 with a 500x550 canvas, world [x, 0] draws at screen [250 + x, 275]
   const deck = new Deck({
-    width: 500,
-    height: 550,
-    useDevicePixels: false,
+    ...DECK_PROPS,
     views: new OrthographicView(),
     viewState: {target: [0, 0, 0], zoom: 0}
   });
@@ -889,6 +887,53 @@ test('pickingTest#mask layers', async () => {
   }
 
   logError.mockRestore();
+  deck.finalize();
+});
+
+test('pickingTest#pickObjects returns the picking color', async () => {
+  const deck = new Deck(DECK_PROPS);
+  const {longitude, latitude} = VIEW_STATE;
+  // The polygon is out of view. The point is feature 1, but object 0 of the points sublayer.
+  const data = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 0]
+            ]
+          ]
+        }
+      },
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {type: 'Point', coordinates: [longitude, latitude]}
+      }
+    ]
+  };
+  await updateDeckProps(deck, {
+    layers: [new GeoJsonLayer({id: 'geojson', data, pointRadiusMinPixels: 10, pickable: true})]
+  });
+
+  const pickInfos = deck.pickObjects({x: 0, y: 0, width: 500, height: 550});
+  expect(pickInfos.length, 'picks the point').toBe(1);
+  const [info] = pickInfos;
+  expect(info.index, 'index is the feature index').toBe(1);
+  expect(info.color, 'returns the picking color').toBeInstanceOf(Uint8Array);
+  expect(
+    info.sourceLayer!.decodePickingColor(info.color!),
+    'color decodes to the sublayer index'
+  ).toBe(0);
+  expect(deck.pickObject({x: 250, y: 275})?.color, 'matches pickObject').toEqual(info.color);
+
   deck.finalize();
 });
 

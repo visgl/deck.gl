@@ -6,10 +6,12 @@ from this directory to browse the local v10 test catalog at `/test/apps/examples
 Edit their pages in `src/examples/` and `src/examples-v10/`.
 Their sidebars are `src/examples-sidebar.js` and `src/examples-v10-sidebar.js`.
 Official demos live in `examples/website/`. The v10 test apps live in
-`test/apps/examples-v10/website/`. Shared website components provide layout and controls.
+`test/apps/examples-v10/website/`. They hold the Arrow, Parquet, SQL and projection variants
+that have not graduated to `examples/website/`.
+Shared website components provide layout and controls.
 
 The catalog configuration is in `scripts/example-catalogs.cjs`. The v10 catalog's manifest
-selects embedded demos from `examples-v10/proposals/` and `examples-v10/gpu-graph/`.
+selects embedded demos from `test/apps/examples-v10/proposals/` and `test/apps/examples-v10/gpu-graph/`.
 
 The homepage, Playground, Pydeck, and scripting gallery use `examples/`.
 Run `yarn test-website` from the repository root to validate the published site.
