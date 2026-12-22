@@ -27,10 +27,7 @@ import {AggregateAccessor} from '../common/types';
 import {defaultColorRange} from '../common/utils/color-utils';
 import {AttributeWithScale} from '../common/utils/scale-utils';
 import {getBinIdRange} from '../common/utils/bounds-utils';
-import {
-  createAggregationViewport,
-  getAggregationOriginCommon
-} from '../common/utils/projection-utils';
+import {createAggregationViewport} from '../common/utils/projection-utils';
 
 import {GridCellLayer} from './grid-cell-layer';
 import {WebGPUGridAggregator} from './webgpu-grid-aggregator';
@@ -547,10 +544,7 @@ export default class GridLayer<DataT = any, ExtraPropsT extends {} = {}> extends
             : new Viewport({position: [centroid[0], centroid[1], 0], zoom: 12});
 
       // Match the origin the GPU aggregator's project module measures positions from
-      cellOriginCommon = getAggregationOriginCommon(
-        viewport,
-        viewport.isGeospatial && !project.isCustomProjection(viewport)
-      );
+      cellOriginCommon = this.getAggregationOriginCommon(viewport);
 
       binIdRange = getBinIdRange({
         dataBounds: bounds,

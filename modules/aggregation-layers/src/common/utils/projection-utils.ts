@@ -46,25 +46,3 @@ class AggregationViewport extends Viewport {
 export function createAggregationViewport(viewport: Viewport, center: number[]): Viewport {
   return new AggregationViewport(viewport, center);
 }
-
-/**
- * Returns the common-space origin that bins are counted from, rounded the same way as the
- * GPU aggregators' `project` module rounds it.
- *
- * The aggregation viewport projects positions in offset mode, relative to its longitude and
- * latitude rounded to 32-bit floats. CPU aggregation must subtract the same origin, or points
- * within about a meter of a cell edge land in different cells on CPU and GPU.
- * @param viewport The aggregation viewport built from the data centroid.
- * @param isGeospatial Whether the viewport is a non-custom geospatial projection.
- */
-export function getAggregationOriginCommon(
-  viewport: Viewport,
-  isGeospatial: boolean
-): [number, number] {
-  if (isGeospatial) {
-    // @ts-expect-error longitude and latitude belong to geospatial subclasses
-    const {longitude, latitude} = viewport;
-    return viewport.projectFlat([Math.fround(longitude), Math.fround(latitude)]);
-  }
-  return [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
-}

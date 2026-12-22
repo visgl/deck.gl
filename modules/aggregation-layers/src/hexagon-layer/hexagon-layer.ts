@@ -28,10 +28,7 @@ import {AggregateAccessor} from '../common/types';
 import {defaultColorRange} from '../common/utils/color-utils';
 import {AttributeWithScale} from '../common/utils/scale-utils';
 import {getBinIdRange} from '../common/utils/bounds-utils';
-import {
-  createAggregationViewport,
-  getAggregationOriginCommon
-} from '../common/utils/projection-utils';
+import {createAggregationViewport} from '../common/utils/projection-utils';
 
 import HexagonCellLayer from './hexagon-cell-layer';
 import {pointToHexbin, HexbinVertices, getHexbinCentroid, pointToHexbinGLSL} from './hexbin';
@@ -551,10 +548,7 @@ export default class HexagonLayer<
             : new Viewport({position: [centroid[0], centroid[1], 0], zoom: 12});
 
       // Match the origin the GPU aggregator's project module measures positions from
-      hexOriginCommon = getAggregationOriginCommon(
-        viewport,
-        viewport.isGeospatial && !project.isCustomProjection(viewport)
-      );
+      hexOriginCommon = this.getAggregationOriginCommon(viewport);
 
       binIdRange = getBinIdRange({
         dataBounds: bounds,
