@@ -22,8 +22,8 @@ Release date: December 2026
         <p><i>Lighting and effects</i></p>
       </td>
       <td>
-        <a href="#base-maps"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" autoPlay muted loop playsInline aria-label="A flight from the globe into lower Manhattan on tangram.gl's TRON basemap in GlobeView" /></a>
-        <p><i>Basemaps on the globe</i></p>
+        <a href="https://vis.gl/tangram.gl/examples/deck-globe"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" autoPlay muted loop playsInline aria-label="An orbit around the towers of lower Manhattan on tangram.gl's TRON basemap, drawn by deck.gl" /></a>
+        <p><i>3D basemap, tangram.gl</i></p>
       </td>
     </tr>
   </tbody>
