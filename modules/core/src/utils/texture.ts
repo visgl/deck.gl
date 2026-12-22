@@ -23,7 +23,8 @@ const internalTextures: Record<string, string> = {};
  *   - Texture
  *   - Browser object: Image, ImageData, ImageData, HTMLCanvasElement, HTMLVideoElement, ImageBitmap
  *   - Plain object: {width: <number>, height: <number>, data: <Uint8Array>}
- * @param parameters
+ * @param sampler sampler props merged over the defaults. `mipmapFilter: 'none'` creates the
+ *   texture with a single mip level and skips mipmap generation.
  * @returns
  */
 export function createTexture(
@@ -55,19 +56,25 @@ export function createTexture(
   // A browser image wrapped above gives it on `data`.
   const width = image.width ?? image.data?.width;
   const height = image.height ?? image.data?.height;
+  const samplerProps: SamplerProps = {
+    ...DEFAULT_TEXTURE_PARAMETERS,
+    ...samplerParameters,
+    ...sampler
+  };
+  // `mipmapFilter: 'none'` opts out of mipmaps,
+  // e.g. for formats that cannot be filtered or rendered to
+  const useMipmaps = samplerProps.mipmapFilter !== 'none';
   const texture = device.createTexture({
     ...image,
-    sampler: {
-      ...DEFAULT_TEXTURE_PARAMETERS,
-      ...samplerParameters,
-      ...sampler
-    },
-    mipLevels: device.getMipLevelCount(width, height)
+    sampler: samplerProps,
+    mipLevels: useMipmaps ? device.getMipLevelCount(width, height) : 1
   });
-  if (device.type === 'webgl') {
-    texture.generateMipmapsWebGL();
-  } else if (device.type === 'webgpu') {
-    device.generateMipmapsWebGPU(texture);
+  if (useMipmaps) {
+    if (device.type === 'webgl') {
+      texture.generateMipmapsWebGL();
+    } else if (device.type === 'webgpu') {
+      device.generateMipmapsWebGPU(texture);
+    }
   }
 
   // Track this texture

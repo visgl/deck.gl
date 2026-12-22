@@ -279,6 +279,8 @@ If not specified, the layer uses the following defaults to create a linearly smo
 }
 ```
 
+Set `mipmapFilter: 'none'` to create the texture without mipmaps. A format that cannot be filtered, such as an integer format, also needs `minFilter` and `magFilter` set to `'nearest'`.
+
 For example, to remove smoothing and achieve a pixelated appearance:
 
 ```ts

@@ -141,6 +141,8 @@ One of: URL string, luma.gl [Texture](https://luma.gl/docs/api-reference/core/re
   }
   ```
 
+  Set `mipmapFilter: 'none'` to create the texture without mipmaps.
+
 - Default `transform`: converts to a `Texture2D` object
 
 ##### `array` {#array}

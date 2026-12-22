@@ -22,6 +22,20 @@ test('createTexture#plain object with size on the object', () => {
   destroyTexture('texture-spec', texture!);
 });
 
+test('createTexture#mipmapFilter none disables mipmaps', () => {
+  const width = 8;
+  const height = 4;
+  const texture = createTexture(
+    'texture-spec',
+    device,
+    {width, height, data: new Uint8Array(width * height * 4).fill(255)},
+    {mipmapFilter: 'none'}
+  );
+  expect(texture!.mipLevels).toBe(1);
+  expect(texture!.sampler.props.mipmapFilter).toBe('none');
+  destroyTexture('texture-spec', texture!);
+});
+
 test('createTexture#browser image object', () => {
   const canvas = document.createElement('canvas');
   canvas.width = 16;
