@@ -84,7 +84,7 @@ const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 const MARKING_EXTENSION = new PathStyleExtension({dashMode: 'path', offset: true});
 const LANE_EXTENSION = new PathStyleExtension({offset: true});
-// The layers that use PathStyleExtension, which `extensionLayersOnly` keeps
+/** Ids of the layers that use `PathStyleExtension`, which `extensionLayersOnly` keeps. */
 const EXTENSION_LAYER_IDS = ['lane-bands', 'crossings', 'longitudinal-markings'];
 
 function getDashArray(asset: Asset, measurementMode: MeasurementMode, dashScale: number) {

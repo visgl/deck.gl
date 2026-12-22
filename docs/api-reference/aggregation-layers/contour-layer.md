@@ -54,8 +54,9 @@ new Deck({
   <TabItem value="ts" label="TypeScript">
 
 ```ts
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 import {ContourLayer} from '@deck.gl/aggregation-layers';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -86,7 +87,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`,
+  getTooltip: ({object}: ContourLayerPickingInfo) => object && `threshold: ${object.contour.threshold}`,
   layers: [layer]
 });
 ```
@@ -98,7 +99,7 @@ new Deck({
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {ContourLayer} from '@deck.gl/react/aggregation-layers';
-import type {PickingInfo} from '@deck.gl/core';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -115,7 +116,7 @@ function App() {
         zoom: 11
       }}
       controller
-      getTooltip={({object}: PickingInfo<BikeRack>) =>
+      getTooltip={({object}: ContourLayerPickingInfo) =>
         object && `threshold: ${object.contour.threshold}`
       }
     >

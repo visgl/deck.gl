@@ -179,15 +179,16 @@ In this case, you can follow this example. Auto packing icons is less efficient 
   <TabItem value="js" label="JavaScript">
 
 ```js
-import {Deck} from '@deck.gl/core';
+import {Deck, OrthographicView} from '@deck.gl/core';
 import {IconLayer} from '@deck.gl/layers';
 import {Octokit} from '@octokit/rest';
 const octokit = new Octokit();
 
-const layer = new IconLayer<User>({
+const layer = new IconLayer({
   id: 'IconLayer',
-  data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
-  dataTransform: result => result.data,
+  data: octokit.repos
+    .listContributors({owner: 'visgl', repo: 'deck.gl'})
+    .then(response => response.data),
   getIcon: d => ({
     url: d.avatar_url,
     width: 128,
@@ -229,8 +230,9 @@ type User = {
 
 const layer = new IconLayer<User>({
   id: 'IconLayer',
-  data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
-  dataTransform: result => result.data,
+  data: octokit.repos
+    .listContributors({owner: 'visgl', repo: 'deck.gl'})
+    .then(response => response.data as User[]),
   getIcon: (d: User) => ({
     url: d.avatar_url,
     width: 128,
@@ -260,6 +262,7 @@ new Deck({
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {IconLayer} from '@deck.gl/react/layers';
+import {OrthographicView} from '@deck.gl/core';
 import type {PickingInfo} from '@deck.gl/core';
 import {Octokit} from '@octokit/rest';
 const octokit = new Octokit();
@@ -272,21 +275,24 @@ type User = {
   contributions: number;
 };
 
+const CONTRIBUTORS = octokit.repos
+  .listContributors({owner: 'visgl', repo: 'deck.gl'})
+  .then(response => response.data as User[]);
+
 function App() {
   return (
     <DeckGL
+      views={new OrthographicView()}
       initialViewState={{
-        longitude: -122.4,
-        latitude: 37.74,
-        zoom: 11
+        target: [0, 0, 0],
+        zoom: 0
       }}
       controller
       getTooltip={({object}: PickingInfo<User>) => object && `${object.login}`}
     >
       <IconLayer<User>
         id="IconLayer"
-        data={octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'})}
-        dataTransform={result => result.data}
+        data={CONTRIBUTORS}
         getIcon={(d: User) => ({
           url: d.avatar_url,
           width: 128,

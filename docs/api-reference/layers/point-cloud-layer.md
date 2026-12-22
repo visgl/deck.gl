@@ -32,7 +32,7 @@ const layer = new PointCloudLayer({
   getNormal: d => d.normal,
   getPosition: d => d.position,
   pointSize: 2,
-  coordinateOrigin: [-122.4, 37.74],
+  coordinateOrigin: [-122.4, 37.74, 0],
   coordinateSystem: 'meter-offsets',
   pickable: true
 });
@@ -70,7 +70,7 @@ const layer = new PointCloudLayer<DataType>({
   getNormal: (d: DataType) => d.normal,
   getPosition: (d: DataType) => d.position,
   pointSize: 2,
-  coordinateOrigin: [-122.4, 37.74],
+  coordinateOrigin: [-122.4, 37.74, 0],
   coordinateSystem: 'meter-offsets',
   pickable: true
 });
@@ -120,7 +120,7 @@ function App() {
         getNormal={(d: DataType) => d.normal}
         getPosition={(d: DataType) => d.position}
         pointSize={2}
-        coordinateOrigin={[-122.4, 37.74]}
+        coordinateOrigin={[-122.4, 37.74, 0]}
         coordinateSystem="meter-offsets"
         pickable
       />
