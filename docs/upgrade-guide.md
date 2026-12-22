@@ -31,6 +31,16 @@ methods, or draw [custom layers with GLSL shaders](#custom-glsl-layers). On WebG
 
 The Mapbox, MapLibre and Google Maps overlays keep WebGL2.
 
+#### Thin lines on WebGPU
+
+This applies if your `Deck` now runs on WebGPU and draws lines about 1 pixel wide. The WebGPU canvas
+is not multisampled, so thin lines can break into dots and dashes. Turn on antialiasing in the layer:
+
+| Layer | Prop |
+| --- | --- |
+| `PathLayer`, `LineLayer`, `ArcLayer` | [`antialiasing: true`](./api-reference/layers/path-layer.md#antialiasing) |
+| `PolygonLayer`, `GeoJsonLayer` | [`lineAntialiasing: true`](./api-reference/layers/geojson-layer.md#lineantialiasing) |
+
 #### Switching devices
 
 This applies if you change the `device` of a running `Deck`. `Deck.setProps({device})` no longer

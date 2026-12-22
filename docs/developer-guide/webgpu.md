@@ -28,6 +28,7 @@ The [WebGL-only build](./building-apps.md) defaults to WebGL2. Read `device.type
 - **Render callbacks.** Use `onDeviceInitialized` for either backend. `onBeforeRender` and `onAfterRender` receive the `device`.
 - **Picking.** WebGPU requires asynchronous picking and rejects `pickAsync: 'sync'`. Use `await deck.pickObjectAsync(...)` for one object and `await deck.pickObjectsAsync(...)` for a rectangle. Request WebGL2 for synchronous or multi-depth picking. [ContextMenuWidget](../api-reference/widgets/context-menu-widget.md) picks asynchronously on both backends.
 - **Layers and effects.** Check the tables below for the layers, transitions and effects your application uses. Some CARTO layers, attribute transitions, shadows and postprocessing have backend-specific limitations.
+- **Thin lines.** The WebGPU canvas is not multisampled, so lines about 1 pixel wide can show gaps. Set [`antialiasing`](../api-reference/layers/path-layer.md#antialiasing) on `PathLayer`, `LineLayer` and `ArcLayer`, or [`lineAntialiasing`](../api-reference/layers/geojson-layer.md#lineantialiasing) on `PolygonLayer` and `GeoJsonLayer`.
 - **Custom shaders and binary data.** Custom layers need WGSL implementations and compatible extension hooks. Test application-supplied buffer layouts on WebGPU, especially external float64 buffers and packed attributes.
 - **Map integrations.** Mapbox, MapLibre and Google Maps overlays default to WebGL2 when creating their own device to support synchronous picking. Interleaved integrations use the rendering context supplied by the host map.
 
