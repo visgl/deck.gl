@@ -452,11 +452,11 @@ let currentViewState = {
 
 function onViewStateChange({viewId, viewState}) {
   if (viewId === 'main') {
-    // When user moves the camera in the first-person view, the minimap should follow
+    // Keep the minimap centered on the main view
     currentViewState = {
       main: viewState,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         longitude: viewState.longitude,
         latitude: viewState.latitude
       }
@@ -464,9 +464,9 @@ function onViewStateChange({viewId, viewState}) {
   } else {
     // Only allow the user to change the zoom in the minimap
     currentViewState = {
-      main: currentViewStates.main,
+      main: currentViewState.main,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         zoom: viewState.zoom
       }
     };
@@ -480,7 +480,7 @@ const deckInstance = new Deck({
     new MapView({id: 'main', controller: true}),
     new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
   ],
-  viewState: currentViewState
+  viewState: currentViewState,
   onViewStateChange
 });
 ```
@@ -509,15 +509,15 @@ let currentViewState: {
 };
 
 function onViewStateChange({viewId, viewState}: {
-  viewId: 'main' | 'minimap';
+  viewId: string;
   viewState: MapViewState;
 }) {
   if (viewId === 'main') {
-    // When user moves the camera in the first-person view, the minimap should follow
+    // Keep the minimap centered on the main view
     currentViewState = {
       main: viewState,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         longitude: viewState.longitude,
         latitude: viewState.latitude
       }
@@ -525,9 +525,9 @@ function onViewStateChange({viewId, viewState}: {
   } else {
     // Only allow the user to change the zoom in the minimap
     currentViewState = {
-      main: currentViewStates.main,
+      main: currentViewState.main,
       minimap: {
-        ...currentViewStates.minimap,
+        ...currentViewState.minimap,
         zoom: viewState.zoom
       }
     };
@@ -541,7 +541,7 @@ const deckInstance = new Deck<[MapView, MapView]>({
     new MapView({id: 'main', controller: true}),
     new MapView({id: 'minimap', x: 10, y: 10, width: 300, height: 200, controller: true})
   ],
-  viewState: currentViewState
+  viewState: currentViewState,
   onViewStateChange
 });
 ```
@@ -803,6 +803,8 @@ function App({carPose}: {carPose: CarPose}) {
   </TabItem>
 </Tabs>
 
+
+A layer prepares its geometry once, for the first view that draws it. When views use different projections, such as a `MapView` beside a [`GlobeView`](../api-reference/core/globe-view.md#limitations), create one layer instance per view with distinct IDs and limit each with `layerFilter`, as in the example below.
 
 Some layers, including `TileLayer`, `MVTLayer`, `HeatmapLayer` and `ScreenGridLayer`, perform expensive operations (data fetching and/or aggregation) on viewport change. Therefore, it is generally *NOT* recommended to render them into multiple views. If you do need to show e.g. tiled base map in multiple views, create one layer instance for each view and limit their rendering with `layerFilter`:
 

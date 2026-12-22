@@ -5,10 +5,10 @@
 /* global fetch */
 import React, {useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {PopupWidget} from '@deck.gl/react/widgets';
-import {PathLayer, PolygonLayer} from '@deck.gl/layers';
+import {PathLayer, PolygonLayer} from '@deck.gl/react/layers';
 import {PathStyleExtension} from '@deck.gl/extensions';
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -84,6 +84,8 @@ const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 const MARKING_EXTENSION = new PathStyleExtension({dashMode: 'path', offset: true});
 const LANE_EXTENSION = new PathStyleExtension({offset: true});
+/** Ids of the layers that use `PathStyleExtension`, which `extensionLayersOnly` keeps. */
+const EXTENSION_LAYER_IDS = ['lane-bands', 'crossings', 'longitudinal-markings'];
 
 function getDashArray(asset: Asset, measurementMode: MeasurementMode, dashScale: number) {
   const pattern =
@@ -129,8 +131,6 @@ export default function App({
   extensionLayersOnly?: boolean;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [assets, setAssets] = useState<RoadDiagramAssets>();
   const [selected, setSelected] = useState<{
     asset: Asset;
@@ -152,145 +152,12 @@ export default function App({
   const isPhysical = measurementMode === 'physical';
   const markingUnits = isPhysical ? 'meters' : 'pixels';
 
-  const layers = [
-    new PathLayer<StyledPathAsset>({
-      id: 'surfaces',
-      data: assets?.surfacePaths,
-      getPath: asset => asset.path,
-      getWidth: asset => asset.style.widthMeters,
-      getColor: asset => ROAD_STYLE[asset.style.colorRole!],
-      jointRounded: true,
-      pickable: true
-    }),
-    new PathLayer<PathAsset>({
-      id: 'drafting-lines',
-      data: assets?.backgroundPaths,
-      getPath: asset => asset.path,
-      getWidth: 1,
-      widthUnits: 'pixels',
-      getColor: [138, 146, 144, 100]
-    }),
-    new PathLayer<StyledPathAsset, PathStyleExtensionProps<StyledPathAsset>>({
-      id: 'lane-bands',
-      data: assets?.laneBands,
-      getPath: asset => asset.path,
-      getWidth: asset => asset.style.widthMeters,
-      getColor: ROAD_STYLE.vehicleLane,
-      jointRounded: true,
-      pickable: true,
-
-      // Shift each lane sideways from the street centerline, in multiples of its width
-      getOffset: asset => asset.style.offset!,
-      extensions: [LANE_EXTENSION]
-    }),
-    new PolygonLayer<PolygonAsset>({
-      id: 'bike-panels',
-      data: assets?.bikePanels,
-      getPolygon: asset => asset.polygon,
-      getFillColor: ROAD_STYLE.bikePanel,
-      stroked: false,
-      pickable: true
-    }),
-    new PathLayer<StyledPathAsset, PathStyleExtensionProps<StyledPathAsset>>({
-      id: 'crossings',
-      data: assets?.crossings,
-      getPath: asset => asset.path,
-      getWidth: asset => (isPhysical ? asset.style.widthMeters : asset.style.widthPixels!),
-      widthUnits: markingUnits,
-      getColor: asset => ROAD_STYLE[asset.style.colorRole!],
-      pickable: true,
-
-      // Draw each row of crosswalk bars or bike crossing blocks as one dashed path. Rows
-      // measure a whole number of dashes in meters; in pixels, stretch them to end on a dash
-      getDashArray: asset => getDashArray(asset, measurementMode, dashScale),
-      dashUnits: markingUnits,
-      dashJustified: !isPhysical,
-      dashGapPickable: true,
-      // Rows side by side share one path, shifted sideways in multiples of their width
-      getOffset: asset => asset.style.offset!,
-      extensions: [MARKING_EXTENSION],
-      updateTriggers: {
-        getWidth: measurementMode,
-        getDashArray: [measurementMode, dashScale]
-      }
-    }),
-    new PolygonLayer<PolygonAsset>({
-      id: 'transverse-polygons',
-      data: assets?.transversePolygons,
-      getPolygon: asset => asset.polygon,
-      getFillColor: ROAD_STYLE.whiteMarking,
-      stroked: false,
-      pickable: true
-    }),
-    new PathLayer<StyledPathAsset>({
-      id: 'transverse-paths',
-      data: assets?.transversePaths,
-      getPath: asset => asset.path,
-      getWidth: asset => asset.style.widthMeters,
-      widthMinPixels: 1,
-      getColor: ROAD_STYLE.whiteMarking,
-      pickable: true
-    }),
-    new PathLayer<StyledPathAsset>({
-      id: 'solid-markings',
-      data: solidMarkings,
-      getPath: asset => asset.path,
-      getWidth: asset => (isPhysical ? asset.style.widthMeters : asset.style.widthPixels!),
-      widthUnits: markingUnits,
-      widthMinPixels: 1,
-      getColor: asset => ROAD_STYLE[asset.style.colorRole!],
-      pickable: true,
-      autoHighlight: true,
-      highlightColor: [64, 211, 225, 110],
-      updateTriggers: {getWidth: measurementMode}
-    }),
-    new PathLayer<StyledPathAsset, PathStyleExtensionProps<StyledPathAsset>>({
-      id: 'longitudinal-markings',
-      data: styledMarkings,
-      getPath: asset => asset.path,
-      getWidth: asset => (isPhysical ? asset.style.widthMeters : asset.style.widthPixels!),
-      widthUnits: markingUnits,
-      widthMinPixels: 1,
-      getColor: asset => ROAD_STYLE[asset.style.colorRole!],
-      pickable: true,
-      autoHighlight: true,
-      highlightColor: [64, 211, 225, 110],
-
-      // Lane lines dash continuously along each path; [0, 0] draws a solid line
-      getDashArray: asset => getDashArray(asset, measurementMode, dashScale),
-      dashUnits: markingUnits,
-      dashGapPickable: true,
-      // Double yellow lines share one path, drawn twice with opposite offsets
-      getOffset: asset => asset.style.offset!,
-      extensions: [MARKING_EXTENSION],
-      updateTriggers: {
-        getWidth: measurementMode,
-        getDashArray: [measurementMode, dashScale]
-      }
-    }),
-    new PathLayer<StyledPathAsset>({
-      id: 'details',
-      data: assets?.detailPaths,
-      getPath: asset => asset.path,
-      getWidth: asset => asset.style.widthMeters,
-      widthMinPixels: 0.75,
-      widthMaxPixels: 3,
-      getColor: asset => ROAD_STYLE[asset.style.colorRole!],
-      capRounded: true,
-      jointRounded: true,
-      pickable: true
-    })
-  ];
-  // Optionally hide the layers that do not use PathStyleExtension
-  const visibleLayers = extensionLayersOnly
-    ? layers.filter(layer => layer.props.extensions.length)
-    : layers;
   // Hide the popup of a feature whose layer is hidden
-  const isSelectedVisible = selected && visibleLayers.some(layer => layer.id === selected.layerId);
+  const isSelectedVisible =
+    selected && (!extensionLayersOnly || EXTENSION_LAYER_IDS.includes(selected.layerId));
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -299,9 +166,7 @@ export default function App({
       maxPitch={INITIAL_VIEW_STATE.maxPitch}
     >
       <DeckGL
-        map={map}
         device={device}
-        layers={visibleLayers}
         parameters={{depthCompare: 'always'}}
         pickingRadius={5}
         onClick={({object, coordinate, layer}: PickingInfo<Asset>) =>
@@ -312,6 +177,144 @@ export default function App({
           )
         }
       >
+        {!extensionLayersOnly && (
+          <PathLayer<StyledPathAsset>
+            id="surfaces"
+            data={assets?.surfacePaths}
+            getPath={asset => asset.path}
+            getWidth={asset => asset.style.widthMeters}
+            getColor={asset => ROAD_STYLE[asset.style.colorRole!]}
+            jointRounded
+            pickable
+          />
+        )}
+        {!extensionLayersOnly && (
+          <PathLayer<PathAsset>
+            id="drafting-lines"
+            data={assets?.backgroundPaths}
+            getPath={asset => asset.path}
+            getWidth={1}
+            widthUnits="pixels"
+            getColor={[138, 146, 144, 100]}
+          />
+        )}
+        <PathLayer<StyledPathAsset, PathStyleExtensionProps<StyledPathAsset>>
+          id="lane-bands"
+          data={assets?.laneBands}
+          getPath={asset => asset.path}
+          getWidth={asset => asset.style.widthMeters}
+          getColor={ROAD_STYLE.vehicleLane}
+          jointRounded
+          pickable
+          // Shift each lane sideways from the street centerline, in multiples of its width
+          getOffset={asset => asset.style.offset!}
+          extensions={[LANE_EXTENSION]}
+        />
+        {!extensionLayersOnly && (
+          <PolygonLayer<PolygonAsset>
+            id="bike-panels"
+            data={assets?.bikePanels}
+            getPolygon={asset => asset.polygon}
+            getFillColor={ROAD_STYLE.bikePanel}
+            stroked={false}
+            pickable
+          />
+        )}
+        <PathLayer<StyledPathAsset, PathStyleExtensionProps<StyledPathAsset>>
+          id="crossings"
+          data={assets?.crossings}
+          getPath={asset => asset.path}
+          getWidth={asset => (isPhysical ? asset.style.widthMeters : asset.style.widthPixels!)}
+          widthUnits={markingUnits}
+          getColor={asset => ROAD_STYLE[asset.style.colorRole!]}
+          pickable
+          // Draw each row of crosswalk bars or bike crossing blocks as one dashed path. Rows
+          // measure a whole number of dashes in meters; in pixels, stretch them to end on a dash
+          getDashArray={asset => getDashArray(asset, measurementMode, dashScale)}
+          dashUnits={markingUnits}
+          dashJustified={!isPhysical}
+          dashGapPickable
+          // Rows side by side share one path, shifted sideways in multiples of their width
+          getOffset={asset => asset.style.offset!}
+          extensions={[MARKING_EXTENSION]}
+          updateTriggers={{
+            getWidth: measurementMode,
+            getDashArray: [measurementMode, dashScale]
+          }}
+        />
+        {!extensionLayersOnly && (
+          <PolygonLayer<PolygonAsset>
+            id="transverse-polygons"
+            data={assets?.transversePolygons}
+            getPolygon={asset => asset.polygon}
+            getFillColor={ROAD_STYLE.whiteMarking}
+            stroked={false}
+            pickable
+          />
+        )}
+        {!extensionLayersOnly && (
+          <PathLayer<StyledPathAsset>
+            id="transverse-paths"
+            data={assets?.transversePaths}
+            getPath={asset => asset.path}
+            getWidth={asset => asset.style.widthMeters}
+            widthMinPixels={1}
+            getColor={ROAD_STYLE.whiteMarking}
+            pickable
+          />
+        )}
+        {!extensionLayersOnly && (
+          <PathLayer<StyledPathAsset>
+            id="solid-markings"
+            data={solidMarkings}
+            getPath={asset => asset.path}
+            getWidth={asset => (isPhysical ? asset.style.widthMeters : asset.style.widthPixels!)}
+            widthUnits={markingUnits}
+            widthMinPixels={1}
+            getColor={asset => ROAD_STYLE[asset.style.colorRole!]}
+            pickable
+            autoHighlight
+            highlightColor={[64, 211, 225, 110]}
+            updateTriggers={{getWidth: measurementMode}}
+          />
+        )}
+        <PathLayer<StyledPathAsset, PathStyleExtensionProps<StyledPathAsset>>
+          id="longitudinal-markings"
+          data={styledMarkings}
+          getPath={asset => asset.path}
+          getWidth={asset => (isPhysical ? asset.style.widthMeters : asset.style.widthPixels!)}
+          widthUnits={markingUnits}
+          widthMinPixels={1}
+          getColor={asset => ROAD_STYLE[asset.style.colorRole!]}
+          pickable
+          autoHighlight
+          highlightColor={[64, 211, 225, 110]}
+          // Lane lines dash continuously along each path; [0, 0] draws a solid line
+          getDashArray={asset => getDashArray(asset, measurementMode, dashScale)}
+          dashUnits={markingUnits}
+          dashGapPickable
+          // Double yellow lines share one path, drawn twice with opposite offsets
+          getOffset={asset => asset.style.offset!}
+          extensions={[MARKING_EXTENSION]}
+          updateTriggers={{
+            getWidth: measurementMode,
+            getDashArray: [measurementMode, dashScale]
+          }}
+        />
+        {!extensionLayersOnly && (
+          <PathLayer<StyledPathAsset>
+            id="details"
+            data={assets?.detailPaths}
+            getPath={asset => asset.path}
+            getWidth={asset => asset.style.widthMeters}
+            widthMinPixels={0.75}
+            widthMaxPixels={3}
+            getColor={asset => ROAD_STYLE[asset.style.colorRole!]}
+            capRounded
+            jointRounded
+            pickable
+          />
+        )}
         {isSelectedVisible && (
           <PopupWidget
             id="road-asset-details"

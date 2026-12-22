@@ -4,7 +4,7 @@
 
 import React, {useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {createLayerComponent, Html} from '@deck.gl/react';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {IconLayer} from '@deck.gl/react/layers';
@@ -107,8 +107,6 @@ export default function App({
   iconAtlas?: string;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<IconClusterLayerPickingInfo<Meterite> | null>(null);
 
   const hideTooltip = useCallback(() => {
@@ -137,7 +135,6 @@ export default function App({
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -145,7 +142,7 @@ export default function App({
       dragRotate={false}
       onMove={hideTooltip}
     >
-      <DeckGL map={map} device={device} onClick={expandTooltip}>
+      <DeckGL device={device} onClick={expandTooltip}>
         {showCluster ? (
           <IconClusterLayer<Meterite> {...layerProps} id="icon-cluster" sizeScale={40} />
         ) : (

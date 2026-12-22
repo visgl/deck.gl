@@ -93,6 +93,41 @@ jobs:
           RENDER_TEST_DEVICE: webgpu
         run: xvfb-run -a --server-args="-screen 0 1280x1024x24" yarn test-headless
 
+  # The React tests on the oldest React that @deck.gl/react accepts.
+  test-react-min:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable yarn
+
+      - name: Install dependencies with React 19.0
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: false
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json'));p.resolutions={...p.resolutions,react:'19.0.0','react-dom':'19.0.0'};fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
+          yarn install
+          yarn bootstrap
+          node -e "console.log('React', require('react/package.json').version)"
+
+      # Runtime tests only: the type tests need the built packages, and test-webgl-unit runs them.
+      - name: Run React tests
+        env:
+          RENDER_TEST_DEVICE: webgl
+        run: |
+          yarn vitest run --project react test.ts test.tsx
+          yarn vitest run --project headless test/modules/react
+
   test-render-webgl:
     runs-on: ubuntu-22.04
     permissions:

@@ -21,6 +21,16 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-rc.2] - Dec 20 2026
+
+- Share views with React Map GL through MapViewContext and accept React 19.0 and 19.1 (#11772, #11773).
+- Publish effective props to the current lifecycle owner and generalize component prop resolution (#11100, #11740).
+- BREAKING: Remove the Deck gl prop and gl from render callbacks, and move the basemap integrations off it (#11751, #11766, #11733).
+- BREAKING: Rename the target render option to framebuffer (#11768).
+- BREAKING: Require remounting Deck to switch devices (#11737).
+- Fix DeckGL props with JSX children, ref and onDeckChange typing with views, and onDeckChange with inferred views (#11754, #11750, #11760).
+- Add a Next.js get-started example and move the examples to React 19 and deck.gl 10 (#11292, #11752, #11758, #11763, #11765, #11767).
+
 #### deck.gl [v10.0.0-rc.1] - Dec 18 2026
 
 - Accept a device promise when constructing Deck (#11736).

@@ -6,7 +6,14 @@ import {TYPE_KEY, FUNCTION_KEY} from './syntactic-sugar';
 // TODO - default parsing code should not be part of the configuration.
 import {parseExpressionString} from './helpers/parse-expression-string';
 
-const isObject = value => value && typeof value === 'object';
+/** Configuration keys holding catalogs that `merge()` combines with the current ones. */
+const CATALOG_KEYS = new Set([
+  'classes',
+  'reactComponents',
+  'enumerations',
+  'constants',
+  'functions'
+]);
 
 /**
  * Full `JSONConfiguration` input accepted by the constructor and `merge()`.
@@ -100,12 +107,16 @@ export class JSONConfiguration {
    * @param configuration Additional configuration values to merge.
    */
   merge(configuration: JSONConfigurationProps) {
-    for (const key in configuration) {
-      if (key in this.config) {
-        const value = configuration[key];
-        this.config[key] = isObject(this.config[key])
-          ? Object.assign(this.config[key], value)
-          : value;
+    // Own keys only. JSON can carry a `__proto__` key, which `in` would match through the
+    // prototype chain and which `Object.assign` would write onto `Object.prototype`.
+    for (const key of Object.keys(configuration)) {
+      const value = configuration[key];
+      if (CATALOG_KEYS.has(key)) {
+        // Spreading copies a `__proto__` key as data, and keeps the catalogs in `defaultProps`
+        // that every configuration starts from unchanged.
+        this.config[key] = {...this.config[key], ...value};
+      } else if (Object.prototype.hasOwnProperty.call(this.config, key)) {
+        this.config[key] = value;
       } else if (key === 'convertFunction' && configuration.convertFunction) {
         this.convertFunction = configuration.convertFunction;
       } else if (key === 'preProcessClassProps' && configuration.preProcessClassProps) {

@@ -105,7 +105,7 @@ For [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md) and [MVT2DLayer](
 
 ### @deck.gl/react
 
-`@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19.2 or later.
+`@deck.gl/react` is now a React renderer for deck.gl: layers, views, widgets and effects are React elements. It requires React 19 or later.
 
 - The previous API is removed. To move to the renderer, follow [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md).
 - HTML and function children of `DeckGL` move into [`<Html>`](./api-reference/react/html.md). A function child of `<Html>` receives the view state of its view:
@@ -161,7 +161,7 @@ Before, the `ZoomWidget` was drawn over the canvas in the top-right corner, on t
 
 ### `deck.gl` package
 
-`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.2.0`.
+`DeckGL` from the `deck.gl` package is now the [`@deck.gl/react`](./api-reference/react/overview.md) renderer, as a named export. The default export and the `DeckGLRef` and `DeckGLContextValue` types are removed. See [Migrating from the previous API](./developer-guide/react/migrate-from-deckgl-react.md). The package's optional `react` and `react-dom` peers are now `^19.0.0`.
 
 ### Custom effects and passes
 
@@ -239,17 +239,11 @@ are already active during the layer and extension callbacks. Pass additional
 dynamic overrides to `Model.draw()` when they apply to an individual model.
 Custom code that relies on raw WebGL context state must apply that state explicitly.
 
-### Deprecated `Layer.parameters`
-
-The [`parameters` layer prop](./api-reference/core/layer.md#parameters) is deprecated.
-Existing layer props continue to apply. Custom layers that draw models directly can
-supply pipeline parameters through the model's draw options.
-
 ### Deprecated `getPolygonOffset`
 
 Replace `getPolygonOffset: null` with `autoDepthBias: false`. This disables deck.gl's
 automatic offset and preserves any bias set on a model. Fixed offsets can still be
-set through the legacy `parameters` prop. Legacy callbacks remain supported, with
+set through the `parameters` prop. Legacy callbacks remain supported, with
 their units rounded to an integer on both backends.
 
 ### luma.gl v10
