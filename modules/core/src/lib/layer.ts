@@ -453,11 +453,6 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return this.props.wrapLongitude;
   }
 
-  /** @deprecated Returns true if the layer is visible in the picking pass */
-  isPickable(): boolean {
-    return this.props.pickable && this.props.visible;
-  }
-
   /** Returns the rendering models used by this layer, including GPU-vector models. */
   getModels(): LumaGPUVectorModel[] {
     const state = this.state as {
@@ -928,19 +923,8 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       assert(!(sourceCrs instanceof Promise));
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.context.viewport);
-      // for backwards compatibility with older layers
-      // TODO - remove in next release
-      /* eslint-disable accessor-pairs */
-      Object.defineProperty(this.state, 'attributeManager', {
-        get: () => {
-          log.deprecated('layer.state.attributeManager', 'layer.getAttributeManager()')();
-          return attributeManager;
-        }
-      });
-      /* eslint-enable accessor-pairs */
-
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-      this.internalState.onAsyncPropUpdated = this.#onAsyncPropUpdated.bind(this);
+      this.internalState.onPropsUpdated = layer => layer.#onPropsUpdated();
 
       // Ensure any async props are updated
       this.internalState.setAsyncProps(this.props);
@@ -991,7 +975,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     this.internalState.setAsyncProps(this.props);
 
     this.#updateAccessorQueries();
-    this.#diffProps(this.props, this.internalState.getOldProps() as Layer<PropsT>['props']);
+    this.#diffProps(this.props, this.internalState.getLastProps() as Layer<PropsT>['props']);
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
@@ -2025,10 +2009,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return redraw;
   }
 
-  /** Callback when asyn prop is loaded */
-  #onAsyncPropUpdated(): void {
+  /** Diff resolved props on the current layer. */
+  #onPropsUpdated(): void {
     // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-    this.#diffProps(this.props, this.internalState.getOldProps());
+    this.#diffProps(this.props, this.internalState.getLastProps());
     this.setNeedsUpdate();
   }
 }

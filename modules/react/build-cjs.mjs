@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {existsSync, readFileSync} from 'node:fs';
-import {dirname, relative, resolve} from 'node:path';
+import {readFileSync, statSync} from 'node:fs';
+import {dirname, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 
 // ocular's build-cjs bundles every `require` entry on its own, so code that two entries import
-// (such as the `/legacy` implementation the root re-exports) would be inlined into both bundles,
+// would be inlined into both bundles,
 // each with its own React context. This rebuilds the CommonJS entries so that an import of another
 // entry's file becomes a `require` of that entry's bundle, and each module is loaded once.
 
@@ -39,7 +39,7 @@ export function getCJSEntries(getInput = importFile => importFile) {
  */
 function resolveFile(path) {
   for (const extension of RESOLVE_EXTENSIONS) {
-    if (existsSync(path + extension) && !existsSync(`${path + extension}/`)) {
+    if (statSync(path + extension, {throwIfNoEntry: false})?.isFile()) {
       return path + extension;
     }
   }
@@ -63,7 +63,7 @@ export function shareEntriesPlugin(entry, entries) {
         if (!output) {
           return undefined;
         }
-        const path = relative(dirname(entry.output), output);
+        const path = relative(dirname(entry.output), output).split(sep).join('/');
         return {path: path.startsWith('.') ? path : `./${path}`, external: true};
       });
     }

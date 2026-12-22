@@ -10,7 +10,6 @@
 
 export {
   VERSION,
-  OPERATION,
   UNIT,
   Deck,
   Layer,
@@ -107,16 +106,14 @@ export {
 
 export {
   A5Layer,
-  GreatCircleLayer,
   S2Layer,
   QuadkeyLayer,
   H3ClusterLayer,
   H3HexagonLayer,
   TileLayer,
-  Tileset2D,
-  Tile2DHeader,
+  _Tile2DHeader,
   tile2DDeckAdapter,
-  /** @deprecated Use Tileset2D. */
+  _createTileMatrixDeckAdapter,
   _Tileset2D,
   TripsLayer,
   Tile3DLayer,
@@ -124,6 +121,7 @@ export {
   MVTLayer,
   _Tile2DLayer,
   _MVT2DLayer,
+  _Terrain2DLayer,
   GeohashLayer
 } from '@deck.gl/geo-layers';
 
@@ -252,16 +250,19 @@ export type {
   MVTLayerProps,
   MVT2DData,
   MVT2DLayerProps,
+  MVT2DTileContent,
+  Terrain2DLayerProps,
   Tile2DLayerProps,
   Tile2DLayerPickingInfo,
   QuadkeyLayerProps,
-  RefinementStrategy,
-  TileLoadProps,
-  Tileset2DAdapter,
-  Tileset2DListener,
-  Tileset2DProps,
-  Tileset2DTileContext,
-  Tileset2DTraversalContext,
+  _RefinementStrategy,
+  _TileLoadProps,
+  TileMatrixDeckAdapterOptions,
+  _Tileset2DAdapter,
+  _Tileset2DListener,
+  _Tileset2DProps,
+  _Tileset2DTileContext,
+  _Tileset2DTraversalContext,
   TileLayerProps
 } from '@deck.gl/geo-layers';
 
