@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {deepEqual} from '../utils/deep-equal';
 import {isAsyncIterable} from '../utils/iterable-utils';
 import {
   COMPONENT_SYMBOL,
@@ -37,10 +38,15 @@ type AsyncPropState = {
 export default class ComponentState<ComponentT extends Component> {
   /** The component that this state instance belongs to. `null` if this state has been finalized. */
   component: ComponentT | null;
-  /** Notify the current owner, which may have changed while the prop was loading. */
-  onAsyncPropUpdated?(propName: string, value: any, component: ComponentT): void;
+  /** Notify the current owner after resolution. Only individual async loads have a prop name. */
+  onPropsUpdated?(component: ComponentT, propName?: string): void;
+
+  /** Already resolved values retained across owner replacement. */
+  private overrides: Partial<ComponentT['props']> | null = null;
 
   private asyncProps: Partial<Record<string, AsyncPropState>>;
+  /** First snapshot for updateState when several resolutions precede one update. */
+  private updateStartProps: ComponentT['props'] | null = null;
   private oldProps: ComponentT['props'] | null;
   private oldAsyncProps: ComponentT['props'] | null;
 
@@ -64,17 +70,62 @@ export default class ComponentState<ComponentT extends Component> {
       }
     }
     this.asyncProps = {};
+    this.overrides = null;
     this.component = null;
     this.resetOldProps();
   }
 
+  /**
+   * @internal Replace the complete set of resolved overrides, or clear it with null.
+   * Any prop may be shadowed, including an async getter. Clearing reveals the
+   * current owner's value, including any load that completed while shadowed.
+   *
+   * Publish between lifecycle passes, e.g. when a computation resolves. The
+   * producer owns validation, cancellation and stale results. This operation
+   * neither starts loads nor schedules writes during update, transition or draw.
+   * The usual prop diff determines the effect of the newly visible values.
+   */
+  setDerivedProps(values: Partial<ComponentT['props']> | null): void {
+    const {component} = this;
+    if (!component || deepEqual(values, this.overrides, 1)) return;
+    // Keep updateState's baseline while advancing the diff after each publication.
+    this._freezeAsyncOldProps();
+    this.updateStartProps ??= this.oldAsyncProps;
+    this.overrides = values && {...values};
+    this._applyOverrides(component);
+    this.onPropsUpdated?.(component);
+    this.oldProps = component.props;
+    this.oldAsyncProps = null;
+  }
+
+  /** Preserve the default prototype, own keys used by diffing and internal async metadata. */
+  private _applyOverrides(component: ComponentT): void {
+    const props = component._originalProps;
+    component.props = this.overrides
+      ? Object.freeze(
+          Object.create(Object.getPrototypeOf(props), {
+            ...Object.getOwnPropertyDescriptors(props),
+            ...Object.getOwnPropertyDescriptors(this.overrides)
+          })
+        )
+      : props;
+  }
+
   /* Layer-facing props API */
 
+  /** Values observed at the last completed lifecycle update. */
   getOldProps(): ComponentT['props'] | typeof EMPTY_PROPS {
+    return this.updateStartProps || this.getLastProps();
+  }
+
+  /** Diff against the last publication so ownership transfer cannot replay a transition. */
+  getLastProps(): ComponentT['props'] | typeof EMPTY_PROPS {
     return this.oldAsyncProps || this.oldProps || EMPTY_PROPS;
   }
 
+  /** Begin a new update interval. */
   resetOldProps() {
+    this.updateStartProps = null;
     this.oldAsyncProps = null;
     this.oldProps = this.component ? this.component.props : null;
   }
@@ -112,10 +163,14 @@ export default class ComponentState<ComponentT extends Component> {
     this._watchPromise(propName, Promise.resolve(value));
   }
 
-  // Updates all async/overridden props (when new props come in)
-  // Checks if urls have changed, starts loading, or removes override
+  /**
+   * Bind the latest owner and process its caller inputs. Reapply resolved values
+   * before callbacks run. The owner transfer already performs its own prop diff.
+   */
   setAsyncProps(props: ComponentT['props']) {
     this.component = (props[COMPONENT_SYMBOL] as ComponentT) || this.component;
+
+    if (this.overrides && this.component) this._applyOverrides(this.component);
 
     // NOTE: prop param and default values are only support for testing
     const resolvedValues = props[ASYNC_RESOLVED_SYMBOL] || {};
@@ -268,7 +323,7 @@ export default class ComponentState<ComponentT extends Component> {
       asyncProp.resolvedLoadCount = loadCount;
 
       if (this.component) {
-        this.onAsyncPropUpdated?.(propName, value, this.component);
+        this.onPropsUpdated?.(this.component, propName);
       }
     }
   }

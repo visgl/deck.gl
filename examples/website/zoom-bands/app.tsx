@@ -5,7 +5,7 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 // Renamed so the global `Map` stays available to summarizeTrees.
-import {Map as MapLibre, type MapRef, type ViewStateChangeEvent} from 'react-map-gl/maplibre';
+import {Map as MapLibre, type ViewStateChangeEvent} from 'react-map-gl/maplibre';
 import {GridLayer} from '@deck.gl/react/aggregation-layers';
 import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {DeckGL} from '@deck.gl/react/maplibre';
@@ -152,7 +152,6 @@ export default function App({
   onDataLoad?: (count: number) => void;
   onBandChange?: (band: string) => void;
 }) {
-  const [map, setMap] = useState<MapRef | null>(null);
   const [zoom, setZoom] = useState(INITIAL_VIEW_STATE.zoom);
   const [trees, setTrees] = useState<Trees | null>(null);
   // The map owns the camera, so its move events report the zoom.
@@ -208,7 +207,6 @@ export default function App({
 
   return (
     <MapLibre
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -216,7 +214,7 @@ export default function App({
       maxZoom={20}
       onMove={onMove}
     >
-      <DeckGL map={map} getTooltip={getTooltip}>
+      <DeckGL getTooltip={getTooltip}>
         {trees &&
           CELL_SIZES.map((cellSize, band) => {
             const opacity = opacities[band];

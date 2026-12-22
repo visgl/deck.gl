@@ -347,7 +347,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@deck.gl/aggregation-layers@npm:10.0.0-rc.1, @deck.gl/aggregation-layers@workspace:modules/aggregation-layers":
+"@deck.gl/aggregation-layers@npm:10.0.0-rc.2, @deck.gl/aggregation-layers@workspace:modules/aggregation-layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/aggregation-layers@workspace:modules/aggregation-layers"
   dependencies:
@@ -364,7 +364,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/arcgis@npm:10.0.0-rc.1, @deck.gl/arcgis@workspace:modules/arcgis":
+"@deck.gl/arcgis@npm:10.0.0-rc.2, @deck.gl/arcgis@workspace:modules/arcgis":
   version: 0.0.0-use.local
   resolution: "@deck.gl/arcgis@workspace:modules/arcgis"
   dependencies:
@@ -378,7 +378,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/carto@npm:10.0.0-rc.1, @deck.gl/carto@workspace:modules/carto":
+"@deck.gl/carto@npm:10.0.0-rc.2, @deck.gl/carto@workspace:modules/carto":
   version: 0.0.0-use.local
   resolution: "@deck.gl/carto@workspace:modules/carto"
   dependencies:
@@ -412,7 +412,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/core@npm:10.0.0-rc.1, @deck.gl/core@workspace:modules/core":
+"@deck.gl/core@npm:10.0.0-rc.2, @deck.gl/core@workspace:modules/core":
   version: 0.0.0-use.local
   resolution: "@deck.gl/core@workspace:modules/core"
   dependencies:
@@ -438,7 +438,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/extensions@npm:10.0.0-rc.1, @deck.gl/extensions@workspace:modules/extensions":
+"@deck.gl/extensions@npm:10.0.0-rc.2, @deck.gl/extensions@workspace:modules/extensions":
   version: 0.0.0-use.local
   resolution: "@deck.gl/extensions@workspace:modules/extensions"
   dependencies:
@@ -452,7 +452,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/geo-layers@npm:10.0.0-rc.1, @deck.gl/geo-layers@workspace:modules/geo-layers":
+"@deck.gl/geo-layers@npm:10.0.0-rc.2, @deck.gl/geo-layers@workspace:modules/geo-layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/geo-layers@workspace:modules/geo-layers"
   dependencies:
@@ -483,7 +483,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/google-maps@npm:10.0.0-rc.1, @deck.gl/google-maps@workspace:modules/google-maps":
+"@deck.gl/google-maps@npm:10.0.0-rc.2, @deck.gl/google-maps@workspace:modules/google-maps":
   version: 0.0.0-use.local
   resolution: "@deck.gl/google-maps@workspace:modules/google-maps"
   dependencies:
@@ -496,7 +496,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/json@npm:10.0.0-rc.1, @deck.gl/json@workspace:modules/json":
+"@deck.gl/json@npm:10.0.0-rc.2, @deck.gl/json@workspace:modules/json":
   version: 0.0.0-use.local
   resolution: "@deck.gl/json@workspace:modules/json"
   dependencies:
@@ -510,17 +510,17 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl/jupyter-widget@workspace:modules/jupyter-widget"
   dependencies:
-    "@deck.gl/aggregation-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/core": "npm:10.0.0-rc.1"
-    "@deck.gl/extensions": "npm:10.0.0-rc.1"
-    "@deck.gl/geo-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/google-maps": "npm:10.0.0-rc.1"
-    "@deck.gl/json": "npm:10.0.0-rc.1"
-    "@deck.gl/layers": "npm:10.0.0-rc.1"
-    "@deck.gl/mapbox": "npm:10.0.0-rc.1"
-    "@deck.gl/maplibre": "npm:10.0.0-rc.1"
-    "@deck.gl/mesh-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/widgets": "npm:10.0.0-rc.1"
+    "@deck.gl/aggregation-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/core": "npm:10.0.0-rc.2"
+    "@deck.gl/extensions": "npm:10.0.0-rc.2"
+    "@deck.gl/geo-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/google-maps": "npm:10.0.0-rc.2"
+    "@deck.gl/json": "npm:10.0.0-rc.2"
+    "@deck.gl/layers": "npm:10.0.0-rc.2"
+    "@deck.gl/mapbox": "npm:10.0.0-rc.2"
+    "@deck.gl/maplibre": "npm:10.0.0-rc.2"
+    "@deck.gl/mesh-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/widgets": "npm:10.0.0-rc.2"
     "@jupyter-widgets/base": "npm:^1.1.10 || ^2 || ^3 || ^4"
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/tables": "npm:~5.0.10"
@@ -537,7 +537,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/layers@npm:10.0.0-rc.1, @deck.gl/layers@workspace:modules/layers":
+"@deck.gl/layers@npm:10.0.0-rc.2, @deck.gl/layers@workspace:modules/layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/layers@workspace:modules/layers"
   dependencies:
@@ -558,7 +558,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/mapbox@npm:10.0.0-rc.1, @deck.gl/mapbox@workspace:modules/mapbox":
+"@deck.gl/mapbox@npm:10.0.0-rc.2, @deck.gl/mapbox@workspace:modules/mapbox":
   version: 0.0.0-use.local
   resolution: "@deck.gl/mapbox@workspace:modules/mapbox"
   dependencies:
@@ -571,7 +571,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/maplibre@npm:10.0.0-rc.1, @deck.gl/maplibre@workspace:modules/maplibre":
+"@deck.gl/maplibre@npm:10.0.0-rc.2, @deck.gl/maplibre@workspace:modules/maplibre":
   version: 0.0.0-use.local
   resolution: "@deck.gl/maplibre@workspace:modules/maplibre"
   dependencies:
@@ -587,7 +587,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/mesh-layers@npm:10.0.0-rc.1, @deck.gl/mesh-layers@workspace:modules/mesh-layers":
+"@deck.gl/mesh-layers@npm:10.0.0-rc.2, @deck.gl/mesh-layers@workspace:modules/mesh-layers":
   version: 0.0.0-use.local
   resolution: "@deck.gl/mesh-layers@workspace:modules/mesh-layers"
   dependencies:
@@ -608,10 +608,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@deck.gl/proposals@workspace:modules/proposals"
   dependencies:
-    "@deck.gl/core": "npm:10.0.0-rc.1"
-    "@deck.gl/extensions": "npm:10.0.0-rc.1"
-    "@deck.gl/geo-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/layers": "npm:10.0.0-rc.1"
+    "@deck.gl/core": "npm:10.0.0-rc.2"
+    "@deck.gl/extensions": "npm:10.0.0-rc.2"
+    "@deck.gl/geo-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/layers": "npm:10.0.0-rc.2"
     "@loaders.gl/core": "npm:~5.0.10"
     "@loaders.gl/tiles": "npm:~5.0.10"
     "@luma.gl/anari": "npm:~10.0.6"
@@ -627,16 +627,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/react@npm:10.0.0-rc.1, @deck.gl/react@workspace:modules/react":
+"@deck.gl/react@npm:10.0.0-rc.2, @deck.gl/react@workspace:modules/react":
   version: 0.0.0-use.local
   resolution: "@deck.gl/react@workspace:modules/react"
   dependencies:
     "@types/react": "npm:^19.2.0"
     "@types/react-dom": "npm:^19.2.3"
-    "@vis.gl/react-fiber": "npm:1.0.0-alpha.2"
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
     client-only: "npm:^0.0.1"
+    its-fine: "npm:^2.0.0"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.5"
+    react-reconciler: "npm:0.33.0"
   peerDependencies:
     "@deck.gl/aggregation-layers": ~10.0.0-alpha
     "@deck.gl/core": ~10.0.0-alpha
@@ -647,8 +649,8 @@ __metadata:
     "@deck.gl/maplibre": ~10.0.0-alpha
     "@deck.gl/mesh-layers": ~10.0.0-alpha
     "@deck.gl/widgets": ~10.0.0-alpha
-    react: ^19.2.0
-    react-dom: ^19.2.0
+    react: ^19.0.0
+    react-dom: ^19.0.0
   peerDependenciesMeta:
     "@deck.gl/aggregation-layers":
       optional: true
@@ -685,7 +687,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@deck.gl/widgets@npm:10.0.0-rc.1, @deck.gl/widgets@workspace:modules/widgets":
+"@deck.gl/widgets@npm:10.0.0-rc.2, @deck.gl/widgets@workspace:modules/widgets":
   version: 0.0.0-use.local
   resolution: "@deck.gl/widgets@workspace:modules/widgets"
   dependencies:
@@ -4133,20 +4135,28 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vis.gl/react-fiber@npm:1.0.0-alpha.2":
-  version: 1.0.0-alpha.2
-  resolution: "@vis.gl/react-fiber@npm:1.0.0-alpha.2"
+"@vis.gl/react-fiber@npm:1.0.0-alpha.3":
+  version: 1.0.0-alpha.3
+  resolution: "@vis.gl/react-fiber@npm:1.0.0-alpha.3"
   dependencies:
     client-only: "npm:^0.0.1"
-    its-fine: "npm:^2.0.0"
-    react-reconciler: "npm:0.33.0"
+    use-sync-external-store: "npm:^1.4.0"
   peerDependencies:
-    react: ^19.2.0
-    react-dom: ^19.2.0
+    its-fine: "*"
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-reconciler: "*"
   dependenciesMeta:
     esbuild:
       built: true
-  checksum: 10c0/7311c2c4b290f31b18134a497d3d4849ab9ee87564dc7d5f319b3822b2505d77d5514dc2ac8533f0db259dc93e4b86f4b2b7aaf774da50b400dd054777dd9624
+  peerDependenciesMeta:
+    its-fine:
+      optional: true
+    react-dom:
+      optional: true
+    react-reconciler:
+      optional: true
+  checksum: 10c0/90ac3811da5bb6686cacc48823360f970a48b6fc6347370efed66ef801232acceb2c288d2434c19c33c81ba24d93b9126c8d2891177e38fc89ef58ac20a836fd
   languageName: node
   linkType: hard
 
@@ -5948,28 +5958,28 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "deck.gl@workspace:modules/main"
   dependencies:
-    "@deck.gl/aggregation-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/arcgis": "npm:10.0.0-rc.1"
-    "@deck.gl/carto": "npm:10.0.0-rc.1"
-    "@deck.gl/core": "npm:10.0.0-rc.1"
-    "@deck.gl/extensions": "npm:10.0.0-rc.1"
-    "@deck.gl/geo-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/google-maps": "npm:10.0.0-rc.1"
-    "@deck.gl/json": "npm:10.0.0-rc.1"
-    "@deck.gl/layers": "npm:10.0.0-rc.1"
-    "@deck.gl/mapbox": "npm:10.0.0-rc.1"
-    "@deck.gl/maplibre": "npm:10.0.0-rc.1"
-    "@deck.gl/mesh-layers": "npm:10.0.0-rc.1"
-    "@deck.gl/react": "npm:10.0.0-rc.1"
-    "@deck.gl/widgets": "npm:10.0.0-rc.1"
+    "@deck.gl/aggregation-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/arcgis": "npm:10.0.0-rc.2"
+    "@deck.gl/carto": "npm:10.0.0-rc.2"
+    "@deck.gl/core": "npm:10.0.0-rc.2"
+    "@deck.gl/extensions": "npm:10.0.0-rc.2"
+    "@deck.gl/geo-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/google-maps": "npm:10.0.0-rc.2"
+    "@deck.gl/json": "npm:10.0.0-rc.2"
+    "@deck.gl/layers": "npm:10.0.0-rc.2"
+    "@deck.gl/mapbox": "npm:10.0.0-rc.2"
+    "@deck.gl/maplibre": "npm:10.0.0-rc.2"
+    "@deck.gl/mesh-layers": "npm:10.0.0-rc.2"
+    "@deck.gl/react": "npm:10.0.0-rc.2"
+    "@deck.gl/widgets": "npm:10.0.0-rc.2"
     "@loaders.gl/core": "npm:~5.0.10"
     "@luma.gl/core": "npm:~10.0.6"
     "@luma.gl/engine": "npm:~10.0.6"
   peerDependencies:
     "@arcgis/core": ^4.0.0 || ^5.2.12
     maplibre-gl: ^4.5.1 || ^5.0.0 || ^6.0.0
-    react: ^19.2.0
-    react-dom: ^19.2.0
+    react: ^19.0.0
+    react-dom: ^19.0.0
   peerDependenciesMeta:
     "@arcgis/core":
       optional: true
@@ -11107,6 +11117,15 @@ __metadata:
     querystringify: "npm:^2.1.1"
     requires-port: "npm:^1.0.0"
   checksum: 10c0/bd5aa9389f896974beb851c112f63b466505a04b4807cea2e5a3b7092f6fbb75316f0491ea84e44f66fed55f1b440df5195d7e3a8203f64fcefa19d182f5be87
+  languageName: node
+  linkType: hard
+
+"use-sync-external-store@npm:^1.4.0":
+  version: 1.7.0
+  resolution: "use-sync-external-store@npm:1.7.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/6bae7cb778ce611131ec830c4e469fbc2872acefc25d2e4cf1c28b8628690689770742a9f2f0642c95134f9c77041fee60f0352f81ca43f96643b0ed01774726
   languageName: node
   linkType: hard
 

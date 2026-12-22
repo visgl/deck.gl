@@ -6,6 +6,7 @@
 import type {View} from '@deck.gl/core';
 import {Deck, _deepEqual, assert, log} from '@deck.gl/core';
 import {createRenderer, type ReconcilerRoot as FiberRoot} from '@vis.gl/react-fiber';
+import {version as reactVersion} from 'react';
 import type {ReactNode} from 'react';
 import {createStore} from '../shared/index';
 import {deckAdapter} from './config';
@@ -27,6 +28,11 @@ const renderer = createRenderer<DeckNode, Container, ReconcilerRoot>({
 
 /** Roots shared by the imperative API and React components. */
 export const roots = renderer.roots;
+
+// npm and pnpm only warn when a peer is missing or out of range, so say which React is too old.
+if (Number(reactVersion.split('.')[0]) < 19) {
+  log.warn(`DeckGL: requires React 19, found ${reactVersion}`)();
+}
 
 /** Descriptors for a tree with no JSX layers, views, widgets or effects. */
 const EMPTY_JSX_DESCRIPTORS: JsxDescriptors = {effects: [], layers: [], views: [], widgets: []};

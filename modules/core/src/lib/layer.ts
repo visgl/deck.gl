@@ -924,7 +924,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
       this.internalState.sourceCrs = sourceCrs;
       this.#updatePreprojection(this.context.viewport);
       this.internalState.uniformTransitions = new UniformTransitionManager(this.context.timeline);
-      this.internalState.onAsyncPropUpdated = (_name, _value, layer) => layer.#onAsyncPropUpdated();
+      this.internalState.onPropsUpdated = layer => layer.#onPropsUpdated();
 
       // Ensure any async props are updated
       this.internalState.setAsyncProps(this.props);
@@ -975,7 +975,7 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     this.internalState.setAsyncProps(this.props);
 
     this.#updateAccessorQueries();
-    this.#diffProps(this.props, this.internalState.getOldProps() as Layer<PropsT>['props']);
+    this.#diffProps(this.props, this.internalState.getLastProps() as Layer<PropsT>['props']);
   }
 
   /** (Internal) Called by layer manager when a new layer is added or an existing layer is matched with a new instance */
@@ -2009,10 +2009,10 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     return redraw;
   }
 
-  /** Callback when asyn prop is loaded */
-  #onAsyncPropUpdated(): void {
+  /** Diff resolved props on the current layer. */
+  #onPropsUpdated(): void {
     // @ts-ignore TS2531 this method can only be called internally with internalState assigned
-    this.#diffProps(this.props, this.internalState.getOldProps());
+    this.#diffProps(this.props, this.internalState.getLastProps());
     this.setNeedsUpdate();
   }
 }

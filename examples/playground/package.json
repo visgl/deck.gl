@@ -20,7 +20,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vis.gl/react-google-maps": "^1.7.1",
-    "deck.gl": "^10.0.0-alpha.4",
+    "deck.gl": "^10.0.0-rc.1",
     "maplibre-gl": "^5.0.0",
     "monaco-editor": "^0.39.0",
     "react": "^19.2.0",

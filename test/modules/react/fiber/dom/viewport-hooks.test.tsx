@@ -17,7 +17,7 @@ import {
 import {describe, expect, it, vi} from 'vitest';
 import {MapView as DeckMapView, WebMercatorViewport, type Viewport} from '@deck.gl/core';
 import {Dom} from '@vis.gl/react-fiber';
-import {useMapViewContext} from '@vis.gl/react-fiber/context';
+import {useMapView, useMapViewState} from '@vis.gl/react-fiber/context';
 import {MapView} from '@deck.gl/react/wrappers/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
 import {Html} from '@deck.gl/react/dom/html';
@@ -135,15 +135,24 @@ describe('view hooks on a map root', () => {
       parent.append(canvas);
       document.body.append(parent);
       const hosts = new Set<unknown>();
+      let stillRenders = 0;
       function Camera() {
-        const camera = useMapViewContext();
-        if (!camera) return null;
-        hosts.add(camera.host);
+        const view = useMapView();
+        const viewState = useMapViewState();
+        if (!view || !viewState) return null;
+        hosts.add(view.host);
         return (
           <output>
-            {camera.hostType}/{camera.viewState.longitude}
+            {view.hostType}/{viewState.longitude}
           </output>
         );
+      }
+      // Reads the view but not its camera, so a camera move must not render it. Before the
+      // view became a store, every reader rendered on every frame.
+      function Still() {
+        useMapView();
+        stillRenders++;
+        return null;
       }
       const app = render(
         <MapDeckGL>
@@ -151,6 +160,7 @@ describe('view hooks on a map root', () => {
             <Dom behind>
               <div className="main" style={{padding: 12, opacity: 0.5}}>
                 <Camera />
+                <Still />
               </div>
             </Dom>
           </MapView>
@@ -180,9 +190,11 @@ describe('view hooks on a map root', () => {
         expect(hosts.size).toBe(1);
         expect(hosts.has(overlay._deck)).toBe(true);
 
+        const rendersBeforeMove = stillRenders;
         await act(async () => overlay.draw([viewport('main', 3), inset]));
         expect(parent.querySelector('.main')?.textContent).toBe('deck/3');
         expect(parent.querySelector('.inset')?.textContent).toBe('deck/2');
+        expect(stillRenders, 'a view reader that reads no camera').toBe(rendersBeforeMove);
       } finally {
         await act(async () => app.unmount());
         parent.remove();
@@ -199,8 +211,7 @@ describe('view hooks on a map root', () => {
 
       // A child renderer owns its container and reads the camera inside the DOM boundary.
       function MapImpl() {
-        const camera = useMapViewContext();
-        return <div className="map">{camera?.viewState.longitude}</div>;
+        return <div className="map">{useMapViewState()?.longitude}</div>;
       }
       function Map() {
         return (
@@ -248,9 +259,9 @@ describe('view hooks on a map root', () => {
     const canvas = parent.appendChild(document.createElement('canvas'));
     const renderChild = vi.fn();
     function Child() {
-      const camera = useMapViewContext();
-      renderChild(camera?.viewState.longitude);
-      return <output>{camera?.viewState.longitude}</output>;
+      const longitude = useMapViewState()?.longitude;
+      renderChild(longitude);
+      return <output>{longitude}</output>;
     }
     // Keep this element identical so only the new descriptor can trigger placement.
     const content = (

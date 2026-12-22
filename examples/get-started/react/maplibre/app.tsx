@@ -4,7 +4,6 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import type {MapRef} from 'react-map-gl/maplibre';
 import {Map, NavigationControl, Popup} from 'react-map-gl/maplibre';
 import {setWorkerUrl} from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -44,11 +43,10 @@ const INITIAL_VIEW_STATE = {
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 function Root() {
-  const [map, setMap] = useState<MapRef | null>(null);
   const [selected, setSelected] = useState<Airport | null>(null);
 
   return (
-    <Map ref={setMap} initialViewState={INITIAL_VIEW_STATE} mapStyle={MAP_STYLE}>
+    <Map initialViewState={INITIAL_VIEW_STATE} mapStyle={MAP_STYLE}>
       {selected && (
         <Popup
           key={selected.properties.name}
@@ -60,7 +58,7 @@ function Root() {
           {selected.properties.name} ({selected.properties.abbrev})
         </Popup>
       )}
-      <DeckGL map={map} /* interleaved */>
+      <DeckGL /* interleaved */>
         <GeoJsonLayer<AirportProperties>
           id="airports"
           data={airports}

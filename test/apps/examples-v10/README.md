@@ -15,28 +15,17 @@ and run `yarn start-local`.
 
 The get-started examples live in [examples/get-started](../../../examples/get-started).
 
+### Playground, Scripting Gallery, Layer Browser and pydeck
+
+These apps live in [examples/playground](../../../examples/playground),
+[examples/gallery](../../../examples/gallery),
+[examples/layer-browser](../../../examples/layer-browser) and
+[examples/pydeck](../../../examples/pydeck).
+
 
 ### [Website Test Apps](./website)
 
-The local v10 catalog includes these apps and selected proposal and GPU graph demos.
-
-
-### [Playground](./playground)
-
-This is the [deck.gl
-playground demo](https://deck.gl/playground), showcasing declaratively defining layers using `@deck.gl/json`.
-
-
-### [Scripting Gallery](./gallery)
-
-This contains the source of the [deck.gl
-gallery page](https://deck.gl/gallery), showcasing scripting with pre-bundled deck.gl modules.
-
-
-### [Layer Browser](./layer-browser)
-
-The Layer Browser enables testing of props for all official layers and effects.
-This is the main example used for testing layers during development of deck.gl.
+The local v10 catalog includes the website test apps and selected proposal and GPU graph demos.
 
 
 ### [Experimental Examples](./experimental)

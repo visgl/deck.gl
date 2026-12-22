@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useState} from 'react';
+import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {isArrowTable} from '@math.gl/core/arrow';
@@ -50,17 +50,9 @@ export default function App({
   const [maleRed, maleGreen, maleBlue, maleAlpha = 255] = maleColor;
   const [femaleRed, femaleGreen, femaleBlue, femaleAlpha = 255] = femaleColor;
 
-  const [map, setMap] = useState<MapRef | null>(null);
-
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={16}
-    >
-      <DeckGL map={map} device={device} deviceProps={deviceProps} widgets={widgets}>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={16}>
+      <DeckGL device={device} deviceProps={deviceProps} widgets={widgets}>
         <ScatterplotLayer
           id="scatter-plot"
           // Sample row: [-73.986022, 40.730743, 2]
