@@ -6,85 +6,12 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ## Upgrading to v10
 
-Most applications need the changes in [Dependencies](#dependencies), and the ones for the
-integration they use: [React](#react), [Mapbox and MapLibre](#mapbox-and-maplibre) or
-[standalone `Deck`](#deck-and-devices). The remaining sections apply to custom layers, effects
-and tests.
+Update every `@deck.gl/*` package to v10. If your application imports luma.gl, loaders.gl or
+math.gl directly, update those too; see [luma.gl, loaders.gl and math.gl](#lumagl-loadersgl-and-mathgl).
 
-### Dependencies
-
-#### luma.gl, loaders.gl and math.gl
-
-This applies if your application depends on luma.gl, loaders.gl or math.gl directly. Update
-luma.gl to `~10.0.6`, loaders.gl to `~5.0.10` and math.gl to `~5.0.6`. Several packages were
-merged into others, so update these imports and add the package that now contains them to your
-dependencies:
-
-| Previous import | Replacement import |
-| --- | --- |
-| `@luma.gl/webgl`, `@luma.gl/webgpu` | `@luma.gl/core/webgl`, `@luma.gl/core/webgpu` |
-| WebGL debugging tools from `@luma.gl/webgl` | `@luma.gl/core/webgl-debug` |
-| `@luma.gl/shadertools` | `@luma.gl/shaders` |
-| luma.gl glTF, effects, text, splats and Arrow rendering | The corresponding `@luma.gl/engine` subpath, such as `@luma.gl/engine/gltf` |
-| luma.gl 2D text renderer and font atlases | `@luma.gl/engine/text/2d` and `@luma.gl/engine/text/fonts` |
-| `@luma.gl/graph` `/gpu-data`, `/gpu-tables`, `/gpu-core`, `/gpu-graph` | `@luma.gl/graph/api` |
-| luma.gl graph inspectors | `@luma.gl/graph/api/diagnostics` |
-| luma.gl evaluator operations | `@luma.gl/graph/gpgpu`, and `@luma.gl/graph/gpgpu/webgpu` on WebGPU |
-| luma.gl Arrow conversion helpers | `@luma.gl/graph/arrow` |
-| luma.gl test utilities | `@luma.gl/core/test-utils` |
-| `postProcessGLTF` from loaders.gl | `@luma.gl/engine/gltf` |
-| `@loaders.gl/arrow` | `@loaders.gl/tables/arrow` |
-| `@loaders.gl/csv`, `@loaders.gl/json` | `@loaders.gl/tables/csv`, `@loaders.gl/tables/json` |
-| `@loaders.gl/loader-utils`, `@loaders.gl/schema`, `@loaders.gl/polyfills` | The corresponding subpaths of `@loaders.gl/core` |
-| `@loaders.gl/core/scan` | `@loaders.gl/core/query` |
-| `@loaders.gl/gltf`, `@loaders.gl/obj` | `@loaders.gl/scene/gltf`, `@loaders.gl/scene/obj` |
-| `DracoWorkerLoader` from `@loaders.gl/scene` | `DracoLoader` from `@loaders.gl/scene/draco` |
-| `@loaders.gl/las`, `@loaders.gl/ply` | The corresponding subpaths of `@loaders.gl/pointclouds` |
-| `@loaders.gl/mvt` | `@loaders.gl/tiles/mvt` |
-| `@loaders.gl/3d-tiles`, `@loaders.gl/i3s` | The corresponding subpaths of `@loaders.gl/tiles-3d` |
-| 3D Tiles types and sources from `@loaders.gl/tiles` or `@loaders.gl/tiles-3d` | `@loaders.gl/tiles-3d/tileset`, `@loaders.gl/tiles-3d/tiles-3d-source`, `@loaders.gl/tiles-3d/i3s-source` |
-| `@loaders.gl/terrain` | `@loaders.gl/raster/terrain` |
-| `@loaders.gl/wms` | `@loaders.gl/ogc/wms` |
-| `ImageSource`, `WMSSource` values from `@loaders.gl/ogc/wms` | `@loaders.gl/ogc/wms/bundled` |
-| `ImageLoader` from `@loaders.gl/images`, as a bundled parser | `@loaders.gl/images/image/bundled` |
-| `@loaders.gl/gis` `geojsonToBinary`, `binaryToGeojson` | `convertGeojsonToBinaryFeatureCollection`, `convertBinaryFeatureCollectionToGeojson` from `@loaders.gl/core/geoarrow` |
-| `@math.gl/core` matrix and vector classes, and `vec3`, `mat4` and the other namespaces | `@math.gl/core/matrix` |
-| `@math.gl/types` | `@math.gl/core/types` |
-| `@math.gl/arrow` | `@math.gl/core/arrow` |
-| `@math.gl/web-mercator` | `@math.gl/geospatial/web-mercator` |
-| `@math.gl/projection` | `@math.gl/geospatial/projection` |
-| `@math.gl/geospatial/projection/core` | `@math.gl/geospatial/projection-core` |
-| `@math.gl/polygon`, `@math.gl/culling` | `@math.gl/geometry/polygon`, `@math.gl/geometry/culling` |
-| `@math.gl/sun` | `@math.gl/earth/sun` |
-| `@math.gl/sql` | `@math.gl/sql/query` |
-| `@math.gl/expressions` | `@math.gl/sql/expressions` |
-| `@math.gl/expressions/sql`, `@math.gl/expressions/arrow` | `@math.gl/sql/parser`, `@math.gl/sql/arrow` |
-
-Replace `WINDING.CLOCKWISE` and `WINDING.COUNTER_CLOCKWISE` with the strings `'clockwise'` and
-`'counter-clockwise'`.
-
-Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. If you
-load glTF with `createScenegraphsFromGLTF`, destroy the returned asset to release its geometry and
-materials.
-
-#### Loader options
-
-This applies if you pass `loadOptions` that are shared by all loaders, such as `fetch`. Move them
-under `core`. A top-level `loadOptions.fetch` is ignored, so headers such as an API key are not
-sent:
-
-```ts
-new Tile3DLayer({
-  loadOptions: {
-    // Before: fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
-    core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
-  }
-});
-```
-
-If you set `loadOptions.tileset.maximumMemoryUsage` on a `Tile3DLayer`, in megabytes, replace it
-with `cacheBytes`, in bytes. The old option is ignored. See
-[Load Options](./developer-guide/base-maps/using-with-3d-tiles.md#load-options).
+The first sections cover the changes most applications need: [standalone `Deck`](#deck-and-devices),
+[React](#react) and [Mapbox and MapLibre](#mapbox-and-maplibre). Later sections move from layer
+and view APIs to effects, custom layers and tests.
 
 ### Deck and devices
 
@@ -103,20 +30,6 @@ methods, or draw [custom layers with GLSL shaders](#custom-glsl-layers). On WebG
 [Device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
 The Mapbox, MapLibre and Google Maps overlays keep WebGL2.
-
-#### Custom GLSL layers
-
-This applies if you write a custom layer, or create a `Model` from `getShaders()`, with GLSL shaders
-only, and let a standalone `Deck` pick its device. On WebGPU the layer fails to draw, with a
-`luma.gl assertion failed` error from `GPUVectorModel` followed by
-`Cannot read properties of undefined (reading 'shaderInputs')`. Request WebGL2:
-
-```ts
-new Deck({deviceProps: {type: 'webgl'}, layers: [new MyGLSLLayer()]});
-```
-
-To run the layer on WebGPU too, return WGSL shader code as `source` from `getShaders()`, next to
-`vs` and `fs`.
 
 #### Switching devices
 
@@ -281,6 +194,106 @@ remove its `viewId`. See Using Widgets for
 [Mapbox](./api-reference/mapbox/mapbox-overlay.md#using-widgets) and
 [MapLibre](./api-reference/maplibre/overview.md#using-widgets).
 
+### Layers and extensions
+
+#### Removed layer props
+
+This applies if you set one of these props, deprecated since v7 and v8. They are removed and have
+no effect:
+
+| Layer | Removed | Use |
+| --- | --- | --- |
+| `ScatterplotLayer` | `strokeWidth` | `getLineWidth` |
+| `ScatterplotLayer` | `outline` | `stroked` |
+| `ScatterplotLayer`, `ColumnLayer`, `GridCellLayer` | `getColor` | `getFillColor` and `getLineColor` |
+| `PointCloudLayer` | `radiusPixels` | `pointSize` |
+| `TextLayer` | `backgroundColor` | `background` and `getBackgroundColor` |
+| `PathLayer`, `TripsLayer` | `rounded` | `jointRounded` and `capRounded` |
+| `GeoJsonLayer` | `getRadius` | `getPointRadius` |
+
+deck.gl also no longer logs a message for these props, which stopped working in v7 and v8. They
+are ignored:
+
+| Where | Removed | Use |
+| --- | --- | --- |
+| `Deck` | `onLayerHover`, `onLayerClick` | `onHover`, `onClick` |
+| Any layer | Attributes passed as layer props | `data.attributes` |
+| `shaderAttributes` definition | `offset` | `vertexOffset` or `elementOffset` |
+| `PolygonLayer` | `getLineDashArray` | [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) and `getDashArray` |
+| `Tile3DLayer` | `onTileLoadFail` | `onTileError` |
+| `TerrainLayer` | `workerUrl` | `loadOptions.terrain.workerUrl` |
+
+#### Removed APIs
+
+This applies if you use one of these APIs. Replace it as shown:
+
+| Removed | Use |
+| --- | --- |
+| `GreatCircleLayer` | [`ArcLayer`](./api-reference/layers/arc-layer.md) with `greatCircle: true` and `getHeight: 0` |
+| `GreatCircleLayerProps` | `ArcLayerProps` |
+| `OPERATION` export | The strings `'draw'`, `'mask'` or `'terrain'` in the `operation` prop |
+| `Layer.isPickable()` | `layer.props.pickable && layer.props.visible` |
+| `layer.state.attributeManager` | [`layer.getAttributeManager()`](./api-reference/core/layer.md#getattributemanager) |
+| `Tile3DLayer` `loader` prop | [`loaders`](./api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]` |
+| `compare: true` on a `'function'` prop in a custom layer's `defaultProps` | `ignore: false` |
+| `_Component` and `_ComponentState` from `@deck.gl/core` | No replacement |
+
+#### Deprecated `parameters` and `getPolygonOffset`
+
+This applies if you set the [`parameters`](./api-reference/core/layer.md#parameters) or
+`getPolygonOffset` layer props. Both are deprecated and keep working. Replace
+`getPolygonOffset: null` with `autoDepthBias: false`. Pass GPU parameters as luma.gl strings, such
+as `blendColorSrcFactor: 'src-alpha'`, instead of WebGL constants.
+
+#### `A5Layer`
+
+This applies if you use `A5Layer`. It now uses [A5](https://a5geo.org) v1, which changes the cell
+index. See the [A5 upgrade guide](https://a5geo.org/docs/upgrade-guide).
+
+#### `BrushingExtension`
+
+This applies if you set `brushingRadius` on `MapView` and view the map below zoom 12. The radius
+is now measured in meters at every zoom, so the brushing circle is larger by 1/cos(latitude), for
+example 2 times at 60°. Lower a radius that you tuned at low zoom.
+
+#### `MaskExtension` on `HeatmapLayer`
+
+This applies if you use [`MaskExtension`](./api-reference/extensions/mask-extension.md) on a
+`HeatmapLayer`. The mask now removes source points outside it, instead of clipping the rendered
+heatmap. To clip the rendered heatmap, set `maskByInstance: false`.
+
+#### `PathStyleExtension` shaders
+
+This applies if a custom shader injection reads `geometry.uv.y` in a `PathLayer` with
+[`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) dashes. It is now the
+distance along the segment, as without dashes. For the dash coordinate, read the position from `vDashSegment.x`
+and the segment length from `vDashSegment.y`, under `#ifdef DASH_ENABLED`.
+
+#### Widget ids
+
+This applies if you give a widget an `id` of `''` or `null`. It now gets the widget's default id,
+as a widget without an `id` does. To show two widgets of the same type, give each a distinct,
+non-empty `id`.
+
+### Loader options
+
+This applies if you pass `loadOptions` that are shared by all loaders, such as `fetch`. Move them
+under `core`. A top-level `loadOptions.fetch` is ignored, so headers such as an API key are not
+sent:
+
+```ts
+new Tile3DLayer({
+  loadOptions: {
+    // Before: fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}
+    core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
+  }
+});
+```
+
+If you set `loadOptions.tileset.maximumMemoryUsage` on a `Tile3DLayer`, in megabytes, replace it
+with `cacheBytes`, in bytes. The old option is ignored. See
+[Load Options](./developer-guide/base-maps/using-with-3d-tiles.md#load-options).
+
 ### Views and coordinates
 
 #### `GlobeView`
@@ -375,87 +388,6 @@ This applies if you set a View's [`clearColor`](./api-reference/core/view.md#cle
 zero alpha, such as `[0, 0, 0, 0]`. It now clears to transparent. To keep an opaque clear, pass
 alpha `255` or leave it out.
 
-### Layers and extensions
-
-#### Removed layer props
-
-This applies if you set one of these props, deprecated since v7 and v8. They are removed and have
-no effect:
-
-| Layer | Removed | Use |
-| --- | --- | --- |
-| `ScatterplotLayer` | `strokeWidth` | `getLineWidth` |
-| `ScatterplotLayer` | `outline` | `stroked` |
-| `ScatterplotLayer`, `ColumnLayer`, `GridCellLayer` | `getColor` | `getFillColor` and `getLineColor` |
-| `PointCloudLayer` | `radiusPixels` | `pointSize` |
-| `TextLayer` | `backgroundColor` | `background` and `getBackgroundColor` |
-| `PathLayer`, `TripsLayer` | `rounded` | `jointRounded` and `capRounded` |
-| `GeoJsonLayer` | `getRadius` | `getPointRadius` |
-
-deck.gl also no longer logs a message for these props, which stopped working in v7 and v8. They
-are ignored:
-
-| Where | Removed | Use |
-| --- | --- | --- |
-| `Deck` | `onLayerHover`, `onLayerClick` | `onHover`, `onClick` |
-| Any layer | Attributes passed as layer props | `data.attributes` |
-| `shaderAttributes` definition | `offset` | `vertexOffset` or `elementOffset` |
-| `PolygonLayer` | `getLineDashArray` | [`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) and `getDashArray` |
-| `Tile3DLayer` | `onTileLoadFail` | `onTileError` |
-| `TerrainLayer` | `workerUrl` | `loadOptions.terrain.workerUrl` |
-
-#### Removed APIs
-
-This applies if you use one of these APIs. Replace it as shown:
-
-| Removed | Use |
-| --- | --- |
-| `GreatCircleLayer` | [`ArcLayer`](./api-reference/layers/arc-layer.md) with `greatCircle: true` and `getHeight: 0` |
-| `GreatCircleLayerProps` | `ArcLayerProps` |
-| `OPERATION` export | The strings `'draw'`, `'mask'` or `'terrain'` in the `operation` prop |
-| `Layer.isPickable()` | `layer.props.pickable && layer.props.visible` |
-| `layer.state.attributeManager` | [`layer.getAttributeManager()`](./api-reference/core/layer.md#getattributemanager) |
-| `Tile3DLayer` `loader` prop | [`loaders`](./api-reference/geo-layers/tile-3d-layer.md#loaders), for example `loaders: [I3SLoader]` |
-| `compare: true` on a `'function'` prop in a custom layer's `defaultProps` | `ignore: false` |
-| `_Component` and `_ComponentState` from `@deck.gl/core` | No replacement |
-
-#### Deprecated `parameters` and `getPolygonOffset`
-
-This applies if you set the [`parameters`](./api-reference/core/layer.md#parameters) or
-`getPolygonOffset` layer props. Both are deprecated and keep working. Replace
-`getPolygonOffset: null` with `autoDepthBias: false`. Pass GPU parameters as luma.gl strings, such
-as `blendColorSrcFactor: 'src-alpha'`, instead of WebGL constants.
-
-#### `A5Layer`
-
-This applies if you use `A5Layer`. It now uses [A5](https://a5geo.org) v1, which changes the cell
-index. See the [A5 upgrade guide](https://a5geo.org/docs/upgrade-guide).
-
-#### `BrushingExtension`
-
-This applies if you set `brushingRadius` on `MapView` and view the map below zoom 12. The radius
-is now measured in meters at every zoom, so the brushing circle is larger by 1/cos(latitude), for
-example 2 times at 60°. Lower a radius that you tuned at low zoom.
-
-#### `MaskExtension` on `HeatmapLayer`
-
-This applies if you use [`MaskExtension`](./api-reference/extensions/mask-extension.md) on a
-`HeatmapLayer`. The mask now removes source points outside it, instead of clipping the rendered
-heatmap. To clip the rendered heatmap, set `maskByInstance: false`.
-
-#### `PathStyleExtension` shaders
-
-This applies if a custom shader injection reads `geometry.uv.y` in a `PathLayer` with
-[`PathStyleExtension`](./api-reference/extensions/path-style-extension.md) dashes. It is now the
-distance along the segment, as without dashes. For the dash coordinate, read the position from `vDashSegment.x`
-and the segment length from `vDashSegment.y`, under `#ifdef DASH_ENABLED`.
-
-#### Widget ids
-
-This applies if you give a widget an `id` of `''` or `null`. It now gets the widget's default id,
-as a widget without an `id` does. To show two widgets of the same type, give each a distinct,
-non-empty `id`.
-
 ### Effects and lighting
 
 #### Shadows
@@ -503,7 +435,75 @@ This applies if you write a custom `Effect` or call `LayersPass.render()`. Renam
 render option to `framebuffer` in `PreRenderOptions`, `PostRenderOptions` and
 `LayersPassRenderOptions`.
 
+### luma.gl, loaders.gl and math.gl
+
+This applies if your application depends on luma.gl, loaders.gl or math.gl directly. Update
+luma.gl to `~10.0.6`, loaders.gl to `~5.0.10` and math.gl to `~5.0.6`. Several packages were
+merged into others, so update these imports and add the package that now contains them to your
+dependencies:
+
+| Previous import | Replacement import |
+| --- | --- |
+| `@luma.gl/webgl`, `@luma.gl/webgpu` | `@luma.gl/core/webgl`, `@luma.gl/core/webgpu` |
+| WebGL debugging tools from `@luma.gl/webgl` | `@luma.gl/core/webgl-debug` |
+| `@luma.gl/shadertools` | `@luma.gl/shaders` |
+| luma.gl glTF, effects, text, splats and Arrow rendering | The corresponding `@luma.gl/engine` subpath, such as `@luma.gl/engine/gltf` |
+| luma.gl 2D text renderer and font atlases | `@luma.gl/engine/text/2d` and `@luma.gl/engine/text/fonts` |
+| `@luma.gl/graph` `/gpu-data`, `/gpu-tables`, `/gpu-core`, `/gpu-graph` | `@luma.gl/graph/api` |
+| luma.gl graph inspectors | `@luma.gl/graph/api/diagnostics` |
+| luma.gl evaluator operations | `@luma.gl/graph/gpgpu`, and `@luma.gl/graph/gpgpu/webgpu` on WebGPU |
+| luma.gl Arrow conversion helpers | `@luma.gl/graph/arrow` |
+| luma.gl test utilities | `@luma.gl/core/test-utils` |
+| `postProcessGLTF` from loaders.gl | `@luma.gl/engine/gltf` |
+| `@loaders.gl/arrow` | `@loaders.gl/tables/arrow` |
+| `@loaders.gl/csv`, `@loaders.gl/json` | `@loaders.gl/tables/csv`, `@loaders.gl/tables/json` |
+| `@loaders.gl/loader-utils`, `@loaders.gl/schema`, `@loaders.gl/polyfills` | The corresponding subpaths of `@loaders.gl/core` |
+| `@loaders.gl/core/scan` | `@loaders.gl/core/query` |
+| `@loaders.gl/gltf`, `@loaders.gl/obj` | `@loaders.gl/scene/gltf`, `@loaders.gl/scene/obj` |
+| `DracoWorkerLoader` from `@loaders.gl/scene` | `DracoLoader` from `@loaders.gl/scene/draco` |
+| `@loaders.gl/las`, `@loaders.gl/ply` | The corresponding subpaths of `@loaders.gl/pointclouds` |
+| `@loaders.gl/mvt` | `@loaders.gl/tiles/mvt` |
+| `@loaders.gl/3d-tiles`, `@loaders.gl/i3s` | The corresponding subpaths of `@loaders.gl/tiles-3d` |
+| 3D Tiles types and sources from `@loaders.gl/tiles` or `@loaders.gl/tiles-3d` | `@loaders.gl/tiles-3d/tileset`, `@loaders.gl/tiles-3d/tiles-3d-source`, `@loaders.gl/tiles-3d/i3s-source` |
+| `@loaders.gl/terrain` | `@loaders.gl/raster/terrain` |
+| `@loaders.gl/wms` | `@loaders.gl/ogc/wms` |
+| `ImageSource`, `WMSSource` values from `@loaders.gl/ogc/wms` | `@loaders.gl/ogc/wms/bundled` |
+| `ImageLoader` from `@loaders.gl/images`, as a bundled parser | `@loaders.gl/images/image/bundled` |
+| `@loaders.gl/gis` `geojsonToBinary`, `binaryToGeojson` | `convertGeojsonToBinaryFeatureCollection`, `convertBinaryFeatureCollectionToGeojson` from `@loaders.gl/core/geoarrow` |
+| `@math.gl/core` matrix and vector classes, and `vec3`, `mat4` and the other namespaces | `@math.gl/core/matrix` |
+| `@math.gl/types` | `@math.gl/core/types` |
+| `@math.gl/arrow` | `@math.gl/core/arrow` |
+| `@math.gl/web-mercator` | `@math.gl/geospatial/web-mercator` |
+| `@math.gl/projection` | `@math.gl/geospatial/projection` |
+| `@math.gl/geospatial/projection/core` | `@math.gl/geospatial/projection-core` |
+| `@math.gl/polygon`, `@math.gl/culling` | `@math.gl/geometry/polygon`, `@math.gl/geometry/culling` |
+| `@math.gl/sun` | `@math.gl/earth/sun` |
+| `@math.gl/sql` | `@math.gl/sql/query` |
+| `@math.gl/expressions` | `@math.gl/sql/expressions` |
+| `@math.gl/expressions/sql`, `@math.gl/expressions/arrow` | `@math.gl/sql/parser`, `@math.gl/sql/arrow` |
+
+Replace `WINDING.CLOCKWISE` and `WINDING.COUNTER_CLOCKWISE` with the strings `'clockwise'` and
+`'counter-clockwise'`.
+
+Replace `delete()` with `destroy()` on GPU resources such as textures and framebuffers. If you
+load glTF with `createScenegraphsFromGLTF`, destroy the returned asset to release its geometry and
+materials.
+
 ### Custom layers and shaders
+
+#### Custom GLSL layers
+
+This applies if you write a custom layer, or create a `Model` from `getShaders()`, with GLSL shaders
+only, and let a standalone `Deck` pick its device. On WebGPU the layer fails to draw, with a
+`luma.gl assertion failed` error from `GPUVectorModel` followed by
+`Cannot read properties of undefined (reading 'shaderInputs')`. Request WebGL2:
+
+```ts
+new Deck({deviceProps: {type: 'webgl'}, layers: [new MyGLSLLayer()]});
+```
+
+To run the layer on WebGPU too, return WGSL shader code as `source` from `getShaders()`, next to
+`vs` and `fs`.
 
 #### Custom layer draws
 
@@ -639,49 +639,6 @@ device like `Deck`. To keep WebGL2 reference images or run GLSL-only layers, pas
 ```ts
 new SnapshotTestRunner({deviceProps: {type: 'webgl'}});
 ```
-
-### Changes since the v10 alpha releases
-
-These apply only to applications that adopted APIs from a v10 alpha.
-
-#### Controller transitions
-
-Replace `Controller.getTransitionTarget()` with the experimental
-[`Controller._getTransitionTarget()`](./api-reference/core/controller.md#_gettransitiontarget).
-The original method is deprecated.
-
-#### Classic tile layer exports
-
-If you imported the tileset classes without the underscore, restore it. The 9.x names
-`_Tileset2D`, `_Tile2DHeader`, `_Tileset2DProps` and `_TileLoadProps` remain. To keep an
-existing subclass unchanged, import with an alias:
-
-```ts
-import {_Tileset2D as Tileset2D} from '@deck.gl/geo-layers';
-```
-
-The helper types `_Tileset2DAdapter`, `_Tileset2DListener`, `_Tileset2DTileContext`,
-`_Tileset2DTraversalContext` and `_RefinementStrategy` also take the underscore. See
-[Tileset2D](./api-reference/geo-layers/tileset-2d.md).
-
-#### `Tile2DLayer` and `MVT2DLayer`
-
-If you use the experimental [`Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) or
-[`MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md), import `Tileset2D` and `Tile2D` from
-`@loaders.gl/tiles/tileset-2d`, version 5.0.9 or later, and update external tilesets and `TilesetClass`
-subclasses to it. `TileLayer` and `MVTLayer` keep deck.gl's tileset.
-
-- Replace `Tile2DHeader` with `Tile2D` in callbacks. Read `tile.isSettled` for completed requests
-  and `tile.contentReady` for successful ones.
-- In traversal overrides, read the viewport from `options.viewState`, and set `lodStrategy` on the
-  layer.
-- In [refinement callbacks](./api-reference/geo-layers/tileset-2d.md#refinement), call
-  `setVisible(tile, visible)` instead of assigning `tile.isVisible`.
-
-#### SQL accessor functions
-
-If you declared custom SQL functions named `LIST_EXTRACT` or `STRUCT_EXTRACT`, rename them and
-their call sites. math.gl now provides both.
 
 ## Upgrading to v9.4
 
