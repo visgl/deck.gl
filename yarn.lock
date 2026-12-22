@@ -580,6 +580,7 @@ __metadata:
     maplibre-gl-v4: "npm:maplibre-gl@4.5.1"
     maplibre-gl-v5: "npm:maplibre-gl@5.0.0"
     maplibre-gl-v6: "npm:maplibre-gl@6.0.0"
+    maplibre-gl-v6-22: "npm:maplibre-gl@6.22.0"
   peerDependencies:
     "@deck.gl/core": ~10.0.0-alpha
     "@luma.gl/core": ~10.0.6
@@ -8322,6 +8323,33 @@ __metadata:
     tinyqueue: "npm:^3.0.0"
     vt-pbf: "npm:^3.1.3"
   checksum: 10c0/ce3065685e70b97ca76c567a79d364e1a76095fd5950d048cf0e714de94fee4edd17da627090307b8065fccf64d1aa2c60cc595a605379a8d292a5e3273aecb6
+  languageName: node
+  linkType: hard
+
+"maplibre-gl-v6-22@npm:maplibre-gl@6.22.0":
+  version: 6.22.0
+  resolution: "maplibre-gl@npm:6.22.0"
+  dependencies:
+    "@mapbox/point-geometry": "npm:^1.1.0"
+    "@mapbox/tiny-sdf": "npm:^2.3.0"
+    "@mapbox/unitbezier": "npm:^1.0.0"
+    "@mapbox/vector-tile": "npm:^3.0.0"
+    "@maplibre/geojson-vt": "npm:^7.0.1"
+    "@maplibre/maplibre-gl-style-spec": "npm:^27.0.0"
+    "@maplibre/mlt": "npm:^1.4.0"
+    "@maplibre/vt-pbf": "npm:^4.3.3"
+    "@types/geojson": "npm:^7946.0.16"
+    bidi-js: "npm:^1.1.0"
+    earcut: "npm:^3.2.4"
+    gl-matrix: "npm:^3.4.4"
+    kdbush: "npm:^4.1.0"
+    murmurhash-js: "npm:^1.0.0"
+    pbf: "npm:^5.2.1"
+    potpack: "npm:^2.1.0"
+    quickselect: "npm:^3.0.0"
+    tinyqueue: "npm:^3.0.0"
+    zustand: "npm:^5.1.0"
+  checksum: 10c0/bd70f33865941babc3ac4fa9ae847c00ecd7ced8270affbb1a792ccb6e7aac3f1b193cbaebf2ff8b36d18ef1ee389583140ee1c86f8e9598cce9bd6ef0f642e4
   languageName: node
   linkType: hard
 
