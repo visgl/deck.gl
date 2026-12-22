@@ -805,7 +805,7 @@ The function receives two arguments:
 
 #### `parameters` (object, optional)[​](#parameters "Direct link to parameters")
 
-Deprecated. Existing values still apply while rendering this layer. Custom layers that issue their own model draws can supply draw-scoped pipeline parameters through `Model.draw()`.
+GPU parameters such as blending, depth testing and face culling, applied while this layer draws. For example, `parameters: {depthCompare: 'always'}` draws the layer over the layers before it. These values take precedence over the `parameters` of `Deck` and the view, and over parameters set on the layer's models, such as a glTF material's blending.
 
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
@@ -817,7 +817,7 @@ deck.gl supplies a constant depth bias based on the layer index so that coplanar
 
 #### `getPolygonOffset` (Function, optional)[​](#getpolygonoffset "Direct link to getpolygonoffset")
 
-Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset can still be set through the legacy `parameters` prop with `depthBiasSlopeScale` for the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and return `[factor, units]`. deck.gl rounds the units to an integer on both backends. `getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses the legacy callback.
+Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset can be set through the [`parameters`](#parameters) prop with `depthBiasSlopeScale` for the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and return `[factor, units]`. deck.gl rounds the units to an integer on both backends. `getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses the legacy callback.
 
 #### `transitions` (object, optional)[​](#transitions "Direct link to transitions")
 
