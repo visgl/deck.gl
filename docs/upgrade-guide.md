@@ -8,7 +8,7 @@ description: "Breaking changes, removals and deprecations for each deck.gl relea
 
 ### Billboard path widths
 
-`PathLayer` with `billboard: true` now draws the requested width instead of multiplying it by the camera's focal distance. In a default `MapView`, billboard paths previously drew 1.5 times too wide. Remove any `widthScale` compensation for this behavior. `widthMinPixels`, `widthMaxPixels` and `PathStyleExtension` dash units follow the corrected width on both WebGL and WebGPU.
+Applies if you use `PathLayer` with `billboard: true`. Billboard paths now draw at the requested width. They used to draw 1.5 times too wide in a default `MapView`. If you lowered `widthScale` or the widths to make up for it, restore them.
 
 ### Switching devices
 
