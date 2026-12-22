@@ -90,8 +90,9 @@ fn getAngularDistance(source: vec2<f32>, targetPosition: vec2<f32>) -> f32 {
   return 2.0 * asin(sqrt(a));
 }
 
-// Below this angular distance (about 640 m), the great circle stays within 5 mm of the straight line
-// in longitude and latitude, and 32-bit spherical interpolation can't resolve the segments.
+// When both the angular distance and the longitude difference are below this angle (about 640 m),
+// the great circle stays within 4 mm of the straight line in longitude and latitude, and 32-bit
+// spherical interpolation can't resolve the segments.
 const SHORT_ARC_ANGLE: f32 = 1e-4;
 
 // Longitude and latitude offset from source to target, including the 64-bit low parts.
@@ -101,11 +102,15 @@ fn getShortArcOffset(
   targetPosition: vec3<f32>,
   targetPosition64Low: vec3<f32>
 ) -> vec2<f32> {
-  var offset = (targetPosition.xy - sourcePosition.xy) +
-    (targetPosition64Low.xy - sourcePosition64Low.xy);
-  // Cross the antimeridian the short way
+  var offset = targetPosition.xy - sourcePosition.xy;
+  // Cross the antimeridian the short way, before adding the low parts that a sum near 360 would lose
   offset.x -= 360.0 * round(offset.x / 360.0);
-  return offset;
+  return offset + (targetPosition64Low.xy - sourcePosition64Low.xy);
+}
+
+// Wraps a longitude into [-180, 180]
+fn wrapLongitude(longitude: f32) -> f32 {
+  return longitude - 360.0 * round(longitude / 360.0);
 }
 
 fn interpolateGreatCircle(
@@ -173,10 +178,46 @@ fn vertexMain(
   ) {
     let source = project_globe_(vec3<f32>(attributes.instanceSourcePositions.xy, 0.0));
     let targetPosition = project_globe_(vec3<f32>(attributes.instanceTargetPositions.xy, 0.0));
-    let angularDistance = getAngularDistance(
+    var angularDistance = getAngularDistance(
       attributes.instanceSourcePositions.xy,
       attributes.instanceTargetPositions.xy
     );
+    let shortArcOffset = getShortArcOffset(
+      attributes.instanceSourcePositions,
+      attributes.instanceSourcePositions64Low,
+      attributes.instanceTargetPositions,
+      attributes.instanceTargetPositions64Low
+    );
+    let isShortArc =
+      angularDistance < SHORT_ARC_ANGLE && abs(radians(shortArcOffset.x)) < SHORT_ARC_ANGLE;
+    let shortArcSource = vec2<f32>(
+      wrapLongitude(attributes.instanceSourcePositions.x),
+      attributes.instanceSourcePositions.y
+    );
+    let sourcePosition64Low = attributes.instanceSourcePositions64Low.xy;
+    var shortArcCrossing = 0.0;
+    var shortArcCrossingRatio = -1.0;
+    if (isShortArc) {
+      // The 32-bit endpoints can round to the same point, so measure the arc from the offset
+      angularDistance = length(
+        radians(shortArcOffset) * vec2<f32>(cos(radians(shortArcSource.y)), 1.0)
+      );
+
+      // Split at the antimeridian where the exact longitude crosses it, as flat arcs do. The 32-bit
+      // longitudes are too coarse near 180 to locate the crossing.
+      let positiveRatio =
+        ((180.0 - shortArcSource.x) - sourcePosition64Low.x) / shortArcOffset.x;
+      let negativeRatio =
+        ((-180.0 - shortArcSource.x) - sourcePosition64Low.x) / shortArcOffset.x;
+      let crossesPositive = positiveRatio >= 0.0 && positiveRatio <= 1.0;
+      shortArcCrossing = select(-180.0, 180.0, crossesPositive);
+      shortArcCrossingRatio = select(negativeRatio, positiveRatio, crossesPositive);
+      if (previousRatio <= shortArcCrossingRatio && nextRatio > shortArcCrossingRatio) {
+        isValid = 0.0;
+        indexDirection = select(-1.0, 1.0, segmentRatio > shortArcCrossingRatio);
+        segmentRatio = shortArcCrossingRatio;
+      }
+    }
 
     let previousPosition = interpolateGreatCircle(
       attributes.instanceSourcePositions,
@@ -206,9 +247,8 @@ fn vertexMain(
       attributes.instanceHeights
     );
 
-    let isShortArc = angularDistance < SHORT_ARC_ANGLE;
     if (isShortArc) {
-      // Short arcs are not split at the antimeridian
+      // Already split above
     } else if (abs(currentPosition.x - previousPosition.x) > 180.0) {
       indexDirection = -1.0;
       isValid = 0.0;
@@ -219,7 +259,7 @@ fn vertexMain(
     nextPosition = select(nextPosition, previousPosition, indexDirection < 0.0);
     nextRatio = select(nextRatio, previousRatio, indexDirection < 0.0);
 
-    if (isValid == 0.0) {
+    if (isValid == 0.0 && !isShortArc) {
       // Split at the antimeridian.
       nextPosition.x += select(360.0, -360.0, nextPosition.x > 0.0);
       let ratio = (
@@ -241,25 +281,35 @@ fn vertexMain(
     );
 
     if (isShortArc) {
-      // Interpolate linearly and keep the rounding error of the 32-bit result in the low part
-      let offset = getShortArcOffset(
-        attributes.instanceSourcePositions,
-        attributes.instanceSourcePositions64Low,
-        attributes.instanceTargetPositions,
-        attributes.instanceTargetPositions64Low
-      );
-      let sourcePosition = attributes.instanceSourcePositions.xy;
-      let sourcePosition64Low = attributes.instanceSourcePositions64Low.xy;
-      currentPosition = vec3<f32>(sourcePosition + offset * segmentRatio, currentPosition.z);
-      nextPosition = vec3<f32>(sourcePosition + offset * nextRatio, nextPosition.z);
+      // Interpolate linearly and keep the rounding error of each 32-bit position in its low part
+      let currentOffset = shortArcOffset * segmentRatio;
+      let nextOffset = shortArcOffset * nextRatio;
+      currentPosition = vec3<f32>(shortArcSource + currentOffset, currentPosition.z);
+      nextPosition = vec3<f32>(shortArcSource + nextOffset, nextPosition.z);
       currentPosition64Low = vec3<f32>(
-        (sourcePosition - currentPosition.xy) + offset * segmentRatio + sourcePosition64Low,
+        (shortArcSource - currentPosition.xy) + currentOffset + sourcePosition64Low,
         currentPosition64Low.z
       );
       nextPosition64Low = vec3<f32>(
-        (sourcePosition - nextPosition.xy) + offset * nextRatio + sourcePosition64Low,
+        (shortArcSource - nextPosition.xy) + nextOffset + sourcePosition64Low,
         nextPosition64Low.z
       );
+
+      // Move the part of the arc outside [-180, 180] across the antimeridian
+      let isCrossing = shortArcCrossingRatio >= 0.0 && shortArcCrossingRatio <= 1.0;
+      let isLeaving = shortArcOffset.x * shortArcCrossing > 0.0;
+      let isCurrentAfter = select(
+        segmentRatio > shortArcCrossingRatio,
+        indexDirection > 0.0,
+        isValid == 0.0
+      );
+      let isNextAfter = nextRatio > shortArcCrossingRatio;
+      if (isCrossing && isCurrentAfter == isLeaving) {
+        currentPosition.x -= 2.0 * shortArcCrossing;
+      }
+      if (isCrossing && isNextAfter == isLeaving) {
+        nextPosition.x -= 2.0 * shortArcCrossing;
+      }
     }
     let currentProjection = project_position_to_clipspace_and_commonspace(
       currentPosition,

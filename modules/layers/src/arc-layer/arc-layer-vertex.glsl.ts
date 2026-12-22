@@ -84,17 +84,22 @@ vec3 interpolateFlat(vec3 source, vec3 target, float segmentRatio) {
  * http://www.movable-type.co.uk/scripts/latlong.html
  */
 
-// Below this angular distance (about 640 m), the great circle stays within 5 mm of the straight line
-// in longitude and latitude, and 32-bit spherical interpolation can't resolve the segments.
+// When both the angular distance and the longitude difference are below this angle (about 640 m),
+// the great circle stays within 4 mm of the straight line in longitude and latitude, and 32-bit
+// spherical interpolation can't resolve the segments.
 const float SHORT_ARC_ANGLE = 1e-4;
 
 // Longitude and latitude offset from source to target, including the 64-bit low parts.
 vec2 getShortArcOffset() {
-  vec2 offset = (instanceTargetPositions.xy - instanceSourcePositions.xy) +
-    (instanceTargetPositions64Low.xy - instanceSourcePositions64Low.xy);
-  // Cross the antimeridian the short way
+  vec2 offset = instanceTargetPositions.xy - instanceSourcePositions.xy;
+  // Cross the antimeridian the short way, before adding the low parts that a sum near 360 would lose
   offset.x -= 360.0 * round(offset.x / 360.0);
-  return offset;
+  return offset + (instanceTargetPositions64Low.xy - instanceSourcePositions64Low.xy);
+}
+
+// Wraps a longitude into [-180, 180]
+float wrapLongitude(float longitude) {
+  return longitude - 360.0 * round(longitude / 360.0);
 }
 float getAngularDist (vec2 source, vec2 target) {
   vec2 sourceRadians = radians(source);
@@ -163,14 +168,36 @@ void main(void) {
     source = project_globe_(vec3(instanceSourcePositions.xy, 0.0));
     target = project_globe_(vec3(instanceTargetPositions.xy, 0.0));
     float angularDist = getAngularDist(instanceSourcePositions.xy, instanceTargetPositions.xy);
+    vec2 shortArcOffset = getShortArcOffset();
+    bool isShortArc =
+      angularDist < SHORT_ARC_ANGLE && abs(radians(shortArcOffset.x)) < SHORT_ARC_ANGLE;
+    vec2 shortArcSource = vec2(wrapLongitude(instanceSourcePositions.x), instanceSourcePositions.y);
+    float shortArcCrossing = 0.0;
+    float shortArcCrossingRatio = -1.0;
+    if (isShortArc) {
+      // The 32-bit endpoints can round to the same point, so measure the arc from the offset
+      angularDist = length(radians(shortArcOffset) * vec2(cos(radians(shortArcSource.y)), 1.0));
+
+      // Split at the antimeridian where the exact longitude crosses it, as flat arcs do. The 32-bit
+      // longitudes are too coarse near 180 to locate the crossing.
+      float positiveRatio = ((180.0 - shortArcSource.x) - instanceSourcePositions64Low.x) / shortArcOffset.x;
+      float negativeRatio = ((-180.0 - shortArcSource.x) - instanceSourcePositions64Low.x) / shortArcOffset.x;
+      bool crossesPositive = positiveRatio >= 0.0 && positiveRatio <= 1.0;
+      shortArcCrossing = crossesPositive ? 180.0 : -180.0;
+      shortArcCrossingRatio = crossesPositive ? positiveRatio : negativeRatio;
+      if (prevSegmentRatio <= shortArcCrossingRatio && nextSegmentRatio > shortArcCrossingRatio) {
+        isValid = 0.0;
+        indexDir = segmentRatio > shortArcCrossingRatio ? 1.0 : -1.0;
+        segmentRatio = shortArcCrossingRatio;
+      }
+    }
 
     vec3 prevPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, prevSegmentRatio);
     vec3 currPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, segmentRatio);
     vec3 nextPos = interpolateGreatCircle(instanceSourcePositions, instanceTargetPositions, source, target, angularDist, nextSegmentRatio);
 
-    bool isShortArc = angularDist < SHORT_ARC_ANGLE;
     if (isShortArc) {
-      // Short arcs are not split at the antimeridian
+      // Already split above
     } else if (abs(currPos.x - prevPos.x) > 180.0) {
       indexDir = -1.0;
       isValid = 0.0;
@@ -181,7 +208,7 @@ void main(void) {
     nextPos = indexDir < 0.0 ? prevPos : nextPos;
     nextSegmentRatio = indexDir < 0.0 ? prevSegmentRatio : nextSegmentRatio;
 
-    if (isValid == 0.0) {
+    if (isValid == 0.0 && !isShortArc) {
       // split at the 180th meridian
       nextPos.x += nextPos.x > 0.0 ? -360.0 : 360.0;
       float t = ((currPos.x > 0.0 ? 180.0 : -180.0) - currPos.x) / (nextPos.x - currPos.x);
@@ -193,14 +220,21 @@ void main(void) {
     vec3 nextPos64Low = mix(instanceSourcePositions64Low, instanceTargetPositions64Low, nextSegmentRatio);
 
     if (isShortArc) {
-      // Interpolate linearly and keep the rounding error of the 32-bit result in the low part
-      vec2 offset = getShortArcOffset();
-      currPos.xy = instanceSourcePositions.xy + offset * segmentRatio;
-      nextPos.xy = instanceSourcePositions.xy + offset * nextSegmentRatio;
-      currPos64Low.xy = (instanceSourcePositions.xy - currPos.xy) + offset * segmentRatio +
-        instanceSourcePositions64Low.xy;
-      nextPos64Low.xy = (instanceSourcePositions.xy - nextPos.xy) + offset * nextSegmentRatio +
-        instanceSourcePositions64Low.xy;
+      // Interpolate linearly and keep the rounding error of each 32-bit position in its low part
+      vec2 currOffset = shortArcOffset * segmentRatio;
+      vec2 nextOffset = shortArcOffset * nextSegmentRatio;
+      currPos.xy = shortArcSource + currOffset;
+      nextPos.xy = shortArcSource + nextOffset;
+      currPos64Low.xy = (shortArcSource - currPos.xy) + currOffset + instanceSourcePositions64Low.xy;
+      nextPos64Low.xy = (shortArcSource - nextPos.xy) + nextOffset + instanceSourcePositions64Low.xy;
+
+      // Move the part of the arc outside [-180, 180] across the antimeridian
+      bool isCrossing = shortArcCrossingRatio >= 0.0 && shortArcCrossingRatio <= 1.0;
+      bool isLeaving = shortArcOffset.x * shortArcCrossing > 0.0;
+      bool isCurrAfter = isValid == 0.0 ? indexDir > 0.0 : segmentRatio > shortArcCrossingRatio;
+      bool isNextAfter = nextSegmentRatio > shortArcCrossingRatio;
+      if (isCrossing && isCurrAfter == isLeaving) currPos.x -= 2.0 * shortArcCrossing;
+      if (isCrossing && isNextAfter == isLeaving) nextPos.x -= 2.0 * shortArcCrossing;
     }
   
     curr = project_position_to_clipspace(currPos, currPos64Low, vec3(0.0), geometry.position);
