@@ -57,8 +57,9 @@ function countNonEmptyPixels(data1: Uint8Array, data2: Uint8Array): number {
 
 /**
  * Returns the difference between the numbers of drawn pixels in two images. Only presence counts,
- * so a font that antialiases lighter does not change it. Pixels drawn within `border` pixels of
- * the frame edge are subtracted, since a shift there can move a feature partly out of the frame.
+ * so a font that antialiases lighter does not change it. A shift can move part of a feature out of
+ * the frame, so each row or column drawn within `border` pixels of the frame edge may lose up to
+ * `border` pixels.
  */
 function getCoverageDifference(
   data1: Uint8Array,
@@ -67,21 +68,35 @@ function getCoverageDifference(
   height: number,
   border: number
 ): number {
+  const rowDifferences = new Int32Array(height);
+  const columnDifferences = new Int32Array(width);
+  const rowsAtEdge = new Uint8Array(height);
+  const columnsAtEdge = new Uint8Array(width);
   let difference = 0;
-  let borderPixels = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const alphaOffset = (y * width + x) * 4 + 3;
       const drawn1 = data1[alphaOffset] > 0;
       const drawn2 = data2[alphaOffset] > 0;
-      difference += Number(drawn1) - Number(drawn2);
-      const nearEdge = x < border || y < border || x >= width - border || y >= height - border;
-      if (nearEdge && (drawn1 || drawn2)) {
-        borderPixels++;
+      const pixelDifference = Number(drawn1) - Number(drawn2);
+      difference += pixelDifference;
+      rowDifferences[y] += pixelDifference;
+      columnDifferences[x] += pixelDifference;
+      if (drawn1 || drawn2) {
+        rowsAtEdge[y] |= Number(x < border || x >= width - border);
+        columnsAtEdge[x] |= Number(y < border || y >= height - border);
       }
     }
   }
-  return Math.max(0, Math.abs(difference) - borderPixels);
+  // Only the pixel loss in rows and columns that touch the edge can come from clipping
+  let clipped = 0;
+  for (let y = 0; y < height; y++) {
+    clipped += rowsAtEdge[y] ? Math.min(border, Math.abs(rowDifferences[y])) : 0;
+  }
+  for (let x = 0; x < width; x++) {
+    clipped += columnsAtEdge[x] ? Math.min(border, Math.abs(columnDifferences[x])) : 0;
+  }
+  return Math.max(0, Math.abs(difference) - clipped);
 }
 
 /** Color of mismatched pixels in pixelmatch's diff image */

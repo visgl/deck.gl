@@ -126,6 +126,23 @@ test('scoreRenderDiff matches a feature shifted partly out of the frame', () => 
   expect(matchPercentage).toBe('100.00');
 });
 
+test('scoreRenderDiff fails a missing pixel despite unchanged pixels at the frame edge', () => {
+  // Both images: red pixels at (20, 20) and (0, 50). Golden only: (21, 21).
+  const actualData = makeImage({x: 20, y: 20, size: 1});
+  actualData.set([255, 0, 0, 255], 50 * WIDTH * 4);
+  const goldenData = actualData.slice();
+  goldenData.set([255, 0, 0, 255], (21 * WIDTH + 21) * 4);
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData,
+    actualData,
+    width: WIDTH,
+    height: HEIGHT,
+    includeAA: true,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('66.67');
+});
+
 test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {
   const input = {
     goldenData: makeImage(SMALL_SQUARE),
