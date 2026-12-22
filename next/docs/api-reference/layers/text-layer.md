@@ -784,7 +784,7 @@ import {TextLayer} from '@deck.gl/layers';
 
 
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 
 renderLayers();
 

@@ -64,7 +64,7 @@ const deckgl = new Deck({
 
   layers: [new GeoJsonLayer({
 
-    ...
+    // ...
 
   })]
 

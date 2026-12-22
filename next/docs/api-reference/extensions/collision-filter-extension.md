@@ -89,7 +89,7 @@ const layers = [
 
   new ScatterplotLayer({
 
-    ...,
+    // ...
 
     extensions: [new CollisionFilterExtension()],
 
@@ -99,7 +99,7 @@ const layers = [
 
   new IconLayer({
 
-    ...,
+    // ...
 
     extensions: [new CollisionFilterExtension()],
 
@@ -109,7 +109,7 @@ const layers = [
 
   new TextLayer({
 
-    ...,
+    // ...
 
     extensions: [new CollisionFilterExtension()],
 

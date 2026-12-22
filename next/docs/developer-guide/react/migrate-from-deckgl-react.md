@@ -145,7 +145,7 @@ HTML children and function children become [`<Html>`](https://deck.gl/next/docs/
 
   </MapView>
 
-</DeckGL>
+</DeckGL>;
 
 
 
@@ -183,7 +183,7 @@ To pin content to a position, which needed `viewport.project` in a function chil
 
   }}
 
-</DeckGL>
+</DeckGL>;
 
 
 
@@ -210,7 +210,7 @@ On a map root the map receives input first, which changes two things for an app 
 ```
 // Before
 
-<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />
+<DeckGL onClick={(info, event) => select(info, event.srcEvent.shiftKey)} />;
 
 
 

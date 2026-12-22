@@ -98,7 +98,7 @@ Whether the layer is visible. Under most circumstances, using `visible` prop to 
 ```
 const layers = [
 
-  new MyLayer({data: ..., visible: showMyLayer})
+  new MyLayer({data, visible: showMyLayer})
 
 ];
 ```
@@ -110,7 +110,7 @@ const layers = [];
 
 if (showMyLayer) {
 
-  layers.push(new MyLayer({data: ...}));
+  layers.push(new MyLayer({data}));
 
 }
 ```
@@ -456,7 +456,7 @@ And must return a valid `data` object: an array, an iterable or a non-iterable o
 This function is called when the data changes, either shallowly when `dataComparator` is not supplied or because `dataComparator` returns `false`, to retrieve the indices of the changed objects. By default, when data changes, the attributes of all objects are recalculated. If this prop is supplied, only the attributes of the specified objects will be updated. This can lead to significant performance improvement if a few rows in a large data table need to change frequently:
 
 ```
-let data: DataType[] = [...];
+let data: DataType[] = [/* ... */];
 
 
 
@@ -543,9 +543,9 @@ type DataType = {
 
 };
 
-const data: DataType[] = [...];
+const data: DataType[] = [/* ... */];
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 
 
 
@@ -561,7 +561,7 @@ function render({maleColor, femaleColor}: {
 
     new ScatterplotLayer<DataType>({
 
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
 
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
 
@@ -591,7 +591,7 @@ function render({maleColor, femaleColor}: {
 
     new ScatterplotLayer<DataType>({
 
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
 
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
 
@@ -633,9 +633,9 @@ type DataType = {
 
 };
 
-const data: DataType[] = [...];
+const data: DataType[] = [/* ... */];
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 
 
 
@@ -651,7 +651,7 @@ function App({maleColor, femaleColor}: {
 
     new ScatterplotLayer<DataType>({
 
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
 
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
 
@@ -687,7 +687,7 @@ function App({maleColor, femaleColor}: {
 
     new ScatterplotLayer<DataType>({
 
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
 
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
 
@@ -747,7 +747,7 @@ const layer = new HexagonLayer({
 
   loadOptions: {csv: {shape: 'object-row-table'}},
 
-  ...
+  // ...
 
 });
 ```

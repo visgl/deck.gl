@@ -113,7 +113,7 @@ class FilteredScatterplotLayer extends ScatterplotLayer {
 
 
 
-new FilteredScatterplotLayer({...});
+new FilteredScatterplotLayer({/* ... */});
 ```
 
 If we want to do the same for `GeoJsonLayer`, it becomes more complicated. We will need to subclass all of `ScatterplotLayer`, `PathLayer` and `SolidPolygonLayer`, then tell the `GeoJsonLayer` to use our custom classes:
@@ -145,7 +145,7 @@ class FilteredSolidPolygonLayer extends SolidPolygonLayer {
 
 new GeoJsonLayer({
 
-  ...
+  // ...
 
   _subLayerProps: {
 
@@ -183,7 +183,7 @@ class RedFilter extends LayerExtension {
 
 new GeoJsonLayer({
 
-  ...
+  // ...
 
   extensions: [new RedFilter()]
 

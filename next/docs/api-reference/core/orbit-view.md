@@ -11,7 +11,7 @@ It's recommended that you read the [Views and Projections guide](https://deck.gl
 ```
 import {OrbitView} from '@deck.gl/core';
 
-const view = new OrbitView({id, ...});
+const view = new OrbitView({id, /* ... */});
 ```
 
 `OrbitView` takes the same parameters as the [View](https://deck.gl/next/docs/api-reference/core/view.md) superclass constructor, plus the following:

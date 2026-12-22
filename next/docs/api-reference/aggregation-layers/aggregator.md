@@ -60,7 +60,7 @@ aggregator.setProps({
 
   pointCount: 10000,
 
-  attributes: {...},
+  attributes: {/* ... */},
 
   operations: ['SUM', 'MEAN'],
 

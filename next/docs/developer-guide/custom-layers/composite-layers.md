@@ -85,7 +85,7 @@ LabeledIconLayer.defaultProps = {
 
   getText: {type: 'accessor', value: x => x.text},
 
-  getTextSize: {type: 'accessor', value: 12}
+  getTextSize: {type: 'accessor', value: 12},
 
   getTextColor: {type: 'accessor', value: [0, 0, 0, 255]}
 
@@ -191,7 +191,7 @@ class LabeledIconLayer extends CompositeLayer {
 
         getText: this.props.getText,
 
-        getSize: this.props.getTextSize
+        getSize: this.props.getTextSize,
 
         getColor: this.props.getTextColor
 
@@ -219,7 +219,7 @@ class LabeledIconLayer extends CompositeLayer {
 
       new IconLayer({
 
-        ...
+        // ...
 
         updateTriggers: {
 
@@ -239,7 +239,7 @@ class LabeledIconLayer extends CompositeLayer {
 
       new TextLayer({
 
-        ...
+        // ...
 
         updateTriggers: {
 
@@ -341,7 +341,7 @@ class LabeledIconLayer extends CompositeLayer {
 
         getText: this.props.getText,
 
-        getSize: this.props.getTextSize
+        getSize: this.props.getTextSize,
 
         getColor: this.props.getTextColor,
 
@@ -379,7 +379,7 @@ class AwesomeCompositeLayer extends CompositeLayer {
 
 
 
-  ...
+  // ...
 
 
 

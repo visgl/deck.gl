@@ -61,7 +61,7 @@ import {Model, CubeGeometry} from '@luma.gl/core';
 
 export default class CubeLayer extends Layer {
 
-  ...
+  // ...
 
   _getModel(gl) {
 
@@ -89,7 +89,7 @@ import {Model, Geometry} from '@luma.gl/core';
 
 export default class MyLayer extends Layer {
 
-  ...
+  // ...
 
   _getModel(gl) {
 
@@ -109,7 +109,7 @@ export default class MyLayer extends Layer {
 
       isIndexed: true
 
-    });
+    }));
 
   }
 

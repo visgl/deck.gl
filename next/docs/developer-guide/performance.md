@@ -54,11 +54,11 @@ type Settings = {
 
 }
 
-const DATA: DataType[] = [...];
+const DATA: DataType[] = [/* ... */];
 
 
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 Bad practice
@@ -162,7 +162,7 @@ type Settings = {
 
 }
 
-const DATA: DataType[] = [...];
+const DATA: DataType[] = [/* ... */];
 ```
 
 Bad practice
@@ -269,11 +269,11 @@ type CensusTract = {
 
 };
 
-const DATA: CensusTract[] = [...];
+const DATA: CensusTract[] = [/* ... */];
 
 
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 Bad practice
@@ -377,7 +377,7 @@ type CensusTract = {
 
 };
 
-const DATA: CensusTract[] = [...];
+const DATA: CensusTract[] = [/* ... */];
 ```
 
 Bad practice
@@ -903,7 +903,7 @@ import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
 
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 Bad practice
@@ -1139,7 +1139,7 @@ type DataType = {
 
 };
 
-const data: DataType[] = [...];
+const data: DataType[] = [/* ... */];
 
 const radiusAnimation = animate({
 
@@ -1159,7 +1159,7 @@ const radiusAnimation = animate({
 
 
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 ```
 
 Bad practice
@@ -1245,7 +1245,7 @@ type DataType = {
 
 };
 
-const data: DataType[] = [...];
+const data: DataType[] = [/* ... */];
 
 
 
@@ -1278,11 +1278,21 @@ function App() {
     return () => radiusAnimation.stop();
 
   }, []);
+
+
+
+  // ...
+
+}
 ```
 
 Bad practice
 
 ```
+function App() {
+
+  // ...
+
   const layers = [
 
     new ScatterplotLayer<DataType>({
@@ -1321,6 +1331,10 @@ Bad practice
 Good practice
 
 ```
+function App() {
+
+  // ...
+
   const layers = [
 
     new ScatterplotLayer<DataType>({
@@ -1367,7 +1381,7 @@ type CensusTract = {
 
 
 
-const DATA: CensusTract[] = [...];
+const DATA: CensusTract[] = [/* ... */];
 ```
 
 Bad practice
@@ -1669,7 +1683,7 @@ type DataType = {
 
 };
 
-const POINT_CLOUD_DATA: DataType[] = [...];
+const POINT_CLOUD_DATA: DataType[] = [/* ... */];
 
 
 

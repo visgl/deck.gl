@@ -128,7 +128,7 @@ import vertexShader from 'my-point-cloud-layer-vertex';
 
 
 
-export default MyPointCloudLayer extends PointCloudLayer {
+export default class MyPointCloudLayer extends PointCloudLayer {
 
 
 

@@ -91,7 +91,7 @@ class MyLayer extends Layer {
 
 
 
-  ...
+  // ...
 
 
 
@@ -135,7 +135,7 @@ new Model(device, {
 
   shaderAssembler: getShaderAssembler('glsl'),
 
-  ...
+  // ...
 
   vs: CUSTOM_VS,
 

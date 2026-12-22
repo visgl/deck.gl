@@ -152,7 +152,7 @@ class LODLayer extends CompositeLayer {
 
   renderSubLayers() {
 
-    const {lowResData, hiResData} = this.props;
+    const {lowResData, highResData} = this.props;
 
     const {zoom} = this.context.viewport;
 
@@ -192,15 +192,15 @@ class LODLayer extends CompositeLayer {
 
   renderSubLayers() {
 
-    const {lowResData, hiResData} = this.props;
+    const {lowResData, highResData} = this.props;
 
     return [
 
       new ScatterplotLayer({
 
-        id: 'points-low-zoom'
+        id: 'points-low-zoom',
 
-        data: lowResData,
+        data: lowResData
 
       }),
 

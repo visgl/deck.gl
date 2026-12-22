@@ -26,7 +26,7 @@ The `Viewport` class is normally not instantiated directly. The [`View`](https:/
 ## Constructor[​](#constructor "Direct link to Constructor")
 
 ```
-new Viewport({width: 500, height: 500, viewMatrix, projectionMatrix, ...});
+new Viewport({width: 500, height: 500, viewMatrix, projectionMatrix, /* ... */});
 ```
 
 General Parameters

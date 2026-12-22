@@ -91,7 +91,7 @@ And
 ```
 new deck.DeckGL({
 
-  ...
+  // ...
 
   map: mapboxgl  // or maplibregl
 

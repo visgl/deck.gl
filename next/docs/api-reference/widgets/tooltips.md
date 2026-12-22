@@ -103,7 +103,7 @@ class MyWidget extends Widget {
 
       <Tooltip content="My tooltip text">
 
-        <button onClick={...}>Do thing</button>
+        <button onClick={() => {/* ... */}}>Do thing</button>
 
       </Tooltip>,
 

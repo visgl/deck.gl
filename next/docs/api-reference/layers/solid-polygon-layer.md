@@ -416,7 +416,7 @@ const POLYGON_DATA = [
 
   },
 
-  ...
+  // ...
 
 ];
 

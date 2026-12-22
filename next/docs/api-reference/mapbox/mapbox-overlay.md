@@ -224,7 +224,7 @@ map.addControl(overlay);
 
 overlay.setProps({
 
-  layers: [new ScatterplotLayer({...})]
+  layers: [new ScatterplotLayer({/* ... */})]
 
 })
 ```
@@ -324,7 +324,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 
 
 
-const map = new mapboxgl.Map({...});
+const map = new mapboxgl.Map({/* ... */});
 
 
 

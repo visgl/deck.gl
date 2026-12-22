@@ -27,7 +27,7 @@ const data = Array.from({length: 1000}, (_, i) => [i * 100, 0]);
 
 new Deck({
 
-  views: new OrthographicView({'ortho'}),
+  views: new OrthographicView({id: 'ortho'}),
 
   controller: {scrollZoom: false},
 
@@ -103,7 +103,7 @@ const data = Array.from({length: 1000}, (_, i) => [i * 100, 0] as Point);
 
 new Deck({
 
-  views: new OrthographicView({'ortho'}),
+  views: new OrthographicView({id: 'ortho'}),
 
   controller: {scrollZoom: false},
 

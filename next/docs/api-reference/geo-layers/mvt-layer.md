@@ -572,9 +572,9 @@ const onViewportLoad = tiles => {
 
 new MVTLayer({
 
-  id: "..."
+  id: "...",
 
-  data: "..."
+  data: "...",
 
   onViewportLoad
 

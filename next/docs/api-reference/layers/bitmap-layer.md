@@ -167,7 +167,7 @@ import type {BitmapLayerProps, BitmapLayerPickingInfo} from '@deck.gl/layers';
 
 
 
-new BitmapLayer(...props: BitmapLayerProps);
+new BitmapLayer(...props: BitmapLayerProps[]);
 ```
 
 To use pre-bundled scripts:

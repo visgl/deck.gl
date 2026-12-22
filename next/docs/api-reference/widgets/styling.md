@@ -76,7 +76,7 @@ const CustomTheme = {
 
   ...DarkTheme,
 
-  ...
+  // ...
 
 } satisfies DeckWidgetTheme;
 ```

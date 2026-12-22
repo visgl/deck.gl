@@ -470,9 +470,9 @@ function renderLayers() {
 
   return [
 
-    new ScatterplotLayer({id: 'points', visible: !hidden.has('points'), ...}),
+    new ScatterplotLayer({id: 'points', visible: !hidden.has('points'), /* ... */}),
 
-    new GeoJsonLayer({id: 'boundaries', visible: !hidden.has('boundaries'), ...})
+    new GeoJsonLayer({id: 'boundaries', visible: !hidden.has('boundaries'), /* ... */})
 
   ];
 

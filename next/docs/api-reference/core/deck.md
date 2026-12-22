@@ -201,7 +201,7 @@ Expects an object with GPU parameters. Before each frame is rendered, this objec
 
   blendAlphaSrcFactor: 'one',
 
-  blendAlphaDstFactor: 'one-minus-src-alpha'
+  blendAlphaDstFactor: 'one-minus-src-alpha',
 
   polygonOffsetFill: true,
 
@@ -227,7 +227,7 @@ new Deck({
 
     blendAlphaSrcFactor: 'one',
 
-    blendAlphaDstFactor: 'one'
+    blendAlphaDstFactor: 'one',
 
     depthWriteEnabled: false
 
@@ -268,9 +268,9 @@ new Deck({
 
   layers: dataSource.map((item, index) => item && [
 
-    new ScatterplotLayer({id: `scatterplot-${index}`, ...}),
+    new ScatterplotLayer({id: `scatterplot-${index}`, /* ... */}),
 
-    new PolygonLayer({id: `polygon-${index}`, ...})
+    new PolygonLayer({id: `polygon-${index}`, /* ... */})
 
   ])
 
@@ -312,7 +312,7 @@ new Deck({
 
   }
 
-}
+});
 ```
 
 Receives arguments:
@@ -859,7 +859,7 @@ A transition stops when the user interacts with the view, or when a new view sta
 Updates (partial) properties.
 
 ```
-deck.setProps({...});
+deck.setProps({/* ... */});
 ```
 
 Parameters:

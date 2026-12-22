@@ -263,7 +263,7 @@ QueryParameters are used to parametrize SQL queries. The format depends on the s
 ```
 vectorQuerySource({
 
-  ...,
+  // ...
 
   sqlQuery: `select * from users where username=$1`,
 
@@ -277,7 +277,7 @@ vectorQuerySource({
 ```
 vectorQuerySource({
 
-  ...,
+  // ...
 
   sqlQuery: `select * from users where username=$1`,
 
@@ -291,7 +291,7 @@ vectorQuerySource({
 ```
 vectorQuerySource({
 
-  ...,
+  // ...
 
   sqlQuery: `select * from users where username=@username`,
 
@@ -305,7 +305,7 @@ vectorQuerySource({
 ```
 vectorQuerySource({
 
-  ...,
+  // ...
 
   sqlQuery: `select * from users where username=?`,
 
@@ -331,7 +331,7 @@ vectorQuerySource({
 ```
 vectorQuerySource({
 
-  ...
+  // ...
 
   data: `select * from users where username=?`,
 

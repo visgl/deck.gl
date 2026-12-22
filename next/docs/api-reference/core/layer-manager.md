@@ -11,7 +11,7 @@ For more information consult the [Using Standalone](https://deck.gl/next/docs/ge
 Creates a new `LayerManager` instance.
 
 ```
-new LayerManager(device, {eventManager: ...})
+new LayerManager(device, {eventManager});
 ```
 
 Parameters:

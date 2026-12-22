@@ -17,7 +17,7 @@ const layer = new GeoJsonLayer({
 
   data: GEOJSON,
 
-  ...
+  // ...
 
   extensions: [new Fp64Extension()]
 

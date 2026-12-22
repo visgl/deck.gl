@@ -705,7 +705,7 @@ const quadkeyTileLayer = new TileLayer({
 
   data: 'quadkey/{quadkey}.json',
 
-  ...
+  // ...
 
 });
 ```

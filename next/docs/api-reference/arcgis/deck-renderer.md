@@ -119,7 +119,7 @@ An ArcGIS [Accessor](https://developers.arcgis.com/javascript/latest/api-referen
 ```
 // Update deck layers
 
-layer.deck.layers = [...]);
+layer.deck.layers = [/* ... */];
 
 
 
@@ -127,11 +127,11 @@ layer.deck.layers = [...]);
 
 layer.deck.set({
 
-  layers: [...],
+  layers: [/* ... */],
 
   pickingRadius: 5,
 
-  ...
+  // ...
 
 });
 ```

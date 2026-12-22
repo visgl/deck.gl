@@ -111,7 +111,7 @@ new Deck({
 
   layers: [
 
-    ...
+    // ...
 
   ],
 
@@ -169,7 +169,7 @@ new Deck({
 
   controller: true,
 
-  layers: [ ... ],
+  layers: [/* ... */],
 
   widgets: [
 
@@ -329,19 +329,23 @@ let themeMode = 'light';
 
 
 
-new ThemeWidget({
+function createThemeWidget() {
 
-  themeMode,
+  return new ThemeWidget({
 
-  onThemeModeChange: (mode) => {
+    themeMode,
 
-    themeMode = mode;
+    onThemeModeChange: mode => {
 
-    deck.setProps({widgets: [new ThemeWidget({themeMode, onThemeModeChange: ...})]});
+      themeMode = mode;
 
-  }
+      deck.setProps({widgets: [createThemeWidget()]});
 
-})
+    }
+
+  });
+
+}
 ```
 
 ### Reading Widget State[​](#reading-widget-state "Direct link to Reading Widget State")

@@ -63,7 +63,7 @@ it will replace the layers descriptor with
 
     new ScatterplotLayer({
 
-      data: ...,
+      data: [/* ... */],
 
       getFillColor: [0, 128, 255],
 
@@ -163,7 +163,7 @@ function calculateRadius({base, exponent}) {
 
 const configuration = {
 
-  ...,
+  // ...
 
   functions: {calculateRadius}
 
@@ -211,7 +211,7 @@ it will replace the layers descriptor with
 
     new ScatterplotLayer({
 
-      data: ...,
+      data: [/* ... */],
 
       getFillColor: [0, 128, 255],
 
@@ -241,7 +241,7 @@ import {MapController} from '@deck.gl/core';
 
 const configuration = {
 
-  ...
+  // ...
 
   constants: {
 
@@ -287,9 +287,9 @@ will replace the constants' value with the value provided in configuration decla
 
     new ScatterplotLayer({
 
-      data: ...,
+      data: [/* ... */],
 
-      ...
+      // ...
 
     })
 

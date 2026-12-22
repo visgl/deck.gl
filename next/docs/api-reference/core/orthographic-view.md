@@ -11,7 +11,7 @@ It's recommended that you read the [Views and Projections guide](https://deck.gl
 ```
 import {OrthographicView} from '@deck.gl/core';
 
-const view = new OrthographicView({id, ...});
+const view = new OrthographicView({id, /* ... */});
 ```
 
 `OrthographicView` takes the same parameters as the [View](https://deck.gl/next/docs/api-reference/core/view.md) superclass constructor, plus the following:

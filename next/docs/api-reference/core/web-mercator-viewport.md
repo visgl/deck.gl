@@ -200,7 +200,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 
 
 
-const layer = new ScatterplotLayer({...});
+const layer = new ScatterplotLayer({/* ... */});
 
 
 
@@ -278,7 +278,7 @@ function App() {
 
 
 
-  const layer = new ScatterplotLayer({...});
+  const layer = new ScatterplotLayer({/* ... */});
 
 
 

@@ -97,7 +97,7 @@ const deckProps = {
 ## Constructor[​](#constructor "Direct link to Constructor")
 
 ```
-new LightingEffect({light0, light1, light2, ...});
+new LightingEffect({light0, light1, light2, /* ... */});
 ```
 
 Parameters:

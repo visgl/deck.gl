@@ -783,7 +783,7 @@ function render() {
 
   const layer = new ScatterplotLayer({
 
-    ...
+    // ...
 
     getFillColor: x => x.color, // this creates a new function every render
 
@@ -799,7 +799,7 @@ function render() {
 In another example, `getFillColor` is shallowly changed, so would its execution result:
 
 ```
-const DATA = [...];
+const DATA = [/* ... */];
 
 
 
@@ -819,7 +819,7 @@ function render() {
 
     data: DATA,
 
-    ...
+    // ...
 
     getFillColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
 

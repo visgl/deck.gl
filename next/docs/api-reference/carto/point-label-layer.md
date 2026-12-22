@@ -184,31 +184,31 @@ Example layouts:
 ```
 // Right-aligned labels
 
-{
+const rightAligned = {
 
   getTextAnchor: 'start',
 
   getAlignmentBaseline: 'center'
 
-}
+};
 
 
 
 // Labels above points
 
-{
+const above = {
 
   getTextAnchor: 'middle',
 
   getAlignmentBaseline: 'bottom'
 
-}
+};
 
 
 
 // Labels with secondary text below
 
-{
+const withSecondaryText = {
 
   getTextAnchor: 'start',
 
@@ -216,7 +216,7 @@ Example layouts:
 
   getSecondaryText: d => d.subtitle
 
-}
+};
 ```
 
 ### Collision Detection[​](#collision-detection "Direct link to Collision Detection")
