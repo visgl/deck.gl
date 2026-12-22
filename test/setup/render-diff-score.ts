@@ -64,11 +64,15 @@ function getDrawnMask(data: Uint8Array): Uint8Array {
   return drawn;
 }
 
+/** Number of frame edges: left, right, top and bottom. */
+const EDGE_COUNT = 4;
+
 /**
  * Returns the difference between the numbers of drawn pixels in the golden and actual images.
- * Only presence counts, so a font that antialiases lighter does not change it. Moving the golden
- * image by up to `maxShift` pixels can push pixels out of the frame and pull others in, so the
- * smallest difference left after any such shift is returned. A pixel at the edge counts as moved
+ * Only presence counts, so a font that antialiases lighter does not change it. Moving features by
+ * up to `maxShift` pixels can push pixels out of the frame and pull others in, so for each frame
+ * edge this tries every such shift and returns the smallest difference left. Each edge picks its
+ * own shift, as features at opposite edges can move apart. A pixel at the edge counts as moved
  * only if the actual image agrees with the shift at that pixel.
  */
 function getCoverageDifference(
@@ -80,35 +84,69 @@ function getCoverageDifference(
 ): number {
   const golden = getDrawnMask(goldenData);
   const actual = getDrawnMask(actualData);
+  /** Returns whether the pixel is drawn, treating positions outside the image as empty. */
   const isDrawn = (mask: Uint8Array, x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height ? mask[y * width + x] : 0;
+  /** Returns the edge whose band of `maxShift` pixels holds the pixel, or -1 for the interior. */
+  const getEdge = (x: number, y: number) => {
+    if (x < maxShift) return 0;
+    if (x >= width - maxShift) return 1;
+    if (y < maxShift) return 2;
+    if (y >= height - maxShift) return 3;
+    return -1;
+  };
+
   let difference = 0;
   for (let i = 0; i < golden.length; i++) {
     difference += golden[i] - actual[i];
   }
-  let smallestDifference = Math.abs(difference);
+
+  // Net pixels each shift moves out of the frame through each edge, starting with no shift
+  const clippedByEdge: number[][] = Array.from({length: EDGE_COUNT}, () => [0]);
   for (let dy = -maxShift; dy <= maxShift; dy++) {
     for (let dx = -maxShift; dx <= maxShift; dx++) {
       if (dx === 0 && dy === 0) {
         continue;
       }
       // With the shift, the actual pixel at (x, y) shows the golden pixel at (x - dx, y - dy)
-      let clipped = 0;
+      const clipped = new Array<number>(EDGE_COUNT).fill(0);
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
+          const edge = getEdge(x, y);
+          if (edge < 0) {
+            continue;
+          }
           const i = y * width + x;
           const targetOutside = x + dx < 0 || y + dy < 0 || x + dx >= width || y + dy >= height;
           const sourceOutside = x - dx < 0 || y - dy < 0 || x - dx >= width || y - dy >= height;
           if (golden[i] && targetOutside && actual[i] === isDrawn(golden, x - dx, y - dy)) {
-            clipped++;
+            clipped[edge]++;
           }
           if (actual[i] && sourceOutside && golden[i] === isDrawn(actual, x + dx, y + dy)) {
-            clipped--;
+            clipped[edge]--;
           }
         }
       }
-      smallestDifference = Math.min(smallestDifference, Math.abs(difference - clipped));
+      for (let edge = 0; edge < EDGE_COUNT; edge++) {
+        clippedByEdge[edge].push(clipped[edge]);
+      }
     }
+  }
+
+  // Every total the edges can reach together, each with its own shift
+  let totals = new Set([0]);
+  for (const choices of clippedByEdge) {
+    const nextTotals = new Set<number>();
+    for (const total of totals) {
+      for (const clipped of choices) {
+        nextTotals.add(total + clipped);
+      }
+    }
+    totals = nextTotals;
+  }
+  let smallestDifference = Math.abs(difference);
+  for (const total of totals) {
+    smallestDifference = Math.min(smallestDifference, Math.abs(difference - total));
   }
   return smallestDifference;
 }

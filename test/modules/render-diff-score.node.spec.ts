@@ -167,6 +167,30 @@ test('scoreRenderDiff matches a feature shifted diagonally partly out of the fra
   expect(matchPercentage).toBe('100.00');
 });
 
+test('scoreRenderDiff matches features shifted out of the frame at opposite edges', () => {
+  // Golden: 5x5 squares touching the left and right edges. Actual: the left square one pixel
+  // left and the right square one pixel right, both clipped to 4x5.
+  const goldenData = makeImage({x: 0, y: 10, size: 5});
+  const actualData = makeImage({x: -1, y: 10, size: 5});
+  for (let y = 30; y < 35; y++) {
+    for (let x = 95; x < WIDTH; x++) {
+      goldenData.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
+      if (x > 95) {
+        actualData.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
+      }
+    }
+  }
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData,
+    actualData,
+    width: WIDTH,
+    height: HEIGHT,
+    includeAA: true,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('100.00');
+});
+
 test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {
   const input = {
     goldenData: makeImage(SMALL_SQUARE),
