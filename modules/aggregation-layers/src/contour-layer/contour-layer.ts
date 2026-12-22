@@ -26,7 +26,10 @@ import {generateContours, Contour, ContourLine, ContourPolygon} from './contour-
 import {getAggregatorValueReader} from './value-reader';
 import {toByteColor} from '../common/utils/color-utils';
 import {getBinIdRange} from '../common/utils/bounds-utils';
-import {createAggregationViewport} from '../common/utils/projection-utils';
+import {
+  createAggregationViewport,
+  getAggregationOriginCommon
+} from '../common/utils/projection-utils';
 import {WebGPUAggregator} from '../common/aggregator/webgpu-aggregator/webgpu-aggregator';
 import {GPUIsolines} from './gpu-isolines';
 import {Matrix4} from '@math.gl/core/matrix';
@@ -393,8 +396,11 @@ export default class GridLayer<DataT = any, ExtraPropsT extends {} = {}> extends
             ? createAggregationViewport(viewport, centroid)
             : new Viewport({position: [centroid[0], centroid[1], 0], zoom: 12});
 
-      // Round to the nearest 32-bit float to match CPU and GPU results
-      cellOriginCommon = [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
+      // Match the origin the GPU aggregator's project module measures positions from
+      cellOriginCommon = getAggregationOriginCommon(
+        viewport,
+        viewport.isGeospatial && !project.isCustomProjection(viewport)
+      );
 
       binIdRange = getBinIdRange({
         dataBounds: bounds,

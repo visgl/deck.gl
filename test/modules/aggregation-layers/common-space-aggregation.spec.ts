@@ -930,3 +930,50 @@ test('HeatmapLayer ground-density color domain uses the Jacobian scalar', () => 
   expect(domains[0].every(Number.isFinite)).toBe(true);
   expect(domains[1]).toEqual(domains[0].map(value => value * 2));
 });
+
+for (const LayerType of [GridLayer, HexagonLayer, ContourLayer]) {
+  test(`${LayerType.layerName} CPU and GPU aggregation bin points near cell edges alike`, ({
+    skip
+  }) => {
+    if (!WebGLAggregator.isSupported(device)) {
+      skip();
+      return;
+    }
+    const viewport = new WebMercatorViewport({
+      longitude: -122.42,
+      latitude: 37.76,
+      zoom: 11,
+      width: 400,
+      height: 300
+    });
+    // Points every few meters, so many of them fall within a meter of a cell edge
+    const points = Array.from({length: 2000}, (_, i) => [
+      -122.47 + i * 0.0000517,
+      37.72 + i * 0.0000419,
+      0
+    ]);
+    const getBins = (gpuAggregation: boolean) => {
+      const manager = createManager(viewport);
+      const layer = new LayerType({
+        id: `${LayerType.layerName}-${gpuAggregation}`,
+        data: points,
+        getPosition: p => p,
+        cellSize: 200,
+        radius: 200,
+        gpuAggregation
+      } as any);
+      try {
+        manager.setLayers([layer]);
+        layer.draw({shaderModuleProps: {project: {viewport}}} as any);
+        const {aggregator} = layer.state;
+        return Array.from({length: aggregator.binCount}, (_, i) => aggregator.getBin(i))
+          .filter(bin => bin && bin.count > 0)
+          .map(bin => `${bin!.id.join(',')}:${bin!.count}`)
+          .sort();
+      } finally {
+        manager.finalize();
+      }
+    };
+    expect(getBins(true)).toEqual(getBins(false));
+  });
+}
