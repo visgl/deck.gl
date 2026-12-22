@@ -97,9 +97,10 @@ vec2 getShortArcOffset() {
   return offset + (instanceTargetPositions64Low.xy - instanceSourcePositions64Low.xy);
 }
 
-// Wraps a longitude into [-180, 180]
+// Wraps a longitude into [-180, 180]. Only longitudes beyond +-180 move, so that +-180 itself
+// doesn't depend on how round() breaks ties.
 float wrapLongitude(float longitude) {
-  return longitude - 360.0 * round(longitude / 360.0);
+  return longitude - 360.0 * ceil((abs(longitude) - 180.0) / 360.0) * sign(longitude);
 }
 float getAngularDist (vec2 source, vec2 target) {
   vec2 sourceRadians = radians(source);

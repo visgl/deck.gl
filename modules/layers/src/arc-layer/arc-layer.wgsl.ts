@@ -108,9 +108,10 @@ fn getShortArcOffset(
   return offset + (targetPosition64Low.xy - sourcePosition64Low.xy);
 }
 
-// Wraps a longitude into [-180, 180]
+// Wraps a longitude into [-180, 180]. Only longitudes beyond +-180 move, so that +-180 itself
+// doesn't depend on how round() breaks ties.
 fn wrapLongitude(longitude: f32) -> f32 {
-  return longitude - 360.0 * round(longitude / 360.0);
+  return longitude - 360.0 * ceil((abs(longitude) - 180.0) / 360.0) * sign(longitude);
 }
 
 fn interpolateGreatCircle(

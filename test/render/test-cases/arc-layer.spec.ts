@@ -357,6 +357,26 @@ const testCases = [
     goldenImage: './test/render/golden-images/great-circle-short-antimeridian-target-side.png'
   },
   {
+    // A 1.1 m arc that ends next to the antimeridian, from a source whose 32-bit longitude is 180
+    // Golden: a wide horizontal bar through the center, green on the right fading to blue on the left
+    name: 'great-circle-short-antimeridian-source',
+    viewState: {latitude: 0, longitude: 179.999995, zoom: 22},
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-antimeridian-source',
+        data: [{source: [179.9999999, 0], target: [179.99999, 0]}],
+        getWidth: 200,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short-antimeridian-source.png'
+  },
+  {
     // A 190 m arc near the north pole, whose longitudes differ by 120 degrees
     // Golden: a thick, nearly straight band through the center, green on the left fading to blue on
     // the right, with small notches along its edges as on master
