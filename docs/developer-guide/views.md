@@ -804,6 +804,8 @@ function App({carPose}: {carPose: CarPose}) {
 </Tabs>
 
 
+A layer prepares its geometry once, for the first view that draws it. When views use different projections, such as a `MapView` beside a [`GlobeView`](../api-reference/core/globe-view.md#limitations), create one layer instance per view with distinct IDs and limit each with `layerFilter`, as in the example below.
+
 Some layers, including `TileLayer`, `MVTLayer`, `HeatmapLayer` and `ScreenGridLayer`, perform expensive operations (data fetching and/or aggregation) on viewport change. Therefore, it is generally *NOT* recommended to render them into multiple views. If you do need to show e.g. tiled base map in multiple views, create one layer instance for each view and limit their rendering with `layerFilter`:
 
 <Tabs groupId="language">

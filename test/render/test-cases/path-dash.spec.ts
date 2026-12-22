@@ -191,9 +191,11 @@ function createDashUnitWidthCase(dashUnits: DashUnits, dashArray: [number, numbe
  * Renders a case as MapView (left) and GlobeView (right) in one image. Only valid at zoom <= 12,
  * where GlobeView still uses a GlobeViewport. The globe half lands a few pixels off the map half
  * (fp32 sin/cos in `project_globe_`), hence the looser threshold.
+ * Each view gets its own copy of the layers: a shared layer is prepared for the first view only.
  */
 function withGlobeSideBySide(testCase: TestCase): TestCase {
   const {viewState} = testCase;
+  const viewIds = ['map', 'globe'];
   return {
     ...testCase,
     name: `${testCase.name}-map-vs-globe`,
@@ -202,6 +204,10 @@ function withGlobeSideBySide(testCase: TestCase): TestCase {
       new GlobeView({resolution: 36, id: 'globe', x: '50%', width: '50%'})
     ],
     viewState: {map: viewState, globe: viewState},
+    layers: viewIds.flatMap(viewId =>
+      testCase.layers.map(layer => layer.clone({id: `${layer.id}-${viewId}`}))
+    ),
+    layerFilter: ({layer, viewport}) => layer.id.endsWith(`-${viewport.id}`),
     imageDiffOptions: {threshold: 0.985},
     goldenImage: testCase.goldenImage.replace(/\.png$/, '-map-vs-globe.png')
   };
