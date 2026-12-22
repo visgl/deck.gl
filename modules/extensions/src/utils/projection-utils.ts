@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {WebMercatorViewport, OrthographicViewport, GlobeViewport} from '@deck.gl/core';
+import {
+  WebMercatorViewport,
+  OrthographicViewport,
+  GlobeViewport,
+  _CustomProjectionViewport as CustomProjectionViewport
+} from '@deck.gl/core';
 import type {Layer, ProjectUniforms, Viewport} from '@deck.gl/core';
 import {vec3} from '@math.gl/core/matrix';
 import {vec4} from '@math.gl/core/matrix';
@@ -31,14 +36,49 @@ export function lngLatToMercatorCommon(lngLat: number[]): [number, number] {
   return [x, y];
 }
 
-/** Returns a Mercator viewport for bounds computation, bypassing GlobeView. */
-export function getMercatorReferenceViewport(viewport: Viewport): Viewport {
+/**
+ * Projects lng/lat bounds `[[west, south], [east, north]]` to flat common bounds. In a custom
+ * projection the edges are curves in common space: the result covers the four corners.
+ */
+export function lngLatBoundsToFlatCommon(viewport: Viewport, bounds: number[][]): Bounds {
+  if (!isCustomProjectionViewport(viewport)) {
+    const bottomLeft = lngLatToMercatorCommon(bounds[0]);
+    const topRight = lngLatToMercatorCommon(bounds[1]);
+    return [bottomLeft[0], bottomLeft[1], topRight[0], topRight[1]];
+  }
+  const [[west, south], [east, north]] = bounds;
+  const corners = [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north]
+  ].map(corner => viewport.projectPosition(corner));
+  const xs = corners.map(corner => corner[0]);
+  const ys = corners.map(corner => corner[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** True if the common space of the viewport is a target CRS, not Web Mercator. */
+export function isCustomProjectionViewport(
+  viewport: Viewport
+): viewport is CustomProjectionViewport {
+  return viewport instanceof CustomProjectionViewport;
+}
+
+/**
+ * Returns the viewport whose common space is the flat texture space of offscreen effects:
+ * the viewport itself in a custom projection, Web Mercator for other geospatial viewports
+ * (this bypasses GlobeView), and the viewport itself otherwise.
+ */
+export function getFlatReferenceViewport(viewport: Viewport): Viewport {
+  if (isCustomProjectionViewport(viewport)) return viewport;
   return viewport.isGeospatial ? MERCATOR_REFERENCE_VIEWPORT : viewport;
 }
 
-// Flat common space: Mercator (geospatial) or cartesian (OrthographicView). CPU counterparts of
-// project_common_position_to_flat(). Adding a non-flat projection: update the flatten branch in
-// core project.glsl.ts / project.wgsl.ts, isFlatViewport(), and test/render/view-presets.ts.
+// Flat common space: Mercator (geospatial), the target CRS (CustomProjectionView) or cartesian
+// (OrthographicView). CPU counterparts of project_common_position_to_flat(). Adding a non-flat
+// projection: update the flatten branch in core project.glsl.ts / project.wgsl.ts,
+// isFlatViewport(), and test/render/view-presets.ts.
 
 /** False only for GlobeViewport, whose common space is a sphere. The single globe check in this module. */
 export function isFlatViewport(viewport: Viewport): boolean {
@@ -73,7 +113,7 @@ export function projectToFlatCommon(
   }
   return layer.projectPosition(position, {
     ...opts,
-    viewport: getMercatorReferenceViewport(viewport),
+    viewport: getFlatReferenceViewport(viewport),
     autoOffset: false
   });
 }
@@ -284,14 +324,13 @@ export function makeViewport(opts: {
     return null;
   }
 
-  // Unproject through Mercator reference (GlobeView would give sphere coords)
-  const centerWorld = isGeospatial
-    ? MERCATOR_REFERENCE_VIEWPORT.unprojectPosition([
-        (bounds[0] + bounds[2]) / 2,
-        (bounds[1] + bounds[3]) / 2,
-        0
-      ])
-    : viewport.unprojectPosition([(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, 0]);
+  // Unproject through the flat reference viewport (GlobeView would give sphere coords)
+  const centerCommon = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, 0];
+  const centerWorld = getFlatReferenceViewport(viewport).unprojectPosition(centerCommon);
+  if (!centerWorld.every(Number.isFinite)) {
+    // The bounds center is outside the domain of the target CRS
+    return null;
+  }
 
   let {width, height, zoom} = opts;
   if (zoom === undefined) {
@@ -312,6 +351,21 @@ export function makeViewport(opts: {
       height = Math.round(height * r);
       zoom += Math.log2(r);
     }
+  }
+
+  if (isCustomProjectionViewport(viewport)) {
+    // Draw in the target CRS, which is the space in which layers sample the texture
+    return new CustomProjectionViewport({
+      id: viewport.id,
+      x: border,
+      y: border,
+      width,
+      height,
+      crs: viewport.crs,
+      resolution: viewport.resolution,
+      center: [centerWorld[0], centerWorld[1], 0],
+      zoom
+    });
   }
 
   // TODO - find a more generic way to construct this viewport
@@ -340,8 +394,23 @@ export function makeViewport(opts: {
       });
 }
 
+/**
+ * Returns the flat common bounds that a viewport from `makeViewport()` covers.
+ * Use these for a custom projection: the WGS84 bounds of a target CRS rectangle are not a
+ * rectangle in common space.
+ */
+export function getFlatCommonBounds(viewport: Viewport): Bounds {
+  const [centerX, centerY] = viewport.center;
+  const halfWidth = viewport.width / 2 / viewport.scale;
+  const halfHeight = viewport.height / 2 / viewport.scale;
+  return [centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight];
+}
+
 /** Returns viewport bounds in CARTESIAN coordinates */
 export function getViewportBounds(viewport: Viewport, zRange?: [number, number]): Bounds {
+  if (isCustomProjectionViewport(viewport)) {
+    return getCustomProjectionViewportBounds(viewport, zRange);
+  }
   // Viewport bounds in world coordinates
   let viewportBoundsWorld: Bounds;
   if (zRange && zRange.length === 2) {
@@ -369,6 +438,34 @@ export function getViewportBounds(viewport: Viewport, zRange?: [number, number])
   ];
 }
 
+/**
+ * Common bounds of the screen corners of a custom projection viewport. A WGS84 bounding box
+ * of the screen is not a rectangle in the target CRS, so project each corner separately.
+ * Corners outside the CRS domain give infinite bounds: then the layer bounds are used.
+ */
+function getCustomProjectionViewportBounds(viewport: Viewport, zRange?: [number, number]): Bounds {
+  const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  const heights = zRange && zRange.length === 2 ? zRange : [0];
+  for (const targetZ of heights) {
+    for (const pixel of [
+      [0, 0],
+      [viewport.width, 0],
+      [0, viewport.height],
+      [viewport.width, viewport.height]
+    ]) {
+      const [x, y] = viewport.projectPosition(viewport.unproject(pixel, {targetZ}));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        return [-Infinity, -Infinity, Infinity, Infinity];
+      }
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], y);
+      bounds[2] = Math.max(bounds[2], x);
+      bounds[3] = Math.max(bounds[3], y);
+    }
+  }
+  return bounds;
+}
+
 /*
  * Determine the common space bounds that best cover the given data for the given viewport
  * Returns bounds in CARTESIAN coordinates
@@ -389,6 +486,10 @@ export function getRenderBounds(
   }
 
   const viewportBounds = getViewportBounds(viewport, zRange);
+  if (!viewportBounds.every(Number.isFinite)) {
+    // Part of the screen is outside the CRS domain
+    return layerBounds;
+  }
   // Expand viewport bounds by 2X. Heurestically chosen to avoid masking
   // errors when mask is partially out of view
   const paddedBounds = doubleBounds(viewportBounds);

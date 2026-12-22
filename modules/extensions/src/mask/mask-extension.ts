@@ -78,7 +78,7 @@ export default class MaskExtension extends LayerExtension {
     const {maskChannels} = shaderModuleProps.mask || {};
     const {viewport} = context;
     if (maskChannels && maskChannels[maskId]) {
-      const {index, bounds} = maskChannels[maskId];
+      const {index, bounds, commonBounds} = maskChannels[maskId];
       maskProps.enabled = true;
       maskProps.channel = index;
       maskProps.inverted = maskInverted;
@@ -87,12 +87,22 @@ export default class MaskExtension extends LayerExtension {
       // WGS84 on geospatial views. Flatten them like project_common_position_to_flat() does.
       const projectUniforms = project.getUniforms(shaderModuleProps.project) as ProjectUniforms;
       const [originX, originY] = getFlatCommonOrigin(projectUniforms, viewport);
-      const toFlat = isFlatViewport(viewport)
-        ? (position: number[]) => viewport.projectPosition(position)
-        : lngLatToMercatorCommon;
-      const bl = toFlat([bounds[0], bounds[1], 0]);
-      const tr = toFlat([bounds[2], bounds[3], 0]);
-      maskProps.bounds = [bl[0] - originX, bl[1] - originY, tr[0] - originX, tr[1] - originY];
+      if (commonBounds) {
+        // Custom projection: the bounds are already in flat common space
+        maskProps.bounds = [
+          commonBounds[0] - originX,
+          commonBounds[1] - originY,
+          commonBounds[2] - originX,
+          commonBounds[3] - originY
+        ];
+      } else {
+        const toFlat = isFlatViewport(viewport)
+          ? (position: number[]) => viewport.projectPosition(position)
+          : lngLatToMercatorCommon;
+        const bl = toFlat([bounds[0], bounds[1], 0]);
+        const tr = toFlat([bounds[2], bounds[3], 0]);
+        maskProps.bounds = [bl[0] - originX, bl[1] - originY, tr[0] - originX, tr[1] - originY];
+      }
     } else {
       if (maskId) {
         log.warn(`Could not find a mask layer with id: ${maskId}`)();
