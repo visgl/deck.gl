@@ -74,3 +74,14 @@ test('JSONConfiguration#merge keeps configurations separate', () => {
   expect(first.config.log, 'log replaced').toBe(logger);
   expect(console.log, 'console unchanged').not.toBe(logger.log);
 });
+
+test('JSONConfiguration#merge keeps values that a merged configuration leaves at their defaults', () => {
+  const React = {createElement: () => null};
+  const logger = {log: () => {}, warn: () => {}, error: () => {}};
+  const configuration = new JSONConfiguration({React, log: logger});
+  configuration.merge(new JSONConfiguration({constants: {VALUE: 1}}).getProps());
+
+  expect(configuration.config.React, 'React kept').toBe(React);
+  expect(configuration.config.log, 'log kept').toBe(logger);
+  expect(configuration.config.constants.VALUE, 'catalog merged').toBe(1);
+});

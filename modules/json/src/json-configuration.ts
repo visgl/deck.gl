@@ -115,7 +115,11 @@ export class JSONConfiguration {
         // Spreading copies a `__proto__` key as data, and keeps the catalogs in `defaultProps`
         // that every configuration starts from unchanged.
         this.config[key] = {...this.config[key], ...value};
-      } else if (Object.prototype.hasOwnProperty.call(this.config, key)) {
+      } else if (
+        Object.prototype.hasOwnProperty.call(this.config, key) &&
+        // `getProps()` includes defaults such as `log: console`; they must not reset set values.
+        value !== JSONConfiguration.defaultProps[key]
+      ) {
         this.config[key] = value;
       } else if (key === 'convertFunction' && configuration.convertFunction) {
         this.convertFunction = configuration.convertFunction;
