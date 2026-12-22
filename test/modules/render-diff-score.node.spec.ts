@@ -10,12 +10,15 @@ const WIDTH = 100;
 /** Height of the test images in pixels. */
 const HEIGHT = 100;
 
-/** Returns a transparent RGBA image with an opaque red square at the given rows and columns. */
+/**
+ * Returns a transparent RGBA image with an opaque red square at the given rows and columns,
+ * clipped at the left edge.
+ */
 function makeImage(square?: {x: number; y: number; size: number}): Uint8Array {
   const data = new Uint8Array(WIDTH * HEIGHT * 4);
   if (square) {
     for (let y = square.y; y < square.y + square.size; y++) {
-      for (let x = square.x; x < square.x + square.size; x++) {
+      for (let x = Math.max(0, square.x); x < square.x + square.size; x++) {
         data.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
       }
     }
@@ -109,6 +112,18 @@ test('scoreRenderDiff fails a missing pixel beside a matching one', () => {
     includeEmpty: false
   });
   expect(matchPercentage).toBe('50.00');
+});
+
+test('scoreRenderDiff matches a feature shifted partly out of the frame', () => {
+  // Golden: a 5x5 square at the left edge. Actual: the same square one pixel left, clipped to 4x5.
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage({x: 0, y: 10, size: 5}),
+    actualData: makeImage({x: -1, y: 10, size: 5}),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('100.00');
 });
 
 test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {

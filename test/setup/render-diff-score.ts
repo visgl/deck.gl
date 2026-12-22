@@ -57,14 +57,31 @@ function countNonEmptyPixels(data1: Uint8Array, data2: Uint8Array): number {
 
 /**
  * Returns the difference between the numbers of drawn pixels in two images. Only presence counts,
- * so a font that antialiases lighter does not change it.
+ * so a font that antialiases lighter does not change it. Pixels drawn within `border` pixels of
+ * the frame edge are subtracted, since a shift there can move a feature partly out of the frame.
  */
-function getCoverageDifference(data1: Uint8Array, data2: Uint8Array): number {
+function getCoverageDifference(
+  data1: Uint8Array,
+  data2: Uint8Array,
+  width: number,
+  height: number,
+  border: number
+): number {
   let difference = 0;
-  for (let i = 3; i < data1.length; i += 4) {
-    difference += Number(data1[i] > 0) - Number(data2[i] > 0);
+  let borderPixels = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const alphaOffset = (y * width + x) * 4 + 3;
+      const drawn1 = data1[alphaOffset] > 0;
+      const drawn2 = data2[alphaOffset] > 0;
+      difference += Number(drawn1) - Number(drawn2);
+      const nearEdge = x < border || y < border || x >= width - border || y >= height - border;
+      if (nearEdge && (drawn1 || drawn2)) {
+        borderPixels++;
+      }
+    }
   }
-  return Math.abs(difference);
+  return Math.max(0, Math.abs(difference) - borderPixels);
 }
 
 /** Color of mismatched pixels in pixelmatch's diff image */
@@ -165,6 +182,7 @@ export function scoreRenderDiff(input: RenderDiffInput): RenderDiffScore {
     input.threshold !== undefined &&
     totalPixels - mismatchedPixels >= input.threshold * totalPixels;
   if (mismatchedPixels > 0 && maxShift > 0 && !passesWithoutShift) {
+    const unshiftedMismatches = mismatchedPixels;
     const mask = getMismatchMask(diffData, width * height);
     const goldenUnmatched = clearShiftedMatches(
       mask,
@@ -189,8 +207,19 @@ export function scoreRenderDiff(input: RenderDiffInput): RenderDiffScore {
       mismatchedPixels += goldenUnmatched[i] | actualUnmatched[i];
     }
     // Each pixel may pick its own neighbor, so a missing feature beside a matching one would be
-    // forgiven. A shift keeps the drawn area, so count at least the area that was lost or gained.
-    mismatchedPixels = Math.max(mismatchedPixels, getCoverageDifference(goldenData, actualData));
+    // forgiven. A shift keeps the drawn area, so count at least the area that was lost or gained,
+    // but never more than without the shift search.
+    const coverageDifference = getCoverageDifference(
+      goldenData,
+      actualData,
+      width,
+      height,
+      maxShift
+    );
+    mismatchedPixels = Math.min(
+      unshiftedMismatches,
+      Math.max(mismatchedPixels, coverageDifference)
+    );
   }
 
   const matchedPixels = totalPixels - mismatchedPixels;
