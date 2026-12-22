@@ -806,7 +806,8 @@ const testCases: TestCase[] = [
     // 4px dashes on a 29px stroke, with 5, 29 and 45px gaps, square then rounded.
     // Golden: square rows show the literal gaps. Each round cap adds half the stroke width, so the
     // rounded 5px row is one solid bar, the 29px row is touching dots and the 45px row has 16px
-    // gaps.
+    // gaps. Rows sit half a pixel off the grid so the edges of the odd-width stroke fall between
+    // pixel centers, where WebGL and WebGPU rasterize alike.
     name: 'path-dash-units-rounded-cap-overlap',
     views: new OrthographicView(),
     viewState: ORTHO_VIEW_STATE,
@@ -820,7 +821,7 @@ const testCases: TestCase[] = [
         {gapSize: 45, capRounded: false},
         {gapSize: 45, capRounded: true}
       ].map(({gapSize, capRounded}, index) => ({
-        data: [createStraightPath(1, getStripY(index, 6))],
+        data: [createStraightPath(1, getStripY(index, 6) + 0.5)],
         getWidth: 29,
         getDashArray: [4, gapSize],
         dashUnits: 'pixels',
