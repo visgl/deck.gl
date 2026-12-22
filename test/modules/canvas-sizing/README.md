@@ -34,14 +34,14 @@ to the table below.
 | --- | --- |
 | `deck` | `Deck` creates its canvas in a container |
 | `deck-canvas` | `Deck` draws into a canvas the app supplies |
-| `maplibre-overlaid` | `MapLibreOverlay` on MapLibre GL JS 6.23, `interleaved: false` |
-| `maplibre-interleaved` | `MapLibreOverlay` on MapLibre GL JS 6.23, `interleaved: true` |
+| `maplibre-overlaid` | `MapLibreOverlay` on MapLibre GL JS 6.22, `interleaved: false` |
+| `maplibre-interleaved` | `MapLibreOverlay` on MapLibre GL JS 6.22, `interleaved: true` |
 | `mapbox-overlaid` | `MapboxOverlay` on a Mapbox GL JS v3 map (MapLibre with an older Mapbox), `interleaved: false` |
 | `mapbox-interleaved` | `MapboxOverlay` on a Mapbox GL JS v3 map (MapLibre with an older Mapbox), `interleaved: true` |
 
-MapLibre comes from the `maplibre-gl-v6-23` alias in `@deck.gl/maplibre`'s dev dependencies, not
-the root `maplibre-gl`, which is v5. When MapLibre releases, point the suite at the new version:
-sizing has changed in minor releases, such as 6.11.2, which sizes the canvas to whole device pixels.
+MapLibre comes from `maplibre-gl-v6-22`, the newest release the tests install. The root
+`maplibre-gl` is v5. Sizing can change in a minor release: from 6.11.2, MapLibre sizes its canvas to
+whole device pixels. [The MapLibre test README](../maplibre/README.md) lists the installed versions.
 
 **Pixel ratios:** 1, 2 and 1.5 for every case, plus `useDevicePixels: false` and `2` for the first
 scenarios on the integrations whose canvas Deck owns.

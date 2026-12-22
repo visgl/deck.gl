@@ -11,8 +11,8 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {MapboxOverlay} from '@deck.gl/mapbox';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import mapboxgl from 'mapbox-gl';
-// The newest MapLibre release, which `@deck.gl/maplibre` supports. The root `maplibre-gl` is v5.
-import {Map as MapLibreMap} from 'maplibre-gl-v6-23';
+// The newest MapLibre the tests install; the root `maplibre-gl` is v5. See test/modules/maplibre.
+import {Map as MapLibreMap} from 'maplibre-gl-v6-22';
 import {page} from 'vitest/browser';
 
 /** The deck.gl setups the suite mounts. */
