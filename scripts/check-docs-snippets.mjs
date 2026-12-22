@@ -328,9 +328,7 @@ function isSignatureList(sourceFile) {
       ts.isImportDeclaration(statement) ||
       (ts.isFunctionDeclaration(statement) &&
         !statement.body &&
-        statement.parameters.every(
-          parameter => ts.isIdentifier(parameter.name) && parameter.type
-        ))
+        statement.parameters.every(parameter => ts.isIdentifier(parameter.name) && parameter.type))
   );
 }
 
@@ -350,18 +348,51 @@ const FRAGMENT_PARSERS = [
   }
 ];
 
+/**
+ * Returns the second label of a top-level block or statement list whose labels each mark an
+ * expression, such as `{id: 'a' data: []}`. That is an object literal or its properties with
+ * commas left out: it parses as a block of labeled statements.
+ */
+function findMissingComma(sourceFile) {
+  const isPropertyLike = statement =>
+    ts.isLabeledStatement(statement) && ts.isExpressionStatement(statement.statement);
+  const lists = [sourceFile.statements];
+  for (const statement of sourceFile.statements) {
+    if (ts.isBlock(statement)) {
+      lists.push(statement.statements);
+    }
+  }
+  for (const statements of lists) {
+    const labels = statements.filter(isPropertyLike);
+    if (labels.length > 1) {
+      return labels[1];
+    }
+  }
+  return null;
+}
+
 /** Parses a snippet as a module, and returns its first syntax error, if any. */
 function getSyntaxError(snippet) {
   const scriptKind = snippet.extension === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.JSX;
   const parse = (text, kind) =>
     ts.createSourceFile(snippet.fileName, text, ts.ScriptTarget.Latest, true, kind);
   const sourceFile = parse(snippet.text, scriptKind);
-  const [error] = sourceFile.parseDiagnostics;
+  let [error] = sourceFile.parseDiagnostics;
+  let fragmentParsers = FRAGMENT_PARSERS;
   if (!error) {
-    return null;
+    const label = findMissingComma(sourceFile);
+    if (!label) {
+      return null;
+    }
+    error = {start: label.getStart(sourceFile), code: 1005, messageText: "',' expected."};
+    // Interface members and type literals need no commas, but `id: 'a'` is also a literal type,
+    // so a js block is only checked as an object
+    if (snippet.extension === '.jsx') {
+      fragmentParsers = FRAGMENT_PARSERS.filter(({accepts}) => !accepts);
+    }
   }
   // Fragments may use TypeScript syntax, also in a js block
-  const isFragment = FRAGMENT_PARSERS.some(({wrap, accepts, isValid}) => {
+  const isFragment = fragmentParsers.some(({wrap, accepts, isValid}) => {
     if (accepts && !accepts(snippet.text)) {
       return false;
     }
