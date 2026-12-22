@@ -73,7 +73,7 @@ const EDGE_COUNT = 4;
  * up to `maxShift` pixels can push pixels out of the frame and pull others in, so for each frame
  * edge this tries every such shift and returns the smallest difference left. Each edge picks its
  * own shift, as features at opposite edges can move apart. A pixel at the edge counts as moved
- * only if the actual image agrees with the shift at that pixel.
+ * only if the actual image agrees with the shift around that pixel.
  */
 function getCoverageDifference(
   goldenData: Uint8Array,
@@ -87,6 +87,27 @@ function getCoverageDifference(
   /** Returns whether the pixel is drawn, treating positions outside the image as empty. */
   const isDrawn = (mask: Uint8Array, x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height ? mask[y * width + x] : 0;
+  /**
+   * Returns whether `to` matches `from` moved by (`dx`, `dy`) at the pixel and its neighbors within
+   * `maxShift`, so a stroke ending at the edge does not look like a feature clipped there.
+   */
+  const agreesWithShift = (
+    from: Uint8Array,
+    to: Uint8Array,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number
+  ) => {
+    for (let ny = Math.max(0, y - maxShift); ny <= Math.min(height - 1, y + maxShift); ny++) {
+      for (let nx = Math.max(0, x - maxShift); nx <= Math.min(width - 1, x + maxShift); nx++) {
+        if (to[ny * width + nx] !== isDrawn(from, nx - dx, ny - dy)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
   /** Returns the edge whose band of `maxShift` pixels holds the pixel, or -1 for the interior. */
   const getEdge = (x: number, y: number) => {
     if (x < maxShift) return 0;
@@ -119,10 +140,10 @@ function getCoverageDifference(
           const i = y * width + x;
           const targetOutside = x + dx < 0 || y + dy < 0 || x + dx >= width || y + dy >= height;
           const sourceOutside = x - dx < 0 || y - dy < 0 || x - dx >= width || y - dy >= height;
-          if (golden[i] && targetOutside && actual[i] === isDrawn(golden, x - dx, y - dy)) {
+          if (golden[i] && targetOutside && agreesWithShift(golden, actual, x, y, dx, dy)) {
             clipped[edge]++;
           }
-          if (actual[i] && sourceOutside && golden[i] === isDrawn(actual, x + dx, y + dy)) {
+          if (actual[i] && sourceOutside && agreesWithShift(actual, golden, x, y, -dx, -dy)) {
             clipped[edge]--;
           }
         }

@@ -191,6 +191,27 @@ test('scoreRenderDiff matches features shifted out of the frame at opposite edge
   expect(matchPercentage).toBe('100.00');
 });
 
+test('scoreRenderDiff fails a missing pixel at the end of a stroke along the frame edge', () => {
+  // Golden: a stroke at the left edge, rows 10 to 20. Actual: the same stroke without row 20.
+  const goldenData = makeImage();
+  const actualData = makeImage();
+  for (let y = 10; y <= 20; y++) {
+    goldenData.set([255, 0, 0, 255], y * WIDTH * 4);
+    if (y < 20) {
+      actualData.set([255, 0, 0, 255], y * WIDTH * 4);
+    }
+  }
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData,
+    actualData,
+    width: WIDTH,
+    height: HEIGHT,
+    includeAA: true,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('90.91');
+});
+
 test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {
   const input = {
     goldenData: makeImage(SMALL_SQUARE),
