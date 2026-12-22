@@ -29,6 +29,13 @@ may change in a minor release.
   returns the rendered features on WebGPU and WebGL2.
 - [`ContextMenuWidget`](./api-reference/widgets/context-menu-widget.md) picks objects asynchronously,
   so right-click menus work on WebGPU.
+- [GPU vectors](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) (experimental).
+  `ArcLayer`, `LineLayer`, `ColumnLayer` and `GridCellLayer` read positions from luma.gl
+  `GPUVector`s that are already on the GPU, such as the output of a compute shader.
+  `LineLayer` also reads [colors and widths](./api-reference/layers/line-layer.md#gpuvector-inputs-unstable)
+  this way.
+
+![30,000 particles moving through a simulated wind field over a world map. A WebGPU compute shader advances the particles each frame and writes their trails to GPU buffers, which LineLayer draws without copying them through the CPU. Jet streams glow across both mid-latitudes.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gpu-wind.webp?raw=true)
 
 ### Apache Arrow
 
@@ -38,9 +45,6 @@ may change in a minor release.
   `Vector` to an accessor such as `getPosition` to read values straight from the column.
 - [Streaming](./developer-guide/using-with-arrow.md#streaming-arrow-data). `data` accepts an async
   iterable of Arrow record batches, and draws each batch as it arrives.
-- [GPU vectors](./developer-guide/using-with-arrow.md#direct-gpuvector-inputs) (experimental).
-  `ArcLayer`, `LineLayer`, `ColumnLayer` and `GridCellLayer` accept positions as luma.gl
-  `GPUVector`s that are already on the GPU, for example the output of a luma.gl compute step.
 - [`GeoJsonLayer`](./api-reference/layers/geojson-layer.md) accepts an Arrow table with a GeoArrow
   geometry column.
 
@@ -60,7 +64,7 @@ may change in a minor release.
 
 ### Projections
 
-![One day of long-haul flights on great circles, drawn in four views: Web Mercator, Equal Earth and north polar Lambert azimuthal equal-area with _CustomProjectionView, and GlobeView.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.jpg?raw=true)
+![A world map that changes projection as it plays: Equal Earth fades into a Lambert azimuthal equal-area map, whose center slides from the equator to the south pole. The view then zooms onto Antarctica in Antarctic Polar Stereographic, with its research stations labeled. The caption shows the crs string of each frame.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projection-morph.webp?raw=true)
 
 - [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) (experimental) draws
   longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or
@@ -73,7 +77,7 @@ may change in a minor release.
 
 ### Lighting and effects
 
-![Vancouver property blocks extruded by value under an evening SunLight with castShadows. Taller blocks cast long shadows across their neighbors.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows.jpg?raw=true)
+![A day of sunlight over Vancouver on 1 July, from 06:30 to 20:45. Property blocks extruded by value cast shadows that swing from west to east as the SunLight timestamp advances.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows-timelapse.webp?raw=true)
 
 - [Shadows](./developer-guide/shadows.md). Set
   [`castShadows`](./api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or
@@ -160,8 +164,6 @@ requires React 19. To move from the previous API, see
   [GPU column extensions](./api-reference/aggregation-layers/aggregator.md#gpu-column-extensions).
 
 ### Base maps
-
-![A MapLibre map of San Francisco. In the top-right corner, deck.gl zoom, compass and fullscreen widgets stack above the MapLibre NavigationControl.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-map-widgets.jpg?raw=true)
 
 - `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or
   `viewId: 'maplibre'` in the map's control corners, next to native controls such as
