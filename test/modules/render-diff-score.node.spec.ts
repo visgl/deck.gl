@@ -96,6 +96,21 @@ test('scoreRenderDiff fails a missing one-pixel feature despite the shift tolera
   expect(matchPercentage).toBe('0.00');
 });
 
+test('scoreRenderDiff fails a missing pixel beside a matching one', () => {
+  // Golden: red pixels at (20, 20) and (21, 21). Actual: only (20, 20).
+  const goldenData = makeImage({x: 20, y: 20, size: 1});
+  goldenData.set([255, 0, 0, 255], (21 * WIDTH + 21) * 4);
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData,
+    actualData: makeImage({x: 20, y: 20, size: 1}),
+    width: WIDTH,
+    height: HEIGHT,
+    includeAA: true,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('50.00');
+});
+
 test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {
   const input = {
     goldenData: makeImage(SMALL_SQUARE),

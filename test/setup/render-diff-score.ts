@@ -55,6 +55,18 @@ function countNonEmptyPixels(data1: Uint8Array, data2: Uint8Array): number {
   return count;
 }
 
+/**
+ * Returns the difference between the numbers of drawn pixels in two images. Only presence counts,
+ * so a font that antialiases lighter does not change it.
+ */
+function getCoverageDifference(data1: Uint8Array, data2: Uint8Array): number {
+  let difference = 0;
+  for (let i = 3; i < data1.length; i += 4) {
+    difference += Number(data1[i] > 0) - Number(data2[i] > 0);
+  }
+  return Math.abs(difference);
+}
+
 /** Color of mismatched pixels in pixelmatch's diff image */
 const DIFF_COLOR = [255, 0, 0];
 
@@ -175,6 +187,9 @@ export function scoreRenderDiff(input: RenderDiffInput): RenderDiffScore {
     for (let i = 0; i < mask.length; i++) {
       mismatchedPixels += goldenUnmatched[i] | actualUnmatched[i];
     }
+    // Each pixel may pick its own neighbor, so a missing feature beside a matching one would be
+    // forgiven. A shift keeps the drawn area, so count at least the area that was lost or gained.
+    mismatchedPixels = Math.max(mismatchedPixels, getCoverageDifference(goldenData, actualData));
   }
 
   const matchedPixels = totalPixels - mismatchedPixels;
