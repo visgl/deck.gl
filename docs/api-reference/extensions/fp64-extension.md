@@ -12,7 +12,7 @@ import {Fp64Extension} from '@deck.gl/extensions';
 const layer = new GeoJsonLayer({
   id: 'geojson-layer',
   data: GEOJSON,
-  ...
+  // ...
   extensions: [new Fp64Extension()]
 });
 ```

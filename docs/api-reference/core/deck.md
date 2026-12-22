@@ -177,7 +177,7 @@ Expects an object with GPU parameters. Before each frame is rendered, this objec
   blendColorSrcFactor: 'src-alpha',
   blendColorDstFactor: 'one-minus-src-alpha',  
   blendAlphaSrcFactor: 'one',
-  blendAlphaDstFactor: 'one-minus-src-alpha'
+  blendAlphaDstFactor: 'one-minus-src-alpha',
   polygonOffsetFill: true,
   depthWriteEnabled: true,
   depthCompare: 'less-equal'
@@ -193,7 +193,7 @@ new Deck({
     blendColorSrcFactor: 'one',
     blendColorDstFactor: 'one',
     blendAlphaSrcFactor: 'one',
-    blendAlphaDstFactor: 'one'
+    blendAlphaDstFactor: 'one',
     depthWriteEnabled: false
   }
 });
@@ -228,8 +228,8 @@ Nested arrays are accepted, as well as falsy values (`null`, `false`, `undefined
 new Deck({
   // ...
   layers: dataSource.map((item, index) => item && [
-    new ScatterplotLayer({id: `scatterplot-${index}`, ...}),
-    new PolygonLayer({id: `polygon-${index}`, ...})
+    new ScatterplotLayer({id: `scatterplot-${index}`, /* ... */}),
+    new PolygonLayer({id: `polygon-${index}`, /* ... */})
   ])
 });
 // layers is in the shape of [[<layer>, <layer>], null, [<layer>, <layer>], ...]
@@ -263,7 +263,7 @@ new Deck({
     }
     return true;
   }
-}
+});
 ```
 
 Receives arguments:
@@ -756,7 +756,7 @@ A transition stops when the user interacts with the view, or when a new view sta
 Updates (partial) properties.
 
 ```js
-deck.setProps({...});
+deck.setProps({/* ... */});
 ```
 
 Parameters:

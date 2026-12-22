@@ -629,7 +629,7 @@ Another way is to use the [FontFace](https://developer.mozilla.org/en-US/docs/We
 import {Deck} from '@deck.gl/core';
 import {TextLayer} from '@deck.gl/layers';
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 renderLayers();
 
 async function renderLayers() {

@@ -112,7 +112,7 @@ npm install @deck.gl/core @deck.gl/layers
 import {BitmapLayer} from '@deck.gl/layers';
 import type {BitmapLayerProps, BitmapLayerPickingInfo} from '@deck.gl/layers';
 
-new BitmapLayer(...props: BitmapLayerProps);
+new BitmapLayer(...props: BitmapLayerProps[]);
 ```
 
 To use pre-bundled scripts:

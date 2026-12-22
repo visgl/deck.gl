@@ -550,7 +550,7 @@ class QuadkeyTileset2D extends Tileset2D {
 const quadkeyTileLayer = new TileLayer({
   TilesetClass: QuadkeyTileset2D,
   data: 'quadkey/{quadkey}.json',
-  ...
+  // ...
 });
 ```
 

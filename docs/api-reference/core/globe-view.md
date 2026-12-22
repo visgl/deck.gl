@@ -45,7 +45,7 @@ When GeoJson paths and polygons are rendered with this view, the straight lines 
 
 ```js
 import {GlobeView} from '@deck.gl/core';
-const view = new GlobeView({id, ...});
+const view = new GlobeView({id, /* ... */});
 ```
 
 `GlobeView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:
