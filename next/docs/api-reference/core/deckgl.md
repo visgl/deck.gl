@@ -67,9 +67,9 @@ The scripting API offers out-of-the-box integration with [Mapbox GL JS](https://
 
 <!-- or -->
 
-<script src="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
 
-<link href="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.css" rel="stylesheet" />
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 ```
 
 The above script adds `mapboxgl` or `maplibregl` to the global scope, which will be picked up by default.
@@ -83,7 +83,7 @@ mapboxgl = require('mapbox-gl@^3.0.0/dist/mapbox-gl.js');
 
 // or
 
-maplibregl = require('maplibre-gl@^3.0.0/dist/maplibre-gl.js');
+maplibregl = require('maplibre-gl@^5.0.0/dist/maplibre-gl.js');
 ```
 
 And

@@ -137,7 +137,7 @@ To use deck.gl in a scripting environment, include the standalone version in a `
 * MapLibre
 
 ```
-<script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 
 <!-- optional if mapbox base map is needed -->
 
@@ -163,13 +163,13 @@ To use deck.gl in a scripting environment, include the standalone version in a `
 ```
 
 ```
-<script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 
 <!-- optional if maplibre base map is needed -->
 
-<script src="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
 
-<link href="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.css" rel="stylesheet" />
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 
 <!-- Allow the map to render in full screen  -->
 

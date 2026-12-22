@@ -69,17 +69,17 @@ new FullscreenWidget();
 ### Include the Standalone Bundle[​](#include-the-standalone-bundle "Direct link to Include the Standalone Bundle")
 
 ```
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 
-<link href="https://unpkg.com/deck.gl@^9.0.0/dist/stylesheet.css" rel='stylesheet' />
+<link href="https://unpkg.com/deck.gl@^10.0.0/dist/stylesheet.css" rel='stylesheet' />
 
 <!-- or -->
 
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
 
-<script src="https://unpkg.com/@deck.gl/widgets@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/widgets@^10.0.0/dist.min.js"></script>
 
-<link href="https://unpkg.com/@deck.gl/widgets@^9.0.0/dist/stylesheet.css" rel='stylesheet' />
+<link href="https://unpkg.com/@deck.gl/widgets@^10.0.0/dist/stylesheet.css" rel='stylesheet' />
 ```
 
 ## Using Widgets[​](#using-widgets "Direct link to Using Widgets")

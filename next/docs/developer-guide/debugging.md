@@ -33,7 +33,7 @@ Starting v8.0, deck.gl no longer bundles the debugging module in production mode
 
 <!-- the debug module -->
 
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/debug.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/debug.min.js"></script>
 ```
 
 ## WebGL2/WebGPU debugging using luma.gl[​](#webgl2webgpu-debugging-using-lumagl "Direct link to WebGL2/WebGPU debugging using luma.gl")

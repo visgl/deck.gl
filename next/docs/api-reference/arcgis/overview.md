@@ -13,13 +13,13 @@ The functionality exported by this module must be loaded asynchronously using th
 ### Include the Standalone Bundle[​](#include-the-standalone-bundle "Direct link to Include the Standalone Bundle")
 
 ```
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 
 <!-- or -->
 
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
 
-<script src="https://unpkg.com/@deck.gl/arcgis@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/arcgis@^10.0.0/dist.min.js"></script>
 
 <!-- usage -->
 

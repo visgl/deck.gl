@@ -36,7 +36,7 @@ deck.gl is designed to be highly customizable. All layers come with flexible API
 ### Script Tag[​](#script-tag "Direct link to Script Tag")
 
 ```
-<script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 ```
 
 * [Get started](https://deck.gl/next/docs/get-started/using-standalone.md#using-the-scripting-api)
