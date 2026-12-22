@@ -186,7 +186,7 @@ import React, {useEffect, useState} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {Tile3DLayer} from '@deck.gl/geo-layers';
+import {Tile3DLayer} from '@deck.gl/react/geo-layers';
 
 import {resolveCesiumIonTileset} from '@loaders.gl/tiles-3d/3d-tiles';
 
@@ -226,55 +226,55 @@ function App() {
 
 
 
-  const layer = ionTileset && new Tile3DLayer({
+  return (
 
-    id: 'tile-3d-layer',
+    <DeckGL initialViewState={initialViewState} controller>
 
-    // Tileset json file url
+      {ionTileset && (
 
-    data: ionTileset.url,
+        <Tile3DLayer
 
-    loadOptions: {
+          id="tile-3d-layer"
 
-      // Sends the endpoint access token with the tileset and tile requests
+          // Tileset json file url
 
-      core: {credentials: ionTileset.credentials}
+          data={ionTileset.url}
 
-    },
+          loadOptions={{
 
-    onTilesetLoad: (tileset: Tileset3D) => {
+            // Sends the endpoint access token with the tileset and tile requests
 
-      // Recenter to cover the tileset
+            core: {credentials: ionTileset.credentials}
 
-      const {cartographicCenter, zoom} = tileset;
+          }}
 
-      setInitialViewState({
+          onTilesetLoad={(tileset: Tileset3D) => {
 
-        longitude: cartographicCenter[0],
+            // Recenter to cover the tileset
 
-        latitude: cartographicCenter[1],
+            const {cartographicCenter, zoom} = tileset;
 
-        zoom
+            setInitialViewState({
 
-      });
+              longitude: cartographicCenter[0],
 
-    },
+              latitude: cartographicCenter[1],
 
-    pointSize: 2
+              zoom
 
-  });
+            });
 
+          }}
 
+          pointSize={2}
 
-  return <DeckGL
+        />
 
-    initialViewState={initialViewState}
+      )}
 
-    controller
+    </DeckGL>
 
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

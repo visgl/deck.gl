@@ -148,7 +148,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -170,53 +170,53 @@ type BartStation = {
 
 function App() {
 
-  const layer = new ScatterplotLayer<BartStation>({
+  return (
 
-    id: 'ScatterplotLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    stroked: true,
+        latitude: 37.74,
 
-    getPosition: (d: BartStation) => d.coordinates,
+        zoom: 11
 
-    getRadius: (d: BartStation) => Math.sqrt(d.exits),
+      }}
 
-    getFillColor: [255, 140, 0],
+      controller
 
-    getLineColor: [0, 0, 0],
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
 
-    getLineWidth: 10,
+    >
 
-    radiusScale: 6,
+      <ScatterplotLayer<BartStation>
 
-    pickable: true
+        id="ScatterplotLayer"
 
-  });
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
 
+        stroked
 
+        getPosition={(d: BartStation) => d.coordinates}
 
-  return <DeckGL
+        getRadius={(d: BartStation) => Math.sqrt(d.exits)}
 
-    initialViewState={{
+        getFillColor={[255, 140, 0]}
 
-      longitude: -122.4,
+        getLineColor={[0, 0, 0]}
 
-      latitude: 37.74,
+        getLineWidth={10}
 
-      zoom: 11
+        radiusScale={6}
 
-    }}
+        pickable
 
-    controller
+      />
 
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    </DeckGL>
 
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

@@ -136,7 +136,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {S2Layer} from '@deck.gl/geo-layers';
+import {S2Layer} from '@deck.gl/react/geo-layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -154,49 +154,53 @@ type DataType = {
 
 function App() {
 
-  const layer = new S2Layer<DataType>({
+  return (
 
-    id: 'S2Layer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.s2cells.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    extruded: true,
+        latitude: 37.74,
 
-    getS2Token: (d: DataType) => d.token,
+        zoom: 11
 
-    getFillColor: (d: DataType) => [d.value * 255, (1 - d.value) * 255, (1 - d.value) * 128],
+      }}
 
-    getElevation: (d: DataType) => d.value,
+      controller
 
-    elevationScale: 1000,
+      getTooltip={({object}: PickingInfo<DataType>) =>
 
-    pickable: true
+        object && `${object.token} value: ${object.value}`
 
-  });
+      }
 
+    >
 
+      <S2Layer<DataType>
 
-  return <DeckGL
+        id="S2Layer"
 
-    initialViewState={{
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.s2cells.json"
 
-      longitude: -122.4,
+        extruded
 
-      latitude: 37.74,
+        getS2Token={(d: DataType) => d.token}
 
-      zoom: 11
+        getFillColor={(d: DataType) => [d.value * 255, (1 - d.value) * 255, (1 - d.value) * 128]}
 
-    }}
+        getElevation={(d: DataType) => d.value}
 
-    controller
+        elevationScale={1000}
 
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.token} value: ${object.value}`}
+        pickable
 
-    layers={[layer]}
+      />
 
-  />;
+    </DeckGL>
+
+  );
 
 }
 ```

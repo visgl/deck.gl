@@ -149,7 +149,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {TileLayer} from '@deck.gl/geo-layers';
+import {TileLayer} from '@deck.gl/react/geo-layers';
 
 import {BitmapLayer} from '@deck.gl/layers';
 
@@ -159,59 +159,63 @@ import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
 
 function App() {
 
-  const layer = new TileLayer<ImageBitmap>({
+  return (
 
-    id: 'TileLayer',
+    <DeckGL
 
-    data: 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      initialViewState={{
 
-    maxZoom: 19,
+        longitude: -122.4,
 
-    minZoom: 0,
+        latitude: 37.74,
+
+        zoom: 11
+
+      }}
+
+      controller
+
+      getTooltip={({tile}: Partial<TileLayerPickingInfo>) =>
+
+        tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null
+
+      }
+
+    >
+
+      <TileLayer<ImageBitmap>
+
+        id="TileLayer"
+
+        data="https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
+
+        maxZoom={19}
+
+        minZoom={0}
+
+        renderSubLayers={({data, ...props}) => {
+
+          const [[west, south], [east, north]] = props.tile.boundingBox;
 
 
 
-    renderSubLayers: ({data, ...props}) => {
+          return new BitmapLayer(props, {
 
-      const [[west, south], [east, north]] = props.tile.boundingBox;
+            image: data,
 
+            bounds: [west, south, east, north]
 
+          });
 
-      return new BitmapLayer(props, {
+        }}
 
-        image: data,
+        pickable
 
-        bounds: [west, south, east, north]
+      />
 
-      });
+    </DeckGL>
 
-    },
-
-    pickable: true
-
-  });
-
-
-
-  return <DeckGL
-
-    initialViewState={{
-
-      longitude: -122.4,
-
-      latitude: 37.74,
-
-      zoom: 11
-
-    }}
-
-    controller
-
-    getTooltip={({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null}
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

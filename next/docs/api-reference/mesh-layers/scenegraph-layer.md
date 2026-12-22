@@ -148,7 +148,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {ScenegraphLayer} from '@deck.gl/mesh-layers';
+import {ScenegraphLayer} from '@deck.gl/react/mesh-layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -166,55 +166,55 @@ type BartStation = {
 
 function App() {
 
-  const layer = new ScenegraphLayer<BartStation>({
+  return (
 
-    id: 'ScenegraphLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    getPosition: (d: BartStation) => d.coordinates,
+        latitude: 37.74,
 
-    getOrientation: (d: BartStation) => [0, Math.random() * 180, 90],
+        zoom: 11
 
-    scenegraph: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxAnimated/glTF-Binary/BoxAnimated.glb',
+      }}
 
-    sizeScale: 500,
+      controller
 
-    _animations: {
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
 
-      '*': {speed: 5}
+    >
 
-    },
+      <ScenegraphLayer<BartStation>
 
-    _lighting: 'pbr',
+        id="ScenegraphLayer"
 
-    pickable: true
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
 
-  });
+        getPosition={(d: BartStation) => d.coordinates}
 
+        getOrientation={(d: BartStation) => [0, Math.random() * 180, 90]}
 
+        scenegraph="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxAnimated/glTF-Binary/BoxAnimated.glb"
 
-  return <DeckGL
+        sizeScale={500}
 
-    initialViewState={{
+        _animations={{
 
-      longitude: -122.4,
+          '*': {speed: 5}
 
-      latitude: 37.74,
+        }}
 
-      zoom: 11
+        _lighting="pbr"
 
-    }}
+        pickable
 
-    controller
+      />
 
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    </DeckGL>
 
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

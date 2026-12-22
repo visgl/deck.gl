@@ -142,7 +142,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {PointCloudLayer} from '@deck.gl/layers';
+import {PointCloudLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -162,51 +162,51 @@ type DataType = {
 
 function App() {
 
-  const layer = new PointCloudLayer<DataType>({
+  return (
 
-    id: 'PointCloudLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/pointcloud.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    getColor: (d: DataType) => d.color,
+        latitude: 37.74,
 
-    getNormal: (d: DataType) => d.normal,
+        zoom: 11
 
-    getPosition: (d: DataType) => d.position,
+      }}
 
-    pointSize: 2,
+      controller
 
-    coordinateOrigin: [-122.4, 37.74],
+      getTooltip={({object}: PickingInfo<DataType>) => object && object.position.join(', ')}
 
-    coordinateSystem: 'meter-offsets',
+    >
 
-    pickable: true
+      <PointCloudLayer<DataType>
 
-  });
+        id="PointCloudLayer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/pointcloud.json"
 
+        getColor={(d: DataType) => d.color}
 
-  return <DeckGL
+        getNormal={(d: DataType) => d.normal}
 
-    initialViewState={{
+        getPosition={(d: DataType) => d.position}
 
-      longitude: -122.4,
+        pointSize={2}
 
-      latitude: 37.74,
+        coordinateOrigin={[-122.4, 37.74]}
 
-      zoom: 11
+        coordinateSystem="meter-offsets"
 
-    }}
+        pickable
 
-    controller
+      />
 
-    getTooltip={({object}: PickingInfo<DataType>) => object && object.position.join(', ')}
+    </DeckGL>
 
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

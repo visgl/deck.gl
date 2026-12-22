@@ -7,6 +7,8 @@
 ```
 import {DeckGL} from '@deck.gl/react';
 
+import {ScatterplotLayer} from '@deck.gl/layers';
+
 import {CollisionFilterExtension} from '@deck.gl/extensions';
 
 import {PointLabelLayer} from '@deck.gl/carto';
@@ -81,7 +83,7 @@ function App({viewState}) {
 
 
 
-  return <DeckGL viewState={viewState} layers={[ayers} />;
+  return <DeckGL viewState={viewState} layers={layers} />;
 
 }
 ```

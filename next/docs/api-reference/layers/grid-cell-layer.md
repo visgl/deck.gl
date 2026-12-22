@@ -142,7 +142,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {GridCellLayer} from '@deck.gl/layers';
+import {GridCellLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -160,51 +160,51 @@ type DataType = {
 
 function App() {
 
-  const layer = new GridCellLayer<DataType>({
+  return (
 
-    id: 'GridCellLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    cellSize: 200,
+        zoom: 11
 
-    extruded: true,
+      }}
 
-    elevationScale: 5000,
+      controller
 
-    getElevation: (d: DataType) => d.value,
+      getTooltip={({object}: PickingInfo<DataType>) => object && `height: ${object.value * 5000}m`}
 
-    getFillColor: (d: DataType) => [48, 128, d.value * 255, 255],
+    >
 
-    getPosition: (d: DataType) => d.centroid,
+      <GridCellLayer<DataType>
 
-    pickable: true
+        id="GridCellLayer"
 
-  });
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json"
 
+        cellSize={200}
 
+        extruded
 
-  return <DeckGL
+        elevationScale={5000}
 
-    initialViewState={{
+        getElevation={(d: DataType) => d.value}
 
-      longitude: -122.4,
+        getFillColor={(d: DataType) => [48, 128, d.value * 255, 255]}
 
-      latitude: 37.74,
+        getPosition={(d: DataType) => d.centroid}
 
-      zoom: 11
+        pickable
 
-    }}
+      />
 
-    controller
+    </DeckGL>
 
-    getTooltip={({object}: PickingInfo<DataType>) => object && `height: ${object.value * 5000}m`}
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

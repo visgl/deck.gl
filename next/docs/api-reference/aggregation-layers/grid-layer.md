@@ -143,7 +143,9 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {GridLayer, GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {GridLayer} from '@deck.gl/react/aggregation-layers';
+
+import {GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 
 
@@ -161,53 +163,57 @@ type BikeRack = {
 
 function App() {
 
-  const layer = new GridLayer<BikeRack>({
+  return (
 
-    id: 'GridLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    gpuAggregation: true,
+        zoom: 11
 
-    extruded: true,
+      }}
 
-    getPosition: (d: BikeRack) => d.COORDINATES,
+      controller
 
-    getColorWeight: (d: BikeRack) => d.SPACES,
+      getTooltip={({object}: GridLayerPickingInfo<BikeRack>) =>
 
-    getElevationWeight: (d: BikeRack) => d.SPACES,
+        object && `Count: ${object.elevationValue}`
 
-    elevationScale: 4,
+      }
 
-    cellSize: 200,
+    >
 
-    pickable: true
+      <GridLayer<BikeRack>
 
-  });
+        id="GridLayer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
 
+        gpuAggregation
 
-  return <DeckGL
+        extruded
 
-    initialViewState={{
+        getPosition={(d: BikeRack) => d.COORDINATES}
 
-      longitude: -122.4,
+        getColorWeight={(d: BikeRack) => d.SPACES}
 
-      latitude: 37.74,
+        getElevationWeight={(d: BikeRack) => d.SPACES}
 
-      zoom: 11
+        elevationScale={4}
 
-    }}
+        cellSize={200}
 
-    controller
+        pickable
 
-    getTooltip={({object}: GridLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`}
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```

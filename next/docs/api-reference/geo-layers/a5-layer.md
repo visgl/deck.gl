@@ -148,7 +148,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {A5Layer} from '@deck.gl/geo-layers';
+import {A5Layer} from '@deck.gl/react/geo-layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -166,55 +166,59 @@ type DataType = {
 
 function App() {
 
-  const layer = new A5Layer<DataType>({
+  return (
 
-    id: 'A5Layer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.bike.parking.a5v1.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    extruded: true,
+        latitude: 37.74,
 
-    getPentagon: (f: DataType) => f.pentagon,
+        zoom: 11
 
-    getFillColor: (f: DataType) => {
+      }}
 
-      const value = f.count / 211;
+      controller
 
-      return [(1 - value) * 235, 255 - 85 * value, 255 - 170 * value];
+      getTooltip={({object}: PickingInfo<DataType>) =>
 
-    },
+        object && `${object.pentagon} count: ${object.count}`
 
-    getElevation: (f: DataType) => f.count,
+      }
 
-    elevationScale: 10,
+    >
 
-    pickable: true
+      <A5Layer<DataType>
 
-  });
+        id="A5Layer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.bike.parking.a5v1.json"
 
+        extruded
 
-  return <DeckGL
+        getPentagon={(f: DataType) => f.pentagon}
 
-    initialViewState={{
+        getFillColor={(f: DataType) => {
 
-      longitude: -122.4,
+          const value = f.count / 211;
 
-      latitude: 37.74,
+          return [(1 - value) * 235, 255 - 85 * value, 255 - 170 * value];
 
-      zoom: 11
+        }}
 
-    }}
+        getElevation={(f: DataType) => f.count}
 
-    controller
+        elevationScale={10}
 
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.pentagon} count: ${object.count}`}
+        pickable
 
-    layers={[layer]}
+      />
 
-  />;
+    </DeckGL>
+
+  );
 
 }
 ```

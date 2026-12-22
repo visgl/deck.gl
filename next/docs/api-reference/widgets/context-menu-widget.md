@@ -241,13 +241,13 @@ const deck = new Deck({
 ```
 
 ```
-import React, {useState, useCallback} from 'react';
+import React, {useState} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
 import {ContextMenuWidget} from '@deck.gl/react/widgets';
 
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -265,7 +265,7 @@ function App() {
 
 
 
-  const getMenuItems = useCallback(getMenuItems: (info: PickingInfo<Point>) => {
+  const getMenuItems = (info: PickingInfo<Point>) => {
 
     if (info.layer?.id === 'points') {
 
@@ -277,35 +277,7 @@ function App() {
 
           label: 'Delete point',
 
-          onSelect: () => {
-
-            points = points.filter((_, index) => index !== info.index);
-
-            deck.setProps({layers: [renderLayer()]});
-
-          }
-
-        }
-
-      ];
-
-    } else {
-
-      return [
-
-        {
-
-          value: 'add',
-
-          label: 'Add point',
-
-          onSelect: () => {
-
-            points = points.concat([info.coordinate as Point]);
-
-            deck.setProps({layers: [renderLayer()]});
-
-          }
+          onSelect: () => setPoints(current => current.filter((_, index) => index !== info.index))
 
         }
 
@@ -313,7 +285,21 @@ function App() {
 
     }
 
-  }, []);
+    return [
+
+      {
+
+        value: 'add',
+
+        label: 'Add point',
+
+        onSelect: () => setPoints(current => current.concat([info.coordinate as Point]))
+
+      }
+
+    ];
+
+  };
 
 
 
@@ -333,27 +319,23 @@ function App() {
 
       controller
 
-      layers={[
-
-        new ScatterplotLayer<Point>({
-
-          id: 'points',
-
-          data: points,
-
-          getPosition: d => d,
-
-          getRadius: 5000,
-
-          getFillColor: [200, 0, 80],
-
-          pickable: true
-
-        })
-
-      ]}
-
     >
+
+      <ScatterplotLayer<Point>
+
+        id="points"
+
+        data={points}
+
+        getPosition={d => d}
+
+        getRadius={5000}
+
+        getFillColor={[200, 0, 80]}
+
+        pickable
+
+      />
 
       <ContextMenuWidget getMenuItems={getMenuItems} />
 

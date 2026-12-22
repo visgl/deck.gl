@@ -146,7 +146,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {IconLayer} from '@deck.gl/layers';
+import {IconLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -168,49 +168,51 @@ type BartStation = {
 
 function App() {
 
-  const layer = new IconLayer<BartStation>({
+  return (
 
-    id: 'IconLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+      initialViewState={{
 
-    getColor: (d: BartStation) => [Math.sqrt(d.exits), 140, 0],
+        longitude: -122.4,
 
-    getIcon: (d: BartStation) => 'marker',
+        latitude: 37.74,
 
-    getPosition: (d: BartStation) => d.coordinates,
+        zoom: 11
 
-    getSize: 40,
+      }}
 
-    iconAtlas: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.png',
+      controller
 
-    iconMapping: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.json',
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
 
-    pickable: true
+    >
 
-  });
+      <IconLayer<BartStation>
 
+        id="IconLayer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
 
-  return <DeckGL
+        getColor={(d: BartStation) => [Math.sqrt(d.exits), 140, 0]}
 
-    initialViewState={{
+        getIcon={(d: BartStation) => 'marker'}
 
-      longitude: -122.4,
+        getPosition={(d: BartStation) => d.coordinates}
 
-      latitude: 37.74,
+        getSize={40}
 
-      zoom: 11
+        iconAtlas="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.png"
 
-    }}
+        iconMapping="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/icon-atlas.json"
 
-    controller
+        pickable
 
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```
@@ -396,7 +398,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {IconLayer} from '@deck.gl/layers';
+import {IconLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -424,53 +426,55 @@ type User = {
 
 function App() {
 
-  const layer = new IconLayer<User>({
+  return (
 
-    id: 'IconLayer',
+    <DeckGL
 
-    data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
+      initialViewState={{
 
-    dataTransform: result => result.data,
+        longitude: -122.4,
 
-    getIcon: (d: User) => ({
+        latitude: 37.74,
 
-      url: d.avatar_url,
+        zoom: 11
 
-      width: 128,
+      }}
 
-      height: 128
+      controller
 
-    }),
+      getTooltip={({object}: PickingInfo<User>) => object && `${object.login}`}
 
-    getPosition: (d: User, {index}) => [index * 100, Math.sqrt(d.contributions) * 10, 0],
+    >
 
-    getSize: 40,
+      <IconLayer<User>
 
-    pickable: true
+        id="IconLayer"
 
-  });
+        data={octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'})}
 
+        dataTransform={result => result.data}
 
+        getIcon={(d: User) => ({
 
-  return <DeckGL
+          url: d.avatar_url,
 
-    initialViewState={{
+          width: 128,
 
-      longitude: -122.4,
+          height: 128
 
-      latitude: 37.74,
+        })}
 
-      zoom: 11
+        getPosition={(d: User, {index}) => [index * 100, Math.sqrt(d.contributions) * 10, 0]}
 
-    }}
+        getSize={40}
 
-    controller
+        pickable
 
-    getTooltip={({object}: PickingInfo<User>) => object && `${object.login}`}
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```

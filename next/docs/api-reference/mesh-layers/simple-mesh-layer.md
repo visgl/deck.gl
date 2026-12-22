@@ -146,7 +146,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
 
 import {OBJLoader} from '@loaders.gl/scene/obj';
 
@@ -170,51 +170,51 @@ type BartStation = {
 
 function App() {
 
-  const layer = new SimpleMeshLayer<BartStation>({
+  return (
 
-    id: 'SimpleMeshLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    getColor: (d: BartStation) => [Math.sqrt(d.exits), 140, 0],
+        latitude: 37.74,
 
-    getOrientation: (d: BartStation) => [0, Math.random() * 180, 0],
+        zoom: 11
 
-    getPosition: (d: BartStation) => d.coordinates,
+      }}
 
-    mesh: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj',
+      controller
 
-    sizeScale: 30,
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
 
-    pickable: true,
+    >
 
-    loaders: [OBJLoader]
+      <SimpleMeshLayer<BartStation>
 
-  });
+        id="SimpleMeshLayer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
 
+        getColor={(d: BartStation) => [Math.sqrt(d.exits), 140, 0]}
 
-  return <DeckGL
+        getOrientation={(d: BartStation) => [0, Math.random() * 180, 0]}
 
-    initialViewState={{
+        getPosition={(d: BartStation) => d.coordinates}
 
-      longitude: -122.4,
+        mesh="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj"
 
-      latitude: 37.74,
+        sizeScale={30}
 
-      zoom: 11
+        pickable
 
-    }}
+        loaders={[OBJLoader]}
 
-    controller
+      />
 
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    </DeckGL>
 
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

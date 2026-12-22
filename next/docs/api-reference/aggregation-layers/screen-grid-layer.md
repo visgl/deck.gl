@@ -163,7 +163,9 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {ScreenGridLayer, ScreenGridLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {ScreenGridLayer} from '@deck.gl/react/aggregation-layers';
+
+import {ScreenGridLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 
 
@@ -181,63 +183,67 @@ type BikeRack = {
 
 function App() {
 
-  const layer = new ScreenGridLayer<BikeRack>({
+  return (
 
-    id: 'ScreenGridLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    gpuAggregation: true,
+        zoom: 11
 
-    cellSizePixels: 50,
+      }}
 
-    colorRange: [
+      controller
 
-      [0, 25, 0, 25],
+      getTooltip={({object}: ScreenGridLayerPickingInfo<BikeRack>) =>
 
-      [0, 85, 0, 85],
+        object && `Count: ${object.value}`
 
-      [0, 127, 0, 127],
+      }
 
-      [0, 170, 0, 170],
+    >
 
-      [0, 190, 0, 190],
+      <ScreenGridLayer<BikeRack>
 
-      [0, 255, 0, 255]
+        id="ScreenGridLayer"
 
-    ],
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
 
-    getPosition: (d: BikeRack) => d.COORDINATES,
+        gpuAggregation
 
-    getWeight: (d: BikeRack) => d.SPACES,
+        cellSizePixels={50}
 
-    opacity: 0.8
+        colorRange={[
 
-  });
+          [0, 25, 0, 25],
 
+          [0, 85, 0, 85],
 
+          [0, 127, 0, 127],
 
-  return <DeckGL
+          [0, 170, 0, 170],
 
-    initialViewState={{
+          [0, 190, 0, 190],
 
-      longitude: -122.4,
+          [0, 255, 0, 255]
 
-      latitude: 37.74,
+        ]}
 
-      zoom: 11
+        getPosition={(d: BikeRack) => d.COORDINATES}
 
-    }}
+        getWeight={(d: BikeRack) => d.SPACES}
 
-    controller
+        opacity={0.8}
 
-    getTooltip={({object}: ScreenGridLayerPickingInfo<BikeRack>) => object && `Count: ${object.value}`}
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```

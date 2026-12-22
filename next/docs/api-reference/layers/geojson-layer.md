@@ -175,7 +175,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 
 import type {Feature, Geometry} from 'geojson';
 
@@ -193,69 +193,67 @@ type PropertiesType = {
 
 function App() {
 
-  const layer = new GeoJsonLayer<PropertiesType>({
+  return (
 
-    id: 'GeoJsonLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    stroked: false,
+        zoom: 11
 
-    filled: true,
+      }}
 
-    pointType: 'circle+text',
+      controller
 
-    pickable: true,
+      getTooltip={({object}) => object?.properties.name ?? null}
 
+    >
 
+      <GeoJsonLayer<PropertiesType>
 
-    getFillColor: [160, 160, 180, 200],
+        id="GeoJsonLayer"
 
-    getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json"
 
-      const hex = f.properties.color?.replace(/^#/, '');
+        stroked={false}
 
-      if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+        filled
 
-      const rgb = parseInt(hex, 16);
+        pointType="circle+text"
 
-      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
+        pickable
 
-    },
+        getFillColor={[160, 160, 180, 200]}
 
-    getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
+        getLineColor={(f: Feature<Geometry, PropertiesType>): [number, number, number] => {
 
-    getLineWidth: 20,
+          const hex = f.properties.color?.replace(/^#/, '');
 
-    getPointRadius: 4,
+          if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
 
-    getTextSize: 12
+          const rgb = parseInt(hex, 16);
 
-  });
+          return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
 
+        }}
 
+        getText={(f: Feature<Geometry, PropertiesType>) => f.properties.name}
 
-  return <DeckGL
+        getLineWidth={20}
 
-    initialViewState={{
+        getPointRadius={4}
 
-      longitude: -122.4,
+        getTextSize={12}
 
-      latitude: 37.74,
+      />
 
-      zoom: 11
+    </DeckGL>
 
-    }}
-
-    controller
-
-    getTooltip={({object}) => object?.properties.name ?? null}
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

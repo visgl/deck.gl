@@ -123,55 +123,57 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {TerrainLayer} from '@deck.gl/geo-layers';
+import {TerrainLayer} from '@deck.gl/react/geo-layers';
 
 
 
 function App() {
 
-  const layer = new TerrainLayer({
+  return (
 
-    elevationDecoder: {
+    <DeckGL
 
-      rScaler: 2,
+      initialViewState={{
 
-      gScaler: 0,
+        longitude: -122.4,
 
-      bScaler: 0,
+        latitude: 37.74,
 
-      offset: 0
+        zoom: 11
 
-    },
+      }}
 
-    // Digital elevation model from https://www.usgs.gov/
+      controller
 
-    elevationData: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain.png',
+    >
 
-    texture: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain-mask.png',
+      <TerrainLayer
 
-    bounds: [-122.5233, 37.6493, -122.3566, 37.8159],
+        elevationDecoder={{
 
-  });
+          rScaler: 2,
 
+          gScaler: 0,
 
+          bScaler: 0,
 
-  return <DeckGL
+          offset: 0
 
-    initialViewState={{
+        }}
 
-      longitude: -122.4,
+        // Digital elevation model from https://www.usgs.gov/
 
-      latitude: 37.74,
+        elevationData="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain.png"
 
-      zoom: 11
+        texture="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain-mask.png"
 
-    }}
+        bounds={[-122.5233, 37.6493, -122.3566, 37.8159]}
 
-    controller
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```

@@ -167,7 +167,7 @@ import {ScrollbarWidget} from '@deck.gl/react/widgets';
 
 import {OrthographicView} from '@deck.gl/core';
 
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -187,7 +187,7 @@ function App() {
 
     <DeckGL
 
-      views={new OrthographicView({'ortho'})}
+      views={new OrthographicView({id: 'ortho'})}
 
       controller={{scrollZoom: false}}
 
@@ -199,25 +199,21 @@ function App() {
 
       }}
 
-      layers={[
-
-        new ScatterplotLayer<Point>({
-
-          id: 'points',
-
-          data,
-
-          getPosition: d => d,
-
-          getRadius: 20,
-
-          getFillColor: [200, 0, 80]
-
-        })
-
-      ]}
-
     >
+
+      <ScatterplotLayer<Point>
+
+        id="points"
+
+        data={data}
+
+        getPosition={d => d}
+
+        getRadius={20}
+
+        getFillColor={[200, 0, 80]}
+
+      />
 
       <ScrollbarWidget
 

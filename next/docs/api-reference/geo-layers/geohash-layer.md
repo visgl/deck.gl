@@ -136,7 +136,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {GeohashLayer} from '@deck.gl/geo-layers';
+import {GeohashLayer} from '@deck.gl/react/geo-layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -154,49 +154,53 @@ type DataType = {
 
 function App() {
 
-  const layer = new GeohashLayer<DataType>({
+  return (
 
-    id: 'GeohashLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.geohashes.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    extruded: true,
+        latitude: 37.74,
 
-    getGeohash: (d: DataType) => d.geohash,
+        zoom: 11
 
-    getElevation: (d: DataType) => d.value,
+      }}
 
-    getFillColor: (d: DataType) => [d.value * 255, (1 - d.value) * 128, (1 - d.value) * 255],
+      controller
 
-    elevationScale: 1000,
+      getTooltip={({object}: PickingInfo<DataType>) =>
 
-    pickable: true
+        object && `${object.geohash} value: ${object.value}`
 
-  });
+      }
 
+    >
 
+      <GeohashLayer<DataType>
 
-  return <DeckGL
+        id="GeohashLayer"
 
-    initialViewState={{
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.geohashes.json"
 
-      longitude: -122.4,
+        extruded
 
-      latitude: 37.74,
+        getGeohash={(d: DataType) => d.geohash}
 
-      zoom: 11
+        getElevation={(d: DataType) => d.value}
 
-    }}
+        getFillColor={(d: DataType) => [d.value * 255, (1 - d.value) * 128, (1 - d.value) * 255]}
 
-    controller
+        elevationScale={1000}
 
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.geohash} value: ${object.value}`}
+        pickable
 
-    layers={[layer]}
+      />
 
-  />;
+    </DeckGL>
+
+  );
 
 }
 ```

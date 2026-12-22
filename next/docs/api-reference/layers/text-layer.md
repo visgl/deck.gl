@@ -137,7 +137,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {} from '@deck.gl/layers';
+import {TextLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -155,51 +155,51 @@ type BartStation = {
 
 function App() {
 
-  const layer = new TextLayer<BartStation>({
+  return (
 
-    id: 'TextLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    getPosition: (d: BartStation) => d.coordinates,
+        zoom: 11
 
-    getText: (d: BartStation) => d.name,
+      }}
 
-    getAlignmentBaseline: 'center',
+      controller
 
-    getColor: [255, 128, 0],
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
 
-    getSize: 16,
+    >
 
-    getTextAnchor: 'middle',
+      <TextLayer<BartStation>
 
-    pickable: true
+        id="TextLayer"
 
-  });
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
 
+        getPosition={(d: BartStation) => d.coordinates}
 
+        getText={(d: BartStation) => d.name}
 
-  return <DeckGL
+        getAlignmentBaseline="center"
 
-    initialViewState={{
+        getColor={[255, 128, 0]}
 
-      longitude: -122.4,
+        getSize={16}
 
-      latitude: 37.74,
+        getTextAnchor="middle"
 
-      zoom: 11
+        pickable
 
-    }}
+      />
 
-    controller
+    </DeckGL>
 
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```
@@ -826,7 +826,7 @@ import React, {useState, useEffect} from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {TextLayer} from '@deck.gl/layers';
+import {TextLayer} from '@deck.gl/react/layers';
 
 
 
@@ -840,7 +840,13 @@ function App() {
 
     (async () => {
 
-      const font = new FontFace('Material Icons', 'url(https://fonts.gstatic.com/s/materialicons/v90/flUhRq6tzZclQEJ-Vdg-IuiaDsNcIhQ8tQ.woff2)');
+      const font = new FontFace(
+
+        'Material Icons',
+
+        'url(https://fonts.gstatic.com/s/materialicons/v90/flUhRq6tzZclQEJ-Vdg-IuiaDsNcIhQ8tQ.woff2)'
+
+      );
 
       // wait for font to be loaded
 
@@ -858,23 +864,25 @@ function App() {
 
 
 
-  const textLayer = fontLoaded && new TextLayer({
+  return (
 
-    fontFamily: 'Material Icons',
+    <DeckGL>
 
-    // ...
+      {fontLoaded && (
 
-  });
+        <TextLayer
 
+          fontFamily="Material Icons"
 
+          // ...
 
-  return <DeckGL
+        />
 
-    // ...
+      )}
 
-    layers={[textLayer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```

@@ -143,7 +143,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {TripsLayer} from '@deck.gl/geo-layers';
+import {TripsLayer} from '@deck.gl/react/geo-layers';
 
 
 
@@ -155,7 +155,7 @@ type DataType = {
 
     timestamp: number;
 
-  }[]
+  }[];
 
 };
 
@@ -163,53 +163,53 @@ type DataType = {
 
 function App() {
 
-  const layer = new TripsLayer<DataType>({
+  return (
 
-    id: 'TripsLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.trips.json',
+      initialViewState={{
 
-    
+        longitude: -122.4,
 
-    getPath: (d: DataType) => d.waypoints.map(p => p.coordinates),
+        latitude: 37.74,
 
-    // Timestamp is stored as float32, do not return a long int as it will cause precision loss
+        zoom: 11
 
-    getTimestamps: (d: DataType) => d.waypoints.map(p => p.timestamp - 1554772579000),
+      }}
 
-    getColor: [253, 128, 93],
+      controller
 
-    currentTime: 500,
+    >
 
-    trailLength: 600,
+      <TripsLayer<DataType>
 
-    capRounded: true,
+        id="TripsLayer"
 
-    jointRounded: true,
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.trips.json"
 
-    widthMinPixels: 8
+        getPath={(d: DataType) => d.waypoints.map(p => p.coordinates)}
 
-  });
+        // Timestamp is stored as float32, do not return a long int as it will cause precision loss
 
+        getTimestamps={(d: DataType) => d.waypoints.map(p => p.timestamp - 1554772579000)}
 
+        getColor={[253, 128, 93]}
 
-  return <DeckGL
+        currentTime={500}
 
-    initialViewState={{
+        trailLength={600}
 
-      longitude: -122.4,
+        capRounded
 
-      latitude: 37.74,
+        jointRounded
 
-      zoom: 11
+        widthMinPixels={8}
 
-    }}
+      />
 
-    controller
+    </DeckGL>
 
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

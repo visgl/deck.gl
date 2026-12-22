@@ -150,7 +150,7 @@ import {DeckGL} from '@deck.gl/react';
 
 import {_TimelineWidget as TimelineWidget} from '@deck.gl/react/widgets';
 
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
 import '@deck.gl/widgets/stylesheet.css';
 
@@ -164,27 +164,23 @@ function App() {
 
   return (
 
-    <DeckGL
+    <DeckGL>
 
-      layers={[
+      <ScatterplotLayer
 
-        new ScatterplotLayer({
+        id="point"
 
-          id: 'point',
+        data={[{position: [0, 0]}]}
 
-          data: [{position: [0, 0]}],
+        getPosition={d => d.position}
 
-          getPosition: d => d.position,
+        getRadius={1000 + time * 200}
 
-          getRadius: 1000 + time * 200,
+        getFillColor={[200, 0, 80]}
 
-          getFillColor: [200, 0, 80]
+      />
 
-        })
 
-      ]}
-
-    >
 
       <TimelineWidget
 

@@ -84,7 +84,7 @@ type BartSegment = {
 
     name: string;
 
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
 
   };
 
@@ -92,7 +92,7 @@ type BartSegment = {
 
     name: string;
 
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
 
   };
 
@@ -148,7 +148,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {ArcLayer} from '@deck.gl/layers';
+import {ArcLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -164,7 +164,7 @@ type BartSegment = {
 
     name: string;
 
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
 
   };
 
@@ -172,7 +172,7 @@ type BartSegment = {
 
     name: string;
 
-    coordinate: [longitude: number, latitude: number];
+    coordinates: [longitude: number, latitude: number];
 
   };
 
@@ -182,47 +182,53 @@ type BartSegment = {
 
 function App() {
 
-  const layer = new ArcLayer<BartSegment>({
+  return (
 
-    id: 'ArcLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-segments.json',
+      initialViewState={{
 
-    getSourcePosition: (d: BartSegment) => d.from.coordinates,
+        longitude: -122.4,
 
-    getTargetPosition: (d: BartSegment) => d.to.coordinates,
+        latitude: 37.74,
 
-    getSourceColor: (d: BartSegment) => [Math.sqrt(d.inbound), 140, 0],
+        zoom: 11
 
-    getTargetColor: (d: BartSegment) => [Math.sqrt(d.outbound), 140, 0],
+      }}
 
-    getWidth: 12,
+      controller
 
-    pickable: true
+      getTooltip={({object}: PickingInfo<BartSegment>) =>
 
-  });
+        object && `${object.from.name} to ${object.to.name}`
 
+      }
 
+    >
 
-  return <DeckGL
+      <ArcLayer<BartSegment>
 
-    initialViewState={{
+        id="ArcLayer"
 
-      longitude: -122.4,
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-segments.json"
 
-      latitude: 37.74,
+        getSourcePosition={(d: BartSegment) => d.from.coordinates}
 
-      zoom: 11
+        getTargetPosition={(d: BartSegment) => d.to.coordinates}
 
-    }}
+        getSourceColor={(d: BartSegment) => [Math.sqrt(d.inbound), 140, 0]}
 
-    controller
+        getTargetColor={(d: BartSegment) => [Math.sqrt(d.outbound), 140, 0]}
 
-    getTooltip={({object}: PickingInfo<BartSegment>) => object && `${object.from.name} to ${object.to.name}`}
+        getWidth={12}
 
-    layers={[layer]}
+        pickable
 
-  />;
+      />
+
+    </DeckGL>
+
+  );
 
 }
 ```

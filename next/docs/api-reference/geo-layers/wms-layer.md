@@ -101,41 +101,35 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {_WMSLayer as WMSLayer} from '@deck.gl/geo-layers';
+import {_WMSLayer as WMSLayer} from '@deck.gl/react/geo-layers';
 
 
 
 function App() {
 
-  const layer = new WMSLayer({
+  return (
 
-    data: 'https://ows.terrestris.de/osm/service',
+    <DeckGL
 
-    serviceType: 'wms',
+      initialViewState={{
 
-    layers: ['OSM-WMS']
+        longitude: -122.4,
 
-  });
+        latitude: 37.74,
 
+        zoom: 9
 
+      }}
 
-  return <DeckGL
+      controller
 
-    initialViewState={{
+    >
 
-      longitude: -122.4,
+      <WMSLayer data="https://ows.terrestris.de/osm/service" serviceType="wms" layers={['OSM-WMS']} />
 
-      latitude: 37.74,
+    </DeckGL>
 
-      zoom: 9
-
-    }}
-
-    controller
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

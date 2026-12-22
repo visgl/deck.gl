@@ -140,7 +140,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {ColumnLayer} from '@deck.gl/layers';
+import {ColumnLayer} from '@deck.gl/react/layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -158,51 +158,53 @@ type DataType = {
 
 function App() {
 
-  const layer = new ColumnLayer<DataType>({
+  return (
 
-    id: 'ColumnLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json',
+      initialViewState={{
 
-    diskResolution: 12,
+        longitude: -122.4,
 
-    extruded: true,
+        latitude: 37.74,
 
-    radius: 250,
+        zoom: 11
 
-    elevationScale: 5000,
+      }}
 
-    getElevation: (d: DataType) => d.value,
+      controller
 
-    getFillColor: (d: DataType) => [48, 128, d.value * 255, 255],
+      getTooltip={({object}: PickingInfo<DataType>) => object && `height: ${object.value * 5000}m`}
 
-    getPosition: (d: DataType) => d.centroid,
+    >
 
-    pickable: true
+      <ColumnLayer<DataType>
 
-  });
+        id="ColumnLayer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json"
 
+        diskResolution={12}
 
-  return <DeckGL
+        extruded
 
-    initialViewState={{
+        radius={250}
 
-      longitude: -122.4,
+        elevationScale={5000}
 
-      latitude: 37.74,
+        getElevation={(d: DataType) => d.value}
 
-      zoom: 11
+        getFillColor={(d: DataType) => [48, 128, d.value * 255, 255]}
 
-    }}
+        getPosition={(d: DataType) => d.centroid}
 
-    controller
+        pickable
 
-    getTooltip={({object}: PickingInfo<DataType>) => object && `height: ${object.value * 5000}m`}
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```

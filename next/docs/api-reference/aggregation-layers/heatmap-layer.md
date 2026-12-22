@@ -123,7 +123,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {HeatmapLayer} from '@deck.gl/aggregation-layers';
+import {HeatmapLayer} from '@deck.gl/react/aggregation-layers';
 
 
 
@@ -141,43 +141,43 @@ type BikeRack = {
 
 function App() {
 
-  const layer = new HeatmapLayer<BikeRack>({
+  return (
 
-    id: 'HeatmapLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    aggregation: 'SUM',
+        zoom: 11
 
-    getPosition: (d: BikeRack) => d.COORDINATES,
+      }}
 
-    getWeight: (d: BikeRack) => d.SPACES,
+      controller
 
-    radiusPixels: 25
+    >
 
-  });
+      <HeatmapLayer<BikeRack>
 
+        id="HeatmapLayer"
 
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
 
-  return <DeckGL
+        aggregation="SUM"
 
-    initialViewState={{
+        getPosition={(d: BikeRack) => d.COORDINATES}
 
-      longitude: -122.4,
+        getWeight={(d: BikeRack) => d.SPACES}
 
-      latitude: 37.74,
+        radiusPixels={25}
 
-      zoom: 11
+      />
 
-    }}
+    </DeckGL>
 
-    controller
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

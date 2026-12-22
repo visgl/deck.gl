@@ -145,7 +145,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {HexagonLayer} from '@deck.gl/aggregation-layers';
+import {HexagonLayer} from '@deck.gl/react/aggregation-layers';
 
 
 
@@ -163,53 +163,53 @@ type BikeRack = {
 
 function App() {
 
-  const layer = new HexagonLayer<BikeRack>({
+  return (
 
-    id: 'HexagonLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    gpuAggregation: true,
+        zoom: 11
 
-    extruded: true,
+      }}
 
-    getPosition: (d: BikeRack) => d.COORDINATES,
+      controller
 
-    getColorWeight: (d: BikeRack) => d.SPACES,
+      getTooltip={({object}) => (object ? `Count: ${object.elevationValue}` : null)}
 
-    getElevationWeight: (d: BikeRack) => d.SPACES,
+    >
 
-    elevationScale: 4,
+      <HexagonLayer<BikeRack>
 
-    radius: 200,
+        id="HexagonLayer"
 
-    pickable: true
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
 
-  });
+        gpuAggregation
 
+        extruded
 
+        getPosition={(d: BikeRack) => d.COORDINATES}
 
-  return <DeckGL
+        getColorWeight={(d: BikeRack) => d.SPACES}
 
-    initialViewState={{
+        getElevationWeight={(d: BikeRack) => d.SPACES}
 
-      longitude: -122.4,
+        elevationScale={4}
 
-      latitude: 37.74,
+        radius={200}
 
-      zoom: 11
+        pickable
 
-    }}
+      />
 
-    controller
+    </DeckGL>
 
-    getTooltip={({object}) => object ? `Count: ${object.elevationValue}` : null}
-
-    layers={[layer]}
-
-  />;
+  );
 
 }
 ```

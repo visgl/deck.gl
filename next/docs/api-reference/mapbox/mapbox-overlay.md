@@ -75,6 +75,8 @@ map.once('load', () => {
 });
 ```
 
+This adds the overlay class to React Map GL's `<Map>` with its `useControl` hook. To write deck.gl layers as JSX inside `<Map>`, use `DeckGL` from `@deck.gl/react/mapbox` instead. See [Using with Mapbox](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-mapbox.md).
+
 ```
 import React from 'react';
 
@@ -104,7 +106,7 @@ function DeckGLOverlay(props: DeckProps) {
 
 function App() {
 
-  const layers: [
+  const layers = [
 
     new ScatterplotLayer({
 

@@ -151,7 +151,7 @@ import React from 'react';
 
 import {DeckGL} from '@deck.gl/react';
 
-import {ContourLayer} from '@deck.gl/aggregation-layers';
+import {ContourLayer} from '@deck.gl/react/aggregation-layers';
 
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -171,57 +171,61 @@ type BikeRack = {
 
 function App() {
 
-  const layer = new ContourLayer<BikeRack>({
+  return (
 
-    id: 'ContourLayer',
+    <DeckGL
 
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
+      initialViewState={{
 
+        longitude: -122.4,
 
+        latitude: 37.74,
 
-    cellSize: 200,
+        zoom: 11
 
-    contours: [
+      }}
 
-      {threshold: 1, color: [255, 0, 0], strokeWidth: 2, zIndex: 1},
+      controller
 
-      {threshold: [3, 10], color: [55, 0, 55], zIndex: 0},
+      getTooltip={({object}: PickingInfo<BikeRack>) =>
 
-      {threshold: 5, color: [0, 255, 0], strokeWidth: 6, zIndex: 2},
+        object && `threshold: ${object.contour.threshold}`
 
-      {threshold: 15, color: [0, 0, 255], strokeWidth: 4, zIndex: 3}
+      }
 
-    ],
+    >
 
-    getPosition: (d: BikeRack) => d.COORDINATES,
+      <ContourLayer<BikeRack>
 
-    getWeight: (d: BikeRack) => d.SPACES,
+        id="ContourLayer"
 
-    pickable: true
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
 
-  });
+        cellSize={200}
 
+        contours={[
 
+          {threshold: 1, color: [255, 0, 0], strokeWidth: 2, zIndex: 1},
 
-  return <DeckGL
+          {threshold: [3, 10], color: [55, 0, 55], zIndex: 0},
 
-    initialViewState={{
+          {threshold: 5, color: [0, 255, 0], strokeWidth: 6, zIndex: 2},
 
-      longitude: -122.4,
+          {threshold: 15, color: [0, 0, 255], strokeWidth: 4, zIndex: 3}
 
-      latitude: 37.74,
+        ]}
 
-      zoom: 11
+        getPosition={(d: BikeRack) => d.COORDINATES}
 
-    }}
+        getWeight={(d: BikeRack) => d.SPACES}
 
-    controller
+        pickable
 
-    getTooltip={({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`}
+      />
 
-    layers={[layer]}
+    </DeckGL>
 
-  />;
+  );
 
 }
 ```
