@@ -23,6 +23,7 @@ import {
   Buffer,
   type BufferLayout,
   type Device,
+  type RenderPass,
   type ShaderLayout,
   type TypedArray
 } from '@luma.gl/core';
@@ -379,6 +380,9 @@ type ArrowTextLayerState = {
 /** deck.gl layer that keeps text columns in Arrow-owned GPU vectors. */
 export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   static override layerName = 'ArrowTextLayer';
+
+  /** Text renderer, source batches, and pending load state. */
+  declare state: ArrowTextLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},
     parameters: DECK_ARROW_ALPHA_BLEND_PARAMETERS,
@@ -413,7 +417,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
 
   override updateState(params: UpdateParameters<this>): void {
     const {props, oldProps, changeFlags} = params;
-    const state = this.getLayerState();
+    const state = this.state;
     const sourceChanged =
       !state.sourceInitialized ||
       changeFlags.dataChanged ||
@@ -497,16 +501,16 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   /** Draw hook for WebGPU-only example layers that replace the normal instance draw. */
   protected drawTextRenderer(
     renderer: ArrowTextRenderer,
-    renderPass: LayerDrawOptions['renderPass'],
+    renderPass: RenderPass,
     opts?: LayerDrawOptions
   ): void {
-    renderer.model.draw(renderPass, opts?.modelDrawOptions);
+    renderer.model.draw(renderPass, opts && this.getModelDrawOptions(renderer.model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): ArrowLayerPickingInfo {
     const pickingInfo = info as ArrowLayerPickingInfo;
     const rowIndex = pickingInfo.index;
-    const sourceInfo = this.getLayerState().sourceInfos.find(
+    const sourceInfo = this.state.sourceInfos.find(
       candidate =>
         rowIndex >= candidate.sourceRowIndexOffset &&
         rowIndex < candidate.sourceRowIndexOffset + candidate.sourceRowCount
@@ -522,7 +526,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   }
 
   override finalizeState(context: LayerContext): void {
-    const state = this.getLayerState();
+    const state = this.state;
     state.loadVersion++;
     state.renderer?.destroy();
     for (const data of state.textData) {
@@ -542,7 +546,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   }
 
   private async createRenderer(props: ArrowTextLayerProps): Promise<void> {
-    const state = this.getLayerState();
+    const state = this.state;
     const loadVersion = state.loadVersion + 1;
     state.loadVersion = loadVersion;
     const model = resolveDeckTextModel(this.context.device, props.model);
@@ -553,7 +557,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
       if (typeof colorSource === 'string') {
         if (props.data) {
           const resolution = await inspectArrowLayerColumn(props.data, colorSource);
-          if (this.getLayerState().loadVersion !== loadVersion) {
+          if (this.state.loadVersion !== loadVersion) {
             await resolution.cancel();
             return;
           }
@@ -646,13 +650,13 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
             previousData.destroy();
           }
           ownedTextData = [...data];
-          const currentState = this.getLayerState();
+          const currentState = this.state;
           if (currentState.renderer === renderer) {
             currentState.textData = ownedTextData;
           }
         })
       ];
-      if (this.getLayerState().loadVersion !== loadVersion) {
+      if (this.state.loadVersion !== loadVersion) {
         renderer.destroy();
         for (const data of ownedTextData) {
           data.destroy();
@@ -661,16 +665,16 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
         return;
       }
       const previousRenderer = this.getRendererOrNull();
-      const previousTextData = this.getLayerState().textData;
-      const previousConstantBuffers = this.getLayerState().constantBuffers;
+      const previousTextData = this.state.textData;
+      const previousConstantBuffers = this.state.constantBuffers;
       this.setState({
         renderer,
         textData: ownedTextData,
         constantBuffers: constantStyle.buffers,
         loadVersion,
         sourceInitialized: true,
-        sourceInfos: this.getLayerState().sourceInfos,
-        gpuVectorSourceCache: this.getLayerState().gpuVectorSourceCache
+        sourceInfos: this.state.sourceInfos,
+        gpuVectorSourceCache: this.state.gpuVectorSourceCache
       } satisfies ArrowTextLayerState);
       previousRenderer?.destroy();
       for (const data of previousTextData) {
@@ -681,7 +685,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
       this.watchRendererPipeline(renderer);
     } catch (error) {
       destroyBuffers(constantStyle.buffers);
-      if (this.getLayerState().loadVersion === loadVersion) {
+      if (this.state.loadVersion === loadVersion) {
         if (props.onDataError) {
           props.onDataError(error);
         } else {
@@ -699,7 +703,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
       return source as Exclude<ArrowTextColorSource, GPUVector> | undefined;
     }
     this.assertTextColorGPUVector(source, props);
-    const cache = this.getLayerState().gpuVectorSourceCache;
+    const cache = this.state.gpuVectorSourceCache;
     let arrowVectorPromise = cache.get(source);
     if (!arrowVectorPromise) {
       arrowVectorPromise = readArrowLayerGPUVector(
@@ -740,7 +744,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
     onDataBatch: ArrowTextRendererProps['onDataBatch']
   ): void {
     let sourceRowIndexOffset = 0;
-    this.getLayerState().sourceInfos = update.textInput.sourceVectors.positions.data.map(
+    this.state.sourceInfos = update.textInput.sourceVectors.positions.data.map(
       (data, sourceBatchIndex) => {
         const sourceInfo = {
           sourceBatchIndex,
@@ -758,7 +762,7 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
   }
 
   protected getRendererOrNull(): ArrowTextRenderer | null {
-    return (this.state as ArrowTextLayerState | undefined)?.renderer ?? null;
+    return this.state?.renderer ?? null;
   }
 
   private watchRendererPipeline(renderer: ArrowTextRenderer): void {
@@ -777,10 +781,6 @@ export class ArrowTextLayer extends Layer<ArrowTextLayerProps> {
         }
       }
     );
-  }
-
-  private getLayerState(): ArrowTextLayerState {
-    return this.state as ArrowTextLayerState;
   }
 }
 

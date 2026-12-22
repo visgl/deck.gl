@@ -5,8 +5,8 @@
 import {Deck, FlyToInterpolator, MapView, WebMercatorViewport} from '@deck.gl/core';
 import type {MapViewState} from '@deck.gl/core';
 import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
-import type {TileLoadProps} from '@deck.gl/geo-layers';
+import {_Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
+import type {TileLoadProps} from '@loaders.gl/tiles/tileset-2d';
 
 /** Content of one synthetic tile. */
 type TileContent = {
@@ -223,7 +223,7 @@ function isDestinationLoaded(): boolean {
   /** The tiles the tileset holds, by `z/x/y`. */
   const loaded = new Set<string>();
   for (const tile of liveLayer?.state?.tileset?.tiles ?? []) {
-    if (tile.isLoaded) {
+    if (tile.contentReady) {
       loaded.add(`${tile.index.z}/${tile.index.x}/${tile.index.y}`);
     }
   }

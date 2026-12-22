@@ -14,8 +14,9 @@ import {
 } from './deck-utils';
 import {getMapLibreProjection} from './compatibility';
 import {resolveMapLibreLayerGroups} from './resolve-layer-groups';
+import {DeckWidgetControl} from './deck-widget-control';
 
-import type {DeckProps, LayersList, Viewport} from '@deck.gl/core';
+import type {DeckProps, LayersList, Viewport, Widget, WidgetPlacement} from '@deck.gl/core';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 import type {ControlPosition, IControl, Map as MapLibreMap} from 'maplibre-gl';
 
@@ -25,12 +26,40 @@ type MapLibreInputEvent = {
   point?: {x: number; y: number};
 };
 
+/**
+ * Class of the element that holds every widget of an overlay. ThemeWidget in `@deck.gl/widgets`
+ * applies its theme to the closest such element.
+ */
+const WIDGET_THEME_ROOT_CLASS = 'deck-widget-theme-root';
+
+/** The number of overlays on each map container that mark it as the widget theme root. */
+const themeRootCounts = new WeakMap<HTMLElement, number>();
+
+/** Marks a map container as the widget theme root for one more overlay. */
+function addThemeRoot(container: HTMLElement): void {
+  themeRootCounts.set(container, (themeRootCounts.get(container) ?? 0) + 1);
+  container.classList.add(WIDGET_THEME_ROOT_CLASS);
+}
+
+/**
+ * Drops one overlay's mark on a map container. The class stays while another overlay on the map
+ * still has widgets that ThemeWidget must reach.
+ */
+function removeThemeRoot(container: HTMLElement): void {
+  const count = (themeRootCounts.get(container) ?? 1) - 1;
+  if (count > 0) {
+    themeRootCounts.set(container, count);
+  } else {
+    themeRootCounts.delete(container);
+    container.classList.remove(WIDGET_THEME_ROOT_CLASS);
+  }
+}
+
 /** Properties for MapLibreOverlay. */
 export type MapLibreOverlayProps = Omit<
   DeckProps,
   | 'width'
   | 'height'
-  | 'gl'
   | 'parent'
   | 'canvas'
   | '_customRender'
@@ -62,6 +91,14 @@ export default class MapLibreOverlay implements IControl {
   /** Layers whose groups were last resolved into the map, while a newer resolve is deferred */
   private _appliedLayers?: LayersList;
   private readonly _interleaved: boolean;
+  /**
+   * The map controls that hold the widgets with `viewId: 'maplibre'`, one for each placement in
+   * use. A control stays on the map until the overlay is removed, so its widgets keep their slot
+   * among the map's controls when the widgets change.
+   */
+  private _widgetControls: Partial<Record<WidgetPlacement, DeckWidgetControl>> = {};
+  /** The widgets whose `_container` prop this overlay set to one of its widget controls. */
+  private _widgetsInControls = new Set<Widget<any>>();
 
   private _lastMouseDownPoint?: {x: number; y: number; clientX: number; clientY: number};
 
@@ -91,6 +128,11 @@ export default class MapLibreOverlay implements IControl {
       this._resolveLayerGroups(this._props.layers, props.layers);
     }
 
+    // Before deck.setProps, so that WidgetManager mounts new widgets in the map's control corners
+    if (props.widgets !== undefined) {
+      this._processWidgets(props.widgets);
+    }
+
     Object.assign(this._props, this._filterProps(props));
 
     if (this._deck && this._map) {
@@ -109,9 +151,15 @@ export default class MapLibreOverlay implements IControl {
   /** Called when the control is added to a map. */
   onAdd(map: MapLibreMap): HTMLDivElement {
     this._map = map;
+    // Widgets with viewId: 'maplibre' sit in the map's control corners, outside deck.gl's widget
+    // container. ThemeWidget themes this element instead, as it holds every widget.
+    addThemeRoot(map.getContainer());
     try {
+      // Before Deck is created, so that WidgetManager mounts these widgets in the map's corners
+      this._processWidgets(this._props.widgets);
       return this._interleaved ? this._onAddInterleaved(map) : this._onAddOverlaid(map);
     } catch (error) {
+      this._removeWidgetControls(map);
       if (this._deck) {
         if (this._interleaved) {
           this._onRemoveInterleaved(map);
@@ -131,6 +179,7 @@ export default class MapLibreOverlay implements IControl {
     const map = this._map;
 
     if (map) {
+      this._removeWidgetControls(map);
       if (this._interleaved) {
         this._onRemoveInterleaved(map);
       } else {
@@ -141,6 +190,67 @@ export default class MapLibreOverlay implements IControl {
     this._deck = undefined;
     this._map = undefined;
     this._container = undefined;
+  }
+
+  /**
+   * Puts the widgets with `viewId: 'maplibre'` in the map's control corners. Sets the `_container`
+   * prop of each to the control for its placement, so that WidgetManager mounts it there. The
+   * control is added to the map the first time a widget uses its placement.
+   */
+  private _processWidgets(widgets: (Widget<any> | null | undefined)[] | undefined): void {
+    const map = this._map;
+    if (!map) return;
+
+    const widgetsInControls = new Set<Widget<any>>();
+    for (const widget of widgets ?? []) {
+      if (widget?.viewId !== MAPLIBRE_VIEW_ID) {
+        continue;
+      }
+      // WidgetManager's default placement
+      const {placement = 'top-left'} = widget;
+      let control = this._widgetControls[placement];
+      if (!control) {
+        control = new DeckWidgetControl(placement);
+        // Calls control.onAdd, which creates the control's widget container
+        map.addControl(control, control.getDefaultPosition());
+        this._widgetControls[placement] = control;
+      }
+      widget.props._container = control.widgetContainer;
+      widgetsInControls.add(widget);
+    }
+
+    // A widget that leaves the overlay must not mount in its controls if the app passes it to
+    // another Deck. A live widget replaced by a new instance with its id gets the container back
+    // from the new instance's props.
+    for (const widget of this._widgetsInControls) {
+      if (!widgetsInControls.has(widget)) {
+        widget.props._container = null;
+      }
+    }
+    this._widgetsInControls = widgetsInControls;
+  }
+
+  /**
+   * Removes the widget controls from the map and this overlay's mark on the map container, and
+   * releases the widgets that were mounted in the controls.
+   */
+  private _removeWidgetControls(map: MapLibreMap): void {
+    // MapLibre removes the overlay from its control list before calling onRemove(), except during
+    // map.remove(), which iterates the list directly and removes the widget controls itself. Do
+    // not mutate that list while it is being iterated.
+    const widgetControls = Object.values(this._widgetControls);
+    if (widgetControls.length > 0 && !map.hasControl(this)) {
+      for (const control of widgetControls) {
+        map.removeControl(control);
+      }
+    }
+    this._widgetControls = {};
+    removeThemeRoot(map.getContainer());
+    // The controls are gone, so a widget passed to another Deck later must not mount in them
+    for (const widget of this._widgetsInControls) {
+      widget.props._container = null;
+    }
+    this._widgetsInControls.clear();
   }
 
   /**
@@ -220,6 +330,8 @@ export default class MapLibreOverlay implements IControl {
       parent: container,
       deviceProps: {
         ...this._props.deviceProps,
+        // Overlay picking APIs are synchronous.
+        type: this._props.deviceProps?.type ?? 'webgl',
         createCanvasContext: {
           ...(typeof this._props.deviceProps?.createCanvasContext === 'object'
             ? this._props.deviceProps.createCanvasContext

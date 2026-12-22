@@ -60,10 +60,7 @@ const defaultProps: DefaultProps<PointCloudLayerProps> = {
   normals: {type: 'object', value: null, optional: true},
   colors: {type: 'object', value: null, optional: true},
 
-  material: true,
-
-  // Depreated
-  radiusPixels: {deprecatedFor: 'pointSize'}
+  material: true
 };
 
 // support loaders.gl point cloud format
@@ -112,11 +109,6 @@ type _PointCloudLayerProps<DataT> = PointCloudColumnProps & {
    * @see https://luma.gl/docs/api-guide/gpu/gpu-antialiasing
    */
   antialiasing?: boolean;
-
-  /**
-   * @deprecated Use `pointSize` instead
-   */
-  radiusPixels?: number;
 
   /**
    * Material settings for lighting effect.
@@ -312,10 +304,10 @@ export default class PointCloudLayer<DataT = any, ExtraPropsT extends {} = {}> e
         model,
         this.context.renderPass,
         offset => model.shaderInputs.setProps({pointCloud: {rowIndexOffset: offset}}),
-        opts.modelDrawOptions,
+        this.getModelDrawOptions(model, opts),
         this.getNumInstances()
       );
-    } else model.draw(this.context.renderPass, opts.modelDrawOptions);
+    } else model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): GPUVectorModel {

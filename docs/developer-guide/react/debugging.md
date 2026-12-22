@@ -55,4 +55,4 @@ Errors that deck.gl raises at runtime take a different path. A layer whose data 
 <DeckGL onError={(error, layer) => reportError(error, {layer: layer?.id})}>{/* ... */}</DeckGL>
 ```
 
-So an app that wants to catch every error needs both: an error boundary around `DeckGL` for errors from the React tree, and `onError` for errors from deck.gl. This matches `@deck.gl/react/legacy`, where `onError` also carries only deck.gl's errors.
+So an app that wants to catch every error needs both: an error boundary around `DeckGL` for errors from the React tree, and `onError` for errors from deck.gl.

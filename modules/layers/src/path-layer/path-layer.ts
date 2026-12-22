@@ -122,10 +122,6 @@ type _PathLayerProps<DataT> = {
    * @default 1
    */
   getWidth?: ArrowAccessor<DataT, number | number[]>;
-  /**
-   * @deprecated Use `jointRounded` and `capRounded` instead
-   */
-  rounded?: boolean;
 };
 
 export type PathLayerProps<DataT = unknown> = _PathLayerProps<DataT> & LayerProps;
@@ -148,10 +144,7 @@ const defaultProps: DefaultProps<PathLayerProps> = {
 
   getPath: {type: 'accessor', arrow: 'row', value: (object: any) => object.path},
   getColor: {type: 'accessor', arrow: 'row-color', value: DEFAULT_COLOR},
-  getWidth: {type: 'accessor', arrow: 'row', value: 1},
-
-  // deprecated props
-  rounded: {deprecatedFor: ['jointRounded', 'capRounded']}
+  getWidth: {type: 'accessor', arrow: 'row', value: 1}
 };
 
 const ATTRIBUTE_TRANSITION = {
@@ -541,7 +534,7 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       widthMaxPixels
     };
     model.shaderInputs.setProps({path: pathProps});
-    model.draw(this.context.renderPass, opts.modelDrawOptions);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   protected _getModel(): Model {

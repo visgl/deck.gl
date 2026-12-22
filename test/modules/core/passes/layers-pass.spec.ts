@@ -20,7 +20,8 @@ import {device} from '@deck.gl/test-utils/vitest';
 import {Buffer, Texture} from '@luma.gl/core';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {getGLParameters} from '@luma.gl/core/webgl';
-import type {CanvasContext} from '@luma.gl/core';
+import type {CanvasContext, RenderPipelineParameters} from '@luma.gl/core';
+import {Model} from '@luma.gl/engine';
 
 class TestLayer extends Layer {
   initializeState() {}
@@ -51,6 +52,85 @@ class TestCompositeLayer extends CompositeLayer {
     );
   }
 }
+
+test.for(['webgl', 'webgpu'] as const)(
+  'Layer resolves depth settings on a real %s draw',
+  async (backend, {skip}) => {
+    const renderDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!renderDevice || renderDevice.type !== backend) {
+      skip();
+      return;
+    }
+
+    const viewport = new Viewport({width: 4, height: 4});
+    const manager = new LayerManager(renderDevice, {viewport});
+    const framebuffer = renderDevice.createFramebuffer({
+      width: 4,
+      height: 4,
+      colorAttachments: ['rgba8unorm'],
+      depthStencilAttachment: 'depth24plus'
+    });
+    const model = new Model(renderDevice, {
+      ...(backend === 'webgpu'
+        ? {
+            source: `
+              @vertex fn vertexMain() -> @builtin(position) vec4<f32> {
+                return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+              }
+              @fragment fn fragmentMain() -> @location(0) vec4<f32> {
+                return vec4<f32>(1.0);
+              }
+            `,
+            vertexEntryPoint: 'vertexMain',
+            fragmentEntryPoint: 'fragmentMain'
+          }
+        : {
+            vs: '#version 300 es\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }',
+            fs: '#version 300 es\nprecision highp float;\nout vec4 color;\nvoid main() { color = vec4(1.0); }'
+          }),
+      depthStencilAttachmentFormat: 'depth24plus',
+      parameters: {depthWriteEnabled: false, depthBias: -8},
+      vertexCount: 3
+    });
+    const layer = new TestLayer({autoDepthBias: false});
+    vi.spyOn(layer, 'getModels').mockReturnValue([model]);
+    try {
+      manager.setLayers([layer]);
+      const initialParameters = model.parameters;
+      for (const depthWriteEnabled of [undefined, true, undefined]) {
+        const renderPass = renderDevice.beginRenderPass({framebuffer});
+        const setPipeline = vi.spyOn(renderPass, 'setPipeline');
+        const draw = vi.spyOn(renderPass, 'draw');
+        try {
+          const parameters: RenderPipelineParameters = {depthWriteEnabled};
+          layer._drawLayer({
+            renderPass,
+            shaderModuleProps: null,
+            uniforms: {layerIndex: 2},
+            parameters,
+            pipelineParameters: parameters
+          });
+          const resolved =
+            backend === 'webgpu'
+              ? setPipeline.mock.lastCall?.[0].props.parameters
+              : draw.mock.lastCall?.[0].parameters;
+          expect(resolved).toMatchObject({
+            depthWriteEnabled: depthWriteEnabled ?? false,
+            depthBias: -8
+          });
+          expect(model.parameters).toBe(initialParameters);
+        } finally {
+          renderPass.end();
+          renderDevice.submit();
+        }
+      }
+    } finally {
+      manager.finalize();
+      model.destroy();
+      framebuffer.destroy();
+    }
+  }
+);
 
 test('LayersPass#layerIndexResolver', () => {
   const TEST_CASES = [
@@ -473,7 +553,7 @@ test('LayersPass#WebGPU renders and picks each repeated world in a separate pass
     submit.mockClear();
 
     const renderStats = layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -594,7 +674,7 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
       })
     ]);
     layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -735,12 +815,12 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer',
-      target: framebuffer,
+      framebuffer,
       viewport: {}
     },
     {
       name: 'external framebuffer pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {},
       shaderModuleProps: {
         project: {
@@ -750,17 +830,17 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer fill viewport',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 0, y: 0, width: 100, height: 100}
     },
     {
       name: 'external framebuffer offset',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30}
     },
     {
       name: 'external framebuffer offset pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30},
       shaderModuleProps: {
         project: {
@@ -770,9 +850,9 @@ test('LayersPass#GLViewport', () => {
     }
   ];
 
-  for (const {name, target, viewport, shaderModuleProps} of testCases) {
+  for (const {name, framebuffer: caseFramebuffer, viewport, shaderModuleProps} of testCases) {
     layersPass.render({
-      target,
+      framebuffer: caseFramebuffer,
       viewports: [new Viewport({id: 'A', ...viewport})],
       layers: layerManager.getLayers(),
       onViewportActive: layerManager.activateViewport,
@@ -782,7 +862,7 @@ test('LayersPass#GLViewport', () => {
 
     const pixelRatio =
       shaderModuleProps?.project?.devicePixelRatio ?? device.canvasContext.cssToDeviceRatio();
-    const height = target ? target.height : drawingBufferHeight;
+    const height = caseFramebuffer ? caseFramebuffer.height : drawingBufferHeight;
     const dimensions = new Viewport({id: 'A', ...viewport});
     const expectedGLViewport = [
       dimensions.x * pixelRatio,

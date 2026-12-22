@@ -9,7 +9,9 @@ import {ClipExtension} from '@deck.gl/extensions';
 import {transform} from '@deck.gl/geo-layers/mvt-layer/coordinate-transform';
 import findIndexBinary from '@deck.gl/geo-layers/mvt-layer/find-index-binary';
 import {GeoJsonLayer} from '@deck.gl/layers';
+import {load} from '@loaders.gl/core';
 import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
+import {MLTLoader} from '@loaders.gl/tiles/mlt';
 import {MVTLoader} from '@loaders.gl/tiles/mvt';
 
 import {ScatterplotLayer} from '@deck.gl/layers';
@@ -472,6 +474,64 @@ test('MVTLayer#TileJSON', async () => {
     globalThis.fetch = fetch;
   }
 });
+
+// MVTWriter and MLTWriter encoded the same point at [0.25, 0.5] in the "place" layer.
+// The data URLs omit the format so loaders.gl must select the loader by MIME type.
+for (const {id, mimeType, bytes} of [
+  {id: 'mvt', mimeType: 'application/x-protobuf', bytes: 'Ghl4AQoFcGxhY2UogCASCxIAGAEiBQmAEIAg'},
+  {
+    id: 'mlt',
+    mimeType: 'application/vnd.maplibre-tile',
+    bytes: 'GQEFcGxhY2WAIAEEAhACAQEAE0ICBIAQgCA='
+  }
+]) {
+  test.each([true, false])(`MVTLayer#getTileData ${id} binary=%s`, async binary => {
+    const data = `data:application/octet-stream;base64,${bytes}`;
+    const index = {x: 1, y: 2, z: 3};
+    const layer = new MVTLayer({
+      data,
+      binary,
+      ...(id === 'mlt' && {loaders: [MLTLoader]}),
+      loadOptions: {
+        core: {worker: false},
+        [id]: {layerProperty: 'source', coordinates: 'wgs84', shape: 'arrow'}
+      },
+      fetch: (url, {loadOptions}) => {
+        expect(loadOptions.core).toMatchObject({worker: false, mimeType});
+        expect(loadOptions[id]).toEqual({
+          layerProperty: 'source',
+          shape: binary ? 'binary-geometry' : 'geojson-table',
+          coordinates: 'local',
+          tileIndex: index
+        });
+        return load(url, layer.props.loaders, loadOptions);
+      }
+    });
+    layer.state = {...layer.state, data, binary};
+    const result = await layer.getTileData({
+      index,
+      id: '1-2-3',
+      bbox: {west: -135, east: -90, north: 66.51, south: 40.98}
+    });
+    if (binary) {
+      expect(result).toMatchObject({
+        shape: 'binary-feature-collection',
+        points: {
+          positions: {value: new Float32Array([0.25, 0.5])},
+          properties: [{source: 'place'}]
+        }
+      });
+    } else {
+      expect(result).toEqual([
+        {
+          type: 'Feature',
+          geometry: {type: 'Point', coordinates: [0.25, 0.5]},
+          properties: {source: 'place'}
+        }
+      ]);
+    }
+  });
+}
 
 test('MVTLayer#core.worker false disables workers', async () => {
   class TestMVTLayer extends MVTLayer {
@@ -973,4 +1033,41 @@ test('MVTLayer#GeoJsonLayer.defaultProps', () => {
   ];
 
   testLayer({Layer: TestMVTLayer, testCases, onError: err => expect(err).toBeFalsy()});
+});
+
+test('MVTLayer rendered features use the viewport and deduplicate picks on both paths', async () => {
+  const layer = new MVTLayer({id: 'roads', data: '/{z}/{x}/{y}.pbf', uniqueIdProperty: 'roadId'});
+  const first = {id: 1, properties: {roadId: 0}};
+  const duplicate = {id: 2, properties: {roadId: 0}};
+  const unidentified = {properties: {}};
+  const picks = [first, duplicate, unidentified, unidentified].map(object => ({object}));
+  const pickObjects = vi.fn().mockReturnValue(picks);
+  const pickObjectsAsync = vi.fn().mockResolvedValue(picks);
+  const viewport = {x: 5, y: 10, width: 100, height: 80};
+  Object.assign(layer, {context: {deck: {pickObjects, pickObjectsAsync}, viewport}});
+
+  const expected = [first, unidentified, unidentified];
+  await expect(layer.getRenderedFeaturesAsync(4)).resolves.toEqual(expected);
+  expect(pickObjectsAsync).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: 4});
+  expect(pickObjects).not.toHaveBeenCalled();
+  expect(layer.getRenderedFeatures()).toEqual(expected);
+  expect(pickObjects).toHaveBeenCalledWith({...viewport, layerIds: ['roads'], maxObjects: null});
+});
+
+test('MVTLayer distinguishes a missing unique property from an unset uniqueIdProperty', async () => {
+  const first = {id: 1, properties: {}};
+  const second = {id: 1, properties: {name: 'Main'}};
+  const noProperties = {id: 2, properties: null};
+  const picks = [first, second, noProperties, noProperties].map(object => ({object}));
+  const deck = {
+    pickObjects: vi.fn().mockReturnValue(picks),
+    pickObjectsAsync: vi.fn().mockResolvedValue(picks)
+  };
+  for (const uniqueIdProperty of ['', 'roadId']) {
+    const layer = new MVTLayer({data: '/{z}/{x}/{y}.pbf', uniqueIdProperty});
+    Object.assign(layer, {context: {deck, viewport: {x: 0, y: 0, width: 100, height: 80}}});
+    const expected = uniqueIdProperty ? [first, second, noProperties] : [first, noProperties];
+    expect(layer.getRenderedFeatures()).toEqual(expected);
+    await expect(layer.getRenderedFeaturesAsync()).resolves.toEqual(expected);
+  }
 });
