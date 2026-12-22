@@ -67,8 +67,44 @@ test('scoreRenderDiff scores a moved feature over the pixels drawn in either ima
     actualData: makeImage({x: 12, y: 10, size: 5}),
     width: WIDTH,
     height: HEIGHT,
-    includeEmpty: false
+    includeEmpty: false,
+    maxShift: 0
   });
   // 35 pixels drawn in either image, 15 of them in both
   expect(matchPercentage).toBe('42.86');
+});
+
+test('scoreRenderDiff matches a feature drawn one pixel apart', () => {
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage(SMALL_SQUARE),
+    actualData: makeImage({x: 11, y: 9, size: 5}),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('100.00');
+});
+
+test('scoreRenderDiff fails a missing one-pixel feature despite the shift tolerance', () => {
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData: makeImage({x: 20, y: 20, size: 1}),
+    actualData: makeImage(),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('0.00');
+});
+
+test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {
+  const input = {
+    goldenData: makeImage(SMALL_SQUARE),
+    actualData: makeImage({x: 11, y: 9, size: 5}),
+    width: WIDTH,
+    height: HEIGHT,
+    includeEmpty: false
+  };
+  const withoutShift = scoreRenderDiff({...input, maxShift: 0}).matchPercentage;
+  expect(scoreRenderDiff({...input, threshold: 0}).matchPercentage).toBe(withoutShift);
+  expect(scoreRenderDiff({...input, threshold: 0.99}).matchPercentage).toBe('100.00');
 });

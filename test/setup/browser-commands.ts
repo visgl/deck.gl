@@ -221,7 +221,8 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
     height,
     tolerance: options.tolerance,
     includeAA: options.includeAA,
-    includeEmpty: options.includeEmpty
+    includeEmpty: options.includeEmpty,
+    threshold: options.threshold ?? 0.99
   });
 
   // threshold in options refers to minimum match percentage (e.g., 0.99 = 99%)
