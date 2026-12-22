@@ -167,30 +167,6 @@ test('scoreRenderDiff matches a feature shifted diagonally partly out of the fra
   expect(matchPercentage).toBe('100.00');
 });
 
-test('scoreRenderDiff matches features shifted out of the frame at opposite edges', () => {
-  // Golden: 5x5 squares touching the left and right edges. Actual: the left square one pixel
-  // left and the right square one pixel right, both clipped to 4x5.
-  const goldenData = makeImage({x: 0, y: 10, size: 5});
-  const actualData = makeImage({x: -1, y: 10, size: 5});
-  for (let y = 30; y < 35; y++) {
-    for (let x = 95; x < WIDTH; x++) {
-      goldenData.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
-      if (x > 95) {
-        actualData.set([255, 0, 0, 255], (y * WIDTH + x) * 4);
-      }
-    }
-  }
-  const {matchPercentage} = scoreRenderDiff({
-    goldenData,
-    actualData,
-    width: WIDTH,
-    height: HEIGHT,
-    includeAA: true,
-    includeEmpty: false
-  });
-  expect(matchPercentage).toBe('100.00');
-});
-
 test('scoreRenderDiff fails a missing pixel at the end of a stroke along the frame edge', () => {
   // Golden: a stroke at the left edge, rows 10 to 20. Actual: the same stroke without row 20.
   const goldenData = makeImage();
@@ -210,6 +186,26 @@ test('scoreRenderDiff fails a missing pixel at the end of a stroke along the fra
     includeEmpty: false
   });
   expect(matchPercentage).toBe('90.91');
+});
+
+test('scoreRenderDiff fails a missing pixel beside a line that spans the frame', () => {
+  // Both images: a line across the whole frame at row 50. Golden only: a second pixel beside
+  // the red pixel at (20, 20).
+  const actualData = makeImage({x: 20, y: 20, size: 1});
+  for (let x = 0; x < WIDTH; x++) {
+    actualData.set([255, 0, 0, 255], (50 * WIDTH + x) * 4);
+  }
+  const goldenData = actualData.slice();
+  goldenData.set([255, 0, 0, 255], (21 * WIDTH + 21) * 4);
+  const {matchPercentage} = scoreRenderDiff({
+    goldenData,
+    actualData,
+    width: WIDTH,
+    height: HEIGHT,
+    includeAA: true,
+    includeEmpty: false
+  });
+  expect(matchPercentage).toBe('99.02');
 });
 
 test('scoreRenderDiff skips the shift search when the score already reaches the threshold', () => {

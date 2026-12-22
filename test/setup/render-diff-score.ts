@@ -70,10 +70,10 @@ const EDGE_COUNT = 4;
 /**
  * Returns the difference between the numbers of drawn pixels in the golden and actual images.
  * Only presence counts, so a font that antialiases lighter does not change it. Moving features by
- * up to `maxShift` pixels can push pixels out of the frame and pull others in, so for each frame
- * edge this tries every such shift and returns the smallest difference left. Each edge picks its
- * own shift, as features at opposite edges can move apart. A pixel at the edge counts as moved
- * only if the actual image agrees with the shift around that pixel.
+ * up to `maxShift` pixels can push pixels out of the frame and pull others in, so for each pair of
+ * frame edges, left and right or top and bottom, this tries every such shift and returns the
+ * smallest difference left. A pixel at the edge counts as moved only if the actual image agrees
+ * with the shift around that pixel.
  */
 function getCoverageDifference(
   goldenData: Uint8Array,
@@ -154,13 +154,17 @@ function getCoverageDifference(
     }
   }
 
-  // Every total the edges can reach together, each with its own shift
+  // Every total the edges can reach together. Opposite edges use the same shift, as one feature
+  // can span the frame and leave through one edge while entering through the other.
   let totals = new Set([0]);
-  for (const choices of clippedByEdge) {
+  for (const [first, second] of [
+    [0, 1],
+    [2, 3]
+  ]) {
     const nextTotals = new Set<number>();
     for (const total of totals) {
-      for (const clipped of choices) {
-        nextTotals.add(total + clipped);
+      for (let shift = 0; shift < clippedByEdge[first].length; shift++) {
+        nextTotals.add(total + clippedByEdge[first][shift] + clippedByEdge[second][shift]);
       }
     }
     totals = nextTotals;
