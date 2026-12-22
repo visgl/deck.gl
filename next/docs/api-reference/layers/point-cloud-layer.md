@@ -40,7 +40,7 @@ const layer = new PointCloudLayer({
 
   pointSize: 2,
 
-  coordinateOrigin: [-122.4, 37.74],
+  coordinateOrigin: [-122.4, 37.74, 0],
 
   coordinateSystem: 'meter-offsets',
 
@@ -106,7 +106,7 @@ const layer = new PointCloudLayer<DataType>({
 
   pointSize: 2,
 
-  coordinateOrigin: [-122.4, 37.74],
+  coordinateOrigin: [-122.4, 37.74, 0],
 
   coordinateSystem: 'meter-offsets',
 
@@ -196,7 +196,7 @@ function App() {
 
         pointSize={2}
 
-        coordinateOrigin={[-122.4, 37.74]}
+        coordinateOrigin={[-122.4, 37.74, 0]}
 
         coordinateSystem="meter-offsets"
 

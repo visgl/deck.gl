@@ -75,9 +75,11 @@ new Deck({
 ```
 
 ```
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 
 import {ContourLayer} from '@deck.gl/aggregation-layers';
+
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 
 
@@ -139,7 +141,7 @@ new Deck({
 
   controller: true,
 
-  getTooltip: ({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`,
+  getTooltip: ({object}: ContourLayerPickingInfo) => object && `threshold: ${object.contour.threshold}`,
 
   layers: [layer]
 
@@ -153,7 +155,7 @@ import {DeckGL} from '@deck.gl/react';
 
 import {ContourLayer} from '@deck.gl/react/aggregation-layers';
 
-import type {PickingInfo} from '@deck.gl/core';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 
 
@@ -187,7 +189,7 @@ function App() {
 
       controller
 
-      getTooltip={({object}: PickingInfo<BikeRack>) =>
+      getTooltip={({object}: ContourLayerPickingInfo) =>
 
         object && `threshold: ${object.contour.threshold}`
 

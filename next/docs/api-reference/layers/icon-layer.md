@@ -258,7 +258,7 @@ In some use cases, it is not possible to know the icons that will be used. Inste
 * React
 
 ```
-import {Deck} from '@deck.gl/core';
+import {Deck, OrthographicView} from '@deck.gl/core';
 
 import {IconLayer} from '@deck.gl/layers';
 
@@ -268,13 +268,15 @@ const octokit = new Octokit();
 
 
 
-const layer = new IconLayer<User>({
+const layer = new IconLayer({
 
   id: 'IconLayer',
 
-  data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
+  data: octokit.repos
 
-  dataTransform: result => result.data,
+    .listContributors({owner: 'visgl', repo: 'deck.gl'})
+
+    .then(response => response.data),
 
   getIcon: d => ({
 
@@ -348,9 +350,11 @@ const layer = new IconLayer<User>({
 
   id: 'IconLayer',
 
-  data: octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'}),
+  data: octokit.repos
 
-  dataTransform: result => result.data,
+    .listContributors({owner: 'visgl', repo: 'deck.gl'})
+
+    .then(response => response.data as User[]),
 
   getIcon: (d: User) => ({
 
@@ -400,6 +404,8 @@ import {DeckGL} from '@deck.gl/react';
 
 import {IconLayer} from '@deck.gl/react/layers';
 
+import {OrthographicView} from '@deck.gl/core';
+
 import type {PickingInfo} from '@deck.gl/core';
 
 import {Octokit} from '@octokit/rest';
@@ -424,19 +430,27 @@ type User = {
 
 
 
+const CONTRIBUTORS = octokit.repos
+
+  .listContributors({owner: 'visgl', repo: 'deck.gl'})
+
+  .then(response => response.data as User[]);
+
+
+
 function App() {
 
   return (
 
     <DeckGL
 
+      views={new OrthographicView()}
+
       initialViewState={{
 
-        longitude: -122.4,
+        target: [0, 0, 0],
 
-        latitude: 37.74,
-
-        zoom: 11
+        zoom: 0
 
       }}
 
@@ -450,9 +464,7 @@ function App() {
 
         id="IconLayer"
 
-        data={octokit.repos.getContributors({owner: 'visgl', repo: 'deck.gl'})}
-
-        dataTransform={result => result.data}
+        data={CONTRIBUTORS}
 
         getIcon={(d: User) => ({
 

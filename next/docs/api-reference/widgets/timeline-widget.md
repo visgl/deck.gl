@@ -156,6 +156,10 @@ import '@deck.gl/widgets/stylesheet.css';
 
 
 
+const DATA: {position: [longitude: number, latitude: number]}[] = [{position: [0, 0]}];
+
+
+
 function App() {
 
   const [time, setTime] = useState(0);
@@ -170,7 +174,7 @@ function App() {
 
         id="point"
 
-        data={[{position: [0, 0]}]}
+        data={DATA}
 
         getPosition={d => d.position}
 

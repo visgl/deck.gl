@@ -71,7 +71,9 @@ new Deck({
 ```
 
 ```
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
+
+import type {Color, PickingInfo} from '@deck.gl/core';
 
 import {PathLayer} from '@deck.gl/layers';
 
@@ -97,13 +99,13 @@ const layer = new PathLayer<BartLine>({
 
 
 
-  getColor: (d: BartLine) => {
+  getColor: (d: BartLine): Color => {
 
-    const hex = d.color;
+    // convert the hex color to RGB
 
-    // convert to RGB
+    const [r, g, b] = d.color.match(/[0-9a-f]{2}/g)!.map(x => parseInt(x, 16));
 
-    return hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16));
+    return [r, g, b];
 
   },
 
@@ -145,7 +147,7 @@ import {DeckGL} from '@deck.gl/react';
 
 import {PathLayer} from '@deck.gl/react/layers';
 
-import type {PickingInfo} from '@deck.gl/core';
+import type {Color, PickingInfo} from '@deck.gl/core';
 
 
 
@@ -189,13 +191,13 @@ function App() {
 
         data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-lines.json"
 
-        getColor={(d: BartLine) => {
+        getColor={(d: BartLine): Color => {
 
-          const hex = d.color;
+          // convert the hex color to RGB
 
-          // convert to RGB
+          const [r, g, b] = d.color.match(/[0-9a-f]{2}/g)!.map(x => parseInt(x, 16));
 
-          return hex.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16));
+          return [r, g, b];
 
         }}
 
