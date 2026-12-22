@@ -16,7 +16,8 @@ Import this layer as `_MVT2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its 
 Decoded tiles always use normalized local coordinates. Map consumers apply a tile transform; globe consumers and low-zoom map extrusions use WGS84 geometry so heights scale at each vertex's latitude. Switching views does not invalidate decoded content or fetch a tile again while it remains cached. Each consumer retains its own rendering layers and GPU attributes.
 
 ```typescript
-import {_MVT2DLayer as MVT2DLayer, Tileset2D} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
+import {_MVT2DLayer as MVT2DLayer} from '@deck.gl/geo-layers';
 import type {MVT2DData} from '@deck.gl/geo-layers';
 
 const loader = new MVT2DLayer({
@@ -47,7 +48,24 @@ Inherits the [Tile2DLayer props](./tile-2d-layer.md#properties) and [GeoJsonLaye
 
 ### `data` (string | string[] | Tileset2D | TileSource, optional) {#data}
 
-For URL templates, the layer owns its tileset and uses the default MVT loader. For an external tileset or TileSource, content must already be an `MVT2DData` array of GeoJSON features in normalized **tile-local** coordinates. Geographic GeoJSON or binary feature tables are not interchangeable with this format. MVT decoding is not applied again to source-owned data.
+For URL templates, the layer owns its tileset and uses the default MVT loader. An external tileset or `TileSource` can supply a GeoJSON feature array or a loaders.gl `geojson-table` in normalized **tile-local** coordinates. The layer reads the features without decoding again or changing the cached payload.
+
+#### PMTiles archives {#pmtiles}
+
+For an MVT or MLT archive, use loaders.gl 5.0.10 or later and request both tile-local coordinates and a GeoJSON table. PMTiles defaults to WGS84 and Arrow. If you request a GeoJSON table without local coordinates, the layer warns because it would interpret longitude and latitude as tile-local positions.
+
+```ts
+import {createDataSourceSync} from '@loaders.gl/core';
+import {PMTilesLoader} from '@loaders.gl/tiles/pmtiles/bundled';
+import {_MVT2DLayer as MVT2DLayer} from '@deck.gl/geo-layers';
+
+const source = createDataSourceSync('/data/places.pmtiles', [PMTilesLoader], {
+  pmtiles: {coordinates: 'local', shape: 'geojson-table'}
+});
+const layer = new MVT2DLayer({id: 'places', data: source});
+```
+
+To share one cache across styles, pass the same `Tileset2D.fromTileSource(source)` instance to each layer. In callbacks and picking info, `tile.content` retains the original payload. Import `MVT2DTileContent` from `@deck.gl/geo-layers` for a cache that can contain either `MVT2DData` (a feature array) or a loaders.gl `GeoJSONTable`. Check `Array.isArray(content)` before calling array methods. The `data` prop passed to `renderSubLayers` is always the feature array.
 
 ### `uniqueIdProperty` (string, optional) {#uniqueidproperty}
 
@@ -67,7 +85,7 @@ Overrides URL-template loading. Return tile-local GeoJSON arrays, not geographic
 
 ### `loadOptions` (Object, optional) {#loadoptions}
 
-Passes options to loaders.gl for URL-template loading. The layer enforces `mvt.coordinates: 'local'`, `mvt.shape: 'geojson-table'`, and the requested `mvt.tileIndex`, then normalizes the decoded table to its feature array. Supply decoding options on the shared cache owner's loader rather than on each consumer.
+Passes options to loaders.gl for URL-template loading. The layer enforces `coordinates: 'local'`, `shape: 'geojson-table'`, and the requested `tileIndex` under the options key of the tile loader: `mvt` for `MVTLoader` (the default) and `mlt` for `MLTLoader`, given in the `loaders` prop for MapLibre Tile (MLT) data. It then normalizes the decoded table to its feature array. Supply decoding options on the shared cache owner's loader rather than on each consumer.
 
 ## Multiple Views
 
@@ -82,14 +100,35 @@ const globeLayer = new MVT2DLayer({id: 'globe-tiles', data: tileset, viewIds: ['
 
 A change in the aggregate rendering mode invalidates rendered geometry but does not decode again while the content remains cached. Map extrusions below zoom 12 use geographic geometry for latitude-correct meter heights, including off-center features.
 
+## Cartesian tiles
+
+For a floor plan or a projected grid in an `OrthographicView`, use a tileset whose bounding boxes have `left`, `top`, `right` and `bottom` in the view’s units. The standard adapter does this in Cartesian views. For example, a local point at `[0.25, 0.5]` in a 512-unit square starting at the origin picks at `[128, 256]`.
+
+```ts
+import {_MVT2DLayer as MVT2DLayer} from '@deck.gl/geo-layers';
+
+const floor = new MVT2DLayer({
+  id: 'floor',
+  data: '/floor/{z}/{x}/{y}.mvt',
+  viewIds: ['floor-plan'],
+  tileSize: 512,
+  minZoom: 0,
+  maxZoom: 0,
+  extent: [0, 0, 512, 512],
+  pickable: true
+});
+```
+
+The layer maps normalized tile coordinates from top to bottom, including grids with decreasing Y. It passes features in grid units to `renderSubLayers` and retains tile-local features in the shared cache. Use separate tilesets for grids with different coordinate systems. This mapping does not reproject a native grid onto a globe.
+
 ## Picking and Highlighting
 
-`getPickingInfo()` returns geographic GeoJSON geometry regardless of whether the picked sublayer uses local or geographic coordinates. It determines conversion from the **picked sublayer**, not the current view, so picks during projection transitions are not converted twice. Decoded content is never mutated by picking or highlighting. Picking info also includes `tile`, `sourceTile`, and `sourceTileSubLayer` from `Tile2DLayer`.
+`getPickingInfo()` returns Cartesian geometry for native Cartesian tiles and geographic geometry for Web Mercator tiles. It determines conversion from the **picked sublayer**, not the current view, so picks during projection transitions are not converted twice. Decoded content is never mutated by picking or highlighting. Picking info also includes `tile`, `sourceTile`, and `sourceTileSubLayer` from `Tile2DLayer`.
 
 `autoHighlight` and `highlightColor` work per consumer. Highlight indices are resolved against the actual sublayer data, including filtered data returned by a custom `renderSubLayers`. Shared feature IDs do not imply shared hover state.
 
 ## Compatibility
 
-Binary MVT data, TileJSON URL resolution, and `getRenderedFeatures` are not yet supported by `MVT2DLayer`. Resolve TileJSON to tile templates before creating the layer. Continue using [MVTLayer](./mvt-layer.md) when an existing app requires those APIs. Migration for the common URL-template path is an import/constructor change; review these differences before replacing a specialized subclass.
+Binary MVT data, TileJSON URL resolution, and `getRenderedFeatures` are not yet supported by `MVT2DLayer`. Resolve TileJSON to tile templates before creating the layer. Continue using [MVTLayer](./mvt-layer.md) when an existing app requires those APIs. For callbacks, picking and custom tilesets, follow the [Tile2DLayer migration guide](./tile-2d-layer.md#migration). The tile passed to these callbacks is a loaders.gl `Tile2D`.
 
 Geometry conversion supports GeoJSON geometry collections. Buffered geometry is preserved on globes; the layer does not add far-side label occlusion. Owners remain responsible for source attribution. The raster [shared-tileset example](./tile-2d-layer.md) demonstrates the same cache ownership and multi-view architecture used here.

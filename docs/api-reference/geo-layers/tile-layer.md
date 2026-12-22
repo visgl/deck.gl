@@ -34,13 +34,12 @@ const layer = new TileLayer({
   maxZoom: 19,
   minZoom: 0,
 
-  renderSubLayers: props => {
-    const {boundingBox} = props.tile;
+  renderSubLayers: ({data, ...props}) => {
+    const [[west, south], [east, north]] = props.tile.boundingBox;
 
     return new BitmapLayer(props, {
-      data: null,
-      image: props.data,
-      bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      image: data,
+      bounds: [west, south, east, north]
     });
   },
   pickable: true
@@ -53,7 +52,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({tile}) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`,
+  getTooltip: ({tile}) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null,
   layers: [layer]
 });
 ```
@@ -63,22 +62,21 @@ new Deck({
 
 ```ts
 import {Deck} from '@deck.gl/core';
-import {TileLayer, TileLayerPickingInfo} from '@deck.gl/geo-layers';
+import {TileLayer, type TileLayerPickingInfo} from '@deck.gl/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 
-const layer = new TileLayer({
+const layer = new TileLayer<ImageBitmap>({
   id: 'TileLayer',
   data: 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
   maxZoom: 19,
   minZoom: 0,
 
-  renderSubLayers: props => {
-    const {boundingBox} = props.tile;
+  renderSubLayers: ({data, ...props}) => {
+    const [[west, south], [east, north]] = props.tile.boundingBox;
 
     return new BitmapLayer(props, {
-      data: null,
-      image: props.data,
-      bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      image: data,
+      bounds: [west, south, east, north]
     });
   },
   pickable: true
@@ -91,7 +89,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({tile}: TileLayerPickingInfo) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`,
+  getTooltip: ({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null,
   layers: [layer]
 });
 ```
@@ -107,19 +105,18 @@ import {BitmapLayer} from '@deck.gl/layers';
 import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
 
 function App() {
-  const layer = new TileLayer({
+  const layer = new TileLayer<ImageBitmap>({
     id: 'TileLayer',
     data: 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
     maxZoom: 19,
     minZoom: 0,
 
-    renderSubLayers: props => {
-      const {boundingBox} = props.tile;
+    renderSubLayers: ({data, ...props}) => {
+      const [[west, south], [east, north]] = props.tile.boundingBox;
 
       return new BitmapLayer(props, {
-        data: null,
-        image: props.data,
-        bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+        image: data,
+        bounds: [west, south, east, north]
       });
     },
     pickable: true
@@ -132,7 +129,7 @@ function App() {
       zoom: 11
     }}
     controller
-    getTooltip={({tile}: TileLayerPickingInfo) => tile && `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}`}
+    getTooltip={({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null}
     layers={[layer]}
   />;
 }
@@ -188,7 +185,7 @@ If you need to offset the `z` level at which the tiles are fetched in order to f
 
 Inherits all properties from [base `Layer`](../core/layer.md).
 
-If using the default `renderSubLayers`, supports all [`GeoJSONLayer`](../layers/geojson-layer.md) properties to style features.
+If using the default `renderSubLayers`, supports all [`GeoJSONLayer`](../layers/geojson-layer.md) properties to style features. For better performance, especially in React applications with frequent re-renders, pass sublayer-specific props directly inside [`renderSubLayers`](#rendersublayers) rather than on `TileLayer`.
 
 ### Data Options
 
@@ -217,7 +214,7 @@ If supplied, `getTileData` is called to retrieve the data of each tile. It recei
 
 It should return either the tile data or a Promise that resolves to the tile data.
 
-This prop is not required if `data` points to a supported format (JSON or image by default). Additional formats may be added by registering [loaders.gl](https://loaders.gl/modules/core/docs/api-reference/register-loaders) modules.
+This prop is not required if `data` points to a supported format (JSON or image by default). Additional formats may be added by registering [loaders.gl](https://loaders.gl/docs/modules/core/api-reference/register-loaders) modules.
 
 It is recommended to pass `signal` to any `fetch` calls and check its `aborted` property before doing any expensive computation. If `signal` is aborted, then throw or return falsy from `getTileData` so the data is not cached; do not return incomplete data. If `signal` is aborted, but `getTileData` still returns a truthy response, then its data will be cached.
 
@@ -234,7 +231,7 @@ getTileData: ({url, signal}) => {
 
 #### `TilesetClass` (class, optional) {#tilesetclass}
 
-- Default: `Tileset2D`
+- Default: `_Tileset2D` from `@deck.gl/geo-layers`
 
 Tileset class that `TileLayer` uses for tile indexing. Extend [Tileset2D](#tileset2d) to implement a custom indexing scheme.
 
@@ -262,7 +259,7 @@ The max zoom level of the layer's data. When overzoomed (i.e. `zoom > maxZoom`),
 
 #### `minZoom` (number, optional) {#minzoom}
 
-The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`), the layer will not display any tiles unless `extent` is defined, to avoid issuing too many tile requests.
+The min zoom level of the layer's data. When underzoomed (i.e. `zoom < minZoom`), the layer will not display any tiles unless `extent` is defined, to avoid issuing too many tile requests. On a `GlobeView` whose tileset starts at zoom 0, the requested tile zoom is clamped to 0 when it would otherwise fall below the root. Explicit visibility bounds still apply.
 
 - Default: 0
 
@@ -371,10 +368,66 @@ Renders one or an array of Layer instances with all the `TileLayer` props and th
 
 - Default: `props => new GeoJsonLayer(props)`
 
+When rendering an image tile, extract `data` before forwarding the other props to `BitmapLayer`. Pass the image as `image` and use `tile.boundingBox` to set `bounds`.
+
 Note that the following sub layer props are overridden by `TileLayer` internally:
 
 - `visible` (toggled based on tile visibility)
 - `highlightedObjectIndex` (set based on the parent layer's highlight state)
+
+##### Passing props to sublayers
+
+`TileLayer` only defines prop types for its own properties and base `Layer` properties. Any additional sublayer-specific props (such as `GeoJsonLayer` accessors or inline arrays) passed directly to `TileLayer` are shallow-compared on every render. If those values receive new references on re-render, such as in React with managed view states, `TileLayer` invalidates the cached sublayers of every tile and invokes `renderSubLayers` again for all tiles.
+
+To avoid unnecessary sublayer regeneration, pass sublayer-specific props directly to the sublayer inside `renderSubLayers`, and list any external values they depend on in `updateTriggers.renderSubLayers`:
+
+```ts title="Bad practice"
+import {TileLayer} from '@deck.gl/geo-layers';
+import {GeoJsonLayer} from '@deck.gl/layers';
+
+// Keep this reference stable between renders.
+const lineColor: [number, number, number] = [0, 128, 255];
+
+new TileLayer({
+  data: 'https://example.com/tiles/{z}/{x}/{y}.geojson',
+  maxZoom: 14,
+
+  // Sublayer-specific props on TileLayer are shallow-compared and invalidate
+  // all cached tile sublayers when recreated on each render
+  getLineWidth: (f: {properties: {width: number}}) => f.properties.width,
+  getFillColor: (f: {properties: {color: number[]}}) => f.properties.color,
+  getLineColor: lineColor,
+  getPointRadius: 4,
+
+  renderSubLayers: props => new GeoJsonLayer(props)
+});
+```
+
+```ts title="Good practice"
+import {TileLayer} from '@deck.gl/geo-layers';
+import {GeoJsonLayer} from '@deck.gl/layers';
+
+// Keep this reference stable between renders.
+const lineColor: [number, number, number] = [0, 128, 255];
+
+new TileLayer({
+  data: 'https://example.com/tiles/{z}/{x}/{y}.geojson',
+  maxZoom: 14,
+
+  renderSubLayers: props =>
+    new GeoJsonLayer(props, {
+      getLineWidth: f => f.properties.width,
+      getFillColor: f => f.properties.color,
+      getLineColor: lineColor,
+      getPointRadius: 4
+    }),
+  updateTriggers: {
+    renderSubLayers: [lineColor]
+  }
+});
+```
+
+Because `renderSubLayers` is a function prop, replacing its closure reference does not invalidate cached tile sublayers until a `TileLayer` prop or `updateTriggers` entry changes. If a sublayer accessor callback inside `renderSubLayers` depends on an external variable (for example `getFillColor: f => getColor(f, colorScale)`), include that accessor in `updateTriggers` (such as `getFillColor: [colorScale]`) so both `TileLayer` and the sublayer update.
 
 #### `zRange` (number[2], optional) {#zrange}
 
@@ -457,7 +510,7 @@ Properties:
 
 ## Tileset2D
 
-Class that manages loading and purging of tile data. This class caches recently visited tiles and only creates new tiles if they are present.
+`TileLayer` and `MVTLayer` use the [deck.gl Tileset2D](./tileset-2d.md#classic-layers) to load and cache tiles. The experimental 2D layers use a separate loaders.gl class.
 
 To implement a custom indexing scheme, extend `Tileset2D` and implement the following interface:
 

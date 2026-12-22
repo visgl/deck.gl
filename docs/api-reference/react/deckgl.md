@@ -55,7 +55,7 @@ These apply to `DeckGL` from `@deck.gl/react/mapbox`, `@deck.gl/react/maplibre` 
 
 * Default: `null`
 
-The map to add the overlay to: a Mapbox or MapLibre `Map`, a React Map GL `MapRef`, or a `google.maps.Map`. `DeckGL` adds each overlay it creates to the map, and removes it when `map` changes or becomes `null` and on unmount. Keep the map in React state so `DeckGL` sees it change. A root that has been given a `map` is attached only through `map` from then on: with `map` set back to `null`, its tooltip is off. Without `map`, attach the instance from `onDeckChange` yourself, as [Attach the overlay to the host map](../../developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) shows.
+The map to add the overlay to: a Mapbox or MapLibre `Map`, a React Map GL `MapRef`, or a `google.maps.Map`. `DeckGL` adds each overlay it creates to the map, and removes it when `map` changes or becomes `null` and on unmount. Keep the map in React state so `DeckGL` sees it change. A root that has been given a `map` is attached only through `map` from then on: with `map` set back to `null`, its tooltip is off. Without `map`, the Mapbox and MapLibre roots attach to an enclosing React Map GL `<Map>` (8.2 and later). Elsewhere, attach the instance from `onDeckChange` yourself. Both are in [Attach the overlay to the host map](../../developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map).
 
 #### `interleaved` (boolean, optional) {#interleaved}
 
@@ -91,16 +91,16 @@ deck.gl reads some props only when it creates its device, canvas or event manage
 | --- | --- | --- |
 | `canvas` | Its canvas | Creates a new root, with a new `Deck` |
 | `interleaved` (map roots) | The overlay | Creates a new overlay; see [`interleaved`](#interleaved) |
-| `deviceProps`, `gl` | Its GPU device | No effect; dev warning |
+| `device`, `deviceProps` | Its GPU device | No effect; dev warning |
 | `debug` | Its GPU device | No effect; dev warning |
 | `touchAction`, `eventRecognizerOptions` | Its event manager | No effect; dev warning |
 | `_typedArrayManagerProps` | The instance | No effect; dev warning |
 
-deck.gl applies changes to `device` and `_canvases` after creation, so they are not in the table. To draw one `Deck` into several canvases, use [`DeckCanvas`](https://visgl.github.io/deck.gl-community/docs/modules/react/api-reference/deck-canvas) from `@deck.gl-community/react`.
+To switch devices, remount with `<DeckGL key={device.id} device={device} />`. A device promise has no `id`, so key it on something stable, such as the selected backend. The `_canvases` list can still change after creation. To draw one `Deck` into several canvases, use [`DeckCanvas`](https://visgl.github.io/deck.gl-community/docs/modules/react/api-reference/deck-canvas) from `@deck.gl-community/react`.
 
 ## Root DOM and sizing
 
-Without a [`canvas`](../core/deck.md#canvas) prop, the standalone root renders the same wrapper and canvas as `@deck.gl/react/legacy`:
+Without a [`canvas`](../core/deck.md#canvas) prop, the standalone root renders a wrapper and a canvas:
 
 ```html
 <div id="deckgl-wrapper" style="position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%">

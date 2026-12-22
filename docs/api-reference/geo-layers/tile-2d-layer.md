@@ -15,14 +15,16 @@ Import this layer as `_Tile2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its
 
 Use `Tile2DLayer` when the same tiled payload should feed multiple views, such as a main map and minimap. The layer keeps selection and visibility state per viewport, while [`Tileset2D`](./tileset-2d.md) owns loading, request scheduling, cache eviction, stats, and TileSource metadata.
 
-The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Browse the example source](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
+The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Browse the example source](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
 
 ```ts
 import {Deck, MapView} from '@deck.gl/core';
 import {BitmapLayer} from '@deck.gl/layers';
-import {_Tile2DLayer as Tile2DLayer, Tileset2D, tile2DDeckAdapter} from '@deck.gl/geo-layers';
+import {Tileset2D} from '@loaders.gl/tiles/tileset-2d';
+import type {Viewport} from '@deck.gl/core';
+import {_Tile2DLayer as Tile2DLayer, tile2DDeckAdapter} from '@deck.gl/geo-layers';
 
-const tileset = new Tileset2D<ImageBitmap>({
+const tileset = new Tileset2D<ImageBitmap, Viewport>({
   adapter: tile2DDeckAdapter,
   minZoom: 0,
   maxZoom: 19,
@@ -100,11 +102,11 @@ const tinted = new Tile2DLayer({
 
 ### `getTileData` (Function, optional) {#gettiledata}
 
-Called for URL-template data with the same tile load props documented by [`TileLayer`](./tile-layer.md#gettiledata). Import `TileLoadProps` for a typed callback parameter; `_TileLoadProps` remains a deprecated compatibility alias. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
+For URL templates, the callback receives `TileLoadProps` from `@loaders.gl/tiles/tileset-2d`, including `index`, `url`, `bbox` and `signal`. This prop is ignored when `data` is a `TileSource` or external `Tileset2D`.
 
 ### `renderSubLayers` (Function, optional) {#rendersublayers}
 
-Receives the loaded tile payload as `props.data` and the shared tile header as `props.tile`. Return one layer, an array of layers, or `null`.
+Receives the loaded tile payload as `props.data` and the loaders.gl `Tile2D` as `props.tile`. Return one layer, an array of layers, or `null`. Pass sublayer-specific props inside `renderSubLayers` with `updateTriggers` rather than on `Tile2DLayer` to avoid invalidating cached sublayers on re-render; see [`TileLayer.renderSubLayers`](./tile-layer.md#rendersublayers).
 
 ### Tile options
 
@@ -121,14 +123,14 @@ Set the experimental `_preloadTransitionTarget` prop to start loading the tiles 
 Preloading is best effort:
 
 - Destination tiles that do not fit in `maxCacheSize` beside the tiles in use are skipped.
-- With a `maxCacheByteSize`, only destination tiles that are already cached are kept; no new ones load, since a tile's size is unknown until it loads.
+- With a finite `maxCacheByteSize`, loaders.gl admits one speculative request before the first payload size is known. It then reserves space using the largest observed tile size.
 - A request that is slower than the transition finishes after the camera stops.
 
 #### `refinementStrategy` (string | Function, optional) {#refinementstrategy}
 
 - Default: `'best-available'`
 
-Supports the same [strategies and custom callbacks as `TileLayer`](./tile-layer.md#refinementstrategy). Callbacks receive view-local tile facades: changes to `isVisible` affect only that view, while content and load state come from the common cache.
+Supports the built-in [TileLayer strategies](./tile-layer.md#refinementstrategy). For custom refinement, use the loaders.gl [callback](./tileset-2d.md#refinement) and its view-local `setVisible` function.
 
 ### Callbacks
 
@@ -136,7 +138,7 @@ Supports the same [strategies and custom callbacks as `TileLayer`](./tile-layer.
 
 - Default: `null`
 
-`onViewportLoad(tiles, viewport)` fires independently for each enabled view when its selected requests have settled, or its loaded visible selection changes. `viewport.id` identifies that consumer, including when two views select identical tiles. Existing one-argument callbacks continue to work. It does not wait for the other views. Failed requests count as settled; inspect `tile.content` to distinguish missing content. An unchanged loaded view does not emit the callback repeatedly.
+`onViewportLoad(tiles, viewport)` fires independently for each enabled view when its selected requests have settled, or its loaded visible selection changes. `viewport.id` identifies that consumer, including when two views select identical tiles. Existing one-argument callbacks continue to work. It does not wait for the other views. Failed requests count as settled. Check `tile.contentState` to distinguish failures from successful empty responses. An unchanged loaded view does not emit the callback repeatedly.
 
 The tile callbacks below observe the shared cache. Each subscribed layer receives these events, including loads requested by other consumers. Keep source-level counters on the tileset to count each event once.
 
@@ -160,24 +162,81 @@ Called as `onTileError(error, tile)` when a tile fails to load. See [`TileLayer.
 
 ### `TilesetClass` (Constructor, optional) {#tilesetclass}
 
-- Default: `Tileset2D`
+- Default: `Tileset2D` from `@loaders.gl/tiles/tileset-2d`
 
 Custom `Tileset2D` subclass used for layer-owned URL-template and TileSource caches. Ignored when `data` is already a tileset. Tile-index, parent-index, ID, zoom, and metadata hooks remain available for custom pyramids.
+
+### `adapter` (Object, optional) {#adapter}
+
+* Default: `null`
+
+A loaders.gl `Tileset2DAdapter<Viewport>` for a layer-owned tileset. Replacing it creates a new tileset. For a shared tileset, set the adapter on the tileset itself. See [Native tile matrix grids](#native-tile-matrix-grids).
+
+## Native tile matrix grids
+
+Use `_createTileMatrixDeckAdapter` for a WMTS service with a projected grid and named resolution levels. The grid must include complete tile matrix geometry. This orthographic example assumes the viewport already uses the grid's coordinates and one world unit per pixel at zoom zero.
+
+```ts
+import {_createTileMatrixDeckAdapter, _Tile2DLayer} from '@deck.gl/geo-layers';
+
+const adapter = _createTileMatrixDeckAdapter(grid, {
+  cacheNamespace: 'orthophoto-v1',
+  getViewFrame: viewport => ({
+    crs: grid.tileMatrixSet.crs,
+    extent: viewport.getBounds(),
+    resolution: 2 ** -viewport.zoom
+  })
+});
+
+const layer = new _Tile2DLayer({
+  data: 'https://example.com/tiles/{tileMatrix}/{y}/{x}.png',
+  adapter,
+  renderSubLayers
+});
+```
+
+`{tileMatrix}` is the URL-encoded native identifier. Use `{y}` for the native row. The XYZ inversion `{-y}` is unavailable for these grids. `minZoom` and `maxZoom` refer to coarse-to-fine matrix ranks. `visibleMinZoom` and `visibleMaxZoom` still refer to the Deck viewport zoom. Change the namespace when grid geometry or content changes. Supply a custom `getViewFrame` for other projections and render the tile using its native `tile.bbox`. Nonidentity model matrices and elevation ranges are unsupported.
+
+For vector tiles in a Cartesian view, [MVT2DLayer](./mvt-2d-layer.md#cartesian-tiles) can place local features in the native tile bounds. The grid and view must use the same coordinate system.
+
+The renderer receives `sourceBounds` as `[minX, minY, maxX, maxY]` from source metadata or `null` when unavailable. Convert these bounds to the grid CRS before clipping if the source reports geographic coordinates.
+
+## Loading and rendering
+
+Use `onViewportLoad` to react when requests settle. For a screenshot, check `layer.isLoaded` in Deck’s `onAfterRender`. A visible tile can still be waiting for its sublayers during the data callback. A renderer that returns `null` or an empty list finishes immediately.
+
+### `getTileLoadingState(viewId?)`
+
+Returns `{loaded, failed, pending}` for the selected tiles of one enabled view. Omit the ID to count each tile once across this layer’s views, excluding other consumers of the shared tileset. Returns `null` before selection or for an inactive view. Successful empty tiles count as loaded. Canceled and expired requests count as pending while selected.
+
+```ts
+// In onAfterRender, using the current Tile2DLayer or MVT2DLayer instance.
+const status = layer.getTileLoadingState('main');
+if (status && !status.pending && !status.failed && layer.isLoaded) {
+  captureFrame();
+}
+```
+
+The counts describe requests. `isLoaded` also waits for visible sublayers across all enabled views. A failed request settles without blocking rendering.
 
 ## Ownership and Updates
 
 Keep externally owned tilesets stable across React renders and layer reconstruction. Style/accessor updates invalidate only this layer's rendered sublayers. They do not reload shared content. `getTileData` update triggers affect layer-owned caches only; use `tileset.reloadAll()` to reload an externally owned cache for every consumer.
 
-Configure source zoom bounds, refinement, cache size, and request limits on an external tileset, not on its layers. Layers never replace those settings. `viewIds`, `modelMatrix`, and `zRange` remain layer-local traversal settings. Do not share a tileset between incompatible decoders, coordinate conventions, or authentication/load options.
+Configure source zoom bounds, refinement, cache size, and request limits on an external tileset, not on its layers. Layers never replace those settings. `lodStrategy`, `viewIds`, `modelMatrix`, and `zRange` remain layer-local traversal settings. Do not share a tileset between incompatible decoders, coordinate conventions, or authentication/load options.
 
 Removing a layer detaches only its consumers. The owner must call `tileset.finalize()` after all consumers are removed. Dispose source-specific resources, such as `ImageBitmap.close()`, in the owner's unload and teardown handling; finalizing the tileset aborts requests but does not dispose application content.
 
 ## Migration
 
-For the common URL-template path, change the import and constructor from `TileLayer` to `Tile2DLayer`. `renderSubLayers`, tile callbacks, tile-index hooks, and picking fields retain their familiar shapes. New layers never write sublayers into `tile.layers`; subclasses should use the layer-local rendering hooks rather than mutate shared headers.
+For URL templates, import `_Tile2DLayer as Tile2DLayer` from `@deck.gl/geo-layers` and change the layer constructor. If you use callbacks, picking or a custom tileset, update these parts too.
 
-Use the compatibility `TileLayer` for existing subclasses that depend on its internal render cache or default-view flags. A tileset's `tile.isSelected` and `tile.isVisible` describe only its legacy default view, not the new per-view consumers. Use tileset stats to inspect the union across consumers.
+- `renderSubLayers`, tile callbacks and picking info receive a loaders.gl `Tile2D`. Replace `tile.isLoaded` with `tile.isSettled` to include failed requests or `tile.contentReady` to check for success.
+- Each view tracks selection and visibility. Use [view-local refinement](./tileset-2d.md#refinement) instead of mutating `tile.isVisible` or `tile.isSelected`. Keep rendered sublayers in the layer. Shared tiles have no `layers` field.
+- Extend `Tileset2D` from `@loaders.gl/tiles/tileset-2d` for `TilesetClass`. Read the viewport from `options.viewState` in `getTileIndices`.
+
+Keep [TileLayer](./tile-layer.md) for subclasses that depend on `Tile2DHeader` or the classic render cache.
 
 ## Picking
 
-Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, matching `TileLayerPickingInfo`.
+Use `Tile2DLayerPickingInfo` for typed picking callbacks. It includes `tile`, `sourceTile`, and `sourceTileSubLayer`, with loaders.gl tiles in the `tile` and `sourceTile` fields.
