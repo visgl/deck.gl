@@ -130,7 +130,8 @@ function clearShiftedMatches(
         continue;
       }
       const shifted = shiftImage(other, width, height, dx, dy);
-      pixelmatch(reference, shifted, shiftedDiff, width, height, options);
+      // Count a pixel as matched only when its color matches, never as antialiasing
+      pixelmatch(reference, shifted, shiftedDiff, width, height, {...options, includeAA: true});
       const shiftedMask = getMismatchMask(shiftedDiff, unmatched.length);
       for (let i = 0; i < unmatched.length; i++) {
         unmatched[i] &= shiftedMask[i];
