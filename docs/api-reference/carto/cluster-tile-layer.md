@@ -21,7 +21,7 @@ function App({viewState}) {
 
     // Clustering props
     getWeight: d => d.properties.longitude_count,
-    getPosition: d => [d.properties.longitude_average, d.properties.latitude_average];
+    getPosition: d => [d.properties.longitude_average, d.properties.latitude_average],
 
     // Styling (supports all GeoJsonLayer props)
     pointType: 'circle+text',
@@ -149,13 +149,13 @@ const layer = new ClusterTileLayer<PropertiesType>({
 
   // Clustering props
   getWeight: d => d.properties.longitude_count,
-  getPosition: d => [d.properties.longitude_average, d.properties.latitude_average];
+  getPosition: d => [d.properties.longitude_average, d.properties.latitude_average],
 
   // Style
   pointType: 'icon',
   iconAtlas,
   iconMapping,
-  getIcon: d => d.longitude_count > 1 : 'cluster' : d.icon_any,
+  getIcon: d => d.properties.longitude_count > 1 ? 'cluster' : d.properties.icon_any,
   getIconSize: d => 20 + 80 * d.properties.longitude_count / d.properties.stats.longitude_count
 });
 ```

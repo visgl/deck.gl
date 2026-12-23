@@ -184,7 +184,7 @@ import TabItem from '@theme/TabItem';
 import {Deck, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-const layer = new ScatterplotLayer({...});
+const layer = new ScatterplotLayer({/* ... */});
 
 const deckInstance = new Deck({
   initialViewState: {
@@ -228,7 +228,7 @@ function App() {
   });
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
 
-  const layer = new ScatterplotLayer({...});
+  const layer = new ScatterplotLayer({/* ... */});
 
   const onAfterRender = () => {
     if (!hasLoaded && layer.isLoaded) {

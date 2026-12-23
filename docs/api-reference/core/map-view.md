@@ -17,7 +17,7 @@ It's recommended that you read the [Views and Projections guide](../../developer
 
 ```js
 import {MapView} from '@deck.gl/core';
-const view = new MapView({id, ...});
+const view = new MapView({id, /* ... */});
 ```
 
 `MapView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:

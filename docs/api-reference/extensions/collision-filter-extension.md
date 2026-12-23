@@ -79,17 +79,17 @@ For example, here the icon and text features will avoid colliding with each othe
 ```js
 const layers = [
   new ScatterplotLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'visualization'
   }),
   new IconLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'legend'
   }),
   new TextLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'legend'
   })

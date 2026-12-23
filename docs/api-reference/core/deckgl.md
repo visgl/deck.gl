@@ -68,7 +68,7 @@ And
 
 ```js
 new deck.DeckGL({
-  ...
+  // ...
   map: mapboxgl  // or maplibregl
 });
 ```

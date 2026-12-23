@@ -59,6 +59,7 @@ type DailyFlights = {
   flights: Flight[];
 };
 
+/** `AnimatedArcGroupLayer` as a JSX element for `DeckGL`. */
 const AnimatedArcLayer = createLayerComponent(AnimatedArcGroupLayer);
 
 export default function App({
