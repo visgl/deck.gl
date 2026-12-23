@@ -31,6 +31,7 @@ class IconGroupLayer extends CompositeLayer<{
 }> {
   static layerName = 'IconGroupLayer';
 
+  /** Creates one icon per position, each linked to its data row. */
   renderLayers() {
     const {data, iconProps} = this.props;
     return new IconLayer(
@@ -196,6 +197,7 @@ test('GeoJsonLayer highlights icons by feature index', async () => {
 class ParentLayer extends CompositeLayer<{geojsonProps: any}> {
   static layerName = 'ParentLayer';
 
+  /** Creates the GeoJsonLayer with the picking props of this layer. */
   renderLayers() {
     return new GeoJsonLayer(this.props.geojsonProps, this.getSubLayerProps({id: 'geojson'}));
   }
