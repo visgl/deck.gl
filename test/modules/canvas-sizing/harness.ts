@@ -356,24 +356,18 @@ export class Fixture {
   /**
    * Checks each Deck draw until the returned function is called: Deck must draw at the size the map
    * draws at in the same frame (#11668). Failures go in `drawFailures`. Both maps size their camera
-   * to the container's client size in `map.resize()`, which then fires `resize`, so that size is
-   * read at each `resize`. MapLibre v6 has no `map.transform` to read it from.
+   * and their canvas together, in `map.resize()`, so the canvas has the size of the current frame.
    * @returns Stops recording.
    */
   recordDraws(): () => void {
     const deck = this.getDeck()!;
-    const map = this.map!;
+    const mapCanvas = this.map!.getCanvas();
     const {onAfterRender} = deck.props;
-    let mapSize = [this.container.clientWidth, this.container.clientHeight];
-    const onMapResize = () => {
-      mapSize = [this.container.clientWidth, this.container.clientHeight];
-    };
-    map.on('resize', onMapResize);
     let draw = 0;
     deck.setProps({
       onAfterRender: context => {
         draw++;
-        const [width, height] = mapSize;
+        const {clientWidth: width, clientHeight: height} = mapCanvas;
         const canvasContext = (
           deck as unknown as {device: Device}
         ).device.getDefaultCanvasContext();
@@ -391,10 +385,7 @@ export class Fixture {
         onAfterRender?.(context);
       }
     });
-    return () => {
-      map.off('resize', onMapResize);
-      deck.setProps({onAfterRender});
-    };
+    return () => deck.setProps({onAfterRender});
   }
 
   /** The element whose layout size deck.gl must match. */

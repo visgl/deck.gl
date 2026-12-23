@@ -385,7 +385,6 @@ export default class MapLibreOverlay implements IControl {
     });
 
     map.on('styledata', this._handleStyleChange);
-    map.on('resize', this._updateHostCanvasSize);
     this._resolveLayerGroups([], this._props.layers);
 
     return document.createElement('div');
@@ -412,7 +411,6 @@ export default class MapLibreOverlay implements IControl {
 
   private _onRemoveInterleaved(map: MapLibreMap): void {
     map.off('styledata', this._handleStyleChange);
-    map.off('resize', this._updateHostCanvasSize);
     map.off('sourcedata', this._handleSourceData);
     const appliedLayers = this._appliedLayers ?? this._props.layers;
     this._appliedLayers = undefined;
@@ -459,9 +457,10 @@ export default class MapLibreOverlay implements IControl {
     }
   };
 
+  /** Sizes the overlaid container with the map's canvas, the size the map draws at. */
   private _updateContainerSize = () => {
     if (this._map && this._container) {
-      const {clientWidth, clientHeight} = this._map.getContainer();
+      const {clientWidth, clientHeight} = this._map.getCanvas();
       Object.assign(this._container.style, {
         width: `${clientWidth}px`,
         height: `${clientHeight}px`
@@ -471,18 +470,6 @@ export default class MapLibreOverlay implements IControl {
       if (this._props.device === undefined) {
         this._deck?._setHostCanvasSize(clientWidth, clientHeight);
       }
-    }
-  };
-
-  /**
-   * Gives an interleaved Deck the size the map draws at, when MapLibre fires `resize`. The map has
-   * then sized its camera to the container, and draws at that size before Deck's canvas context
-   * observes it (#11668).
-   */
-  private _updateHostCanvasSize = () => {
-    const container = this._map?.getContainer();
-    if (container) {
-      this._deck?._setHostCanvasSize(container.clientWidth, container.clientHeight);
     }
   };
 
@@ -503,6 +490,8 @@ export default class MapLibreOverlay implements IControl {
     const deck = this._deck;
     const map = this._map;
     if (deck && map) {
+      // An app's `resize` listener can redraw the map before this overlay's listener runs
+      this._updateContainerSize();
       deck.setProps({
         views: this._getViews(map),
         viewState: getMapLibreViewState(map)

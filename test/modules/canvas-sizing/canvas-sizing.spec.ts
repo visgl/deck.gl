@@ -118,6 +118,29 @@ const SCENARIOS: Scenario[] = [
     }
   },
   {
+    name: 'an earlier resize listener redraws the map',
+    issues: '#11668',
+    // Mapbox GL JS has no public method that draws at once
+    integrations: ['maplibre-overlaid', 'maplibre-interleaved'],
+    async run(fixture) {
+      // The app's listener runs before the overlay's, so it draws before the overlay hears of the
+      // new size.
+      fixture.removeOverlay();
+      const redrawMap = () => {
+        fixture.map!.redraw();
+      };
+      fixture.map!.on('resize', redrawMap);
+      fixture.addOverlay();
+      await fixture.waitForDeck();
+      const stopRecording = fixture.recordDraws();
+      fixture.resize(521, 389);
+      fixture.map!.resize();
+      await settle();
+      stopRecording();
+      fixture.map!.off('resize', redrawMap);
+    }
+  },
+  {
     name: 'overlay re-added after the map resized without it',
     issues: '#10688',
     integrations: MAP_INTEGRATIONS,
@@ -196,8 +219,10 @@ const SCENARIOS: Scenario[] = [
     options: {sizeFromMapCanvas: true},
     async run(fixture) {
       Object.assign(fixture.container.style, {boxSizing: 'border-box', border: '12px solid gray'});
+      const stopRecording = fixture.recordDraws();
       fixture.resize(521, 389);
       await settle();
+      stopRecording();
     }
   },
   {

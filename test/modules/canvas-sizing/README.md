@@ -56,6 +56,8 @@ scenarios on the integrations whose canvas Deck owns.
 | window resizes | all | #9666 #9803 |
 | hidden, resized, then shown | all | #9856 #10076 |
 | mounted while hidden, then shown | all | #10076 #10599 #10842 |
+| every draw during resizes and a drag matches the map | maps | #11668 |
+| an earlier resize listener redraws the map | MapLibre | #11668 |
 | overlay re-added after the map resized without it | maps | #10688 |
 | map container moved to a larger host, then overlay re-added (`reuseMaps`) | maps | #10688 |
 | overlay removed and re-added in the same tick (StrictMode) | maps | #10681 |
