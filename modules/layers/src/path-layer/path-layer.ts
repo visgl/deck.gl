@@ -217,7 +217,8 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   private getPathProjectionScale(viewport: Viewport): PathProjectionScale {
     const coordinateSystem = this.props.coordinateSystem;
-    const hasDashMetrics = Boolean(this.getAttributeManager()?.getAttributes().instanceDashOffsets);
+    // This runs for each layer update. `getAttributes()` would copy the attribute list.
+    const hasDashMetrics = Boolean(this.getAttributeManager()?.attributes.instanceDashOffsets);
     if (!hasDashMetrics) {
       return null;
     }
