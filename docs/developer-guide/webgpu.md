@@ -127,7 +127,7 @@ The table below covers the public effect classes exported by `@deck.gl/core`.
 | Custom layer shaders | 🚧 | To use extensions, declare compatible [WGSL shader hooks](./custom-layers/layer-extensions.md#webgpu-shader-plugins). |
 | GPU transforms | 🚧 | Underlying GPU transform APIs are evolving, but deck.gl still has transform-gated tests and no documented WebGPU support for transform-based workflows. |
 | Constant attributes | ✅  | `AttributeManager` now materializes constant attributes into full buffers on WebGPU as a compatibility path for layers that rely on constant accessors. |
-| Attribute transitions | ❌ | Layers with [`transitions`](../api-reference/core/layer.md#transitions) jump to the end values and log a warning once. Transition callbacks such as `onEnd` are not called. |
+| Attribute transitions | ❌ | Accessors set in a layer's [`transitions`](../api-reference/core/layer.md#transitions) prop change to their new values without animating, and deck.gl logs a warning. Callbacks such as `onEnd` are not called. Transitions of number props such as `opacity` work. |
 | Base map overlays |  🚧 | Transparent overlay integration still requires premultiplied-alpha work across deck and the base map stack. |
 | Base map interleaving | ❌ | No current base map integration path supports WebGPU interleaving. |
 

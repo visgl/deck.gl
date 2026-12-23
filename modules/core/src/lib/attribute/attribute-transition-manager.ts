@@ -69,6 +69,17 @@ export default class AttributeTransitionManager {
     transitions: any;
     numInstances: number;
   }): void {
+    if (this.device.type === 'webgpu') {
+      // BufferTransform has no WebGPU implementation. Without a transition, the layer draws the
+      // attribute's own buffer, which already holds the end values.
+      if (
+        Object.values(attributes).some(attribute => attribute.getTransitionSetting(transitions))
+      ) {
+        log.warn('Attribute transitions are not supported on WebGPU')();
+      }
+      return;
+    }
+
     // Transform class will crash if elementCount is 0
     this.numInstances = numInstances || 1;
 
@@ -78,12 +89,6 @@ export default class AttributeTransitionManager {
 
       // this attribute might not support transitions?
       if (!settings) continue; // eslint-disable-line no-continue
-      if (this.device.type === 'webgpu') {
-        // BufferTransform is not implemented on WebGPU. Without a transition, the layer draws the
-        // attribute's own buffer, which already holds the end values.
-        log.warn('Attribute transitions are not supported on WebGPU and will be skipped')();
-        break;
-      }
       this._updateAttribute(attributeName, attribute, settings);
     }
 
