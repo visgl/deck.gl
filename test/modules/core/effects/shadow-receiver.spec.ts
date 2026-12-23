@@ -11,6 +11,7 @@ type RGBA = [number, number, number, number];
 
 const SIZE = 64;
 const CASTER_COLOR: RGBA = [200, 120, 60, 255];
+const RENDER_TIMEOUT = 5000;
 
 /**
  * Looks down on a square that floats over a floor, and reads canvas pixels.
@@ -20,8 +21,11 @@ async function renderShadow(floorColor: RGBA): Promise<{shadow: RGBA; lit: RGBA}
   const canvas = document.createElement('canvas');
   document.body.append(canvas);
   let deck: Deck<OrbitView> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise((resolve, reject) => {
+      // Fail before the test does, so that the deck below is always finalized.
+      timer = setTimeout(() => reject(new Error('The shadow did not render')), RENDER_TIMEOUT);
       deck = new Deck({
         canvas,
         width: SIZE,
@@ -82,6 +86,7 @@ async function renderShadow(floorColor: RGBA): Promise<{shadow: RGBA; lit: RGBA}
       });
     });
   } finally {
+    clearTimeout(timer);
     deck?.finalize();
     canvas.remove();
   }
