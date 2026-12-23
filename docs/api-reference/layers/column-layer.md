@@ -93,7 +93,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {ColumnLayer} from '@deck.gl/layers';
+import {ColumnLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -102,29 +102,30 @@ type DataType = {
 };
 
 function App() {
-  const layer = new ColumnLayer<DataType>({
-    id: 'ColumnLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json',
-    diskResolution: 12,
-    extruded: true,
-    radius: 250,
-    elevationScale: 5000,
-    getElevation: (d: DataType) => d.value,
-    getFillColor: (d: DataType) => [48, 128, d.value * 255, 255],
-    getPosition: (d: DataType) => d.centroid,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && `height: ${object.value * 5000}m`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) => object && `height: ${object.value * 5000}m`}
+    >
+      <ColumnLayer<DataType>
+        id="ColumnLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json"
+        diskResolution={12}
+        extruded
+        radius={250}
+        elevationScale={5000}
+        getElevation={(d: DataType) => d.value}
+        getFillColor={(d: DataType) => [48, 128, d.value * 255, 255]}
+        getPosition={(d: DataType) => d.centroid}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -173,10 +174,10 @@ new ColumnLayer<DataT>(...props: ColumnLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

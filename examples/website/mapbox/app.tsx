@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React, {useCallback, useState, useRef, useMemo} from 'react';
+import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {MapboxOverlay} from '@deck.gl/mapbox';
-import {ArcLayer} from '@deck.gl/layers';
-import {H3HexagonLayer} from '@deck.gl/geo-layers';
-import {scaleLog} from 'd3-scale';
+import {DeckGL} from '@deck.gl/react/mapbox';
+import {ArcLayer} from '@deck.gl/react/layers';
+import {H3HexagonLayer} from '@deck.gl/react/geo-layers';
 import {cellToLatLng} from 'h3-js';
 import {load} from '@loaders.gl/core';
+import {LOG10} from '@math.gl/sql/math-functions';
 import {CSVLoader} from '@loaders.gl/tables/csv';
-import {Map, NavigationControl, useControl, Layer} from 'react-map-gl/mapbox';
+import {Map, NavigationControl, Layer} from 'react-map-gl/mapbox';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 /** Visit count and home coordinates associated with an H3 cell. */
@@ -22,15 +22,6 @@ const DATA_URL =
 
 // Set your mapbox token here
 const MAPBOX_TOKEN = process.env.MapboxAccessToken; // eslint-disable-line
-
-const colorScale = scaleLog<[number, number, number]>()
-  .domain([10, 100, 1000, 10000])
-  .range([
-    [255, 255, 178],
-    [254, 204, 92],
-    [253, 141, 60],
-    [227, 26, 28]
-  ]);
 
 const buildings3DLayer = {
   id: '3d-buildings',
@@ -45,57 +36,19 @@ const buildings3DLayer = {
   }
 };
 
-function DeckGLOverlay(props: ConstructorParameters<typeof MapboxOverlay>[0]) {
-  const overlay = useControl(() => new MapboxOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
-
-export default function App({data}: {data?: Visit[]}) {
+export default function App() {
+  /** Share the native Arrow table; GROUP BY runs on loaded data. */
+  const data = useMemo(() => load(DATA_URL, CSVLoader), []);
   const [selectedPOI, setSelectedPOI] = useState('8a283082aa17fff');
   const [firstLabelLayerId, setFirstLabelLayerId] = useState<string>();
-  const mapRef = useRef<import('react-map-gl/mapbox').MapRef>(null);
-
-  const onMapLoad = useCallback(() => {
-    setFirstLabelLayerId(getFirstLabelLayerId(mapRef.current!.getStyle()));
-  }, []);
 
   const selectedPOICentroid = useMemo<[number, number]>(() => {
     const [lat, lng] = cellToLatLng(selectedPOI);
     return [lng, lat];
   }, [selectedPOI]);
 
-  const arcs = useMemo(() => filterArcs(data, selectedPOI), [data, selectedPOI]);
-
-  const hexes = useMemo(() => aggregateHexes(data), [data]);
-
-  const arcLayer = new ArcLayer({
-    id: 'deckgl-connections',
-    data: arcs,
-    getSourcePosition: d => selectedPOICentroid,
-    getTargetPosition: d => [d.home_lng, d.home_lat],
-    getSourceColor: [255, 0, 128],
-    getTargetColor: [0, 200, 255],
-    getWidth: d => Math.max(2, d.count / 15)
-  });
-
-  const poiLayer = new H3HexagonLayer({
-    id: 'deckgl-pois',
-    data: hexes,
-    opacity: 0.4,
-    pickable: true,
-    autoHighlight: true,
-    onClick: ({object}) => object && setSelectedPOI(object.hex),
-    getHexagon: d => d.hex,
-    getFillColor: d => colorScale(d.count),
-    extruded: false,
-    stroked: false,
-    beforeId: firstLabelLayerId
-  });
-
   return (
     <Map
-      ref={mapRef}
       mapboxAccessToken={MAPBOX_TOKEN}
       mapStyle="mapbox://styles/mapbox/light-v9"
       antialias={true}
@@ -106,34 +59,52 @@ export default function App({data}: {data?: Visit[]}) {
         bearing: 20,
         pitch: 60
       }}
-      onLoad={onMapLoad}
+      onLoad={({target: map}) => setFirstLabelLayerId(getFirstLabelLayerId(map.getStyle()))}
     >
-      <DeckGLOverlay interleaved={true} layers={[poiLayer, arcLayer]} />
+      <DeckGL interleaved>
+        <H3HexagonLayer
+          id="deckgl-pois"
+          // Sample row (hex,home_lng,home_lat,count): 8a28308148effff,-122.28443,37.78696,65
+          data={data}
+          query="SELECT hex, SUM(count) AS count FROM data GROUP BY hex"
+          opacity={0.4}
+          pickable
+          autoHighlight
+          onClick={({object}) => object && setSelectedPOI(object.hex)}
+          getHexagon={{sql: 'hex'}}
+          sqlFunctions={[LOG10]}
+          // Interpolate the original yellow-to-red palette in log-count space.
+          getFillColor={{
+            sql: `\
+        RGBA8(
+          (CASE WHEN count < 1000 THEN 256 - LOG10(count)
+            ELSE 331 - 26 * LOG10(count) END) / 255,
+          (CASE WHEN count < 100 THEN 306 - 51 * LOG10(count)
+            WHEN count < 1000 THEN 330 - 63 * LOG10(count)
+            ELSE 486 - 115 * LOG10(count) END) / 255,
+          (CASE WHEN count < 100 THEN 264 - 86 * LOG10(count)
+            ELSE 156 - 32 * LOG10(count) END) / 255, 1)`
+          }}
+          extruded={false}
+          stroked={false}
+          beforeId={firstLabelLayerId}
+        />
+        {/* Draws visitor trips for the selected POI */}
+        <ArcLayer
+          id="deckgl-connections"
+          data={data}
+          query={`SELECT home_lng, home_lat, count WHERE hex = '${selectedPOI}'`}
+          getSourcePosition={selectedPOICentroid}
+          getTargetPosition={{sql: 'ARRAY[home_lng, home_lat]'}}
+          getSourceColor={[255, 0, 128]}
+          getTargetColor={[0, 200, 255]}
+          getWidth={{sql: 'CASE WHEN count > 30 THEN count / 15 ELSE 2 END'}}
+        />
+      </DeckGL>
       <NavigationControl />
       <Layer {...buildings3DLayer} />
     </Map>
   );
-}
-
-function filterArcs(data: Visit[] | undefined, selectedPOI: string) {
-  if (!data) {
-    return [];
-  }
-  return data.filter(d => d.hex === selectedPOI);
-}
-
-function aggregateHexes(data?: Visit[]) {
-  if (!data) {
-    return [];
-  }
-  const result: Record<string, {hex: string; count: number}> = {};
-  for (const object of data) {
-    if (!result[object.hex]) {
-      result[object.hex] = {hex: object.hex, count: 0};
-    }
-    result[object.hex].count += object.count;
-  }
-  return Object.values(result);
 }
 
 function getFirstLabelLayerId(style: {layers: {id: string; type: string}[]}) {
@@ -148,10 +119,5 @@ function getFirstLabelLayerId(style: {layers: {id: string; type: string}[]}) {
 }
 
 export function renderToDOM(container: HTMLElement) {
-  const root = createRoot(container);
-  root.render(<App />);
-
-  load(DATA_URL, CSVLoader, {csv: {shape: 'object-row-table'}}).then(data => {
-    root.render(<App data={data.data} />);
-  });
+  createRoot(container).render(<App />);
 }

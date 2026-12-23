@@ -23,7 +23,8 @@ fn rotate_by_angle(vertex: vec2<f32>, angle_deg: f32) -> vec2<f32> {
   let angle_radian = angle_deg * PI / 180.0;
   let c = cos(angle_radian);
   let s = sin(angle_radian);
-  let rotation = mat2x2<f32>(vec2<f32>(c, s), vec2<f32>(-s, c));
+  // Same column order as the GLSL mat2(c, -s, s, c), so that both backends turn icons the same way
+  let rotation = mat2x2<f32>(vec2<f32>(c, -s), vec2<f32>(s, c));
   return rotation * vertex;
 }
 

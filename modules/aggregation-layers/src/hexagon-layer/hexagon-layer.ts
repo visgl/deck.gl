@@ -547,7 +547,8 @@ export default class HexagonLayer<
             ? createAggregationViewport(viewport, centroid)
             : new Viewport({position: [centroid[0], centroid[1], 0], zoom: 12});
 
-      hexOriginCommon = [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
+      // Match the origin the GPU aggregator's project module measures positions from
+      hexOriginCommon = this.getAggregationOriginCommon(viewport);
 
       binIdRange = getBinIdRange({
         dataBounds: bounds,
@@ -785,10 +786,9 @@ export default class HexagonLayer<
           bin.id as [number, number],
           this.state.radiusCommon
         );
-        if (project.isCustomProjection(this.context.viewport)) {
-          centroidCommon[0] += this.state.hexOriginCommon[0];
-          centroidCommon[1] += this.state.hexOriginCommon[1];
-        }
+        // Bin ids are relative to hexOriginCommon in every projection mode
+        centroidCommon[0] += this.state.hexOriginCommon[0];
+        centroidCommon[1] += this.state.hexOriginCommon[1];
         const viewport = this.context.viewport;
         let position: [number, number] | null = null;
         try {

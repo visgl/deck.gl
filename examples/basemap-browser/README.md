@@ -47,6 +47,10 @@ Open http://localhost:8080 in your browser.
 
 ## Testing Resize and DPR Changes
 
+Most resize cases are automated: run `yarn test-canvas-sizing` from the repository root. See
+[test/modules/canvas-sizing](../../test/modules/canvas-sizing/README.md) for what it covers. The
+checks below are the ones it cannot automate.
+
 1. **Window Resize Test**: Resize your browser window and verify that:
    - Layers redraw correctly
    - Canvas dimensions update

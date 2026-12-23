@@ -21,7 +21,7 @@ function App({viewState}) {
 
     // Clustering props
     getWeight: d => d.properties.longitude_count,
-    getPosition: d => [d.properties.longitude_average, d.properties.latitude_average];
+    getPosition: d => [d.properties.longitude_average, d.properties.latitude_average],
 
     // Styling (supports all GeoJsonLayer props)
     pointType: 'circle+text',
@@ -54,14 +54,14 @@ new ClusterTileLayer({});
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -149,13 +149,13 @@ const layer = new ClusterTileLayer<PropertiesType>({
 
   // Clustering props
   getWeight: d => d.properties.longitude_count,
-  getPosition: d => [d.properties.longitude_average, d.properties.latitude_average];
+  getPosition: d => [d.properties.longitude_average, d.properties.latitude_average],
 
   // Style
   pointType: 'icon',
   iconAtlas,
   iconMapping,
-  getIcon: d => d.longitude_count > 1 : 'cluster' : d.icon_any,
+  getIcon: d => d.properties.longitude_count > 1 ? 'cluster' : d.properties.icon_any,
   getIconSize: d => 20 + 80 * d.properties.longitude_count / d.properties.stats.longitude_count
 });
 ```

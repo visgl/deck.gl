@@ -1,7 +1,7 @@
 {
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../../examples-v10/vite.config.local.mjs"
+    "start-local": "vite --config ../../../examples/vite.config.v10.local.mjs"
   },
   "dependencies": {
     "@carto/api-client": "^0.5.14",

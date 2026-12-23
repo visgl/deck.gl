@@ -44,6 +44,9 @@ const browserPlaywright = playwright({
   }
 });
 
+/** Pixel ratios, besides 1, that the canvas sizing QA suite runs at. */
+const CANVAS_SIZING_PIXEL_RATIOS = [2, 1.5];
+
 // Playwright provider with viewport configured for render tests
 const renderPlaywright = playwright({
   launchOptions: {
@@ -60,10 +63,10 @@ const rootDir = import.meta.dirname;
 // These prototypes require locally linked, unpublished luma.gl peers.
 const includePrivateModules = process.env.DECK_GL_PRIVATE_MODULES === 'true';
 const privateNodeTests = includePrivateModules
-  ? ['examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts']
+  ? ['test/apps/examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts']
   : [];
 const privateBrowserTests = includePrivateModules
-  ? ['examples-v10/gpu-graph/graph-explorer/test/**/*.spec.ts', 'modules/proposals/test/layers/**/*.spec.ts']
+  ? ['test/apps/examples-v10/gpu-graph/graph-explorer/test/**/*.spec.ts', 'modules/proposals/test/layers/**/*.spec.ts']
   : [];
 
 // Tests that were commented out or never imported in the original test suite
@@ -106,7 +109,6 @@ const aliases = {
   '@deck.gl/mapbox': resolve(rootDir, 'modules/mapbox/src'),
   '@deck.gl/maplibre': resolve(rootDir, 'modules/maplibre/src'),
   '@deck.gl/mesh-layers': resolve(rootDir, 'modules/mesh-layers/src'),
-  '@deck.gl/react/legacy': resolve(rootDir, 'modules/react/src/legacy'),
   // Subpath exports of @deck.gl/react, which do not mirror the src layout
   '@deck.gl/react/mapbox': resolve(rootDir, 'modules/react/src/dom/mapbox.tsx'),
   '@deck.gl/react/maplibre': resolve(rootDir, 'modules/react/src/dom/maplibre.tsx'),
@@ -126,13 +128,6 @@ const aliases = {
 
 // Linked private luma.gl peers must share resource classes and Arrow types with deck.gl.
 const linkedPeerDedupe = ['@luma.gl/core', '@luma.gl/engine', '@luma.gl/graph', '@luma.gl/shaders', 'apache-arrow'];
-
-// Browser aliases - redirect @deck.gl/test-utils to vitest entry for backwards compatibility
-// until all tests are migrated to import from @deck.gl/test-utils/vitest explicitly
-const browserAliases = {
-  ...aliases,
-  '@deck.gl/test-utils': resolve(rootDir, 'modules/test-utils/src/vitest.ts')
-};
 
 // Shared coverage configuration
 const coverageConfig: TestUserConfig["coverage"] = {
@@ -182,8 +177,9 @@ const optimizeDepsConfig = {
     'mapbox-gl',
     'maplibre-gl'
   ],
-  // MapLibre v6 is native ESM. Add future ESM-only major aliases here.
-  exclude: ['maplibre-gl-v6']
+  // MapLibre v6 is native ESM. Add each v6 alias here. test/modules/maplibre/README.md says why
+  // each MapLibre alias exists.
+  exclude: ['maplibre-gl-v6', 'maplibre-gl-v6-22']
 };
 
 // Server configuration for serving test data files with correct MIME types
@@ -248,56 +244,23 @@ const projects = [
         }
       },
 
-      // Scripts project - codemod and build tool tests
-      // Used by test-scripts
-      {
-        extends: true,
-        test: {
-          name: 'scripts',
-          environment: 'node',
-          include: ['scripts/**/*.spec.ts'],
-          globals: false,
-          testTimeout: 30000,
-          // Unique sequence order for running multiple projects together
-          sequence: {groupOrder: 0}
-        }
-      },
-
-      // Tape compatibility project - verifies the legacy @deck.gl/test-utils entry point
-      {
-        extends: true,
-        resolve: {alias: aliases},
-        test: {
-          name: 'tape-compat',
-          environment: 'node',
-          include: ['test/smoke/**/*.tape.spec.js'],
-          globals: false,
-          testTimeout: 30000,
-          setupFiles: ['./test/setup/vitest-node-setup.ts'],
-          sequence: {groupOrder: 0}
-        }
-      },
-
       // Headless project - unit tests in headless browser
       // Used by test-headless and test-ci
       {
         extends: true,
         define: {...renderTestDefine},
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
         test: {
           name: 'headless',
-          // Temporarily exclude the full interaction suite from required
-          // automated runs. These browser-input tests have become flaky across
-          // headless and render, so keep them in `browser` only for manual
-          // debugging until the shared interaction harness is reworked.
-          include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', ...privateBrowserTests],
+          // Unit and browser-input interaction tests. test-webgpu runs them on WebGPU too.
+          include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
           exclude: [
             ...excludedTests,
             'test/modules/**/*.node.spec.ts',
-            'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts',
+            'test/apps/examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts',
             'modules/proposals/test/layers/**/*.node.spec.ts'
           ],
           globals: false,
@@ -321,19 +284,56 @@ const projects = [
         }
       },
 
+      // Canvas sizing QA at device pixel ratios other than 1. `headless` runs the same suite at 1.
+      // See test/modules/canvas-sizing/README.md. Used by test-canvas-sizing
+      ...CANVAS_SIZING_PIXEL_RATIOS.map(deviceScaleFactor => ({
+        extends: true,
+        define: {...renderTestDefine},
+        resolve: {alias: aliases},
+        optimizeDeps: optimizeDepsConfig,
+        assetsInclude: assetsIncludeConfig,
+        server: serverConfig,
+        test: {
+          name: `canvas-sizing-dpr-${deviceScaleFactor}`,
+          include: ['test/modules/canvas-sizing/**/*.spec.ts'],
+          globals: false,
+          testTimeout: 30000,
+          isolate: false,
+          fileParallelism: false,
+          setupFiles: ['./test/setup/vitest-browser-setup.ts'],
+          browser: {
+            enabled: true,
+            // Headless Chromium needs both: the launch flag sets the scale that
+            // `device-pixel-content-box` resize observers report, and the context option sets
+            // `devicePixelRatio`, which the flag alone leaves at 1.
+            provider: playwright({
+              launchOptions: {
+                args: [...chromiumGpuLaunchArgs, `--force-device-scale-factor=${deviceScaleFactor}`]
+              },
+              contextOptions: {deviceScaleFactor}
+            }),
+            instances: [{browser: 'chromium' as const}],
+            headless: true,
+            screenshotFailures: false,
+            commands: browserCommands
+          },
+          sequence: {groupOrder: 2}
+        }
+      })),
+
       // Browser project - headed browser for debugging unit and interaction tests locally.
       // Render/golden-image comparisons use the separate `render` project below.
       // Used by test-browser
       {
         extends: true,
-        resolve: {alias: browserAliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
+        resolve: {alias: aliases, dedupe: includePrivateModules ? linkedPeerDedupe : []},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
         test: {
           name: 'browser',
           include: ['test/modules/**/*.spec.ts', 'test/modules/react/**/*.spec.tsx', 'test/interaction/**/*.spec.ts', ...privateBrowserTests],
-          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
+          exclude: [...excludedTests, 'test/modules/**/*.node.spec.ts', 'test/apps/examples-v10/gpu-graph/graph-explorer/test/**/*.node.spec.ts', 'modules/proposals/test/layers/**/*.node.spec.ts'],
           globals: false,
           testTimeout: 30000,
           isolate: false,
@@ -353,20 +353,18 @@ const projects = [
         }
       },
 
-      // Render project - visual regression and interaction tests (separate from headless for easier debugging)
+      // Render project - visual regression tests (separate from headless for easier debugging)
       // Used by test-render
       {
         extends: true,
         define: renderTestDefine,
-        resolve: {alias: browserAliases},
+        resolve: {alias: aliases},
         optimizeDeps: optimizeDepsConfig,
         assetsInclude: assetsIncludeConfig,
         server: serverConfig,
         test: {
           name: 'render',
-          // Temporarily exclude the full interaction suite from required
-          // automated runs. Keep render focused on visual regression until the
-          // flaky browser-input specs are stabilized in a later pass.
+          // Visual regression only. The interaction suite runs in the headless project.
           include: ['test/render/**/*.spec.ts'],
           globals: false,
           testTimeout: 300000, // Render tests need longer timeout

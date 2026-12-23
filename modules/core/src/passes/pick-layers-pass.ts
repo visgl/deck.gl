@@ -98,7 +98,7 @@ export default class PickLayersPass extends LayersPass {
     // Set blend mode for picking
     // always overwrite existing pixel with [r,g,b,layerIndex]
     const renderStatus = super._render({
-      target: pickingFBO,
+      framebuffer: pickingFBO,
       layers,
       layerFilter,
       views,
@@ -123,11 +123,9 @@ export default class PickLayersPass extends LayersPass {
 
   shouldDrawLayer(layer: Layer): boolean {
     const {pickable, operation} = layer.props;
-    return (
-      (pickable && operation.includes('draw')) ||
-      operation.includes('terrain') ||
-      operation.includes('mask')
-    );
+    // A layer that only writes a mask has no picking colors.
+    // MaskEffect skips the picking pass and keeps the mask from the last render.
+    return (pickable && operation.includes('draw')) || operation.includes('terrain');
   }
 
   protected getShaderModuleProps(
