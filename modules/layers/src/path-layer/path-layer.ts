@@ -280,6 +280,8 @@ export default class PathLayer<DataT = any, ExtraPropsT extends {} = {}> extends
               ...this.usePositionTransforms(),
               size: 24,
               type: 'float32',
+              // TODO: AttributeTransitionManager skips this on WebGPU. Size 24 is not a vertex
+              // format, so the packed positions need their own transition support (#9504, D4).
               transition: ATTRIBUTE_TRANSITION,
               accessor: 'getPath',
               // eslint-disable-next-line @typescript-eslint/unbound-method
