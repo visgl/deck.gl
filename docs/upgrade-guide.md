@@ -410,6 +410,14 @@ To retain an old degree step `d`, set `resolution: 360 / d`; for example, the fo
 
 ### Layer
 
+#### Passing layer props to TypeScript helpers
+
+`LayerProps` is now an interface so experimental aggregate queries can infer the
+numeric props of each concrete layer. TypeScript no longer infers a string index
+signature for it. If a helper accepts `Record<string, unknown>`, pass a shallow
+copy such as `inspectProps({...props})`. If the helper only needs a layer's known
+fields, type its argument as `LayerProps` or the specific layer's prop type.
+
 #### Deprecated layer props
 
 These props, deprecated since v7 and v8, are removed. Setting one no longer has any effect.

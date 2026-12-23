@@ -36,10 +36,12 @@ export type ChangeFlags = {
 };
 
 export default class LayerState<LayerT extends Layer> extends ComponentState<LayerT> {
-  /** Evaluation of SQL accessors for the current loaded data. */
+  /** Shared SQL request. Its identity scopes both outputs to the current input table. */
   accessorQueries?: {
     source: unknown;
     expressions: Record<string, string>;
+    /** Aggregate expressions are inputs. Resolved values live only in ComponentState. */
+    queryProps?: Record<string, string | undefined> | null;
     parseExpression: SQLParser['parseExpression'];
     /** Effective function declarations used by this evaluation. */
     functions?: SQLFunctions;

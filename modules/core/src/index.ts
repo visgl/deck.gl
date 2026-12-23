@@ -125,6 +125,7 @@ export type {LayerDrawOptions, UpdateParameters} from './lib/layer';
 export type {DeckProps} from './lib/deck';
 export type {
   LayerProps,
+  QueryProps as _QueryProps,
   SQLParser,
   SQLFunctions,
   CompositeLayerProps,

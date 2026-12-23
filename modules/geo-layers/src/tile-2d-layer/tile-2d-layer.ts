@@ -799,6 +799,8 @@ export class Tile2DLayer<
       if (!layers) {
         const rendered = this.renderSubLayers({
           ...this.props,
+          // A parent aggregate must not be recomputed independently for each tile.
+          _queryProps: null,
           ...this.getSubLayerProps({
             id: tile.id,
             updateTriggers: this.props.updateTriggers

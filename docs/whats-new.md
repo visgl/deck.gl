@@ -39,6 +39,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 - [**SQL table transforms**](./api-reference/core/layer.md#query) — Use SQL to transform Arrow tables after loading.
 - [**SQL accessors**](./api-reference/core/layer.md#sql-accessor-inputs) — Use SQL select expressions to extract layer attributes from your loaded data.
 - [**SQL query pushdowns**](./api-reference/core/layer.md#query) — data loaders skip work your query doesn’t need (such as loading unused columns, rows, etc from the source data)
+- [**SQL-derived props**](./api-reference/core/layer.md#_queryprops) 🧪 — `_queryProps` sets numeric props from a summary of the data, for example sizing cities so the largest always gets a 100-pixel radius.
 
 ### Projections
 

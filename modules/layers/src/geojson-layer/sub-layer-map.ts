@@ -127,7 +127,7 @@ export function getDefaultProps({
   type,
   props
 }: {
-  type: typeof Layer;
+  type: Pick<typeof Layer, 'defaultProps'>;
   props: Record<string, string>;
 }): Record<string, any> {
   const result = {};

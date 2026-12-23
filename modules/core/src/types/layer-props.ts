@@ -146,10 +146,19 @@ export type LayerDataSource<DataType> =
   | Promise<LayerData<DataType> | ArrowTableResult | LayerDataStream<DataType>>
   | null;
 
-/**
- * Base Layer prop types
- */
-export type LayerProps = {
+/** Experimental SQL expressions for numeric layer props. */
+export type QueryProps<Props> = {
+  readonly [Key in keyof Props as Props[Key] extends number | undefined ? Key : never]?: string;
+};
+
+/** Reject unknown query targets even when constructors infer _queryProps as an extension prop. */
+type LayerQueryProps<Props, Targets> = Targets &
+  (Props extends {_queryProps: infer Queries}
+    ? Partial<Record<Exclude<keyof Queries, keyof Targets>, never>>
+    : {});
+
+/** Base layer props, optionally including numeric targets supplied by a layer. */
+export interface LayerProps<ExtraProps = {}> {
   /**
    * Unique identifier of the layer.
    */
@@ -160,6 +169,16 @@ export type LayerProps = {
   data?: unknown;
   /** SQL executed on an Arrow table or URL supplied to `data`. Requires a SQL parser. */
   query?: string | null;
+  /**
+   * Experimental SQL aggregates for synchronous numeric props. Each expression
+   * produces one finite value over the loaded Arrow table. Initial values are
+   * ready before drawing. Enabling, changing or clearing a query on a rendered
+   * layer follows the same transition rules as changing the target prop directly.
+   */
+  _queryProps?: LayerQueryProps<
+    ExtraProps,
+    QueryProps<Omit<this, '_queryProps'> & ExtraProps>
+  > | null;
   /** Adds or overrides named Arrow functions for this layer’s SQL accessors. */
   sqlFunctions?: SQLFunctions | null;
   /**
@@ -343,7 +362,7 @@ export type LayerProps = {
 
   /** (Advanced) supply variable-width attribute size externally */
   startIndices?: NumericArray | null;
-};
+}
 
 export type CompositeLayerProps = LayerProps & {
   /** (Experimental) override sub layer props. Only works on a composite layer. */

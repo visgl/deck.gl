@@ -384,6 +384,95 @@ Other inputs, such as a non-empty array of row objects, are reported through [`o
 
 Deck loads the SQL parser the first time a layer uses `query`. To replace the parser, see Deck's [`sqlParser`](./deck.md#sqlparser).
 
+#### `_queryProps` (object, optional) **Experimental** {#_queryprops}
+
+* Default: `null`
+
+Sets numeric layer props from a summary of the loaded Arrow table, such as the
+largest value in a column. Each key names a prop, and each value is a SQL formula
+that reduces the whole table to one number.
+
+Use it when the right value for a prop depends on the data. For example, this
+sizes cities by population so that the largest city always gets a 100-pixel
+radius, whether the biggest population is 50,000 or 8,000,000:
+
+```ts
+new ScatterplotLayer({
+  data: cities, // Arrow table; population is a floating-point column
+  getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
+  getRadius: {sql: 'population'},
+  radiusUnits: 'pixels',
+  _queryProps: {radiusScale: '100 / MAX(population)'},
+  transitions: {radiusScale: 500} // animate later changes
+});
+```
+
+Because each formula is a string rather than a JavaScript function, `_queryProps`
+also works in configs that cannot contain functions, such as
+[@deck.gl/json](../json/overview.md). The app that renders the config must load
+the layer's data as an Arrow table:
+
+```json
+"_queryProps": {"radiusScale": "100 / MAX(population)"}
+```
+
+What happens, step by step, for three cities with populations of 2,000,000,
+5,000,000 and 8,000,000:
+
+1. The layer waits for the first aggregate before drawing the Arrow rows.
+2. The Arrow table finishes loading, and `query` and `dataTransform` run if set.
+3. deck.gl runs every `_queryProps` formula over the whole table:
+   `100 / MAX(population)` is `100 / 8,000,000 = 0.0000125`.
+4. The first draw uses `radiusScale: 0.0000125` immediately. The largest city
+   gets a 100-pixel radius and the smallest a 25-pixel radius.
+5. When `data` or `_queryProps` changes, the formulas run again. Later changes
+   to `radiusScale` animate over 500 ms. Removing `_queryProps` restores your
+   latest `radiusScale`.
+
+If you add `_queryProps` to a layer that has already drawn, its first result
+uses the same transition as a direct change to `radiusScale`. Clearing the
+query also follows the layer's transition settings.
+
+| | `radiusScale` the app set | `radiusScale` the layer draws with |
+| --- | --- | --- |
+| Before the first result | `1` (default) | Waiting for the result |
+| After the result arrives | `1` | `0.0000125` |
+| After `_queryProps` is removed | `1` | `1` |
+
+`layer.props.radiusScale` reports the effective target value. During a transition,
+the drawn radius interpolates toward that target. Your props object and the rows
+of the table stay unchanged.
+
+Limitations:
+
+- Experimental: the name and behavior may change in a future release.
+- Arrow tables only. Row arrays report an error. The layer skips `null` and
+  empty arrays. During a reload, the old table keeps its scale until new rows arrive.
+- Each streamed batch evaluates the formulas over the whole table displayed so
+  far. To compute a single scale for the entire dataset, load the complete table first.
+- Tile URL templates are not Arrow tables. Tile layers do not forward the parent
+  formulas. For consistent sizes across tiles, supply a shared scale explicitly.
+- Formulas use math.gl's aggregate SQL grammar and the layer and Deck
+  `sqlFunctions`. The accessor hook `sqlParser.parseExpression` does not parse
+  aggregate SELECT statements.
+- Integer results outside JavaScript's safe integer range report an error.
+  Cast to `FLOAT64` explicitly if rounding is acceptable.
+- Targets must be props that take a plain number, such as `radiusScale`,
+  `opacity` or `elevationScale`. Accessors such as `getRadius`, and boolean,
+  color or string props, can't be targets.
+- Each formula must reduce the whole table to one finite number, so wrap columns
+  in an aggregate such as `MIN`, `MAX`, `AVG`, `SUM` or `COUNT`. A bare column
+  such as `population`, an extra clause such as `WHERE`, or a result that is not
+  a finite number (such as a division by zero, or `MAX` over a table with no
+  rows) reports an error. To summarize only some rows, filter them with
+  [`query`](#query) first.
+- Dividing by an integer uses integer division. If `population` is an integer
+  column, `100 / MAX(population)` returns `0`, and so does `100.0 / MAX(population)`.
+  Cast the column first: `100 / CAST(MAX(population) AS FLOAT64)`. Likewise, with
+  three rows, `100 / COUNT(*)` returns `33`, not `33.3`.
+- On any of these errors, the layer calls [`onError`](#onerror) and draws with
+  your own prop values.
+
 #### SQL accessor inputs {#sql-accessor-inputs}
 
 Any accessor that accepts an Arrow column also accepts an object `{sql: string}`. The SQL expression computes one value per row from the columns of the layer's table, so you can name columns instead of writing a callback. The layer's `data` must be an Arrow table: passed directly, loaded from a URL, or produced by [`query`](#query). Expressions run after `query` and `dataTransform`, and return one value per row in source order. To filter rows or change how many rows there are, use `query` instead.
