@@ -33,7 +33,8 @@ const INITIAL_VIEW_STATE = {
 };
 
 new Deck({
-  views: new GlobeView(),
+  // Subdivide large polygons so that they follow the globe
+  views: new GlobeView({resolution: 36}),
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [
