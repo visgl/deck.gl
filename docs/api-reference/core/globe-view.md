@@ -40,14 +40,14 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 - Support for `TerrainLayer` and [TerrainExtension](../extensions/terrain-extension.md) is experimental.
 - In interleaved MapLibre globe mode, the depth test can hide deck.gl layers at some zoom levels. Use the overlaid mode (`interleaved: false`), or `parameters: {depthCompare: 'always'}` on the layer.
 
-When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [GreatCircleLayer](../geo-layers/great-circle-layer.md).
+When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [ArcLayer](../layers/arc-layer.md) with [`greatCircle: true`](../layers/arc-layer.md#greatcircle) and `getHeight: 0`.
 
 
 ## Constructor
 
 ```js
 import {GlobeView} from '@deck.gl/core';
-const view = new GlobeView({id, ...});
+const view = new GlobeView({id, /* ... */});
 ```
 
 `GlobeView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:

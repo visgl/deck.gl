@@ -49,8 +49,6 @@ export type LayerContext = {
   mousePosition: {x: number; y: number} | null;
   userData: any;
   onError?: <PropsT extends {}>(error: Error, source: Layer<PropsT>) => void;
-  /** @deprecated Use context.device */
-  gl: WebGL2RenderingContext;
 };
 
 export type LayersList = (Layer | undefined | false | null | LayersList)[];
@@ -116,8 +114,6 @@ export default class LayerManager {
       userData: {},
       layerManager: this,
       device,
-      // @ts-expect-error
-      gl: device?.gl,
       deck,
       shaderAssembler: getShaderAssembler(device?.info?.shadingLanguage || 'glsl'),
       defaultShaderModules: [layerUniforms],

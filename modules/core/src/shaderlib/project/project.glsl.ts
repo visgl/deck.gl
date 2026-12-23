@@ -37,7 +37,6 @@ layout(std140) uniform projectUniforms {
   vec3 cameraPosition;
   vec3 coordinateOrigin;
   vec3 commonOrigin;
-  bool pseudoMeters;
   int sizeScaleSize;
   vec4 sizeScaleTransform;
   int globeRelative;
@@ -69,8 +68,7 @@ float project_size_at_latitude(float lat) {
 
 float project_size() {
   if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR &&
-    project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC &&
-    project.pseudoMeters == false) {
+    project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
 
     // uCommonUnitsPerMeter in low-zoom Web Mercator is non-linear
     // Adjust by 1 / cos(latitude)

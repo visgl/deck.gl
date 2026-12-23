@@ -64,7 +64,7 @@ The constructor takes one argument:
 
 Called by the event manager to handle pointer events.
 
-See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-reference/event).
+See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-reference/types).
 
 
 #### `setProps(props)` {#setprops}

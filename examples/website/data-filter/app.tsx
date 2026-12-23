@@ -4,7 +4,7 @@
 
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {MapView} from '@deck.gl/react/core';
 import {ScatterplotLayer} from '@deck.gl/react/layers';
@@ -94,8 +94,6 @@ export default function App({
   data?: Earthquake[];
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [filter, setFilter] = useState<[start: number, end: number] | null>(null);
 
   const timeRange = useMemo(() => getTimeRange(data), [data]);
@@ -103,8 +101,8 @@ export default function App({
 
   return (
     <>
-      <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE}>
-        <DeckGL map={map} device={device} getTooltip={getTooltip}>
+      <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE}>
+        <DeckGL device={device} getTooltip={getTooltip}>
           {/*
             This is only needed for this particular dataset - the default view assumes
             that the furthest geometries are on the ground. Because we are drawing the

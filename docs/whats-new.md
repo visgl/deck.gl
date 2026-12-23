@@ -14,6 +14,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 
 ### GPU
 
+- [**Deck**](./api-reference/core/deck.md#device) accepts a device promise at construction, so applications can create a Deck while their GPU device initializes.
 - [**Post-processing effects**](./api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
 - [**Shadows**](./developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
 
@@ -71,6 +72,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - [**React widget UI**](./developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
 - [**View hooks**](./api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](./api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](./api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](./api-reference/react/hooks.md#usedeck). [`useAfterRender`](./api-reference/react/hooks.md#useafterrender) runs a callback after each frame without a React render.
 - [**`<Html>`**](./api-reference/react/html.md) 🧪 — Renders HTML inside `DeckGL`: over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame. A [function child](./api-reference/react/html.md#children) gets the view's view state, to control a base map under the canvas.
+- **React Map GL** 🧪 — With React Map GL 8.2 and later, a `<Map>` inside [`<Html behind>`](./developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the view's camera without props, and a map root inside a `<Map>` [attaches to it](./developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) without the `map` prop.
 - **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, the built-in widgets' tooltip props, and `PopupWidget`'s `content` and `marker` take React content, rendered with the app's context.
 
 ### Views
@@ -85,6 +87,8 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [MaskExtension](./api-reference/extensions/mask-extension.md) now supports [GlobeView](./api-reference/core/globe-view.md).
 - [`MaskExtension`](./api-reference/extensions/mask-extension.md) now limits the source points that contribute to a heatmap. Set `maskByInstance: false` to clip the rendered heatmap.
+- [`BrushingExtension`](./api-reference/extensions/brushing-extension.md) works in `GlobeView`, comparing `brushingRadius` against the 3D distance between the pointer and each object.
+- [`BrushingExtension`](./api-reference/extensions/brushing-extension.md#brushingradius) measures `brushingRadius` in meters on `MapView` at every zoom level; below zoom 12 it was previously shrunk by cos(latitude).
 
 ### Layers
 
@@ -97,6 +101,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 - [Tile2DLayer](./api-reference/geo-layers/tile-2d-layer.md#loading-and-rendering) reports loaded, failed and pending requests per view and waits for visible sublayers before reporting readiness. [MVT2DLayer](./api-reference/geo-layers/mvt-2d-layer.md#cartesian-tiles) renders and picks vector features in Cartesian grids.
 
 - [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](./api-reference/geo-layers/tileset-2d.md) from `@loaders.gl/tiles/tileset-2d` to share loaded tiles across layers and views. `_MVT2DLayer` can render [PMTiles archives](./api-reference/geo-layers/mvt-2d-layer.md#pmtiles) containing MVT or MLT tiles.
+- [`_Terrain2DLayer`](./api-reference/geo-layers/terrain-2d-layer.md) draws shared Cartesian height fields in orthographic views.
 
 - Experimental `_Tile2DLayer` supports [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) for projected WMTS services.
 
@@ -1615,7 +1620,7 @@ As the number of deck.gl layers grow, we are splitting existing and new layers i
   - [HexagonLayer](./api-reference/aggregation-layers/hexagon-layer.md)
   - [ScreenGridLayer](./api-reference/aggregation-layers/screen-grid-layer.md)
 * ` @deck.gl/geo-layers` - Additional layers that handle geospatial use cases and GIS formats.
-  - [GreatCircleLayer](./api-reference/geo-layers/great-circle-layer.md) **<sup>New</sup>**
+  - GreatCircleLayer **<sup>New</sup>**
   - [H3ClusterLayer](./api-reference/geo-layers/h3-cluster-layer.md) **<sup>New</sup>**
   - [H3HexagonLayer](./api-reference/geo-layers/h3-hexagon-layer.md) **<sup>New</sup>**
   - [S2Layer](./api-reference/geo-layers/s2-layer.md) **<sup>New</sup>**

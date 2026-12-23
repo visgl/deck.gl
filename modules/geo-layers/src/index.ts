@@ -6,7 +6,6 @@
 
 export {default as A5Layer} from './a5-layer/a5-layer';
 export {WMSLayer as _WMSLayer} from './wms-layer/wms-layer';
-export {default as GreatCircleLayer} from './great-circle-layer/great-circle-layer';
 export {default as S2Layer} from './s2-layer/s2-layer';
 export {default as QuadkeyLayer} from './quadkey-layer/quadkey-layer';
 export {default as TileLayer} from './tile-layer/tile-layer';
@@ -18,6 +17,7 @@ export {default as TerrainLayer} from './terrain-layer/terrain-layer';
 export {default as MVTLayer} from './mvt-layer/mvt-layer';
 export {Tile2DLayer as _Tile2DLayer} from './tile-2d-layer/tile-2d-layer';
 export {MVT2DLayer as _MVT2DLayer} from './mvt-2d-layer/mvt-2d-layer';
+export {Terrain2DLayer as _Terrain2DLayer} from './terrain-2d-layer/terrain-2d-layer';
 export {default as GeohashLayer} from './geohash-layer/geohash-layer';
 
 export {default as _GeoCellLayer} from './geo-cell-layer/GeoCellLayer';
@@ -27,7 +27,6 @@ export type {A5LayerProps} from './a5-layer/a5-layer';
 export type {WMSLayerProps} from './wms-layer/wms-layer';
 export type {H3ClusterLayerProps} from './h3-layers/h3-cluster-layer';
 export type {H3HexagonLayerProps} from './h3-layers/h3-hexagon-layer';
-export type {GreatCircleLayerProps} from './great-circle-layer/great-circle-layer';
 export type {S2LayerProps} from './s2-layer/s2-layer';
 export type {TileLayerProps, TileLayerPickingInfo} from './tile-layer/tile-layer';
 export type {TripsLayerProps} from './trips-layer/trips-layer';
@@ -37,6 +36,7 @@ export type {Tile3DLayerProps} from './tile-3d-layer/tile-3d-layer';
 export type {MVTLayerProps, MVTLayerPickingInfo} from './mvt-layer/mvt-layer';
 export type {Tile2DLayerProps, Tile2DLayerPickingInfo} from './tile-2d-layer/tile-2d-layer';
 export type {MVT2DData, MVT2DLayerProps, MVT2DTileContent} from './mvt-2d-layer/mvt-2d-layer';
+export type {Terrain2DLayerProps} from './terrain-2d-layer/terrain-2d-layer';
 export type {GeoCellLayerProps as _GeoCellLayerProps} from './geo-cell-layer/GeoCellLayer';
 export type {GeohashLayerProps} from './geohash-layer/geohash-layer';
 

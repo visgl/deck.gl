@@ -4,7 +4,7 @@
 
 import React, {useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {createLayerComponent, Html} from '@deck.gl/react';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {IconLayer} from '@deck.gl/react/layers';
@@ -41,12 +41,27 @@ type Meterite = {
   year: number;
 };
 
+/**
+ * Ref callback for the cluster list. It keeps wheel events on the list from reaching the map,
+ * which would zoom and close the list, so the list scrolls. The listener is native because the
+ * map's own listener runs before React's handlers.
+ */
+function keepWheelFromMap(element: HTMLDivElement | null) {
+  if (!element) {
+    return undefined;
+  }
+  /** Ends the wheel event at the list, before the map's listener sees it. */
+  const stopPropagation = (event: WheelEvent) => event.stopPropagation();
+  element.addEventListener('wheel', stopPropagation);
+  return () => element.removeEventListener('wheel', stopPropagation);
+}
+
 function renderTooltip(info: IconClusterLayerPickingInfo<Meterite>) {
   const {object, objects, x, y} = info;
 
   if (objects) {
     return (
-      <div className="tooltip interactive" style={{left: x, top: y}}>
+      <div className="tooltip interactive" style={{left: x, top: y}} ref={keepWheelFromMap}>
         {objects.map(({name, year, mass, class: meteorClass}) => {
           return (
             <div key={name}>
@@ -92,8 +107,6 @@ export default function App({
   iconAtlas?: string;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [hoverInfo, setHoverInfo] = useState<IconClusterLayerPickingInfo<Meterite> | null>(null);
 
   const hideTooltip = useCallback(() => {
@@ -122,7 +135,6 @@ export default function App({
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -130,7 +142,7 @@ export default function App({
       dragRotate={false}
       onMove={hideTooltip}
     >
-      <DeckGL map={map} device={device} onClick={expandTooltip}>
+      <DeckGL device={device} onClick={expandTooltip}>
         {showCluster ? (
           <IconClusterLayer<Meterite> {...layerProps} id="icon-cluster" sizeScale={40} />
         ) : (

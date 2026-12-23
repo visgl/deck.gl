@@ -890,6 +890,53 @@ test('pickingTest#mask layers', async () => {
   deck.finalize();
 });
 
+test('pickingTest#pickObjects returns the picking color', async () => {
+  const deck = new Deck(DECK_PROPS);
+  const {longitude, latitude} = VIEW_STATE;
+  // The polygon is out of view. The point is feature 1, but object 0 of the points sublayer.
+  const data = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 0]
+            ]
+          ]
+        }
+      },
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {type: 'Point', coordinates: [longitude, latitude]}
+      }
+    ]
+  };
+  await updateDeckProps(deck, {
+    layers: [new GeoJsonLayer({id: 'geojson', data, pointRadiusMinPixels: 10, pickable: true})]
+  });
+
+  const pickInfos = deck.pickObjects({x: 0, y: 0, width: 500, height: 550});
+  expect(pickInfos.length, 'picks the point').toBe(1);
+  const [info] = pickInfos;
+  expect(info.index, 'index is the feature index').toBe(1);
+  expect(info.color, 'returns the picking color').toBeInstanceOf(Uint8Array);
+  expect(
+    info.sourceLayer!.decodePickingColor(info.color!),
+    'color decodes to the sublayer index'
+  ).toBe(0);
+  expect(deck.pickObject({x: 250, y: 275})?.color, 'matches pickObject').toEqual(info.color);
+
+  deck.finalize();
+});
+
 function updateDeckProps(deck: Deck, props: DeckProps): Promise<void> {
   return new Promise(resolve => {
     deck.setProps({
