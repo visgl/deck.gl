@@ -18,6 +18,7 @@ import project from './project/project';
 import project32 from './project32/project32';
 import shadow, {shadowPlugin} from './shadow/shadow';
 import picking, {pickingPlugin} from './picking/picking';
+import {validateShaderModuleInjections} from './validate-shader-modules';
 
 const DEFAULT_MODULES = [geometry];
 
@@ -54,9 +55,30 @@ const SHADER_INJECTION_TARGETS: ShaderInjectionTarget[] = [
   }
 ];
 
+/** Deck.gl's GLSL assembler, with validation of the modules supplied for assembly. */
+class DeckGLSLShaderAssembler extends GLSLShaderAssembler {
+  /** Validate the modules before assembling the GLSL shader pair. */
+  override assembleGLSLShaderPair(
+    props: Parameters<GLSLShaderAssembler['assembleGLSLShaderPair']>[0]
+  ) {
+    validateShaderModuleInjections(props.modules);
+    return super.assembleGLSLShaderPair(props);
+  }
+}
+
+/** Deck.gl's WGSL assembler, with validation of the modules supplied for assembly. */
+class DeckWGSLShaderAssembler extends WGSLShaderAssembler {
+  /** Validate the modules before assembling the WGSL shader. */
+  override assembleWGSLShader(props: Parameters<WGSLShaderAssembler['assembleWGSLShader']>[0]) {
+    validateShaderModuleInjections(props.modules);
+    return super.assembleWGSLShader(props);
+  }
+}
+
+/** Create an assembler with deck.gl's default modules and injection targets. */
 function createShaderAssembler(language: 'glsl' | 'wgsl'): ShaderAssembler {
   const shaderAssembler =
-    language === 'wgsl' ? new WGSLShaderAssembler() : new GLSLShaderAssembler();
+    language === 'wgsl' ? new DeckWGSLShaderAssembler() : new DeckGLSLShaderAssembler();
 
   for (const shaderModule of DEFAULT_MODULES) {
     shaderAssembler.addDefaultModule(shaderModule);
@@ -79,7 +101,11 @@ const wgslShaderAssembler = createShaderAssembler('wgsl');
 GPUVectorModel.defaultProps.shaderAssembler = glslShaderAssembler;
 Model.defaultProps.shaderAssembler = glslShaderAssembler;
 
-/** Return deck.gl's shared shader assembler for registering modules and injection targets. */
+/**
+ * Return deck.gl's shared shader assembler for registering modules and injection targets.
+ * During assembly, supplied shader modules and their dependencies are checked for the removed
+ * `inject` field.
+ */
 export function getShaderAssembler(language: 'glsl' | 'wgsl'): ShaderAssembler {
   return language === 'wgsl' ? wgslShaderAssembler : glslShaderAssembler;
 }
