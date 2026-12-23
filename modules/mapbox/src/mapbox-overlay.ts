@@ -498,14 +498,15 @@ export default class MapboxOverlay implements IControl {
   }
 
   /**
-   * Gives an interleaved Deck the size the map draws at, when Mapbox GL JS fires `resize`. The map has
-   * then sized its camera to the container, and draws at that size before Deck's canvas context
-   * observes it (#11668).
+   * Gives an interleaved Deck the size the map draws at, when Mapbox GL JS fires `resize`. The map
+   * draws at that size before Deck's canvas context observes it (#11668). Mapbox includes the
+   * container's border and CSS `zoom` in its size, so read the canvas: the container's client size
+   * leaves them out.
    */
   private _updateHostCanvasSize = () => {
-    const container = this._map?.getContainer();
-    if (container) {
-      this._deck?._setHostCanvasSize(container.clientWidth, container.clientHeight);
+    const canvas = this._map?.getCanvas();
+    if (canvas) {
+      this._deck?._setHostCanvasSize(canvas.clientWidth, canvas.clientHeight);
     }
   };
 

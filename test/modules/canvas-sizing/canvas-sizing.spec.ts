@@ -187,6 +187,31 @@ const SCENARIOS: Scenario[] = [
       fixture.host.style.zoom = '2';
       await settle();
     }
+  },
+  {
+    name: 'map with a border resizes',
+    issues: '#11668',
+    integrations: MAP_INTEGRATIONS,
+    // Mapbox GL JS includes the border in the map's size
+    options: {sizeFromMapCanvas: true},
+    async run(fixture) {
+      Object.assign(fixture.container.style, {boxSizing: 'border-box', border: '12px solid gray'});
+      fixture.resize(521, 389);
+      await settle();
+    }
+  },
+  {
+    name: 'map resizes under a CSS zoom',
+    issues: '#11668 #10703',
+    integrations: MAP_INTEGRATIONS,
+    // Mapbox GL JS includes the zoom in the map's size
+    options: {sizeFromMapCanvas: true},
+    async run(fixture) {
+      fixture.host.style.zoom = '1.25';
+      // Whole pixels once zoomed: 650x485
+      fixture.resize(520, 388);
+      await settle();
+    }
   }
 ];
 
