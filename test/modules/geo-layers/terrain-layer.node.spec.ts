@@ -168,6 +168,21 @@ test('TerrainLayer#CustomProjectionView keeps the mesh when only the view resolu
   expect(before.request).toBeInstanceOf(Promise);
   expect(after.request).toBe(before.request);
   expect(after.id).toBe(before.id);
+
+  // A replacement converter can use the same CRS definition.
+  const replacement = new CustomProjectionView({
+    crs: {...fineViewport.crs, executionIdentity: undefined}
+  });
+  replacement.initialize();
+  const changed = update(
+    replacement.makeViewport({
+      width: 400,
+      height: 300,
+      viewState: {center: [0, 0, 0], zoom: TILE_ZOOM}
+    })!
+  );
+  expect(changed.request).not.toBe(before.request);
+  expect(changed.id).not.toBe(before.id);
 });
 
 test.each(['resolves', 'rejects'])(
@@ -372,15 +387,19 @@ test.each([
   }
 });
 
-test('TerrainLayer drops old tiled meshes while tiles for a new CRS load', async () => {
-  const view = new CustomProjectionView({crs: '+proj=eqearth +lon_0=10 +datum=WGS84 +units=m'});
+test.each([false, true])('TerrainLayer swaps meshes (same CRS: %s)', async sameCrs => {
+  const view = new CustomProjectionView({
+    crs: !sameCrs
+      ? '+proj=eqearth +lon_0=10 +datum=WGS84 +units=m'
+      : {...viewport.crs!, executionIdentity: undefined}
+  });
   await view.initialize();
   const nextViewport = view.makeViewport({
     width: 400,
     height: 300,
     viewState: {center: [0, 0, 0], zoom: TILE_ZOOM}
   })!;
-  expect(nextViewport.crs.signature).not.toBe(viewport.crs?.signature);
+  expect(nextViewport.crs.signature === viewport.crs?.signature).toBe(sameCrs);
 
   const {device, fetch, layer, manager} = startTiledTerrain(viewport);
   try {

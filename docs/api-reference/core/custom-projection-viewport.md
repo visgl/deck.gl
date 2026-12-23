@@ -78,7 +78,7 @@ Returns ground-meter scales at a target-coordinate anchor. Without an anchor, re
 
 ### `projectionSignature`
 
-An opaque signature composed from the math.gl descriptor’s `signature` and `resolution`. Layers use it to invalidate projected positions. Camera state does not affect it.
+An opaque signature composed from the descriptor’s execution key and the viewport’s `resolution`. A descriptor without an `executionIdentity` gets a key unique to that object. Layers use it to invalidate projected positions. Camera state does not affect it.
 
 ## Source
 
