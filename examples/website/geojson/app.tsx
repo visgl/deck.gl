@@ -4,7 +4,7 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {GeoJsonLayer, PolygonLayer} from '@deck.gl/react/layers';
@@ -97,8 +97,6 @@ export default function App({
   data?: string | Feature<Geometry, BlockProperties>[];
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [effects] = useState(() => {
     const lightingEffect = new LightingEffect({ambientLight, dirLight});
     lightingEffect.shadowColor = [0, 0, 0, 0.5];
@@ -106,15 +104,8 @@ export default function App({
   });
 
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={16}
-    >
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={16}>
       <DeckGL
-        map={map}
         device={device}
         // The effect's shadowColor is a field, not a prop, so the instance goes in the prop.
         effects={effects}

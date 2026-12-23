@@ -553,7 +553,7 @@ test('LayersPass#WebGPU renders and picks each repeated world in a separate pass
     submit.mockClear();
 
     const renderStats = layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -674,7 +674,7 @@ test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
       })
     ]);
     layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -815,12 +815,12 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer',
-      target: framebuffer,
+      framebuffer,
       viewport: {}
     },
     {
       name: 'external framebuffer pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {},
       shaderModuleProps: {
         project: {
@@ -830,17 +830,17 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer fill viewport',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 0, y: 0, width: 100, height: 100}
     },
     {
       name: 'external framebuffer offset',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30}
     },
     {
       name: 'external framebuffer offset pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30},
       shaderModuleProps: {
         project: {
@@ -850,9 +850,9 @@ test('LayersPass#GLViewport', () => {
     }
   ];
 
-  for (const {name, target, viewport, shaderModuleProps} of testCases) {
+  for (const {name, framebuffer: caseFramebuffer, viewport, shaderModuleProps} of testCases) {
     layersPass.render({
-      target,
+      framebuffer: caseFramebuffer,
       viewports: [new Viewport({id: 'A', ...viewport})],
       layers: layerManager.getLayers(),
       onViewportActive: layerManager.activateViewport,
@@ -862,7 +862,7 @@ test('LayersPass#GLViewport', () => {
 
     const pixelRatio =
       shaderModuleProps?.project?.devicePixelRatio ?? device.canvasContext.cssToDeviceRatio();
-    const height = target ? target.height : drawingBufferHeight;
+    const height = caseFramebuffer ? caseFramebuffer.height : drawingBufferHeight;
     const dimensions = new Viewport({id: 'A', ...viewport});
     const expectedGLViewport = [
       dimensions.x * pixelRatio,

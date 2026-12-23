@@ -9,7 +9,7 @@ The `LightingEffect` applies ambient, point and directional lighting to layers w
 ## Constructor
 
 ```js
-new LightingEffect({light0, light1, light2, ...});
+new LightingEffect({light0, light1, light2, /* ... */});
 ```
 
 Parameters:

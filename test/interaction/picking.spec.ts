@@ -7,18 +7,11 @@ import {commands} from 'vitest/browser';
 import {Deck, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-// Test utilities
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-async function emulateEvent(event: any): Promise<void> {
-  if ('wait' in event) {
-    await sleep(event.wait);
-  } else {
-    await commands.emulateInput(event);
-  }
-}
+/**
+ * How long to wait for a picking callback. The first pick builds the picking pipeline, which
+ * took 0.4 s on WebGL2 and 1.2 s on WebGPU in headless Chromium, and WebGPU picks asynchronously.
+ */
+const PICK_TIMEOUT_MS = 5000;
 
 // Event logs
 const clickEvents: any[] = [];
@@ -90,10 +83,11 @@ function resetEventLogs() {
 test('Picking hover', async () => {
   resetEventLogs();
 
-  await emulateEvent({type: 'mousemove', x: 400, y: 200});
-  await emulateEvent({wait: 50});
+  await commands.emulateInput({type: 'mousemove', x: 400, y: 200});
 
-  expect(hoverEvents.length, 'onHover is called').toBe(1);
+  await expect
+    .poll(() => hoverEvents.length, {message: 'onHover is called', timeout: PICK_TIMEOUT_MS})
+    .toBe(1);
   expect(hoverEvents[0].info.index, 'object is picked').toBe(0);
 
   // @ts-expect-error Accessing internal layer state
@@ -104,13 +98,14 @@ test('Picking hover', async () => {
   ]);
 });
 
-// TODO(felixpalmer/ibgreen): Temporarily disabled during luma 9.2 upgrade
-// test('Picking click', async () => {
-//   resetEventLogs();
-//
-//   await emulateEvent({type: 'click', x: 400, y: 200});
-//   await emulateEvent({wait: 350});
-//
-//   expect(clickEvents.length, 'onClick is called').toBe(1);
-//   expect(clickEvents[0].info.index, 'object is picked').toBe(0);
-// });
+test('Picking click', async () => {
+  resetEventLogs();
+
+  await commands.emulateInput({type: 'click', x: 400, y: 200});
+
+  // onClick waits for the double-click window before it fires.
+  await expect
+    .poll(() => clickEvents.length, {message: 'onClick is called', timeout: PICK_TIMEOUT_MS})
+    .toBe(1);
+  expect(clickEvents[0].info.index, 'object is picked').toBe(0);
+});

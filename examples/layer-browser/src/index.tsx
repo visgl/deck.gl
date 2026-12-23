@@ -4,7 +4,7 @@
 
 /* global document */
 import React, {Component} from 'react';
-import ReactDOM from 'react-dom';
+import {createRoot} from 'react-dom/client';
 import App from './app';
 
 class Root extends Component {
@@ -33,8 +33,4 @@ class Root extends Component {
 const container = document.createElement('div');
 document.body.appendChild(container);
 
-const render = () => {
-  ReactDOM.render(<Root AppComponent={App} />, container);
-};
-
-render();
+createRoot(container).render(<Root AppComponent={App} />);

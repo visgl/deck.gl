@@ -6,7 +6,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {createLayerComponent, DeckGL} from '@deck.gl/react';
 import {OrbitView} from '@deck.gl/react/core';
-import type {Device} from '@luma.gl/core';
+import type {Device, DeviceProps} from '@luma.gl/core';
 import type {OrbitViewState} from '@deck.gl/core';
 import DeckPlotLayer, {Axes, PlotLayerPickingInfo} from './plot-layer';
 import {scaleLinear} from 'd3-scale';
@@ -52,6 +52,9 @@ function onAxesChange(axes: Axes) {
   }
 }
 
+/** `PlotLayer` has GLSL shaders only, so ask for WebGL2 when no device is passed in. */
+const DEVICE_PROPS: DeviceProps = {type: 'webgl'};
+
 function getTooltip({sample}: PlotLayerPickingInfo) {
   return sample && sample.map(x => x.toFixed(3)).join(', ');
 }
@@ -70,6 +73,7 @@ export default function App({
   return (
     <DeckGL
       device={device}
+      deviceProps={DEVICE_PROPS}
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       getTooltip={getTooltip}

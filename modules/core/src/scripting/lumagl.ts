@@ -16,6 +16,7 @@ export const attachDevice: LumaApi['attachDevice'] = luma.attachDevice;
 export const createDevice: LumaApi['createDevice'] = luma.createDevice;
 export const enforceWebGL2: LumaApi['enforceWebGL2'] = luma.enforceWebGL2;
 export {Device, Buffer, Texture, Framebuffer} from '@luma.gl/core';
+export {webgl2Adapter, WebGLDevice, withDeviceParameters} from '@luma.gl/core/webgl';
 export {
   Model,
   BufferTransform,

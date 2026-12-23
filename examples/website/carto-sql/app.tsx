@@ -130,7 +130,7 @@ export default function App({
 
   return (
     <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE}>
-      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+      <DeckGL device={device} getTooltip={getTooltip}>
         <H3TileLayer
           id="carto-layer"
           data={data}
