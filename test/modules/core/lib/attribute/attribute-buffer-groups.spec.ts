@@ -281,6 +281,75 @@ test('AttributeManager all-constant buffer groups use one row with zero stride',
   attributeManager.finalize();
 });
 
+test('AttributeManager packs small buffer groups without a compute pipeline', async () => {
+  if (!webgpuDevice) return;
+
+  const pipelineSpy = vi.spyOn(webgpuDevice, 'createComputePipeline');
+  const attributeManager = new AttributeManager(webgpuDevice);
+  addSimpleGroup(attributeManager);
+  const getPackedBuffer = () =>
+    attributeManager.getBufferGroupBindings(
+      attributeManager.getChangedAttributes({clearChangedFlags: true}),
+      {isInstanced: true}
+    ).buffers['group-a'];
+
+  updateSimpleGroup(attributeManager, [
+    {a: 1, b: 2},
+    {a: 3, b: 4}
+  ]);
+  const packedBuffer = getPackedBuffer();
+
+  attributeManager.invalidateAll();
+  updateSimpleGroup(attributeManager, [{a: 5, b: 6}]);
+  expect(getPackedBuffer(), 'fewer rows reuse the buffer').toBe(packedBuffer);
+  let bytes = await packedBuffer.readAsync(0, 8);
+  expect(Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 2))).toEqual([5, 6]);
+
+  attributeManager.invalidateAll();
+  updateSimpleGroup(attributeManager, [
+    {a: 1, b: 2},
+    {a: 3, b: 4},
+    {a: 5, b: 6}
+  ]);
+  const grownBuffer = getPackedBuffer();
+  expect(grownBuffer, 'more rows allocate a new buffer').not.toBe(packedBuffer);
+  bytes = await grownBuffer.readAsync(0, 24);
+  expect(Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 6))).toEqual([
+    1, 2, 3, 4, 5, 6
+  ]);
+
+  expect(pipelineSpy).not.toHaveBeenCalled();
+  pipelineSpy.mockRestore();
+  attributeManager.finalize();
+});
+
+test('AttributeManager packs large buffer groups on the GPU', async () => {
+  if (!webgpuDevice) return;
+
+  const pipelineSpy = vi.spyOn(webgpuDevice, 'createComputePipeline');
+  const attributeManager = new AttributeManager(webgpuDevice);
+  addSimpleGroup(attributeManager);
+  // Two float32 columns: one row more than 1 MiB.
+  const rowCount = (1024 * 1024) / 8 + 1;
+  updateSimpleGroup(
+    attributeManager,
+    Array.from({length: rowCount}, (_, index) => ({a: index, b: -index}))
+  );
+
+  const {buffers} = attributeManager.getBufferGroupBindings(attributeManager.getAttributes(), {
+    isInstanced: true
+  });
+  expect(pipelineSpy).toHaveBeenCalled();
+  const bytes = await buffers['group-a'].readAsync((rowCount - 1) * 8, 8);
+  expect(Array.from(new Float32Array(bytes.buffer, bytes.byteOffset, 2))).toEqual([
+    rowCount - 1,
+    1 - rowCount
+  ]);
+
+  pipelineSpy.mockRestore();
+  attributeManager.finalize();
+});
+
 test('AttributeManager buffer groups are shared across model step modes', () => {
   if (!webgpuDevice) return;
 

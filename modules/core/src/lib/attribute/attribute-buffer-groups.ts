@@ -14,6 +14,14 @@ import {
 } from '@luma.gl/graph/gpgpu';
 import {interleave as webgpuInterleave} from '@luma.gl/graph/gpgpu/webgpu';
 import type {BufferAttributeLayout, BufferLayout, Device} from '@luma.gl/core';
+import type {TypedArray} from '../../types/types';
+
+/**
+ * Largest group that is packed on the CPU, in bytes. The interleave kernel contains the row count
+ * and the constant values, so nearly every group compiles its own compute pipeline. That costs more
+ * than copying this many bytes.
+ */
+const MAX_CPU_PACKED_BYTE_LENGTH = 1024 * 1024;
 
 type ModelInfo = {
   isInstanced?: boolean;
@@ -29,7 +37,8 @@ type PackedGroup = {
 };
 
 type PackedGroupState = {
-  packed: GPUDataEvaluator;
+  /** Owns the packed buffer: the buffer itself, or the evaluator that packed it on the GPU. */
+  packed: Buffer | GPUDataEvaluator;
   layoutKey: string;
 };
 
@@ -304,22 +313,75 @@ export default class AttributeBufferGroups {
     }
 
     if (upload) {
+      const data = this._packGroupOnCPU(group);
+      if (
+        data &&
+        state?.packed instanceof Buffer &&
+        state.layoutKey === layoutKey &&
+        state.packed.byteLength >= data.byteLength
+      ) {
+        // Other models of the layer may already bind this buffer.
+        state.packed.write(data);
+        return state.packed;
+      }
+
       if (state) {
         state.packed.destroy();
         delete this.packedBuffers[group.id];
       }
-      const packed = this._interleavePackedGroup(group);
+      const packed = data
+        ? this.device.createBuffer({
+            id: `${this.id}-${group.id}`,
+            usage: Buffer.VERTEX | Buffer.COPY_DST | Buffer.COPY_SRC,
+            data
+          })
+        : this._packGroupOnGPU(group);
       this.packedBuffers[group.id] = {packed, layoutKey};
-      return packed.buffer;
+      return getPackedBuffer(packed);
     }
 
     if (!state) {
       throw new Error(`Attribute buffer group ${group.id} has no packed buffer`);
     }
-    return state.packed.buffer;
+    return getPackedBuffer(state.packed);
   }
 
-  private _interleavePackedGroup(group: PackedGroup): GPUDataEvaluator {
+  /** Copies the rows of a small group into one array. Returns null for a large group. */
+  private _packGroupOnCPU(group: PackedGroup): Uint32Array | null {
+    // An all-constant group is a single row, see _getPackedGroup.
+    const rowCount = group.layout.byteStride === 0 ? 1 : group.rowCount;
+    if (rowCount * group.byteStride > MAX_CPU_PACKED_BYTE_LENGTH) {
+      return null;
+    }
+
+    const targetStride = group.byteStride / 4;
+    const target = new Uint32Array(rowCount * targetStride);
+    for (const attribute of group.attributes) {
+      const rowByteLength = getStride(attribute.getAccessor());
+      assertU32Aligned(`${group.id}.${attribute.id} rowByteLength`, rowByteLength);
+
+      // _getPackedGroup only accepts groups whose rows are all in CPU memory.
+      const {isConstant} = attribute;
+      const value = (isConstant ? attribute.getConstantValue() : attribute.value) as TypedArray;
+      const size = rowByteLength / 4;
+      const source = getUint32View(value, isConstant ? size : rowCount * size);
+      const sourceStride = isConstant ? 0 : size;
+      const targetOffset = group.byteOffsets[attribute.id] / 4;
+
+      for (let element = 0; element < size; element++) {
+        let sourceIndex = element;
+        let targetIndex = targetOffset + element;
+        for (let row = 0; row < rowCount; row++) {
+          target[targetIndex] = source[sourceIndex];
+          sourceIndex += sourceStride;
+          targetIndex += targetStride;
+        }
+      }
+    }
+    return target;
+  }
+
+  private _packGroupOnGPU(group: PackedGroup): GPUDataEvaluator {
     const evaluators = group.attributes.map(attribute =>
       this._getInterleaveInput(group, attribute)
     );
@@ -381,6 +443,17 @@ export default class AttributeBufferGroups {
       buffer
     });
   }
+}
+
+function getPackedBuffer(packed: Buffer | GPUDataEvaluator): Buffer {
+  return packed instanceof Buffer ? packed : packed.buffer;
+}
+
+/** Reinterprets the first `length` words of a typed array, and copies them only if unaligned. */
+function getUint32View(value: TypedArray, length: number): Uint32Array {
+  return value.byteOffset % 4 === 0
+    ? new Uint32Array(value.buffer, value.byteOffset, length)
+    : new Uint32Array(value.buffer.slice(value.byteOffset, value.byteOffset + length * 4));
 }
 
 function alignTo4(value: number): number {
