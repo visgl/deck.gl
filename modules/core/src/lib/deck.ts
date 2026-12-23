@@ -72,10 +72,15 @@ import {CreateDeviceProps} from '@luma.gl/core';
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
 
+/** Why a device was lost. */
 type DeviceLossInfo = Awaited<Device['lost']>;
+/** Holds the callback of a Deck, which is `null` once the Deck is finalized. */
 type DeviceLossObserver = {onLost: ((info: DeviceLossInfo) => void) | null};
 
-/** A separate function, so that the pending promise retains `observer` only and not the Deck. */
+/**
+ * Calls the observer when the device is lost.
+ * A separate function, so that the pending promise retains `observer` only and not the Deck.
+ */
 function observeDeviceLoss(device: Device, observer: DeviceLossObserver): void {
   void device.lost.then(info => observer.onLost?.(info));
 }
@@ -1676,6 +1681,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return normalizedViews;
   }
 
+  /** Reports the loss of the device to the app. */
   private _onDeviceLost({reason, message}: DeviceLossInfo): void {
     this.props.onError?.(new Error(`GPU device is lost: ${message || reason}`));
   }
