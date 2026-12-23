@@ -18,7 +18,6 @@ import React from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {markGeneratedEffectId} from '@deck.gl/react/shared/generated-effect-id';
-import {formatElementId, formatPathSegment} from '@deck.gl/react/reconciler/element-ids';
 import {createTestRoot} from './test-renderer';
 import {TestWidget} from './test-widget';
 
@@ -49,20 +48,6 @@ const keyArbitrary = fc.oneof(fc.constantFrom(...AWKWARD_KEYS), fc.string({unit:
 
 type Segment = {key: string} | {index: number};
 
-const segmentArbitrary: fc.Arbitrary<Segment> = fc.oneof(
-  keyArbitrary.map(key => ({key})),
-  fc.nat({max: 20}).map(index => ({index}))
-);
-
-function formatId(base: string, segments: Segment[]): string {
-  return formatElementId(
-    base,
-    segments.map(segment =>
-      'key' in segment ? formatPathSegment(segment.key, 0) : formatPathSegment(null, segment.index)
-    )
-  );
-}
-
 /** Reads an id back into its base and segments, or returns `null` for any other string. */
 function parseId(id: string): {base: string; segments: Segment[]} | null {
   const [encodedBase, ...rest] = id.split('/');
@@ -81,7 +66,7 @@ function parseId(id: string): {base: string; segments: Segment[]} | null {
       } else {
         const key = decodeURIComponent(segment);
         // Only the escaped form of a key is a segment, so `-` and other escapable text is not.
-        if (formatPathSegment(key, 0) !== segment) {
+        if (encodeURIComponent(key).replaceAll('-', '%2D') !== segment) {
           return null;
         }
         segments.push({key});
@@ -92,53 +77,6 @@ function parseId(id: string): {base: string; segments: Segment[]} | null {
     return null;
   }
 }
-
-describe('element id format', () => {
-  it('reads back every id it writes, so no two inputs share an id', () => {
-    fc.assert(
-      fc.property(
-        fc.oneof(
-          fc.constantFrom('ScatterplotLayer', 'lighting-effect', 'a/b', '#', '%'),
-          fc.string()
-        ),
-        fc.array(segmentArbitrary, {maxLength: 6}),
-        (base, segments) => {
-          expect(parseId(formatId(base, segments))).toEqual({base, segments});
-        }
-      ),
-      {numRuns: 2000}
-    );
-  });
-
-  it('never writes a key segment that reads as an index, a separator or a sublayer suffix', () => {
-    fc.assert(
-      fc.property(keyArbitrary, key => {
-        const segment = formatPathSegment(key, 0);
-        expect(segment.startsWith('#')).toBe(false);
-        expect(segment).not.toMatch(/[/-]/);
-      })
-    );
-  });
-
-  it('keeps sublayer ids, built as `${id}-${suffix}`, outside the format', () => {
-    fc.assert(
-      fc.property(
-        fc.array(segmentArbitrary, {maxLength: 4, minLength: 1}),
-        fc.string().filter(suffix => !suffix.includes('/')),
-        (segments, suffix) => {
-          expect(parseId(`${formatId('GeoJsonLayer', segments)}-${suffix}`)).toBeNull();
-        }
-      ),
-      {numRuns: 1000}
-    );
-  });
-
-  it('keeps built-in class names and effect ids unchanged as the base', () => {
-    expect(formatElementId('ScatterplotLayer', [])).toBe('ScatterplotLayer');
-    expect(formatElementId('lighting-effect', [])).toBe('lighting-effect');
-    expect(formatElementId('MapView', ['roads'])).toBe('MapView/roads');
-  });
-});
 
 /** A random tree of components, fragments, views and layers, none of them with an id. */
 type TreeNode = {

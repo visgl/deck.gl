@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import {createRenderer} from '@vis.gl/react-fiber';
+import {deckAdapter} from '@deck.gl/react/reconciler/config';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 type DevToolsHook = {
@@ -17,15 +19,11 @@ describe('React DevTools', () => {
     delete scope.__REACT_DEVTOOLS_GLOBAL_HOOK__;
   });
 
-  it('registers the renderer with the DevTools hook', async () => {
+  it('registers the renderer with the DevTools hook', () => {
     const inject = vi.fn((_internals: Record<string, unknown>) => 1);
     scope.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {isDisabled: false, supportsFiber: true, inject};
 
-    // The module registers itself when it first loads. Other test files in this project may have
-    // loaded it already, so call the registration directly instead of relying on a fresh import.
-    const {registerWithDevTools} = await import('@deck.gl/react/reconciler/renderer');
-    inject.mockClear();
-    registerWithDevTools();
+    createRenderer(deckAdapter);
 
     expect(inject).toHaveBeenCalledTimes(1);
     expect(inject.mock.calls[0][0]).toMatchObject({

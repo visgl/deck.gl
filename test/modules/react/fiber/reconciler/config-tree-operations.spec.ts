@@ -7,15 +7,7 @@ import {LightingEffect, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {
-  appendChildToContainerChildSet,
-  appendChildToSet,
-  appendInitialChild,
-  createContainerChildSet,
-  finalizeContainerChildren,
-  finalizeInitialChildren,
-  replaceContainerChildren
-} from '@deck.gl/react/reconciler/config';
+import {deckAdapter} from '@deck.gl/react/reconciler/config';
 import type {ChildSet, Container, Instance} from '@deck.gl/react/reconciler/types';
 import {flattenTree, organizeList} from '@deck.gl/react/reconciler/utils';
 import {TestWidget} from './test-widget';
@@ -35,163 +27,7 @@ describe('config-tree-operations', () => {
     vi.restoreAllMocks();
   });
 
-  describe('createContainerChildSet()', () => {
-    it('should return empty array', () => {
-      // Act
-      const result = createContainerChildSet();
-
-      // Assert
-      expect(result).toStrictEqual([]);
-      expect(Array.isArray(result)).toBeTruthy();
-    });
-  });
-
-  describe('appendChildToContainerChildSet()', () => {
-    it('should mutate childSet by pushing child', () => {
-      // Arrange
-      const childSet: ChildSet = [];
-      const layer = new ScatterplotLayer({data: [], id: 'child'});
-      const child = createMockInstance(layer);
-
-      // Act
-      appendChildToContainerChildSet(childSet, child);
-
-      // Assert
-      expect(childSet).toHaveLength(1);
-      expect(childSet[0]).toBe(child);
-    });
-
-    it('should handle multiple appends', () => {
-      // Arrange
-      const childSet: ChildSet = [];
-      const layer1 = new ScatterplotLayer({data: [], id: 'child1'});
-      const layer2 = new ScatterplotLayer({data: [], id: 'child2'});
-      const child1 = createMockInstance(layer1);
-      const child2 = createMockInstance(layer2);
-
-      // Act
-      appendChildToContainerChildSet(childSet, child1);
-      appendChildToContainerChildSet(childSet, child2);
-
-      // Assert
-      expect(childSet).toHaveLength(2);
-      expect(childSet[0]).toBe(child1);
-      expect(childSet[1]).toBe(child2);
-    });
-  });
-
-  describe('appendChildToSet()', () => {
-    it('should return new array (immutable)', () => {
-      // Arrange
-      const layer1 = new ScatterplotLayer({data: [], id: 'existing'});
-      const layer2 = new ScatterplotLayer({data: [], id: 'new'});
-      const existingChild = createMockInstance(layer1);
-      const newChild = createMockInstance(layer2);
-      const childSet: ChildSet = [existingChild];
-
-      // Act
-      const result = appendChildToSet(childSet, newChild);
-
-      // Assert
-      expect(result).not.toBe(childSet);
-      expect(result).toStrictEqual([existingChild, newChild]);
-    });
-
-    it('should not modify original array', () => {
-      // Arrange
-      const layer1 = new ScatterplotLayer({data: [], id: 'existing'});
-      const layer2 = new ScatterplotLayer({data: [], id: 'new'});
-      const existingChild = createMockInstance(layer1);
-      const newChild = createMockInstance(layer2);
-      const childSet: ChildSet = [existingChild];
-
-      // Act
-      appendChildToSet(childSet, newChild);
-
-      // Assert
-      expect(childSet).toHaveLength(1);
-      expect(childSet[0]).toBe(existingChild);
-    });
-
-    it('should contain all old items plus new child', () => {
-      // Arrange
-      const layer1 = new ScatterplotLayer({data: [], id: 'child1'});
-      const layer2 = new ScatterplotLayer({data: [], id: 'child2'});
-      const layer3 = new ScatterplotLayer({data: [], id: 'child3'});
-      const child1 = createMockInstance(layer1);
-      const child2 = createMockInstance(layer2);
-      const child3 = createMockInstance(layer3);
-      const childSet: ChildSet = [child1, child2];
-
-      // Act
-      const result = appendChildToSet(childSet, child3);
-
-      // Assert
-      expect(result).toHaveLength(3);
-      expect(result).toStrictEqual([child1, child2, child3]);
-    });
-  });
-
-  describe('appendInitialChild()', () => {
-    it('should push child to parent.children array', () => {
-      // Arrange
-      const parentLayer = new ScatterplotLayer({data: [], id: 'parent'});
-      const childLayer = new ScatterplotLayer({data: [], id: 'child'});
-      const parent = createMockInstance(parentLayer);
-      const child = createMockInstance(childLayer);
-
-      // Act
-      appendInitialChild(parent, child);
-
-      // Assert
-      expect(parent.children).toHaveLength(1);
-      expect(parent.children[0]).toBe(child);
-    });
-
-    it('should mutate parent instance', () => {
-      // Arrange
-      const parentLayer = new ScatterplotLayer({data: [], id: 'parent'});
-      const childLayer = new ScatterplotLayer({data: [], id: 'child'});
-      const parent = createMockInstance(parentLayer);
-      const child = createMockInstance(childLayer);
-      const originalChildren = parent.children;
-
-      // Act
-      appendInitialChild(parent, child);
-
-      // Assert
-      expect(parent.children).toBe(originalChildren);
-    });
-  });
-
-  describe('finalizeInitialChildren()', () => {
-    it('should return false (no commitMount needed)', () => {
-      // Arrange
-      const layer = new ScatterplotLayer({data: [], id: 'test'});
-      const instance = createMockInstance(layer);
-
-      // Act
-      const result = finalizeInitialChildren(
-        instance,
-        'deckLayer',
-        {layer},
-        {} as never,
-        {} as never
-      );
-
-      // Assert
-      expect(result).toBeFalsy();
-    });
-  });
-
-  describe('finalizeContainerChildren()', () => {
-    it('leaves duplicate layer ids to deck.gl', () => {
-      // deck.gl's LayerManager warns about duplicate ids, so the reconciler does not.
-      expect(() => finalizeContainerChildren()).not.toThrow();
-    });
-  });
-
-  describe('replaceContainerChildren()', () => {
+  describe('deckAdapter.commit()', () => {
     it('should flatten tree and call deckgl.setProps', () => {
       // Arrange
       const layer1 = new ScatterplotLayer({data: [], id: 'layer1'});
@@ -219,7 +55,7 @@ describe('config-tree-operations', () => {
       } as unknown as Container;
 
       // Act
-      replaceContainerChildren(container, newChildren);
+      deckAdapter.commit(container, newChildren);
 
       // Assert
       expect(mockDeckGL.setProps).toHaveBeenCalledExactlyOnceWith({
@@ -245,8 +81,8 @@ describe('config-tree-operations', () => {
         }
       } as unknown as Container;
 
-      replaceContainerChildren(container, [createMockInstance(view), createMockInstance(layer)]);
-      replaceContainerChildren(container, [createMockInstance(layer)]);
+      deckAdapter.commit(container, [createMockInstance(view), createMockInstance(layer)]);
+      deckAdapter.commit(container, [createMockInstance(layer)]);
 
       expect(mockDeckGL.setProps).toHaveBeenNthCalledWith(1, {
         layers: [layer],
@@ -286,7 +122,7 @@ describe('config-tree-operations', () => {
       } as unknown as Container;
 
       // Act
-      replaceContainerChildren(container, newChildren);
+      deckAdapter.commit(container, newChildren);
 
       // Assert
       expect(mockDeckGL.setProps).toHaveBeenCalledWith({
@@ -323,7 +159,7 @@ describe('config-tree-operations', () => {
       } as unknown as Container;
 
       // Act
-      replaceContainerChildren(container, newChildren);
+      deckAdapter.commit(container, newChildren);
 
       // Assert
       expect(mockDeckGL.setProps).toHaveBeenCalledWith({
@@ -360,7 +196,7 @@ describe('config-tree-operations', () => {
       } as unknown as Container;
 
       // Act
-      replaceContainerChildren(container, newChildren);
+      deckAdapter.commit(container, newChildren);
 
       // Assert
       // A widget such as SplitterWidget may have set deck.gl's views, as in @deck.gl/react.
@@ -396,7 +232,7 @@ describe('config-tree-operations', () => {
         const propView = new MapView({id: 'prop'});
         const {container, deckgl} = createViewsContainer(propView);
 
-        replaceContainerChildren(container, []);
+        deckAdapter.commit(container, []);
 
         expect(deckgl.setProps).toHaveBeenCalledExactlyOnceWith({
           layers: [],
@@ -410,8 +246,8 @@ describe('config-tree-operations', () => {
         const propViews = [new MapView({id: 'prop'})];
         const {container, deckgl} = createViewsContainer(propViews);
 
-        replaceContainerChildren(container, [createMockInstance(new MapView({id: 'jsx'}))]);
-        replaceContainerChildren(container, []);
+        deckAdapter.commit(container, [createMockInstance(new MapView({id: 'jsx'}))]);
+        deckAdapter.commit(container, []);
 
         expect(deckgl.setProps).toHaveBeenLastCalledWith({
           layers: [],
@@ -428,7 +264,7 @@ describe('config-tree-operations', () => {
         const propExtra = new MapView({id: 'extra'});
         const {container, deckgl} = createViewsContainer([propMain, propExtra]);
 
-        replaceContainerChildren(container, [
+        deckAdapter.commit(container, [
           createMockInstance(jsxMain),
           createMockInstance(jsxMinimap)
         ]);
@@ -446,7 +282,7 @@ describe('config-tree-operations', () => {
         const propView = new MapView({id: 'prop'});
         const {container, deckgl} = createViewsContainer(propView);
 
-        replaceContainerChildren(container, [createMockInstance(jsxView)]);
+        deckAdapter.commit(container, [createMockInstance(jsxView)]);
 
         expect(deckgl.setProps).toHaveBeenCalledExactlyOnceWith({
           layers: [],
@@ -460,7 +296,7 @@ describe('config-tree-operations', () => {
         const propView = new MapView({id: 'prop'});
         const {container, deckgl} = createViewsContainer(propView, true);
 
-        replaceContainerChildren(container, [createMockInstance(new MapView({id: 'jsx'}))]);
+        deckAdapter.commit(container, [createMockInstance(new MapView({id: 'jsx'}))]);
 
         // The JSX view is not forwarded. The prop is sent, so that removing it later sends null.
         expect(deckgl.setProps).toHaveBeenCalledExactlyOnceWith({
@@ -474,7 +310,7 @@ describe('config-tree-operations', () => {
       it('omits views for an external overlay root that has no views prop', () => {
         const {container, deckgl} = createViewsContainer(undefined, true);
 
-        replaceContainerChildren(container, [createMockInstance(new MapView({id: 'jsx'}))]);
+        deckAdapter.commit(container, [createMockInstance(new MapView({id: 'jsx'}))]);
 
         expect(deckgl.setProps).toHaveBeenCalledExactlyOnceWith({
           layers: [],
@@ -491,11 +327,8 @@ describe('config-tree-operations', () => {
         const propExtra = new MapView({id: 'extra'});
         const {container, deckgl} = createViewsContainer(propExtra, true, true);
 
-        replaceContainerChildren(container, [
-          createMockInstance(mapView),
-          createMockInstance(minimap)
-        ]);
-        replaceContainerChildren(container, []);
+        deckAdapter.commit(container, [createMockInstance(mapView), createMockInstance(minimap)]);
+        deckAdapter.commit(container, []);
 
         expect(deckgl.setProps).toHaveBeenNthCalledWith(1, {
           layers: [],
@@ -515,8 +348,8 @@ describe('config-tree-operations', () => {
       it('sends null once after the last JSX view is removed, then leaves views alone', () => {
         const {container, deckgl} = createViewsContainer(undefined);
 
-        replaceContainerChildren(container, [createMockInstance(new MapView({id: 'minimap'}))]);
-        replaceContainerChildren(container, []);
+        deckAdapter.commit(container, [createMockInstance(new MapView({id: 'minimap'}))]);
+        deckAdapter.commit(container, []);
         // null restores deck.gl's default view.
         expect(deckgl.setProps).toHaveBeenLastCalledWith({
           layers: [],
@@ -525,15 +358,15 @@ describe('config-tree-operations', () => {
           effects: []
         });
 
-        replaceContainerChildren(container, []);
+        deckAdapter.commit(container, []);
         expect(deckgl.setProps).toHaveBeenLastCalledWith({layers: [], widgets: [], effects: []});
       });
 
       it('sends null to a view-forwarding overlay after its last JSX view is removed', () => {
         const {container, deckgl} = createViewsContainer(undefined, true, true);
 
-        replaceContainerChildren(container, [createMockInstance(new MapView({id: 'minimap'}))]);
-        replaceContainerChildren(container, []);
+        deckAdapter.commit(container, [createMockInstance(new MapView({id: 'minimap'}))]);
+        deckAdapter.commit(container, []);
 
         // null makes the overlay fall back to its own map view.
         expect(deckgl.setProps).toHaveBeenLastCalledWith({
@@ -561,7 +394,7 @@ describe('config-tree-operations', () => {
       } as unknown as Container;
 
       // Act & Assert
-      expect(() => replaceContainerChildren(container, newChildren)).not.toThrow();
+      expect(() => deckAdapter.commit(container, newChildren)).not.toThrow();
     });
   });
 

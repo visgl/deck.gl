@@ -23,6 +23,9 @@ A component takes the props of the class's constructor and builds a new instance
 It renders that instance as a [native element](native-elements.md). deck.gl matches the new
 layer with the previous one by `id` and updates only what changed.
 
+An [`<Html>`](html.md#viewid) nested in a view component is placed in that view. Nesting does not
+filter layers: use [`layerFilter`](../core/deck.md#layerfilter) to choose the views that draw them.
+
 ```tsx
 import {MapView} from '@deck.gl/react/core';
 import {ScatterplotLayer} from '@deck.gl/react/layers';
@@ -125,7 +128,7 @@ export const OutlineEffect = createEffectComponent(DeckOutlineEffect);
 | Factory | Takes | The component |
 | --- | --- | --- |
 | `createLayerComponent(LayerClass)` | A layer class | Keeps the class's type parameters, so `<FlowLayer<Flow> ... />` types the accessors |
-| `createViewComponent(ViewClass)` | A view class | Passes children through |
+| `createViewComponent(ViewClass)` | A view class | Provides the default view for nested [`<Html>`](html.md) |
 | `createWidgetComponent(WidgetClass, options?)` | A widget class whose constructor takes a props object | With the experimental `render` option, renders a custom widget's UI with React. See [React Widgets](../../developer-guide/custom-widgets/react-widgets.md) |
 | `createEffectComponent(EffectClass)` | An effect class whose constructor takes a props object | |
 

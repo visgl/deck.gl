@@ -175,7 +175,6 @@
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.3",
-    "@types/react-reconciler": "0.33.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.5"
   },

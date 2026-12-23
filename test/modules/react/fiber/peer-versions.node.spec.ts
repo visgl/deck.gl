@@ -69,7 +69,12 @@ test('React peer ranges fit every dependency that peers on React', () => {
     }
   }
 
-  expect(checked).toContain('react-reconciler:react');
+  expect(checked).toEqual([
+    '@vis.gl/react-fiber:react',
+    '@vis.gl/react-fiber:react-dom',
+    'its-fine:react',
+    'react-reconciler:react'
+  ]);
   expect(semver.minVersion(peers['react-dom'])?.version).toBe(
     semver.minVersion(peers.react)?.version
   );

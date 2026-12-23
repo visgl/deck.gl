@@ -5,13 +5,7 @@
 
 import 'client-only';
 import {assert, type Deck, type View} from '@deck.gl/core';
-import {
-  createRoot,
-  roots,
-  unmountAtNode,
-  _RootErrorBoundary as RootErrorBoundary,
-  _useReactTooltip as useReactTooltip
-} from '../reconciler/index';
+import {createRoot, roots, _useReactTooltip as useReactTooltip} from '../reconciler/index';
 import type {
   DeckGLConfiguration,
   ReconcilerRoot,
@@ -23,10 +17,11 @@ import {hasSameConfigProperties} from '../shared/has-same-config-properties';
 import {useEffectEvent} from '../shared/use-effect-event';
 import {useInstanceRef} from './use-instance-ref';
 import type {DeckGLRootProps, DeckGLProps, OnDeckChange} from '../types/index';
-import {FiberProvider, useContextMap} from 'its-fine';
+import {FiberProvider, useRethrowContentError, useRootBridge} from '@vis.gl/react-fiber';
 import {useMapView} from '@vis.gl/react-fiber/context';
-import type {ContextBridge} from 'its-fine';
-import {createElement, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {createHtmlRoot} from './html';
+import {useDeckConnection} from './viewport-hooks';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import {createDeckConnection, DeckConnectionContext} from './deck-connection';
@@ -67,92 +62,6 @@ function getCanvasRoot(
 
 /** Deck props for a canvas that the root renders; the wrapper owns its size and style. */
 const OWNED_CANVAS_PROPS = {height: '100%', style: null, width: '100%'} as const;
-
-/**
- * A standalone root whose release waits until React has finished the commit that ran its
- * layout cleanup. That cleanup runs both when `DeckGL` unmounts and when an `Activity` hides it,
- * and only afterwards can the two be told apart: an unmount removes the wrapper from the
- * document, while a hidden `Activity` keeps it, with its state and DOM, to show it again. A
- * hidden root keeps its Deck, so the camera, widget state and loaded data survive, as when
- * the app hides the map with CSS.
- */
-interface PendingRelease {
-  /** The wrapper of the owned canvas; removing it from the document releases the root. */
-  wrapper: HTMLElement;
-  /** The canvas the root is registered under. */
-  rootElement: RootElement;
-  /** Detaches and finalizes the root's instance, reports `null` and unmounts the root. */
-  release: () => void;
-  /** Watches a hidden root, whose effects no longer run, for its wrapper to be removed. */
-  observer: MutationObserver | null;
-}
-
-/** Hidden and about-to-be-released roots of every mounted `DeckGL`. */
-const pendingReleases = new Set<PendingRelease>();
-
-/** Stops waiting to release a root, because it is shown again or is being released now. */
-function cancelPendingRelease(pending: PendingRelease): void {
-  pendingReleases.delete(pending);
-  pending.observer?.disconnect();
-}
-
-/**
- * Releases the pending roots whose wrappers have left the document. React removes deleted DOM
- * before it runs the next layout effects, so calling this first in a layout effect releases an
- * unmounted root before a root that replaces it reports its instance.
- */
-function releaseRemovedRoots(): void {
-  for (const pending of pendingReleases) {
-    if (!pending.wrapper.isConnected) {
-      cancelPendingRelease(pending);
-      releaseRoot(pending);
-    }
-  }
-}
-
-/**
- * Releases a root outside React's commit, where an error from an app callback such as
- * `onDeckChange` must not stop the other roots from being released.
- */
-function releaseRoot(pending: PendingRelease): void {
-  try {
-    pending.release();
-  } catch (error) {
-    if (typeof reportError === 'function') {
-      reportError(error);
-    } else {
-      queueMicrotask(() => {
-        throw error;
-      });
-    }
-  }
-}
-
-/** Releases the root after the commit if its wrapper was removed, or keeps it while hidden. */
-function deferRelease(pending: PendingRelease): void {
-  pendingReleases.add(pending);
-  queueMicrotask(() => {
-    if (!pendingReleases.has(pending)) {
-      // Shown again, as by a StrictMode effect replay, or already released
-      return;
-    }
-    if (!pending.wrapper.isConnected) {
-      releaseRemovedRoots();
-      return;
-    }
-    // Hidden: no effect of this component runs again until it is shown, so an unmount while
-    // hidden is only seen in the DOM.
-    pending.observer = new MutationObserver(releaseRemovedRoots);
-    // A document observer does not see changes inside shadow roots, so watch each shadow root
-    // that holds the wrapper as well.
-    let root = pending.wrapper.getRootNode();
-    while (root instanceof ShadowRoot) {
-      pending.observer.observe(root, {childList: true, subtree: true});
-      root = root.host.getRootNode();
-    }
-    pending.observer.observe(pending.wrapper.ownerDocument, {childList: true, subtree: true});
-  });
-}
 
 /** Styles that apply to the canvas rather than to the wrapper, as in `@deck.gl/react`. */
 const CANVAS_ONLY_STYLES = new Set(['mixBlendMode']);
@@ -333,13 +242,11 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       onDeckChange?.(deckgl);
     });
 
-    const {Bridge, contextValues} = useRootContextBridge();
-    /** For `useDeck`, the view hooks and `<Html>` inside this root. */
-    const [connection] = useState(createDeckConnection);
-    // An error caught inside the reconciler root, rethrown below so the application's
-    // error boundaries handle it.
-    const [rootError, setRootError] = useState<{error: unknown} | null>(null);
-    const handleRootError = useCallback((error: unknown) => setRootError({error}), []);
+    const {Bridge, contextValues} = useRootBridge();
+    // An error from props applied in the root's commit, rethrown here so the application's error
+    // boundaries handle it, as they do errors from the root's children.
+    const handleRootError = useRethrowContentError();
+    const connection = useDeckConnection('DeckGL');
     const wrapper = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);
     const detachedRoot = useRef<HTMLDivElement | null>(null);
@@ -357,21 +264,6 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       attached.current = null;
       current?.detach();
     }
-    // This component's root while its release waits, as while an `Activity` hides it.
-    const pendingRelease = useRef<PendingRelease | null>(null);
-    /** Keeps the waiting root if it is the one this commit renders, and releases it otherwise. */
-    function settlePendingRelease(rootElement: RootElement | null): void {
-      const pending = pendingRelease.current;
-      pendingRelease.current = null;
-      // `releaseRemovedRoots` may have released it already, when its wrapper left the document
-      if (pending && pendingReleases.has(pending)) {
-        cancelPendingRelease(pending);
-        if (pending.rootElement !== rootElement) {
-          releaseRoot(pending);
-        }
-      }
-    }
-
     // Object-rest creates a new config object each render. Preserve the committed
     // config while its values are unchanged so a lifecycle callback replacement is non-reactive.
     const configCache = useRef(deckglProps as DeckGLConfiguration);
@@ -385,7 +277,6 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     });
 
     useIsomorphicLayoutEffect(() => {
-      releaseRemovedRoots();
       let rootElement: RootElement;
       let rootConfig: DeckGLConfiguration = config;
       if (isExternalOverlay) {
@@ -393,7 +284,6 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       } else {
         const canvasElement = getCanvasRoot(config.canvas, canvas, resolvedCanvas);
         if (!canvasElement) {
-          settlePendingRelease(null);
           return;
         }
         rootElement = canvasElement;
@@ -412,12 +302,12 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
               })
         };
       }
-      settlePendingRelease(rootElement);
-
-      const root: ReconcilerRoot = rootOptions.current
+      const root = rootOptions.current
         ? createRoot(rootElement, rootOptions.current)
         : createRoot(rootElement);
       connection.setRoot(root);
+      // The DOM entry owns the connection and view contexts, including in CommonJS builds.
+      root.containerInfo.createHtmlRoot = () => createHtmlRoot(connection);
       rootConfig = {...rootConfig, onAfterRender: connection.wrapAfterRender(config.onAfterRender)};
 
       /**
@@ -452,13 +342,11 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
       };
 
       const tree = (
-        <Bridge>
-          <DeckConnectionContext.Provider value={connection}>
-            <RootErrorBoundary onError={handleRootError}>{children}</RootErrorBoundary>
-            {/* Beside the error boundary, so it adds nothing to the ids of the children's elements. */}
-            <CommitConfig config={config} apply={applyConfigOnCommit} />
-          </DeckConnectionContext.Provider>
-        </Bridge>
+        <>
+          <Bridge>{children}</Bridge>
+          {/* Beside the bridge, so it adds nothing to the ids of the children's elements. */}
+          <CommitConfig config={config} apply={applyConfigOnCommit} />
+        </>
       );
       if (configured.current?.root !== root) {
         // A new root commits its first tree before `configure`, which creates deck.gl with it.
@@ -477,7 +365,7 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
 
     // A layout cleanup releases the old root before a replacement root's layout effect
     // configures it, so `onDeckChange` reports `null` before the new instance. An owned canvas
-    // waits until the commit ends instead (see `PendingRelease`): if an `Activity` hid it, its
+    // waits until the commit ends: if an `Activity` hid it, its
     // root and Deck are kept, and showing it again reuses them.
     useIsomorphicLayoutEffect(() => {
       const ownedCanvas = !isExternalOverlay && !config.canvas;
@@ -485,34 +373,25 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
         ? getDetachedRoot(detachedRoot, rootOptions)
         : getCanvasRoot(config.canvas, canvas, resolvedCanvas);
       if (rootElement) {
+        const owner = ownedCanvas ? (wrapper.current ?? undefined) : undefined;
         return () => {
-          const release = () => {
-            try {
-              // Detach first: unmounting the root finalizes the overlay, and an overlay may need
-              // its resources to leave its host map.
-              detachOverlay();
-              notifyDeckChange(null);
-            } finally {
-              // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach)
-              // must not leave the root mounted and Deck running.
-              overlay.current = null;
-              connection.setRoot(null);
-              unmountAtNode(rootElement);
-            }
-          };
-          const wrapperElement = wrapper.current;
-          if (ownedCanvas && wrapperElement) {
-            const pending: PendingRelease = {
-              wrapper: wrapperElement,
-              rootElement,
-              release,
-              observer: null
-            };
-            pendingRelease.current = pending;
-            deferRelease(pending);
-          } else {
-            release();
-          }
+          roots.release(
+            rootElement,
+            () => {
+              try {
+                // Detach first: unmounting the root finalizes the overlay, and an overlay may need
+                // its resources to leave its host map.
+                detachOverlay();
+                notifyDeckChange(null);
+              } finally {
+                // An app callback that throws (`onDeckChange`, a ref cleanup or a custom detach)
+                // must not leave the root mounted and Deck running.
+                overlay.current = null;
+                connection.setRoot(null);
+              }
+            },
+            owner
+          );
         };
       }
     }, [config.canvas, connection]);
@@ -539,10 +418,6 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
     // Detaches on unmount, and on a Strict Mode replay, before the effect above runs again.
     useEffect(() => detachOverlay, []);
 
-    if (rootError) {
-      throw rootError.error;
-    }
-
     if (isExternalOverlay || config.canvas) {
       return null;
     }
@@ -559,59 +434,26 @@ function createDeckGLComponent<Props, Instance extends DeckGLRenderer, MapT = ne
 
   const recreateOverlayOnChange: readonly PropertyKey[] = options?.recreateOverlayOnChange ?? [];
 
-  return function DeckGL(props: ComponentProps<Props, Instance, MapT>) {
-    const generation = useRecreateGeneration(props, recreateOverlayOnChange);
+  // Bridge these providers from the host so they never add segments to generated element ids.
+  function ConnectedDeckGL(props: ComponentProps<Props, Instance, MapT>) {
+    const [connection] = useState(createDeckConnection);
     return (
       <FiberProvider>
-        <DeckGLComponent key={generation} {...props} />
+        <DeckConnectionContext.Provider value={connection}>
+          <DeckGLComponent {...props} />
+        </DeckConnectionContext.Provider>
       </FiberProvider>
     );
+  }
+
+  return function DeckGL(props: ComponentProps<Props, Instance, MapT>) {
+    const generation = useRecreateGeneration(props, recreateOverlayOnChange);
+    return <ConnectedDeckGL key={generation} {...props} />;
   };
 }
 
 // Counts changes to the listed props. Uses the store-previous-render-state pattern
 // so StrictMode's repeated renders compute the same generation.
-/**
- * Bridges the contexts above `DeckGL` into its reconciler root, as `its-fine`'s `useContextBridge`
- * does, and returns their values for use as an effect dependency. A context can get a new value
- * with no other change to `DeckGL`, for example when a provider updates its own state. `DeckGL`
- * renders again then, and the root must render its tree again for the tree's consumers to see
- * the value.
- * @returns The bridge, and the bridged values in an array that is kept while no value changes.
- * @internal
- */
-export function useRootContextBridge(): {
-  Bridge: ContextBridge;
-  contextValues: readonly unknown[];
-} {
-  /** The contexts above `DeckGL` and their values. `its-fine` refills this map on every render. */
-  const contexts = useContextMap();
-  /** Provides the latest values of `contexts` when it renders. */
-  const Bridge = useMemo<ContextBridge>(
-    () =>
-      function RootContextBridge({children}) {
-        let node = children;
-        for (const [context, value] of contexts) {
-          node = createElement(context.Provider, {value}, node);
-        }
-        return createElement(FiberProvider, null, node);
-      },
-    [contexts]
-  );
-  /** The values of this render. */
-  const values = [...contexts.values()];
-  /** The values of the last render in which one changed. */
-  const [contextValues, setContextValues] = useState(values);
-  if (
-    values.length !== contextValues.length ||
-    values.some((value, index) => !Object.is(value, contextValues[index]))
-  ) {
-    // Adjusting state during render: React renders again with the new array before it commits
-    setContextValues(values);
-  }
-  return {Bridge, contextValues};
-}
-
 function useRecreateGeneration(props: object, keys: readonly PropertyKey[]): number {
   const values = keys.map(key => (props as Record<PropertyKey, unknown>)[key]);
   const [committed, setCommitted] = useState({generation: 0, values});

@@ -22,6 +22,7 @@ const providerMocks = vi.hoisted(() => {
 vi.mock('@deck.gl/mapbox', () => ({MapboxOverlay: providerMocks.mapboxOverlay}));
 vi.mock('@deck.gl/maplibre', () => ({MapLibreOverlay: providerMocks.maplibreOverlay}));
 
+import {createRoot, roots} from '@deck.gl/react/reconciler/renderer';
 import {createDeckGL, DeckGL} from '@deck.gl/react/dom/components';
 import {DeckGL as MapboxDeckGL} from '@deck.gl/react/dom/mapbox';
 import {DeckGL as MapLibreDeckGL} from '@deck.gl/react/dom/maplibre';
@@ -37,68 +38,53 @@ function releasedAfterCommit(): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, 0));
 }
 
-// Mock the reconciler module
+// Exercise the actual registry and teardown while replacing GPU work with spies.
 vi.mock(import('@deck.gl/react/reconciler/index'), async importOriginal => {
-  const {_RootErrorBoundary, _useReactTooltip} = await importOriginal();
+  const original = await importOriginal();
   const mockRender = vi.fn<() => void>();
-  const mockConfigure = vi.fn<() => void>();
-  const mockDeckGL = {};
-  const mockRoots = new Map();
-  const mockCreateRoot = vi.fn(
-    (node: unknown, options?: {createExternalOverlay?: (props: unknown) => unknown}) => {
-      const existingRoot = mockRoots.get(node);
-      if (existingRoot) {
-        return existingRoot;
+  const mockConfigure = vi.fn();
+  const mockDeckGL = {finalize: vi.fn(), setProps: vi.fn()};
+  const mockUnmountAtNode = vi.fn();
+  const mockCreateRoot = vi.fn<typeof original.createRoot>((node, options) => {
+    const root = original.createRoot(node, options);
+    const unmount = root.unmount;
+    const deck = mockCreateRoot.mock.calls.length === 1 ? mockDeckGL : {...mockDeckGL};
+    root.configure = props => {
+      mockConfigure(props);
+      const state = root.store.getState();
+      if (!state.deckgl) {
+        state.setDeckGL(options?.createExternalOverlay?.(props) ?? deck);
       }
-      let deckgl = mockRoots.size === 0 ? mockDeckGL : {};
-      let configured = false;
-      /** The configure `DeckGL` asked to run when the root next commits. */
-      let pendingConfigure: (() => void) | null = null;
-      const root = {
-        configure: (props: unknown) => {
-          mockConfigure(props);
-          if (!configured && options?.createExternalOverlay) {
-            deckgl = options.createExternalOverlay(props);
-            configured = true;
-          }
-        },
-        configureOnCommit: (apply: () => void) => {
-          pendingConfigure = apply;
-        },
-        // A render commits at once here, and runs the pending configure first, as a commit does.
-        render: () => {
-          const apply = pendingConfigure;
-          pendingConfigure = null;
-          apply?.();
-          mockRender();
-        },
-        store: {
-          getState: vi.fn(() => ({deckgl})),
-
-          setState: vi.fn<() => void>(),
-          subscribe: vi.fn<() => void>()
-        }
-      };
-      mockRoots.set(node, root);
-      return root;
-    }
-  );
-  const mockUnmountAtNode = vi.fn((node: unknown) => {
-    mockRoots.delete(node);
+    };
+    /** The configure `DeckGL` asked to run when the root next commits. */
+    let pendingConfigure: (() => void) | null = null;
+    root.configureOnCommit = apply => {
+      pendingConfigure = apply;
+    };
+    // A render commits at once here, and runs the pending configure first, as a commit does.
+    root.render = () => {
+      const apply = pendingConfigure;
+      pendingConfigure = null;
+      apply?.();
+      mockRender();
+    };
+    root.unmount = () => {
+      mockUnmountAtNode(node);
+      unmount();
+    };
+    return root;
   });
 
   return {
-    _RootErrorBoundary,
-    _useReactTooltip,
-    createRoot: mockCreateRoot,
+    ...original,
+    createRoot: (...args: Parameters<typeof original.createRoot>) =>
+      original.roots.get(args[0]) ? original.createRoot(...args) : mockCreateRoot(...args),
     mockConfigure,
     mockCreateRoot,
     mockDeckGL,
     mockRender,
-    mockRoots,
-    mockUnmountAtNode,
-    roots: mockRoots,
-    unmountAtNode: mockUnmountAtNode
+    mockRoots: original.roots,
+    mockUnmountAtNode
   };
 });
 
@@ -110,13 +96,12 @@ const {mockRender, mockConfigure, mockCreateRoot, mockDeckGL, mockUnmountAtNode,
     mockCreateRoot: ReturnType<typeof vi.fn>;
     mockDeckGL: object;
     mockUnmountAtNode: ReturnType<typeof vi.fn>;
-    mockRoots: Map<unknown, unknown>;
+    mockRoots: typeof import('@deck.gl/react/reconciler/index').roots;
   };
 
 describe('DeckGL Component Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRoots.clear();
   });
 
   describe('Basic rendering', () => {
@@ -941,6 +926,17 @@ describe('DeckGL Component Tests', () => {
 
     beforeEach(() => {
       document.body.replaceChildren();
+    });
+
+    it('shares the component root with imperative callers and releases it on unmount', () => {
+      const {element} = mountCanvasHost('shared');
+      const app = render(<DeckGL canvas="shared" />);
+      const mounted = roots.get(element);
+      expect(mounted).toBeDefined();
+      expect(createRoot(element)).toBe(mounted);
+      app.unmount();
+      expect(roots.get(element)).toBeUndefined();
+      expect(mockDeckGL.finalize).toHaveBeenCalledOnce();
     });
 
     it('resolves the id to its canvas element for the root, canvas, and parent', () => {

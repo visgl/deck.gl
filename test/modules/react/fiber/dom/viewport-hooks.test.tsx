@@ -5,10 +5,22 @@
 // The view hooks on a map root, with an overlay that forwards viewports and keeps its `Deck` in
 // `_deck` like MapboxOverlay, MapLibreOverlay and GoogleMapsOverlay do. `viewport-hooks.spec.tsx` covers the standalone root.
 import {act, render} from '@testing-library/react';
-import {Component, StrictMode, useEffect, type ReactNode} from 'react';
+import {
+  Activity,
+  Component,
+  createContext,
+  StrictMode,
+  useContext,
+  useEffect,
+  type ReactNode
+} from 'react';
 import {describe, expect, it, vi} from 'vitest';
-import {WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {MapView as DeckMapView, WebMercatorViewport, type Viewport} from '@deck.gl/core';
+import {Dom} from '@vis.gl/react-fiber';
+import {useMapView, useMapViewState} from '@vis.gl/react-fiber/context';
+import {MapView} from '@deck.gl/react/wrappers/core';
 import {createDeckGL} from '@deck.gl/react/dom/components';
+import {Html} from '@deck.gl/react/dom/html';
 import {
   useDeck,
   useAfterRender,
@@ -111,6 +123,356 @@ class Boundary extends Component<{children: ReactNode}, {message: string | null}
 }
 
 describe('view hooks on a map root', () => {
+  it.each([
+    {id: 'inset', viewportId: 'inset'},
+    {id: undefined, viewportId: 'MapView/inset'}
+  ])(
+    'shares the underlying Deck and the camera of MapView $viewportId with nested DOM content',
+    async ({id, viewportId}) => {
+      const {MapDeckGL, overlays} = createFakeMapRoot();
+      const parent = document.createElement('div');
+      const canvas = document.createElement('canvas');
+      parent.append(canvas);
+      document.body.append(parent);
+      const hosts = new Set<unknown>();
+      let stillRenders = 0;
+      function Camera() {
+        const view = useMapView();
+        const viewState = useMapViewState();
+        if (!view || !viewState) return null;
+        hosts.add(view.host);
+        return (
+          <output>
+            {view.hostType}/{viewState.longitude}
+          </output>
+        );
+      }
+      // Reads the view but not its camera, so a camera move must not render it. Before the
+      // view became a store, every reader rendered on every frame.
+      function Still() {
+        useMapView();
+        stillRenders++;
+        return null;
+      }
+      const app = render(
+        <MapDeckGL>
+          <MapView id="main">
+            <Dom behind>
+              <div className="main" style={{padding: 12, opacity: 0.5}}>
+                <Camera />
+                <Still />
+              </div>
+            </Dom>
+          </MapView>
+          <MapView key="inset" id={id}>
+            <Dom>
+              <Dom>
+                <div className="inset">
+                  <Camera />
+                </div>
+              </Dom>
+            </Dom>
+          </MapView>
+        </MapDeckGL>
+      );
+      const overlay = overlays[0];
+      Object.assign(overlay, {getCanvas: () => canvas});
+      try {
+        const inset = viewport(viewportId, 2);
+        await act(async () => overlay.draw([viewport('main', 1), inset]));
+        const main = parent.querySelector<HTMLElement>('.main');
+        expect(main?.textContent).toBe('deck/1');
+        expect(main?.style.padding).toBe('12px');
+        expect(main?.style.opacity).toBe('0.5');
+        expect(parent.querySelector('.inset')?.textContent).toBe('deck/2');
+        expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(2);
+        expect(canvas.previousElementSibling?.querySelector('.main')).toBeTruthy();
+        expect(hosts.size).toBe(1);
+        expect(hosts.has(overlay._deck)).toBe(true);
+
+        const rendersBeforeMove = stillRenders;
+        await act(async () => overlay.draw([viewport('main', 3), inset]));
+        expect(parent.querySelector('.main')?.textContent).toBe('deck/3');
+        expect(parent.querySelector('.inset')?.textContent).toBe('deck/2');
+        expect(stillRenders, 'a view reader that reads no camera').toBe(rendersBeforeMove);
+      } finally {
+        await act(async () => app.unmount());
+        parent.remove();
+      }
+    }
+  );
+
+  it.each([false, true])(
+    'places a child renderer behind its MapView with one host (explicit Html: %s)',
+    async explicit => {
+      const {MapDeckGL, overlays} = createFakeMapRoot();
+      const parent = document.body.appendChild(document.createElement('div'));
+      const canvas = parent.appendChild(document.createElement('canvas'));
+
+      // A child renderer owns its container and reads the camera inside the DOM boundary.
+      function MapImpl() {
+        return <div className="map">{useMapViewState()?.longitude}</div>;
+      }
+      function Map() {
+        return (
+          <Dom behind>
+            <MapImpl />
+          </Dom>
+        );
+      }
+      const app = render(
+        <MapDeckGL>
+          <MapView id="inset">
+            {explicit ? (
+              <Html behind>
+                <Map />
+              </Html>
+            ) : (
+              <Map />
+            )}
+          </MapView>
+        </MapDeckGL>
+      );
+      const overlay = overlays[0];
+      Object.assign(overlay, {getCanvas: () => canvas});
+      try {
+        await act(async () => overlay.draw([viewport('main', 1), viewport('inset', 2)]));
+        expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(1);
+        const host = canvas.previousElementSibling;
+        // Html owns one display:contents element. Dom must add no intermediate box.
+        const map = host?.querySelector(':scope > div > .map');
+        expect(map?.textContent).toBe('2');
+        await act(async () => overlay.draw([viewport('main', 1), viewport('inset', 3)]));
+        expect(parent.querySelector('.map')).toBe(map);
+        expect(map?.textContent).toBe('3');
+      } finally {
+        await act(async () => app.unmount());
+        parent.remove();
+      }
+      expect(parent.querySelector('[data-deck-html]')).toBeNull();
+    }
+  );
+
+  it('waits for the generated view, follows a replacement and preserves a hidden child', async () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const parent = document.body.appendChild(document.createElement('div'));
+    const canvas = parent.appendChild(document.createElement('canvas'));
+    const renderChild = vi.fn();
+    function Child() {
+      const longitude = useMapViewState()?.longitude;
+      renderChild(longitude);
+      return <output>{longitude}</output>;
+    }
+    // Keep this element identical so only the new descriptor can trigger placement.
+    const content = (
+      <Html>
+        <Child />
+      </Html>
+    );
+    const tree = (id?: string) => (
+      <MapDeckGL>
+        <MapView key="inset" id={id}>
+          {content}
+        </MapView>
+      </MapDeckGL>
+    );
+    const app = render(tree());
+    const overlay = overlays[0];
+    Object.assign(overlay, {getCanvas: () => canvas});
+    try {
+      const main = viewport('main', 1);
+      const inset = viewport('MapView/inset', 2);
+      await act(async () => overlay.draw([main]));
+      expect(renderChild).not.toHaveBeenCalled();
+      await act(async () => overlay.draw([main, inset]));
+      const output = parent.querySelector('output');
+      expect(output?.textContent).toBe('2');
+      expect(renderChild.mock.calls[0]).toEqual([2]);
+
+      // The replacement view already has a viewport. No subsequent draw is needed.
+      await act(async () => app.rerender(tree('main')));
+      expect(output?.textContent).toBe('1');
+      await act(async () => overlay.draw([inset]));
+      expect(output?.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(true);
+      await act(async () => overlay.draw([viewport('main', 3), inset]));
+      expect(parent.querySelector('output')).toBe(output);
+      expect(output?.textContent).toBe('3');
+    } finally {
+      await act(async () => app.unmount());
+      parent.remove();
+    }
+  });
+
+  it('resolves the nearest native view before the first mount without affecting siblings', async () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const parent = document.body.appendChild(document.createElement('div'));
+    const canvas = parent.appendChild(document.createElement('canvas'));
+    const content = <Html className="inner">{state => state.longitude}</Html>;
+    const tree = (id: string) => (
+      <MapDeckGL>
+        <MapView id="outer">
+          <deckView view={new DeckMapView({id})}>{content}</deckView>
+          <Html className="outer">{state => state.longitude}</Html>
+        </MapView>
+      </MapDeckGL>
+    );
+    const app = render(tree('missing'));
+    const overlay = overlays[0];
+    Object.assign(overlay, {getCanvas: () => canvas});
+    try {
+      await act(async () => overlay.draw([viewport('outer', 1), viewport('inner', 2)]));
+      expect(parent.querySelector('.inner')?.textContent).toBeFalsy();
+      expect(parent.querySelector('.outer')?.textContent).toBe('1');
+      await act(async () => app.rerender(tree('inner')));
+      expect(parent.querySelector('.inner')?.textContent).toBe('2');
+      expect(parent.querySelector('.outer')?.textContent).toBe('1');
+    } finally {
+      await act(async () => app.unmount());
+      parent.remove();
+    }
+  });
+
+  it('updates bridged context in mounted HTML without a new frame or child element', async () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const parent = document.body.appendChild(document.createElement('div'));
+    const canvas = parent.appendChild(document.createElement('canvas'));
+    const Label = createContext('default');
+    function Child() {
+      return <output>{useContext(Label)}</output>;
+    }
+    const child = (
+      <Html>
+        <Child />
+      </Html>
+    );
+    const tree = (value: string) => (
+      <Label.Provider value={value}>
+        <MapDeckGL>{child}</MapDeckGL>
+      </Label.Provider>
+    );
+    const app = render(tree('first'));
+    const overlay = overlays[0];
+    Object.assign(overlay, {getCanvas: () => canvas});
+    try {
+      await act(async () => overlay.draw([viewport('main', 1)]));
+      const output = parent.querySelector('output');
+      expect(output?.textContent).toBe('first');
+      await act(async () => app.rerender(tree('second')));
+      expect(parent.querySelector('output')).toBe(output);
+      expect(output?.textContent).toBe('second');
+    } finally {
+      await act(async () => app.unmount());
+      parent.remove();
+    }
+  });
+
+  // `Activity` arrived in React 19.2; CI's React 19.0 job skips this test.
+  it.skipIf(!Activity)(
+    'retains HTML roots while the enclosing view is hidden and releases removed keys',
+    async () => {
+      const {MapDeckGL, overlays} = createFakeMapRoot();
+      const parent = document.body.appendChild(document.createElement('div'));
+      const canvas = parent.appendChild(document.createElement('canvas'));
+      const tree = (mode: 'visible' | 'hidden', keys: string[]) => (
+        <MapDeckGL>
+          <Activity mode={mode}>
+            <MapView id="main">
+              {keys.map(key => (
+                <Html key={key}>
+                  <input name={key} defaultValue={key} />
+                </Html>
+              ))}
+            </MapView>
+          </Activity>
+        </MapDeckGL>
+      );
+      const app = render(tree('visible', ['a', 'b']));
+      const overlay = overlays[0];
+      Object.assign(overlay, {getCanvas: () => canvas});
+      const input = (name: string) =>
+        parent.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+      try {
+        await act(async () => overlay.draw([viewport('main', 1)]));
+        const a = input('a')!;
+        const b = input('b')!;
+        b.value = 'edited';
+        await act(async () => app.rerender(tree('hidden', ['a', 'b'])));
+        await act(async () => overlay.draw([viewport('main', 2)]));
+        expect(b.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(true);
+
+        await act(async () => app.rerender(tree('visible', ['b', 'a'])));
+        expect(input('a')).toBe(a);
+        expect(input('b')).toBe(b);
+        expect(b.value).toBe('edited');
+        expect(b.closest('[data-deck-html]')?.hasAttribute('hidden')).toBe(false);
+
+        await act(async () => app.rerender(tree('visible', ['b'])));
+        await act(async () => overlay.draw([viewport('main', 3)]));
+        expect(a.isConnected).toBe(false);
+        expect(input('b')).toBe(b);
+        expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(1);
+        await act(async () => app.rerender(tree('visible', ['b', 'a'])));
+        expect(input('a')).not.toBe(a);
+        expect(input('a')?.value).toBe('a');
+      } finally {
+        await act(async () => app.unmount());
+        parent.remove();
+      }
+      expect(parent.querySelector('[data-deck-html]')).toBeNull();
+    }
+  );
+
+  it('places Html and Dom in the enclosing MapView and honors an explicit Html viewId', async () => {
+    const {MapDeckGL, overlays} = createFakeMapRoot();
+    const parent = document.body.appendChild(document.createElement('div'));
+    const canvas = parent.appendChild(document.createElement('canvas'));
+    const app = render(
+      <MapDeckGL>
+        <MapView id="inset">
+          <Html className="local">
+            {state => (
+              <Dom>
+                <span className="label">{state.longitude}</span>
+              </Dom>
+            )}
+          </Html>
+          <Html viewId="main" className="other" behind>
+            {state => state.longitude}
+          </Html>
+          <Dom>
+            <span className="shared">Shared</span>
+          </Dom>
+        </MapView>
+      </MapDeckGL>
+    );
+    const overlay = overlays[0];
+    Object.assign(overlay, {getCanvas: () => canvas});
+    try {
+      const inset = new WebMercatorViewport({
+        id: 'inset',
+        x: 42,
+        width: 60,
+        height: 60,
+        longitude: 2,
+        latitude: 0,
+        zoom: 1
+      });
+      await act(async () => overlay.draw([viewport('main', 1), inset]));
+      const local = parent.querySelector<HTMLElement>('.local');
+      const shared = parent.querySelector('.shared')?.closest<HTMLElement>('[data-deck-html]');
+      expect(local?.style.left).toBe('42px');
+      expect(shared?.style.left).toBe('42px');
+      expect(local?.querySelector('.label')?.textContent).toBe('2');
+      expect(canvas.previousElementSibling?.className).toBe('other');
+      expect(canvas.previousElementSibling?.textContent).toBe('1');
+      expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(3);
+    } finally {
+      await act(async () => app.unmount());
+      parent.remove();
+    }
+    expect(parent.querySelectorAll('[data-deck-html]')).toHaveLength(0);
+  });
+
   it("read the overlay's view states, and useDeck returns the overlay", () => {
     const {MapDeckGL, overlays} = createFakeMapRoot();
     /** What the hooks returned on each render. */

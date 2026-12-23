@@ -8,12 +8,12 @@ import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
 import * as fc from 'fast-check';
 import React from 'react';
 import {device} from '@deck.gl/test-utils/vitest';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {onTestFinished, describe, expect, it, vi} from 'vitest';
 
 import {createRoot, roots, unmountAtNode} from '@deck.gl/react/reconciler/renderer';
 import {createLayerComponent, createViewComponent} from '@deck.gl/react/wrappers/factories';
 import type {ReconcilerRoot, RootElement} from '@deck.gl/react/reconciler/types';
-import {createTestRoot} from './test-renderer';
+import {createTestRoot as mountTestRoot} from './test-renderer';
 import {TestWidget} from './test-widget';
 
 /**
@@ -21,30 +21,22 @@ import {TestWidget} from './test-widget';
  * Use createTestRoot() when you need full deck.gl integration
  */
 function createTestRootElement(): RootElement {
-  return {} as RootElement;
+  const element = {} as RootElement;
+  onTestFinished(() => unmountAtNode(element));
+  return element;
+}
+
+function createTestRoot() {
+  const fixture = mountTestRoot();
+  onTestFinished(fixture.unmount);
+  return fixture;
 }
 
 function getRootElement(root: ReconcilerRoot): RootElement {
-  const entry = [...roots.entries()].find(([, candidate]) => candidate === root);
-  if (!entry) {
-    throw new Error('Root element not found');
-  }
-  return entry[0];
+  return root.containerInfo.element;
 }
 
 describe('renderer', () => {
-  afterEach(() => {
-    // Clean up all roots after each test to prevent worker teardown issues
-    const allRoots = [...roots.keys()];
-    for (const node of allRoots) {
-      try {
-        unmountAtNode(node);
-      } catch {
-        // Ignore errors during cleanup
-      }
-    }
-  });
-
   describe('createRoot()', () => {
     it('calling createRoot twice on same node returns same root', () => {
       // Arrange
@@ -68,7 +60,7 @@ describe('renderer', () => {
 
       // Assert
       expect(root2.store).toBe(root1.store);
-      expect(root2.container).toBe(root1.container);
+      expect(root2.containerInfo).toBe(root1.containerInfo);
     });
 
     it('different nodes get different roots', () => {
@@ -82,7 +74,7 @@ describe('renderer', () => {
 
       // Assert
       expect(root2).not.toBe(root1);
-      expect(root2.container).not.toBe(root1.container);
+      expect(root2.containerInfo).not.toBe(root1.containerInfo);
     });
 
     it('different nodes get isolated stores', () => {
@@ -233,6 +225,7 @@ describe('renderer', () => {
     it('creates a plain Deck root without inspecting interleaved', () => {
       const canvas = document.createElement('canvas');
       const root = createRoot(canvas);
+      onTestFinished(root.unmount);
 
       expect(() => root.configure({canvas, device, interleaved: true} as never)).not.toThrow();
       expect(root.store.getState().deckgl).toBeInstanceOf(Deck);
@@ -331,19 +324,16 @@ describe('renderer', () => {
     it('should finalize deckgl and remove root from map', () => {
       // Arrange
       const {root, deck} = createTestRoot();
-      const rootElement = [...roots.keys()].find(k => roots.get(k) === root);
-      if (!rootElement) {
-        throw new Error('Root element not found');
-      }
+      const rootElement = getRootElement(root);
 
-      expect(roots.has(rootElement)).toBeTruthy();
+      expect(roots.get(rootElement)).toBe(root);
 
       // Act
       unmountAtNode(rootElement);
 
       // Assert
       expect(deck.finalize).toHaveBeenCalledOnce();
-      expect(roots.has(rootElement)).toBeFalsy();
+      expect(roots.get(rootElement)).toBeUndefined();
       expect(root.store.getState().deckgl).toBeNull();
     });
 
@@ -357,7 +347,7 @@ describe('renderer', () => {
 
       expect(first.deck.finalize).toHaveBeenCalledOnce();
       expect(second.deck.finalize).not.toHaveBeenCalled();
-      expect(roots.has(firstNode)).toBe(false);
+      expect(roots.get(firstNode)).toBeUndefined();
       expect(roots.get(secondNode)).toBe(second.root);
       expect(second.root.store.getState().deckgl).toBe(second.deck);
     });
@@ -404,7 +394,7 @@ describe('renderer', () => {
 
       // Act & Assert
       expect(() => unmountAtNode(node)).not.toThrow();
-      expect(roots.has(node)).toBeFalsy();
+      expect(roots.get(node)).toBeUndefined();
     });
   });
 
@@ -451,7 +441,7 @@ describe('renderer', () => {
 
       expect(first.deck.finalize).toHaveBeenCalledOnce();
       expect(first.root.store.getState().deckgl).toBeNull();
-      expect(roots.has(firstNode)).toBe(false);
+      expect(roots.get(firstNode)).toBeUndefined();
       expect(roots.get(secondNode)).toBe(second.root);
       expect(second.root.store.getState().deckgl).toBe(second.deck);
       expect(second.deck.getLayerIds()).toStrictEqual(['second-layer']);
@@ -788,7 +778,7 @@ describe('renderer', () => {
           return (
             allRoots.every(root => root === firstRoot) &&
             allRoots.every(root => root.store === firstRoot.store) &&
-            allRoots.every(root => root.container === firstRoot.container)
+            allRoots.every(root => root.containerInfo === firstRoot.containerInfo)
           );
         })
       );
@@ -809,10 +799,7 @@ describe('renderer', () => {
     it('should complete cleanup even when finalize throws', () => {
       // Arrange
       const {root, deck} = createTestRoot();
-      const rootElement = [...roots.keys()].find(k => roots.get(k) === root);
-      if (!rootElement) {
-        throw new Error('Root element not found');
-      }
+      const rootElement = getRootElement(root);
 
       // Make finalize throw
       deck.finalize.mockImplementation(() => {
@@ -829,7 +816,7 @@ describe('renderer', () => {
 
         // But cleanup still completes (try-finally ensures this)
         // Root IS removed even when finalize throws
-        expect(roots.has(rootElement)).toBeFalsy();
+        expect(roots.get(rootElement)).toBeUndefined();
       } finally {
         consoleErrorSpy.mockRestore();
       }

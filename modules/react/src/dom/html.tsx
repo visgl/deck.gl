@@ -5,24 +5,17 @@
 // Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
 
 import * as React from 'react';
-import {useContext, useEffect, useMemo, useRef, useState} from 'react';
-import type {CSSProperties, ReactNode} from 'react';
+import {useContext, useMemo} from 'react';
+import type {CSSProperties, ReactElement, ReactNode} from 'react';
 import type {MapViewState, Viewport} from '@deck.gl/core';
+import type {DeckConnection} from './deck-connection';
+import {Dom, type DomNode, type MountedReactContent} from '@vis.gl/react-fiber';
 import {
   MapViewContext,
   type MapView,
   type MapViewState as MapViewContextState
 } from '@vis.gl/react-fiber/context';
 import type {DeckGLRenderer} from '../shared/store';
-import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
-import type {DeckConnection} from './deck-connection';
-// Through the reconciler entry, so the CommonJS bundles share one copy
-import {
-  _mountReactContent as mountReactContent,
-  _useOptionalContextBridge as useOptionalContextBridge,
-  _useRethrowContentError as useRethrowContentError,
-  type _MountedReactContent as MountedReactContent
-} from '../reconciler/index';
 import {
   HtmlViewContext,
   findViewport,
@@ -131,8 +124,8 @@ export type HtmlProps<ViewStateT = MapViewState> = {
    */
   children?: ReactNode | ((viewState: ViewStateT) => ReactNode);
   /**
-   * Places the element in this view's area. Default: over the whole canvas. The view hooks inside
-   * `<Html>` use this view too.
+   * Overrides the enclosing view component for placement and the view hooks inside `<Html>`.
+   * Outside a view component, the element covers the whole canvas by default.
    */
   viewId?: string;
   /**
@@ -351,151 +344,113 @@ function ViewStateChildren<ViewStateT>({render}: {render: (viewState: ViewStateT
  */
 export function Html<ViewStateT = MapViewState>({
   children,
-  viewId,
-  position,
-  center,
-  behind,
-  pointerEvents = 'auto',
-  className,
-  style
-}: HtmlProps<ViewStateT>): null {
-  const connection = useDeckConnection('Html');
-  const Bridge = useOptionalContextBridge();
-  const onContentError = useRethrowContentError();
-  /** The element the children render into. Created once, and never on the server. */
-  const [element] = useState<HTMLDivElement | null>(() => {
-    if (typeof document === 'undefined') {
-      return null;
-    }
-    const host = document.createElement('div');
-    host.setAttribute(HTML_HOST_ATTRIBUTE, '');
-    return host;
-  });
-  /**
-   * The element inside {@link element} that the children render into. It has no box of its own
-   * (`display: contents`), so the children lay out in the element, and it carries the content's
-   * `pointer-events`, which they inherit.
-   */
-  const [contentElement] = useState<HTMLDivElement | null>(() => {
-    if (!element) {
-      return null;
-    }
-    const wrapper = document.createElement('div');
-    wrapper.style.display = 'contents';
-    element.append(wrapper);
-    return wrapper;
-  });
-  /** The latest placement props, for placing after a frame. */
-  const placement = useRef<Placement>({viewId, position, center, behind});
-  /** What placement last did to the element. */
-  const placedState = useRef<Placed>(createPlaced());
-  /** The mounted children. */
-  const mounted = useRef<MountedReactContent | null>(null);
-  /** The styles last applied from `style`, so removed keys can be cleared. */
-  const appliedStyle = useRef<Partial<CSSStyleDeclaration>>({});
-  /** The latest children, with the view context. */
-  const content = useRef<ReactNode>(null);
-  /** False while a Suspense boundary hides the tree around `<Html>`. */
-  const revealed = useRef(true);
-  /** Whether the children render visible, which needs a placed element and a shown tree. */
-  const shown = useRef(false);
+  ...props
+}: HtmlProps<ViewStateT>): ReactElement {
+  useDeckConnection('Html');
+  return (
+    <Dom {...props}>
+      {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+    </Dom>
+  );
+}
 
-  /**
-   * Renders the latest children, hidden in an `Activity` while the element is hidden. Before
-   * React 19.2, which has no `Activity`, they stay rendered while it is hidden.
-   */
-  const renderContent = () => {
-    const tree = Activity ? (
-      <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>
-    ) : (
-      content.current
-    );
-    if (mounted.current) {
-      mounted.current.update(tree);
-    } else if (contentElement) {
-      mounted.current = mountReactContent(contentElement, tree, Bridge, onContentError);
-    }
-  };
+/** Deck interprets the placement props forwarded by Html. A bare Dom only requests behind. */
+export type HtmlDeclaration = DomNode & {props: Omit<HtmlProps, 'children'>};
 
-  /**
-   * Places the element and hides it when it can't be placed. While it is hidden, the children are
-   * in a hidden `Activity`: React cleans up their effects and runs them again once they are shown,
-   * so content that measures itself never reads the hidden element's empty box. Before React 19.2
-   * it can.
-   */
-  const place = () => {
-    if (!element) {
+export type HtmlRoot = {
+  update(declaration: HtmlDeclaration, parentViewId?: string): void;
+  hide(): void;
+  unmount(): void;
+};
+
+/** Created by the reconciler on the first visible commit, never during speculative renders. */
+export function createHtmlRoot(connection: DeckConnection): HtmlRoot {
+  const element = document.createElement('div');
+  element.setAttribute(HTML_HOST_ATTRIBUTE, '');
+  // The content inherits pointer events without adding a layout box over the canvas.
+  const wrapper = document.createElement('div');
+  wrapper.style.display = 'contents';
+  element.append(wrapper);
+
+  const placed = createPlaced();
+  let current: HtmlDeclaration | undefined;
+  let placement: Placement = {};
+  let mounted: MountedReactContent | undefined;
+  let unsubscribe: (() => void) | undefined;
+  let visible = false;
+
+  function render(show: boolean) {
+    visible = show;
+    element.hidden = !show;
+    // Hidden Activity children can still render. Wait for a usable viewport on first mount.
+    if (!current || (!show && !mounted)) {
       return;
     }
-    const placed =
-      revealed.current && placeElement(element, connection, placement.current, placedState.current);
-    if (element.hidden === placed) {
-      element.hidden = !placed;
-    }
-    if (placed !== shown.current) {
-      shown.current = placed;
-      renderContent();
-    }
-  };
-
-  useIsomorphicLayoutEffect(() => {
-    placement.current = {viewId, position, center, behind};
-    if (!element) {
-      return;
-    }
-    element.className = className ?? '';
-    for (const key of Object.keys(appliedStyle.current)) {
-      if (!style || !(key in style)) {
-        (element.style as unknown as Record<string, string>)[key] = '';
-      }
-    }
-    appliedStyle.current = {...style};
-    // The element covers its view, so it lets input through to the canvas. Its content takes it.
-    Object.assign(element.style, style, {position: 'absolute', pointerEvents: 'none'});
-    if (contentElement) {
-      contentElement.style.pointerEvents = pointerEvents ?? '';
-    }
-    forgetPlacedStyles(placedState.current);
-    // Place now too: a prop that moves the element applies without waiting for a frame
-    place();
-  });
-
-  // Place after each frame. React also runs this cleanup when a Suspense boundary hides the tree
-  // around `<Html>`. The element and its children are outside that tree, so React can't hide
-  // them: hide them here. The effect runs again when the tree is shown.
-  useIsomorphicLayoutEffect(() => {
-    if (!element) {
-      return undefined;
-    }
-    revealed.current = true;
-    place();
-    const unsubscribe = connection.subscribe(place);
-    return () => {
-      unsubscribe();
-      revealed.current = false;
-      place();
-    };
-  }, [connection, element]);
-
-  useIsomorphicLayoutEffect(() => {
-    content.current = (
-      <HtmlViewContext.Provider value={viewId}>
-        <MapViewProvider>
-          {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
-        </MapViewProvider>
+    const content = (
+      <HtmlViewContext.Provider value={placement.viewId}>
+        <MapViewProvider>{current.content}</MapViewProvider>
       </HtmlViewContext.Provider>
     );
-    renderContent();
-  });
+    // Before React 19.2, which has no `Activity`, hidden children stay rendered.
+    const tree = Activity ? (
+      <Activity mode={show ? 'visible' : 'hidden'}>{content}</Activity>
+    ) : (
+      content
+    );
+    if (mounted) {
+      mounted.update(tree);
+    } else {
+      mounted = current.mount(wrapper, tree);
+    }
+  }
 
-  useEffect(
-    () => () => {
-      mounted.current?.unmount();
-      mounted.current = null;
-      element?.remove();
+  function place(changed = false) {
+    if (!current || !unsubscribe) {
+      return;
+    }
+    const show =
+      (placement.viewId !== undefined || connection.getViewports().length > 0) &&
+      placeElement(element, connection, placement, placed);
+    if (changed || show !== visible) {
+      render(show);
+    }
+  }
+
+  return {
+    update(declaration, parentViewId) {
+      const {props} = declaration;
+      const viewId = props.viewId ?? parentViewId;
+      if (current === declaration && placement.viewId === viewId && unsubscribe) {
+        return;
+      }
+      unsubscribe ??= connection.subscribe(place);
+      if (current !== declaration) {
+        element.className = props.className ?? '';
+        for (const key of Object.keys(current?.props.style ?? {})) {
+          if (!props.style || !(key in props.style)) {
+            (element.style as unknown as Record<string, string>)[key] = '';
+          }
+        }
+        Object.assign(element.style, props.style, {position: 'absolute', pointerEvents: 'none'});
+        wrapper.style.pointerEvents = props.pointerEvents ?? 'auto';
+        forgetPlacedStyles(placed);
+      }
+      current = declaration;
+      placement = {...props, viewId};
+      place(true);
     },
-    [element]
-  );
-
-  return null;
+    hide() {
+      unsubscribe?.();
+      unsubscribe = undefined;
+      if (visible) {
+        render(false);
+      }
+    },
+    unmount() {
+      unsubscribe?.();
+      unsubscribe = undefined;
+      mounted?.unmount();
+      element.remove();
+    }
+  };
 }

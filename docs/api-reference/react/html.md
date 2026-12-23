@@ -60,7 +60,15 @@ A React Map GL 8.2 `<Map>` follows the view's camera without a function. See [Re
 
 #### `viewId` (string, optional) {#viewid}
 
-Places the element in this view's area. Default: over the whole canvas.
+Places the element in the named view. By default, `<Html>` uses the nearest enclosing [view component](components.md#props-and-rendering) or [`<deckView>`](native-elements.md#deckview). With no enclosing view, it covers the whole canvas. An explicit `viewId` takes precedence.
+
+```tsx
+import {MapView} from '@deck.gl/react/core';
+
+<MapView id="inset" width="25%" height="25%">
+  <Html>Inset map</Html>
+</MapView>
+```
 
 The [view hooks](hooks.md) inside `<Html>` read this view when they are called without a `viewId`.
 
@@ -92,7 +100,7 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 
 ## Remarks
 
-- The element is hidden until deck.gl has drawn the view it is placed in. While it is hidden, its children render in a hidden [`Activity`](https://react.dev/reference/react/Activity): their effects run once the element is shown, so content that measures itself sees its laid-out size. React 19.0 and 19.1 have no `Activity`, so there the children render, and run their effects, while the element is still hidden.
+- The element is hidden until deck.gl has drawn its view, and its children first mount then, so content that measures itself sees its laid-out size. If the view goes away, the children keep their state in a hidden [`Activity`](https://react.dev/reference/react/Activity), and their effects run again when the view returns. React 19.0 and 19.1 have no `Activity`, so there the children stay rendered, with their effects, while the element is hidden.
 - On a [map root](deckgl.md#map-root-properties), deck.gl draws only after its overlay is added to the map. Add the overlay with the [`map`](deckgl.md#map) prop, or from a component outside `<Html>`: an effect inside `<Html>` that adds it never runs, and the map stays empty.
 - Elements without `behind` stack in the order they were mounted, below deck.gl's widgets. Elements mounted in one render follow the tree order. To change the stacking later, such as after reordering `<Html>` siblings, set `zIndex` in `style`.
 - Inside a `Suspense` boundary that shows its fallback, the element is hidden too, and its children keep their state.

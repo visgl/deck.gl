@@ -101,11 +101,11 @@ test('CommonJS entries share stateful modules instead of inlining copies', async
     .map(([module, names]) => `${module}: ${names.join(', ')}`);
   expect(duplicated, 'modules inlined by more than one entry').toEqual([]);
 
-  // The renderer, its roots registry and error boundary class live only in `/reconciler`.
+  // The renderer and its roots registry live only in `/reconciler`.
   expect(owners.get('reconciler/renderer.ts')).toEqual(['dist/reconciler/index.cjs']);
-  expect(owners.get('reconciler/error-boundary.tsx')).toEqual(['dist/reconciler/index.cjs']);
+  expect(owners.has('reconciler/error-boundary.tsx')).toBe(false);
   // So do the React widget UI's mounted roots, renderers and renderer prop key.
-  expect(owners.get('dom/mount-react-content.tsx')).toEqual(['dist/reconciler/index.cjs']);
+  expect(owners.has('dom/mount-react-content.tsx')).toBe(false);
   expect(owners.get('dom/widget-content.tsx')).toEqual(['dist/reconciler/index.cjs']);
   expect(requires.get('dist/index.cjs')).toEqual(['./reconciler/index.cjs']);
   // The map roots reuse the main entry's root component.
