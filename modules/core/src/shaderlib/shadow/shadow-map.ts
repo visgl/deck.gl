@@ -53,7 +53,7 @@ export const shadowMap = {
 
 /**
  * Receiver tint. Every casting light's occlusion is averaged, as the legacy `_shadow` path did,
- * and mixes the final color toward `deckShadowMap.color`.
+ * and composites `deckShadowMap.color` over the final color, so transparent layers show shadows.
  * TODO: move the factor into each light's direct term once the RFC settles attenuation.
  */
 const RECEIVER_WGSL = /* wgsl */ `
@@ -67,8 +67,12 @@ if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.direct
     occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, position.xyz, normal, viewDepth);
   }
   occlusion /= f32(shadow.directionalLightCount);
-  (*color) = vec4f(mix((*color).rgb, deckShadowMap.color.rgb,
-    occlusion * deckShadowMap.color.a), (*color).a);
+  let shadowAlpha = occlusion * deckShadowMap.color.a;
+  let blendedAlpha = shadowAlpha + (*color).a * (1.0 - shadowAlpha);
+  if (blendedAlpha > 0.0) {
+    (*color) = vec4f(mix((*color).rgb, deckShadowMap.color.rgb, shadowAlpha / blendedAlpha),
+      blendedAlpha);
+  }
 }
 `;
 
@@ -85,7 +89,11 @@ if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.direct
     occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, position.xyz, normal, viewDepth);
   }
   occlusion /= float(shadow.directionalLightCount);
-  color = vec4(mix(color.rgb, deckShadowMap.color.rgb, occlusion * deckShadowMap.color.a), color.a);
+  float shadowAlpha = occlusion * deckShadowMap.color.a;
+  float blendedAlpha = shadowAlpha + color.a * (1.0 - shadowAlpha);
+  if (blendedAlpha > 0.0) {
+    color = vec4(mix(color.rgb, deckShadowMap.color.rgb, shadowAlpha / blendedAlpha), blendedAlpha);
+  }
 }
 `;
 
