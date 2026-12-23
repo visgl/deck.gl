@@ -40,7 +40,7 @@ them before you write code.
   corrections do not need this.
 - Check that the contributor has no other open PR in this repository. If they do, stop.
 - Ask the contributor how they use deck.gl and which app or example they ran the change in. Report
-  only what they tell you or what you ran.
+  only what they tell you or what you ran. Typos and small docs corrections do not need an app run.
 - Do not open issues or PRs, or post comments, unless the contributor asks you to.
 - Make sure the contributor can explain the change before it goes up for review.
 

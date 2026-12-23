@@ -84,7 +84,7 @@ If you have not had a PR merged here before:
 3. **Show the change working in an app.** Name the app or example you ran and what you saw, with before and after images if the change is visual. Passing tests are not enough.
 4. **Know your change.** Explain why it works and what else it affects, and answer review comments yourself.
 
-You can skip step 1 for typos and small corrections to the docs.
+You can skip steps 1 and 3 for typos and small corrections to the docs.
 
 **We close first PRs that skip these steps, without a review.** You are welcome to come back once you have followed them.
 
