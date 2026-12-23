@@ -6,6 +6,7 @@ import {test, expect} from 'vitest';
 import {Deck, OrthographicView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {CollisionFilterExtension} from '@deck.gl/extensions';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 /** Canvas size in CSS pixels. */
 const WIDTH = 320;
@@ -49,7 +50,7 @@ test('CollisionFilterEffect#fade of partly covered points is stable during a pan
     ] as Datum[];
   });
   const deck = new Deck({
-    gl: gl!,
+    device: webgl2Adapter.attach(gl!),
     width: WIDTH,
     height: HEIGHT,
     useDevicePixels: false,
