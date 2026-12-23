@@ -29,7 +29,6 @@ export type GoogleMapsOverlayProps = Omit<
   DeckProps,
   | 'width'
   | 'height'
-  | 'gl'
   | 'deviceProps'
   | 'parent'
   | 'canvas'

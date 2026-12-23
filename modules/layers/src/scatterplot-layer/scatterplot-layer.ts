@@ -143,18 +143,6 @@ type _ScatterplotLayerProps<DataT> = ScatterplotColumnProps & {
    * @default [0, 0]
    */
   getPixelOffset?: Accessor<DataT, Readonly<[number, number]>>;
-  /**
-   * @deprecated Use `getLineWidth` instead
-   */
-  strokeWidth?: number;
-  /**
-   * @deprecated Use `stroked` instead
-   */
-  outline?: boolean;
-  /**
-   * @deprecated Use `getFillColor` and `getLineColor` instead
-   */
-  getColor?: Accessor<DataT, Color>;
 };
 
 const defaultProps: DefaultProps<ScatterplotLayerProps> = {
@@ -199,12 +187,7 @@ const defaultProps: DefaultProps<ScatterplotLayerProps> = {
   radii: {type: 'object', value: null, optional: true},
   fillColors: {type: 'object', value: null, optional: true},
   lineColors: {type: 'object', value: null, optional: true},
-  lineWidths: {type: 'object', value: null, optional: true},
-
-  // deprecated
-  strokeWidth: {deprecatedFor: 'getLineWidth'},
-  outline: {deprecatedFor: 'stroked'},
-  getColor: {deprecatedFor: ['getFillColor', 'getLineColor']}
+  lineWidths: {type: 'object', value: null, optional: true}
 };
 
 /** Render circles at given coordinates. */
@@ -458,11 +441,11 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
         model,
         this.context.renderPass,
         offset => model.shaderInputs.setProps({scatterplot: {rowIndexOffset: offset}}),
-        opts.modelDrawOptions,
+        this.getModelDrawOptions(model, opts),
         this.getNumInstances()
       );
     } else {
-      model.draw(this.context.renderPass, opts.modelDrawOptions);
+      model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 

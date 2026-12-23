@@ -35,28 +35,6 @@ main .container {
 .menu__link {
   line-height: 1.5;
 }
-.example-sidebar-ready > .menu__link,
-.example-sidebar-started > .menu__link,
-.example-sidebar-experimental > .menu__link {
-  justify-content: flex-start;
-  gap: 0.25rem;
-}
-
-.example-sidebar-ready > .menu__link::after {
-  content: '✅';
-  content: '✅' / 'Arrow and SQL port ready';
-}
-
-.example-sidebar-started > .menu__link::after {
-  content: '🚧';
-  content: '🚧' / 'Arrow and SQL port started';
-}
-
-.example-sidebar-experimental > .menu__link::after {
-  content: '🧪';
-  content: '🧪' / 'Experimental example';
-}
-
 .menu__list {
   padding-bottom: 0.5rem;
 }
@@ -76,4 +54,30 @@ html[data-theme='dark'] .docusaurus-highlight-code-line {
   text-align: left;
   font-size: .8rem;
   line-height: 1.4;
+}
+
+/* A looping image beside a section's bullets. The text continues at full width below it. */
+.markdown .feature-loop {
+  float: right;
+  clear: right;
+  width: 48%;
+  margin: 0.25rem 0 1rem 1.5rem;
+  border-radius: 6px;
+}
+
+.markdown h3 {
+  clear: both;
+}
+
+/* Keeps a code block beside the image from running under it. */
+.markdown .feature-loop ~ div {
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .markdown .feature-loop {
+    float: none;
+    width: 100%;
+    margin: 0 0 1rem;
+  }
 }

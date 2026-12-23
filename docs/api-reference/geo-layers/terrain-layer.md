@@ -80,31 +80,32 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {TerrainLayer} from '@deck.gl/geo-layers';
+import {TerrainLayer} from '@deck.gl/react/geo-layers';
 
 function App() {
-  const layer = new TerrainLayer({
-    elevationDecoder: {
-      rScaler: 2,
-      gScaler: 0,
-      bScaler: 0,
-      offset: 0
-    },
-    // Digital elevation model from https://www.usgs.gov/
-    elevationData: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain.png',
-    texture: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain-mask.png',
-    bounds: [-122.5233, 37.6493, -122.3566, 37.8159],
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+    >
+      <TerrainLayer
+        elevationDecoder={{
+          rScaler: 2,
+          gScaler: 0,
+          bScaler: 0,
+          offset: 0
+        }}
+        // Digital elevation model from https://www.usgs.gov/
+        elevationData="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain.png"
+        texture="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/terrain-mask.png"
+        bounds={[-122.5233, 37.6493, -122.3566, 37.8159]}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -132,11 +133,11 @@ new TerrainLayer(...props: TerrainLayerProps[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -233,8 +234,8 @@ Must be supplied when using non-tiled elevation data.
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [TerrainLoader](https://loaders.gl/modules/terrain/docs/api-reference/terrain-loader)
-- [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) if the `texture` prop is supplied
+- [TerrainLoader](https://loaders.gl/docs/modules/terrain/api-reference/terrain-loader)
+- [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) if the `texture` prop is supplied
 
 Note that by default, the `TerrainLoader` parses data using web workers, with code loaded from a [CDN](https://unpkg.com). To change this behavior, see [loaders and workers](../../developer-guide/loading-data.md#loaders-and-web-workers).
 

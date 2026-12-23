@@ -14,6 +14,7 @@ const BASE_LAYER_PROPS = {
   pickable: true,
   visible: false,
   parameters: {},
+  autoDepthBias: false,
   getPolygonOffset: null,
   highlightedObjectIndex: 3,
   autoHighlight: true,

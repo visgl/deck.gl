@@ -4,9 +4,16 @@
 
 // Modeled on drei's <Html> (https://github.com/pmndrs/drei, MIT)
 
-import {Activity, useEffect, useRef, useState} from 'react';
+import * as React from 'react';
+import {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, ReactNode} from 'react';
-import type {MapViewState} from '@deck.gl/core';
+import type {MapViewState, Viewport} from '@deck.gl/core';
+import {
+  MapViewContext,
+  type MapView,
+  type MapViewState as MapViewContextState
+} from '@vis.gl/react-fiber/context';
+import type {DeckGLRenderer} from '../shared/store';
 import {useIsomorphicLayoutEffect} from '../shared/use-isomorphic-layout-effect';
 import type {DeckConnection} from './deck-connection';
 // Through the reconciler entry, so the CommonJS bundles share one copy
@@ -16,7 +23,100 @@ import {
   _useRethrowContentError as useRethrowContentError,
   type _MountedReactContent as MountedReactContent
 } from '../reconciler/index';
-import {HtmlViewContext, findViewport, useDeckConnection, useViewState} from './viewport-hooks';
+import {
+  HtmlViewContext,
+  findViewport,
+  useDeck,
+  useDeckConnection,
+  useViewState
+} from './viewport-hooks';
+
+/** The camera of a deck.gl view as `MapViewContext` publishes it, or `null` if it is not geographic. */
+function toMapViewState(
+  state: (MapViewState & {padding?: Viewport['padding']}) | null
+): MapViewContextState | null {
+  if (
+    !state ||
+    !Number.isFinite(state.longitude) ||
+    !Number.isFinite(state.latitude) ||
+    !Number.isFinite(state.zoom)
+  ) {
+    return null;
+  }
+  const {longitude, latitude, zoom, bearing = 0, pitch = 0, padding} = state;
+  return {
+    longitude,
+    latitude,
+    zoom,
+    bearing,
+    pitch,
+    padding: padding
+      ? {
+          top: padding.top ?? 0,
+          bottom: padding.bottom ?? 0,
+          left: padding.left ?? 0,
+          right: padding.right ?? 0
+        }
+      : undefined
+  };
+}
+
+/**
+ * A `MapView` for one deck.gl view. Its camera comes from the frames the connection captures, and
+ * stays the same object until the view's viewport changes, as `useSyncExternalStore` needs.
+ */
+function createMapView(
+  connection: DeckConnection,
+  instance: DeckGLRenderer,
+  viewId: string | undefined
+): MapView {
+  let lastViewport: Viewport | null = null;
+  let lastState: MapViewContextState | null = null;
+  return {
+    hostType: 'deck',
+    // Map overlays expose their underlying Deck through the same property used for view state. An
+    // overlay removed from its map clears `_deck`; the overlay is the host then.
+    get host() {
+      return ('_deck' in instance ? instance._deck : null) ?? instance;
+    },
+    getViewState() {
+      const viewport = findViewport(connection, viewId);
+      if (viewport !== lastViewport) {
+        lastViewport = viewport;
+        lastState = viewport
+          ? toMapViewState(
+              connection.getViewState(viewport.id) as
+                | (MapViewState & {padding?: Viewport['padding']})
+                | null
+            )
+          : null;
+      }
+      return lastState;
+    },
+    subscribe: connection.subscribe
+  };
+}
+
+/**
+ * Publishes the view to `MapViewContext`. The `MapView` stays the same while the camera moves, so
+ * this does not render again each frame: only the components that read the camera do.
+ */
+function MapViewProvider({children}: {children: ReactNode}) {
+  const connection = useDeckConnection('Html');
+  const instance = useDeck();
+  const viewId = useContext(HtmlViewContext);
+  const view = useMemo(
+    () => (instance ? createMapView(connection, instance, viewId) : null),
+    [connection, instance, viewId]
+  );
+  return <MapViewContext.Provider value={view}>{children}</MapViewContext.Provider>;
+}
+
+/**
+ * React's `Activity`, from React 19.2. Read by a computed name, so bundlers don't report a missing
+ * export on React 19.0 and 19.1.
+ */
+const Activity = (React as Partial<typeof React>)[('Activity' + '') as 'Activity'];
 
 /**
  * Props of `<Html>`.
@@ -49,8 +149,9 @@ export type HtmlProps<ViewStateT = MapViewState> = {
    */
   behind?: boolean;
   /**
-   * CSS `pointer-events` of the element. Default `'none'`, so the canvas keeps getting input. Give
-   * interactive content `pointer-events: auto`, as widgets do.
+   * CSS `pointer-events` of the content. Default `'auto'`, so buttons and links work. The element
+   * itself, which covers its view, never takes input: the canvas gets it everywhere but on the
+   * content. Set `'none'` for content that should not block the canvas, such as a label.
    */
   pointerEvents?: CSSProperties['pointerEvents'];
   /** Class name of the element. */
@@ -254,7 +355,7 @@ export function Html<ViewStateT = MapViewState>({
   position,
   center,
   behind,
-  pointerEvents = 'none',
+  pointerEvents = 'auto',
   className,
   style
 }: HtmlProps<ViewStateT>): null {
@@ -269,6 +370,20 @@ export function Html<ViewStateT = MapViewState>({
     const host = document.createElement('div');
     host.setAttribute(HTML_HOST_ATTRIBUTE, '');
     return host;
+  });
+  /**
+   * The element inside {@link element} that the children render into. It has no box of its own
+   * (`display: contents`), so the children lay out in the element, and it carries the content's
+   * `pointer-events`, which they inherit.
+   */
+  const [contentElement] = useState<HTMLDivElement | null>(() => {
+    if (!element) {
+      return null;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'contents';
+    element.append(wrapper);
+    return wrapper;
   });
   /** The latest placement props, for placing after a frame. */
   const placement = useRef<Placement>({viewId, position, center, behind});
@@ -285,20 +400,28 @@ export function Html<ViewStateT = MapViewState>({
   /** Whether the children render visible, which needs a placed element and a shown tree. */
   const shown = useRef(false);
 
-  /** Renders the latest children, hidden in an `Activity` while the element is hidden. */
+  /**
+   * Renders the latest children, hidden in an `Activity` while the element is hidden. Before
+   * React 19.2, which has no `Activity`, they stay rendered while it is hidden.
+   */
   const renderContent = () => {
-    const tree = <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>;
+    const tree = Activity ? (
+      <Activity mode={shown.current ? 'visible' : 'hidden'}>{content.current}</Activity>
+    ) : (
+      content.current
+    );
     if (mounted.current) {
       mounted.current.update(tree);
-    } else if (element) {
-      mounted.current = mountReactContent(element, tree, Bridge, onContentError);
+    } else if (contentElement) {
+      mounted.current = mountReactContent(contentElement, tree, Bridge, onContentError);
     }
   };
 
   /**
    * Places the element and hides it when it can't be placed. While it is hidden, the children are
    * in a hidden `Activity`: React cleans up their effects and runs them again once they are shown,
-   * so content that measures itself never reads the hidden element's empty box.
+   * so content that measures itself never reads the hidden element's empty box. Before React 19.2
+   * it can.
    */
   const place = () => {
     if (!element) {
@@ -327,7 +450,11 @@ export function Html<ViewStateT = MapViewState>({
       }
     }
     appliedStyle.current = {...style};
-    Object.assign(element.style, style, {position: 'absolute', pointerEvents});
+    // The element covers its view, so it lets input through to the canvas. Its content takes it.
+    Object.assign(element.style, style, {position: 'absolute', pointerEvents: 'none'});
+    if (contentElement) {
+      contentElement.style.pointerEvents = pointerEvents ?? '';
+    }
     forgetPlacedStyles(placedState.current);
     // Place now too: a prop that moves the element applies without waiting for a frame
     place();
@@ -353,7 +480,9 @@ export function Html<ViewStateT = MapViewState>({
   useIsomorphicLayoutEffect(() => {
     content.current = (
       <HtmlViewContext.Provider value={viewId}>
-        {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+        <MapViewProvider>
+          {typeof children === 'function' ? <ViewStateChildren render={children} /> : children}
+        </MapViewProvider>
       </HtmlViewContext.Provider>
     );
     renderContent();

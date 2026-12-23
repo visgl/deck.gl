@@ -387,7 +387,9 @@ export default abstract class AggregationLayer<
       this.state.aggregatorViewport &&
       !this.state.clipByInstance &&
       // Globe clipping already uses camera-independent Mercator bounds from ClipExtension.
-      !(this.state.aggregatorViewport instanceof GlobeViewport)
+      !(this.state.aggregatorViewport instanceof GlobeViewport) &&
+      // ClipExtension projects the entire custom outline, including its fallback bounds.
+      !project.isCustomProjection(this.state.aggregatorViewport)
     ) {
       const bounds = (this.props as this['props'] & {clipBounds: number[]}).clipBounds;
       if (bounds) {
@@ -438,6 +440,35 @@ export default abstract class AggregationLayer<
   abstract onAttributeChange(id: string): void;
 
   initializeState(): void {}
+
+  /**
+   * Returns the common-space origin that the GPU aggregators measure positions from.
+   *
+   * On Web Mercator the `project` module offsets positions from an origin rounded to 32-bit
+   * floats. Which origin depends on the coordinate system: geographic input uses the rounded
+   * longitude and latitude, Cartesian input the rounded center. CPU aggregation must subtract
+   * the same origin, or points within about a meter of a cell edge land in different cells.
+   * Globe and custom projections keep the rounded viewport center.
+   * @param viewport The aggregation viewport built from the data centroid.
+   */
+  protected getAggregationOriginCommon(viewport: Viewport): [number, number] {
+    if (
+      viewport.isGeospatial &&
+      !(viewport instanceof GlobeViewport) &&
+      !project.isCustomProjection(viewport)
+    ) {
+      // Same project props as LayersPass passes to the aggregator at draw time
+      const {commonOrigin} = project.getUniforms({
+        viewport,
+        modelMatrix: this.props.modelMatrix,
+        coordinateSystem: this.props.coordinateSystem,
+        coordinateOrigin: this.props.coordinateOrigin,
+        sourceCrs: this.internalState!.sourceCrs
+      }) as {commonOrigin: number[]};
+      return [commonOrigin[0], commonOrigin[1]];
+    }
+    return [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
+  }
 
   /** Projects a (preprojected) position to common space using the given viewport.
    * Used by CPUAggregators to convert packed position attributes to aggregation common space.

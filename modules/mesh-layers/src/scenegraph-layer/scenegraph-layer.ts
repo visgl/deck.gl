@@ -108,8 +108,6 @@ type _ScenegraphLayerProps<DataT> = {
     | PBRLightingEnvironment
     | ((context: {
         device?: Device;
-        /** @deprecated Use `device.handle`. */
-        gl?: WebGL2RenderingContext;
         layer: ScenegraphLayer<DataT>;
       }) => PBREnvironment | PBRLightingEnvironment);
 
@@ -254,7 +252,6 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
 
   initializeState() {
     const attributeManager = this.getAttributeManager();
-    const supportsTransitions = this.context.device.type !== 'webgpu';
     // attributeManager is always defined for primitive layers
     attributeManager!.addInstanced({
       instancePositions: {
@@ -263,7 +260,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         fp64: this.use64bitPositions(),
         ...this.usePositionTransforms(),
         accessor: 'getPosition',
-        transition: supportsTransitions
+        transition: true
       },
       instanceColors: {
         type: 'unorm8',
@@ -271,7 +268,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         accessor: 'getColor',
         semanticType: 'color',
         defaultValue: DEFAULT_COLOR,
-        transition: supportsTransitions
+        transition: true
       },
       instanceModelMatrix: MATRIX_ATTRIBUTES
     });
@@ -519,7 +516,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   private _getEnvironment(): PBREnvironment | PBRLightingEnvironment | undefined {
     const environment = this.props._imageBasedLightingEnvironment;
     return typeof environment === 'function'
-      ? environment({device: this.context.device, gl: this.context.gl, layer: this})
+      ? environment({device: this.context.device, layer: this})
       : environment;
   }
 
@@ -606,11 +603,11 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           model,
           renderPass,
           offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
-          opts.modelDrawOptions,
+          this.getModelDrawOptions(model, opts),
           numInstances
         );
       } else {
-        model.draw(renderPass, opts.modelDrawOptions);
+        model.draw(renderPass, this.getModelDrawOptions(model, opts));
       }
     }
 

@@ -37,7 +37,7 @@ const scatterplotLayer = new ScatterplotLayer({
   data: 'https://github.com/visgl/deck.gl-data/blob/master/website/bart-stations.json',
   getRadius: d => Math.sqrt(d.entries) / 100,
   getPosition: d => d.coordinates,
-  getColor: [255, 228, 0],
+  getFillColor: [255, 228, 0],
 });
 ```
 

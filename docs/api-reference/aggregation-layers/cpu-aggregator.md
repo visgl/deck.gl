@@ -25,9 +25,9 @@ const aggregator = new CPUAggregator({
 });
 
 const position = new Attribute(device, {id: 'position', size: 1});
-position.setData({value: new Float32Array(...)});
+position.setData({value: new Float32Array(/* ... */)});
 const weight = new Attribute(device, {id: 'weight', size: 1});
-position.setData({value: new Float32Array(...)});
+position.setData({value: new Float32Array(/* ... */)});
 
 aggregator.setProps({
   pointCount: data.length,

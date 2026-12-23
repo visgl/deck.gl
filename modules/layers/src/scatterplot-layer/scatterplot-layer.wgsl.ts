@@ -13,7 +13,7 @@ struct ScatterplotUniforms {
   lineWidthMinPixels: f32,
   lineWidthMaxPixels: f32,
   stroked: f32,
-  filled: i32,
+  filled: f32,
   antialiasing: i32,
   billboard: i32,
   radiusUnits: i32,
@@ -162,7 +162,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
       scatterplot.antialiasing != 0
     );
 
-    if (scatterplot.filled != 0) {
+    if (scatterplot.filled > 0.5) {
       fragColor = mix(varyings.vFillColor, varyings.vLineColor, isLine);
     } else {
       if (isLine == 0.0) {
@@ -170,7 +170,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
       }
       fragColor = vec4<f32>(varyings.vLineColor.rgb, varyings.vLineColor.a * isLine);
     }
-  } else if (scatterplot.filled == 0) {
+  } else if (scatterplot.filled < 0.5) {
     discard;
   } else {
     fragColor = varyings.vFillColor;
