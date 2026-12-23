@@ -33,7 +33,8 @@ const INITIAL_VIEW_STATE = {
 };
 
 new Deck({
-  views: new GlobeView(),
+  // Without a resolution, a polygon that covers the entire earth has no area on the globe
+  views: new GlobeView({resolution: 36}),
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [

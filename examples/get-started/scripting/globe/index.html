@@ -30,7 +30,8 @@ const INITIAL_VIEW_STATE = {
 const deckgl = new deck.DeckGL({
   container: 'container',
 
-  views: new deck._GlobeView(),
+  // Without a resolution, a polygon that covers the entire earth has no area on the globe
+  views: new deck._GlobeView({resolution: 36}),
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [
