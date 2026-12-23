@@ -67,6 +67,7 @@ export default class MaskPass extends LayersPass {
         ...options,
         clearCanvas: false,
         clearColor: undefined,
+        clearViews: false,
         colorMask,
         framebuffer: this.fbo,
         pass: 'mask'
@@ -74,7 +75,14 @@ export default class MaskPass extends LayersPass {
       return;
     }
     const clearColor = [255, 255, 255, 255];
-    super.render({...options, clearColor, colorMask, framebuffer: this.fbo, pass: 'mask'});
+    super.render({
+      ...options,
+      clearColor,
+      clearViews: false,
+      colorMask,
+      framebuffer: this.fbo,
+      pass: 'mask'
+    });
   }
 
   /** Attachment clears affect every channel; use a draw to reset only the selected channel. */

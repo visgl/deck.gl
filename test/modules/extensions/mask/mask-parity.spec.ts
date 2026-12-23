@@ -151,6 +151,74 @@ describe.each(['webgl', 'webgpu'] as const)('MaskExtension %s', type => {
   );
 });
 
+test('MaskExtension does not clear the mask with the view', async () => {
+  const size = 128;
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const device = await luma.createDevice({
+    type: 'webgl',
+    adapters: [webgl2Adapter],
+    createCanvasContext: {container, width: size, height: size, useDevicePixels: false}
+  });
+  const gl = (device as WebGLDevice).gl;
+  const mask = new SolidPolygonLayer({
+    id: 'triangle-mask',
+    operation: 'mask',
+    data: [
+      [
+        [-40, -40],
+        [40, -40],
+        [0, 40]
+      ]
+    ],
+    getPolygon: polygon => polygon
+  });
+  const masked = new SolidPolygonLayer({
+    id: 'masked-square',
+    data: [
+      [
+        [-60, -60],
+        [60, -60],
+        [60, 60],
+        [-60, 60]
+      ]
+    ],
+    getPolygon: polygon => polygon,
+    getFillColor: [255, 0, 0],
+    maskId: mask.id,
+    extensions: [new MaskExtension()]
+  });
+  const countPixels = (clear: boolean) =>
+    new Promise<number>((resolve, reject) => {
+      const deck = new Deck({
+        device,
+        parent: container,
+        width: size,
+        height: size,
+        useDevicePixels: false,
+        views: new OrthographicView({clear}),
+        initialViewState: {target: [0, 0, 0], zoom: 0},
+        layers: [mask.clone({}), masked.clone({})],
+        onError: reject,
+        onAfterRender: () => {
+          const pixels = new Uint8Array(size * size * 4);
+          gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          deck.finalize();
+          resolve(pixels.filter((value, index) => index % 4 === 0 && value === 255).length);
+        }
+      });
+    });
+  try {
+    const expected = await countPixels(false);
+    expect(expected).toBeGreaterThan(1000);
+    expect(await countPixels(true)).toBe(expected);
+  } finally {
+    device.destroy();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    container.remove();
+  }
+});
+
 describe.each(['cartesian', 'globe', 'globe-outside'] as const)(
   'MaskExtension %s billboard',
   view => {

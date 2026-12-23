@@ -776,6 +776,17 @@ test('LayersPass#uses the supplied canvas context for viewport and clear passes'
     expect(beginRenderPass.mock.calls[1][0].clearColor).toEqual(expected);
   }
 
+  beginRenderPass.mockClear();
+  layersPass.render({
+    canvasContext,
+    clearViews: false,
+    views: {[viewport.id]: new MapView({id: viewport.id, clear: true})},
+    viewports: [viewport],
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport
+  });
+  expect(beginRenderPass, 'clearViews: false ignores the view').toHaveBeenCalledTimes(1);
+
   beginRenderPass.mockRestore();
   layerManager.finalize();
   framebuffer.destroy();

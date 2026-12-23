@@ -63,6 +63,11 @@ export type LayersPassRenderOptions = {
   clearStack?: boolean;
   clearCanvas?: boolean;
   clearColor?: number[];
+  /**
+   * If false, ignores the `clear` props of the views. Set by passes that draw into offscreen textures.
+   * @default true
+   */
+  clearViews?: boolean;
   /** Interpret View clear colors as 0–1. */
   normalizedColors?: boolean;
   /** Color write channels for layer pipelines and WebGL attachment clears. */
@@ -137,7 +142,14 @@ export default class LayersPass extends Pass {
       parameters.scissorRect = options.scissorRect as NumberArray4;
     }
 
-    const {shaderModuleProps, viewports, views, onViewportActive, clearStack = true} = options;
+    const {
+      shaderModuleProps,
+      viewports,
+      views,
+      onViewportActive,
+      clearStack = true,
+      clearViews = true
+    } = options;
     const pass = options.pass || 'unknown';
     const submitEachRenderPass = this.device.type === 'webgpu';
 
@@ -165,7 +177,7 @@ export default class LayersPass extends Pass {
         onViewportActive?.(viewport);
 
         const drawLayerParams = this._getDrawLayerParams(viewport, options);
-        const view = views && views[viewport.id];
+        const view = clearViews ? views?.[viewport.id] : undefined;
         const subViewports = viewport.subViewports || [viewport];
         // WebGL renders one logical viewport per pass. WebGPU must submit each physical
         // viewport before shared model uniforms are updated for the next one.
