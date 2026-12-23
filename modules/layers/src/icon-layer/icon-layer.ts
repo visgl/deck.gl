@@ -44,7 +44,9 @@ import type {
   Unit,
   UpdateParameters,
   LayerContext,
-  DefaultProps
+  DefaultProps,
+  GetPickingInfoParams,
+  PickingInfo
 } from '@deck.gl/core';
 
 import type {UnpackedIcon, IconMapping, LoadIconErrorContext} from './icon-manager';
@@ -201,6 +203,13 @@ const COLUMN_DEFINITIONS: Record<string, ColumnDefinition> = {
   }
 };
 
+/** Logical picking index per icon, from the caller or from the source row of composite data. */
+const ROW_INDEX_ATTRIBUTE = {
+  size: 1,
+  type: 'uint32',
+  accessor: (object, {index}) => (object && object.__source ? object.__source.index : index)
+} as const;
+
 const defaultProps: DefaultProps<IconLayerProps> = {
   positions: {type: 'object', value: null, optional: true},
   sizes: {type: 'object', value: null, optional: true},
@@ -256,7 +265,7 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   getShaders() {
-    const useRowIndexes = Boolean((this.props.data as any)?.attributes?.rowIndexes);
+    const useRowIndexes = this._useRowIndexes();
     return super.getShaders({
       vs,
       fs,
@@ -338,18 +347,34 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
         bufferGroup: 'icon-instance-data',
         accessor: 'getPixelOffset'
       },
-      ...((this.props.data as any)?.attributes?.rowIndexes
-        ? {
-            /** Caller-provided logical picking index per icon instance. */
-            rowIndexes: {
-              size: 1,
-              type: 'uint32',
-              noAlloc: true
-            }
-          }
-        : {})
+      ...(this._useRowIndexes() ? {rowIndexes: ROW_INDEX_ATTRIBUTE} : {})
     });
     /* eslint-enable max-len */
+  }
+
+  /** Returns true if data comes from a composite layer, wrapped with getSubLayerRow. */
+  protected _hasSourceRows(): boolean {
+    return !this.state?.columns && Boolean((this.props.data as any)?.[0]?.__source);
+  }
+
+  /** Returns true if the picking index of an icon differs from its instance index. */
+  protected _useRowIndexes(): boolean {
+    return this._hasSourceRows() || Boolean((this.props.data as any)?.attributes?.rowIndexes);
+  }
+
+  /** Adds or removes the row index attribute to match the data. Returns true if it changed. */
+  private _updateRowIndexAttribute(): boolean {
+    const attributeManager = this.getAttributeManager()!;
+    const useRowIndexes = this._useRowIndexes();
+    if (useRowIndexes === Boolean(attributeManager.attributes.rowIndexes)) {
+      return false;
+    }
+    if (useRowIndexes) {
+      attributeManager.addInstanced({rowIndexes: ROW_INDEX_ATTRIBUTE});
+    } else {
+      attributeManager.remove(['rowIndexes']);
+    }
+    return true;
   }
 
   /* eslint-disable max-statements, complexity */
@@ -390,13 +415,40 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
       iconManager.packIcons(data, getIcon as AccessorFunction<any, UnpackedIcon>);
     }
 
-    if (!this._updateColumnState(params) && changeFlags.extensionsChanged) {
-      this.state.model?.destroy();
-      this.state.model = this._getModel();
-      this.getAttributeManager()!.invalidateAll();
+    if (!this._updateColumnState(params)) {
+      const rowIndexesChanged = this._updateRowIndexAttribute();
+      if (changeFlags.extensionsChanged || rowIndexesChanged) {
+        this.state.model?.destroy();
+        this.state.model = this._getModel();
+        this.getAttributeManager()!.invalidateAll();
+      }
     }
   }
   /* eslint-enable max-statements, complexity */
+
+  getPickingInfo(params: GetPickingInfoParams): PickingInfo {
+    const info = super.getPickingInfo(params);
+    if (this._hasSourceRows()) {
+      // index decoded from picking color refers to the source index
+      info.object = (this.props.data as any[]).find(d => d.__source.index === info.index);
+    }
+    return info;
+  }
+
+  /** Override base Layer method */
+  disablePickingIndex(objectIndex: number) {
+    if (this._hasSourceRows()) {
+      // index decoded from picking color refers to the source index
+      const data = this.props.data as any[];
+      for (let i = 0; i < data.length; i++) {
+        if (data[i].__source.index === objectIndex) {
+          this._disablePickingIndex(i);
+        }
+      }
+    } else {
+      super.disablePickingIndex(objectIndex);
+    }
+  }
 
   /** Switches between Arrow and accessor models when column props change. */
   private _updateColumnState(params: UpdateParameters<this>): boolean {

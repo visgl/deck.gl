@@ -110,6 +110,16 @@ export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends 
     });
   }
 
+  /** Characters are picked by text row. TextLayer maps the row to its own data. */
+  protected _hasSourceRows(): boolean {
+    return false;
+  }
+
+  /** Every character needs the index of its text row. */
+  protected _useRowIndexes(): boolean {
+    return true;
+  }
+
   updateState(params: UpdateParameters<this>) {
     super.updateState(params);
     const {props, oldProps, changeFlags} = params;

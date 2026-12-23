@@ -25,6 +25,7 @@ import type {BinaryFeatureCollection} from '@loaders.gl/core/schema';
 import type {Feature, Geometry, GeoJSON} from 'geojson';
 
 import {replaceInRange} from '../utils';
+import IconLayer from '../icon-layer/icon-layer';
 import {BinaryFeatureTypes, binaryToFeatureForAccesor} from './geojson-binary';
 import {
   POINT_LAYER,
@@ -344,6 +345,8 @@ function getArrowFeatures(data: Table): Feature[] {
 
 type GeoJsonPickingInfo = PickingInfo & {
   featureType?: string | null;
+  /** True if the picking color encodes a source feature index, false if a points data index */
+  usesFeatureIndex?: boolean;
   info?: any;
 };
 
@@ -444,6 +447,7 @@ export default class GeoJsonLayer<
     const info = super.getPickingInfo(params) as GeoJsonPickingInfo;
     const {index, sourceLayer} = info;
     info.featureType = FEATURE_TYPES.find(ft => sourceLayer!.id.startsWith(`${this.id}-${ft}-`));
+    info.usesFeatureIndex = this._usesFeatureIndex(sourceLayer!);
     if (index >= 0 && sourceLayer!.id.startsWith(`${this.id}-points-text`) && this.state.binary) {
       info.index = (this.props.data as BinaryFeatureCollection).points!.globalFeatureIds.value[
         index
@@ -453,15 +457,33 @@ export default class GeoJsonLayer<
   }
 
   _updateAutoHighlight(info: GeoJsonPickingInfo): void {
-    // All sub layers except the points layer use source feature index to encode the picking color
-    // The points layer uses indices from the points data array.
     const pointLayerIdPrefix = `${this.id}-points-`;
     const sourceIsPoints = info.featureType === 'points';
     for (const layer of this.getSubLayers()) {
       if (layer.id.startsWith(pointLayerIdPrefix) === sourceIsPoints) {
-        layer.updateAutoHighlight(info);
+        const isSameIndex = !info.picked || this._usesFeatureIndex(layer) === info.usesFeatureIndex;
+        layer.updateAutoHighlight(isSameIndex ? info : this._convertPointPickingColor(info));
       }
     }
+  }
+
+  /** Returns true if a sub layer uses the source feature index to encode the picking color.
+   * Other sub layers use the index in the points data array. */
+  private _usesFeatureIndex(layer: Layer): boolean {
+    return (
+      this.state.binary || !layer.id.startsWith(`${this.id}-points-`) || layer instanceof IconLayer
+    );
+  }
+
+  /** Converts the picking color between a source feature index and a points data index. */
+  private _convertPointPickingColor(info: GeoJsonPickingInfo): GeoJsonPickingInfo {
+    const points = this.state.features.pointFeatures as any[];
+    // info.index may have been replaced by a parent layer
+    const index = this.decodePickingColor(info.color!);
+    const convertedIndex = info.usesFeatureIndex
+      ? points.findIndex(d => d.__source.index === index)
+      : (points[index]?.__source.index ?? -1);
+    return {...info, color: new Uint8Array(this.encodePickingColor(convertedIndex))};
   }
 
   private _renderPolygonLayer(): Layer | null {
@@ -551,11 +573,12 @@ export default class GeoJsonLayer<
   private _renderPointLayers(): Layer[] | null {
     const {pointType} = this.props;
     const {layerProps, binary} = this.state;
-    let {highlightedObjectIndex} = this.props;
+    const {highlightedObjectIndex} = this.props;
+    let highlightedPointIndex = highlightedObjectIndex;
 
     if (!binary && Number.isFinite(highlightedObjectIndex)) {
       // @ts-expect-error TODO - type non-binary data
-      highlightedObjectIndex = layerProps.points.data.findIndex(
+      highlightedPointIndex = layerProps.points.data.findIndex(
         d => d.__source.index === highlightedObjectIndex
       );
     }
@@ -600,7 +623,11 @@ export default class GeoJsonLayer<
             this.getSubLayerProps({
               id,
               updateTriggers: forwardedProps.updateTriggers,
-              highlightedObjectIndex
+              // Icons are highlighted by source feature index
+              highlightedObjectIndex:
+                PointsLayer.prototype instanceof IconLayer || PointsLayer === IconLayer
+                  ? highlightedObjectIndex
+                  : highlightedPointIndex
             }),
             pointsLayerProps
           )
