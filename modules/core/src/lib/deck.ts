@@ -72,6 +72,14 @@ import {CreateDeviceProps} from '@luma.gl/core';
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 function noop() {}
 
+type DeviceLossInfo = Awaited<Device['lost']>;
+type DeviceLossObserver = {onLost: ((info: DeviceLossInfo) => void) | null};
+
+/** A separate function, so that the pending promise retains `observer` only and not the Deck. */
+function observeDeviceLoss(device: Device, observer: DeviceLossObserver): void {
+  void device.lost.then(info => observer.onLost?.(info));
+}
+
 /** Recognize promises from other windows as well as the current window. */
 const isPromise = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === 'function';
@@ -389,6 +397,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   protected widgetManager: WidgetManager | null = null;
   protected tooltip: TooltipWidget | null = null;
   protected animationLoop: AnimationLoop | null = null;
+  /** `finalize()` clears the callback, so that a device that outlives this Deck doesn't retain it. */
+  private _deviceLossObserver: DeviceLossObserver = {onLost: info => this._onDeviceLost(info)};
   private _canvasContext: CanvasContext | null = null;
   private _deviceResizeHandler: {
     device: Device;
@@ -534,6 +544,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /** Stop rendering and dispose all resources */
   finalize() {
+    this._deviceLossObserver.onLost = null;
     this._restoreDeviceResizeHandler();
 
     this.animationLoop?.stop();
@@ -1665,11 +1676,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return normalizedViews;
   }
 
-  /** Reports the loss of the device, unless this Deck was finalized in the meantime. */
-  private _onDeviceLost({reason, message}: Awaited<Device['lost']>): void {
-    if (this.animationLoop) {
-      this.props.onError?.(new Error(`GPU device is lost: ${message || reason}`));
-    }
+  private _onDeviceLost({reason, message}: DeviceLossInfo): void {
+    this.props.onError?.(new Error(`GPU device is lost: ${message || reason}`));
   }
 
   // The `pointermove` event may fire multiple times in between two animation frames,
@@ -1774,7 +1782,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    void device.lost.then(info => this._onDeviceLost(info));
+    observeDeviceLoss(device, this._deviceLossObserver);
     this._setDeviceCanvasContext(device);
 
     if (this._isMultiCanvasMode()) {
