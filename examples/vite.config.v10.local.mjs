@@ -3,8 +3,12 @@ import {defineConfig, normalizePath} from 'vite';
 import {getOcularConfig} from '@vis.gl/dev-tools';
 import {readFileSync} from 'fs';
 import {join} from 'path';
+import {getInstalledPackages, warnMissingDependencies} from './vite-local-dependencies.mjs';
 
 const rootDir = join(__dirname, '..');
+
+/** Packages that must have a single copy shared by the example and the deck.gl sources. */
+const EXAMPLE_PACKAGES = ['apache-arrow', 'react', 'react-dom', 'mapbox-gl', 'maplibre-gl'];
 
 /** The repo root's dependencies, which the deck.gl sources resolve against. */
 const rootNodeModules = normalizePath(join(rootDir, 'node_modules'));
@@ -53,26 +57,29 @@ function subpathAliases(moduleName) {
 /** https://vitejs.dev/config/ */
 export default defineConfig(async () => {
   const {aliases} = await getOcularConfig({root: rootDir});
+  const exampleDir = process.cwd();
+  const alias = [
+    ...subpathAliases('core'),
+    ...subpathAliases('react'),
+    ...Object.entries(aliases).map(([find, replacement]) => ({find, replacement})),
+    {
+      find: '@deck.gl/proposals/layers',
+      replacement: join(rootDir, 'modules/proposals/src/layers/index.ts')
+    },
+    // Use root dependencies
+    {find: 'mjolnir.js', replacement: join(rootDir, './node_modules/mjolnir.js')},
+    aliasScopedPackages('@luma.gl'),
+    aliasScopedPackages('@math.gl'),
+    {find: '@arcgis/core', replacement: join(rootDir, './node_modules/@arcgis/core')},
+    aliasScopedPackages('@loaders.gl')
+  ];
+
+  warnMissingDependencies(exampleDir, rootDir, alias);
 
   return {
     resolve: {
-      dedupe: ['apache-arrow', 'react', 'react-dom'],
-
-      alias: [
-        ...subpathAliases('core'),
-        ...subpathAliases('react'),
-        ...Object.entries(aliases).map(([find, replacement]) => ({find, replacement})),
-        {
-          find: '@deck.gl/proposals/layers',
-          replacement: join(rootDir, 'modules/proposals/src/layers/index.ts')
-        },
-        // Use root dependencies
-        {find: 'mjolnir.js', replacement: join(rootDir, './node_modules/mjolnir.js')},
-        aliasScopedPackages('@luma.gl'),
-        aliasScopedPackages('@math.gl'),
-        {find: '@arcgis/core', replacement: join(rootDir, './node_modules/@arcgis/core')},
-        aliasScopedPackages('@loaders.gl')
-      ]
+      alias,
+      dedupe: getInstalledPackages(exampleDir, EXAMPLE_PACKAGES)
     },
     define: {
       'process.env.GoogleMapsAPIKey': JSON.stringify(process.env.GoogleMapsAPIKey),

@@ -8,7 +8,6 @@ import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
 import {createLayerComponent} from '@deck.gl/react';
 import {DeckGL} from '@deck.gl/react/maplibre';
-import {OPERATION} from '@deck.gl/core';
 import {GeoJsonLayer, SolidPolygonLayer, TextLayer} from '@deck.gl/react/layers';
 import {CollisionFilterExtension, MaskExtension} from '@deck.gl/extensions';
 import {VectorTileLayer as DeckVectorTileLayer} from '@deck.gl/carto';
@@ -120,7 +119,7 @@ export function App() {
         style={MAP_SIZE}
       >
         <DeckGL map={map}>
-          <GeoJsonLayer id="mask" operation={OPERATION.MASK} data={selectedCounty || []} />
+          <GeoJsonLayer id="mask" operation="mask" data={selectedCounty || []} />
           {maskEnabled && (
             <SolidPolygonLayer
               id="masked-layer"
@@ -155,7 +154,7 @@ export function App() {
               getText={f => f.properties.name}
               getTextColor={[0, 0, 0]}
               textSizeScale={12}
-              parameters={{depthTest: false}}
+              parameters={{depthCompare: 'always', depthWriteEnabled: false}}
               extensions={MASK_EXTENSIONS}
               collisionEnabled={collisionEnabled}
               collisionGroup="def"

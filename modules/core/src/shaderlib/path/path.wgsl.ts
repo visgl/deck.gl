@@ -171,8 +171,8 @@ fn getLineJoinOffset(
 
   let rotationResult = project_needs_rotation(currPoint);
   if (path.billboard == 0 && rotationResult.needsRotation) {
-    deltaA3 = rotationResult.transform * deltaA3;
-    deltaB3 = rotationResult.transform * deltaB3;
+    deltaA3 = deltaA3 * rotationResult.transform;
+    deltaB3 = deltaB3 * rotationResult.transform;
   }
 
   let deltaA = deltaA3.xy / width;

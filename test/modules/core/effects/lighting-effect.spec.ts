@@ -6,8 +6,10 @@ import {test, expect, vi} from 'vitest';
 import {AmbientLight, LightingEffect} from '@deck.gl/core';
 import {_CameraLight as CameraLight, DirectionalLight, PointLight, log} from '@deck.gl/core';
 import {_SunLight as SunLight} from '@deck.gl/core';
-import {MapView, LayerManager, WebMercatorViewport} from '@deck.gl/core';
+import {CompositeLayer, MapView, LayerManager, WebMercatorViewport} from '@deck.gl/core';
 import {PolygonLayer} from '@deck.gl/layers';
+import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {CubeGeometry} from '@luma.gl/engine';
 import {equals, Matrix4} from '@math.gl/core/matrix';
 import * as FIXTURES from 'deck.gl-test/data';
 import {device} from '@deck.gl/test-utils/vitest';
@@ -261,6 +263,75 @@ test('LightingEffect#preRender renders shadow maps and resets the caster state',
   lightingEffect.cleanup(effectContext);
   layerManager.finalize();
   expect(lightingEffect.shadowFrame, 'cleanup releases the frame').toBeFalsy();
+});
+
+test('LightingEffect respects inherited and overridden composite shadowEnabled', () => {
+  class MeshComposite extends CompositeLayer {
+    static layerName = 'MeshComposite';
+
+    renderLayers() {
+      return new SimpleMeshLayer(this.getSubLayerProps({id: 'mesh'}), {
+        data: [0],
+        mesh: new CubeGeometry(),
+        getPosition: [-122, 37, 0]
+      });
+    }
+  }
+
+  class NestedMeshComposite extends CompositeLayer {
+    static layerName = 'NestedMeshComposite';
+
+    renderLayers() {
+      return new MeshComposite(this.getSubLayerProps({id: 'group'}));
+    }
+  }
+
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  const lightingEffect = new LightingEffect({dirLight: makeDirectionalLight(true)});
+  const effectContext = makeMockContext(device, layerManager);
+  const render = () =>
+    lightingEffect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      viewports: [testViewport],
+      pixelRatio: 1
+    });
+  const leaf = (id: string) =>
+    layerManager.getLayers().find(layer => layer.id === `${id}-group-mesh`)!;
+
+  try {
+    const disabled = new NestedMeshComposite({id: 'disabled', shadowEnabled: false});
+    const implicit = new NestedMeshComposite({id: 'implicit'});
+    const override = new NestedMeshComposite({
+      id: 'override',
+      shadowEnabled: false,
+      _subLayerProps: {group: {shadowEnabled: true}}
+    });
+    lightingEffect.setup(effectContext);
+    layerManager.setLayers([disabled, implicit, override]);
+
+    const disabledDraw = vi.spyOn(leaf('disabled'), 'draw');
+    const implicitDraw = vi.spyOn(leaf('implicit'), 'draw');
+    const overrideDraw = vi.spyOn(leaf('override'), 'draw');
+    render();
+
+    expect(lightingEffect.shadowFrame).toBeTruthy();
+    expect(implicitDraw).toHaveBeenCalled();
+    expect(overrideDraw).toHaveBeenCalled();
+    expect(disabledDraw).not.toHaveBeenCalled();
+    expect(lightingEffect.getShaderModuleProps(leaf('disabled'), {}, 'screen').shadow).toBe(
+      lightingEffect.shadowFrame.shadow
+    );
+
+    layerManager.setLayers([disabled.clone({shadowEnabled: true}), implicit, override]);
+    const enabledDraw = vi.spyOn(leaf('disabled'), 'draw');
+    render();
+    expect(enabledDraw).toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+    lightingEffect.cleanup(effectContext);
+    layerManager.finalize();
+  }
 });
 
 test('LightingEffect#preRender follows castShadows changes made after setProps', () => {

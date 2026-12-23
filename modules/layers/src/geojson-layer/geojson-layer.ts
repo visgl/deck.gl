@@ -252,9 +252,6 @@ export type _GeoJsonLayerPointCircleProps<FeaturePropertiesT> = {
   pointRadiusMaxPixels?: number;
   pointAntialiasing?: boolean;
   pointBillboard?: boolean;
-
-  /** @deprecated use getPointRadius */
-  getRadius?: ArrowAccessor<Feature<Geometry, FeaturePropertiesT>, number>;
 };
 
 /** GeoJsonLayer properties forwarded to `IconLayer` if `pointType` is `'icon'` */
@@ -331,10 +328,7 @@ const defaultProps: DefaultProps<GeoJsonLayerProps> = {
   getText: {type: 'accessor', arrow: 'row', value: f => (f.properties as {text: string}).text},
 
   // Self props
-  pointType: 'circle',
-
-  // TODO: deprecated, remove in v9
-  getRadius: {deprecatedFor: 'getPointRadius'}
+  pointType: 'circle'
 };
 
 /** Decodes feature geometry while retaining the table's row order for styling and picking. */

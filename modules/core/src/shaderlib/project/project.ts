@@ -61,7 +61,6 @@ export default {
     cameraPosition: 'vec3<f32>',
     coordinateOrigin: 'vec3<f32>',
     commonOrigin: 'vec3<f32>',
-    pseudoMeters: 'i32',
     sizeScaleSize: 'i32',
     sizeScaleTransform: 'vec4<f32>'
   }

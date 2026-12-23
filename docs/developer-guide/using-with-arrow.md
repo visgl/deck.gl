@@ -1,21 +1,122 @@
 # Using with Arrow
 
-Columnar data stores each attribute, such as position or color, in a separate column.
-Layers that support Apache Arrow vectors can convert these columns into rendering attributes
-without requiring an application to construct a JavaScript object for each row.
+[Apache Arrow](https://arrow.apache.org/docs/js/) is a format for tables. Instead of one
+JavaScript object per row, an Arrow table stores each column, such as `longitude` or
+`population`, as one packed array. Many data tools, such as DuckDB and Parquet readers, can
+hand you an Arrow table directly.
 
-Each layer's prop descriptions specify which accessors accept Arrow vectors.
-This guide covers their shared input, conversion, and update rules.
+deck.gl layers can draw from these columns as they are. You don't build an array of row
+objects, and deck.gl turns each numeric column into a GPU buffer without creating an object per
+row.
 
-Install `apache-arrow` alongside the deck.gl package that exports your layer.
+Arrow is optional. Row arrays and callbacks keep working, and Arrow does not change what a
+layer draws. It helps most when your data already arrives as Arrow, or when you have so many rows
+that building an object for each one is slow.
+
+This guide shows how to:
+
+- pass an Arrow table to a layer,
+- choose a column for each accessor with a SQL expression such as `{sql: 'population'}`,
+- keep only some rows with the layer's [`query`](../api-reference/core/layer.md#query) prop,
+- and pass Arrow vectors directly, with the conversion rules each accessor follows.
+
+Install `apache-arrow` (version 17 or later) alongside the deck.gl package that exports your
+layer. Each layer's prop descriptions say which accessors accept Arrow.
+
+## What is an Arrow table?
+
+Here are the same three cities stored as rows and as columns:
+
+```text
+Rows: one JavaScript object per city
+  {city: 'New York', longitude: -74.01,  latitude: 40.71, population: 8260000}
+  {city: 'Chicago',  longitude: -87.63,  latitude: 41.88, population: 2660000}
+  {city: 'Seattle',  longitude: -122.33, latitude: 47.61, population: 755000}
+
+Columns: one packed array per field (an Arrow table)
+  city:       ['New York', 'Chicago', 'Seattle']
+  longitude:  [-74.01, -87.63, -122.33]
+  latitude:   [40.71, 41.88, 47.61]
+  population: [8260000, 2660000, 755000]
+```
+
+Each column is called a **vector**. Row `i` of the table is the `i`th value of every vector.
+
+## Example: plotting cities from an Arrow table
+
+This layer draws a circle for each city with more than one million people, sized by population:
+
+```js
+import {tableFromArrays} from 'apache-arrow';
+import {ScatterplotLayer} from '@deck.gl/layers';
+
+const cities = tableFromArrays({
+  city: ['New York', 'Chicago', 'Seattle'],
+  longitude: [-74.01, -87.63, -122.33],
+  latitude: [40.71, 41.88, 47.61],
+  population: [8260000, 2660000, 755000]
+});
+
+const layer = new ScatterplotLayer({
+  id: 'cities',
+  data: cities,
+  query: 'SELECT * WHERE population > 1000000',
+  getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
+  getRadius: {sql: 'SQRT(population)'},
+  radiusScale: 20,
+  getFillColor: [255, 140, 0],
+  pickable: true
+});
+```
+
+- **`data`** is the Arrow table.
+- **`{sql: '...'}`** is a SQL accessor: an expression that deck.gl evaluates once for every row,
+  using the table's column names. `FLOAT64x2(longitude, latitude)` packs two columns into one
+  `[x, y]` position per row. `SQRT(population)` computes one radius per row. A bare column name,
+  such as `{sql: 'population'}`, reads that column as it is.
+- **`query`** is a SQL `SELECT` that runs first. Its result replaces the layer's data. The
+  layer's data is the implicit source, so `FROM data` is optional.
+
+Use `query` to change which rows are drawn, and accessors to compute a value for each row:
+
+| | `query` | `{sql}` accessor |
+| --- | --- | --- |
+| Runs on | the whole table, once | each row, once per accessor |
+| Produces | a new table (rows can be removed, grouped, or renamed) | one value per row, in the same order |
+| Example | `SELECT * WHERE population > 1000000` | `SQRT(population)` |
+
+See the [`query`](../api-reference/core/layer.md#query) prop and
+[SQL accessor inputs](../api-reference/core/layer.md#sql-accessor-inputs) for the supported SQL,
+including color scales.
+
+## What happens when the data loads
+
+For the example above:
+
+1. The layer receives the 3-row `cities` table. Because `query` is set, the layer treats its
+   data as loading, even though the table is already in memory.
+2. deck.gl loads its SQL parser (the first time any layer uses SQL) and runs the query. Seattle
+   (755,000 people) is removed, so the layer's data is now a 2-row table.
+3. deck.gl evaluates each `{sql}` accessor against the 2-row table. `getPosition` gives
+   `[-74.01, 40.71]` and `[-87.63, 41.88]`. `getRadius` gives about 2,874 and 1,631.
+4. The layer converts these columns into GPU buffers. Conversion is asynchronous, so
+   `layer.isLoaded` stays `false` until it finishes.
+5. The layer draws two circles. With `radiusScale: 20`, New York's circle has a radius of about
+   57 km and Chicago's about 33 km.
+6. Clicking a circle reports the matching row of the query result, so `info.object.city` is
+   `'Chicago'` for the second circle.
+
+When `data` or `query` changes, these steps run again. Changing only a `{sql}` expression
+re-evaluates the accessors (steps 3 to 5) without rerunning the query.
 
 ## Supplying columns
 
-An Arrow vector represents one value per object. Obtain a vector from a table with
-`table.getChild('fieldName')`, or construct one with `vectorFromArray`.
+Instead of a `{sql}` expression, you can pass an Arrow vector (one column, one value per row)
+to an accessor directly. Get a vector from a table with `table.getChild('population')`, or build
+one with `vectorFromArray`.
 
-Pass the vector to an accessor that accepts Arrow. Each accessor can take a row callback,
-an Arrow vector, or a constant where the prop supports one.
+Each accessor that accepts Arrow can take a row callback, an Arrow vector, a `{sql}`
+expression, or a constant where the prop supports one.
 
 For example, these ScatterplotLayer inputs draw the same two circles:
 
@@ -47,8 +148,9 @@ const mixedLayer = new ScatterplotLayer({data, getRadius: radii});
 const columnsLayer = new ScatterplotLayer({getPosition: positions, getRadius: radii});
 ```
 
-Use `table.getChild(...)` to select the field for each accessor. Separate longitude and latitude fields must first be
-combined into fixed-size lists when supplying a position column.
+A position vector must be a fixed-size list with two or three numbers per row. If your table
+stores longitude and latitude in separate columns, use a SQL accessor such as
+`{sql: 'FLOAT64x2(longitude, latitude)'}` instead of building the list yourself.
 
 ## Column layouts and conversion
 
@@ -109,11 +211,14 @@ attributes, including constant descriptors.
 
 ## Loading and updates
 
-GPU attribute conversion is asynchronous. Pending row data must load before fallback accessors can read it.
-`layer.isLoaded` includes Arrow conversion. Deck calls `onAfterRender` after each frame.
-Conversion errors are reported through the layer's `onError` callback.
+Converting columns into GPU buffers is asynchronous, so a layer can draw its new data a frame
+or more after receiving it. `layer.isLoaded` stays `false` until conversion finishes. If `data`
+is still loading, accessors that read row objects wait for it. Conversion errors, such as a null
+value in a column, are reported through the layer's
+[`onError`](../api-reference/core/layer.md#onerror) callback.
 
-Keep vectors stable between renders and supply new vectors when their contents change.
+Pass the same vector object on every render while its contents are unchanged, and a new vector
+when they change. deck.gl reconverts a column only when it receives a different vector.
 Chunked columns must have identical chunk lengths and draw in aligned ranges.
 The layer uploads converted Arrow values to GPU buffers and releases those buffers when it
 replaces the data or is removed.
@@ -122,7 +227,10 @@ replaces the data or is removed.
 ## Limitations
 
 Rendering columns must have equal lengths and matching chunk structures, and must not contain nulls.
-Direct column bindings do not support attribute transitions or layer extensions. ScatterplotLayer uses row-based attributes for Arrow and SQL accessors when extensions are active.
+Arrow columns bound directly to the GPU do not support attribute transitions or layer
+extensions. When a ScatterplotLayer has extensions, it reads its Arrow and SQL accessors row by
+row instead, so the extensions still work. Its explicit column props (`positions`, `radii`,
+`fillColors`, `lineColors`, `lineWidths`) throw an error when extensions are set.
 
 See each layer's prop descriptions for supported inputs and the [loading data guide](./loading-data.md)
 for other ways to provide data.
@@ -190,9 +298,12 @@ GPU columns. CPU-preprojected positions and ordinary accessor fallbacks use full
 `onDataLoad` runs once when the stream finishes. An empty stream completes with an empty array
 and no progress callback. Replaced or finalized streams cannot publish further callbacks.
 
-`dataTransform` retains its existing behavior for row-array streams; it is not applied to Arrow
-chunks. Transform Arrow data in the producer before yielding it. This loading feature does not
-select fields or execute SQL; use accessors or explicit column props as with other Arrow inputs.
+`dataTransform` receives each Arrow chunk as an Arrow `Table`, with `previousData` set to its
+previous result (`undefined` for the first chunk). Its return value replaces the layer's data, so
+combine the chunks yourself; `_dataLoadOptions` no longer appends or replaces them. When a layer
+has a `query`, a URL is passed to the query through its loader instead of being streamed, so the
+`_dataLoadOptions` streaming modes do not apply. `{sql}` accessors and explicit column props work
+with streamed tables as with other Arrow inputs.
 
 ## Arrow accessors that use row processing
 

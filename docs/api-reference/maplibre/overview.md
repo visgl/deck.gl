@@ -54,7 +54,7 @@ See [Using with MapLibre](../../developer-guide/base-maps/using-with-maplibre.md
 
 `MapLibreOverlay` implements MapLibre's `IControl` interface. It accepts the same properties as [`Deck`](../core/deck.md), except that MapLibre manages the camera, canvas size, and interaction controller.
 
-`width`, `height`, `parent`, `canvas`, `gl`, `viewState`, `initialViewState`, and `controller` cannot be supplied. `useDevicePixels` and `device` are ignored in interleaved mode because MapLibre owns the shared canvas and rendering context.
+`width`, `height`, `parent`, `canvas`, `viewState`, `initialViewState`, and `controller` cannot be supplied. `useDevicePixels` and `device` are ignored in interleaved mode because MapLibre owns the shared canvas and rendering context.
 
 ### interleaved
 

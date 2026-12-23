@@ -11,4 +11,4 @@ Run `yarn` at the repository root and again in this example directory. Then run 
 - `yarn start-local` serves the example with hot reload.
 - `yarn build-local` creates a production bundle in `dist/`.
 
-Both commands use deck.gl source and the ArcGIS SDK installed at the repository root. To use the published deck.gl alpha, run `yarn start` or `yarn build`. Yarn reports an ArcGIS peer warning because alpha.3 declares a 4.x peer range.
+Both commands use deck.gl source and the ArcGIS SDK installed at the repository root. To use the published deck.gl release candidate, run `yarn start` or `yarn build`.
