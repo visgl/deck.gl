@@ -350,7 +350,7 @@ export default class GridLayer<DataT = any, ExtraPropsT extends {} = {}> extends
 
   /** Compute world-space grid bounds and binning uniforms. */
   private _updateBinOptions() {
-    const bounds = this.getBounds();
+    const bounds = this.getBinBounds();
     if (this.props.positions && !this.props.dataBounds) {
       throw new Error('GPU aggregation positions require dataBounds for world-space binning');
     }

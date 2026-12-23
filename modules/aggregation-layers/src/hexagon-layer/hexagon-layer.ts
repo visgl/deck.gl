@@ -506,7 +506,7 @@ export default class HexagonLayer<
   }
 
   private _updateBinOptions() {
-    const bounds = this.getBounds();
+    const bounds = this.getBinBounds();
     if (this.props.positions && !this.props.dataBounds) {
       throw new Error('GPU aggregation positions require dataBounds for world-space binning');
     }

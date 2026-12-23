@@ -1042,7 +1042,7 @@ for (const LayerType of [GridLayer, HexagonLayer, ContourLayer]) {
           } as any);
           try {
             manager.setLayers([layer]);
-            const bounds = layer.getBounds()!;
+            const bounds = layer.getBinBounds()!;
             expect(bounds[0][0]).toBeCloseTo(-122.47, 3);
             expect(bounds[0][1]).toBeCloseTo(37.72, 3);
             layer.draw({

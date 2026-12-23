@@ -4,7 +4,9 @@
 
 import {test, expect, vi} from 'vitest';
 import {MapView, LayerManager, GlobeView, GlobeViewport} from '@deck.gl/core';
-import {SolidPolygonLayer} from '@deck.gl/layers';
+import type {Layer} from '@deck.gl/core';
+import {ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {GridLayer} from '@deck.gl/aggregation-layers';
 import MaskEffect from '@deck.gl/extensions/mask/mask-effect';
 import {lngLatToMercatorCommon} from '@deck.gl/extensions/utils/projection-utils';
 import * as FIXTURES from 'deck.gl-test/data';
@@ -282,3 +284,67 @@ test('MaskEffect#preRender ignores the layerFilter of one draw', () => {
   maskEffect.cleanup();
   layerManager.finalize();
 });
+
+for (const testCase of [
+  {
+    title: 'lnglat-offsets',
+    props: {coordinateSystem: 'lnglat-offsets', coordinateOrigin: [-122, 37, 0]},
+    toPosition: (dx: number, dy: number) => [dx, dy]
+  },
+  {
+    title: 'modelMatrix',
+    props: {modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.002, 0.001, 0, 1]},
+    toPosition: (dx: number, dy: number) => [-122 + dx, 37 + dy]
+  }
+]) {
+  test(`MaskEffect bounds an aggregation layer like its points: ${testCase.title}`, () => {
+    const data: number[][] = [];
+    for (let i = 0; i <= 10; i++) {
+      for (let j = 0; j <= 10; j++) data.push(testCase.toPosition(i * 0.0002, j * 0.0002));
+    }
+    const layerProps = {
+      id: 'aggregation-mask',
+      data,
+      getPosition: (d: number[]) => d,
+      operation: 'mask',
+      ...testCase.props
+    } as const;
+
+    /** Pre-renders one mask layer; returns its mask bounds and how often the mask redrew after warm-up. */
+    const renderMask = (layer: Layer) => {
+      const maskEffect = new MaskEffect();
+      maskEffect.setup({device});
+      const render = vi.spyOn(maskEffect.maskPass, 'render');
+      const layerManager = new LayerManager(device, {viewport: testViewport});
+      try {
+        layerManager.setLayers([layer]);
+        // The first frames add the aggregation layer's sublayers, which changes the mask
+        for (let frame = 0; frame < 4; frame++) {
+          if (frame === 2) render.mockClear();
+          layerManager.updateLayers();
+          maskEffect.preRender({
+            pass: 'screen',
+            layers: layerManager.getLayers(),
+            onViewportActive: layerManager.activateViewport,
+            viewports: [testViewport]
+          });
+        }
+        const mask = maskEffect.getShaderModuleProps().mask.maskChannels!['aggregation-mask'];
+        return {bounds: mask.bounds, redrawCount: render.mock.calls.length};
+      } finally {
+        maskEffect.cleanup();
+        layerManager.finalize();
+      }
+    };
+
+    const expected = renderMask(new ScatterplotLayer(layerProps as any));
+    const actual = renderMask(new GridLayer({...layerProps, cellSize: 50} as any));
+    expect(actual.redrawCount, 'Mask is not redrawn for unchanged data').toBe(0);
+    for (let i = 0; i < 4; i++) {
+      expect(actual.bounds[i], `Mask bounds[${i}] match the points`).toBeCloseTo(
+        expected.bounds[i],
+        6
+      );
+    }
+  });
+}

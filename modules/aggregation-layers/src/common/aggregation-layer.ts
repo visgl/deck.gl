@@ -495,20 +495,33 @@ export default abstract class AggregationLayer<
   }
 
   /**
-   * Returns the data bounds in the coordinates that binning starts from: longitude and latitude
-   * in geospatial views, packed coordinates in custom projections.
+   * @internal Returns the data bounds in the coordinates that binning starts from: longitude and latitude
+   * in geospatial views, otherwise the same bounds as `getBounds`.
    * Bounds of offset, Cartesian or transformed positions are converted from their corners, so
    * the result includes every point under rotation.
+   */
+  getBinBounds(): [number[], number[]] | null {
+    const bounds = this.getBounds();
+    const {viewport} = this.context;
+    if (
+      !bounds ||
+      project.isCustomProjection(viewport) ||
+      !viewport.isGeospatial ||
+      !this.hasLocalPositions()
+    ) {
+      return bounds;
+    }
+    return this.getLngLatBounds(bounds, viewport);
+  }
+
+  /**
+   * Returns the data bounds in layer coordinates, or packed coordinates in custom projections.
+   * `MaskEffect` projects these bounds with the layer's own coordinate system.
    */
   getBounds(): [number[], number[]] | null {
     const bounds = this.props.dataBounds || super.getBounds();
     const {viewport} = this.context;
-    if (!bounds) return bounds;
-    if (!project.isCustomProjection(viewport)) {
-      return viewport.isGeospatial && this.hasLocalPositions()
-        ? this.getLngLatBounds(bounds, viewport)
-        : bounds;
-    }
+    if (!bounds || !project.isCustomProjection(viewport)) return bounds;
     // Attribute-derived bounds are already packed; explicit bounds describe source coordinates.
     if (this.state.preproject && !this.props.dataBounds) return bounds;
     // Both backends need bounds in packed coordinates, before viewport projection.
