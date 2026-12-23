@@ -14,7 +14,16 @@ const HEIGHT = 100;
  * Returns a transparent RGBA image with a red square at the given rows and columns, opaque
  * unless `alpha` is given, clipped at the left edge.
  */
-function makeImage(square?: {x: number; y: number; size: number; alpha?: number}): Uint8Array {
+function makeImage(square?: {
+  /** Left column of the square; negative values are clipped. */
+  x: number;
+  /** Top row of the square. */
+  y: number;
+  /** Width and height of the square in pixels. */
+  size: number;
+  /** Pixel alpha, from 0 to 255. Defaults to 255. */
+  alpha?: number;
+}): Uint8Array {
   const data = new Uint8Array(WIDTH * HEIGHT * 4);
   if (square) {
     for (let y = square.y; y < square.y + square.size; y++) {
