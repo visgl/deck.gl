@@ -100,7 +100,7 @@ layer's [attribute manager](./attribute-management.md):
 import {PointCloudLayer} from 'deck.gl';
 import vertexShader from 'my-point-cloud-layer-vertex';
 
-export default MyPointCloudLayer extends PointCloudLayer {
+export default class MyPointCloudLayer extends PointCloudLayer {
 
   initializeState() {
     super.initializeState();

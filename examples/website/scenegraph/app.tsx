@@ -5,7 +5,7 @@
 /* global fetch */
 import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
 import {ScenegraphLayer} from '@deck.gl/react/mesh-layers';
@@ -117,8 +117,6 @@ export default function App({
   onDataLoad?: (count: number) => void;
   mapStyle?: string;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [data, setData] = useState(DATA);
   const onDataLoadRef = useRef(onDataLoad);
 
@@ -143,14 +141,8 @@ export default function App({
   }, []);
 
   return (
-    <Map
-      ref={setMap}
-      reuseMaps
-      mapStyle={mapStyle}
-      initialViewState={INITIAL_VIEW_STATE}
-      maxZoom={16}
-    >
-      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE} maxZoom={16}>
+      <DeckGL device={device} getTooltip={getTooltip}>
         <ScenegraphLayer<Aircraft>
           id="scenegraph-layer"
           data={data}

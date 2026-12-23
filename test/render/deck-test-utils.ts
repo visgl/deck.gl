@@ -5,6 +5,7 @@
 import {expect} from 'vitest';
 import {commands} from 'vitest/browser';
 import {Deck, MapView} from '@deck.gl/core';
+import type {DeckProps} from '@deck.gl/core';
 import {luma} from '@luma.gl/core';
 import type {Device} from '@luma.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
@@ -19,6 +20,8 @@ export interface TestCase {
   views?: any;
   viewState: any;
   layers: any[];
+  /** Passed to `Deck`'s `layerFilter` to choose which layers draw in which view. */
+  layerFilter?: DeckProps['layerFilter'];
   effects?: any[];
   useDevicePixels?: boolean | number;
   onBeforeRender?: (params: {deck: Deck; layers: any[]}) => void;
@@ -204,8 +207,16 @@ export async function runRenderTest(
 ): Promise<void> {
   await throwIfDeviceLost(ctx);
 
-  const {views, viewState, layers, effects, useDevicePixels, onBeforeRender, onAfterRender} =
-    testCase;
+  const {
+    views,
+    viewState,
+    layers,
+    layerFilter,
+    effects,
+    useDevicePixels,
+    onBeforeRender,
+    onAfterRender
+  } = testCase;
 
   // Create a new Deck instance for each test (like the old SnapshotTestRunner)
   // This ensures Deck enters a fresh render loop and properly handles async loading
@@ -226,6 +237,7 @@ export async function runRenderTest(
         views: views || new MapView({}),
         viewState,
         layers,
+        layerFilter: layerFilter ?? null,
         effects: effects || [],
         useDevicePixels: useDevicePixels ?? false,
         debug: true,
@@ -338,8 +350,16 @@ export async function updateDeckForTest(
 ): Promise<void> {
   await throwIfDeviceLost(ctx);
 
-  const {views, viewState, layers, effects, useDevicePixels, onBeforeRender, onAfterRender} =
-    testCase;
+  const {
+    views,
+    viewState,
+    layers,
+    layerFilter,
+    effects,
+    useDevicePixels,
+    onBeforeRender,
+    onAfterRender
+  } = testCase;
 
   if (!ctx.deck) {
     throw new Error('Deck instance not found. Call createDeck() in beforeAll first.');
@@ -358,6 +378,7 @@ export async function updateDeckForTest(
         views: views || new MapView({}),
         viewState,
         layers,
+        layerFilter: layerFilter ?? null,
         effects: effects || [],
         useDevicePixels: useDevicePixels ?? false,
 

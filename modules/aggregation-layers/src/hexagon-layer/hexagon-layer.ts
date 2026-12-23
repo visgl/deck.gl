@@ -547,7 +547,8 @@ export default class HexagonLayer<
             ? createAggregationViewport(viewport, centroid)
             : new Viewport({position: [centroid[0], centroid[1], 0], zoom: 12});
 
-      hexOriginCommon = [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
+      // Match the origin the GPU aggregator's project module measures positions from
+      hexOriginCommon = this.getAggregationOriginCommon(viewport);
 
       binIdRange = getBinIdRange({
         dataBounds: bounds,

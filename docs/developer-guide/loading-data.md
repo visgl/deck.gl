@@ -120,6 +120,25 @@ new PointCloudLayer({
 });
 ```
 
+## Load Arrow Data and Filter It With SQL
+
+Layers also accept [Apache Arrow](https://arrow.apache.org/docs/js/) tables in `data`. Set the
+layer's [`query`](../api-reference/core/layer.md#query) prop to keep only some rows before
+drawing, and use `{sql}` accessors to read columns:
+
+```ts
+new ScatterplotLayer({
+  data: citiesTable,
+  query: 'SELECT * WHERE population > 1000000',
+  getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
+  getRadius: {sql: 'SQRT(population)'}
+});
+```
+
+To run `query` on a URL, include a loader in `loaders` that can scan the source as a table.
+[Using with Arrow](./using-with-arrow.md) explains Arrow tables, SQL accessors, and what happens
+as the data loads.
+
 ## Force Reload From an URL
 
 Usually, a layer refreshes its data when and only when the `data` prop changes.
@@ -262,7 +281,7 @@ new MVTLayer({
       workerUrl: '/static/mvt-worker.js'
     }
   }
-}
+});
 ```
 
 If the layer is used in an environment that does not support web workers, or you need to debug the loader code on the main thread, you may import the full loader like this:
@@ -320,11 +339,11 @@ function svgToDataUrlBase64(svg: string): string {
 }
 
 const layer = new IconLayer({
-  getIcon: d => {
+  getIcon: d => ({
     url: svgToDataUrl(createSVGIcon(d.value)),
     width: 24,
     height: 24
-  }
+  })
 })
 ```
 

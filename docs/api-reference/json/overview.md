@@ -2,7 +2,7 @@
 
 The deck.gl JSON module provides a `JSONConverter` class that converts textual JSON specifications into JavaScript objects, and functions.
 
-Through a set of conventions, the JSON module allows the specification of _JavaScript class instances_, _React elements_, _enumerations_ and _functions_ (in addition to the basic types created during the JSON parsing process (i.e. arrays, objects, strings, numbers and booleans).
+Through a set of conventions, the JSON module allows the specification of _JavaScript class instances_, _React elements_, _enumerations_ and _functions_ (in addition to the basic types created during the JSON parsing process (i.e. arrays, objects, strings, numbers and booleans)).
 
 The set of classes, React components, functions, constants, enumerations and optional conversion hooks that should be available to the `JSONConverter` must be provided via an application-provided configuration object.
 
@@ -14,6 +14,8 @@ Especially in the infovis space, there is a growing need to be able to generate 
 
 deck.gl supports a declarative system for describing layers and their props, and this declarative API can be trivially exposed via the JSON API.
 
+This includes props for Arrow data. A layer's `query` string and `{"sql": "..."}` accessors are plain JSON values, so they need no special prefix. See [Arrow data and SQL](./conversion-reference.md#arrow-data-and-sql).
+
 <div align="center">
   <div>
     <img src="https://raw.github.com/visgl/deck.gl-data/master/images/docs/json-layers.gif" />
@@ -24,7 +26,7 @@ deck.gl supports a declarative system for describing layers and their props, and
 See our [live demo](https://deck.gl/playground).
 
 
-The module was created to enable specifying deck.gl visualizations using [JSON formatted](https://www.json.org/) text files and strings, but is completely generic and
+The module was created to enable specifying deck.gl visualizations using [JSON formatted](https://www.json.org/) text files and strings, but is completely generic and can create instances of any registered class and call any registered function, not only deck.gl ones.
 
 
 
@@ -33,11 +35,11 @@ The module was created to enable specifying deck.gl visualizations using [JSON f
 ### Include the Standalone Bundle
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/json@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/json@^10.0.0/dist.min.js"></script>
 <!-- usage -->
 <script type="text/javascript">
   const {JSONConverter} = deck;

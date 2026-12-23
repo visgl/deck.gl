@@ -406,8 +406,7 @@ function drawNonMapboxLayers(deck: Deck, map: Map): void {
     // Even when there are no non-Mapbox layers to draw, fire lifecycle callbacks
     // so that consumers can still track view state changes via onAfterRender
     const device = (deck as any).device;
-    const gl = device?.gl;
-    deck.props.onBeforeRender?.({device, gl});
+    deck.props.onBeforeRender?.({device});
 
     if ((deck.userData as UserData).currentViewport) {
       deck._redrawWidgets();
@@ -416,7 +415,7 @@ function drawNonMapboxLayers(deck: Deck, map: Map): void {
       const mapboxViewport = getViewport(deck, map);
       deck._redrawWidgets(mapboxViewport ? [mapboxViewport] : []);
     }
-    deck.props.onAfterRender?.({device, gl});
+    deck.props.onAfterRender?.({device});
   }
 }
 

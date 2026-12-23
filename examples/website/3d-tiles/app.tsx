@@ -37,7 +37,7 @@ export default function App({
   mapStyle?: string;
   updateAttributions?: (attributions: any) => void;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
+  /** The MapLibre map, to move the camera once the tileset loads. */
   const [map, setMap] = useState<MapRef | null>(null);
   const [ionTileset, setIonTileset] = useState<CesiumIonTilesetMetadata | null>(null);
 
@@ -71,7 +71,7 @@ export default function App({
       minZoom={2}
       maxPitch={60}
     >
-      <DeckGL map={map} device={device}>
+      <DeckGL device={device}>
         {ionTileset && (
           <Tile3DLayer
             id="tile-3d-layer"

@@ -814,8 +814,9 @@ export function prepareUpdate(
  * - Custom renderers: Capture any state that mutations might affect
  *
  * **Deck.gl Implementation:**
- * Returns `null` because Deck.gl handles its own state internally. Layer updates are
- * immutable descriptor objects, so there's no state to preserve across commits.
+ * Runs the container's pending `configure` (see `ReconcilerRoot.configureOnCommit`), so `DeckGL`'s
+ * props reach deck.gl before the children rendered with them, in the same commit. Returns `null`
+ * because deck.gl keeps its own state: layer updates are immutable descriptor objects.
  *
  * @param container - Root container being committed
  * @returns State to restore in `resetAfterCommit`, or `null` if no state needs preserving
@@ -824,6 +825,12 @@ export function prepareUpdate(
  * @see {@link https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js DOM Implementation Example}
  */
 export function prepareForCommit(container: Container): Record<string, unknown> | null {
+  const pendingConfigure = container.pendingConfigure;
+  container.pendingConfigure = null;
+  // The commit that unmounts the tree applies no props: teardown has already reported `null`.
+  if (pendingConfigure && !container.unmounting) {
+    pendingConfigure();
+  }
   return null;
 }
 
