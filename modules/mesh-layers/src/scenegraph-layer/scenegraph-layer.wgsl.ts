@@ -151,7 +151,8 @@ fn fragmentMain(inputs: FragmentInputs, @builtin(front_facing) frontFacing: bool
     }
     if (project.projectionMode == PROJECTION_MODE_GLOBE ||
         project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
-      environmentBasis = zUpToEnvironment * transpose(project_get_orientation_matrix(inputs.pbrAnchor));
+      environmentBasis = zUpToEnvironment *
+        transpose(project_get_orientation_matrix(project_globe_absolute_(inputs.pbrAnchor)));
     }
   #endif
   let viewDirection = select(

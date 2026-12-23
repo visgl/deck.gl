@@ -467,7 +467,9 @@ test('ScenegraphLayer#uses upstream PBR surface, facing and view inputs', () => 
   expect(source).toContain('outputs.pbrUV1 = inputs.texCoords1');
   expect(source).toContain('inputs.vTexCoord, inputs.pbrUV1');
   expect(source).toContain('pbr_filterColorWithView(fragColor, viewDirection, environmentBasis)');
-  expect(source).toContain('transpose(project_get_orientation_matrix(inputs.pbrAnchor))');
+  expect(source).toContain(
+    'transpose(project_get_orientation_matrix(project_globe_absolute_(inputs.pbrAnchor)))'
+  );
 });
 
 test('ScenegraphLayer#passes an orthographic direction and the flat environment up axis', () => {

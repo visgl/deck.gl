@@ -46,6 +46,7 @@ v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, S
 - [**Source data CRS**](./developer-guide/coordinate-systems.md#positions) is preserved during loading and projected automatically
 - **Curved geometry** — Set [`resolution`](./api-reference/core/view.md#resolution) to subdivide paths, polygons, and bitmaps so they follow the projection’s curves.
 - [**Tiled layers**](./api-reference/core/custom-projection-view.md#tiled-layers) — `TileLayer`, `MVTLayer` and `TerrainLayer` support Web Mercator tiles in `_CustomProjectionView`.
+- **Camera-relative globe** (experimental) — Set [`GlobeView` `_cameraRelative`](./api-reference/core/globe-view.md#_camerarelative) to keep `GlobeView` as a globe at street-level zoom, without the switch to Web Mercator above zoom 12.
 
 ### Colors
 

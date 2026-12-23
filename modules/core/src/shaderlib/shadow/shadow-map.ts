@@ -91,13 +91,15 @@ if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.direct
 
 /**
  * Records the centered position for receivers, and moves casters into the shadow map view.
- * Common positions are relative to `project.commonOrigin`, except in globe meter offsets, where
- * `project_position` returns them absolute and `commonOrigin` only anchors the local frame.
+ * Common positions are relative to `project.commonOrigin`, except in globe meter offsets without
+ * `_cameraRelative`, where `project_position` returns them absolute and `commonOrigin` only
+ * anchors the local frame. With `_cameraRelative`, globe meter offsets are also relative to
+ * `project.commonOrigin`.
  */
 const CASTER_WGSL = /* wgsl */ `
 if (geometry.position.w != 0.0 && deckShadowMap.unitsPerMeter > 0.0) {
   let layerOrigin = select(project.commonOrigin, vec3f(0.0),
-    project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS);
+    project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS && project.globeRelative == 0);
   let centeredPosition = geometry.position.xyz + (layerOrigin - deckShadowMap.commonOrigin);
   deckShadowMap_position = vec4f(centeredPosition / deckShadowMap.unitsPerMeter, 1.0);
   deckShadowMap_normal = geometry.normal;
@@ -115,7 +117,8 @@ if (deckShadowMap.caster != 0) {
 /** GLSL port of {@link CASTER_WGSL}. */
 const CASTER_GLSL = /* glsl */ `
 if (geometry.position.w != 0.0 && deckShadowMap.unitsPerMeter > 0.0) {
-  vec3 layerOrigin = project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS
+  vec3 layerOrigin =
+    project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS && project.globeRelative == 0
     ? vec3(0.0) : project.commonOrigin;
   vec3 centeredPosition = geometry.position.xyz + (layerOrigin - deckShadowMap.commonOrigin);
   deckShadowMap_position = vec4(centeredPosition / deckShadowMap.unitsPerMeter, 1.0);
