@@ -494,11 +494,21 @@ export default abstract class AggregationLayer<
     );
   }
 
-  /** Bound transformed Cartesian geometry using its bounding-box corners, without rewriting positions. */
+  /**
+   * Returns the data bounds in the coordinates that binning starts from: longitude and latitude
+   * in geospatial views, packed coordinates in custom projections.
+   * Bounds of offset, Cartesian or transformed positions are converted from their corners, so
+   * the result includes every point under rotation.
+   */
   getBounds(): [number[], number[]] | null {
     const bounds = this.props.dataBounds || super.getBounds();
     const {viewport} = this.context;
-    if (!bounds || !project.isCustomProjection(viewport)) return bounds;
+    if (!bounds) return bounds;
+    if (!project.isCustomProjection(viewport)) {
+      return viewport.isGeospatial && this.hasLocalPositions()
+        ? this.getLngLatBounds(bounds, viewport)
+        : bounds;
+    }
     // Attribute-derived bounds are already packed; explicit bounds describe source coordinates.
     if (this.state.preproject && !this.props.dataBounds) return bounds;
     // Both backends need bounds in packed coordinates, before viewport projection.
@@ -512,6 +522,43 @@ export default abstract class AggregationLayer<
       const packedPosition = this.state.preproject ? this.state.preproject(position) : position;
       for (let axis = 0; axis < 3; axis++) {
         const value = packedPosition[axis];
+        result[0][axis] = Math.min(result[0][axis], value);
+        result[1][axis] = Math.max(result[1][axis], value);
+      }
+    }
+    return result;
+  }
+
+  /** Whether positions need the layer's coordinate system or transform to become longitudes and latitudes. */
+  private hasLocalPositions(): boolean {
+    const {coordinateSystem, coordinateOrigin, modelMatrix} = this.props;
+    return (
+      Boolean(this.state.preproject) ||
+      ['cartesian', 'meter-offsets', 'lnglat-offsets'].includes(coordinateSystem as string) ||
+      Boolean(modelMatrix) ||
+      coordinateOrigin.some(value => value !== 0)
+    );
+  }
+
+  /** Converts position bounds to longitude and latitude bounds through their eight corners. */
+  private getLngLatBounds(bounds: [number[], number[]], viewport: Viewport): [number[], number[]] {
+    const {preproject} = this.state;
+    const result: [number[], number[]] = [Array(3).fill(Infinity), Array(3).fill(-Infinity)];
+    for (let corner = 0; corner < 8; corner++) {
+      let position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
+      if (preproject && this.props.dataBounds) {
+        // Explicit bounds describe source coordinates; attribute bounds are already packed
+        position.push(1);
+        if (this.props.modelMatrix) transformMat4(position, position, this.props.modelMatrix);
+        for (let axis = 0; axis < 3; axis++) position[axis] += this.props.coordinateOrigin[axis];
+        position = preproject(position);
+      }
+      // Same projection as the CPU aggregators use for each point
+      const lngLat = viewport.unprojectPosition(
+        this.projectPositionFromAttribute(position, viewport)
+      );
+      for (let axis = 0; axis < 3; axis++) {
+        const value = lngLat[axis] ?? 0;
         result[0][axis] = Math.min(result[0][axis], value);
         result[1][axis] = Math.max(result[1][axis], value);
       }
