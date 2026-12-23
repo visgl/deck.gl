@@ -1246,6 +1246,47 @@ test('Deck#async hover ignores stale results', async () => {
   deck.finalize();
 });
 
+test('Deck#pointerleave clears the hovered layer', async () => {
+  const layerHovers: boolean[] = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    pickAsync: 'sync',
+    viewState: {longitude: 0, latitude: 0, zoom: 1},
+    layers: [
+      new ScatterplotLayer({
+        id: 'covering-point',
+        data: [{position: [0, 0]}],
+        getPosition: d => d.position,
+        radiusMinPixels: 100,
+        pickable: true,
+        autoHighlight: true,
+        onHover: info => {
+          layerHovers.push(info.picked);
+        }
+      })
+    ]
+  });
+
+  await waitForRender(deck);
+
+  deck._onPointerMove({type: 'pointermove', offsetCenter: {x: 0, y: 0}} as never);
+  // @ts-expect-error testing private method access
+  deck._pickAndCallback();
+  expect(layerHovers, 'the layer is hovered').toEqual([true]);
+  expect(deck.cursorState.isHovering).toBe(true);
+
+  // A single pointerleave, as when the pointer jumps off a layer that reaches the canvas edge.
+  deck._onPointerMove({type: 'pointerleave'} as never);
+  // @ts-expect-error testing private method access
+  deck._pickAndCallback();
+  expect(layerHovers, 'the layer gets its leave event').toEqual([true, false]);
+  expect(deck.cursorState.isHovering, 'the cursor is no longer hovering').toBe(false);
+
+  deck.finalize();
+});
+
 test('Deck#async pointerdown delays click callback until picking resolves', async () => {
   const clicked: number[] = [];
   const deck = new Deck({
