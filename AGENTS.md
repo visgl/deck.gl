@@ -26,6 +26,19 @@ subdirectories may add local guidance.
 - Do not reformat files you are not otherwise changing. Keep formatting-only churn separate from
   logic changes when practical.
 
+## First-Time Contributors
+
+These rules apply when the person you are working for has no merged PR in this repository. Read "Your
+first pull request" in `CONTRIBUTING.md` with them before you write code.
+
+- Check that a maintainer has agreed to the change on the issue, and that nobody is assigned or has
+  an open PR for it. If not, stop and ask the contributor to comment on the issue first. Typos and
+  small docs corrections do not need this.
+- Ask the contributor how they use deck.gl and which app or example they ran the change in. Report
+  only what they tell you or what you ran.
+- Do not open issues or PRs, or post comments, unless the contributor asks you to.
+- Make sure the contributor can explain the change before it goes up for review.
+
 ## Pull Request Descriptions
 
 - Follow `dev-docs/pr-description-guidelines.md`. Use the headings from

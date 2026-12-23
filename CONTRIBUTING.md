@@ -71,6 +71,18 @@ If you consider opening a PR, here is some documentation to get you started:
 - [PR description guidelines](https://github.com/visgl/deck.gl/tree/master/dev-docs/pr-description-guidelines.md)
 - [Documentation guidelines](https://github.com/visgl/deck.gl/tree/master/dev-docs/documentation-guidelines.md)
 
+## Your first pull request
+
+We want to hear from people who use deck.gl. Reviewing a change can take longer than writing it, so if you have not had a PR merged here before:
+
+1. **Start from an issue.** Comment with how you use deck.gl, how the problem affects you, and the change you have in mind. Wait for a maintainer to agree before you open a PR. An open issue may already have someone working on it.
+2. **Show the change working.** Say which app or example you ran it in and what you saw. Add before and after images if the change is visual.
+3. **Know your change.** Be ready to explain why it works and what else it affects, and answer review comments yourself.
+
+You can skip step 1 for typos and small corrections to the docs.
+
+Maintainers may close a PR that skips these steps, or fix the issue themselves.
+
 ## Testing examples with modified deck.gl source
 
 Each example can be run so that it is built against the deck.gl source code in this repo instead of building against the installed version of deck.gl. This enables using the examples to debug the main deck.gl library source.
