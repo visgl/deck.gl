@@ -470,8 +470,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _lastPointerDownInfo: PickingInfo | null = null;
   private _lastPointerDownInfoPromise: Promise<PickingInfo> | null = null;
 
-  /** Whether `window` key listeners are attached, which is the case while the pointer is over Deck */
-  private _isListeningToKeys: boolean = false;
+  /** The window that has the key listeners attached while the pointer is over Deck, otherwise `null` */
+  private _keyListenerWindow: Window | null = null;
 
   constructor(props: DeckProps<ViewsT>) {
     const initialProps = props;
@@ -1747,23 +1747,28 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /**
-   * Attaches or detaches the `window` listeners that follow modifier keys from the keyboard, so that
-   * pressing a key without moving the pointer updates the cursor. Listens on `window` because
-   * mjolnir.js receives key events only while the canvas has focus.
+   * Attaches or detaches the window listeners that follow modifier keys from the keyboard, so that
+   * pressing a key without moving the pointer updates the cursor. Listens on a window because
+   * mjolnir.js receives key events only while the canvas has focus. It is the canvas's own window,
+   * which differs from the global `window` when the canvas is in an iframe or popup. The listeners
+   * capture events, so that a focused element that stops their propagation does not hide them.
    */
   private _setKeyListeners(enabled: boolean): void {
-    if (enabled === this._isListeningToKeys) {
+    if (enabled === Boolean(this._keyListenerWindow)) {
       return;
     }
-    this._isListeningToKeys = enabled;
     if (enabled) {
-      window.addEventListener('keydown', this._onKeyChange);
-      window.addEventListener('keyup', this._onKeyChange);
-      window.addEventListener('blur', this._onWindowBlur);
+      const targetWindow = this.canvas?.ownerDocument.defaultView ?? window;
+      targetWindow.addEventListener('keydown', this._onKeyChange, {capture: true});
+      targetWindow.addEventListener('keyup', this._onKeyChange, {capture: true});
+      targetWindow.addEventListener('blur', this._onWindowBlur, {capture: true});
+      this._keyListenerWindow = targetWindow;
     } else {
-      window.removeEventListener('keydown', this._onKeyChange);
-      window.removeEventListener('keyup', this._onKeyChange);
-      window.removeEventListener('blur', this._onWindowBlur);
+      const targetWindow = this._keyListenerWindow!;
+      targetWindow.removeEventListener('keydown', this._onKeyChange, {capture: true});
+      targetWindow.removeEventListener('keyup', this._onKeyChange, {capture: true});
+      targetWindow.removeEventListener('blur', this._onWindowBlur, {capture: true});
+      this._keyListenerWindow = null;
     }
   }
 
@@ -1773,8 +1778,11 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   };
 
   /** Releases all modifier keys, because a key released in another window sends no `keyup` */
-  private _onWindowBlur = (): void => {
-    this._setModifierKeys();
+  private _onWindowBlur = (event: FocusEvent): void => {
+    // A captured `blur` also fires when an element in the window loses focus, which keeps the keys
+    if (event.target === this._keyListenerWindow) {
+      this._setModifierKeys();
+    }
   };
 
   private _updateCursor(): void {
