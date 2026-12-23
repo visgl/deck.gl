@@ -58,7 +58,7 @@ function getVertexReader(attribute: Attribute): (vertexIndex: number) => number 
   // A split double-precision buffer interleaves high and low parts on the GPU only;
   // `value` keeps the packed single-precision source
   const elementStride =
-    stride && !(attribute.isDoublePrecisionBuffer && value instanceof Float32Array)
+    stride && !(attribute.isSplitDoublePrecisionValue && value instanceof Float32Array)
       ? stride / bytesPerElement
       : size;
 
