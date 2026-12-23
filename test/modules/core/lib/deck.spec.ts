@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
+import {CompositeLayer, Deck, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
+import type {WebMercatorViewport} from '@deck.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
@@ -1629,6 +1630,56 @@ test('Deck#auto view state', async () => {
       }
     });
   });
+});
+
+test('Deck#auto view state updates layers before the draw', async () => {
+  /** Like TileLayer: its sublayers depend on the viewport. */
+  class ViewportLayer extends CompositeLayer {
+    static layerName = 'ViewportLayer';
+    shouldUpdateState({changeFlags}) {
+      return changeFlags.somethingChanged;
+    }
+    renderLayers() {
+      const {longitude} = this.context.viewport as WebMercatorViewport;
+      return new ScatterplotLayer({id: `${this.id}-points`, data: [], opacity: longitude / 100});
+    }
+  }
+
+  const loaded = createDeferred<void>();
+  const draws: {longitude: number; layerLongitude: number}[] = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    views: new MapView({id: 'map'}),
+    initialViewState: {longitude: 0, latitude: 0, zoom: 12},
+    layers: [new ViewportLayer({id: 'viewport-layer'})],
+    onLoad: () => loaded.resolve(),
+    onAfterRender: () => {
+      const points = deck.layerManager!.getLayers().find(layer => layer.id.endsWith('-points'))!;
+      const {longitude} = deck.getViewports()[0] as WebMercatorViewport;
+      draws.push({longitude, layerLongitude: Math.round(points.props.opacity * 100)});
+    }
+  });
+  try {
+    await loaded.promise;
+    await vi.waitFor(() => expect(deck.needsRedraw()).toBe(false));
+    await sleep(50);
+
+    for (const longitude of [10, 20]) {
+      draws.length = 0;
+      deck._onViewStateChange({
+        viewId: 'map',
+        viewState: {longitude, latitude: 0, zoom: 12}
+      } as any);
+      await sleep(100);
+      expect(draws, 'one draw, with the sublayers of the new view').toEqual([
+        {longitude, layerLongitude: longitude}
+      ]);
+    }
+  } finally {
+    deck.finalize();
+  }
 });
 
 test('Deck#resourceManager', async () => {
