@@ -1512,14 +1512,20 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     const {modelDrawOptions: drawOptions, modelDepthDefaults: depthDefaults} = opts;
     if (!depthDefaults) return drawOptions;
 
-    const pipelineParameters: RenderPipelineParameters = Object.fromEntries([
-      ...Object.entries(depthDefaults).filter(
-        ([key]) => model.parameters[key as keyof RenderPipelineParameters] === undefined
-      ),
-      ...Object.entries(drawOptions?.pipelineParameters ?? {}).filter(
-        ([, value]) => value !== undefined
-      )
-    ]);
+    // This runs for each model and draw, so it makes no intermediate arrays.
+    const pipelineParameters: Record<string, unknown> = {};
+    for (const key in depthDefaults) {
+      if (model.parameters[key as keyof RenderPipelineParameters] === undefined) {
+        pipelineParameters[key] = depthDefaults[key as keyof RenderPipelineParameters];
+      }
+    }
+    const overrides = drawOptions?.pipelineParameters;
+    for (const key in overrides) {
+      const value = overrides[key as keyof RenderPipelineParameters];
+      if (value !== undefined) {
+        pipelineParameters[key] = value;
+      }
+    }
     return {...drawOptions, pipelineParameters};
   }
 
