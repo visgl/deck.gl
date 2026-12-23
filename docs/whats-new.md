@@ -6,29 +6,6 @@ This page contains highlights of each deck.gl release. Also check our [vis.gl bl
 
 Release date: December 2026
 
-<table style={{border: 0}} align="center">
-  <tbody>
-    <tr>
-      <td>
-        <a href="#webgpu"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-melissa.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-melissa.jpg?raw=true" autoPlay muted loop playsInline aria-label="Hurricane Melissa's winds on a globe, moved by a WebGPU compute shader" /></a>
-        <p><i>GPU compute</i></p>
-      </td>
-      <td>
-        <a href="#projections"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-myriahedral.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-myriahedral.jpg?raw=true" autoPlay muted loop playsInline aria-label="A globe unfolding into a flat myriahedral map and folding back, from math.gl" /></a>
-        <p><i>Projections</i></p>
-      </td>
-      <td>
-        <a href="#lighting-and-effects"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-shadows.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-shadows.jpg?raw=true" autoPlay muted loop playsInline aria-label="Building shadows sweeping across Vancouver from sunrise to sunset, cast by LightingEffect" /></a>
-        <p><i>Lighting and effects</i></p>
-      </td>
-      <td>
-        <a href="https://vis.gl/tangram.gl/examples/deck-globe"><video style={{maxHeight: 200}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" autoPlay muted loop playsInline aria-label="An orbit around the towers of lower Manhattan on tangram.gl's TRON basemap, drawn by deck.gl" /></a>
-        <p><i>3D basemap, tangram.gl</i></p>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
 deck.gl v10 renders with WebGPU by default, takes Apache Arrow tables and SQL expressions as layer
 inputs, and draws maps in projections other than Web Mercator. `@deck.gl/react` is rewritten as a
 React renderer. v10 requires luma.gl v10, loaders.gl v5 and math.gl v5. See the
@@ -38,6 +15,10 @@ Some v10 APIs are experimental: their names start with an underscore, or their p
 may change in a minor release.
 
 ### WebGPU
+
+<img style={{width: "100%"}} loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hurricane.webp?raw=true" alt="Hurricane Melissa crossing Jamaica and Cuba on 28 and 29 October 2025, drawn as moving wind trails" />
+
+_300,000 particles moved through NOAA GFS wind by a WebGPU compute shader, and drawn by `LineLayer` from the same GPU buffers._
 
 - [WebGPU by default](./developer-guide/webgpu.md#device-selection-and-migration). A standalone
   `Deck` uses WebGPU when the browser provides an adapter, and WebGL2 otherwise. Set
@@ -58,11 +39,9 @@ may change in a minor release.
   the output of a compute shader. Each layer lists the props it accepts under "GPUVector inputs" on
   its API page, for example [`LineLayer`](./api-reference/layers/line-layer.md#gpuvector-inputs-unstable).
 
-<video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-wind-melissa.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-wind-melissa-poster.jpg?raw=true"
-  autoPlay muted loop playsInline style={{width: '100%'}}
-  aria-label="Hurricane Melissa from 26 to 30 October 2025 on a globe, drawn from NOAA GFS 0.25° surface wind. A WebGPU compute shader moves 300,000 particles through the wind each frame and writes their trails to GPU buffers, which LineLayer draws without copying them through the CPU. The camera dives from the whole globe onto the storm, follows it across Jamaica and eastern Cuba, then pulls back." />
-
 ### Apache Arrow
+
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-arrow.webp?raw=true" alt="Boston buildings appearing on a map as points, one record batch at a time" />
 
 - [Arrow tables](./api-reference/core/layer.md#data). A layer's `data` can be an Arrow `Table`. Each
   row is one object. See [Using with Arrow](./developer-guide/using-with-arrow.md).
@@ -75,7 +54,7 @@ may change in a minor release.
 
 ### SQL
 
-![Earthquakes of magnitude 5 and above around the Pacific, loaded from Parquet as an Arrow table, sized by magnitude and colored by depth with SQL accessors. A legend widget shows the depth color scale.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-arrow-sql.jpg?raw=true)
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-sql.webp?raw=true" alt="Earthquakes around the Pacific changing size, color and number as three SQL expressions are edited" />
 
 - [`query`](./api-reference/core/layer.md#query) runs SQL on a layer's data before it is drawn, to
   filter rows, select columns or aggregate. With a loaders.gl source that supports it, the query
@@ -87,11 +66,19 @@ may change in a minor release.
 - [`_LegendWidget`](./api-reference/widgets/color-scale-widget.md) (experimental), from
   `@deck.gl/widgets`, draws a legend for the color scales of the visible layers.
 
+```js
+new ScatterplotLayer({
+  data: earthquakes, // Arrow table
+  query: 'SELECT * WHERE magnitude >= 5',
+  getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
+  getRadius: {sql: 'POWER(2, magnitude)'},
+  getFillColor: {sql: "SCALE_COLOR(depth, DOMAIN(0, 150), PALETTE('blues'))"}
+});
+```
+
 ### Projections
 
-<video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projection-morph.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projection-morph-poster.jpg?raw=true"
-  autoPlay muted loop playsInline style={{width: '100%'}}
-  aria-label="A world map that changes projection as it plays: Equal Earth fades into a Lambert azimuthal equal-area map, whose center slides from the equator to the south pole. The view then zooms onto Antarctica in Antarctic Polar Stereographic, with its research stations labeled. The caption shows the crs string of each frame." />
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.webp?raw=true" alt="A world map of earthquakes changing from Web Mercator through other projections to a polar map of Antarctica, and back" />
 
 - [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) (experimental) draws
   longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or
@@ -104,15 +91,22 @@ may change in a minor release.
 
 ### Lighting and effects
 
-<video src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows-timelapse.mp4?raw=true" poster="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-shadows-timelapse-poster.jpg?raw=true"
-  autoPlay muted loop playsInline style={{width: '100%'}}
-  aria-label="A day of sunlight over Vancouver on 1 July, from 06:30 to 20:45. Property blocks extruded by value cast shadows that swing from west to east as the SunLight timestamp advances." />
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-lighting.webp?raw=true" alt="Shadows of the buildings of lower Manhattan sweeping from sunrise to sunset" />
 
 - [Shadows](./developer-guide/shadows.md). Set
   [`castShadows`](./api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or
   `SunLight` to cast soft shadows from that light, on WebGPU and WebGL2 and on `GlobeView`.
 
+```js
+new SunLight({
+  timestamp: Date.UTC(2026, 5, 21, 10),
+  castShadows: true
+});
+```
+
 ### React
+
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-react.webp?raw=true" alt="A map of San Francisco gaining a layer, a label or a widget as each JSX element is added" />
 
 `@deck.gl/react` is a React renderer: layers, views, widgets and effects are React elements. It
 requires React 19. To move from the previous API, see
@@ -161,6 +155,8 @@ requires React 19. To move from the previous API, see
   every zoom level on `MapView`.
 
 ### Tile layers
+
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-tile-lod.webp?raw=true" alt="Two maps zooming out together. With lodStrategy 'none' the edges stay blank until tiles load; with 'coverage' lower resolution tiles fill them." />
 
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and
   [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. The
@@ -213,19 +209,23 @@ These examples from other vis.gl projects use deck.gl v10.
   <tbody>
     <tr>
       <td>
-        <a href="https://loaders.gl/examples/celestial"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-celestial.jpg?raw=true" alt="The core of the Milky Way drawn from Gaia DR3 stars" /></a>
+        <a href="https://vis.gl/tangram.gl/examples/deck-globe"><img style={{maxHeight: 140}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true" alt="The towers of lower Manhattan on tangram.gl's TRON basemap" /></a>
+        <p><i>3D basemap, tangram.gl</i></p>
+      </td>
+      <td>
+        <a href="https://loaders.gl/examples/celestial"><img style={{maxHeight: 140}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-celestial.jpg?raw=true" alt="The core of the Milky Way drawn from Gaia DR3 stars" /></a>
         <p><i>Celestial atlas, loaders.gl</i></p>
       </td>
       <td>
-        <a href="https://visgl.github.io/math.gl/examples/bathymetry"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-bathymetry.jpg?raw=true" alt="The ocean floor on a globe, with depth exaggerated 100 times" /></a>
+        <a href="https://visgl.github.io/math.gl/examples/bathymetry"><img style={{maxHeight: 140}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-bathymetry.jpg?raw=true" alt="The ocean floor on a globe, with depth exaggerated 100 times" /></a>
         <p><i>Bathymetry, math.gl</i></p>
       </td>
       <td>
-        <a href="https://visgl.github.io/deck.gl-community/examples/layers/hdr-night-lighting"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-night-lighting.jpg?raw=true" alt="A riverfront at night lit by point lights, with HDR bloom" /></a>
+        <a href="https://visgl.github.io/deck.gl-community/examples/layers/hdr-night-lighting"><img style={{maxHeight: 140}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-night-lighting.jpg?raw=true" alt="A riverfront at night lit by point lights, with HDR bloom" /></a>
         <p><i>HDR night lighting, deck.gl-community</i></p>
       </td>
       <td>
-        <a href="https://luma.gl/examples/deck/gpu-spatial-taxi"><img style={{maxHeight: 180}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-taxi.jpg?raw=true" alt="A radius query over 1 million New York taxi trips held on the GPU" /></a>
+        <a href="https://luma.gl/examples/deck/gpu-spatial-taxi"><img style={{maxHeight: 140}} src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-taxi.jpg?raw=true" alt="A radius query over 1 million New York taxi trips held on the GPU" /></a>
         <p><i>GPU taxi query, luma.gl</i></p>
       </td>
     </tr>
@@ -233,6 +233,8 @@ These examples from other vis.gl projects use deck.gl v10.
 </table>
 
 - The [deck.gl examples](/examples) load Arrow and Parquet data and style it with SQL accessors.
+
+_Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land)._
 
 ---
 
