@@ -5,9 +5,11 @@
 /* eslint-disable max-statements */
 import AttributeTransitionManager from '@deck.gl/core/lib/attribute/attribute-transition-manager';
 import Attribute from '@deck.gl/core/lib/attribute/attribute';
+import {Deck, OrthographicView, log} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {test, expect} from 'vitest';
-import type {Buffer} from '@luma.gl/core';
+import {test, expect, vi} from 'vitest';
+import {luma, Buffer, Texture} from '@luma.gl/core';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Timeline} from '@luma.gl/engine';
 import {device, testLayer} from '@deck.gl/test-utils/vitest';
 const webglTest = device.type === 'webgl' ? test : test.skip;
@@ -256,6 +258,86 @@ webglTest('AttributeTransitionManager#transition', async () => {
   expect(endCounter, 'transition ends').toBe(1);
 
   manager.finalize();
+});
+
+test('AttributeTransitionManager#WebGPU layers jump to the end values', async () => {
+  const size = 64;
+  const webgpuDevice = await luma.createDevice({
+    type: 'webgpu',
+    adapters: [webgpuAdapter],
+    createCanvasContext: {
+      container: document.createElement('div'),
+      width: size,
+      height: size,
+      useDevicePixels: false
+    }
+  });
+  const texture = webgpuDevice.createTexture({
+    width: size,
+    height: size,
+    format: 'rgba8unorm',
+    usage: Texture.RENDER | Texture.COPY_SRC
+  });
+  const framebuffer = webgpuDevice.createFramebuffer({
+    width: size,
+    height: size,
+    colorAttachments: [texture],
+    depthStencilAttachment: 'depth24plus'
+  });
+  const layout = texture.computeMemoryLayout();
+  const readback = webgpuDevice.createBuffer({
+    byteLength: layout.byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  const readCenterPixel = async () => {
+    texture.readBuffer({}, readback);
+    const pixels = await readback.readAsync();
+    const offset = (size / 2) * layout.bytesPerRow + (size / 2) * 4;
+    return Array.from(pixels.slice(offset, offset + 4));
+  };
+  const createLayer = (color: [number, number, number]) =>
+    new ScatterplotLayer({
+      id: 'dots',
+      data: [[0, 0]],
+      getPosition: d => d,
+      getRadius: 20,
+      getFillColor: () => color,
+      updateTriggers: {getFillColor: color},
+      transitions: {getFillColor: 1000, getRadius: {type: 'spring'}}
+    });
+
+  const errors: Error[] = [];
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});
+  const deck = new Deck({
+    device: webgpuDevice,
+    width: size,
+    height: size,
+    useDevicePixels: false,
+    views: new OrthographicView(),
+    initialViewState: {target: [0, 0, 0], zoom: 0},
+    _framebuffer: framebuffer,
+    onError: error => errors.push(error)
+  });
+  const render = (color: [number, number, number]) =>
+    new Promise<void>(resolve =>
+      deck.setProps({layers: [createLayer(color)], onAfterRender: () => resolve()})
+    );
+
+  try {
+    await render([255, 0, 0]);
+    expect(await readCenterPixel(), 'the layer draws').toEqual([255, 0, 0, 255]);
+    await render([0, 0, 255]);
+    expect(await readCenterPixel(), 'the update is not animated').toEqual([0, 0, 255, 255]);
+    expect(errors).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('not supported on WebGPU'));
+  } finally {
+    deck.finalize();
+    warn.mockRestore();
+    readback.destroy();
+    framebuffer.destroy();
+    texture.destroy();
+    webgpuDevice.destroy();
+  }
 });
 
 async function readArray(buffer: Buffer): Promise<number[]> {

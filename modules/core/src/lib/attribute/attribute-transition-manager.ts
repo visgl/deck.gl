@@ -78,6 +78,12 @@ export default class AttributeTransitionManager {
 
       // this attribute might not support transitions?
       if (!settings) continue; // eslint-disable-line no-continue
+      if (this.device.type === 'webgpu') {
+        // BufferTransform is not implemented on WebGPU. Without a transition, the layer draws the
+        // attribute's own buffer, which already holds the end values.
+        log.warn('Attribute transitions are not supported on WebGPU and will be skipped')();
+        break;
+      }
       this._updateAttribute(attributeName, attribute, settings);
     }
 
