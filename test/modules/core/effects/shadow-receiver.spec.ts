@@ -7,10 +7,14 @@ import {AmbientLight, Deck, DirectionalLight, LightingEffect, OrbitView} from '@
 import {SolidPolygonLayer} from '@deck.gl/layers';
 import {webgl2Adapter, type WebGLDevice} from '@luma.gl/core/webgl';
 
+/** An RGBA color, 0 to 255 per channel. */
 type RGBA = [number, number, number, number];
 
+/** Canvas width and height, in pixels. */
 const SIZE = 64;
+/** Color of the floating square, read back to tell when it has drawn. */
 const CASTER_COLOR: RGBA = [200, 120, 60, 255];
+/** How long to wait for the scene to draw, in milliseconds. */
 const RENDER_TIMEOUT = 5000;
 
 /**

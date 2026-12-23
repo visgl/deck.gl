@@ -465,6 +465,20 @@ const testCases = [
     goldenImage: './test/render/golden-images/shadow-effect-sunlight-globe-wide.png'
   },
   {
+    // The ground is fully transparent and only catches the shadow.
+    // Golden: a red box and its dark shadow on an empty background.
+    name: 'shadow-effect-transparent-ground',
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        dirLight: new DirectionalLight({direction: [1, -0.5, -1], castShadows: true})
+      })
+    ],
+    viewState: SHADOW_BOX_VIEW_STATE,
+    layers: makeShadowBoxScene({shadowEnabled: false, getColor: [0, 0, 0, 0]}),
+    goldenImage: './test/render/golden-images/shadow-effect-transparent-ground.png'
+  },
+  {
     // Padding moves the projection center off the canvas center.
     // Golden: the box and its shadow sit right of center; the shadow is not clipped.
     name: 'shadow-effect-off-center',
