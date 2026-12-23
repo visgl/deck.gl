@@ -1665,10 +1665,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     return normalizedViews;
   }
 
-  private _onContextLost() {
-    const {onError} = this.props;
-    if (this.animationLoop && onError) {
-      onError(new Error('WebGL context is lost'));
+  /** Reports the loss of the device, unless this Deck was finalized in the meantime. */
+  private _onDeviceLost({reason, message}: Awaited<Device['lost']>): void {
+    if (this.animationLoop) {
+      this.props.onError?.(new Error(`GPU device is lost: ${message || reason}`));
     }
   }
 
@@ -1774,6 +1774,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
+    void device.lost.then(info => this._onDeviceLost(info));
     this._setDeviceCanvasContext(device);
 
     if (this._isMultiCanvasMode()) {
