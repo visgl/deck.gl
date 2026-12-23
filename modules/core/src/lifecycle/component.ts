@@ -33,13 +33,16 @@ export default class Component<PropsT extends {} = {}> {
   static defaultProps: Readonly<{}> = {};
 
   id: string;
+  /** Effective values read by lifecycle consumers. */
   props: StatefulComponentProps<PropsT>;
+  /** @internal Caller props retained for cloning and clearing resolved overrides. */
+  readonly _originalProps: StatefulComponentProps<PropsT>;
   count: number;
 
   constructor(...propObjects: Partial<PropsT>[]) {
     // Merge supplied props with default props and freeze them.
     /* eslint-disable prefer-spread */
-    this.props = createProps<PropsT>(this, propObjects);
+    this.props = this._originalProps = createProps<PropsT>(this, propObjects);
     /* eslint-enable prefer-spread */
 
     this.id = this.props.id; // The layer's id, used for matching with layers from last render cycle
@@ -48,7 +51,7 @@ export default class Component<PropsT extends {} = {}> {
 
   // clone this layer with modified props
   clone(newProps: Partial<PropsT>) {
-    const {props} = this;
+    const props = this._originalProps;
 
     // Async props cannot be copied with Object.assign, copy them separately
     const asyncProps: Partial<PropsT> = {};

@@ -3,7 +3,7 @@
   "description": "React renderer for deck.gl",
   "license": "MIT",
   "type": "module",
-  "version": "10.0.0-alpha.4",
+  "version": "10.0.0-rc.2",
   "publishConfig": {
     "access": "public"
   },
@@ -24,9 +24,6 @@
   "types": "dist/index.d.ts",
   "typesVersions": {
     "*": {
-      "legacy": [
-        "dist/legacy/index.d.ts"
-      ],
       "mapbox": [
         "dist/dom/mapbox.d.ts"
       ],
@@ -66,11 +63,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
-    },
-    "./legacy": {
-      "types": "./dist/legacy/index.d.ts",
-      "import": "./dist/legacy/index.js",
-      "require": "./dist/legacy/index.cjs"
     },
     "./mapbox": {
       "types": "./dist/dom/mapbox.d.ts",
@@ -136,6 +128,7 @@
     "build": "node build-cjs.mjs"
   },
   "dependencies": {
+    "@vis.gl/react-fiber": "1.0.0-alpha.3",
     "client-only": "^0.0.1",
     "its-fine": "^2.0.0",
     "react-reconciler": "0.33.0"
@@ -150,8 +143,8 @@
     "@deck.gl/maplibre": "~10.0.0-alpha",
     "@deck.gl/mesh-layers": "~10.0.0-alpha",
     "@deck.gl/widgets": "~10.0.0-alpha",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "peerDependenciesMeta": {
     "@deck.gl/aggregation-layers": {
@@ -173,6 +166,9 @@
       "optional": true
     },
     "@deck.gl/mesh-layers": {
+      "optional": true
+    },
+    "@deck.gl/widgets": {
       "optional": true
     }
   },

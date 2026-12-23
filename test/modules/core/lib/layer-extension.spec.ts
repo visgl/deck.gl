@@ -14,7 +14,7 @@ class MockExtension extends LayerExtension {
 
   initializeState(context, extension) {
     extension.opts.assert(this instanceof Layer, 'initializeState: Self is layer instance');
-    extension.opts.assert(context.gl, 'initializeState: context received');
+    extension.opts.assert(context.device, 'initializeState: context received');
 
     const attributeManager = this.getAttributeManager();
     if (attributeManager) {

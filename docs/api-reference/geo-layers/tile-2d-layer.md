@@ -15,7 +15,7 @@ Import this layer as `_Tile2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its
 
 Use `Tile2DLayer` when the same tiled payload should feed multiple views, such as a main map and minimap. The layer keeps selection and visibility state per viewport, while [`Tileset2D`](./tileset-2d.md) owns loading, request scheduling, cache eviction, stats, and TileSource metadata.
 
-The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Browse the example source](https://github.com/visgl/deck.gl/tree/master/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
+The inline demo uses two styled layers and three synchronized views. Toggle **Share tile cache** to compare one tileset with two independently owned caches. [Browse the example source](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals/shared-tile-2d-layer). Counts reset on each toggle; visible and cached entries are counted once per cache, not once per view.
 
 ```ts
 import {Deck, MapView} from '@deck.gl/core';
@@ -106,7 +106,7 @@ For URL templates, the callback receives `TileLoadProps` from `@loaders.gl/tiles
 
 ### `renderSubLayers` (Function, optional) {#rendersublayers}
 
-Receives the loaded tile payload as `props.data` and the loaders.gl `Tile2D` as `props.tile`. Return one layer, an array of layers, or `null`.
+Receives the loaded tile payload as `props.data` and the loaders.gl `Tile2D` as `props.tile`. Return one layer, an array of layers, or `null`. Pass sublayer-specific props inside `renderSubLayers` with `updateTriggers` rather than on `Tile2DLayer` to avoid invalidating cached sublayers on re-render; see [`TileLayer.renderSubLayers`](./tile-layer.md#rendersublayers).
 
 ### Tile options
 

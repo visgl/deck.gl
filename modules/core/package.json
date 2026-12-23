@@ -3,7 +3,7 @@
   "description": "deck.gl core library",
   "license": "MIT",
   "type": "module",
-  "version": "10.0.0-alpha.4",
+  "version": "10.0.0-rc.2",
   "publishConfig": {
     "access": "public"
   },
@@ -65,10 +65,10 @@
   "dependencies": {
     "@loaders.gl/core": "~5.0.10",
     "@loaders.gl/images": "~5.0.10",
-    "@luma.gl/core": "~10.0.5",
-    "@luma.gl/engine": "~10.0.5",
-    "@luma.gl/graph": "~10.0.5",
-    "@luma.gl/shaders": "~10.0.5",
+    "@luma.gl/core": "~10.0.7",
+    "@luma.gl/engine": "~10.0.7",
+    "@luma.gl/graph": "~10.0.7",
+    "@luma.gl/shaders": "~10.0.7",
     "@math.gl/core": "~5.0.6",
     "@math.gl/earth": "~5.0.6",
     "@math.gl/geospatial": "~5.0.6",

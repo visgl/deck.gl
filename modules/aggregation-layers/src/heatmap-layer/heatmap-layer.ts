@@ -686,12 +686,7 @@ export default class HeatmapLayer<
     const {device} = this.context;
     const {textureSize, weightsTexture, maxWeightsTexture} = this.state;
 
-    const weightsTransformShaders = this.getShaders({
-      vs: weightsVs,
-      fs: weightsFs
-    });
-    this._createWeightsTransform(weightsTransformShaders);
-
+    // The first update creates the weights transform after extensions add their attributes.
     const maxWeightsTransformShaders = {
       shaderAssembler: this.context.shaderAssembler,
       // Reduction operates on texture values, not projected positions or sizes.
@@ -907,7 +902,7 @@ export default class HeatmapLayer<
   /** Renders source weights and records the scale used by the display layer. */
   _updateWeightmap(mask?: Record<string, unknown>) {
     const {radiusPixels} = this.props;
-    const {worldBounds, textureSize, weightsScale, weightsTexture} = this.state;
+    const {worldBounds, textureSize, weightsScale} = this.state;
     const weightsTransform = this.state.weightsTransform!;
     this.state.isWeightMapDirty = false;
     const commonBounds = this._worldToCommonBounds(worldBounds, {useLayerCoordinateSystem: true});
@@ -962,8 +957,7 @@ export default class HeatmapLayer<
       radiusPixels,
       commonBounds,
       textureWidth: textureSize,
-      weightsScale,
-      weightsTexture: weightsTexture!
+      weightsScale
     };
     const {viewport, devicePixelRatio, coordinateSystem, coordinateOrigin} = moduleSettings;
     const {modelMatrix} = this.props;

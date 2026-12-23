@@ -17,7 +17,7 @@ It's recommended that you read the [Views and Projections guide](../../developer
 
 ```js
 import {FirstPersonView} from '@deck.gl/core';
-new FirstPersonView({id, ...});
+new FirstPersonView({id, /* ... */});
 ```
 
 `FirstPersonView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:

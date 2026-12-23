@@ -3170,6 +3170,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@googlemaps/js-api-loader@npm:^2.1.1":
+  version: 2.1.3
+  resolution: "@googlemaps/js-api-loader@npm:2.1.3"
+  dependencies:
+    "@types/google.maps": "npm:^3.65.3"
+  checksum: 10c0/332cddce733684d568a0643a4b6a80f91c3fbaa19a6857263c1c10862d1bbacfecbbc400d22f5f44c1a77d953a126ee25c7d42b8cb876a270ae2c10bfcbac209
+  languageName: node
+  linkType: hard
+
 "@hapi/hoek@npm:^9.0.0, @hapi/hoek@npm:^9.3.0":
   version: 9.3.0
   resolution: "@hapi/hoek@npm:9.3.0"
@@ -7001,6 +7010,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/google.maps@npm:^3.65.3, @types/google.maps@npm:^3.65.5":
+  version: 3.67.1
+  resolution: "@types/google.maps@npm:3.67.1"
+  checksum: 10c0/3624cf0f67fe377297d050576228d89ad100e4f999c11cb57b706edd205d020495168658c167eff1a391c0b61d87ab4e999ac8b4e36f4574bba487756610fb3a
+  languageName: node
+  linkType: hard
+
 "@types/hast@npm:^3.0.0":
   version: 3.0.5
   resolution: "@types/hast@npm:3.0.5"
@@ -7346,9 +7362,50 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vis.gl/react-mapbox@npm:8.1.3":
-  version: 8.1.3
-  resolution: "@vis.gl/react-mapbox@npm:8.1.3"
+"@vis.gl/react-fiber@npm:1.0.0-alpha.3":
+  version: 1.0.0-alpha.3
+  resolution: "@vis.gl/react-fiber@npm:1.0.0-alpha.3"
+  dependencies:
+    client-only: "npm:^0.0.1"
+    use-sync-external-store: "npm:^1.4.0"
+  peerDependencies:
+    its-fine: "*"
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-reconciler: "*"
+  dependenciesMeta:
+    esbuild:
+      built: true
+  peerDependenciesMeta:
+    its-fine:
+      optional: true
+    react-dom:
+      optional: true
+    react-reconciler:
+      optional: true
+  checksum: 10c0/90ac3811da5bb6686cacc48823360f970a48b6fc6347370efed66ef801232acceb2c288d2434c19c33c81ba24d93b9126c8d2891177e38fc89ef58ac20a836fd
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-google-maps@npm:^1.7.1":
+  version: 1.10.2
+  resolution: "@vis.gl/react-google-maps@npm:1.10.2"
+  dependencies:
+    "@googlemaps/js-api-loader": "npm:^2.1.1"
+    "@types/google.maps": "npm:^3.65.5"
+    fast-equals: "npm:^6.0.2"
+  peerDependencies:
+    react: ">=16.8.0 || ^19.0 || ^19.0.0-rc"
+    react-dom: ">=16.8.0 || ^19.0 || ^19.0.0-rc"
+  checksum: 10c0/7b8a518bd1d1914c77791d4b7ad7655f4d709e7b3b4b530cace8f3a3950e5b82e0aac70cfae16480ea27808c4d36a7e8eca181039e5d5462ab80b113f7089f54
+  languageName: node
+  linkType: hard
+
+"@vis.gl/react-mapbox@npm:8.2.0-beta.1":
+  version: 8.2.0-beta.1
+  resolution: "@vis.gl/react-mapbox@npm:8.2.0-beta.1"
+  dependencies:
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
   peerDependencies:
     mapbox-gl: ">=3.5.0"
     react: ">=16.3.0"
@@ -7356,15 +7413,16 @@ __metadata:
   peerDependenciesMeta:
     mapbox-gl:
       optional: true
-  checksum: 10c0/c080dfc1d11e4e848204314f892c9e621b0827955d9b74fc3c7909c0699aeba6322e3459a3c5d4638a3c340e292255e1fc6b6ab80023b2e6e1d24b1e46f9c10b
+  checksum: 10c0/710563b7ee96ea1f9b7c54697ba97eb6575f96523ce328fc38bc33ee317a5a1de14b6b227d36ee4edec752f23280473081ff0823325fbdb7a1eba67e6b392d97
   languageName: node
   linkType: hard
 
-"@vis.gl/react-maplibre@npm:8.1.3":
-  version: 8.1.3
-  resolution: "@vis.gl/react-maplibre@npm:8.1.3"
+"@vis.gl/react-maplibre@npm:8.2.0-beta.1":
+  version: 8.2.0-beta.1
+  resolution: "@vis.gl/react-maplibre@npm:8.2.0-beta.1"
   dependencies:
     "@maplibre/maplibre-gl-style-spec": "npm:^19.2.1"
+    "@vis.gl/react-fiber": "npm:1.0.0-alpha.3"
   peerDependencies:
     maplibre-gl: ">=4.0.0"
     react: ">=16.3.0"
@@ -7372,7 +7430,7 @@ __metadata:
   peerDependenciesMeta:
     maplibre-gl:
       optional: true
-  checksum: 10c0/d1bee5b3d8b2251709565f71d6ea1d216b65d141a2dbd999ced6dd12e34a55cbedd76d7883ce9a7f976de83b0bd99336cfb61f5a048dffd1f75b645a138e63ba
+  checksum: 10c0/fceb5ba68eeb8e8318d9b12d46f427ca885f4b10d6db814f675ce9cc4b7b41681ff1c84a9358325b2a052628f47ae45a00bdd5299e09354e8406047d8527068e
   languageName: node
   linkType: hard
 
@@ -8518,6 +8576,13 @@ __metadata:
     "@colors/colors":
       optional: true
   checksum: 10c0/d7cc9ed12212ae68241cc7a3133c52b844113b17856e11f4f81308acc3febcea7cc9fd298e70933e294dd642866b29fd5d113c2c098948701d0c35f09455de78
+  languageName: node
+  linkType: hard
+
+"client-only@npm:^0.0.1":
+  version: 0.0.1
+  resolution: "client-only@npm:0.0.1"
+  checksum: 10c0/9d6cfd0c19e1c96a434605added99dff48482152af791ec4172fb912a71cff9027ff174efd8cdb2160cc7f377543e0537ffc462d4f279bc4701de3f2a3c4b358
   languageName: node
   linkType: hard
 
@@ -10074,6 +10139,13 @@ __metadata:
   version: 3.1.3
   resolution: "fast-deep-equal@npm:3.1.3"
   checksum: 10c0/40dedc862eb8992c54579c66d914635afbec43350afbbe991235fdcb4e3a8d5af1b23ae7e79bef7d4882d0ecee06c3197488026998fb19f72dc95acff1d1b1d0
+  languageName: node
+  linkType: hard
+
+"fast-equals@npm:^6.0.2":
+  version: 6.4.4
+  resolution: "fast-equals@npm:6.4.4"
+  checksum: 10c0/355c72f9ef23202c076bb2e7174e61862bc8d74aba07501259378e4cc3c9f1a1bd9d02855daf43f325bda82d5d5b09ac438aefc998ad92af94909b566f75ac61
   languageName: node
   linkType: hard
 
@@ -14706,6 +14778,7 @@ __metadata:
     "@signalwire/docusaurus-plugin-llms-txt": "npm:^1.2.2"
     "@swc/plugin-styled-components": "npm:12.4.0"
     "@turf/turf": "npm:^7.3.0"
+    "@vis.gl/react-google-maps": "npm:^1.7.1"
     algoliasearch: "npm:^4.18.0"
     algoliasearch-helper: "npm:^3.13.3"
     d3-color: "npm:^3.1.0"
@@ -14720,7 +14793,7 @@ __metadata:
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.0"
     react-dropzone: "npm:^15.0.0"
-    react-map-gl: "npm:^8.1.1"
+    react-map-gl: "npm:^8.2.0-beta.1"
     react-virtualized-auto-sizer: "npm:^1.0.2"
     source-map-loader: "npm:^5.0.0"
     split.js: "npm:^1.6.5"
@@ -15027,12 +15100,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-map-gl@npm:^8.1.1":
-  version: 8.1.3
-  resolution: "react-map-gl@npm:8.1.3"
+"react-map-gl@npm:^8.2.0-beta.1":
+  version: 8.2.0-beta.1
+  resolution: "react-map-gl@npm:8.2.0-beta.1"
   dependencies:
-    "@vis.gl/react-mapbox": "npm:8.1.3"
-    "@vis.gl/react-maplibre": "npm:8.1.3"
+    "@vis.gl/react-mapbox": "npm:8.2.0-beta.1"
+    "@vis.gl/react-maplibre": "npm:8.2.0-beta.1"
   peerDependencies:
     mapbox-gl: ">=1.13.0"
     maplibre-gl: ">=1.13.0"
@@ -15043,7 +15116,7 @@ __metadata:
       optional: true
     maplibre-gl:
       optional: true
-  checksum: 10c0/f30e5911b200beccd538c4f24ebb271ab57a571e1545f061592a757cb6172a6347871ab39c252d18568d853d30894a68e90faa6c586128fa596c50018ee385da
+  checksum: 10c0/c30bfc23bc225fdba8c84ac1343cc18c1dba0d7136a66a57e268e634cc12e90f019619e848b1a2207208bd633101a45ae3eb23982293daab33413d6659e449ee
   languageName: node
   linkType: hard
 
@@ -17074,6 +17147,15 @@ __metadata:
     file-loader:
       optional: true
   checksum: 10c0/71b6300e02ce26c70625eae1a2297c0737635038c62691bb3007ac33e85c0130efc74bfb444baf5c6b3bad5953491159d31d66498967d1417865d0c7e7cd1a64
+  languageName: node
+  linkType: hard
+
+"use-sync-external-store@npm:^1.4.0":
+  version: 1.7.0
+  resolution: "use-sync-external-store@npm:1.7.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/6bae7cb778ce611131ec830c4e469fbc2872acefc25d2e4cf1c28b8628690689770742a9f2f0642c95134f9c77041fee60f0352f81ca43f96643b0ed01774726
   languageName: node
   linkType: hard
 

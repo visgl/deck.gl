@@ -47,7 +47,7 @@ export const iconUniforms = {
     sizeBasis: 'f32',
     sizeMinPixels: 'f32',
     sizeMaxPixels: 'f32',
-    billboard: 'f32',
+    billboard: 'i32',
     sizeUnits: 'i32',
     alphaCutoff: 'f32',
     rowIndexOffset: 'u32'
