@@ -135,6 +135,7 @@ new SunLight({
 * `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or `viewId: 'maplibre'` in the map's control corners, next to native controls such as `NavigationControl`. See Using Widgets for [Mapbox](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](https://deck.gl/next/docs/api-reference/maplibre/overview.md#using-widgets).
 * The Mapbox, MapLibre and Google Maps overlays add [`getViewports()`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#getviewports), which returns the viewports of the last render.
 * The [ArcGIS integration](https://deck.gl/next/docs/api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
+* `GoogleMapsOverlay` supports CSS `scale()` transforms on the map or its ancestors. On raster maps the overlay stays aligned with the base map. Hover and click find the object under the pointer on raster and vector maps. See [Supported Features and Limitations](https://deck.gl/next/docs/api-reference/google-maps/overview.md#supported-features-and-limitations).
 
 ### Built with v10[​](#built-with-v10 "Direct link to Built with v10")
 
@@ -149,10 +150,6 @@ These examples from other vis.gl projects use deck.gl v10.
 *Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land).*
 
 ***
-
-### @deck.gl/google-maps[​](#deckglgoogle-maps "Direct link to @deck.gl/google-maps")
-
-* `GoogleMapsOverlay` supports CSS `scale()` transforms on the map or its ancestors, including different horizontal and vertical scales. On raster maps the overlay stays aligned with the base map, and on raster and vector maps hover and click pick the object under the pointer.
 
 ## deck.gl v9.4[​](#deckgl-v94 "Direct link to deck.gl v9.4")
 
@@ -364,7 +361,7 @@ Class-specific improvements:
 * Basemap now works correctly when canvas has zero dimensions.
 * Heatmap layer now blends correctly in interleaved mode.
 
-### @deck.gl/google-maps[​](#deckglgoogle-maps-1 "Direct link to @deck.gl/google-maps")
+### @deck.gl/google-maps[​](#deckglgoogle-maps "Direct link to @deck.gl/google-maps")
 
 * Overlaid layers now render at the correct DOM position when `interleaved: false`.
 
