@@ -106,28 +106,38 @@ Visit the [GlobeController](https://deck.gl/next/docs/api-reference/core/globe-c
 
 In the MapView, it is often sufficient to provide a solid background color where there is no geometry. In the GlobeView, the user can "see through" to the other side of the earth. There are two ways to fix this:
 
-* Render a polygon that represents the surface of the earth:
+* Render a polygon that represents the surface of the earth, and set the view's [`resolution`](https://deck.gl/next/docs/api-reference/core/view.md#resolution). Without it, the polygon does not follow the globe and nothing is drawn.
 
 ```
-new SolidPolygonLayer({
+new Deck({
 
-  id: 'background',
+  views: new GlobeView({resolution: 36}),
 
-  data: [
+  layers: [
 
-    [[-180, 90], [0, 90], [180, 90], [180, -90], [0, -90], [-180, -90]]
+    new SolidPolygonLayer({
 
-  ],
+      id: 'background',
 
-  getPolygon: d => d,
+      data: [
 
-  stroked: false,
+        [[-180, 90], [0, 90], [180, 90], [180, -90], [0, -90], [-180, -90]]
 
-  filled: true,
+      ],
 
-  getFillColor: [40, 40, 40]
+      getPolygon: d => d,
 
-})
+      stroked: false,
+
+      filled: true,
+
+      getFillColor: [40, 40, 40]
+
+    })
+
+  ]
+
+});
 ```
 
 * Discard surfaces that face away from the camera. This is the default: `GlobeView` sets `parameters: {cullMode: 'back'}`, see [parameters](#parameters).
