@@ -73,7 +73,7 @@ If you consider opening a PR, here is some documentation to get you started:
 
 ## Your first pull request
 
-We want to hear from people who use deck.gl. Reviewing a change can take longer than writing it, so if you have not had a PR merged here before:
+We want to hear from people who use deck.gl. If a contribution takes more effort to review than it took you to create, something is wrong. If you have not had a PR merged here before:
 
 1. **Start from an issue.** Comment with how you use deck.gl, how the problem affects you, and the change you have in mind. Wait for a maintainer to agree before you open a PR. An open issue may already have someone working on it.
 2. **Show the change working.** Say which app or example you ran it in and what you saw. Add before and after images if the change is visual.
