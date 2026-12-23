@@ -86,6 +86,7 @@ The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, 
 
 - [MaskExtension](./api-reference/extensions/mask-extension.md) now supports [GlobeView](./api-reference/core/globe-view.md).
 - [`MaskExtension`](./api-reference/extensions/mask-extension.md) now limits the source points that contribute to a heatmap. Set `maskByInstance: false` to clip the rendered heatmap.
+- **Experimental.** `PathStyleExtension` uses source distances to preserve dash phase across projection cuts. See [`_getDashSourceDistances`](./api-reference/extensions/path-style-extension.md#_getdashsourcedistances).
 - [`BrushingExtension`](./api-reference/extensions/brushing-extension.md) works in `GlobeView`, comparing `brushingRadius` against the 3D distance between the pointer and each object.
 - [`BrushingExtension`](./api-reference/extensions/brushing-extension.md#brushingradius) measures `brushingRadius` in meters on `MapView` at every zoom level; below zoom 12 it was previously shrunk by cos(latitude).
 
