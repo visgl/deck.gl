@@ -9,6 +9,7 @@ import {Deck, OrthographicView, log} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {test, expect, vi} from 'vitest';
 import {luma, Buffer, Texture} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Timeline} from '@luma.gl/engine';
 import {device, testLayer} from '@deck.gl/test-utils/vitest';
@@ -260,7 +261,9 @@ webglTest('AttributeTransitionManager#transition', async () => {
   manager.finalize();
 });
 
-test('AttributeTransitionManager#WebGPU layers jump to the end values', async () => {
+test('AttributeTransitionManager#WebGPU layers jump to the end values', async context => {
+  if (!(await getWebGPUTestDevice())) return context.skip();
+
   const size = 64;
   const webgpuDevice = await luma.createDevice({
     type: 'webgpu',
@@ -289,12 +292,14 @@ test('AttributeTransitionManager#WebGPU layers jump to the end values', async ()
     byteLength: layout.byteLength,
     usage: Buffer.COPY_DST | Buffer.MAP_READ
   });
+  /** Reads the RGBA color in the middle of the framebuffer. */
   const readCenterPixel = async () => {
     texture.readBuffer({}, readback);
     const pixels = await readback.readAsync();
     const offset = (size / 2) * layout.bytesPerRow + (size / 2) * 4;
     return Array.from(pixels.slice(offset, offset + 4));
   };
+  /** Creates a layer with one circle that covers the center and transitions its color. */
   const createLayer = (color: [number, number, number]) =>
     new ScatterplotLayer({
       id: 'dots',
@@ -318,6 +323,7 @@ test('AttributeTransitionManager#WebGPU layers jump to the end values', async ()
     _framebuffer: framebuffer,
     onError: error => errors.push(error)
   });
+  /** Updates the layer and resolves after the next frame. */
   const render = (color: [number, number, number]) =>
     new Promise<void>(resolve =>
       deck.setProps({layers: [createLayer(color)], onAfterRender: () => resolve()})
