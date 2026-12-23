@@ -80,7 +80,7 @@ Every deck.gl layer casts and receives shadows by default. Set `shadowEnabled: f
 
 Flat ground has nothing to cast, so set `shadowEnabled: false` on ground layers. Shadow edges on a ground that also casts are hard and jagged.
 
-A base map drawn by MapLibre, Mapbox or Google Maps does not receive shadows, because deck.gl does not draw it. Shadows of columns over a base map fall on nothing and are not visible. Add a ground layer, such as a `SolidPolygonLayer` over the area of interest, or extruded buildings that receive each other's shadows. In [interleaved](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md) mode, each group of layers between base map layers renders its own shadows, so a layer only receives shadows from layers in its own group.
+A base map drawn by MapLibre, Mapbox or Google Maps does not receive shadows, because deck.gl does not draw it. Shadows of columns over a base map fall on nothing and are not visible. Add a ground layer, such as a `SolidPolygonLayer` over the area of interest, or extruded buildings that receive each other's shadows. To keep the base map visible, make the ground layer transparent with `getFillColor: [0, 0, 0, 0]`. Only the shadows on it show. In [interleaved](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md) mode, each group of layers between base map layers renders its own shadows, so a layer only receives shadows from layers in its own group.
 
 Models a [custom layer](https://deck.gl/next/docs/developer-guide/custom-layers/writing-shaders.md) creates without the shaders from `Layer.getShaders` neither cast nor receive shadows.
 
