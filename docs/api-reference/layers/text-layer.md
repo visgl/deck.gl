@@ -697,6 +697,18 @@ The TextLayer has full support for Unicode characters. To reference a Unicode ch
 
 At the moment this layer doesn't render multi-color emojis.
 
+The layer draws the characters of a string from left to right, in the order they are stored. It does not apply the [Unicode Bidirectional Algorithm](https://unicode.org/reports/tr9/) and does not join Arabic letters, so right-to-left text such as Arabic or Hebrew comes out reversed, with Arabic letters in their isolated forms. To render it correctly, convert the string to visual order before it reaches the layer, for example with [mapbox-gl-rtl-text](https://github.com/mapbox/mapbox-gl-rtl-text):
+
+```js
+import {applyArabicShaping, processBidirectionalText} from '@mapbox/mapbox-gl-rtl-text';
+
+const layer = new TextLayer({
+  data,
+  characterSet: 'auto',
+  getText: d => processBidirectionalText(applyArabicShaping(d.name), []).join('\n')
+});
+```
+
 ### Font Atlas Cache Limit
 
 To conserve memory, DeckGL caches the most 3 used `fontAtlas` by default. Creating a `fontAtlas` is a CPU intesive operation specially if `fontSettings.sdf` is set to `true`. 
