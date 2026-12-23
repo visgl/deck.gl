@@ -11,6 +11,7 @@ import {Computation, type ModelProps} from '@luma.gl/engine';
 import type {ShaderModule} from '@luma.gl/shaders';
 import {GPUVector, GPUConstant, getGPUVectorData} from '@luma.gl/graph/api';
 import type {Aggregator, AggregationProps} from '../aggregator';
+import {getValueDomain} from '../aggregation-result';
 import {AggregationColumnPreparation} from './column-preparation';
 import {initializeSource, getAggregateSource, finalizeSource} from './reduce.wgsl';
 
@@ -77,6 +78,14 @@ export class WebGPUAggregator implements Aggregator {
   get isLoaded(): boolean {
     return !this.dirty && (!this.props.readback || this.snapshot !== null);
   }
+  /** `preDraw()` updates the GPU output in the same frame. Only the domains arrive later. */
+  get isDrawable(): boolean {
+    return this.hasOutput && (!this.props.readback || this.domains.length > 0);
+  }
+  /** Whether an aggregation has filled the output buffers. */
+  private hasOutput = false;
+  /** The last known domain of each channel. */
+  private domains: [number, number][] = [];
   private filterModel?: GPUVectorModel;
   private filterTexture?: Texture;
   private filterTarget?: Framebuffer;
@@ -240,10 +249,12 @@ export class WebGPUAggregator implements Aggregator {
     this.update();
     if (this.binCount && !this.run()) return;
     this.dirty = false;
+    this.hasOutput = true;
     if (this.props.readback && this.binCount) {
       void this.readMetadata(this.revision);
     } else {
-      if (this.props.readback)
+      if (this.props.readback) {
+        this.domains = this.options.channelNames.map(() => [0, 0]);
         this.snapshot = {
           values: this.options.channelNames.map(() => new Float32Array(0)),
           counts: new Uint32Array(0),
@@ -252,6 +263,7 @@ export class WebGPUAggregator implements Aggregator {
             [0, 0]
           ]
         };
+      }
       for (let channel = 0; channel < this.options.channelNames.length; channel++)
         this.props.onUpdate?.({channel});
     }
@@ -354,15 +366,7 @@ export class WebGPUAggregator implements Aggregator {
     return this.snapshot?.values[channel] || null;
   }
   getResultDomain(channel: number): [number, number] {
-    const values = this.getResultValues(channel);
-    let min = Infinity;
-    let max = -Infinity;
-    for (const value of values || [])
-      if (Number.isFinite(value)) {
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-      }
-    return min === Infinity ? [0, 0] : [min, max];
+    return this.domains[channel] || [0, 0];
   }
   getBin(index: number) {
     const snapshot = this.snapshot;
@@ -388,7 +392,7 @@ export class WebGPUAggregator implements Aggregator {
         this.valueBuffer!.readAsync(),
         this.bins!.readAsync()
       ]);
-      if (this.destroyed || revision !== this.revision) return;
+      if (this.destroyed) return;
       const packed = new Float32Array(
         valueBytes.buffer,
         valueBytes.byteOffset,
@@ -402,6 +406,9 @@ export class WebGPUAggregator implements Aggregator {
       const values = Array.from({length: channels}, (_, channel) =>
         Float32Array.from({length}, (_, i) => packed[i * channels + channel])
       );
+      // While the view moves, the domain of an older view is better than none
+      if (!this.snapshot) this.domains = values.map(getValueDomain);
+      if (revision !== this.revision) return;
       const counts = Uint32Array.from({length}, (_, i) => scratch[i * channels * 2]);
       this.snapshot = {values, counts, range};
       for (let channel = 0; channel < channels; channel++) {

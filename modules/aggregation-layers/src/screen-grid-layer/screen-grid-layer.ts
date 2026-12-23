@@ -330,7 +330,7 @@ export default class ScreenGridLayer<
 
   renderLayers(): LayersList | Layer | null {
     const {aggregator} = this.state;
-    if (aggregator.isLoaded === false) return null;
+    if (aggregator.isLoaded === false && !aggregator.isDrawable) return null;
     const CellLayerClass = this.getSubLayerClass('cells', ScreenGridCellLayer);
     const binAttribute = aggregator.getBins();
     const weightAttribute = aggregator.getResult(0);

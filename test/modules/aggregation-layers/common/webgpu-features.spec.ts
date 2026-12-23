@@ -270,6 +270,65 @@ test('Compute metadata discards stale readbacks and handles empty input', async 
   }
 });
 
+for (const colorDomain of [null, [0, 4]] as ([number, number] | null)[]) {
+  test(`ScreenGrid keeps its cell layer when the view moves (colorDomain=${colorDomain})`, async ({
+    skip
+  }) => {
+    const device = await getWebGPUTestDevice();
+    if (!device) return skip();
+    const getViewport = (x: number) =>
+      new OrthographicView().makeViewport({
+        width: 100,
+        height: 100,
+        viewState: {target: [x, 0, 0], zoom: 0}
+      });
+    const models: unknown[] = [];
+    const recordModel = ({subLayers}) => {
+      expect(subLayers).toHaveLength(1);
+      models.push(subLayers[0].getModels()[0]);
+    };
+    await testLayerAsync({
+      Layer: ScreenGridLayer,
+      device,
+      viewport: getViewport(0),
+      onError: error => expect(error).toBeFalsy(),
+      testCases: [
+        {
+          props: {
+            data: [
+              {position: [2, 2], weight: 1},
+              {position: [3, 3], weight: 2},
+              {position: [45, 2], weight: 4}
+            ],
+            getPosition: d => d.position,
+            getWeight: d => d.weight,
+            cellSizePixels: 20,
+            colorDomain
+          },
+          onAfterUpdate: params => {
+            // The first color domain arrives after the first aggregation
+            if (params.layer.isLoaded) recordModel(params);
+          }
+        },
+        // From here on, also check the frames in which the new domain is not ready
+        {viewport: getViewport(1), onAfterUpdate: recordModel},
+        {
+          // The point with the largest weight leaves the view
+          viewport: getViewport(-20),
+          onAfterUpdate: params => {
+            recordModel(params);
+            if (!colorDomain && params.layer.isLoaded) {
+              expect(params.layer.state.aggregator.getResultDomain(0)[1]).toBe(3);
+            }
+          }
+        }
+      ]
+    });
+    expect(models[0]).toBeTruthy();
+    expect(new Set(models).size).toBe(1);
+  });
+}
+
 test('Brushing recomputes Grid bins on pointer changes without a layer update', async ({skip}) => {
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
