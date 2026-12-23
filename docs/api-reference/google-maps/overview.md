@@ -7,10 +7,10 @@ Use deck.gl layers as a custom Google Maps overlay.
 ### Include the Standalone Bundle
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/google-maps@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/google-maps@^10.0.0/dist.min.js"></script>
 <!-- usage -->
 <script type="text/javascript">
   const {GoogleMapsOverlay} = deck;

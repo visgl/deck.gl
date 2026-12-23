@@ -100,38 +100,40 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {TileLayer} from '@deck.gl/geo-layers';
+import {TileLayer} from '@deck.gl/react/geo-layers';
 import {BitmapLayer} from '@deck.gl/layers';
 import type {TileLayerPickingInfo} from '@deck.gl/geo-layers';
 
 function App() {
-  const layer = new TileLayer<ImageBitmap>({
-    id: 'TileLayer',
-    data: 'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    maxZoom: 19,
-    minZoom: 0,
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({tile}: Partial<TileLayerPickingInfo>) =>
+        tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null
+      }
+    >
+      <TileLayer<ImageBitmap>
+        id="TileLayer"
+        data="https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        maxZoom={19}
+        minZoom={0}
+        renderSubLayers={({data, ...props}) => {
+          const [[west, south], [east, north]] = props.tile.boundingBox;
 
-    renderSubLayers: ({data, ...props}) => {
-      const [[west, south], [east, north]] = props.tile.boundingBox;
-
-      return new BitmapLayer(props, {
-        image: data,
-        bounds: [west, south, east, north]
-      });
-    },
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({tile}: Partial<TileLayerPickingInfo>) => tile ? `x:${tile.index.x}, y:${tile.index.y}, z:${tile.index.z}` : null}
-    layers={[layer]}
-  />;
+          return new BitmapLayer(props, {
+            image: data,
+            bounds: [west, south, east, north]
+          });
+        }}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -159,11 +161,11 @@ new TileLayer<TileDataT>(...props: TileLayerProps<TileDataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -185,7 +187,7 @@ If you need to offset the `z` level at which the tiles are fetched in order to f
 
 Inherits all properties from [base `Layer`](../core/layer.md).
 
-If using the default `renderSubLayers`, supports all [`GeoJSONLayer`](../layers/geojson-layer.md) properties to style features.
+If using the default `renderSubLayers`, supports all [`GeoJSONLayer`](../layers/geojson-layer.md) properties to style features. For better performance, especially in React applications with frequent re-renders, pass sublayer-specific props directly inside [`renderSubLayers`](#rendersublayers) rather than on `TileLayer`.
 
 ### Data Options
 
@@ -375,6 +377,60 @@ Note that the following sub layer props are overridden by `TileLayer` internally
 - `visible` (toggled based on tile visibility)
 - `highlightedObjectIndex` (set based on the parent layer's highlight state)
 
+##### Passing props to sublayers
+
+`TileLayer` only defines prop types for its own properties and base `Layer` properties. Any additional sublayer-specific props (such as `GeoJsonLayer` accessors or inline arrays) passed directly to `TileLayer` are shallow-compared on every render. If those values receive new references on re-render, such as in React with managed view states, `TileLayer` invalidates the cached sublayers of every tile and invokes `renderSubLayers` again for all tiles.
+
+To avoid unnecessary sublayer regeneration, pass sublayer-specific props directly to the sublayer inside `renderSubLayers`, and list any external values they depend on in `updateTriggers.renderSubLayers`:
+
+```ts title="Bad practice"
+import {TileLayer} from '@deck.gl/geo-layers';
+import {GeoJsonLayer} from '@deck.gl/layers';
+
+// Keep this reference stable between renders.
+const lineColor: [number, number, number] = [0, 128, 255];
+
+new TileLayer({
+  data: 'https://example.com/tiles/{z}/{x}/{y}.geojson',
+  maxZoom: 14,
+
+  // Sublayer-specific props on TileLayer are shallow-compared and invalidate
+  // all cached tile sublayers when recreated on each render
+  getLineWidth: (f: {properties: {width: number}}) => f.properties.width,
+  getFillColor: (f: {properties: {color: number[]}}) => f.properties.color,
+  getLineColor: lineColor,
+  getPointRadius: 4,
+
+  renderSubLayers: props => new GeoJsonLayer(props)
+});
+```
+
+```ts title="Good practice"
+import {TileLayer} from '@deck.gl/geo-layers';
+import {GeoJsonLayer} from '@deck.gl/layers';
+
+// Keep this reference stable between renders.
+const lineColor: [number, number, number] = [0, 128, 255];
+
+new TileLayer({
+  data: 'https://example.com/tiles/{z}/{x}/{y}.geojson',
+  maxZoom: 14,
+
+  renderSubLayers: props =>
+    new GeoJsonLayer(props, {
+      getLineWidth: f => f.properties.width,
+      getFillColor: f => f.properties.color,
+      getLineColor: lineColor,
+      getPointRadius: 4
+    }),
+  updateTriggers: {
+    renderSubLayers: [lineColor]
+  }
+});
+```
+
+Because `renderSubLayers` is a function prop, replacing its closure reference does not invalidate cached tile sublayers until a `TileLayer` prop or `updateTriggers` entry changes. If a sublayer accessor callback inside `renderSubLayers` depends on an external variable (for example `getFillColor: f => getColor(f, colorScale)`), include that accessor in `updateTriggers` (such as `getFillColor: [colorScale]`) so both `TileLayer` and the sublayer update.
+
 #### `zRange` (number[2], optional) {#zrange}
 
 An array representing the height range of the content in the tiles, as `[minZ, maxZ]`. This is designed to support tiles with 2.5D content, such as buildings or terrains. At high pitch angles, such a tile may "extrude into" the viewport even if its 2D bounding box is out of view. Therefore, it is necessary to provide additional information for the layer to behave correctly. The value of this prop is used for two purposes: 1) to determine the necessary tiles to load and/or render; 2) to determine the possible intersecting tiles during picking.
@@ -494,7 +550,7 @@ class QuadkeyTileset2D extends Tileset2D {
 const quadkeyTileLayer = new TileLayer({
   TilesetClass: QuadkeyTileset2D,
   data: 'quadkey/{quadkey}.json',
-  ...
+  // ...
 });
 ```
 

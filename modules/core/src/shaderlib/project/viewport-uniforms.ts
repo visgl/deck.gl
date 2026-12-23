@@ -266,9 +266,6 @@ export type ProjectUniforms = {
   coordinateOrigin: Vec3;
   commonOrigin: Vec3;
   center: Vec4;
-  // Backward compatibility
-  // TODO: remove in v9
-  pseudoMeters: boolean;
   /** Width and height of the square local size-scale field. */
   sizeScaleSize: number;
   /** Map-meter XY to sampler-space XY scale and translation. */
@@ -417,11 +414,6 @@ function calculateViewportUniforms({
     coordinateOrigin: shaderCoordinateOrigin,
     commonOrigin: originCommon.slice(0, 3) as Vec3,
     center: projectionCenter,
-
-    // Backward compatibility
-    // TODO: remove in v9
-    // @ts-expect-error _pseudoMeters is only defined on WebMercator viewport
-    pseudoMeters: Boolean(viewport._pseudoMeters),
     sizeScaleSize: 1,
     sizeScaleTransform: [1, 1, 0, 0],
 
@@ -461,10 +453,7 @@ function calculateViewportUniforms({
 
       case 'lnglat':
       case 'lnglat-offsets':
-        // @ts-expect-error _pseudoMeters only exists on WebMercatorView
-        if (!viewport._pseudoMeters) {
-          uniforms.commonUnitsPerMeter = distanceScalesAtOrigin.unitsPerMeter;
-        }
+        uniforms.commonUnitsPerMeter = distanceScalesAtOrigin.unitsPerMeter;
         uniforms.commonUnitsPerWorldUnit = distanceScalesAtOrigin.unitsPerWorldUnit;
         uniforms.commonUnitsPerWorldUnit2 = distanceScalesAtOrigin.unitsPerWorldUnit2;
         break;

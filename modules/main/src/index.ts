@@ -10,7 +10,6 @@
 
 export {
   VERSION,
-  OPERATION,
   UNIT,
   Deck,
   Layer,
@@ -107,7 +106,6 @@ export {
 
 export {
   A5Layer,
-  GreatCircleLayer,
   S2Layer,
   QuadkeyLayer,
   H3ClusterLayer,
@@ -123,6 +121,7 @@ export {
   MVTLayer,
   _Tile2DLayer,
   _MVT2DLayer,
+  _Terrain2DLayer,
   GeohashLayer
 } from '@deck.gl/geo-layers';
 
@@ -252,6 +251,7 @@ export type {
   MVT2DData,
   MVT2DLayerProps,
   MVT2DTileContent,
+  Terrain2DLayerProps,
   Tile2DLayerProps,
   Tile2DLayerPickingInfo,
   QuadkeyLayerProps,

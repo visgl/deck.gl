@@ -258,7 +258,7 @@ document.body.appendChild(attributionElement);
   `;
 
   gotoSource({
-    dependencies: dependencies.concat(['https://unpkg.com/maplibre-gl@3.6.0/dist/maplibre-gl.js']),
+    dependencies: dependencies.concat(['https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js']),
     title: `deck.gl ${Layer.layerName}`,
     source
   });
@@ -267,7 +267,7 @@ document.body.appendChild(attributionElement);
 /* global document, window */
 function gotoSource({dependencies = [], title, source}) {
   const formData = {
-    js_external: dependencies.concat(['https://unpkg.com/deck.gl@latest/dist.min.js']).join(';'),
+    js_external: dependencies.concat(['https://unpkg.com/deck.gl@^10.0.0/dist.min.js']).join(';'),
     title,
     parent: 48721472,
     tags: ['webgl', 'data visualization'],

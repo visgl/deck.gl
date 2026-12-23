@@ -40,35 +40,41 @@ loader.importLibrary('maps').then(googlemaps => {
   });
 
   const overlay = new DeckOverlay({
-    layers: [
-      new GeoJsonLayer<AirportProperties>({
-        id: 'airports',
-        data: airports,
-        // Styles
-        filled: true,
-        pointRadiusMinPixels: 2,
-        pointRadiusScale: 2000,
-        getPointRadius: f => 11 - f.properties.scalerank,
-        getFillColor: [200, 0, 80, 180],
-        // Interactive props
-        pickable: true,
-        autoHighlight: true,
-        onClick: info =>
-          // eslint-disable-next-line
-          info.object && alert(`${info.object.properties.name} (${info.object.properties.abbrev})`)
-      }),
-      new ArcLayer<Airport>({
-        id: 'arcs',
-        data: majorAirports,
-        // Styles
-        getSourcePosition: f => [-0.4531566, 51.4709959], // London
-        getTargetPosition: f => [f.geometry.coordinates[0], f.geometry.coordinates[1]],
-        getSourceColor: [0, 128, 200],
-        getTargetColor: [200, 0, 80],
-        getWidth: 1
-      })
-    ]
+    // Context restoration and vector-to-raster fallback each create a new Deck.
+    onLoad: () => overlay.setProps({layers: createLayers()})
   });
 
   overlay.setMap(map);
 });
+
+/** Give each Deck fresh layer instances while reusing the airport data. */
+function createLayers() {
+  return [
+    new GeoJsonLayer<AirportProperties>({
+      id: 'airports',
+      data: airports,
+      // Styles
+      filled: true,
+      pointRadiusMinPixels: 2,
+      pointRadiusScale: 2000,
+      getPointRadius: f => 11 - f.properties.scalerank,
+      getFillColor: [200, 0, 80, 180],
+      // Interactive props
+      pickable: true,
+      autoHighlight: true,
+      onClick: info =>
+        // eslint-disable-next-line
+        info.object && alert(`${info.object.properties.name} (${info.object.properties.abbrev})`)
+    }),
+    new ArcLayer<Airport>({
+      id: 'arcs',
+      data: majorAirports,
+      // Styles
+      getSourcePosition: f => [-0.4531566, 51.4709959], // London
+      getTargetPosition: f => [f.geometry.coordinates[0], f.geometry.coordinates[1]],
+      getSourceColor: [0, 128, 200],
+      getTargetColor: [200, 0, 80],
+      getWidth: 1
+    })
+  ];
+}

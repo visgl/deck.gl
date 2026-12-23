@@ -4,7 +4,7 @@
 
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {AmbientLight, PointLight} from '@deck.gl/core';
 import {LightingEffect} from '@deck.gl/react/core';
 import {HexagonLayer} from '@deck.gl/react/aggregation-layers';
@@ -87,18 +87,16 @@ export default function App({
   device?: Device;
   onDataLoad?: (count: number) => void;
 }) {
-  const [map, setMap] = useState<MapRef | null>(null);
   const [hasData, setHasData] = useState(false);
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
       maxZoom={15}
       minZoom={5}
     >
-      <DeckGL map={map} device={device} getTooltip={getTooltip}>
+      <DeckGL device={device} getTooltip={getTooltip}>
         <LightingEffect
           ambientLight={ambientLight}
           pointLight1={pointLight1}

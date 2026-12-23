@@ -1,11 +1,11 @@
 <html>
   <head>
-    <title>deck.gl GreatCircleLayer Example</title>
+    <title>deck.gl ArcLayer Great Circle Example</title>
 
-    <script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-    <script src='https://unpkg.com/maplibre-gl@3.6.0/dist/maplibre-gl.js'></script>
+    <script src="https://unpkg.com/deck.gl@^10.0.0-rc.2/dist.min.js"></script>
+    <script src='https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js'></script>
 
-    <link href='https://unpkg.com/maplibre-gl@3.6.0/dist/maplibre-gl.css' rel='stylesheet' />
+    <link href='https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css' rel='stylesheet' />
     <style type="text/css">
       body {
         width: 100vw;
@@ -27,10 +27,12 @@
   </body>
 
   <script type="text/javascript">
-    const {DeckGL, GreatCircleLayer} = deck;
+    const {DeckGL, ArcLayer} = deck;
 
-    const greatCircleLayer = new GreatCircleLayer({
+    const greatCircleLayer = new ArcLayer({
       id: 'great-circle',
+      greatCircle: true,
+      getHeight: 0,
       data:
         'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/flights.json',
       getSourcePosition: d => d.from.coordinates,

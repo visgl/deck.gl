@@ -21,6 +21,28 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-rc.2] - Dec 20 2026
+
+- Share views with React Map GL through MapViewContext and accept React 19.0 and 19.1 (#11772, #11773).
+- Publish effective props to the current lifecycle owner and generalize component prop resolution (#11100, #11740).
+- BREAKING: Remove the Deck gl prop and gl from render callbacks, and move the basemap integrations off it (#11751, #11766, #11733).
+- BREAKING: Rename the target render option to framebuffer (#11768).
+- BREAKING: Require remounting Deck to switch devices (#11737).
+- Fix DeckGL props with JSX children, ref and onDeckChange typing with views, and onDeckChange with inferred views (#11754, #11750, #11760).
+- Add a Next.js get-started example and move the examples to React 19 and deck.gl 10 (#11292, #11752, #11758, #11763, #11765, #11767).
+
+#### deck.gl [v10.0.0-rc.1] - Dec 18 2026
+
+- Accept a device promise when constructing Deck (#11736).
+- Add experimental Terrain2DLayer for shared Cartesian terrain (#11628).
+- Support BrushingExtension on GlobeView and measure brushingRadius in true meters on MapView (#10661, #10668).
+- Place Mapbox and MapLibre widgets alongside native map controls (#9963).
+- Port the remaining website React examples and playground to the v10 API and add a WebGPU SSAO example (#11701, #11702, #11705, #11706, #11378).
+- BREAKING: Remove @deck.gl/react/legacy and GreatCircleLayer (#11544, #11729).
+- BREAKING: Remove onWebGLInitialized, context.gl, legacyMeterSizes, and other deprecated layer APIs and props (#11712, #11726, #11728, #11730, #11731).
+- Fix interleaved canvas sizing, async initialization picking and viewports, custom-projection terrain meshes, and WebGPU icon rotation (#11635, #11700, #11689, #11615, #11679).
+- Fix shadow inheritance, picking colors, GPU transition cleanup, and extension filtering and collision rendering (#11585, #11654, #11086, #11644, #11603, #11598).
+
 #### deck.gl [v10.0.0-beta.1] - Dec 14 2026
 
 - Prefer WebGPU by default for standalone Deck instances (#11317).

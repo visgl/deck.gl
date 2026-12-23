@@ -11,7 +11,6 @@ import {
   GlobeViewport,
   Layer,
   LayersList,
-  log,
   Material,
   TextureSource,
   UpdateParameters
@@ -66,8 +65,6 @@ const defaultProps: DefaultProps<TerrainLayerProps> = {
       offset: 0
     }
   },
-  // Supply url to local terrain worker bundle. Only required if running offline and cannot access CDN.
-  workerUrl: '',
   // Same as SimpleMeshLayer wireframe
   wireframe: false,
   material: true,
@@ -244,11 +241,6 @@ type _TerrainLayerProps = {
 
   /** Material props for lighting effect. **/
   material?: Material;
-
-  /**
-   * @deprecated Use `loadOptions.terrain.workerUrl` instead
-   */
-  workerUrl?: string;
 };
 
 /** Render mesh surfaces from height map images. */
@@ -320,12 +312,6 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
         this.setState({terrain, crs, projectedTerrain: null, projectedTerrainRequest: null});
       }
     }
-
-    // TODO - remove in v9
-    // @ts-ignore
-    if (props.workerUrl) {
-      log.removed('workerUrl', 'loadOptions.terrain.workerUrl')();
-    }
   }
 
   /** Clears the current request when it settles and publishes the mesh and origin on success. */
@@ -375,7 +361,9 @@ export default class TerrainLayer<ExtraPropsT extends {} = {}> extends Composite
 
   getTiledTerrainData(tile: TileLoadProps): Promise<MeshAndTexture> {
     const {elevationData, fetch, texture, elevationDecoder, meshMaxError} = this.props;
-    const {viewport} = this.context;
+    // Tile requests run outside the layer update, when the shared context holds the last drawn
+    // view. Use the view that this layer is drawn in.
+    const viewport = this.internalState?.viewport || this.context.viewport;
     const dataUrl = getURLFromTemplate(elevationData, tile);
     const textureUrl = texture && getURLFromTemplate(texture, tile);
 

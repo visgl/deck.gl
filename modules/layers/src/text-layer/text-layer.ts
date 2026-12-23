@@ -218,10 +218,6 @@ type _TextLayerProps<DataT> = {
    * @default [0, 0]
    */
   getPixelOffset?: ArrowAccessor<DataT, Readonly<[number, number]>>;
-  /**
-   * @deprecated Use `background` and `getBackgroundColor` instead
-   */
-  backgroundColor?: Color;
 
   /** Container limits for each object, as meter offsets from the anchor position.
    * Characters that overflow the area are not displayed.
@@ -297,10 +293,7 @@ const defaultProps: DefaultProps<TextLayerProps> = {
   getTextAlign: {type: 'accessor', arrow: 'row', value: 'auto'},
   getLetterSpacing: {type: 'accessor', arrow: 'row', value: 0},
   getPixelOffset: {type: 'accessor', arrow: 'row', value: [0, 0]},
-  getContentBox: {type: 'accessor', arrow: 'row', value: [0, 0, -1, -1]},
-
-  // deprecated
-  backgroundColor: {deprecatedFor: ['background', 'getBackgroundColor']}
+  getContentBox: {type: 'accessor', arrow: 'row', value: [0, 0, -1, -1]}
 };
 
 /** Render text labels at given coordinates. */

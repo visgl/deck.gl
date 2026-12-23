@@ -79,10 +79,12 @@ export default function IndexPage() {
 
   return (
     <Layout title="Home" description="deck.gl">
+      {/* Shown while an Open Visualization summit is upcoming.
       <EventBanner >
         Open Visualization Collaborators Summit 2026: September 9-10 @ Zurich
         <a href="https://deck.gl/events/zurich-summit-2026/"> sign up</a>
       </EventBanner>
+      */}
       <Home HeroExample={HeroExample}>
         <div style={{position: 'relative'}}>
           <FeatureImage src={`${baseUrl}images/maps.jpg`} />

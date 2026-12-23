@@ -190,7 +190,7 @@ QueryParameters are used to parametrize SQL queries. The format depends on the s
 
 ```ts
 vectorQuerySource({
-  ...,
+  // ...
   sqlQuery: `select * from users where username=$1`,
   queryParameters: ['my-name']
 })
@@ -200,7 +200,7 @@ vectorQuerySource({
 
 ```ts
 vectorQuerySource({
-  ...,
+  // ...
   sqlQuery: `select * from users where username=$1`,
   queryParameters: ['my-name']
 })
@@ -210,7 +210,7 @@ vectorQuerySource({
 
 ```ts
 vectorQuerySource({
-  ...,
+  // ...
   sqlQuery: `select * from users where username=@username`,
   queryParameters: { username: 'my-name' }
 })
@@ -220,7 +220,7 @@ vectorQuerySource({
 
 ```ts
 vectorQuerySource({
-  ...,
+  // ...
   sqlQuery: `select * from users where username=?`,
   queryParameters: ['my-name']
 });
@@ -239,7 +239,7 @@ vectorQuerySource({
 
 ```ts
 vectorQuerySource({
-  ...
+  // ...
   data: `select * from users where username=?`,
   queryParameters: ['my-name']
 });

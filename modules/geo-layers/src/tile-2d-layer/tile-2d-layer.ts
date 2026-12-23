@@ -374,8 +374,10 @@ export class Tile2DLayer<
     if (this.context.viewport) {
       this._knownViewports.set(this._getViewportKey(), this.context.viewport);
     }
+    // Built-in renderers (GeoJSON or a subclass default such as terrain) consume Deck colors.
     const normalizedTileColors =
-      this.props.renderSubLayers === renderGeoJsonTile && this.usesNormalizedColors();
+      (!this.props.renderSubLayers || this.props.renderSubLayers === renderGeoJsonTile) &&
+      this.usesNormalizedColors();
     if (normalizedTileColors !== this.state.normalizedTileColors) {
       this.state.normalizedTileColors = normalizedTileColors;
       this.state.tileLayers.clear();
