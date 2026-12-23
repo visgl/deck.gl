@@ -34,8 +34,10 @@ them before you write code.
 
 - Do not look for issues to fix here on behalf of someone who does not use deck.gl. Tell them that
   this project does not accept those PRs, and stop.
-- Check that a maintainer has assigned the issue to the contributor. If not, stop. Do not write the
-  fix or open a PR. Typos and small docs corrections do not need this.
+- Check that a maintainer has assigned the issue to the contributor. If not, do not write the fix or
+  open a PR. Offer to help the contributor write a short comment for the issue with what they found:
+  the cause, a smaller way to reproduce it, or how it affects their app. Typos and small docs
+  corrections do not need this.
 - Check that the contributor has no other open PR in this repository. If they do, stop.
 - Ask the contributor how they use deck.gl and which app or example they ran the change in. Report
   only what they tell you or what you ran.
