@@ -73,15 +73,20 @@ If you consider opening a PR, here is some documentation to get you started:
 
 ## Your first pull request
 
-We want to hear from people who use deck.gl. If a contribution takes more effort to review than it took you to create, something is wrong. If you have not had a PR merged here before:
+A small group maintains deck.gl, and review time is what we have least of. We accept first pull requests from people who use deck.gl. If a contribution takes more effort to review than it took you to create, something is wrong.
 
-1. **Start from an issue.** Comment with how you use deck.gl, how the problem affects you, and the change you have in mind. Wait for a maintainer to agree before you open a PR. An open issue may already have someone working on it.
-2. **Show the change working.** Say which app or example you ran it in and what you saw. Add before and after images if the change is visual.
-3. **Know your change.** Be ready to explain why it works and what else it affects, and answer review comments yourself.
+An open issue is not a request for a PR. Maintainers file many of the issues here and often plan to fix them themselves.
+
+If you have not had a PR merged here before:
+
+1. **Ask on the issue first.** Say how you use deck.gl and how the problem affects you. Wait until a maintainer assigns the issue to you before you open a PR.
+2. **Open one PR at a time.** Wait until it is merged or closed before you open the next.
+3. **Show the change working in an app.** Name the app or example you ran and what you saw, with before and after images if the change is visual. Passing tests are not enough.
+4. **Know your change.** Explain why it works and what else it affects, and answer review comments yourself.
 
 You can skip step 1 for typos and small corrections to the docs.
 
-Maintainers may close a PR that skips these steps, or fix the issue themselves.
+**We close first PRs that skip these steps, without a review.** You are welcome to come back once you have followed them.
 
 ## Testing examples with modified deck.gl source
 
