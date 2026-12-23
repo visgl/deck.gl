@@ -5,7 +5,7 @@
 import assert from '../utils/assert';
 import {DEFAULT_CANVAS_ID} from './view-manager';
 
-import type {Device, PresentationContext} from '@luma.gl/core';
+import type {Device, PresentationContext, PresentationContextProps} from '@luma.gl/core';
 import type {EventManager} from 'mjolnir.js';
 
 /**
@@ -83,6 +83,8 @@ export default class CanvasManager {
     canvases?: (string | HTMLCanvasElement)[];
     /** Device-pixel ratio policy forwarded to each presentation context. */
     useDevicePixels: number | boolean;
+    /** Alpha mode of the default canvas context, so that every canvas composites the same way. */
+    alphaMode: PresentationContextProps['alphaMode'];
   }): void {
     const normalizedCanvases = this._normalizeCanvasList(props.canvases);
     const nextTargets: Record<string, CanvasEntry> = {};
@@ -113,6 +115,7 @@ export default class CanvasManager {
           id,
           canvas,
           useDevicePixels: props.useDevicePixels,
+          alphaMode: props.alphaMode,
           autoResize: true
         });
         target = {

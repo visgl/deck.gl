@@ -1375,7 +1375,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     this._canvasManager.syncCanvasEntries({
       device: this.device,
       canvases: this.props._canvases || [],
-      useDevicePixels: this.props.useDevicePixels
+      useDevicePixels: this.props.useDevicePixels,
+      alphaMode: this.device.getDefaultCanvasContext().props.alphaMode
     });
     this.eventManagers = this._canvasManager.eventManagers;
     const defaultCanvasId = this._getDefaultCanvasId();

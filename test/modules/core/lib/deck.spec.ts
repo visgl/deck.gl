@@ -193,6 +193,35 @@ test.for([
   }
 });
 
+test.for([
+  {alphaMode: undefined, expected: 'premultiplied'},
+  {alphaMode: 'opaque', expected: 'opaque'}
+] as const)('Deck#multi-canvas uses $expected alpha on WebGPU', async (options, context) => {
+  if (!(await getWebGPUTestDevice())) return context.skip();
+  const canvas = document.createElement('canvas');
+  const deck = new Deck({
+    width: 1,
+    height: 1,
+    _canvases: [canvas],
+    deviceProps: {
+      type: 'webgpu',
+      createCanvasContext: options.alphaMode ? {alphaMode: options.alphaMode} : {}
+    },
+    views: new MapView({id: 'main'}),
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0}
+  });
+  try {
+    await waitForRender(deck);
+    expect(deck.device?.type).toBe('webgpu');
+    expect(deck.getCanvasContext('main')?.canvas).toBe(canvas);
+    expect(deck.getCanvasContext('main')?.props.alphaMode).toBe(options.expected);
+  } finally {
+    const ownedDevice = deck.device;
+    deck.finalize();
+    ownedDevice?.destroy();
+  }
+});
+
 const gpuDebugTestCases = [
   {name: 'default', props: {}, expected: false},
   {name: 'enabled', props: {debug: true}, expected: true},
@@ -989,7 +1018,8 @@ webglTest('Deck#multi-canvas recreates device-bound targets', async () => {
   canvasManager.syncCanvasEntries({
     device: replacementDevice,
     canvases: [canvas],
-    useDevicePixels: true
+    useDevicePixels: true,
+    alphaMode: 'premultiplied'
   });
 
   expect(destroyPresentationContext).toHaveBeenCalledOnce();
