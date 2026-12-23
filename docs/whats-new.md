@@ -161,16 +161,24 @@ requires React 19. To move from the previous API, see
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#lodstrategy) and
   [`TerrainLayer`](./api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. The
   layer also loads lower resolution tiles and shows them while sharper tiles load, which leaves
-  fewer blank areas while the camera moves.
+  fewer blank areas while the camera moves. It is opt-in, because it makes extra tile requests.
 - [`TileLayer`](./api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts
   `_maxNewTilesPerFrame` (experimental), which spreads the creation of hidden tiles over several
   frames.
-- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) and
-  [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md) (experimental) share loaded tiles across
-  layers and views. They report loading progress for each view, read
-  [PMTiles archives](./api-reference/geo-layers/mvt-2d-layer.md#pmtiles) with MVT or MLT tiles, and
-  support projected WMTS services through
-  [native tile matrix grids](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids).
+
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-tile-sharing.webp?raw=true" alt="A map and a globe in different styles filling in from one set of tiles. Shared, they load 174 tiles; with a set each, they load 280." />
+
+- [Shared tiles](./api-reference/geo-layers/tileset-2d.md#experimental-2d-layers) (experimental). Load tiles
+  once and draw them in several views or styles, such as a map beside a globe. Give the same
+  `Tileset2D` to each [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md) or
+  [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md). Views that show the same area at a
+  similar zoom share the most.
+- [`getTileLoadingState()`](./api-reference/geo-layers/tile-2d-layer.md#gettileloadingstateviewid) on
+  both layers reports loading progress for each view.
+- [`_MVT2DLayer`](./api-reference/geo-layers/mvt-2d-layer.md#pmtiles) reads PMTiles archives with MVT
+  or MLT tiles.
+- [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) supports
+  projected WMTS services through native tile matrix grids.
 - [`_Tile2DLayer`](./api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) accepts
   `_preloadTransitionTarget` (experimental), which loads the tiles at the end of a camera transition
   while the camera moves.
@@ -234,7 +242,7 @@ These examples from other vis.gl projects use deck.gl v10.
 
 - The [deck.gl examples](/examples) load Arrow and Parquet data and style it with SQL accessors.
 
-_Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land)._
+_Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land)._
 
 ---
 

@@ -59,6 +59,7 @@ html[data-theme='dark'] .docusaurus-highlight-code-line {
 /* A looping image beside a section's bullets. The text continues at full width below it. */
 .markdown .feature-loop {
   float: right;
+  clear: right;
   width: 48%;
   margin: 0.25rem 0 1rem 1.5rem;
   border-radius: 6px;
