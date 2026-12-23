@@ -185,7 +185,7 @@ const deckInstance = new Deck({
     latitude: 37.8,
     zoom: 8
   },
-  controller: true
+  controller: true,
   layers
 });
 ```
@@ -199,7 +199,7 @@ import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
 type Flight = {
   callSign: string;
-  lng: number;
+  lon: number;
   lat: number;
   alt: number;
 };
@@ -211,7 +211,7 @@ const layers: LayersList = [
   new ScatterplotLayer<Flight>({
     id: 'circles',
     data: flights,
-    getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+    getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
     getFillColor: [255, 255, 255],
     getRadius: 3,
     radiusUnits: 'pixels'
@@ -220,7 +220,7 @@ const layers: LayersList = [
     id: 'labels',
     data: flights,
     getText: (d: Flight) => d.callSign,
-    getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+    getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
     getSize: 12
   })
 ];
@@ -231,7 +231,7 @@ const deckInstance = new Deck({
     latitude: 37.8,
     zoom: 8
   },
-  controller: true
+  controller: true,
   layers
 });
 ```
@@ -260,7 +260,7 @@ function App() {
     new ScatterplotLayer<Flight>({
       id: 'circles',
       data: flights,
-      getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
       getFillColor: [255, 255, 255],
       getRadius: 3,
       radiusUnits: 'pixels'
@@ -269,7 +269,7 @@ function App() {
       id: 'labels',
       data: flights,
       getText: (d: Flight) => d.callSign,
-      getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
       getSize: 12
     })
   ];
@@ -322,7 +322,7 @@ async function update() {
       new ScatterplotLayer({
         id: 'circles',
         data: flights,
-        getPosition: d => [d.lng, d.lat, d.alt],
+        getPosition: d => [d.lon, d.lat, d.alt],
         getFillColor: [255, 0, 0],
         getRadius: 3,
         radiusUnits: 'pixels'
@@ -376,7 +376,7 @@ async function update() {
       new ScatterplotLayer<Flight>({
         id: 'circles',
         data: flights,
-        getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+        getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
         getFillColor: [255, 0, 0],
         getRadius: 3,
         radiusUnits: 'pixels'
@@ -385,7 +385,7 @@ async function update() {
         id: 'labels',
         data: flights,
         getText: (d: Flight) => d.callSign,
-        getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+        getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
         getSize: 12
       })
     ]
@@ -403,7 +403,7 @@ async function update() {
 import React, {useState, useEffect} from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {LayersList} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer, TextLayer} from '@deck.gl/layers';
 
 type Flight = {
   callSign: string;
@@ -416,22 +416,33 @@ function App() {
   const [flights, setFlights] = useState<Flight[]>([]);
 
   useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let isActive = true;
+
     const update = async () => {
       // `queryServer` is a hypothetical function that contacts a server to fetch a list of flight locations
       const newFlights: Flight[] = await queryServer({time: Date.now()});
-      setFlight(newFlights);
+      if (!isActive) {
+        return;
+      }
+      setFlights(newFlights);
       // refresh again after 60 seconds
-      setTimeout(update, 60000);
+      timeoutId = setTimeout(update, 60000);
     };
 
     update();
+    // Stop polling when the component unmounts
+    return () => {
+      isActive = false;
+      clearTimeout(timeoutId);
+    };
   }, []);
 
   const layers: LayersList = [
     new ScatterplotLayer<Flight>({
       id: 'circles',
       data: flights,
-      getPosition:  (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition:  (d: Flight) => [d.lon, d.lat, d.alt],
       getFillColor: [255, 0, 0],
       getRadius: 3,
       radiusUnits: 'pixels'
@@ -440,7 +451,7 @@ function App() {
       id: 'labels',
       data: flights,
       getText: (d: Flight) => d.callSign,
-      getPosition: (d: Flight) => [d.lng, d.lat, d.alt],
+      getPosition: (d: Flight) => [d.lon, d.lat, d.alt],
       getSize: 12
     })
   ];
@@ -496,7 +507,7 @@ Consider the code below, `getRadius` is shallowly changed every time `render()` 
 ```js
 function render() {
   const layer = new ScatterplotLayer({
-    ...
+    // ...
     getFillColor: x => x.color, // this creates a new function every render
     getRadius: this._getRadius.bind(this) // bind generates a new function every render
   });
@@ -507,7 +518,7 @@ function render() {
 In another example, `getFillColor` is shallowly changed, so would its execution result:
 
 ```js
-const DATA = [...];
+const DATA = [/* ... */];
 
 function setPillColor(index, color) {
   DATA[index].pill = color;
@@ -517,7 +528,7 @@ function setPillColor(index, color) {
 function render() {
   const layer = new ScatterplotLayer({
     data: DATA,
-    ...
+    // ...
     getFillColor: object => object.pill === 'red' ? [255, 0, 0] : [0, 0, 255], // Does not trigger an attribute update!
   });
   deck.setProps([layer]);

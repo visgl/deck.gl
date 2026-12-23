@@ -32,13 +32,8 @@ const sidebars = {
         'icon-layer',
         'scenegraph-layer',
         // 'simple-mesh-layer',
-        'terrain-layer',
-        'text-layer-clipping',
         'tile-layer',
         'tile-layer-non-geospatial',
-        'tile-3d-layer',
-        'trips-layer',
-        'wms-layer'
       ]
     },
     {
@@ -56,23 +51,18 @@ const sidebars = {
     {
       type: 'category',
       label: 'Integrations',
-      items: ['arcgis', 'carto', 'google-3d-tiles', 'google-maps', 'maplibre']
+      items: ['maplibre']
     },
     {
       type: 'category',
       label: 'Views',
-      items: ['multi-view', 'globe-view', 'plot', 'orthographic-view']
+      items: ['multi-view', 'globe-view']
     },
     {
       type: 'category',
       label: 'Extensions',
       items: [
-        'brushing-extension',
-        'collision-filter-extension',
         'data-filter-extension',
-        'mask-extension',
-        'path-style-extension',
-        'terrain-extension'
       ]
     },
     {

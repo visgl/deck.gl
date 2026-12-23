@@ -85,6 +85,9 @@ export default class DeckPicker {
 
   _pickable: boolean = true;
 
+  /** Counts hover picks, so an async hover pick can tell that a newer one has replaced it. */
+  private _hoverPickCount = 0;
+
   constructor(device: Device, opts: {stats?: Stats} = {}) {
     this.device = device;
     this.stats = opts.stats;
@@ -226,6 +229,40 @@ export default class DeckPicker {
   }
 
   /**
+   * Returns the result of a point pick that has no viewport or no pickable layer to sample.
+   * A hover still updates the last picked object, so leaving the canvas sends the last hovered
+   * layer its leave event and clears its auto highlight.
+   */
+  private _getEmptyPickResult({
+    layers,
+    viewports,
+    x,
+    y,
+    mode,
+    pixelRatio
+  }: {
+    layers: Layer[];
+    viewports: Viewport[];
+    x: number;
+    y: number;
+    mode: string;
+    pixelRatio: number;
+  }): {result: PickingInfo[]; emptyInfo: PickingInfo} {
+    const infos = processPickInfo({
+      pickInfo: {pickedColor: null, pickedObjectIndex: -1},
+      lastPickedInfo: this.lastPickedInfo,
+      mode,
+      layers,
+      viewports,
+      x,
+      y,
+      pixelRatio
+    });
+    const result = Array.from(infos.values()).filter(info => info.layer);
+    return {result, emptyInfo: infos.get(null) as PickingInfo};
+  }
+
+  /**
    * Pick the closest object at the given coordinate
    */
   // eslint-disable-next-line max-statements,complexity
@@ -248,14 +285,12 @@ export default class DeckPicker {
   }> {
     // Picking starts in CSS pixels, so use the canvas context's current conversion ratio.
     const pixelRatio = canvasContext.cssToDeviceRatio();
+    const hoverPickCount = mode === 'hover' ? ++this._hoverPickCount : 0;
 
     const pickableLayers = this._getPickable(layers);
 
     if (!pickableLayers || viewports.length === 0) {
-      return {
-        result: [],
-        emptyInfo: getEmptyPickingInfo({viewports, x, y, pixelRatio})
-      };
+      return this._getEmptyPickResult({layers, viewports, x, y, mode, pixelRatio});
     }
 
     this._resizeBuffer(canvasContext);
@@ -289,6 +324,7 @@ export default class DeckPicker {
     let infos: Map<string | null, PickingInfo>;
     const result: PickingInfo[] = [];
     const affectedLayers = new Set<Layer>();
+    let isStaleHoverPick = false;
 
     for (let i = 0; i < depth; i++) {
       let pickInfo: PickedPixel;
@@ -357,12 +393,19 @@ export default class DeckPicker {
         pickInfo.pickedLayer.disablePickingIndex(pickInfo.pickedObjectIndex);
       }
 
+      // A newer hover pick, such as a pointerleave, has already updated the hover state.
+      if (mode === 'hover' && hoverPickCount !== this._hoverPickCount) {
+        isStaleHoverPick = true;
+        break;
+      }
+
       // This logic needs to run even if no object is picked.
       infos = processPickInfo({
         pickInfo,
         lastPickedInfo: this.lastPickedInfo,
         mode,
-        layers: pickableLayers,
+        // All layers, so a hovered layer that became unpickable still gets its leave event.
+        layers,
         viewports,
         x,
         y,
@@ -387,6 +430,9 @@ export default class DeckPicker {
       layer.restorePickingColors();
     }
 
+    if (isStaleHoverPick) {
+      return {result: [], emptyInfo: getEmptyPickingInfo({viewports, x, y, pixelRatio})};
+    }
     return {result, emptyInfo: infos!.get(null) as PickingInfo};
   }
 
@@ -414,14 +460,14 @@ export default class DeckPicker {
   } {
     // Keep the sync picking path aligned with the same canvas context state used for drawing.
     const pixelRatio = canvasContext.cssToDeviceRatio();
+    if (mode === 'hover') {
+      this._hoverPickCount++;
+    }
 
     const pickableLayers = this._getPickable(layers);
 
     if (!pickableLayers || viewports.length === 0) {
-      return {
-        result: [],
-        emptyInfo: getEmptyPickingInfo({viewports, x, y, pixelRatio})
-      };
+      return this._getEmptyPickResult({layers, viewports, x, y, mode, pixelRatio});
     }
 
     this._resizeBuffer(canvasContext);
@@ -528,7 +574,8 @@ export default class DeckPicker {
         pickInfo,
         lastPickedInfo: this.lastPickedInfo,
         mode,
-        layers: pickableLayers,
+        // All layers, so a hovered layer that became unpickable still gets its leave event.
+        layers,
         viewports,
         x,
         y,

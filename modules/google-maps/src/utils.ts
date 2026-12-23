@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 /* global google, document */
-import {Deck, MapView} from '@deck.gl/core';
+import {Deck, MapView, _getDeviceProps} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {Matrix4, Vector2} from '@math.gl/core/matrix';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 export const POSITIONING_CONTAINER_ID = 'deck-gl-google-maps-container';
@@ -51,12 +52,14 @@ export function createDeckInstance(
     mouseout: null
   };
 
+  const {gl, ...deckProps} = props;
   const newDeck = new Deck({
-    ...props,
+    ...deckProps,
     // The basemap owns the shared canvas in interleaved mode; Deck only forwards the preferred DPR.
     // In non-interleaved mode this still feeds the luma canvas context that Deck creates.
     useDevicePixels: props.useDevicePixels ?? true,
-    ...(!props.gl && {
+    ...(gl && {device: props.device ?? webgl2Adapter.attach(gl, _getDeviceProps(props))}),
+    ...(!gl && {
       deviceProps: {
         ...props.deviceProps,
         // Overlay picking APIs are synchronous.
