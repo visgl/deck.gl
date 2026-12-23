@@ -235,13 +235,20 @@ void main() {
     path.widthMinPixels, path.widthMaxPixels) / 2.0);
   vec3 width;
 
-  // Project each point once and call each hook once. Mobile GPU drivers inline every
-  // project_position call, so a copy in each extrusion branch doubles the compile time.
+  // Project each point once and call each hook once. GPU drivers inline every project_position
+  // call, and each copy makes the first draw slower, so call it in a loop. Drivers unroll a loop
+  // with a constant limit. The joint type is 0 or 1, but the driver cannot know this.
   // The block keeps the local variables out of the scope of vs:#main-end injections.
   {
-    vec3 prevPositionCommon = project_position(prevPosition, prevPosition64Low);
-    vec3 currPositionCommon = project_position(currPosition, currPosition64Low);
-    vec3 nextPositionCommon = project_position(nextPosition, nextPosition64Low);
+    vec3 pathCommon[3] = vec3[3](prevPosition, currPosition, nextPosition);
+    vec3 pathPosition64Low[3] = vec3[3](prevPosition64Low, currPosition64Low, nextPosition64Low);
+    int pointCount = 3 + int(path.jointType < 0.0);
+    for (int i = 0; i < pointCount; i++) {
+      pathCommon[i] = project_position(pathCommon[i], pathPosition64Low[i]);
+    }
+    vec3 prevPositionCommon = pathCommon[0];
+    vec3 currPositionCommon = pathCommon[1];
+    vec3 nextPositionCommon = pathCommon[2];
 
     // Inputs of getLineJoinOffset: common space, or clip space for billboard paths
     vec3 joinPrevPosition = prevPositionCommon;

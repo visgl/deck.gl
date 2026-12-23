@@ -346,10 +346,20 @@ ${vertexEntry} {
   widthPixels = size.x;
 
   // Project each point once and call getLineJoinOffset once. A copy in each extrusion
-  // branch doubles the size of the compiled shader.
-  let prevPositionCommon = project_position_vec3_f64(prevPosition, prevPosition64Low);
-  let currPositionCommon = project_position_vec3_f64(currPosition, currPosition64Low);
-  let nextPositionCommon = project_position_vec3_f64(nextPosition, nextPosition64Low);
+  // branch doubles the size of the compiled shader. GPU drivers inline every projection call,
+  // and each copy makes the first draw slower, so call it in a loop. Drivers unroll a loop with
+  // a constant limit. The joint type is 0 or 1, but the driver cannot know this.
+  var pathCommon = array<vec3<f32>, 3>(prevPosition, currPosition, nextPosition);
+  var pathPosition64Low = array<vec3<f32>, 3>(
+    prevPosition64Low, currPosition64Low, nextPosition64Low
+  );
+  let pointCount = 3u + u32(path.jointType < 0.0);
+  for (var i = 0u; i < pointCount; i++) {
+    pathCommon[i] = project_position_vec3_f64(pathCommon[i], pathPosition64Low[i]);
+  }
+  let prevPositionCommon = pathCommon[0];
+  let currPositionCommon = pathCommon[1];
+  let nextPositionCommon = pathCommon[2];
 
   // Inputs of getLineJoinOffset: common space, or clip space for billboard paths
   var joinPrevPosition = prevPositionCommon;
