@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {test, expect, vi} from 'vitest';
 import {device} from '@deck.gl/test-utils/vitest';
 import {createTexture, destroyTexture} from '@deck.gl/core/utils/texture';
 
@@ -31,4 +32,23 @@ test('createTexture#browser image object', () => {
   expect(texture!.height).toBe(2);
   expect(texture!.mipLevels).toBe(device.getMipLevelCount(16, 2));
   destroyTexture('texture-spec', texture!);
+});
+
+test('createTexture#no mipmaps without a mipmap filter', async () => {
+  const image = {width: 8, height: 4, data: new Uint8Array(8 * 4 * 4).fill(255)};
+  const texture = createTexture('texture-spec', device, image, {mipmapFilter: 'none'});
+  expect(texture!.mipLevels).toBe(1);
+  destroyTexture('texture-spec', texture!);
+
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) return;
+  const generateMipmaps = vi.spyOn(webgpuDevice, 'generateMipmapsWebGPU');
+  const webgpuTexture = createTexture('texture-spec', webgpuDevice, image, {mipmapFilter: 'none'});
+  expect(webgpuTexture!.mipLevels).toBe(1);
+  expect(generateMipmaps).not.toHaveBeenCalled();
+  destroyTexture('texture-spec', webgpuTexture!);
+
+  destroyTexture('texture-spec', createTexture('texture-spec', webgpuDevice, image, {})!);
+  expect(generateMipmaps).toHaveBeenCalledTimes(1);
+  generateMipmaps.mockRestore();
 });
