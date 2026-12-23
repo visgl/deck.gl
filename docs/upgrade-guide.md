@@ -443,7 +443,10 @@ new SunLight({timestamp, castShadows: true});
 - If a custom layer adds `shadowPlugin` or the `shadow` shader module, remove it. Both are
   deprecated, and a layer that keeps them fails with a shader module name collision while a
   light casts shadows.
-  `LightingEffect` adds shadows to every layer's shaders through `Layer.getShaders`. Models created
+- If a custom layer's GLSL has code inside `#ifdef MODULE_SHADOW`, remove that code. luma.gl's shadow
+  module now defines `MODULE_SHADOW` too, so code that reads v9 uniforms such as
+  `shadow.drawShadowMap` fails to compile while a light casts shadows.
+- `LightingEffect` adds shadows to every layer's shaders through `Layer.getShaders`. Models created
   outside `Layer.getShaders` no longer receive or cast shadows.
 
 #### `PostProcessEffect`
@@ -552,6 +555,24 @@ draw(options: LayerDrawOptions) {
   model.draw(options.renderPass, this.getModelDrawOptions(model, options));
 }
 ```
+
+With these options, the `parameters` of `Deck`, the view and the layer replace parameters of the
+same name that you set on the model, including with `model.setParameters()` in `draw()`. For example,
+`GlobeView` sets `cullMode: 'back'`, so a skybox that sets `cullMode: 'front'` on its model
+disappears. To keep a parameter your layer needs, add it to the options:
+
+```typescript
+draw(options: LayerDrawOptions) {
+  const {model} = this.state;
+  const drawOptions = this.getModelDrawOptions(model, options);
+  model.draw(options.renderPass, {
+    ...drawOptions,
+    pipelineParameters: {...drawOptions?.pipelineParameters, cullMode: 'front'}
+  });
+}
+```
+
+Other `parameters` passed to `new Model()` now apply. On WebGL2, v9 discarded them.
 
 GPU vector and table models take the same options in `drawBatches()`, and WebGPU indirect draws
 in `drawIndirect()`. Code that relies on raw WebGL context state must set that state itself.
