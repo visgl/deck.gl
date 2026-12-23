@@ -164,7 +164,7 @@ export class Map {
       } else {
         // For vector maps, we may have both OverlayView (with draw) and WebGLOverlayView (with onDraw)
         if (overlay.onDraw) {
-          overlay.onDraw({transformer: this.transformer});
+          overlay.onDraw({gl: {}, transformer: this.transformer});
         } else if (overlay.draw) {
           overlay.draw();
         }

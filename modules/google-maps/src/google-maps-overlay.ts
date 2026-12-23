@@ -407,7 +407,11 @@ export default class GoogleMapsOverlay {
 
     const deck = this._deck;
 
-    const viewProps = getViewPropsFromCoordinateTransformer(this._map, transformer);
+    const viewProps = getViewPropsFromCoordinateTransformer(
+      this._map,
+      transformer,
+      interleaved ? gl.canvas : undefined
+    );
     deck.setProps({
       ...viewProps,
       // Using external gl context - do not set css size
