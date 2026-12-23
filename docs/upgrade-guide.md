@@ -29,6 +29,11 @@ methods, or draw [custom layers with GLSL shaders](#custom-glsl-layers). On WebG
 `MVTLayer.getRenderedFeatures()` is replaced by `await layer.getRenderedFeaturesAsync()`. See
 [Device selection and migration](./developer-guide/webgpu.md#device-selection-and-migration).
 
+Also keep WebGL2 if you animate accessors, such as `getFillColor`, with a layer's
+[`transitions`](./api-reference/core/layer.md#transitions). On WebGPU these attributes jump to their
+end values, `onStart` and `onEnd` are not called, and deck.gl logs a warning. Transitions of number
+props, such as `opacity`, animate on both backends.
+
 The Mapbox, MapLibre and Google Maps overlays keep WebGL2.
 
 #### Thin lines on WebGPU
@@ -261,6 +266,12 @@ This applies if the `parameters` of a layer, a view or `Deck` use WebGL names, s
 | `blendFunc: [GL.SRC_ALPHA, GL.ONE]` | `blendColorSrcFactor: 'src-alpha'` and `blendColorDstFactor: 'one'`, and the same `blendAlphaSrcFactor` and `blendAlphaDstFactor` |
 | `cull: true` and `cullFace: GL.BACK` | `cullMode: 'back'` |
 | `polygonOffset: [factor, units]` | `depthBiasSlopeScale: factor` and `depthBias: units` |
+
+#### `onHover` when the pointer leaves the canvas
+
+This applies if a layer's `onHover` reads `info.object` without checking it. The last hovered layer's
+`onHover` is now also called when the pointer leaves the canvas, with `info.picked` set to `false`
+and no `info.object`. Check `info.picked` first.
 
 #### `getPolygonOffset`
 
