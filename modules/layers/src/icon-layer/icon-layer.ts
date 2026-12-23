@@ -426,6 +426,7 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
   /* eslint-enable max-statements, complexity */
 
+  /** Resolves a picked source index to one of the rows that share it. */
   getPickingInfo(params: GetPickingInfoParams): PickingInfo {
     const info = super.getPickingInfo(params);
     if (this._hasSourceRows()) {
