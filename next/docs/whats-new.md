@@ -4,129 +4,149 @@ This page contains highlights of each deck.gl release. Also check our [vis.gl bl
 
 ## deck.gl v10[​](#deckgl-v10 "Direct link to deck.gl v10")
 
-Target release date: EOY 2026. Alpha releases available.
+Release date: December 2026
 
-v10 is a major new iteration of deck.gl as a WebGPU first, Apache Arrow first, SQL expression powered big data library. It brings support for non-mercator projection and initial hooks for advanced GPU compute integration.
+deck.gl v10 renders with WebGPU by default, takes Apache Arrow tables and SQL expressions as layer inputs, and draws maps in projections other than Web Mercator. `@deck.gl/react` is rewritten as a React renderer. v10 requires luma.gl v10, loaders.gl v5 and math.gl v5. See the [upgrade guide](https://deck.gl/next/docs/upgrade-guide.md#upgrading-to-v10) for the changes your application needs.
 
-> v10.0 is intended as a pre-release of the new v10 API for early adopters. We wanted to get the new capabilities into the hands of users as soon as possible, which means that some APIs have not yet settled and may change in v10.1.
+Some v10 APIs are experimental: their names start with an underscore, or their pages say so. They may change in a minor release.
 
-*The highlights below describe goals for v10. Some features are still in development.*
+### WebGPU[​](#webgpu "Direct link to WebGPU")
 
-### GPU[​](#gpu "Direct link to GPU")
+![Hurricane Melissa crossing Jamaica and Cuba on 28 and 29 October 2025, drawn as moving wind trails](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hurricane.webp?raw=true)
 
-* [**Deck**](https://deck.gl/next/docs/api-reference/core/deck.md#device) accepts a device promise at construction, so applications can create a Deck while their GPU device initializes.
+*300,000 particles moved through NOAA GFS wind by a WebGPU compute shader, and drawn by `LineLayer` from the same GPU buffers.*
 
-* [**Post-processing effects**](https://deck.gl/next/docs/api-reference/core/post-process-effect.md) use luma.gl effect definitions directly, including multipass effects and persistent render targets.
-
-* [**Shadows**](https://deck.gl/next/docs/developer-guide/shadows.md) — `LightingEffect` renders soft, cascaded shadows on WebGPU and WebGL2 for each light with `castShadows: true`, including on `GlobeView`.
-
-  ![Nine tall pillars over North America on a GlobeView at 22:00 UTC. Each casts a soft shadow toward the east, longer where the sun is lower.](/next/assets/images/sunlight-globe-wide-7c90902ee2f49c2f17b133f7abcc9811.png)
-
-* [**WebGPU by default**](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration) — Standalone Deck instances prefer WebGPU and fall back to WebGL2 when a WebGPU adapter is unavailable.
-
-* [**ContextMenuWidget**](https://deck.gl/next/docs/api-reference/widgets/context-menu-widget.md) — Right-click menus now pick objects asynchronously on WebGPU and WebGL2.
-
-* [**MVTLayer**](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync) — Query rendered features on WebGPU or WebGL2 with `await layer.getRenderedFeaturesAsync()`.
-
-* [**Arc height**](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#heightmode) — ArcLayer supports a fixed midpoint rise independent of endpoint separation.
-
-* [**GPU vectors**](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#direct-gpuvector-inputs) — Layers now accept chunked GPU buffers enabling integration with luma.gl’s new GPU Graph. Arc, Line, Column, and GridCell accept packed XY position buffers.
+* [WebGPU by default](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration). A standalone `Deck` uses WebGPU when the browser provides an adapter, and WebGL2 otherwise. Set `deviceProps: {type: 'webgl'}` to keep WebGL2.
+* [`Deck`](https://deck.gl/next/docs/api-reference/core/deck.md#device) accepts a device promise, such as the one `luma.createDevice()` returns, so you can create a `Deck` while the device initializes.
+* [Post-processing effects](https://deck.gl/next/docs/api-reference/core/post-process-effect.md) run on WebGPU and take luma.gl effect definitions, including multipass effects and render targets that persist across frames.
+* `DataFilterExtension`, `Fp64Extension`, `BrushingExtension`, `MaskExtension` and `TerrainExtension` run on WebGPU. See the [WebGPU extension table](https://deck.gl/next/docs/developer-guide/webgpu.md#extensions).
+* [`MVTLayer.getRenderedFeaturesAsync()`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md#getrenderedfeaturesasync) returns the rendered features on WebGPU and WebGL2.
+* [`ContextMenuWidget`](https://deck.gl/next/docs/api-reference/widgets/context-menu-widget.md) picks objects asynchronously, so right-click menus work on WebGPU.
+* [GPU vectors](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#direct-gpuvector-inputs) (experimental). Core, mesh and aggregation layers, such as `ScatterplotLayer`, `LineLayer`, `ScenegraphLayer` and `HeatmapLayer`, read attributes from luma.gl `GPUVector`s that are already on the GPU, such as the output of a compute shader. Each layer lists the props it accepts under "GPUVector inputs" on its API page, for example [`LineLayer`](https://deck.gl/next/docs/api-reference/layers/line-layer.md#gpuvector-inputs-unstable).
 
 ### Apache Arrow[​](#apache-arrow "Direct link to Apache Arrow")
 
-* [**Arrow data**](https://deck.gl/next/docs/api-reference/core/layer.md#data) — The Layer `data` prop now supports Arrow tables
-* [**Arrow loading**](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#loading-and-updates) — `data` URLs now load Arrow tables instead of JS arrays.
-* [**Arrow streaming**](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#streaming-arrow-data) — Layer data prop accepts `AsyncIterable<arrow.RecordBatch>` and incrementally transforms and renders RecordBatches as they arrive.
-* [**Arrow accessors**](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#supplying-columns) — Layer accessors now support Arrow columns (`arrow.Vector`s)
-* [**GeoArrow**](https://deck.gl/next/docs/api-reference/proposals/arrow-layers.md) 🚧 — Full support for GeoArrow and GeoParquet source data and `geoarrow.union` and `geoarrow.wkb` rendering.
+![Boston buildings appearing on a map as points, one record batch at a time](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-arrow.webp?raw=true)
+
+* [Arrow tables](https://deck.gl/next/docs/api-reference/core/layer.md#data). A layer's `data` can be an Arrow `Table`. Each row is one object. See [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md).
+* [Arrow columns as accessors](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#supplying-columns). Pass an Arrow `Vector` to an accessor such as `getPosition` to read values straight from the column.
+* [Streaming](https://deck.gl/next/docs/developer-guide/using-with-arrow.md#streaming-arrow-data). `data` accepts an async iterable of Arrow record batches, and draws each batch as it arrives.
+* [`GeoJsonLayer`](https://deck.gl/next/docs/api-reference/layers/geojson-layer.md) accepts an Arrow table with a GeoArrow geometry column.
 
 ### SQL[​](#sql "Direct link to SQL")
 
-* [**SQL table transforms**](https://deck.gl/next/docs/api-reference/core/layer.md#query) — Use SQL to transform Arrow tables after loading.
-* [**SQL accessors**](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs) — Use SQL select expressions to extract layer attributes from your loaded data.
-* [**SQL query pushdowns**](https://deck.gl/next/docs/api-reference/core/layer.md#query) — data loaders skip work your query doesn’t need (such as loading unused columns, rows, etc from the source data)
+![Earthquakes around the Pacific changing size, color and number as three SQL expressions are edited](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-sql.webp?raw=true)
+
+* [`query`](https://deck.gl/next/docs/api-reference/core/layer.md#query) runs SQL on a layer's data before it is drawn, to filter rows, select columns or aggregate. With a loaders.gl source that supports it, the query also limits what is loaded.
+* [SQL accessors](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs) compute an attribute from the data's columns with a SQL expression, such as `getPosition: {sql: 'FLOAT64x2(longitude, latitude)'}`.
+* [Color scales](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs) map column values to colors in a SQL accessor, such as `SCALE_COLOR(temperature, DOMAIN(temperature), PALETTE('viridis'))`.
+* [`_LegendWidget`](https://deck.gl/next/docs/api-reference/widgets/color-scale-widget.md) (experimental), from `@deck.gl/widgets`, draws a legend for the color scales of the visible layers.
+
+```
+new ScatterplotLayer({
+
+  data: earthquakes, // Arrow table
+
+  query: 'SELECT * WHERE magnitude >= 5',
+
+  getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
+
+  getRadius: {sql: 'POWER(2, magnitude)'},
+
+  getFillColor: {sql: "SCALE_COLOR(depth, DOMAIN(0, 150), PALETTE('blues'))"}
+
+});
+```
 
 ### Projections[​](#projections "Direct link to Projections")
 
-* **Non Web Mercator projections** — [`_CustomProjectionView`](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md) 🧪 renders longitude/latitude data in a planar projection specified by an EPSG code or PROJ string.
-* [**Source data CRS**](https://deck.gl/next/docs/developer-guide/coordinate-systems.md#positions) is preserved during loading and projected automatically
-* **Curved geometry** — Set [`resolution`](https://deck.gl/next/docs/api-reference/core/view.md#resolution) to subdivide paths, polygons, and bitmaps so they follow the projection’s curves.
-* [**Tiled layers**](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md#tiled-layers) — `TileLayer`, `MVTLayer` and `TerrainLayer` support Web Mercator tiles in `_CustomProjectionView`.
+![A world map of earthquakes changing from Web Mercator through other projections to a polar map of Antarctica, and back](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.webp?raw=true)
 
-### Colors[​](#colors "Direct link to Colors")
+* [`_CustomProjectionView`](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md) (experimental) draws longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or PROJJSON. `TileLayer`, `MVTLayer` and `TerrainLayer` draw Web Mercator tiles in it. See [Tiled layers](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md#tiled-layers).
+* [`coordinateSystem`](https://deck.gl/next/docs/api-reference/core/layer.md#coordinatesystem) accepts any CRS, so a layer can draw data in its source CRS, such as `'EPSG:32633'`, without converting it first.
+* [`resolution`](https://deck.gl/next/docs/api-reference/core/view.md#resolution) subdivides paths, polygons and bitmaps so that they follow the curves of the projection.
 
-* [**Normalized colors**](https://deck.gl/next/docs/developer-guide/using-layers.md#normalized-colors) — Set `normalizedColors` to use RGB values from 0 to 1.
-* [**Color scales**](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs) — Map Arrow values to colors with SQL.
-* [`_LegendWidget`](https://deck.gl/next/docs/api-reference/widgets/color-scale-widget.md) 🧪 displays legends for SQL color scales on visible layers.
+### Lighting and effects[​](#lighting-and-effects "Direct link to Lighting and effects")
 
-### ArcGIS[​](#arcgis "Direct link to ArcGIS")
+![Shadows of the buildings of lower Manhattan sweeping from sunrise to sunset](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-lighting.webp?raw=true)
 
-The [ArcGIS integration](https://deck.gl/next/docs/api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.x starting with 5.2.12, alongside 4.x.
+* [Shadows](https://deck.gl/next/docs/developer-guide/shadows.md). Set [`castShadows`](https://deck.gl/next/docs/api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to cast soft shadows from that light, on WebGPU and WebGL2 and on `GlobeView`.
 
-### Mapbox and MapLibre[​](#mapbox-and-maplibre "Direct link to Mapbox and MapLibre")
+```
+new SunLight({
 
-`MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or `viewId: 'maplibre'` in the map's control corners, next to native controls such as `NavigationControl`. See Using Widgets for [Mapbox](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](https://deck.gl/next/docs/api-reference/maplibre/overview.md#using-widgets).
+  timestamp: Date.UTC(2026, 5, 21, 10),
+
+  castShadows: true
+
+});
+```
 
 ### React[​](#react "Direct link to React")
 
-The `@deck.gl/react` module is now a React renderer for deck.gl: layers, views, widgets and effects are React elements.
+![A map of San Francisco gaining a layer, a label or a widget as each JSX element is added](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-react.webp?raw=true)
 
-* [**React components**](https://deck.gl/next/docs/api-reference/react/overview.md) 🚧 — Compose views, layers, and widgets in JSX, including custom layers wrapped with component factories.
-* **Map integrations** 🚧 — Use dedicated React entry points for [Mapbox](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-maplibre.md), and [Google Maps](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-google-maps.md).
-* **Migration** — The previous React API is removed. See the [upgrade guide](https://deck.gl/next/docs/upgrade-guide.md#deckglreact) and [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md).
-* [**React widget UI**](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md) 🧪 — `createWidgetComponent(Class, {render})` renders a custom widget's UI with React, inside the widget's own root and with the app's context.
-* [**View hooks**](https://deck.gl/next/docs/api-reference/react/hooks.md) 🧪 — Components inside `DeckGL` read a view's view state with [`useViewState`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](https://deck.gl/next/docs/api-reference/react/hooks.md#useprojection), and get the `Deck` with [`useDeck`](https://deck.gl/next/docs/api-reference/react/hooks.md#usedeck). [`useAfterRender`](https://deck.gl/next/docs/api-reference/react/hooks.md#useafterrender) runs a callback after each frame without a React render.
-* [**`<Html>`**](https://deck.gl/next/docs/api-reference/react/html.md) 🧪 — Renders HTML inside `DeckGL`: over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame. A [function child](https://deck.gl/next/docs/api-reference/react/html.md#children) gets the view's view state, to control a base map under the canvas.
-* **React Map GL** 🧪 — With React Map GL 8.2 and later, a `<Map>` inside [`<Html behind>`](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the view's camera without props, and a map root inside a `<Map>` [attaches to it](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map) without the `map` prop.
-* **React content in widgets** 🧪 — `DeckGL`'s `getTooltip`, the built-in widgets' tooltip props, and `PopupWidget`'s `content` and `marker` take React content, rendered with the app's context.
+`@deck.gl/react` is a React renderer: layers, views, widgets and effects are React elements. It requires React 19. To move from the previous API, see [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md).
+
+* [Components](https://deck.gl/next/docs/api-reference/react/overview.md). Compose views, layers and widgets in JSX, and wrap custom layers with component factories.
+* Map integrations. `@deck.gl/react` has entry points for [Mapbox](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-mapbox.md), [MapLibre](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-maplibre.md) and [Google Maps](https://deck.gl/next/docs/developer-guide/react/base-maps/using-with-google-maps.md).
+* [Hooks](https://deck.gl/next/docs/api-reference/react/hooks.md). Components inside `DeckGL` read a view's view state with [`useViewState`](https://deck.gl/next/docs/api-reference/react/hooks.md#useviewstate), project positions with [`useProjection`](https://deck.gl/next/docs/api-reference/react/hooks.md#useprojection), get the `Deck` with [`useDeck`](https://deck.gl/next/docs/api-reference/react/hooks.md#usedeck), and run code after each frame with [`useAfterRender`](https://deck.gl/next/docs/api-reference/react/hooks.md#useafterrender).
+* [`<Html>`](https://deck.gl/next/docs/api-reference/react/html.md) renders HTML over the canvas, in a view's area, pinned to a position, or behind the canvas. Pinned content moves with the camera in the same frame.
+* React content in widgets. `DeckGL`'s `getTooltip`, the tooltip props of the built-in widgets, and `PopupWidget`'s `content` and `marker` accept React elements, rendered with the app's context.
+* [Custom widget UI](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md). `createWidgetComponent(Class, {render})` renders a custom widget's UI with React.
+* React Map GL. With React Map GL 8.2, currently in beta, a `<Map>` inside [`<Html behind>`](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the view's camera without props.
 
 ### Views[​](#views "Direct link to Views")
 
-* [`MapView`](https://deck.gl/next/docs/api-reference/core/map-view.md#minimumelevation) adds `minimumElevation` to keep below-ellipsoid terrain and 3D Tiles visible in top-down views. Below-ellipsoid camera targets also extend the automatic far plane.
+* [`GlobeView`](https://deck.gl/next/docs/api-reference/core/globe-view.md), `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore.
+* [`MapView`](https://deck.gl/next/docs/api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep terrain and 3D Tiles below the ellipsoid visible in top-down views.
+* On `GlobeView`, meshes and point clouds in `'meter-offsets'`, including `Tile3DLayer` glTF and point-cloud tiles, are lit by their local east, north and up.
 
-* [`GlobeView`](https://deck.gl/next/docs/api-reference/core/globe-view.md), [`GlobeViewport`](https://deck.gl/next/docs/api-reference/core/globe-viewport.md) and [`GlobeController`](https://deck.gl/next/docs/api-reference/core/globe-controller.md) are now officially supported and no longer experimental.
+### Layers and extensions[​](#layers-and-extensions "Direct link to Layers and extensions")
 
-* `GlobeView` lights `'meter-offsets'` meshes and point clouds, including [`Tile3DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-3d-layer.md) glTF and point-cloud tiles, in the east, north and up of their coordinate origin instead of as if at the north pole.
+* [`ArcLayer`](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#heightmode) adds `heightMode`. Set it to `'absolute'` to raise every arc's midpoint by the same distance, however far apart its ends are.
+* [`BitmapLayer`](https://deck.gl/next/docs/api-reference/layers/bitmap-layer.md#positions) accepts a triangle mesh through `positions`, `texCoords` and `indices`, to draw an image on a custom surface.
+* [`MaskExtension`](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md) on a `HeatmapLayer` removes the source points outside the mask.
+* [`BrushingExtension`](https://deck.gl/next/docs/api-reference/extensions/brushing-extension.md) works on `GlobeView`. [`brushingRadius`](https://deck.gl/next/docs/api-reference/extensions/brushing-extension.md#brushingradius) is in meters at every zoom level on `MapView`.
 
-### Extensions[​](#extensions "Direct link to Extensions")
+### Tile layers[​](#tile-layers "Direct link to Tile layers")
 
-* [MaskExtension](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md) now supports [GlobeView](https://deck.gl/next/docs/api-reference/core/globe-view.md).
-* [`MaskExtension`](https://deck.gl/next/docs/api-reference/extensions/mask-extension.md) now limits the source points that contribute to a heatmap. Set `maskByInstance: false` to clip the rendered heatmap.
-* [`BrushingExtension`](https://deck.gl/next/docs/api-reference/extensions/brushing-extension.md) works in `GlobeView`, comparing `brushingRadius` against the 3D distance between the pointer and each object.
-* [`BrushingExtension`](https://deck.gl/next/docs/api-reference/extensions/brushing-extension.md#brushingradius) measures `brushingRadius` in meters on `MapView` at every zoom level; below zoom 12 it was previously shrunk by cos(latitude).
+![Two maps zooming out together. With lodStrategy 'none' the edges stay blank until tiles load; with 'coverage' lower resolution tiles fill them.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-tile-lod.webp?raw=true)
 
-### Layers[​](#layers "Direct link to Layers")
+* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. The layer also loads lower resolution tiles and shows them while sharper tiles load, which leaves fewer blank areas while the camera moves. It is opt-in, because it makes extra tile requests.
+* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) accepts `_maxNewTilesPerFrame` (experimental), which spreads the creation of hidden tiles over several frames.
 
-* [`BitmapLayer`](https://deck.gl/next/docs/api-reference/layers/bitmap-layer.md#positions) accepts typed triangle meshes through `positions`, `texCoords`, and optional `indices`.
+![A map and a globe in different styles filling in from one set of tiles. Shared, they load 174 tiles; with a set each, they load 280.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-tile-sharing.webp?raw=true)
 
-* [`TextLayer`](https://deck.gl/next/docs/api-reference/layers/text-layer.md) 🚧 uses `@luma.gl/engine/text/fonts` for bitmap and SDF font atlas generation and glyph packing. Existing font settings and the custom font renderer hook remain supported.
+* [Shared tiles](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md#experimental-2d-layers) (experimental). Load tiles once and draw them in several views or styles, such as a map beside a globe. Give the same `Tileset2D` to each [`_Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) or [`_MVT2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md). Views that show the same area at a similar zoom share the most.
+* [`getTileLoadingState()`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#gettileloadingstateviewid) on both layers reports loading progress for each view.
+* [`_MVT2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md#pmtiles) reads PMTiles archives with MVT or MLT tiles.
+* [`_Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) supports projected WMTS services through native tile matrix grids.
+* [`_Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) accepts `_preloadTransitionTarget` (experimental), which loads the tiles at the end of a camera transition while the camera moves.
+* [`_Terrain2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-2d-layer.md) (experimental) draws height fields in orthographic views.
 
-### Tile Layers[​](#tile-layers "Direct link to Tile Layers")
+### Aggregation layers[​](#aggregation-layers "Direct link to Aggregation layers")
 
-* [Tile2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#loading-and-rendering) reports loaded, failed and pending requests per view and waits for visible sublayers before reporting readiness. [MVT2DLayer](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md#cartesian-tiles) renders and picks vector features in Cartesian grids.
+* [`GridLayer`](https://deck.gl/next/docs/api-reference/aggregation-layers/grid-layer.md), [`HexagonLayer`](https://deck.gl/next/docs/api-reference/aggregation-layers/hexagon-layer.md), [`ScreenGridLayer`](https://deck.gl/next/docs/api-reference/aggregation-layers/screen-grid-layer.md) and [`ContourLayer`](https://deck.gl/next/docs/api-reference/aggregation-layers/contour-layer.md) accept a [custom aggregator](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md).
+* With GPU vector inputs, the GPU aggregators of these layers apply `ClipExtension`, `BrushingExtension` and numeric `DataFilterExtension`. See [GPU column extensions](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md#gpu-column-extensions).
 
-* [`_Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md) and [`_MVT2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md) are experimental exports from `@deck.gl/geo-layers` and `deck.gl`. They use [`Tileset2D`](https://deck.gl/next/docs/api-reference/geo-layers/tileset-2d.md) from `@loaders.gl/tiles/tileset-2d` to share loaded tiles across layers and views. `_MVT2DLayer` can render [PMTiles archives](https://deck.gl/next/docs/api-reference/geo-layers/mvt-2d-layer.md#pmtiles) containing MVT or MLT tiles.
+### Base maps[​](#base-maps "Direct link to Base maps")
 
-* [`_Terrain2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-2d-layer.md) draws shared Cartesian height fields in orthographic views.
+* `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or `viewId: 'maplibre'` in the map's control corners, next to native controls such as `NavigationControl`. See Using Widgets for [Mapbox](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#using-widgets) and [MapLibre](https://deck.gl/next/docs/api-reference/maplibre/overview.md#using-widgets).
+* The Mapbox, MapLibre and Google Maps overlays add [`getViewports()`](https://deck.gl/next/docs/api-reference/mapbox/mapbox-overlay.md#getviewports), which returns the viewports of the last render.
+* The [ArcGIS integration](https://deck.gl/next/docs/api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
 
-* Experimental `_Tile2DLayer` supports [native tile matrix grids](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#native-tile-matrix-grids) for projected WMTS services.
+### Built with v10[​](#built-with-v10 "Direct link to Built with v10")
 
-* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#lodstrategy) and [`TerrainLayer`](https://deck.gl/next/docs/api-reference/geo-layers/terrain-layer.md) accept `lodStrategy: 'coverage'`. Alongside the tiles in view, the layer requests their lower resolution ancestors and shows them while sharper tiles load, which reduces blank areas during camera transitions. The default, `'none'`, keeps the current behavior.
+These examples from other vis.gl projects use deck.gl v10.
 
-* [`TileLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-layer.md#_maxnewtilesperframe) and `Tile2DLayer` accept an experimental `_maxNewTilesPerFrame` prop that spreads the sublayer creation of hidden tiles, such as prefetched coverage, over several frames. Visible tiles are always created right away.
+|                                                                                                                                                                                                                                       |                                                                                                                                                                                                                                     |                                                                                                                                                                                                                                                     |                                                                                                                                                                                                                                                                                                 |                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![The towers of lower Manhattan on tangram.gl's TRON basemap](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-hero-tron.jpg?raw=true)](https://vis.gl/tangram.gl/examples/deck-globe)*3D basemap, tangram.gl* | [![The core of the Milky Way drawn from Gaia DR3 stars](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-celestial.jpg?raw=true)](https://loaders.gl/examples/celestial)*Celestial atlas, loaders.gl* | [![The ocean floor on a globe, with depth exaggerated 100 times](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-bathymetry.jpg?raw=true)](https://visgl.github.io/math.gl/examples/bathymetry)*Bathymetry, math.gl* | [![A riverfront at night lit by point lights, with HDR bloom](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-night-lighting.jpg?raw=true)](https://visgl.github.io/deck.gl-community/examples/layers/hdr-night-lighting)*HDR night lighting, deck.gl-community* | [![A radius query over 1 million New York taxi trips held on the GPU](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-gallery-taxi.jpg?raw=true)](https://luma.gl/examples/deck/gpu-spatial-taxi)*GPU taxi query, luma.gl* |
 
-* [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) 🚧 accepts an experimental `_preloadTransitionTarget` prop that loads the tiles at the destination of a camera transition while the camera moves, using the new experimental [`Deck._getTransitionTarget`](https://deck.gl/next/docs/api-reference/core/deck.md#_gettransitiontarget).
+* The [deck.gl examples](https://deck.gl/next/examples) load Arrow and Parquet data and style it with SQL accessors.
 
-### Aggregation Layers[​](#aggregation-layers "Direct link to Aggregation Layers")
-
-* [GridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/grid-layer.md), [HexagonLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/hexagon-layer.md), [ScreenGridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/screen-grid-layer.md), and [ContourLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/contour-layer.md) now accept [custom aggregators](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md) with GPUVector results.
-* The aggregation layers support clipping, brushing, and numeric filtering extensions with [GPUVector inputs](https://deck.gl/next/docs/api-reference/aggregation-layers/aggregator.md#gpu-column-extensions).
-
-### Examples[​](#examples "Direct link to Examples")
-
-* The [Examples catalog](https://deck.gl/next/examples) includes demos that use Arrow loading and SQL accessors.
-* The [Old Maps example](https://deck.gl/next/examples/bitmap-layer) uses clickable pins to navigate between scans.
-* The prerelease `/examples-v10` routes are retired. Open `/test/apps/examples-v10` on the local development site to run the remaining v10 demos.
+*Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land).*
 
 ***
 
@@ -142,7 +162,7 @@ deck.gl v9.4 is expected to be the final release in the v9 series. It brings tog
 
 Looking ahead, deck.gl v10 is expected to introduce larger architectural changes, including luma.gl v10, loaders.gl v5, and support for more advanced binary data pipelines and GPU rendering techniques. As a result, v10 will likely be a more substantial and intentional upgrade for applications than this release.
 
-### WebGPU[​](#webgpu "Direct link to WebGPU")
+### WebGPU[​](#webgpu-1 "Direct link to WebGPU")
 
 deck.gl v9.4 substantially expands its experimental WebGPU support. All layers in the official layer catalog now support WebGPU, including [`MVTLayer`](https://deck.gl/next/docs/api-reference/geo-layers/mvt-layer.md), with tile clipping for its circle, path, and polygon sublayers, and [`Tile3DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-3d-layer.md), with support for point-cloud, glTF scenegraph, and I3S mesh tile content. Big improvements are made to core WebGPU attribute-buffer assembly, render pass management, and device switching. Render tests are used to ensure WebGL-WebGPU parity covering most common use cases.
 
@@ -207,7 +227,7 @@ New experimental multi-canvas foundations allow integrations to associate each `
 
 New [`@deck.gl/maplibre`](https://deck.gl/next/docs/api-reference/maplibre/overview.md) module is forked from the former `@deck.gl/mapbox` module. It provides support for overlaid and interleaved rendering with MapLibre GL JS v4, v5, and the recently released v6.
 
-### Layers and Extensions[​](#layers-and-extensions "Direct link to Layers and Extensions")
+### Layers and Extensions[​](#layers-and-extensions-1 "Direct link to Layers and Extensions")
 
 |                                                                                                                          |                                                                                                                                 |                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -324,7 +344,7 @@ Class-specific improvements:
 * [GlobeController](https://deck.gl/next/docs/api-reference/core/globe-controller.md) - Major bug fixes and improved stability.
 * [OrthographicView](https://deck.gl/next/docs/api-reference/core/orthographic-view.md) is moving away from 2d-array zoom and adds per-axis `zoom*`, `minZoom*`, `maxZoom*` props.
 
-### Layers[​](#layers-1 "Direct link to Layers")
+### Layers[​](#layers "Direct link to Layers")
 
 ![TextLayer clipping feature](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/text-clipping.gif?raw=true)
 
@@ -333,7 +353,7 @@ Class-specific improvements:
 * Improvements to [Tile3DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-3d-layer.md) including better performance and tile tracking.
 * WebGPU now materializes constant layer attributes into full buffers through `AttributeManager`, improving compatibility for layers that rely on constant accessors.
 
-### Extensions[​](#extensions-1 "Direct link to Extensions")
+### Extensions[​](#extensions "Direct link to Extensions")
 
 * [PathStyleExtension](https://deck.gl/next/docs/api-reference/extensions/path-style-extension.md) now supports dashed strokes on [ScatterplotLayer](https://deck.gl/next/docs/api-reference/layers/scatterplot-layer.md) and [TextLayer](https://deck.gl/next/docs/api-reference/layers/text-layer.md) backgrounds, in addition to PathLayer. See [#9864](https://github.com/visgl/deck.gl/issues/9864).
 
@@ -399,7 +419,7 @@ See documentation about how to [test WebGPU support](https://deck.gl/next/docs/d
 * [`View.clone()`](https://deck.gl/next/docs/api-reference/core/view.md#clone) - New method that simplifies creating new Views with modified props, similar to `Layer.clone()`
 * Multi-view clear support - Enhanced support for controlling clear color, depth, and stencil buffers across multiple views, via [`clear`](https://deck.gl/next/docs/api-reference/core/view.md#clear), [`clearColor`](https://deck.gl/next/docs/api-reference/core/view.md#clearcolor), [`clearDepth`](https://deck.gl/next/docs/api-reference/core/view.md#cleardepth), [`clearStencil`](https://deck.gl/next/docs/api-reference/core/view.md#clearstencil) props
 
-### Layers[​](#layers-2 "Direct link to Layers")
+### Layers[​](#layers-1 "Direct link to Layers")
 
 * New [A5Layer](https://deck.gl/next/docs/api-reference/geo-layers/a5-layer.md) - renders cells from the [A5](https://a5geo.org) geospatial indexing system. See new [Global Grid Layers](https://deck.gl/next/examples/global-grids) example
 * IconLayer - new [`sizeBasis`](https://deck.gl/next/docs/api-reference/layers/icon-layer.md#sizebasis) prop
@@ -530,7 +550,7 @@ Release date: March 9, 2023
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | ![](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/collision-filter-extension.gif?raw=true)*CollisionFilterExtension* | ![](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/terrain-extension.gif?raw=true)*TerrainExtension* | ![](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/wms-layer.gif?raw=true)*WMSLayer* |
 
-### Extensions[​](#extensions-2 "Direct link to Extensions")
+### Extensions[​](#extensions-1 "Direct link to Extensions")
 
 Two new extensions are added in the 8.9 release: `CollisionFilterExtension` and `TerrainExtension`.
 
@@ -1663,7 +1683,7 @@ It is no longer necessary for deck.gl applications to track screen size and mana
 <DeckGL width='100%' height='100%'/>
 ```
 
-### Layers[​](#layers-3 "Direct link to Layers")
+### Layers[​](#layers-2 "Direct link to Layers")
 
 #### TextLayer (New)[​](#textlayer-new "Direct link to TextLayer (New)")
 
@@ -1970,7 +1990,7 @@ JavaScript build tooling continues to evolve and efforts have been made to ensur
 * **Pure ES6 source code**: With few exceptions (e.g some JSX usage in examples), the source code of deck.gl and related modules are now all restricted to conformant ES6 (i.e. no ES2016 or ES2017, flow or similar syntax is used). This means that the source code can run directly (ie. without transpilation) in Node.js and modern browsers. You could potentially import code directly from `deck.gl/src` to experiment with this.
 * **Buble support** in examples. [Buble](https://buble.surge.sh/guide/) is a nice alternative to babel if you have a simple app and don't need all the power of babel. Many of the examples now use buble for faster and smaller builds.
 
-### Examples[​](#examples-1 "Direct link to Examples")
+### Examples[​](#examples "Direct link to Examples")
 
 Code examples have been improved in several ways:
 
@@ -2008,7 +2028,7 @@ Release date: November, 2016
 * The `DeckGL` component now cancels animation loop on unmount, important when repeatedly creating/destroying deck.gl components.
 * The `DeckGL` component no longer manages WebGL blending modes, as this is better done directly by layers.
 
-### Layers[​](#layers-4 "Direct link to Layers")
+### Layers[​](#layers-3 "Direct link to Layers")
 
 * All layers now support accessors, removing the need for applications to transform data before passing it to deck.gl.
 * Layer props and accessors now always expect arrays (e.g. colors are expected as `[r,g,b,a]` instead of `{r,g,b,a}` etc).
@@ -2113,7 +2133,7 @@ Release date: May 2016
 
 * Ability to specify canvas ID and customize styles
 
-### Layers[​](#layers-5 "Direct link to Layers")
+### Layers[​](#layers-4 "Direct link to Layers")
 
 * Added data deep comparison support
 
