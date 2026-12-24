@@ -243,6 +243,8 @@ Percentile and ordinal scales access results on the CPU. Picking uses `getBin()`
 
 Picking and percentile scales need results on the CPU. An aggregator can copy its GPU results asynchronously and return the copy from `getResultValues(channel)`. Set `isLoaded` to false while the copy is pending, then call `onUpdate` when it is ready. Rendering continues to use the GPU buffers returned by `getResult()`.
 
+`ScreenGridLayer` aggregates again each time the view moves. Set the optional `isDrawable` to true when the GPU buffers and a domain are available while `isLoaded` is false. The layer then continues to draw its cells, and `getResultDomain()` can return the last known domain.
+
 ### Comparing GPU and CPU aggregation with the same inputs[​](#comparing-gpu-and-cpu-aggregation-with-the-same-inputs "Direct link to Comparing GPU and CPU aggregation with the same inputs")
 
 [`ReadbackAggregator`](https://deck.gl/next/docs/api-reference/aggregation-layers/cpu-aggregator.md#readbackaggregator) aggregates GPU column inputs on the CPU, so you can compare CPU and GPU aggregation on the same buffers. It copies the columns back first, and the layer reports `isLoaded: false` until aggregation finishes. Columns need `COPY_SRC` usage. See the [constructor docs](https://deck.gl/next/docs/api-reference/aggregation-layers/cpu-aggregator.md#readbackaggregator) for accepted formats. Strided and interleaved columns work.
