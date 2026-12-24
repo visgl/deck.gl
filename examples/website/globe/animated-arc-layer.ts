@@ -55,7 +55,7 @@ type _AnimatedArcLayerProps<DataT = any> = {
 };
 
 /** Default timestamps and time window. */
-const defaultProps: DefaultProps<_AnimatedArcLayerProps> = {
+const defaultProps: DefaultProps<AnimatedArcLayerProps> = {
   getSourceTimestamp: {type: 'accessor', value: 0},
   getTargetTimestamp: {type: 'accessor', value: 1},
   timeRange: {type: 'array', compare: true, value: [0, 1]}
@@ -67,9 +67,9 @@ export default class AnimatedArcLayer<DataT = any, ExtraProps = {}> extends ArcL
   ExtraProps & Required<_AnimatedArcLayerProps>
 > {
   /** Name of the layer in deck.gl logs. */
-  layerName = 'AnimatedArcLayer';
+  static layerName = 'AnimatedArcLayer';
   /** Timestamp and time window defaults added to the ArcLayer defaults. */
-  defaultProps = defaultProps;
+  static defaultProps = defaultProps;
 
   /** Adds the interpolated timestamp, the time window clip and the fade to the arc shaders. */
   getShaders() {
