@@ -140,6 +140,8 @@ export default function LayerStack() {
     start().catch(() => {});
     return () => {
       isCurrent = false;
+      // Now, because one more frame would move the slider after its reset below.
+      stopOpening();
       setIsReady(false);
       setSpread(1);
       sceneRef.current?.finalize();
