@@ -5,7 +5,7 @@
 const {version: deckVersion} = require('../../modules/core/package.json');
 
 /** The npm package that carries each library's version. */
-const libraryPackages = {
+const LIBRARY_PACKAGES = {
   'luma.gl': '@luma.gl/core',
   'loaders.gl': '@loaders.gl/core',
   'math.gl': '@math.gl/core',
@@ -31,15 +31,17 @@ async function fetchLatestVersion(packageName) {
 module.exports = function libraryVersions() {
   return {
     name: 'library-versions',
+    /** Reads all versions at the same time. */
     async loadContent() {
       const entries = await Promise.all(
-        Object.entries(libraryPackages).map(async ([library, packageName]) => [
+        Object.entries(LIBRARY_PACKAGES).map(async ([library, packageName]) => [
           library,
           await fetchLatestVersion(packageName)
         ])
       );
       return {'deck.gl': deckVersion, ...Object.fromEntries(entries)};
     },
+    /** Lets the homepage read the versions. */
     contentLoaded({content, actions}) {
       actions.setGlobalData(content);
     }

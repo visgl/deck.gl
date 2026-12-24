@@ -14,7 +14,8 @@ import HeroMap from '../components/home/hero-map';
 import InstallCommand from '../components/home/install-command';
 import styles from './index.module.css';
 
-const description =
+/** Describes deck.gl in the opening and to search engines. */
+const DESCRIPTION =
   'Maps, globes and 3D scenes from large datasets, drawn on the GPU. Open source, for JavaScript and React.';
 
 /** Introduces deck.gl beside the taxi trips. */
@@ -23,7 +24,7 @@ function Hero() {
     <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.words}>
         <h1 id="home-title">Make big data explorable.</h1>
-        <p>{description}</p>
+        <p>{DESCRIPTION}</p>
         <div className={styles.actions}>
           <Link className={styles.button} to="/docs/get-started/getting-started">
             Get started
@@ -55,7 +56,8 @@ const getSqlCode = magnitude => `new ScatterplotLayer({
       PALETTE('ylorrd'))\`}
 });`;
 
-const reactCode = `<DeckGL viewState={viewState}>
+/** The code beside the San Francisco picture. */
+const REACT_CODE = `<DeckGL viewState={viewState}>
   <MapView id="map" />
   <ScatterplotLayer id="trees"
     data={trees}
@@ -72,7 +74,8 @@ const reactCode = `<DeckGL viewState={viewState}>
   </Html>
 </DeckGL>`;
 
-const lightingCode = `new Deck({
+/** The code beside the lower Manhattan picture. */
+const LIGHTING_CODE = `new Deck({
   effects: [new LightingEffect({
     sun: new _SunLight({
       timestamp: Date.UTC(
@@ -128,6 +131,7 @@ function Feature({title, module, to, language, code, picture, children}) {
 function SqlFeature() {
   const [magnitude, setMagnitude] = useState(6.4);
   const [count, setCount] = useState(2338);
+  const [isReady, setIsReady] = useState(false);
   const magnitudeText = magnitude.toFixed(1);
 
   return (
@@ -138,7 +142,12 @@ function SqlFeature() {
       language="js"
       code={getSqlCode(magnitudeText)}
       picture={
-        <EarthquakeMap query={`SELECT * WHERE magnitude >= ${magnitudeText}`} onCount={setCount}>
+        <EarthquakeMap
+          query={`SELECT * WHERE magnitude >= ${magnitudeText}`}
+          isReady={isReady}
+          onReadyChange={setIsReady}
+          onCount={setCount}
+        >
           <FeaturePicture
             image="sql"
             alt="A globe with earthquakes along the western edge of the Pacific, larger for stronger ones and redder for deeper ones"
@@ -154,6 +163,10 @@ function SqlFeature() {
           max="8.5"
           step="0.1"
           value={magnitude}
+          // The still picture shows one magnitude only.
+          disabled={!isReady}
+          // Stops Firefox from keeping the slider disabled after a reload.
+          autoComplete="off"
           onChange={event => setMagnitude(Number(event.target.value))}
         />
       </label>
@@ -164,7 +177,7 @@ function SqlFeature() {
 }
 
 /** Examples from other vis.gl projects that draw with deck.gl. */
-const examples = [
+const EXAMPLES = [
   {
     title: '3D basemap',
     text: 'Lower Manhattan at night in tangram.gl',
@@ -199,7 +212,7 @@ function Examples() {
     <section className={styles.section} aria-labelledby="examples-title">
       <h2 id="examples-title">See it in other vis.gl projects.</h2>
       <ul className={styles.examples}>
-        {examples.map(({title, text, url, image}) => (
+        {EXAMPLES.map(({title, text, url, image}) => (
           <li key={url}>
             <a href={url}>
               <img
@@ -221,7 +234,7 @@ function Examples() {
 }
 
 /** The vis.gl libraries, with deck.gl first in the largest tile. */
-const libraries = [
+const LIBRARIES = [
   {
     name: 'deck.gl',
     text: 'Layers for maps, globes and 3D scenes',
@@ -258,7 +271,7 @@ function Libraries() {
     <section className={styles.section} aria-labelledby="libraries-title">
       <h2 id="libraries-title">Use it with the other vis.gl libraries.</h2>
       <ul className={styles.libraries}>
-        {libraries.map(({name, text, url, image, alt}) => (
+        {LIBRARIES.map(({name, text, url, image, alt}) => (
           <li key={name}>
             <Link to={url}>
               <h3>{name}</h3>
@@ -300,7 +313,7 @@ function Start() {
 export default function IndexPage() {
   return (
     <HtmlClassNameProvider className="home-page">
-      <Layout title="GPU-powered maps and data visualization" description={description}>
+      <Layout title="GPU-powered maps and data visualization" description={DESCRIPTION}>
         <PageMetadata image="/images/header-bg.jpg" />
         <main className={styles.page}>
           <Hero />
@@ -310,7 +323,7 @@ export default function IndexPage() {
             module="@deck.gl/react"
             to="/docs/api-reference/react/overview"
             language="jsx"
-            code={reactCode}
+            code={REACT_CODE}
             picture={
               <FeaturePicture
                 image="react"
@@ -326,7 +339,7 @@ export default function IndexPage() {
             module="@deck.gl/core"
             to="/docs/developer-guide/shadows"
             language="js"
-            code={lightingCode}
+            code={LIGHTING_CODE}
             picture={
               <FeaturePicture
                 image="lighting"

@@ -9,10 +9,10 @@ import {SphereGeometry} from '@luma.gl/engine';
 import {tableFromIPC} from 'apache-arrow';
 
 /** Width of the still picture in pixels. The camera and the circles are in proportion to it. */
-const pictureWidth = 1200;
+const PICTURE_WIDTH = 1200;
 
 /** Colors for each theme. */
-const themes = {
+const THEMES = {
   light: {sea: [200, 212, 230], land: [243, 245, 250], opacity: 0.75, stroked: true},
   dark: {sea: [36, 44, 82], land: [66, 80, 134], opacity: 0.55, stroked: false}
 };
@@ -23,20 +23,24 @@ export async function createEarthquakeScene({container, dataUrl, dark, query, on
     fetch(`${dataUrl}/earthquakes.arrow`).then(tableFromIPC),
     fetch(`${dataUrl}/land.json`).then(response => response.json())
   ]);
-  const colors = themes[dark ? 'dark' : 'light'];
+  const colors = THEMES[dark ? 'dark' : 'light'];
   const sphere = new SphereGeometry({radius: 6.3e6, nlat: 90, nlong: 180});
   let deck = null;
   let isReady = false;
-  let center = {longitude: 152, latitude: 2};
+  /** The camera for a scene that is as wide as the picture. */
+  let camera = {longitude: 152, latitude: 2, zoom: 2.95};
 
+  /** Returns the size of the scene as a share of the picture. */
   function getScale() {
-    return container.clientWidth / pictureWidth;
+    return container.clientWidth / PICTURE_WIDTH;
   }
 
+  /** Fits the camera to the size of the scene. */
   function getViewState() {
-    return {...center, zoom: 2.95 + Math.log2(getScale())};
+    return {...camera, zoom: camera.zoom + Math.log2(getScale())};
   }
 
+  /** Creates the globe and the earthquakes that the query picks. */
   function createLayers() {
     return [
       new SimpleMeshLayer({
@@ -69,6 +73,7 @@ export async function createEarthquakeScene({container, dataUrl, dark, query, on
     ];
   }
 
+  /** Draws again after a change of size or query. */
   function update() {
     deck?.setProps({viewState: getViewState(), layers: createLayers()});
   }
@@ -85,7 +90,9 @@ export async function createEarthquakeScene({container, dataUrl, dark, query, on
     touchAction: 'pan-y',
     viewState: getViewState(),
     onViewStateChange: ({viewState}) => {
-      center = {longitude: viewState.longitude, latitude: viewState.latitude};
+      const {longitude, latitude, zoom} = viewState;
+      // The controller changes the zoom with the latitude, which keeps the globe the same size.
+      camera = {longitude, latitude, zoom: zoom - Math.log2(getScale())};
       deck.setProps({viewState: getViewState()});
     },
     onResize: update,
@@ -99,10 +106,12 @@ export async function createEarthquakeScene({container, dataUrl, dark, query, on
   });
 
   return {
+    /** Shows the earthquakes that another query picks. */
     setQuery(value) {
       query = value;
       update();
     },
+    /** Removes the scene. */
     finalize() {
       deck.finalize();
     }

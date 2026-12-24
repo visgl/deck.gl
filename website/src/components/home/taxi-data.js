@@ -3,11 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 /** Length of the loop in trip timestamp units. */
-export const tripLoopLength = 1800;
+export const TRIP_LOOP_LENGTH = 1800;
 /** Visible duration of a trail in trip timestamp units. */
-export const tripTrailLength = 120;
+export const TRIP_TRAIL_LENGTH = 120;
 /** Compressed trip and building fixtures relative to the website base URL. */
-export const taxiDataPath = 'data/home/taxi-data-v1.json.gz';
+export const TAXI_DATA_PATH = 'data/home/taxi-data-v1.json.gz';
 
 /** Fetches and decompresses the unchanged fixture text. */
 async function loadFixtures(url, signal) {
@@ -31,16 +31,19 @@ function decodeFixture(fixtures, key, workerUrl, signal) {
     const worker = new Worker(workerUrl);
     let result = [];
 
+    /** Stops the decoder. */
     function finish() {
       worker.terminate();
       signal.removeEventListener('abort', abort);
     }
 
+    /** Stops the decoder and reports an error. */
     function fail(error) {
       finish();
       reject(error);
     }
 
+    /** Stops the decoder when the page no longer needs the data. */
     function abort() {
       fail(signal.reason);
     }
@@ -72,12 +75,12 @@ export async function loadTaxiData(baseUrl, signal) {
     throw new Error('Could not decompress taxi fixtures');
   }
 
-  const fixtures = loadFixtures(`${baseUrl}${taxiDataPath}`, signal);
+  const fixtures = loadFixtures(`${baseUrl}${TAXI_DATA_PATH}`, signal);
   const [trips, buildings] = await Promise.all([
     decodeFixture(
       fixtures,
       'trips',
-      `${baseUrl}workers/trips-data-decoder.js?loop=${tripLoopLength}&trail=${tripTrailLength}`,
+      `${baseUrl}workers/trips-data-decoder.js?loop=${TRIP_LOOP_LENGTH}&trail=${TRIP_TRAIL_LENGTH}`,
       signal
     ),
     decodeFixture(fixtures, 'buildings', `${baseUrl}workers/building-data-decoder.js`, signal),

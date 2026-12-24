@@ -7,15 +7,17 @@ import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './earthquake-map.module.css';
 
-/** Draws a live globe over the still picture in `children`. The scene loads when it is near the screen. */
-export default function EarthquakeMap({query, onCount, children}) {
+/**
+ * Draws a live globe over the still picture in `children`. The scene loads when it is near the screen.
+ * `onReadyChange` tells whether the globe or the picture shows.
+ */
+export default function EarthquakeMap({query, isReady, onReadyChange, onCount, children}) {
   const {colorMode} = useColorMode();
   const dataUrl = useBaseUrl('/data/home');
   const mapRef = useRef(null);
   const sceneRef = useRef(null);
   const queryRef = useRef(query);
   const [isNear, setIsNear] = useState(false);
-  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -36,6 +38,7 @@ export default function EarthquakeMap({query, onCount, children}) {
       return undefined;
     }
     let isCurrent = true;
+    /** Loads the scene and draws the current query. */
     async function start() {
       const {createEarthquakeScene} = await import(
         /* webpackChunkName: "home-earthquake-scene" */ './earthquake-scene'
@@ -45,7 +48,7 @@ export default function EarthquakeMap({query, onCount, children}) {
         dataUrl,
         dark: colorMode === 'dark',
         query: queryRef.current,
-        onReady: () => setIsReady(true),
+        onReady: () => onReadyChange(true),
         onCount
       });
       if (isCurrent) {
@@ -59,11 +62,11 @@ export default function EarthquakeMap({query, onCount, children}) {
     start().catch(() => {});
     return () => {
       isCurrent = false;
-      setIsReady(false);
+      onReadyChange(false);
       sceneRef.current?.finalize();
       sceneRef.current = null;
     };
-  }, [isNear, dataUrl, colorMode, onCount]);
+  }, [isNear, dataUrl, colorMode, onReadyChange, onCount]);
 
   return (
     <div className={styles.scene} data-ready={isReady ? '' : undefined}>

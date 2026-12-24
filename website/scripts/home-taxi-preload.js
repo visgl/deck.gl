@@ -17,6 +17,7 @@ module.exports = function homeTaxiPreload() {
         return {
           plugins: [
             {
+              /** Reads the file names after each build. */
               apply(compiler) {
                 compiler.hooks.done.tap('HomeTaxiPreload', ({compilation}) => {
                   const scene = compilation.namedChunkGroups.get('home-taxi-scene');

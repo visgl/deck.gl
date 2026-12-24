@@ -7,39 +7,40 @@ import {TripsLayer} from '@deck.gl/geo-layers';
 import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
 import {Map as MapLibreMap} from 'maplibre-gl';
-import {createCityStyle, cityThemes} from './city-theme';
-import {tripLoopLength, tripTrailLength} from './taxi-data';
+import {createCityStyle, CITY_THEMES} from './city-theme';
+import {TRIP_LOOP_LENGTH, TRIP_TRAIL_LENGTH} from './taxi-data';
 
 /** Camera of the captured stills, looking north at lower Manhattan from the harbor. */
-const camera = {center: [-74.0177, 40.706], zoom: 14.7, pitch: 50, bearing: 8};
-const mobileCamera = {center: [-74.0112, 40.7065], zoom: 13.75, pitch: 50, bearing: 8};
+const CAMERA = {center: [-74.0177, 40.706], zoom: 14.7, pitch: 50, bearing: 8};
+/** The same, for the narrow still. */
+const MOBILE_CAMERA = {center: [-74.0112, 40.7065], zoom: 13.75, pitch: 50, bearing: 8};
 /** The point that the city turns around, near Wall Street. */
-const pivot = [-74.0095, 40.7075];
+const PIVOT = [-74.0095, 40.7075];
 /** Degrees that the camera turns when the pointer reaches a side of the scene. */
-const leanBearing = 7;
+const LEAN_BEARING = 7;
 /** Degrees that the camera tilts when the pointer reaches the top or bottom. */
-const leanPitch = 4;
+const LEAN_PITCH = 4;
 /** Degrees of turn for each pixel dragged. */
-const turnSpeed = 0.2;
+const TURN_SPEED = 0.2;
 /** Milliseconds in which the camera covers about two thirds of the way to its target. */
-const followEasing = 220;
+const FOLLOW_EASING = 220;
 /** The same, for the turn back after a drag. */
-const returnEasing = 600;
+const RETURN_EASING = 600;
 
 /** Trip timestamp units advanced per second of playback. */
-const playbackSpeed = 60;
+const PLAYBACK_SPEED = 60;
 /** Point in the trip loop used for the paused captures. */
-const previewStartTime = 840;
+const PREVIEW_START_TIME = 840;
 
 /** Turns the camera around the pivot, so that the city stays in the same part of the scene. */
 function turnAroundPivot([longitude, latitude], degrees) {
   const angle = (-degrees * Math.PI) / 180;
-  const longitudeScale = Math.cos((pivot[1] * Math.PI) / 180);
-  const x = (longitude - pivot[0]) * longitudeScale;
-  const y = latitude - pivot[1];
+  const longitudeScale = Math.cos((PIVOT[1] * Math.PI) / 180);
+  const x = (longitude - PIVOT[0]) * longitudeScale;
+  const y = latitude - PIVOT[1];
   return [
-    pivot[0] + (x * Math.cos(angle) - y * Math.sin(angle)) / longitudeScale,
-    pivot[1] + x * Math.sin(angle) + y * Math.cos(angle)
+    PIVOT[0] + (x * Math.cos(angle) - y * Math.sin(angle)) / longitudeScale,
+    PIVOT[1] + x * Math.sin(angle) + y * Math.cos(angle)
   ];
 }
 
@@ -89,11 +90,15 @@ function isNewYorkTrip({path, timestamps}) {
   );
 }
 
-/** Creates the live city and returns its playback and cleanup controls. */
+/**
+ * Creates the live city and returns its playback and cleanup controls.
+ * Without `initialPlaying` it plays, unless the reader prefers reduced motion.
+ */
 export function createTaxiScene({
   container,
   data,
   dark,
+  initialPlaying,
   signal,
   getCaptureSize,
   onReady,
@@ -105,7 +110,7 @@ export function createTaxiScene({
   if (!animatedTrips.length) {
     throw new Error('No taxi trips to display');
   }
-  const theme = cityThemes[dark ? 'dark' : 'light'];
+  const theme = CITY_THEMES[dark ? 'dark' : 'light'];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // MapLibre throws here if the browser has no WebGL, so the still stays.
@@ -147,7 +152,7 @@ export function createTaxiScene({
     data: animatedTrips,
     getPath: trip => trip.path,
     getColor: ({vendor}) => theme.trails[vendor],
-    trailLength: tripTrailLength,
+    trailLength: TRIP_TRAIL_LENGTH,
     widthMinPixels: 4,
     capRounded: true,
     jointRounded: true,
@@ -168,8 +173,8 @@ export function createTaxiScene({
     parameters: groundParameters
   });
 
-  let playing = !reducedMotion.matches;
-  let currentTime = previewStartTime;
+  let playing = initialPlaying ?? !reducedMotion.matches;
+  let currentTime = PREVIEW_START_TIME;
   let animationFrame = 0;
   let lastFrameTime;
   let inView = false;
@@ -178,7 +183,7 @@ export function createTaxiScene({
   let lean = [0, 0];
   let dragStart = null;
   let turn = 0;
-  let easing = followEasing;
+  let easing = FOLLOW_EASING;
   /** The part of the lean and turn that the camera has reached. */
   let reached = {bearing: 0, pitch: 0};
 
@@ -198,7 +203,7 @@ export function createTaxiScene({
     const width = container.clientWidth || captureWidth;
     const height = container.clientHeight || captureHeight;
     const scale = Math.max(width / captureWidth, height / captureHeight);
-    const view = captureWidth < 600 ? mobileCamera : camera;
+    const view = captureWidth < 600 ? MOBILE_CAMERA : CAMERA;
     return {
       ...view,
       zoom: view.zoom + Math.log2(scale),
@@ -223,11 +228,11 @@ export function createTaxiScene({
   function easeCamera(elapsed) {
     const share = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / easing);
     const remaining = {
-      bearing: turn + lean[0] * leanBearing - reached.bearing,
-      pitch: lean[1] * leanPitch - reached.pitch
+      bearing: turn + lean[0] * LEAN_BEARING - reached.bearing,
+      pitch: lean[1] * LEAN_PITCH - reached.pitch
     };
     if (Math.abs(remaining.bearing) + Math.abs(remaining.pitch) < 0.01) {
-      easing = followEasing;
+      easing = FOLLOW_EASING;
       return false;
     }
     reached = {
@@ -240,13 +245,14 @@ export function createTaxiScene({
 
   let cameraMoving = false;
 
+  /** Draws one frame, then asks for the next one. */
   function animate(frameTime) {
     animationFrame = 0;
     const elapsed = lastFrameTime === undefined ? 16 : Math.min(frameTime - lastFrameTime, 100);
     lastFrameTime = frameTime;
     cameraMoving = easeCamera(elapsed);
     if (playing) {
-      currentTime = (currentTime + (elapsed / 1000) * playbackSpeed) % tripLoopLength;
+      currentTime = (currentTime + (elapsed / 1000) * PLAYBACK_SPEED) % TRIP_LOOP_LENGTH;
       overlay.setProps({layers: getLayers()});
     }
     scheduleAnimation();
@@ -263,12 +269,14 @@ export function createTaxiScene({
     }
   }
 
+  /** Plays or pauses the taxis. */
   function setPlaying(value) {
     playing = value;
     onPlaybackChange(playing);
     scheduleAnimation();
   }
 
+  /** Pauses when the reader turns on reduced motion. */
   function handleReducedMotion(event) {
     if (event.matches) {
       lean = [0, 0];
@@ -311,6 +319,7 @@ export function createTaxiScene({
     }
   });
 
+  /** Lets the camera move toward its target. */
   function startCamera() {
     cameraMoving = true;
     scheduleAnimation();
@@ -319,8 +328,8 @@ export function createTaxiScene({
   /** Leans the camera toward the pointer, and turns it during a drag. */
   function handleMove(event) {
     if (dragStart) {
-      turn = dragStart.turn - (event.clientX - dragStart.x) * turnSpeed;
-      easing = followEasing;
+      turn = dragStart.turn - (event.clientX - dragStart.x) * TURN_SPEED;
+      easing = FOLLOW_EASING;
     }
     if (event.pointerType !== 'touch' && !reducedMotion.matches) {
       const {left, top, width, height} = container.getBoundingClientRect();
@@ -332,6 +341,7 @@ export function createTaxiScene({
     startCamera();
   }
 
+  /** Remembers where a drag starts. */
   function startDrag(event) {
     if (event.button === 0) {
       dragStart = {x: event.clientX, turn};
@@ -345,11 +355,12 @@ export function createTaxiScene({
       dragStart = null;
       reached.bearing -= 360 * Math.round(reached.bearing / 360);
       turn = 0;
-      easing = returnEasing;
+      easing = RETURN_EASING;
       startCamera();
     }
   }
 
+  /** Straightens the camera when the pointer leaves. */
   function resetLean() {
     lean = [0, 0];
     startCamera();
@@ -370,6 +381,7 @@ export function createTaxiScene({
 
   return {
     setPlaying,
+    /** Removes the scene and its listeners. */
     finalize() {
       ready = false;
       container.removeEventListener('pointermove', handleMove);

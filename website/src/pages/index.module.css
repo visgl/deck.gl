@@ -229,6 +229,11 @@
   cursor: pointer;
 }
 
+.slider input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .slider input::-webkit-slider-runnable-track {
   height: 2px;
   background: var(--ink-muted);

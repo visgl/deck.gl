@@ -5,7 +5,8 @@
 import React, {useEffect, useState} from 'react';
 import styles from './install-command.module.css';
 
-const command = 'npm install deck.gl';
+/** Installs deck.gl. */
+const COMMAND = 'npm install deck.gl';
 
 /** Shows the install command with a button that copies it. */
 export default function InstallCommand() {
@@ -19,9 +20,10 @@ export default function InstallCommand() {
     return undefined;
   }, [copied]);
 
+  /** Copies the command and says so on the button. */
   function copyCommand() {
     // Without clipboard permission the command can still be selected by hand.
-    navigator.clipboard?.writeText(command).then(
+    navigator.clipboard?.writeText(COMMAND).then(
       () => setCopied(true),
       () => {}
     );
@@ -29,7 +31,7 @@ export default function InstallCommand() {
 
   return (
     <div className={styles.install}>
-      <code>{command}</code>
+      <code>{COMMAND}</code>
       <button type="button" onClick={copyCommand}>
         <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
       </button>

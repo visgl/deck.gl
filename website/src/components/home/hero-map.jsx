@@ -6,13 +6,14 @@ import React, {useEffect, useRef, useState} from 'react';
 import Link from '@docusaurus/Link';
 import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import {loadTaxiData, taxiDataPath} from './taxi-data';
+import {loadTaxiData, TAXI_DATA_PATH} from './taxi-data';
 import styles from './hero-map.module.css';
 
-const mobileViewport = '(max-width: 900px)';
+/** Screens that get the narrow still. */
+const MOBILE_VIEWPORT = '(max-width: 900px)';
 /** Sizes of the captured stills in CSS pixels. */
-const mobileCapture = {width: 420, height: 380};
-const wideCapture = {width: 1440, height: 600};
+const MOBILE_CAPTURE = {width: 420, height: 380};
+const WIDE_CAPTURE = {width: 1440, height: 600};
 
 /** Shows a still of lower Manhattan, then the live map once it has drawn. Follows the site's theme. */
 export default function HeroMap() {
@@ -22,6 +23,8 @@ export default function HeroMap() {
   const [data, setData] = useState(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
+  /** Whether the last scene was playing. The next one goes on the same way. */
+  const playingRef = useRef(undefined);
   const baseUrl = useBaseUrl('/');
   const posterUrl = useBaseUrl('/images/home');
 
@@ -40,6 +43,7 @@ export default function HeroMap() {
     const controller = new AbortController();
     const {signal} = controller;
 
+    /** Removes the scene. */
     function dispose() {
       sceneRef.current?.finalize();
       sceneRef.current = null;
@@ -55,6 +59,7 @@ export default function HeroMap() {
       }
     }
 
+    /** Loads the scene and draws it in the current theme. */
     async function start() {
       const {createTaxiScene} = await import(
         /* webpackChunkName: "home-taxi-scene" */ './taxi-scene'
@@ -64,15 +69,19 @@ export default function HeroMap() {
         container: mapRef.current,
         data,
         dark: colorMode === 'dark',
+        initialPlaying: playingRef.current,
         signal,
         getCaptureSize: () =>
-          window.matchMedia(mobileViewport).matches ? mobileCapture : wideCapture,
+          window.matchMedia(MOBILE_VIEWPORT).matches ? MOBILE_CAPTURE : WIDE_CAPTURE,
         onReady: () => {
           if (!signal.aborted) {
             setReady(true);
           }
         },
-        onPlaybackChange: setPlaying,
+        onPlaybackChange: value => {
+          playingRef.current = value;
+          setPlaying(value);
+        },
         onError: reportFailure
       });
     }
@@ -90,7 +99,7 @@ export default function HeroMap() {
       <link
         rel="preload"
         as="fetch"
-        href={`${baseUrl}${taxiDataPath}`}
+        href={`${baseUrl}${TAXI_DATA_PATH}`}
         crossOrigin="anonymous"
         fetchPriority="low"
       />
@@ -100,15 +109,15 @@ export default function HeroMap() {
           <picture key={theme} className={`${styles.preview} ${styles[theme]}`}>
             <source
               srcSet={`${posterUrl}/city-${theme}-mobile.webp`}
-              media={mobileViewport}
-              {...mobileCapture}
+              media={MOBILE_VIEWPORT}
+              {...MOBILE_CAPTURE}
             />
             <img
               alt="Taxis driving among the towers of lower Manhattan"
               src={`${posterUrl}/city-${theme}-wide.webp`}
               // Skips the still of the other theme, which is hidden.
               loading="lazy"
-              {...wideCapture}
+              {...WIDE_CAPTURE}
             />
           </picture>
         ))}

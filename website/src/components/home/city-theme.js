@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 /** Lower Manhattan's shoreline. Shadows fall on this shape, because a base map cannot receive them. */
-const ground = [
+const GROUND = [
   [-74.0192, 40.7058],
   [-74.0145, 40.7004],
   [-74.0085, 40.7022],
@@ -17,9 +17,9 @@ const ground = [
 ];
 
 /** Map, building and taxi colors for the site's two themes. */
-export const cityThemes = {
+export const CITY_THEMES = {
   light: {
-    ground,
+    ground: GROUND,
     land: '#f3f5fa',
     water: '#d3dcea',
     park: '#dfe9e4',
@@ -44,7 +44,7 @@ export const cityThemes = {
     shadow: [0.12, 0.17, 0.36, 0.28]
   },
   dark: {
-    ground,
+    ground: GROUND,
     land: '#161b34',
     water: '#0c0f20',
     park: '#182139',
