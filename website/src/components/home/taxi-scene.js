@@ -303,21 +303,29 @@ export function createTaxiScene({
   map.addControl(overlay);
   updateCamera();
   map.on('resize', updateCamera);
-  // Without the map tiles the page keeps the still. Once live, a missing tile does not matter.
-  map.on('error', ({error}) => {
-    if (!ready) {
+  // Without the base map the page keeps the still. The city can do without a single tile.
+  map.on('error', ({error, tile}) => {
+    if (!ready && !tile) {
       onError(error);
     }
   });
-  // `idle` fires when the map tiles have loaded and drawn.
-  map.once('idle', () => {
-    if (!signal.aborted) {
+  /** Goes live once each map tile has drawn or failed. */
+  function handleIdle() {
+    // After a failed tile the map is also idle while the other tiles load.
+    if (!map.areTilesLoaded()) {
+      return;
+    }
+    map.off('idle', handleIdle);
+    if (!map.queryRenderedFeatures().length) {
+      onError(new Error('No map tiles to display'));
+    } else if (!signal.aborted) {
       ready = true;
       onPlaybackChange(playing);
       onReady();
       scheduleAnimation();
     }
-  });
+  }
+  map.on('idle', handleIdle);
 
   /** Lets the camera move toward its target. */
   function startCamera() {
