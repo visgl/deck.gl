@@ -21,7 +21,8 @@ import type {MapViewState, PickingInfo} from '@deck.gl/core';
 import type {Device, DeviceProps} from '@luma.gl/core';
 
 /** Earthquakes of magnitude 4.5 and above, 1979-2019: longitude, latitude, depth_km and magnitude. */
-const DATA_URL = 'earthquakes.parquet';
+const DATA_URL =
+  'https://media.githubusercontent.com/media/visgl/deck.gl-data/df20ddcb9a6edd926a451fd8ae4f2f0f4db78173/examples/sql-earthquakes/earthquakes.parquet'; // eslint-disable-line
 
 /** Natural Earth land polygons. */
 const LAND_URL = 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_110m_land.geojson'; // eslint-disable-line
@@ -42,24 +43,15 @@ function getTooltip({object}: PickingInfo) {
 }
 
 /** A world map of earthquakes, filtered, sized and colored by SQL that the reader can edit. */
-export default function App({
-  device,
-  deviceProps,
-  data = DATA_URL
-}: {
-  device?: Device;
-  deviceProps?: DeviceProps;
-  /** URL of the earthquakes Parquet file. */
-  data?: string;
-}) {
+export default function App({device, deviceProps}: {device?: Device; deviceProps?: DeviceProps}) {
   const {text, sql, errors, editSQL, onError} = useLastGoodSQL(DEFAULT_SQL);
   const [count, setCount] = useState<number>();
   const [legendElement, setLegendElement] = useState<HTMLDivElement | null>(null);
 
   // Load the table once. With a URL as the layer's `data`, every new query would load it again.
   const earthquakes = useMemo(
-    () => load(data, ParquetLoader, {parquet: {workerUrl: parquetWorkerUrl}}),
-    [data]
+    () => load(DATA_URL, ParquetLoader, {parquet: {workerUrl: parquetWorkerUrl}}),
+    []
   );
 
   // A prop, because JSX layers reach deck.gl one task later: see `useLastGoodSQL`

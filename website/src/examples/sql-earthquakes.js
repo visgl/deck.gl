@@ -5,8 +5,6 @@
 import React, {Component} from 'react';
 import {GITHUB_TREE} from '../constants/defaults';
 import App from 'website-examples/sql-earthquakes/app';
-// TODO: move the file to visgl/deck.gl-data and point the app's DATA_URL there
-import dataUrl from 'website-examples/sql-earthquakes/public/earthquakes.parquet?url';
 
 import {makeExample} from '../components';
 
@@ -46,7 +44,7 @@ class SQLEarthquakesDemo extends Component {
   /** Renders the example, with a new instance for each graphics backend. */
   render() {
     const {device} = this.props;
-    return <App key={device?.type} device={device} data={dataUrl} />;
+    return <App key={device?.type} device={device} />;
   }
 }
 
