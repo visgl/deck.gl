@@ -46,6 +46,7 @@ function compactChildren(parent, isInTableCell = false) {
     .filter(node => node.type !== 'comment' && !hasClass(node, 'hash-link'))
     .map(node => {
       if (isInTableCell && node.tagName === 'pre') {
+        compactChildren(node);
         return getInlineCode(node);
       }
       const badgeText = getBadgeText(node);
