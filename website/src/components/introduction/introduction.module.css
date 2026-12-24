@@ -133,7 +133,6 @@
 }
 
 .scene img {
-  object-fit: contain;
   transition: opacity var(--time-picture) var(--ease-out);
 }
 
@@ -143,8 +142,13 @@
   opacity: 0;
 }
 
+/* Scales with the width and stays centered, like the scene that replaces it. */
 .scene img {
+  top: 50%;
+  bottom: auto;
   width: var(--picture-width);
+  height: auto;
+  transform: translateY(-50%);
 }
 
 :global([data-theme='light']) .dark,
