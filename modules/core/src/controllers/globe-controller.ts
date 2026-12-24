@@ -467,8 +467,14 @@ export default class GlobeController extends Controller<MapState> {
     this._cancelInteraction();
     super.setProps(props);
     this.updateViewport(
-      new this.ControllerState({...props, makeViewport: this.makeViewport}),
-      null,
+      new this.ControllerState({
+        ...props,
+        makeViewport: this.makeViewport,
+        // A displayed overshoot stays on its side of the bounds when changing modes.
+        constraintContext:
+          displayed && displayed.longitude === props.longitude ? {mode: 'rebound'} : undefined
+      }),
+      {transitionDuration: 0},
       {},
       oldViewState
     );

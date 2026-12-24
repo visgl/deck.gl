@@ -647,29 +647,44 @@ test.each([350, -350, 710])('GlobeController accepts a periodic app longitude of
   controller.finalize();
 });
 
-test('GlobeController rebounds from an overshoot past 180 degrees without changing sides', () => {
-  const controller = createController({
-    controller: {
-      // With an asymmetric inset the elastic center can pass 180 degrees.
-      maxBoundsPadding: {right: 45},
-      maxBounds: [
-        [-178, -80],
-        [178, 80]
-      ]
-    },
-    initialViewState: {longitude: 140, zoom: 1}
-  });
-  controller.handleEvent(gesture('panstart'));
-  controller.handleEvent(gesture('panmove', -250));
-  const overshoot = controller.props.longitude;
-  expect(overshoot).toBeGreaterThan(180);
-  controller.handleEvent(gesture('panend', -250));
-  expect(controller.props.longitude).toBeCloseTo(overshoot, 8);
-  advance(controller, 75);
-  expect(controller.props.longitude).toBeLessThan(overshoot);
-  expect(controller.props.longitude).toBeGreaterThan(140);
-  advance(controller, 225);
-  expect(controller.props.longitude).toBeGreaterThan(140);
-  expect(controller.props.longitude).toBeLessThan(178);
-  controller.finalize();
-});
+test.each(['none', 'pan', 'navigation'])(
+  'GlobeController rebounds past 180 degrees on the same side with interruption=%s',
+  interrupt => {
+    const controller = createController({
+      controller: {
+        // With an asymmetric inset the elastic center can pass 180 degrees.
+        maxBoundsPadding: {right: 45},
+        maxBounds: [
+          [-178, -80],
+          [178, 80]
+        ]
+      },
+      initialViewState: {longitude: 140, zoom: 1}
+    });
+    controller.handleEvent(gesture('panstart'));
+    controller.handleEvent(gesture('panmove', -250));
+    const overshoot = controller.props.longitude;
+    expect(overshoot).toBeGreaterThan(180);
+    controller.handleEvent(gesture('panend', -250));
+    expect(controller.props.longitude).toBeCloseTo(overshoot, 8);
+    if (interrupt !== 'none') {
+      advance(controller, 5);
+      expect(controller.props.longitude).toBeGreaterThan(180);
+      if (interrupt === 'pan') {
+        controller.handleEvent(gesture('panstart'));
+        expect(controller.props.longitude).toBeGreaterThan(140);
+        controller.handleEvent(gesture('panend'));
+      } else {
+        controller.setProps({...controller.props, navigation: 'ball'});
+      }
+      expect(controller.transitionManager.transition.inProgress).toBe(false);
+    }
+    advance(controller, 75);
+    expect(controller.props.longitude).toBeLessThan(overshoot);
+    expect(controller.props.longitude).toBeGreaterThan(140);
+    advance(controller, 225);
+    expect(controller.props.longitude).toBeGreaterThan(140);
+    expect(controller.props.longitude).toBeLessThan(178);
+    controller.finalize();
+  }
+);

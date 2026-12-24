@@ -329,7 +329,13 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
       new this.ControllerState({
         makeViewport: this.makeViewport,
         ...this.props,
-        ...this.state
+        ...this.state,
+        // An interrupted elastic transition starts from a displayed frame. Resolve
+        // its overshoot on the same edge, as on release, before the next input.
+        constraintContext:
+          this.props.rubberBand && this._interactionState.inTransition
+            ? {mode: 'rebound'}
+            : undefined
       });
     return this._controllerState;
   }
