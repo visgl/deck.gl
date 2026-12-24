@@ -928,6 +928,27 @@ test.each([true, false])(
           0
         );
       }
+      // Each color read can still be pending when the next canvas draws.
+      const pending = canvases.flatMap(canvas => {
+        const canvasId = canvas.id;
+        const [x, y] = deck.getViewports({canvasId})[0].project([0.005, 0]);
+        return [
+          deck.pickObjectAsync({x: 64, y: 64, canvasId, unproject3D: true}),
+          deck.pickObjectAsync({x, y, canvasId, layerIds: [points.id], unproject3D: true})
+        ];
+      });
+      deck.redraw('draw while depth queries are pending');
+      const hits = await Promise.all(pending);
+      for (const [index, canvas] of canvases.entries()) {
+        expect(hits[index * 2]?.coordinate?.[2], canvas.id).toBeCloseTo(
+          canvas.id === 'surface' ? 400 : 1000,
+          0
+        );
+        expect(hits[index * 2 + 1]?.coordinate?.[2], canvas.id).toBeCloseTo(
+          canvas.id === 'surface' ? 400 : 0,
+          0
+        );
+      }
       deck.setProps({viewState: {longitude: 0, latitude: 0, zoom: 12, pitch: 45}});
       deck.redraw('check target reuse');
       const viewport = deck.getViewports({canvasId: 'surface'})[0];

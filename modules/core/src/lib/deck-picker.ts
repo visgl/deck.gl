@@ -329,10 +329,13 @@ export default class DeckPicker {
 
     for (let i = 0; i < depth; i++) {
       let pickInfo: PickedPixel;
+      // Keep effect results with this pick across the color and depth reads.
+      const preRenderStats: Record<string, any> = {};
 
       if (deviceRect) {
         const pickedResult = await this._drawAndSampleAsync({
           layers: pickableLayers,
+          preRenderStats,
           views,
           viewports,
           onViewportActive,
@@ -358,11 +361,17 @@ export default class DeckPicker {
       }
 
       let z;
-      const depthLayers = this._getDepthLayers(pickInfo, pickableLayers, unproject3D);
+      const depthLayers = this._getDepthLayers(
+        pickInfo,
+        pickableLayers,
+        unproject3D,
+        preRenderStats['terrain-effect']?.drapeLayers
+      );
       if (depthLayers.length > 0) {
         const {pickedColors: pickedColors2} = await this._drawAndSampleAsync(
           {
             layers: depthLayers,
+            preRenderStats,
             views,
             viewports,
             onViewportActive,
@@ -505,10 +514,13 @@ export default class DeckPicker {
 
     for (let i = 0; i < depth; i++) {
       let pickInfo: PickedPixel;
+      // Keep effect results with this pick across the color and depth reads.
+      const preRenderStats: Record<string, any> = {};
 
       if (deviceRect) {
         const pickedResult = this._drawAndSample({
           layers: pickableLayers,
+          preRenderStats,
           views,
           viewports,
           onViewportActive,
@@ -534,11 +546,17 @@ export default class DeckPicker {
       }
 
       let z;
-      const depthLayers = this._getDepthLayers(pickInfo, pickableLayers, unproject3D);
+      const depthLayers = this._getDepthLayers(
+        pickInfo,
+        pickableLayers,
+        unproject3D,
+        preRenderStats['terrain-effect']?.drapeLayers
+      );
       if (depthLayers.length > 0) {
         const {pickedColors: pickedColors2} = this._drawAndSample(
           {
             layers: depthLayers,
+            preRenderStats,
             views,
             viewports,
             onViewportActive,
@@ -818,6 +836,7 @@ export default class DeckPicker {
   /** Renders layers into the picking buffer with picking colors and read the pixels. */
   _drawAndSampleAsync(params: {
     deviceRect: Rect;
+    preRenderStats?: Record<string, any>;
     pass: string;
     layers: Layer[];
     views: Record<string, View>;
@@ -835,6 +854,7 @@ export default class DeckPicker {
   _drawAndSampleAsync(
     params: {
       deviceRect: Rect;
+      preRenderStats?: Record<string, any>;
       pass: string;
       layers: Layer[];
       views: Record<string, View>;
@@ -861,9 +881,11 @@ export default class DeckPicker {
       cullRect,
       effects,
       pass,
+      preRenderStats = {},
       canvasContext
     }: {
       deviceRect: Rect;
+      preRenderStats?: Record<string, any>;
       pass: string;
       layers: Layer[];
       views: Record<string, View>;
@@ -892,7 +914,7 @@ export default class DeckPicker {
       pass,
       canvasContext,
       pickZ,
-      preRenderStats: {},
+      preRenderStats,
       isPicking: true
     };
 
@@ -1000,6 +1022,7 @@ export default class DeckPicker {
    */
   _drawAndSample(params: {
     deviceRect: Rect;
+    preRenderStats?: Record<string, any>;
     pass: string;
     layers: Layer[];
     views: Record<string, View>;
@@ -1020,6 +1043,7 @@ export default class DeckPicker {
   _drawAndSample(
     params: {
       deviceRect: Rect;
+      preRenderStats?: Record<string, any>;
       pass: string;
       layers: Layer[];
       views: Record<string, View>;
@@ -1046,9 +1070,11 @@ export default class DeckPicker {
       cullRect,
       effects,
       pass,
+      preRenderStats = {},
       canvasContext
     }: {
       deviceRect: Rect;
+      preRenderStats?: Record<string, any>;
       pass: string;
       layers: Layer[];
       views: Record<string, View>;
@@ -1077,7 +1103,7 @@ export default class DeckPicker {
       pass,
       canvasContext,
       pickZ,
-      preRenderStats: {},
+      preRenderStats,
       isPicking: true
     };
 
@@ -1120,13 +1146,17 @@ export default class DeckPicker {
    * - For a draped layer, use terrain depth when present and layer depth otherwise.
    * - With no picked layer, try the terrain layers alone.
    */
-  _getDepthLayers(pickInfo: PickedPixel, pickableLayers: Layer[], unproject3D?: boolean): Layer[] {
+  _getDepthLayers(
+    pickInfo: PickedPixel,
+    pickableLayers: Layer[],
+    unproject3D?: boolean,
+    drapeLayers?: Layer[]
+  ): Layer[] {
     if (!unproject3D || !this.depthFBO) {
       return [];
     }
     const {pickedLayer} = pickInfo;
-    const isDraped = pickedLayer?.state?._isDrapedForPicking;
-    if (pickedLayer && !isDraped) {
+    if (pickedLayer && !drapeLayers?.includes(pickedLayer)) {
       return [pickedLayer];
     }
     return pickableLayers.filter(layer => layer.props.operation.includes('terrain'));

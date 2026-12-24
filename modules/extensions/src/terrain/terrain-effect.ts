@@ -20,6 +20,14 @@ import type {
   Viewport
 } from '@deck.gl/core';
 
+/** Terrain decisions from a single color pick, reused when reading its depth. */
+type TerrainPickingStats = {
+  /** Layers rendered into the terrain cover for this query. */
+  drapeLayers: Layer[];
+  /** Whether this view uses elevation for offset layers. */
+  useHeightMap: boolean;
+};
+
 /** Class to manage terrain effect */
 export class TerrainEffect implements Effect {
   id = 'terrain-effect';
@@ -62,11 +70,16 @@ export class TerrainEffect implements Effect {
     deck._addDefaultShaderPlugin(terrainPlugin);
   }
 
-  preRender(opts: PreRenderOptions): void {
+  /** Prepare the terrain targets and report which layers were draped for this pick. */
+  preRender(opts: PreRenderOptions): TerrainPickingStats | void {
     // @ts-expect-error pickZ only defined in picking pass
     if (opts.pickZ) {
-      // Do not update if picking attributes
+      // A redraw or another canvas may have rendered during the async color read.
+      const pick: TerrainPickingStats | undefined = opts.preRenderStats?.[this.id];
+      this.isPicking = true;
       this.isDrapingEnabled = false;
+      this.hasTerrain = Boolean(pick?.drapeLayers.length);
+      this.useHeightMap = Boolean(pick?.useHeightMap);
       return;
     }
 
@@ -110,6 +123,7 @@ export class TerrainEffect implements Effect {
       ) {
         this._releaseTerrainTargets();
       }
+      if (isPicking) return {drapeLayers: [], useHeightMap: this.useHeightMap};
       return;
     }
 
@@ -129,6 +143,7 @@ export class TerrainEffect implements Effect {
       ...opts,
       effects: nonTerrainEffects
     });
+    if (isPicking) return {drapeLayers, useHeightMap: this.useHeightMap};
   }
 
   getShaderModuleProps(
@@ -149,12 +164,8 @@ export class TerrainEffect implements Effect {
       this.isDrapingEnabled && this.hasTerrain ? (this.terrainCovers.get(layer.id) ?? null) : null;
 
     // Communicate cover FBO availability to getLayerParameters for blend factor selection
-    if (this.isPicking && this.isDrapingEnabled) {
-      // The depth pass must follow this color pick, even if an extension was removed.
-      layer.state._isDrapedForPicking = this.hasTerrain && terrainDrawMode === 'drape';
-      if (layer.props.operation.includes('terrain')) {
-        layer.state._hasPickingCover = Boolean(terrainCover?.getPickingFramebuffer());
-      }
+    if (this.isPicking && layer.props.operation.includes('terrain')) {
+      layer.state._hasPickingCover = Boolean(terrainCover?.getPickingFramebuffer());
     }
 
     return {
