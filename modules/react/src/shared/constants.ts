@@ -24,3 +24,7 @@ export const RENDERER_PACKAGE_NAME = '@deck.gl/react';
 /** The renderer version React DevTools shows, or a placeholder when running from source. */
 export const RENDERER_VERSION =
   typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'untranspiled source';
+
+/** The guide that errors about deck.gl 9 React usage point to. */
+export const MIGRATION_GUIDE =
+  'https://deck.gl/docs/developer-guide/react/migrate-from-deckgl-react';

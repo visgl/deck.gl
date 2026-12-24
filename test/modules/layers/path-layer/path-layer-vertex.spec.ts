@@ -3,7 +3,10 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {device} from '@deck.gl/test-utils/vitest';
+import {device, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {PathLayer} from '@deck.gl/layers';
+import {PATH_POSITION_PADDING} from '@deck.gl/layers/path-layer/path-tesselator';
+import type {Buffer} from '@luma.gl/core';
 import {BufferTransform} from '@luma.gl/engine';
 import pathVertexShader from '../../../../modules/layers/src/path-layer/path-layer-vertex.glsl';
 
@@ -38,4 +41,44 @@ void main() {
     inFlag.destroy();
     output.destroy();
   }
+});
+
+webglTest('PathLayer uploads cleared neighbor padding on a finite partial update', async () => {
+  const grownPath = Array.from({length: 6}, (_, index) => [index + 1, index + 1]);
+  let initialBuffer: Buffer;
+  let paddingOffset: number;
+  let paddingByteLength: number;
+  await testLayerAsync({
+    Layer: PathLayer,
+    onError: error => {
+      throw error;
+    },
+    testCases: [
+      {
+        props: {
+          data: [grownPath.slice(0, 2)],
+          getPath: path => path,
+          positionFormat: 'XY',
+          _dataDiff: () => [{startRow: 0, endRow: 1}]
+        },
+        onAfterUpdate: ({layer}) => {
+          const positions = layer.getAttributeManager()!.attributes.vertexPositions;
+          initialBuffer = positions.getBuffer()!;
+          const componentSize = (positions.value as Float32Array | Float64Array).BYTES_PER_ELEMENT;
+          paddingOffset = positions.byteOffset + grownPath.length * 3 * componentSize;
+          paddingByteLength = PATH_POSITION_PADDING * componentSize;
+          initialBuffer.write(new Uint8Array(paddingByteLength).fill(255), paddingOffset);
+        }
+      },
+      {
+        updateProps: {data: [grownPath]},
+        onAfterUpdate: async ({layer}) => {
+          const positions = layer.getAttributeManager()!.attributes.vertexPositions;
+          expect(positions.getBuffer()).toBe(initialBuffer);
+          const padding = await initialBuffer.readAsync(paddingOffset, paddingByteLength);
+          expect(padding.every(byte => byte === 0)).toBe(true);
+        }
+      }
+    ]
+  });
 });

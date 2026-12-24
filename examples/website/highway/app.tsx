@@ -5,9 +5,10 @@
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {Html} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 import {scaleLinear, scaleThreshold} from 'd3-scale';
 import {CSVLoader} from '@loaders.gl/tables/csv';
 import {load} from '@loaders.gl/core';
@@ -146,56 +147,49 @@ export default function App({
   const [hoverInfo, setHoverInfo] = useState<PickingInfo<Road>>();
   const {incidents, fatalities} = useMemo(() => aggregateAccidents(accidents), [accidents]);
 
-  const layers = [
-    new GeoJsonLayer<RoadProperties>({
-      id: 'geojson',
-      data: roads,
-      lineWidthMinPixels: 0.5,
-
-      getLineColor: (f: Road) => {
-        if (!fatalities[year]) {
-          return [200, 200, 200];
-        }
-        const key = getKey(f.properties);
-        const fatalitiesPer1KMile = ((fatalities[year][key] || 0) / f.properties.length) * 1000;
-        return COLOR_SCALE(fatalitiesPer1KMile);
-      },
-      getLineWidth: (f: Road) => {
-        if (!incidents[year]) {
-          return 10;
-        }
-        const key = getKey(f.properties);
-        const incidentsPer1KMile = ((incidents[year][key] || 0) / f.properties.length) * 1000;
-        return WIDTH_SCALE(incidentsPer1KMile);
-      },
-
-      pickable: true,
-      onHover: setHoverInfo,
-
-      updateTriggers: {
-        getLineColor: {year},
-        getLineWidth: {year}
-      },
-
-      transitions: {
-        getLineColor: 1000,
-        getLineWidth: 1000
-      }
-    })
-  ];
-
   return (
-    <DeckGL
-      device={device}
-      layers={layers}
-      pickingRadius={5}
+    <Map
+      reuseMaps
+      mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
-      controller={true}
+      minZoom={INITIAL_VIEW_STATE.minZoom}
+      maxZoom={INITIAL_VIEW_STATE.maxZoom}
     >
-      <Map reuseMaps mapStyle={mapStyle} />
-
-      {renderTooltip({incidents, fatalities, year, hoverInfo})}
-    </DeckGL>
+      <DeckGL device={device} pickingRadius={5}>
+        <GeoJsonLayer<RoadProperties>
+          id="geojson"
+          data={roads}
+          lineWidthMinPixels={0.5}
+          getLineColor={(f: Road) => {
+            if (!fatalities[year]) {
+              return [200, 200, 200];
+            }
+            const key = getKey(f.properties);
+            const fatalitiesPer1KMile = ((fatalities[year][key] || 0) / f.properties.length) * 1000;
+            return COLOR_SCALE(fatalitiesPer1KMile);
+          }}
+          getLineWidth={(f: Road) => {
+            if (!incidents[year]) {
+              return 10;
+            }
+            const key = getKey(f.properties);
+            const incidentsPer1KMile = ((incidents[year][key] || 0) / f.properties.length) * 1000;
+            return WIDTH_SCALE(incidentsPer1KMile);
+          }}
+          pickable={true}
+          onHover={setHoverInfo}
+          updateTriggers={{
+            getLineColor: {year},
+            getLineWidth: {year}
+          }}
+          transitions={{
+            getLineColor: 1000,
+            getLineWidth: 1000
+          }}
+        />
+        <Html pointerEvents="none">{renderTooltip({incidents, fatalities, year, hoverInfo})}</Html>
+      </DeckGL>
+    </Map>
   );
 }
 

@@ -130,6 +130,9 @@ export class TerrainEffect implements Effect {
   }
 
   cleanup({deck}: EffectContext): void {
+    this.terrainPass.cleanup();
+    this.terrainPickingPass.cleanup();
+
     if (this.dummyHeightMap) {
       this.dummyHeightMap.destroy();
       this.dummyHeightMap = undefined;
@@ -252,6 +255,7 @@ export class TerrainEffect implements Effect {
     const idsToRemove: string[] = [];
     for (const [id, terrainCover] of this.terrainCovers) {
       if (!terrainCover.isActive) {
+        terrainCover.delete();
         idsToRemove.push(id);
       }
     }

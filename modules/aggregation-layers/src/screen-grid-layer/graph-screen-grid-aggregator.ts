@@ -13,6 +13,7 @@ import type {
   AggregationProps,
   AggregationShaderContext
 } from '../common/aggregator/aggregator';
+import {getValueDomain} from '../common/aggregator/aggregation-result';
 import {AggregationColumnPreparation} from '../common/aggregator/webgpu-aggregator/column-preparation';
 import {ScreenGridGraph} from './screen-grid-graph';
 import {aggregationUniforms} from '../common/aggregator/webgpu-aggregator/aggregation-uniforms';
@@ -42,6 +43,14 @@ export class GraphScreenGridAggregator implements Aggregator {
   get isLoaded(): boolean {
     return !this.dirty && (!this.props.readback || this.snapshot !== null);
   }
+  /** `preDraw()` fills the GPU output in the same frame. Only the domain arrives later. */
+  get isDrawable(): boolean {
+    return this.hasOutput && (!this.props.readback || this.domain !== null);
+  }
+  /** Whether an aggregation has filled the output buffers. */
+  private hasOutput = false;
+  /** The last known extent of the results. */
+  private domain: [number, number] | null = null;
   /** Current aggregation inputs and callbacks. */
   private props: AggregationProps = {pointCount: 0, attributes: {}, operations: [], binOptions: {}};
   /** Borrowed extension shader configuration from the layer. */
@@ -170,6 +179,7 @@ export class GraphScreenGridAggregator implements Aggregator {
     if (!this.device) throw new Error('Initialize GraphScreenGridAggregator before updating');
     if (this.ids?.length === this.binCount) return;
     this.destroyOutputs();
+    this.hasOutput = false;
     this.bins?.destroy();
     const capacity = Math.max(1, this.binCount);
     const usage = Buffer.STORAGE | Buffer.VERTEX | Buffer.COPY_SRC | Buffer.COPY_DST;
@@ -203,10 +213,12 @@ export class GraphScreenGridAggregator implements Aggregator {
     this.update();
     if (this.binCount && !this.run()) return;
     this.dirty = false;
+    this.hasOutput = true;
     if (this.props.readback && this.binCount) {
       void this.readMetadata(this.revision);
     } else {
-      if (this.props.readback)
+      if (this.props.readback) {
+        this.domain = [0, 0];
         this.snapshot = {
           values: new Float32Array(0),
           counts: new Uint32Array(0),
@@ -215,6 +227,7 @@ export class GraphScreenGridAggregator implements Aggregator {
             [0, 0]
           ]
         };
+      }
       this.props.onUpdate?.({channel: 0});
     }
   }
@@ -296,17 +309,9 @@ export class GraphScreenGridAggregator implements Aggregator {
   getResultValues(channel: number): Float32Array | null {
     return channel === 0 ? this.snapshot?.values || null : null;
   }
-  /** Return the completed finite weight extent, or [0, 0]. */
+  /** Return the last known finite weight extent, or [0, 0]. */
   getResultDomain(channel: number): [number, number] {
-    const values = this.getResultValues(channel);
-    let min = Infinity;
-    let max = -Infinity;
-    for (const value of values || [])
-      if (Number.isFinite(value)) {
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-      }
-    return min === Infinity ? [0, 0] : [min, max];
+    return (channel === 0 && this.domain) || [0, 0];
   }
   /** Return completed picking metadata for a nonempty cell. */
   getBin(index: number) {
@@ -333,7 +338,7 @@ export class GraphScreenGridAggregator implements Aggregator {
         this.valueBuffer!.readAsync(),
         this.bins!.readAsync()
       ]);
-      if (this.destroyed || revision !== this.revision) return;
+      if (this.destroyed) return;
       const packed = new Float32Array(
         valueBytes.buffer,
         valueBytes.byteOffset,
@@ -345,6 +350,9 @@ export class GraphScreenGridAggregator implements Aggregator {
         countBytes.byteLength / 4
       );
       const values = packed.slice(0, length);
+      // While the view moves, the domain of an older view is better than none
+      if (!this.snapshot) this.domain = getValueDomain(values);
+      if (revision !== this.revision) return;
       const counts = Uint32Array.from({length}, (_, i) => scratch[i * 2]);
       this.snapshot = {values, counts, range};
       this.props.onUpdate?.({channel: 0});

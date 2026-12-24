@@ -64,12 +64,12 @@ new FullscreenWidget();
 ### Include the Standalone Bundle
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-<link href="https://unpkg.com/deck.gl@^9.0.0/dist/stylesheet.css" rel='stylesheet' />
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<link href="https://unpkg.com/deck.gl@^10.0.0/dist/stylesheet.css" rel='stylesheet' />
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/widgets@^9.0.0/dist.min.js"></script>
-<link href="https://unpkg.com/@deck.gl/widgets@^9.0.0/dist/stylesheet.css" rel='stylesheet' />
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/widgets@^10.0.0/dist.min.js"></script>
+<link href="https://unpkg.com/@deck.gl/widgets@^10.0.0/dist/stylesheet.css" rel='stylesheet' />
 ```
 
 ## Using Widgets
@@ -88,7 +88,7 @@ new Deck({
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [
-    ...
+    // ...
   ],
   widgets: [
     new ZoomWidget(),
@@ -120,7 +120,7 @@ const widgetTheme = prefersDarkScheme.matches ? DarkGlassTheme : LightGlassTheme
 new Deck({
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
-  layers: [ ... ],
+  layers: [/* ... */],
   widgets: [
     new ZoomWidget({style: widgetTheme}),
     new CompassWidget({style: widgetTheme}),
@@ -226,13 +226,15 @@ When you provide a state prop (e.g., `themeMode`, `fullscreen`, `time`), the wid
 ```ts
 let themeMode = 'light';
 
-new ThemeWidget({
-  themeMode,
-  onThemeModeChange: (mode) => {
-    themeMode = mode;
-    deck.setProps({widgets: [new ThemeWidget({themeMode, onThemeModeChange: ...})]});
-  }
-})
+function createThemeWidget() {
+  return new ThemeWidget({
+    themeMode,
+    onThemeModeChange: mode => {
+      themeMode = mode;
+      deck.setProps({widgets: [createThemeWidget()]});
+    }
+  });
+}
 ```
 
 ### Reading Widget State
