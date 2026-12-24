@@ -38,7 +38,8 @@ export function getEmptyPickingInfo({
   pixelRatio,
   x,
   y,
-  z
+  z,
+  depthPixel
 }: {
   pickInfo?: PickedPixel;
   viewports: Viewport[];
@@ -46,6 +47,12 @@ export function getEmptyPickingInfo({
   x: number;
   y: number;
   z?: number;
+  /**
+   * CSS position of the device pixel center that `z` was sampled at.
+   * Only the unprojection uses it: `x`, `y` and `viewport` stay those of the pointer.
+   * The viewport that contains this pixel unprojects the depth.
+   */
+  depthPixel?: [number, number];
 }): PickingInfo {
   // If more than one viewports are used in the picking pass, locate the viewport that
   // drew the picked pixel
@@ -54,14 +61,24 @@ export function getEmptyPickingInfo({
     // Find the viewport that contain the picked pixel
     pickedViewport = getViewportFromCoordinates(pickInfo?.pickedViewports || viewports, {x, y});
   }
+  // The depth belongs to the sampled pixel center, not to the pointer position. With a pick
+  // radius, that pixel can be in a different viewport than the pointer.
+  let unprojectViewport = pickedViewport;
+  if (z !== undefined && depthPixel && viewports.length > 1) {
+    unprojectViewport = getViewportAtPoint(pickInfo?.pickedViewports || viewports, depthPixel);
+  }
   let coordinate: number[] | null | undefined;
-  if (pickedViewport) {
-    const point = [x - pickedViewport.x, y - pickedViewport.y];
+  if (unprojectViewport) {
+    const point = [x - unprojectViewport.x, y - unprojectViewport.y];
     if (z !== undefined) {
+      if (depthPixel) {
+        point[0] = depthPixel[0] - unprojectViewport.x;
+        point[1] = depthPixel[1] - unprojectViewport.y;
+      }
       point[2] = z;
     }
     try {
-      coordinate = pickedViewport.unproject(point);
+      coordinate = unprojectViewport.unproject(point);
       if (!coordinate.every(Number.isFinite)) coordinate = null;
     } catch {
       // A visible screen position can fall outside the projection's inverse domain.
@@ -87,6 +104,43 @@ export function getEmptyPickingInfo({
   };
 }
 
+/** The device pixel that a depth pick reads, and the CSS position of its center. */
+export type DepthSamplePixel = {
+  /** Bottom-left-origin device pixel column that the depth pass reads */
+  deviceX: number;
+  /** Bottom-left-origin device pixel row that the depth pass reads */
+  deviceY: number;
+  /** Top-left-origin CSS position of the center of that device pixel */
+  center: [number, number];
+};
+
+/**
+ * Selects the device pixel for the depth pick and the CSS position to unproject its depth at.
+ * The pixel is the pixel where the color pick found an object, or else the pointer pixel.
+ * Sync and async picking both call this, so the depth read and the unprojection use the same pixel.
+ */
+export function getDepthSamplePixel({
+  pickInfo,
+  devicePixel,
+  deviceHeight,
+  pixelRatio
+}: {
+  pickInfo: PickedPixel;
+  /** Bottom-left-origin device pixel under the pointer */
+  devicePixel: number[];
+  /** Height of the picking framebuffer in device pixels */
+  deviceHeight: number;
+  pixelRatio: number;
+}): DepthSamplePixel {
+  const deviceX = pickInfo.pickedX ?? devicePixel[0];
+  const deviceY = pickInfo.pickedY ?? devicePixel[1];
+  return {
+    deviceX,
+    deviceY,
+    center: [(deviceX + 0.5) / pixelRatio, (deviceHeight - deviceY - 0.5) / pixelRatio]
+  };
+}
+
 /* eslint-disable max-depth */
 /** Generates the picking info of a picking operation */
 export function processPickInfo(opts: {
@@ -103,6 +157,12 @@ export function processPickInfo(opts: {
   x: number;
   y: number;
   z?: number;
+  /**
+   * CSS position of the device pixel center that `z` was sampled at.
+   * Only the unprojection uses it: `x`, `y` and `viewport` stay those of the pointer.
+   * The viewport that contains this pixel unprojects the depth.
+   */
+  depthPixel?: [number, number];
 }): Map<string | null, PickingInfo> {
   const {pickInfo, lastPickedInfo, mode, layers} = opts;
   const {pickedColor, pickedLayer, pickedObjectIndex} = pickInfo;
@@ -213,6 +273,23 @@ function getViewportFromCoordinates(
     const viewport = viewports[i];
     if (viewport.containsPixel(pixel)) {
       return viewport;
+    }
+  }
+  return viewports[0];
+}
+
+/**
+ * Returns the last viewport that contains a point, or the first viewport if none contains it.
+ * A viewport contains its left and top edges, but not its right and bottom edges.
+ * A draw writes a pixel only when the pixel center is in its viewport. So a test of the center
+ * gives the viewport that drew a depth sample, also when a view edge cuts the pixel.
+ */
+function getViewportAtPoint(viewports: Viewport[], point: [number, number]): Viewport {
+  const [px, py] = point;
+  for (let i = viewports.length - 1; i >= 0; i--) {
+    const {x, y, width, height} = viewports[i];
+    if (px >= x && px < x + width && py >= y && py < y + height) {
+      return viewports[i];
     }
   }
   return viewports[0];

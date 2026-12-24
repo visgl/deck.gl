@@ -11,6 +11,7 @@ import {
   processPickInfo,
   getLayerPickingInfo,
   getEmptyPickingInfo,
+  getDepthSamplePixel,
   PickingInfo
 } from './picking/pick-info';
 import type {RenderStats} from '../passes/layers-pass';
@@ -358,20 +359,22 @@ export default class DeckPicker {
       }
 
       let z;
+      let depthPixel: [number, number] | undefined;
       const depthLayers = this._getDepthLayers(pickInfo, pickableLayers, unproject3D);
       if (depthLayers.length > 0) {
+        const depthSample = getDepthSamplePixel({
+          pickInfo,
+          devicePixel,
+          deviceHeight: height,
+          pixelRatio
+        });
         const {pickedColors: pickedColors2} = await this._drawAndSampleAsync(
           {
             layers: depthLayers,
             views,
             viewports,
             onViewportActive,
-            deviceRect: {
-              x: pickInfo.pickedX ?? devicePixel[0],
-              y: pickInfo.pickedY ?? devicePixel[1],
-              width: 1,
-              height: 1
-            },
+            deviceRect: {x: depthSample.deviceX, y: depthSample.deviceY, width: 1, height: 1},
             cullRect,
             effects,
             pass: `picking:${mode}:z`,
@@ -379,10 +382,10 @@ export default class DeckPicker {
           },
           true
         );
-        // picked value is in common space (pixels) from the camera target (viewport.position)
-        // convert it to meters from the ground
+        // The picked value is the NDC depth at the center of the sampled device pixel.
         if (pickedColors2[3]) {
           z = pickedColors2[0];
+          depthPixel = depthSample.center;
         }
       }
 
@@ -411,6 +414,7 @@ export default class DeckPicker {
         x,
         y,
         z,
+        depthPixel,
         pixelRatio
       });
 
@@ -534,20 +538,22 @@ export default class DeckPicker {
       }
 
       let z;
+      let depthPixel: [number, number] | undefined;
       const depthLayers = this._getDepthLayers(pickInfo, pickableLayers, unproject3D);
       if (depthLayers.length > 0) {
+        const depthSample = getDepthSamplePixel({
+          pickInfo,
+          devicePixel,
+          deviceHeight: height,
+          pixelRatio
+        });
         const {pickedColors: pickedColors2} = this._drawAndSample(
           {
             layers: depthLayers,
             views,
             viewports,
             onViewportActive,
-            deviceRect: {
-              x: pickInfo.pickedX ?? devicePixel[0],
-              y: pickInfo.pickedY ?? devicePixel[1],
-              width: 1,
-              height: 1
-            },
+            deviceRect: {x: depthSample.deviceX, y: depthSample.deviceY, width: 1, height: 1},
             cullRect,
             effects,
             pass: `picking:${mode}:z`,
@@ -555,10 +561,10 @@ export default class DeckPicker {
           },
           true
         );
-        // picked value is in common space (pixels) from the camera target (viewport.position)
-        // convert it to meters from the ground
+        // The picked value is the NDC depth at the center of the sampled device pixel.
         if (pickedColors2[3]) {
           z = pickedColors2[0];
+          depthPixel = depthSample.center;
         }
       }
 
@@ -581,6 +587,7 @@ export default class DeckPicker {
         x,
         y,
         z,
+        depthPixel,
         pixelRatio
       });
 
