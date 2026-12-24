@@ -24,8 +24,8 @@ import type {
 type TerrainPickingStats = {
   /** Layers rendered into the terrain cover for this query. */
   drapeLayers: Layer[];
-  /** Whether this view uses elevation for offset layers. */
-  useHeightMap: boolean;
+  /** Whether the picked viewport was rendered with terrain. */
+  hasTerrain: boolean;
 };
 
 /** Class to manage terrain effect */
@@ -38,8 +38,8 @@ export class TerrainEffect implements Effect {
   private isPicking: boolean = false;
   /** Whether the current color or picking pass has a surface. The depth pass follows its pick. */
   private hasTerrain: boolean = false;
-  /** Whether offset layers can use the height map in this view. */
-  private useHeightMap: boolean = false;
+  /** Viewports drawn with terrain. A pick may omit the surface from its layer list. */
+  private terrainViewports = new WeakSet<Viewport>();
   /** true if should use in the current pass */
   private isDrapingEnabled: boolean = false;
   /** An empty texture as placeholder */
@@ -78,8 +78,7 @@ export class TerrainEffect implements Effect {
       const pick: TerrainPickingStats | undefined = opts.preRenderStats?.[this.id];
       this.isPicking = true;
       this.isDrapingEnabled = false;
-      this.hasTerrain = Boolean(pick?.drapeLayers.length);
-      this.useHeightMap = Boolean(pick?.useHeightMap);
+      this.hasTerrain = Boolean(pick?.hasTerrain);
       return;
     }
 
@@ -96,26 +95,25 @@ export class TerrainEffect implements Effect {
     );
 
     const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
-    this.hasTerrain = terrainLayers.length > 0;
-    this.useHeightMap = this.hasTerrain;
-    if (!this.hasTerrain) {
-      // layerIds can exclude the source from a pick without removing the height
-      // under the selected layer. Reapply the view filter to the actual sources.
-      if (
-        isPicking &&
-        this.heightMap?.renderViewport &&
-        layers.some(layer => getTerrainDrawMode(layer) === 'offset')
-      ) {
-        this.useHeightMap =
-          this.terrainPass.getRenderableLayers(viewport, {
-            ...opts,
-            layers: this.heightMap.sourceLayers
-          }).length > 0;
+    if (isPicking) {
+      // layerIds and picking-only filters change what can be hit, not where it was drawn.
+      this.hasTerrain = this.terrainViewports.has(viewport);
+    } else {
+      this.hasTerrain = terrainLayers.length > 0;
+      for (const view of viewports) {
+        if (this.hasTerrain) {
+          this.terrainViewports.add(view);
+        } else {
+          this.terrainViewports.delete(view);
+        }
       }
+    }
+
+    if (terrainLayers.length === 0 || !this.hasTerrain) {
+      if (isPicking) return {drapeLayers: [], hasTerrain: this.hasTerrain};
       // A view filter can hide terrain for just one canvas. Only release the shared
       // targets when no visible terrain primitive remains in the whole scene.
       if (
-        !isPicking &&
         !opts.layers.some(
           layer =>
             !layer.isComposite && layer.props.visible && layer.props.operation.includes('terrain')
@@ -123,7 +121,6 @@ export class TerrainEffect implements Effect {
       ) {
         this._releaseTerrainTargets();
       }
-      if (isPicking) return {drapeLayers: [], useHeightMap: this.useHeightMap};
       return;
     }
 
@@ -143,7 +140,7 @@ export class TerrainEffect implements Effect {
       ...opts,
       effects: nonTerrainEffects
     });
-    if (isPicking) return {drapeLayers, useHeightMap: this.useHeightMap};
+    if (isPicking) return {drapeLayers, hasTerrain: this.hasTerrain};
   }
 
   getShaderModuleProps(
@@ -176,7 +173,7 @@ export class TerrainEffect implements Effect {
         heightMapBounds: this.heightMap?.bounds,
         dummyHeightMap: this.dummyHeightMap!,
         terrainCover,
-        useTerrainHeightMap: this.useHeightMap && terrainDrawMode === 'offset',
+        useTerrainHeightMap: this.hasTerrain && terrainDrawMode === 'offset',
         terrainSkipRender:
           (this.hasTerrain && terrainDrawMode === 'drape') ||
           !layer.props.operation.includes('draw')

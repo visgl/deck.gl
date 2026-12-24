@@ -52,11 +52,6 @@ export class HeightMapBuilder {
     this.device = device;
   }
 
-  /** Terrain sources that contributed to the current height map. */
-  get sourceLayers(): Layer[] {
-    return this.layers;
-  }
-
   /** Release the render target and invalidate its cached geometry for reuse. */
   reset() {
     this.delete();
