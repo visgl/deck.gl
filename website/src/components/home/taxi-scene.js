@@ -359,8 +359,8 @@ export function createTaxiScene({
   }
 
   /** Lets the city turn back the short way, so that it does not stay behind the headline. */
-  function endDrag() {
-    if (dragStart) {
+  function endDrag(event) {
+    if (dragStart && event.isPrimary) {
       dragStart = null;
       reached.bearing -= 360 * Math.round(reached.bearing / 360);
       turn = 0;
