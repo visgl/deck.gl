@@ -1124,7 +1124,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return;
     }
 
-    this.cursorState.isHovering = result.length > 0;
+    // The result also lists the layer the pointer just left, which is not picked.
+    this.cursorState.isHovering = result.some(info => info.picked);
 
     let pickedInfo = emptyInfo;
     let handled = false;

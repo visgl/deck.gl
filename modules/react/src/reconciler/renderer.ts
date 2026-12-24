@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import type {Layer, View} from '@deck.gl/core';
+import type {Layer, LayersList, View} from '@deck.gl/core';
 import {Deck, _deepEqual, assert, log} from '@deck.gl/core';
 import {RENDERER_PACKAGE_NAME, RENDERER_VERSION} from '../shared/constants';
 import {createStore, noop} from '../shared/index';
@@ -168,6 +168,17 @@ function isResetOnRemoval(key: string): boolean {
     !CREATION_ONLY_PROPS.has(key) &&
     key !== '_canvases'
   );
+}
+
+/**
+ * Returns the `layers` prop as a list. `Deck` also accepts a single layer, as the legacy
+ * `DeckGL` component did, so wrap one in an array before the renderer iterates it.
+ */
+function getPassedLayers(layers: DeckGLConfiguration['layers']): LayersList {
+  if (!layers) {
+    return [];
+  }
+  return Array.isArray(layers) ? layers : [layers as Layer];
 }
 
 /**
@@ -416,7 +427,7 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
     // NOTE: we want to support a "mix-mode" of sorts where a user can pass an explicit `layers` prop alongside
     // traditional usage of creating layers as JSX children.
     store.setState({
-      _passedLayers: props.layers ?? [],
+      _passedLayers: getPassedLayers(props.layers),
       _passedViews: props.views,
       _passedWidgets: props.widgets,
       _passedEffects: props.effects
