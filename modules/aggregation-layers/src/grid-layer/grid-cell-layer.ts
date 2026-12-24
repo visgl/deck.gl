@@ -5,8 +5,8 @@
 import {Texture} from '@luma.gl/core';
 import {UpdateParameters, Color} from '@deck.gl/core';
 import {ColumnLayer} from '@deck.gl/layers';
-import {CubeGeometry} from '@luma.gl/engine';
 import {createColorRangeTexture, updateColorRangeTexture} from '../common/utils/color-utils';
+import GridCellGeometry from './grid-cell-geometry';
 import source from './grid-cell-layer.wgsl';
 import vs from './grid-cell-layer-vertex.glsl';
 import {GridProps, gridUniforms} from './grid-layer-uniforms';
@@ -104,12 +104,13 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
     this.state.colorTexture?.destroy();
   }
 
+  /** Draws each cell as a box without a bottom face, so zero-height cells stay lit. */
   protected _updateGeometry() {
-    const geometry = new CubeGeometry();
+    const geometry = new GridCellGeometry();
     this._setFillGeometry(geometry);
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       cellOriginCommon,
       cellSizeCommon,
@@ -145,6 +146,6 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
       column: {extruded, coverage},
       grid: gridProps
     });
-    fillModel.draw(this.context.renderPass);
+    fillModel.draw(this.context.renderPass, this.getModelDrawOptions(fillModel, opts));
   }
 }

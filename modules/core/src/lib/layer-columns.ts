@@ -15,7 +15,7 @@ import {
   type VertexFormat
 } from '@luma.gl/core';
 import {DynamicBuffer} from '@luma.gl/graph/api';
-import type {GPUVectorModel, GPUVectorModelInputs} from '@luma.gl/engine';
+import type {GPUVectorModel, GPUVectorModelInputs, ModelDrawOptions} from '@luma.gl/engine';
 import {GPUConstant, GPUVector, getGPUVectorFormatInfo} from '@luma.gl/graph/api';
 
 import type {PreparedArrowColumn} from '../arrow/append-arrow-column';
@@ -95,6 +95,11 @@ export class LayerColumns {
   getBounds(): [number[], number[]] | null {
     return this.prepared?.bounds ?? null;
   }
+  /** Reads the row used by the currently prepared columns for picking. */
+  getPickingObject(index: number): unknown {
+    return this.prepared?.rows.at(index);
+  }
+
   /** Identifies the picking input in the currently prepared columns. */
   get hasRowIndexes(): boolean {
     return Boolean(this.prepared?.columns.rowIndexes);
@@ -441,15 +446,17 @@ export class LayerColumns {
 
   /**
    * Draws matching batches using luma's managed uniform ranges and constant bindings.
-   * @returns `false` if luma skipped the draw because resources are not ready.
+   * @param instanceLimit Maximum number of instances across all batches, when specified.
+   * @returns Whether every batch drew successfully, including when there are no batches.
    */
   draw(
     model: GPUVectorModel,
     renderPass: RenderPass,
-    onBatch?: (offset: number, rowCount: number) => void
+    onBatch?: (offset: number, rowCount: number) => void,
+    options?: ModelDrawOptions,
+    instanceLimit?: number
   ): boolean {
     const prepared = this.prepared;
-    // Nothing to draw is complete
     if (!prepared?.length) return true;
     const vectors: GPUVectorModelInputs = {};
     const constants: Record<string, GPUConstant> = {};
@@ -499,10 +506,19 @@ export class LayerColumns {
       });
     }
     model.setAttributeVectors({...vectors, ...constants}, layouts);
-    return model.drawBatches(renderPass, {
-      vectors,
-      onBatch: batch => onBatch?.(batch.rowIndexOffset, batch.rowCount)
-    });
+    return model.drawBatches(
+      renderPass,
+      {
+        vectors,
+        onBatch: ({rowIndexOffset, rowCount}) => {
+          if (instanceLimit !== undefined) {
+            model.setInstanceCount(Math.max(0, Math.min(rowCount, instanceLimit - rowIndexOffset)));
+          }
+          onBatch?.(rowIndexOffset, rowCount);
+        }
+      },
+      options
+    );
   }
 
   /** Releases owned conversion results and prevents completion of pending replacements. */

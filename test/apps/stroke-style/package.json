@@ -9,6 +9,6 @@
     "@deck.gl/extensions": "^9.0.0"
   },
   "devDependencies": {
-    "vite": "^6.4.6"
+    "vite": "^8.4.2"
   }
 }

@@ -3,6 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
+import {Tile3DLayer} from '@deck.gl/geo-layers';
+import {DynamicTexture} from '@luma.gl/graph/api';
 import {ScenegraphLayer, SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {
@@ -34,6 +36,8 @@ test('an empty prepared column completes the first-draw lifecycle', () => {
 function makeModelNode(drawResults: boolean[], laterResult = true, isErrored = false) {
   const model = {
     pipeline: {isErrored},
+    vertexArray: {getDrawValidationError: () => null},
+    bindings: {},
     setInstanceCount: vi.fn(),
     shaderInputs: {setProps: vi.fn()},
     draw: vi.fn(() => drawResults.shift() ?? laterResult),
@@ -48,8 +52,7 @@ test('first draw waits until every model has drawn', () => {
   const onFirstDraw = vi.fn();
   const layer = new ScenegraphLayer({numInstances: 1, onFirstDraw});
   layer.state = {
-    scenegraph: new GroupNode([makeModelNode([true, true]), makeModelNode([false, true])]),
-    firstDrawStart: null
+    scenegraph: new GroupNode([makeModelNode([true, true]), makeModelNode([false, true])])
   } as never;
   layer.context = {viewport: new Viewport()} as LayerContext;
   const setNeedsRedraw = vi.spyOn(layer, 'setNeedsRedraw').mockImplementation(() => {});
@@ -69,8 +72,7 @@ test('first draw waits until columns have drawn', () => {
   const draw = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
   layer.state = {
     scenegraph: new GroupNode([makeModelNode([])]),
-    columns: {loading: false, length: 1, draw},
-    firstDrawStart: null
+    columns: {loading: false, length: 1, draw}
   } as never;
   layer.context = {viewport: new Viewport()} as LayerContext;
   vi.spyOn(layer, 'setNeedsRedraw').mockImplementation(() => {});
@@ -81,39 +83,92 @@ test('first draw waits until columns have drawn', () => {
   expect(onFirstDraw).toHaveBeenCalledOnce();
 });
 
-test('first draw stops waiting for a model that never draws', () => {
+test('a slow child keeps its fallback eligible until the model draws', async () => {
+  const device = new NullDevice({});
+  const texture = new DynamicTexture(device, {
+    width: 1,
+    height: 1,
+    data: Promise.resolve(new Uint8Array([0, 0, 0, 255]))
+  });
   vi.useFakeTimers();
+  try {
+    const tiles = new Tile3DLayer();
+    const child = {id: 'child', content: {}, tileDrawn: false};
+    // @ts-expect-error Call the private factory to exercise the real tile callback.
+    const layer = tiles._make3DModelLayer(child);
+    const node = makeModelNode([], false);
+    node.model.bindings = {texture};
+    vi.mocked(node.model.draw).mockImplementation(() => texture.isReady);
+    layer.state = {scenegraph: new GroupNode([node])} as never;
+    layer.context = {viewport: new Viewport()} as LayerContext;
+    const setNeedsRedraw = vi.spyOn(layer, 'setNeedsRedraw');
+
+    for (let pass = 0; pass < 100; pass++) layer.draw({context: {}});
+    // A background tab can resume long before a texture finishes loading.
+    vi.advanceTimersByTime(60000);
+    layer.draw({context: {}});
+    expect(child.tileDrawn).toBe(false);
+    expect(setNeedsRedraw).toHaveBeenCalledTimes(101);
+
+    await texture.ready;
+    layer.draw({context: {}});
+    expect(child.tileDrawn).toBe(true);
+    expect(setNeedsRedraw).toHaveBeenCalledTimes(101);
+  } finally {
+    vi.useRealTimers();
+    texture.destroy();
+    device.destroy();
+  }
+});
+
+test('first draw stops retrying a failed texture but waits for other models', async () => {
+  const device = new NullDevice({});
+  const texture = new DynamicTexture(device, {data: Promise.reject(new Error('load failed'))});
   try {
     const onFirstDraw = vi.fn();
     const layer = new ScenegraphLayer({numInstances: 1, onFirstDraw});
+    const node = makeModelNode([], false);
+    node.model.bindings = {texture};
     layer.state = {
-      scenegraph: new GroupNode([makeModelNode([], false)]),
-      firstDrawStart: null
+      scenegraph: new GroupNode([node, makeModelNode([false, false, true])])
     } as never;
     layer.context = {viewport: new Viewport()} as LayerContext;
-    const setNeedsRedraw = vi.spyOn(layer, 'setNeedsRedraw').mockImplementation(() => {});
+    const setNeedsRedraw = vi.spyOn(layer, 'setNeedsRedraw');
 
-    // Many passes in one frame do not end the wait
-    for (let i = 0; i < 1000; i++) layer.draw({context: {}});
-    expect(onFirstDraw, 'waits while time has not passed').not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(1001);
     layer.draw({context: {}});
-    expect(onFirstDraw, 'signals after a bounded wait').toHaveBeenCalledOnce();
+    expect(onFirstDraw).not.toHaveBeenCalled();
+    await expect(texture.ready).rejects.toThrow('load failed');
+    layer.draw({context: {}});
+    expect(onFirstDraw).not.toHaveBeenCalled();
     setNeedsRedraw.mockClear();
     layer.draw({context: {}});
-    expect(setNeedsRedraw, 'lets deck go idle').not.toHaveBeenCalled();
+    expect(onFirstDraw).toHaveBeenCalledOnce();
+    expect(setNeedsRedraw).not.toHaveBeenCalled();
   } finally {
-    vi.useRealTimers();
+    texture.destroy();
+    device.destroy();
   }
+});
+
+test('first draw stops retrying a vertex validation error', () => {
+  const onFirstDraw = vi.fn();
+  const layer = new ScenegraphLayer({numInstances: 1, onFirstDraw});
+  const node = makeModelNode([], false);
+  node.model.vertexArray.getDrawValidationError = () => 'invalid binding';
+  layer.state = {scenegraph: new GroupNode([node])} as never;
+  layer.context = {viewport: new Viewport()} as LayerContext;
+  const setNeedsRedraw = vi.spyOn(layer, 'setNeedsRedraw');
+
+  layer.draw({context: {}});
+  expect(onFirstDraw).toHaveBeenCalledOnce();
+  expect(setNeedsRedraw).not.toHaveBeenCalled();
 });
 
 test('first draw does not wait for a model whose shaders failed', () => {
   const onFirstDraw = vi.fn();
   const layer = new ScenegraphLayer({numInstances: 1, onFirstDraw});
   layer.state = {
-    scenegraph: new GroupNode([makeModelNode([], false, true)]),
-    firstDrawStart: null
+    scenegraph: new GroupNode([makeModelNode([], false, true)])
   } as never;
   layer.context = {viewport: new Viewport()} as LayerContext;
   vi.spyOn(layer, 'setNeedsRedraw').mockImplementation(() => {});

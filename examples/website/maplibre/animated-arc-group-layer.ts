@@ -20,8 +20,8 @@ type ArcsGroup<DataT> = {
 export default class AnimatedArcGroupLayer<DataT = any, ExtraProps = {}> extends CompositeLayer<
   ExtraProps & Required<AnimatedArcLayerProps<DataT>>
 > {
-  layerName = 'AnimatedArcGroupLayer';
-  defaultProps = AnimatedArcLayer.defaultProps;
+  static layerName = 'AnimatedArcGroupLayer';
+  static defaultProps = AnimatedArcLayer.defaultProps;
 
   state!: {
     groups: ArcsGroup<DataT>[];

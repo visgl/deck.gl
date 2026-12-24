@@ -162,7 +162,6 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
             return passthrough;
           }
 
-          const output = renderNode.bindRenderTarget();
           const gl = renderNode.gl as WebGL2RenderingContext;
 
           const dpr = window.devicePixelRatio || 1;
@@ -200,7 +199,7 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
             cameraLongitude == null ||
             cameraZ == null
           ) {
-            return output;
+            return passthrough;
           }
 
           const midLatRad = (((latitude + cameraLatitude) / 2) * Math.PI) / 180;
@@ -223,6 +222,7 @@ export default function createDeckRenderer(DeckProps, RenderNode) {
             altitude
           );
 
+          const output = renderNode.bindRenderTarget();
           try {
             if (arcgisMatrixView) {
               render(self.resources, {

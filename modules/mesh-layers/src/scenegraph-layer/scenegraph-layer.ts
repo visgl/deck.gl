@@ -17,6 +17,7 @@ import {
 } from '@deck.gl/core';
 import {type Device, type RenderPipelineParameters} from '@luma.gl/core';
 import {pbrMaterial} from '@luma.gl/shaders';
+import {normalTransform} from '@luma.gl/shaders/modules';
 import type {Model} from '@luma.gl/engine/api';
 import {ScenegraphNode, GroupNode, ModelNode, orderDrawsByBlend} from '@luma.gl/engine/scenegraph';
 import {getPBREnvironmentUniforms, type PBRLightingEnvironment} from '@luma.gl/engine/lighting';
@@ -35,7 +36,7 @@ import {
   prepareMeshColumnTransforms,
   TRANSFORM_ACCESSORS
 } from '../utils/mesh-columns';
-import type {GPUVector} from '@luma.gl/graph/api';
+import {DynamicTexture, type GPUVector} from '@luma.gl/graph/api';
 import {MATRIX_ATTRIBUTES, shouldComposeModelMatrix} from '../utils/matrix';
 
 import {scenegraphUniforms, ScenegraphProps} from './scenegraph-layer-uniforms';
@@ -57,8 +58,19 @@ import {
 type GLTFInstantiatorOptions = Parameters<typeof createScenegraphsFromGLTF>[2];
 
 const DEFAULT_COLOR = [255, 255, 255, 255] as const;
-/** How long to wait for every model to draw before signaling the first draw anyway */
-const FIRST_DRAW_TIMEOUT_MS = 1000;
+
+/** Returns true for draw failures that retrying on the next frame cannot fix. */
+function hasDrawError(model: Model): boolean {
+  if (model.pipeline.isErrored || model.vertexArray.getDrawValidationError()) return true;
+  // Luma destroys a DynamicTexture when loading fails. A pending texture stays live.
+  for (const bindings of [model.bindings, model.material?.bindings]) {
+    if (!bindings) continue;
+    for (const binding of Object.values(bindings)) {
+      if (binding instanceof DynamicTexture && binding.destroyed) return true;
+    }
+  }
+  return false;
+}
 
 export type ScenegraphLayerProps<DataT = unknown> = _ScenegraphLayerProps<DataT> & LayerProps;
 
@@ -109,8 +121,6 @@ type _ScenegraphLayerProps<DataT> = {
     | PBRLightingEnvironment
     | ((context: {
         device?: Device;
-        /** @deprecated Use `device.handle`. */
-        gl?: WebGL2RenderingContext;
         layer: ScenegraphLayer<DataT>;
       }) => PBREnvironment | PBRLightingEnvironment);
 
@@ -146,11 +156,8 @@ type _ScenegraphLayerProps<DataT> = {
    */
   getTransformMatrix?: ArrowAccessor<DataT, number[]>;
   /**
-   * Called once every model in the scenegraph has drawn, which can take several frames
-   * while resources such as textures load. If a model still has not drawn after 60 attempts,
-   * for example because its shaders failed to compile, it is called anyway.
-   * Used by Tile3DLayer to signal that a tile's sublayer is visible,
-   * allowing parent tiles to be safely deselected during transitions.
+   * Called once per scenegraph when every model has drawn or failed permanently.
+   * A skipped draw keeps the fallback tile visible while textures load.
    */
   onFirstDraw?: () => void;
   /**
@@ -232,9 +239,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
     blendedModels?: Set<Model>;
     /** Scene-level controls for the active linear-light environment. */
     environmentUniforms?: ReturnType<typeof getPBREnvironmentUniforms>;
+    /** Whether the current scenegraph has reported its first draw. */
     firstDrawSignaled: boolean;
-    /** When the layer first tried to draw its current scenegraph */
-    firstDrawStart: number | null;
   } & Layer['state'];
 
   getShaders() {
@@ -253,13 +259,12 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
       pbr = {name: 'pbrMaterial'};
     }
 
-    const modules = [project32, color, picking, scenegraphUniforms, pbr];
+    const modules = [project32, color, picking, scenegraphUniforms, normalTransform, pbr];
     return super.getShaders({defines, vs, fs, source, modules});
   }
 
   initializeState() {
     const attributeManager = this.getAttributeManager();
-    const supportsTransitions = this.context.device.type !== 'webgpu';
     // attributeManager is always defined for primitive layers
     attributeManager!.addInstanced({
       instancePositions: {
@@ -268,7 +273,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         fp64: this.use64bitPositions(),
         ...this.usePositionTransforms(),
         accessor: 'getPosition',
-        transition: supportsTransitions
+        transition: true
       },
       instanceColors: {
         type: 'unorm8',
@@ -276,7 +281,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         accessor: 'getColor',
         semanticType: 'color',
         defaultValue: DEFAULT_COLOR,
-        transition: supportsTransitions
+        transition: true
       },
       instanceModelMatrix: MATRIX_ATTRIBUTES
     });
@@ -451,8 +456,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           models,
           blendedModels: new Set(models.filter(model => model.parameters.blend)),
           environmentUniforms,
-          firstDrawSignaled: false,
-          firstDrawStart: null
+          firstDrawSignaled: false
         });
         gltfAsset = null;
         this.getAttributeManager()?.invalidateAll();
@@ -525,7 +529,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   private _getEnvironment(): PBREnvironment | PBRLightingEnvironment | undefined {
     const environment = this.props._imageBasedLightingEnvironment;
     return typeof environment === 'function'
-      ? environment({device: this.context.device, gl: this.context.gl, layer: this})
+      ? environment({device: this.context.device, layer: this})
       : environment;
   }
 
@@ -549,7 +553,8 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
   }
 
   /** Draws opaque and masked primitives before blended primitives in every view. */
-  draw({context}) {
+  draw(opts) {
+    const {context} = opts;
     if (!this.state.scenegraph || (this.state.columns?.loading && !this.state.columns.length))
       return;
 
@@ -575,7 +580,7 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
           ]
         : [0, 0, 0];
     const numInstances = this.getNumInstances();
-    let allModelsDrawn = true;
+    let waitingForDraw = false;
     const draws: {model: Model; worldMatrix: ScenegraphProps['sceneModelMatrix']}[] = [];
     this.state.scenegraph.traverse((node, {worldMatrix}) => {
       if (node instanceof ModelNode) draws.push({model: node.model, worldMatrix});
@@ -607,27 +612,26 @@ export default class ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}> e
         scenegraph: scenegraphProps,
         ...(environmentUniforms && {pbrScene: environmentUniforms})
       });
+      const drawOptions = this.getModelDrawOptions(model, opts);
       const drawn = columns
-        ? columns.draw(model, renderPass, (offset, rowCount) => {
-            model.setInstanceCount(Math.min(rowCount, Math.max(0, numInstances - offset)));
-            model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}});
-          })
-        : model.draw(renderPass);
-      // A model whose shaders failed never draws
-      allModelsDrawn = (drawn || model.pipeline.isErrored) && allModelsDrawn;
+        ? columns.draw(
+            model,
+            renderPass,
+            offset => model.shaderInputs.setProps({scenegraph: {rowIndexOffset: offset}}),
+            drawOptions,
+            numInstances
+          )
+        : model.draw(renderPass, drawOptions);
+      if (!this.state.firstDrawSignaled && !drawn && !hasDrawError(model)) {
+        waitingForDraw = true;
+      }
     }
 
-    if (!this.state.firstDrawSignaled) {
-      // A model skips its draw until its resources are ready, but some never draw, for example
-      // when a texture fails to load, so stop waiting after a while. Time does not depend on
-      // how many passes or views draw the layer each frame.
-      this.state.firstDrawStart ??= Date.now();
-      if (allModelsDrawn || Date.now() - this.state.firstDrawStart > FIRST_DRAW_TIMEOUT_MS) {
-        this.state.firstDrawSignaled = true;
-        this.props.onFirstDraw?.();
-      } else {
-        this.setNeedsRedraw();
-      }
+    if (waitingForDraw) {
+      this.setNeedsRedraw();
+    } else if (!this.state.firstDrawSignaled) {
+      this.state.firstDrawSignaled = true;
+      this.props.onFirstDraw?.();
     }
   }
 }

@@ -5,6 +5,7 @@
 import {test, expect} from 'vitest';
 
 import {TextLayer} from '@deck.gl/layers';
+import FontAtlasManager from '@deck.gl/layers/text-layer/font-atlas-manager';
 import {device, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {buildBitmapFontAtlas, setFontAtlasCacheLimit} from '@luma.gl/engine/text/fonts';
@@ -55,6 +56,31 @@ test('TextLayer - fontAtlasCacheLimit - less than hard limit', () => {
     'exceptioh was thrown an exception when a limit less than hard limit passed'
   ).toBeTruthy();
 });
+
+test.each([
+  {sdf: true, buffer: 4, expected: 9},
+  {sdf: true, buffer: 16, expected: 16},
+  {sdf: false, buffer: 4, expected: 4}
+])(
+  'TextLayer custom font renderer receives buffer $expected for sdf=$sdf and buffer=$buffer',
+  ({sdf, buffer, expected}) => {
+    const manager = new FontAtlasManager();
+    let receivedBuffer: number | undefined;
+    manager.setProps({
+      characterSet: 'A',
+      sdf,
+      buffer,
+      _getFontRenderer: settings => {
+        receivedBuffer = settings.buffer;
+        return {
+          measure: () => ({advance: 7, width: 5, ascent: 8, descent: 2}),
+          draw: () => ({data: new ImageData(5, 10)})
+        };
+      }
+    });
+    expect(receivedBuffer).toBe(expected);
+  }
+);
 
 test('TextLayer uses luma atlases while retaining deck character sets after eviction', async () => {
   const {default: FontAtlasManager} = await import(

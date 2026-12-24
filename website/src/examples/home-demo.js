@@ -43,7 +43,7 @@ class HomeDemo extends Component {
         color: [255, 255, 255],
         intensity: 2.0,
         direction: [-1, -2, -3],
-        _shadow: true
+        castShadows: true
       })
     });
 

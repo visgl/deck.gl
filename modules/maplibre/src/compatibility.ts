@@ -10,6 +10,8 @@ export type MapLibreRenderParameters = {
 };
 
 type CompatibleMapLibreMap = {
+  /** MapLibre GL JS version, such as `6.22.0` */
+  version?: string;
   getCenterElevation?: () => number;
   getCameraTargetElevation?: () => number;
   getProjection?: () => {type?: unknown} | undefined;
@@ -41,10 +43,21 @@ export function getMapLibreProjection(map: CompatibleMapLibreMap): 'mercator' | 
 /** Zoom range in which MapLibre's `globe` projection transitions to Web Mercator */
 const MAPLIBRE_GLOBE_TRANSITION_ZOOMS = [11, 12] as const;
 
+/** First MapLibre version whose globe camera targets the terrain at every zoom (maplibre-gl-js#9207) */
+const MAPLIBRE_GLOBE_TERRAIN_TARGET_VERSION = [6, 22] as const;
+
+/** Returns whether the MapLibre globe camera targets the terrain elevation at every zoom. */
+function hasGlobeTerrainTarget(map: CompatibleMapLibreMap): boolean {
+  const [major, minor] = (map.version ?? '').split('.').map(part => parseInt(part, 10));
+  const [targetMajor, targetMinor] = MAPLIBRE_GLOBE_TERRAIN_TARGET_VERSION;
+  return major > targetMajor || (major === targetMajor && minor >= targetMinor);
+}
+
 /**
  * Returns the elevation of the map center that the MapLibre camera targets, if any.
- * MapLibre's globe camera targets sea level and its Web Mercator camera the terrain. During the
- * globe projection's transition, MapLibre blends the two, which a target in between approximates.
+ * MapLibre's Web Mercator camera, and its globe camera from 6.22, target the terrain. Before 6.22,
+ * the globe camera targets sea level, and during the globe projection's transition MapLibre blends
+ * the two, which a target in between approximates.
  */
 export function getMapLibreCameraElevation(
   map: CompatibleMapLibreMap,
@@ -54,7 +67,7 @@ export function getMapLibreCameraElevation(
   if (typeof elevation !== 'number' || !Number.isFinite(elevation)) {
     return undefined;
   }
-  if (getMapLibreProjection(map) === 'globe') {
+  if (getMapLibreProjection(map) === 'globe' && !hasGlobeTerrainTarget(map)) {
     const [startZoom, endZoom] = MAPLIBRE_GLOBE_TRANSITION_ZOOMS;
     const mercatorWeight = clamp((zoom - startZoom) / (endZoom - startZoom), 0, 1);
     return elevation * mercatorWeight;

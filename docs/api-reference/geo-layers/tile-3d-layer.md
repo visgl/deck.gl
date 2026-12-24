@@ -1,6 +1,6 @@
 # Tile3DLayer
 
-The `Tile3DLayer` renders 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [ESRI I3S](https://github.com/Esri/i3s-spec), supported by the [Tiles3DLoader](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader).
+The `Tile3DLayer` renders 3d tiles data formatted according to the [3D Tiles Specification](https://www.opengeospatial.org/standards/3DTiles) and [ESRI I3S](https://github.com/Esri/i3s-spec), supported by the [Tiles3DLoader](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader).
 
 Tile3DLayer is a [CompositeLayer](../core/composite-layer.md). Base on each tile type, it uses a [PointCloudLayer](../layers/point-cloud-layer.md), a [ScenegraphLayer](../mesh-layers/scenegraph-layer.md) or [SimpleMeshLayer](../mesh-layers/simple-mesh-layer.md) to render the geometries.
 
@@ -113,7 +113,7 @@ const deckInstance = new Deck({
 ```tsx
 import React, {useEffect, useState} from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {Tile3DLayer} from '@deck.gl/geo-layers';
+import {Tile3DLayer} from '@deck.gl/react/geo-layers';
 import {resolveCesiumIonTileset} from '@loaders.gl/tiles-3d/3d-tiles';
 import type {MapViewState} from '@deck.gl/core';
 import type {Tileset3D} from '@loaders.gl/tiles-3d/tileset';
@@ -133,31 +133,31 @@ function App() {
     resolveCesiumIonTileset('<ion_access_token_for_your_asset>', 43978).then(setIonTileset, console.error);
   }, []);
 
-  const layer = ionTileset && new Tile3DLayer({
-    id: 'tile-3d-layer',
-    // Tileset json file url
-    data: ionTileset.url,
-    loadOptions: {
-      // Sends the endpoint access token with the tileset and tile requests
-      core: {credentials: ionTileset.credentials}
-    },
-    onTilesetLoad: (tileset: Tileset3D) => {
-      // Recenter to cover the tileset
-      const {cartographicCenter, zoom} = tileset;
-      setInitialViewState({
-        longitude: cartographicCenter[0],
-        latitude: cartographicCenter[1],
-        zoom
-      });
-    },
-    pointSize: 2
-  });
-
-  return <DeckGL
-    initialViewState={initialViewState}
-    controller
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL initialViewState={initialViewState} controller>
+      {ionTileset && (
+        <Tile3DLayer
+          id="tile-3d-layer"
+          // Tileset json file url
+          data={ionTileset.url}
+          loadOptions={{
+            // Sends the endpoint access token with the tileset and tile requests
+            core: {credentials: ionTileset.credentials}
+          }}
+          onTilesetLoad={(tileset: Tileset3D) => {
+            // Recenter to cover the tileset
+            const {cartographicCenter, zoom} = tileset;
+            setInitialViewState({
+              longitude: cartographicCenter[0],
+              latitude: cartographicCenter[1],
+              zoom
+            });
+          }}
+          pointSize={2}
+        />
+      )}
+    </DeckGL>
+  );
 }
 ```
 
@@ -175,7 +175,7 @@ const layer = new Tile3DLayer({
   id: 'tile-3d-layer',
   // Tileset entry point: Indexed 3D layer file url
   data: 'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/SanFrancisco_Bldgs/SceneServer/layers/0',
-  loader: I3SLoader
+  loaders: [I3SLoader]
 });
 ```
 
@@ -215,12 +215,12 @@ new Tile3DLayer<TileDataT>(...props: Tile3DLayerProps<TileDataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -250,11 +250,17 @@ The opacity of the layer. The same as defined in [layer](../core/layer.md).
 Global radius of all points in pixels.
 This value is only applied when [tile format](https://github.com/AnalyticalGraphicsInc/3d-tiles/tree/master/specification#introduction) is `pnts`.
 
-#### `_maxNewTilesPerFrame` (number, Optional) {#_maxnewtilesperframe}
+#### `_maxNewTilesPerFrame` (number, optional) {#_maxnewtilesperframe}
+
+Experimental. Limits how many loaded glTF tiles (`b3dm`, `i3dm` and `glb`) get new sublayers per frame.
+Creating a sublayer uploads tile data to the GPU. Set this to a positive integer to spread the work
+over several frames when many tiles arrive at once.
+
+The layer prioritizes siblings, but a group can span frames. A previously drawn parent can stay
+visible until its replacements draw. Point clouds, meshes and updates to existing sublayers do not
+count toward the limit.
 
 - Default: no limit
-
-Maximum number of loaded glTF tiles (`b3dm`, `i3dm` and `glb`) that get a sublayer per frame. Creating a sublayer uploads the tile to the GPU, so many tiles arriving at once can stall a frame. Tiles over the limit are created on later frames while their parent tile stays visible. Siblings are created one after another, so that their parent is released as early as possible. Point cloud and mesh tiles are not limited.
 
 ### Data Properties
 
@@ -262,11 +268,11 @@ Maximum number of loaded glTF tiles (`b3dm`, `i3dm` and `glb`) that get a sublay
 
 - A URL to fetch tiles entry point of `3D Tiles` [Tileset JSON](https://github.com/AnalyticalGraphicsInc/3d-tiles/tree/master/specification#tileset-json) file or `Indexed 3D Scene Layer` file [I3S](https://github.com/Esri/i3s-spec).
 
-#### `loader` (object) {#loader}
+#### `loaders` (Loader[], optional) {#loaders}
 
-Default [`Tiles3DLoader`](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader)
+Default `[]`
 
-A loader which is used to decode the fetched tiles. Available options are [`Tiles3DLoader`](https://loaders.gl/modules/3d-tiles/docs/api-reference/tiles-3d-loader), [`I3SLoader`](https://loaders.gl/modules/i3s/docs/api-reference/i3s-loader).
+The first loader in the array decodes the fetched tiles. Available options are [`Tiles3DLoader`](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/api-reference/tiles-3d-loader), which is used when the array is empty, and [`I3SLoader`](https://loaders.gl/docs/modules/tiles-3d/i3s/api-reference/i3s-loader).
 
 Cesium ion tilesets use the default `Tiles3DLoader`. Resolve the tileset url and endpoint credential with `resolveCesiumIonTileset` from `@loaders.gl/tiles-3d/3d-tiles`, then pass them as `data` and `loadOptions.core.credentials`, as in the [example](#load-3d-tiles-from-cesium-ion).
 
@@ -278,7 +284,7 @@ On top of the [default options](../core/layer.md#loadoptions), also support the 
 - `core.fetch`: fetch options, such as request headers
 - `3d-tiles`: options for the `Tiles3DLoader`
 - `i3s`: options for the `I3SLoader`.
-- `tileset`: Forward parameters to the [`Tileset3D`](https://loaders.gl/modules/tiles/docs/api-reference/tileset-3d#constructor-1) instance after fetching the tileset metadata.
+- `tileset`: Forward parameters to the [`Tileset3D`](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor) instance after fetching the tileset metadata. See [Load Options](../../developer-guide/base-maps/using-with-3d-tiles.md#load-options) for the options that matter most.
 
 ```ts
 import {resolveCesiumIonTileset} from '@loaders.gl/tiles-3d/3d-tiles';
@@ -322,13 +328,13 @@ This value is only applied when [tile format](https://github.com/AnalyticalGraph
 
 #### `onTileLoad` (Function, optional) {#ontileload}
 
-`onTileLoad` is a function that is called when a tile in the tileset hierarchy is loaded. [Tile3D](https://loaders.gl/modules/3d-tiles/modules/3d-tiles/docs/api-reference/tile-3d) object is passed in the callback.
+`onTileLoad` is a function that is called when a tile in the tileset hierarchy is loaded. [Tile3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tile-3d) object is passed in the callback.
 
 - Default: `onTileLoad: (tileHeader) => {}`
 
 #### `onTileUnload` (Function, optional) {#ontileunload}
 
-`onTileUnload` is a function that is called when a tile is unloaded. [Tile3D](https://loaders.gl/modules/3d-tiles/modules/3d-tiles/docs/api-reference/tile-3d) object is passed in the callback.
+`onTileUnload` is a function that is called when a tile is unloaded. [Tile3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tile-3d) object is passed in the callback.
 
 - Default: `onTileUnload: (tileHeader) => {}`
 

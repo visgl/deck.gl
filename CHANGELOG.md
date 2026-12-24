@@ -21,6 +21,88 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-rc.3] - Dec 24 2026
+
+- fix(aggregation-layers): keep ScreenGridLayer cells on WebGPU while the view moves (#11860)
+- fix(layers): leave the bottom face out of grid cells (#11863)
+- fix(layers): update ScatterplotLayer picking when rowIndexes change (#11653)
+- fix(types): align tooltip, GeoJSON, icon atlas and mesh inputs (#11646)
+- fix(geo-layers): pick large Tile3DLayer tiles by their projected bounds (#11783)
+- fix(aggregation-layers): bin offset and Cartesian positions where they are drawn (#11856)
+- fix(core): show shadows on transparent layers (#11857)
+- fix(react): accept a single layer in the layers prop (#11854)
+- fix(core): clear views on WebGPU inside the open render pass (#11843)
+- fix(core): skip attribute transitions on WebGPU (#11839)
+- fix(google-maps): align raster overlay under CSS scale transforms (#10843)
+- fix(layers): hide PointCloudLayer points behind the globe (#10919)
+- fix(core): clear the hovered layer when the pointer leaves the canvas (#11827)
+- fix(aggregation-layers): bin CPU points from the GPU aggregation origin (#11817)
+- fix(extensions): remove dash seams at segment joints (#11812)
+- fix(layers): draw short great-circle arcs at high zoom (#11795)
+- chore: upgrade luma.gl to ~10.0.7 (#11804)
+- fix(maplibre): follow the MapLibre 6.22 globe camera over terrain (#11796)
+- fix(core): rotate WebGPU path deltas into the globe tangent frame (#11801)
+- fix(json): merge only own configuration keys (#11790)
+- fix(mapbox, google-maps, arcgis): keep luma.gl out of the script-tag bundles (#11782)
+
+#### deck.gl [v10.0.0-rc.2] - Dec 20 2026
+
+- Share views with React Map GL through MapViewContext and accept React 19.0 and 19.1 (#11772, #11773).
+- Publish effective props to the current lifecycle owner and generalize component prop resolution (#11100, #11740).
+- BREAKING: Remove the Deck gl prop and gl from render callbacks, and move the basemap integrations off it (#11751, #11766, #11733).
+- BREAKING: Rename the target render option to framebuffer (#11768).
+- BREAKING: Require remounting Deck to switch devices (#11737).
+- Fix DeckGL props with JSX children, ref and onDeckChange typing with views, and onDeckChange with inferred views (#11754, #11750, #11760).
+- Add a Next.js get-started example and move the examples to React 19 and deck.gl 10 (#11292, #11752, #11758, #11763, #11765, #11767).
+
+#### deck.gl [v10.0.0-rc.1] - Dec 18 2026
+
+- Accept a device promise when constructing Deck (#11736).
+- Add experimental Terrain2DLayer for shared Cartesian terrain (#11628).
+- Support BrushingExtension on GlobeView and measure brushingRadius in true meters on MapView (#10661, #10668).
+- Place Mapbox and MapLibre widgets alongside native map controls (#9963).
+- Port the remaining website React examples and playground to the v10 API and add a WebGPU SSAO example (#11701, #11702, #11705, #11706, #11378).
+- BREAKING: Remove @deck.gl/react/legacy and GreatCircleLayer (#11544, #11729).
+- BREAKING: Remove onWebGLInitialized, context.gl, legacyMeterSizes, and other deprecated layer APIs and props (#11712, #11726, #11728, #11730, #11731).
+- Fix interleaved canvas sizing, async initialization picking and viewports, custom-projection terrain meshes, and WebGPU icon rotation (#11635, #11700, #11689, #11615, #11679).
+- Fix shadow inheritance, picking colors, GPU transition cleanup, and extension filtering and collision rendering (#11585, #11654, #11086, #11644, #11603, #11598).
+
+#### deck.gl [v10.0.0-beta.1] - Dec 14 2026
+
+- Prefer WebGPU by default for standalone Deck instances (#11317).
+- Publish the experimental 2D tile layers and add native TileMatrix traversal, tile readiness reporting, Cartesian vector rendering, and tile-local PMTiles support (#11614, #11658, #11474, #11671, #11666).
+- Support Web Mercator tile selection, MVT tile clipping, and terrain rendering in CustomProjectionView (#11380, #11589, #11590).
+- Add asynchronous feature queries to MVTLayer with `getRenderedFeaturesAsync` (#11659).
+- Preserve Deck instances when hidden by React Activity and size overlaid MapboxOverlay instances to their map containers (#11611, #11636).
+- Report Tile3DLayer loading failures through `onError` and pick context menu targets asynchronously (#11605, #11660).
+- Upgrade luma.gl to ~10.0.6 and loaders.gl to ~5.0.10 (#11677, #11664).
+
+#### deck.gl [v10.0.0-alpha.4] - Dec 10 2026
+
+- Upgrade luma.gl to ^10.0.3 (#11471, #11499, #11572) and @math.gl/sql to ^5.0.6 (#11592).
+- Add LightingEffect shadows with `castShadows` and ShadowMapRenderer (#11575).
+- BREAKING: MapboxOverlay no longer supports MapLibre GL JS; use MapLibreOverlay (#11578).
+- BREAKING: Remove tape and probe.gl support from @deck.gl/test-utils (#11579).
+- The deck.gl package exports the @deck.gl/react renderer (#11540).
+- @deck.gl/react: add `<Html>` for HTML inside DeckGL, with a render function, `behind` mode and pointer input by default (experimental) (#11460, #11470, #11568, #11582).
+- @deck.gl/react: add `useViewport`, `useViewportListener`, `useDeck`, `useViewState`, `useProjection` and `useAfterRender` (#11430, #11470, #11569).
+- Accept React content and mount functions in widget UI, widget slots, tooltips, popups and `getTooltip` (experimental) (#11437, #11438, #11440, #11441, #11443, #11444, #11445, #11449).
+- @deck.gl/react: errors for deck.gl 9 usage point to the migration guide (#11561).
+- @deck.gl/react: fix layer `beforeId` and `slot` (#11550), context changes above DeckGL (#11542), the first JSX tree (#11395), committed context in widget UI (#11442) and basemap controls above the canvas (#11425).
+- Add `getViewports` to the Mapbox, MapLibre and Google Maps overlays (#11439).
+- Move the basemap when widgets change the view state in Mapbox, MapLibre and Google Maps (#11431, #11433, #11434).
+- Keep markers, popups and controls above the overlaid canvas in Mapbox and MapLibre (#11552, #11553); release tooltip content when a map root leaves its map (#11580).
+- TileLayer: add coverage LOD tile prefetching, paced sublayer creation for hidden tiles, and view transition target preloading (experimental) (#10306, #11175, #11488).
+- Use the upstreamed math.gl expressions for @deck.gl/json accessors (#11475).
+- Adopt luma.gl PBR inputs and draw order in ScenegraphLayer (#11500).
+- Fix GlobeView meter-offset normals (#10915) and add pitch and bearing to GlobeViewState (#11337).
+- Fix WebGPU pass parameter leaks (#11436), FillStyleExtension WGSL patterns (#11356) and GPU aggregation with only COUNT channels (#10905).
+- Fix lighting for `material: false` (#11576), null and plain-object images (#11574, #11326), and drawing before the canvas is sized (#10842).
+- Do not draw mask-only layers in the picking pass (#11387); fix HexagonLayer picking position in all views (#11573).
+- Fix Deck startup after finalize (#11388), inherited keys in undefined Deck props (#11178) and controller options leaking into the app's view state (#11538).
+- Fix PathLayer position padding (#11251), stale icon loads (#10876), glyph padding from custom SDF renderers (#10780) and Scatterplot SQL models with streamed Arrow data (#11089).
+- Fix `WMSLayer.getFeatureInfoText` bbox (#11408), `onDragEnd` in the splitter widget (#11087) and PointCloudLayer loaders.gl types (#10272).
+
 #### deck.gl [v10.0.0-alpha.3] - Nov 28 2026
 
 - Upgrade luma.gl to ^10.0.0 (#11383), loaders.gl to ^5.0.2 (#11364), and math.gl to ^5.0.4 (#11357).

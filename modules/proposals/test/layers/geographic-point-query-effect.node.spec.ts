@@ -179,7 +179,10 @@ describe('@deck.gl/proposals/layers/filtered-scatterplot-layer/geographic-point-
 
   test('uses the public query graph ID in the Taxi inspector', () => {
     const appUiSource = readFileSync(
-      new URL('../../../../examples-v10/proposals/luspatial-taxi/app-ui.ts', import.meta.url),
+      new URL(
+        '../../../../test/apps/examples-v10/proposals/luspatial-taxi/app-ui.ts',
+        import.meta.url
+      ),
       'utf8'
     );
     expect(appUiSource).toContain('GEOGRAPHIC_POINT_QUERY_GRAPH_IDS.query');
