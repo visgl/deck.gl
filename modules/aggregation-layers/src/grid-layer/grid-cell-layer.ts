@@ -4,8 +4,7 @@
 
 import {Texture} from '@luma.gl/core';
 import {UpdateParameters, Color} from '@deck.gl/core';
-import {ColumnLayer} from '@deck.gl/layers';
-import {CubeGeometry} from '@luma.gl/engine';
+import {ColumnLayer, _GridCellGeometry as GridCellGeometry} from '@deck.gl/layers';
 import {createColorRangeTexture, updateColorRangeTexture} from '../common/utils/color-utils';
 import source from './grid-cell-layer.wgsl';
 import vs from './grid-cell-layer-vertex.glsl';
@@ -105,7 +104,7 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
   }
 
   protected _updateGeometry() {
-    const geometry = new CubeGeometry();
+    const geometry = new GridCellGeometry();
     this._setFillGeometry(geometry);
   }
 
