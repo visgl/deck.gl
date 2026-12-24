@@ -4,15 +4,26 @@
  * work well for content-centric websites.
  */
 
-/* You can override the default Infima variables here. */
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('./fonts/figtree-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('./fonts/figtree-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --ifm-color-primary: #00ade6;
-  --ifm-color-primary-dark: #009ccf;
-  --ifm-color-primary-darker: #0093c4;
-  --ifm-color-primary-darkest: #0079a1;
-  --ifm-color-primary-light: #00befd;
-  --ifm-color-primary-lighter: #0ac2ff;
-  --ifm-color-primary-lightest: #2ccbff;
   --ifm-color-white: #FFFFFF;
   --ifm-color-gray-200: #F7FAFC;
   --ifm-color-gray-300: #ECF2F7;
@@ -22,8 +33,75 @@
   --ifm-color-gray-700: #6F8196;
   --ifm-color-gray-800: #485668;
   --ifm-color-gray-900: #2B3848;
-  --ifm-color-black: #19202C
+  --ifm-color-black: #19202C;
   --code-font-size: 95%;
+}
+
+/* Infima repeats some of these for the dark theme, so each selector is needed. */
+:root,
+html[data-theme='dark'],
+.footer {
+  --ifm-color-primary: var(--link);
+  --ifm-color-primary-dark: var(--link-hover);
+  --ifm-color-primary-darker: var(--link-hover);
+  --ifm-color-primary-darkest: var(--link-hover);
+  --ifm-color-primary-light: var(--link);
+  --ifm-color-primary-lighter: var(--link);
+  --ifm-color-primary-lightest: var(--link);
+  --ifm-link-color: var(--link);
+  --ifm-link-hover-color: var(--link-hover);
+  --ifm-background-color: var(--paper);
+  --ifm-background-surface-color: var(--paper);
+  --ifm-font-color-base: var(--ink);
+  --ifm-font-family-base: var(--font-sans);
+  --ifm-font-family-monospace: var(--font-code);
+  --ifm-heading-font-weight: 500;
+  --ifm-navbar-background-color: var(--paper);
+  --ifm-navbar-link-color: var(--ink);
+  --ifm-navbar-link-hover-color: var(--link);
+  --ifm-navbar-shadow: 0 1px 0 var(--hairline);
+  --ifm-menu-color: var(--ink-muted);
+  --ifm-toc-link-color: var(--ink-muted);
+  --ifm-toc-border-color: var(--hairline);
+  --ifm-code-background: var(--tile);
+  --ifm-pre-border-radius: var(--radius);
+}
+
+html[data-theme='dark'] {
+  --ifm-background-surface-color: var(--tile);
+}
+
+/* The V and the name read as one logo, larger than the menu beside it. */
+.navbar__logo {
+  height: 1.75rem;
+}
+
+.navbar__title {
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.footer {
+  --ifm-footer-background-color: var(--paper);
+  --ifm-footer-color: var(--ink);
+  --ifm-footer-title-color: var(--ink);
+  --ifm-footer-link-color: var(--ink-muted);
+  --ifm-footer-link-hover-color: var(--link);
+}
+
+.footer .footer__bottom {
+  margin-top: 2rem;
+  text-align: left;
+}
+
+.footer .footer__bottom a:has(.footer__logo) {
+  opacity: 1;
+}
+
+.footer .footer__logo {
+  margin-top: 0;
 }
 main .container {
   position: relative;
@@ -52,8 +130,9 @@ html[data-theme='dark'] .docusaurus-highlight-code-line {
 
 .footer-copy, .footer__copyright {
   text-align: left;
-  font-size: .8rem;
-  line-height: 1.4;
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
 }
 
 /* A looping image beside a section's bullets. The text continues at full width below it. */
