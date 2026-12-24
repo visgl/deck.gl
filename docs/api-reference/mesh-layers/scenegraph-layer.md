@@ -286,6 +286,8 @@ For image-based lighting, the layer uses the view's up axis for flat projections
 
 #### `onFirstDraw` (Function, optional) {#onfirstdraw}
 
+* Default: `() => {}`
+
 Called once per scenegraph when each model has drawn or encountered a permanent error.
 A skipped draw while textures load delays this callback, even if the tab was in the background.
 [`Tile3DLayer`](../geo-layers/tile-3d-layer.md) uses this signal to keep the parent tile visible
