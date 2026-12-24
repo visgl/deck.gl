@@ -24,9 +24,11 @@ import type {LngLat, Rings} from './clip-to-projection';
 import type {Projection} from './projections';
 
 /** Land from Natural Earth. */
-const LAND_URL = 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_110m_land.geojson';
+export const LAND_URL =
+  'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_110m_land.geojson';
 /** Earthquakes counted in H3 cells. */
-const EARTHQUAKES_URL = 'earthquake-cells.json';
+export const EARTHQUAKES_URL =
+  'https://raw.githubusercontent.com/visgl/deck.gl-data/df20ddcb9a6edd926a451fd8ae4f2f0f4db78173/examples/projections/earthquake-cells.json'; // eslint-disable-line
 
 /** Color of a cell by its number of earthquakes. */
 export const COLOR_SCALE = scaleLog<Color>()

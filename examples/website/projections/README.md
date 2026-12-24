@@ -23,6 +23,6 @@ Set the `projection` prop of `App` to an entry of `projections.ts`. To add a pro
 ### Data format
 
 - Land from [Natural Earth](https://www.naturalearthdata.com/), 1:110 million.
-- `public/earthquake-cells.json` counts 218,396 earthquakes of magnitude 4.5 and above between January 1979 and July 2019 in [H3](https://h3geo.org) cells of resolution 2. Source: [USGS ANSS Comprehensive Earthquake Catalog](https://earthquake.usgs.gov/data/comcat/). Each entry has a `count` and a `polygon` of `[longitude, latitude]` positions.
+- [`earthquake-cells.json`](https://github.com/visgl/deck.gl-data/tree/master/examples/projections) counts 218,396 earthquakes of magnitude 4.5 and above between January 1979 and July 2019 in [H3](https://h3geo.org) cells of resolution 2. Source: [USGS ANSS Comprehensive Earthquake Catalog](https://earthquake.usgs.gov/data/comcat/). Each entry has a `count` and a `polygon` of `[longitude, latitude]` positions.
 
 For more information about using the view, check out the [documentation](../../../docs/api-reference/core/custom-projection-view.md).

@@ -6,16 +6,14 @@ import React, {Component} from 'react';
 import styled from 'styled-components';
 import {GITHUB_TREE} from '../constants/defaults';
 import {readableInteger} from '../utils/format-utils';
-import App, {COLOR_SCALE} from 'website-examples/projections/app';
+import App, {COLOR_SCALE, EARTHQUAKES_URL, LAND_URL} from 'website-examples/projections/app';
 import {PROJECTIONS} from 'website-examples/projections/projections';
-// TODO: move the file to visgl/deck.gl-data and load it with `static data`
-import earthquakes from 'website-examples/projections/public/earthquake-cells.json';
 
 import {makeExample} from '../components';
 import {isMobile} from '../components/common';
 
 /** Number of earthquakes in all cells. */
-const EARTHQUAKE_COUNT = earthquakes.reduce((sum, cell) => sum + cell.count, 0);
+const EARTHQUAKE_COUNT = 218396;
 
 /** Keeps the info panel beside the map, or above it on a phone, so that it does not cover a continent. */
 const Frame = styled.div`
@@ -36,9 +34,7 @@ class CustomProjectionViewDemo extends Component {
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
-  static data = {
-    url: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_110m_land.geojson'
-  };
+  static data = [{url: LAND_URL}, {url: EARTHQUAKES_URL}];
 
   static code = `${GITHUB_TREE}/examples/website/projections`;
 
@@ -126,8 +122,8 @@ class CustomProjectionViewDemo extends Component {
           key={device?.type}
           device={device}
           projection={this._getProjection()}
-          land={data}
-          earthquakes={earthquakes}
+          land={data[0]}
+          earthquakes={data[1]}
         />
       </Frame>
     );
