@@ -4,6 +4,7 @@
 
 import Layer, {UpdateParameters} from './layer';
 import debug from '../debug/index';
+import {deepEqual} from '../utils/deep-equal';
 import {flatten} from '../utils/flatten';
 import {packNormalizedColor} from '../utils/color';
 
@@ -44,14 +45,21 @@ function keysEqual(
   );
 }
 
-/** Overriding props whose elements the sub layer compares by itself, so equal elements are no change */
-const PROPS_COMPARED_BY_ELEMENT = ['updateTriggers', 'extensions'];
+/**
+ * Overriding props that the sub layer compares by value, and how many levels deep. Values that are
+ * equal to this depth change nothing in the sub layer.
+ */
+const SUB_LAYER_COMPARE_DEPTH: Record<string, number> = {
+  parameters: 2,
+  updateTriggers: 2,
+  extensions: 1
+};
 
 /**
- * Compares one overriding prop value. Plain arrays and plain objects, such as a color or
- * `parameters`, are equal when their elements are. If an element is itself an object, such as a row
- * or a buffer, its contents may have changed in place, and a new array or object around it is how an
- * application says so. Such values, `data` and anything else are compared by reference.
+ * Compares one overriding prop value. Plain arrays and plain objects of primitives, such as a color,
+ * are equal when their elements are. If an element is itself an object, such as a row or a buffer,
+ * its contents may have changed in place, and a new array or object around it is how an application
+ * says so. Such values, `data` and anything else are compared by reference.
  */
 function overridingValueEqual(a: unknown, b: unknown, propName: string): boolean {
   if (a === b) {
@@ -60,18 +68,15 @@ function overridingValueEqual(a: unknown, b: unknown, propName: string): boolean
   if (propName === 'data') {
     return false;
   }
-  const canCompareElement = (element: unknown) =>
-    element === null || typeof element !== 'object' || PROPS_COMPARED_BY_ELEMENT.includes(propName);
+  if (propName in SUB_LAYER_COMPARE_DEPTH) {
+    return deepEqual(a, b, SUB_LAYER_COMPARE_DEPTH[propName]);
+  }
+  const isSamePrimitive = (elementA: unknown, elementB: unknown) =>
+    elementA === elementB && (elementA === null || typeof elementA !== 'object');
   if (Array.isArray(a) && Array.isArray(b)) {
-    return (
-      a.length === b.length &&
-      a.every((element, i) => element === b[i] && canCompareElement(element))
-    );
+    return a.length === b.length && a.every((element, i) => isSamePrimitive(element, b[i]));
   }
-  if (isPlainObject(a) && isPlainObject(b)) {
-    return keysEqual(a, b, (valueA, valueB) => valueA === valueB && canCompareElement(valueA));
-  }
-  return false;
+  return isPlainObject(a) && isPlainObject(b) && keysEqual(a, b, isSamePrimitive);
 }
 
 /**

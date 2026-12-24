@@ -29,7 +29,8 @@ Key is the id of a sublayer and value is an object used to override the props of
 The object is compared with its previous value by sub layer id and then by prop, so an equal object created on every render does not update the layer. Each prop value is compared as follows:
 
 - `data` is compared by reference. To update the sub layer after changing data in place, pass a new array or object.
-- A plain array or plain object of numbers, strings and booleans, such as a color or `parameters`, is compared by its elements. So are `updateTriggers` and `extensions`.
+- `parameters`, `updateTriggers` and `extensions` are compared by value, as in any layer.
+- A plain array or plain object of numbers, strings and booleans, such as a color, is compared by its elements.
 - Any other value, including functions, promises and arrays of objects, is compared by reference.
 
 To change an override, pass a new object for that sub layer. Changes made in place to an object from a previous render are not detected.

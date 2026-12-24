@@ -360,12 +360,22 @@ test('CompositeLayer#_subLayerProps ignores a new object with equal values', () 
     scalar: () => ({opacity: 0.5}),
     color: () => ({getColor: [255, 0, 0]}),
     parameters: () => ({parameters: {depthWriteEnabled: false}}),
+    'parameters with an array': () => ({parameters: {blendConstant: [0, 0, 0, 1]}}),
     updateTriggers: () => ({updateTriggers: {getColor: triggerValue}}),
+    'updateTriggers with an array': () => ({updateTriggers: {getColor: [2000, triggerValue]}}),
     extensions: () => ({extensions: [extension]})
   };
   for (const [name, getOverride] of Object.entries(values)) {
     expect(countOverrideRenders(getOverride(), getOverride()), name).toBe(0);
   }
+
+  expect(
+    countOverrideRenders(
+      {updateTriggers: {getColor: [2000]}},
+      {updateTriggers: {getColor: [2001]}}
+    ),
+    'a changed value in an updateTriggers array'
+  ).toBe(1);
 });
 
 test('CompositeLayer#getSubLayerRow, getSubLayerAccessor', () => {
