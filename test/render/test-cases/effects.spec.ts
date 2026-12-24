@@ -603,10 +603,10 @@ const testCases = [
     )
   ),
   {
-    // Most of the globe is visible.
+    // Most of the globe is visible. `resolution` subdivides the quad so its edges follow the parallels.
     // Golden: blue grid points appear only inside the translucent mask quad.
     name: 'mask-effect-globe-world',
-    views: new GlobeView(),
+    views: new GlobeView({resolution: 36}),
     viewState: {longitude: -100, latitude: 40, zoom: 0.5},
     layers: [
       new SolidPolygonLayer({
