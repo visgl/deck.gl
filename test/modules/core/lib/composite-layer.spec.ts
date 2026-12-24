@@ -363,6 +363,9 @@ test('CompositeLayer#_subLayerProps ignores a new object with equal values', () 
     'parameters with an array': () => ({parameters: {blendConstant: [0, 0, 0, 1]}}),
     updateTriggers: () => ({updateTriggers: {getColor: triggerValue}}),
     'updateTriggers with an array': () => ({updateTriggers: {getColor: [2000, triggerValue]}}),
+    'updateTriggers without a prototype': () => ({
+      updateTriggers: Object.assign(Object.create(null), {getColor: 2000})
+    }),
     extensions: () => ({extensions: [extension]})
   };
   for (const [name, getOverride] of Object.entries(values)) {

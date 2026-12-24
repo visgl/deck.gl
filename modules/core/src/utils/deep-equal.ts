@@ -38,7 +38,7 @@ export function deepEqual(a: any, b: any, depth: number): boolean {
       return false;
     }
     for (const key of aKeys) {
-      if (!b.hasOwnProperty(key)) {
+      if (!Object.prototype.hasOwnProperty.call(b, key)) {
         return false;
       }
       if (!deepEqual(a[key], b[key], depth - 1)) {
