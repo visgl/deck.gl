@@ -36,6 +36,7 @@ import type {GPUVector} from '@luma.gl/graph/api';
 import type {
   LayerProps,
   LayerDataSource,
+  TextureSource,
   ArrowAccessor,
   ArrowAccessorFunction,
   AccessorFunction,
@@ -63,8 +64,8 @@ type _IconLayerProps<DataT> = {
   angles?: GPUVector | null;
   /** @experimental GPU-resident column. */
   pixelOffsets?: GPUVector | null;
-  /** A prepacked image that contains all icons. */
-  iconAtlas?: string | Texture;
+  /** URL or image source (including a canvas) for a prepacked icon atlas. */
+  iconAtlas?: string | TextureSource;
   /** Icon names mapped to icon definitions, or a URL to load such mapping from a JSON file. */
   iconMapping?: string | IconMapping;
 
@@ -395,7 +396,8 @@ export default class IconLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     iconManager.setProps({
       loadOptions: props.loadOptions,
       autoPacking: !prePacked,
-      iconAtlas,
+      // The image prop transform resolves pixel sources before updateState.
+      iconAtlas: iconAtlas as Texture | null,
       iconMapping: prePacked ? (iconMapping as IconMapping) : null,
       textureParameters
     });

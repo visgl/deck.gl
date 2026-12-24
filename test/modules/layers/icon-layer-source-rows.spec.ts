@@ -148,6 +148,50 @@ for (const backend of ['webgl', 'webgpu'] as const) {
   });
 }
 
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`IconLayer updates picking when rowIndexes change on ${backend}`, async ({skip}) => {
+    const testDevice = backend === 'webgpu' ? await getWebGPUTestDevice('core') : device;
+    if (!testDevice) return skip();
+
+    const iconProps = createIconProps(testDevice);
+    const {deck, expectHighlighted, finalize} = createTestDeck(testDevice);
+
+    /** Renders two icons and returns the index that is picked at each. */
+    const pick = async (rowIndexes?: number[]) => {
+      const points = [{position: [-16, 0]}, {position: [16, 0]}];
+      const layer = new IconLayer({
+        id: 'icons',
+        data: rowIndexes
+          ? Object.assign(points, {attributes: {rowIndexes: new Uint32Array(rowIndexes)}})
+          : points,
+        ...iconProps,
+        pickable: true,
+        getIcon: () => 'square',
+        getSize: 12,
+        getColor: [0, 0, 255]
+      });
+      await expectHighlighted(layer, []);
+      await expect.poll(() => layer.getModels()[0]?.pipeline.linkStatus).toBe('success');
+      const left = await deck.pickObjectAsync({x: 48, y: 64});
+      const right = await deck.pickObjectAsync({x: 80, y: 64});
+      return {indexes: [left?.index, right?.index], model: layer.getModels()[0]};
+    };
+
+    try {
+      expect((await pick()).indexes).toEqual([0, 1]);
+      const added = await pick([5, 7]);
+      expect(added.indexes).toEqual([5, 7]);
+      const replaced = await pick([8, 6]);
+      expect(replaced.indexes).toEqual([8, 6]);
+      expect(replaced.model === added.model, 'new values keep the model').toBe(true);
+      expect((await pick()).indexes).toEqual([0, 1]);
+    } finally {
+      finalize();
+      iconProps.iconAtlas.destroy();
+    }
+  });
+}
+
 /** The points data array of this collection does not line up with the feature indices. */
 const FEATURES = [
   {

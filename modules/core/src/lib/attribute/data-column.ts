@@ -220,6 +220,15 @@ export default class DataColumn<Options, State> {
     return this._shouldSplitDoublePrecisionValue(this.value);
   }
 
+  /**
+   * @internal Whether this column split `value` into high and low components for its own GPU
+   * buffer, so `value` stays packed while the accessor stride describes the split buffer.
+   * External buffers keep the layout and stride of the supplied `value`.
+   */
+  get isSplitDoublePrecisionValue(): boolean {
+    return !this.state.externalBuffer && this._shouldSplitDoublePrecisionValue(this.value);
+  }
+
   delete(): void {
     if (this._buffer) {
       this._buffer.delete();
