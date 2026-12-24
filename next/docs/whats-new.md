@@ -43,15 +43,25 @@ Some v10 APIs are experimental: their names start with an underscore, or their p
 * [`_LegendWidget`](https://deck.gl/next/docs/api-reference/widgets/color-scale-widget.md) (experimental), from `@deck.gl/widgets`, draws a legend for the color scales of the visible layers.
 
 ```
+import {ScatterplotLayer} from '@deck.gl/layers';
+
+import {POWER} from '@math.gl/sql/math-functions';
+
+
+
 new ScatterplotLayer({
 
   data: earthquakes, // Arrow table
 
   query: 'SELECT * WHERE magnitude >= 5',
 
+  sqlFunctions: [POWER], // functions that are not built in
+
   getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
 
   getRadius: {sql: 'POWER(2, magnitude)'},
+
+  radiusScale: 1000,
 
   getFillColor: {sql: "SCALE_COLOR(depth, DOMAIN(0, 150), PALETTE('blues'))"}
 
