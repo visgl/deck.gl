@@ -197,7 +197,7 @@ export default function LayerStack() {
         />
       </label>
       <figcaption>
-        The four layers of the Mount Rainier map. Drag to turn it. USGS, Mapterhorn, VersaTiles.
+        Four layers in an <code>OrbitView</code>. USGS, Mapterhorn, VersaTiles.
       </figcaption>
     </figure>
   );

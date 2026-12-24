@@ -1,7 +1,7 @@
 ---
 title: deck.gl documentation
 sidebar_label: Introduction
-description: "What deck.gl is, how layers and views work, how to install it, and where to find each guide, the API reference, and older versions of the docs."
+description: "What deck.gl is, how data, layers, and views fit together, how to install it, and where to find each guide, the API reference, and older versions of the docs."
 hide_table_of_contents: true
 ---
 
@@ -15,7 +15,7 @@ import styles from '@site/src/components/introduction/introduction.module.css';
 
 # deck.gl documentation
 
-deck.gl draws large datasets on the GPU. Use it to add maps, globes, and 3D scenes to a web page.
+deck.gl draws large datasets on the GPU, with WebGPU or WebGL2. Use it to add maps, globes, and 3D scenes to a web page.
 
 <div className={styles.actions}>
 
@@ -32,22 +32,27 @@ Older docs: [9.4](https://github.com/visgl/deck.gl/blob/9.4-release/docs/README.
 
 ## How deck.gl works
 
-deck.gl draws your data as a stack of **layers**. Each layer takes one dataset and draws it in one way, such as circles, paths, polygons, text, or terrain.
+deck.gl turns your **data** into a stack of **layers**, and shows them through **views**.
 
-This example draws Mount Rainier with four layers. deck.gl draws them in the order of the list, so the earthquakes are at the bottom of the stack.
+- **Data** is what you want to show, such as a list of earthquakes or trails.
+- A **layer** draws a dataset, for example as circles, lines, or terrain.
+- A **view** is a camera that shows the layers on a map, on a globe, or in a 3D scene.
+
+This example shows Mount Rainier with four datasets, a layer for each one, and an `OrbitView` that circles the mountain. The first layer in the list is at the bottom of the stack.
 
 ```js
-new Deck({layers: [
+const layers = [
   new ScatterplotLayer({data: quakes}),
   new TerrainLayer({elevationData}),
   new GeoJsonLayer({data: glaciers}),
   new PathLayer({data: trails})
-]});
+];
+const views = [new OrbitView()];
+
+new Deck({layers, views});
 ```
 
-The example leaves out the camera and the styling. The data for the glaciers and the trails includes the height of the ground, so they follow the shape of the mountain. If your data has no heights, use the [`TerrainExtension`](./api-reference/extensions/terrain-extension.md).
-
-A **view** is the camera. It can show the layers on a flat map, on a globe, in first person, or in a 2D or 3D scene that has no map.
+The example leaves out the styling and the position of the camera.
 
 </div>
 <LayerStack />
@@ -60,42 +65,28 @@ A **view** is the camera. It can show the layers on a flat map, on a globe, in f
 
 ### It draws large datasets fast
 
-The GPU does the drawing. On a 2015 MacBook Pro, most basic layers draw about one million items at 60 frames per second.
+On a 2015 MacBook Pro, most basic layers draw about one million items at 60 frames per second.
 
 </div>
 <div>
 
 ### You can start with little code
 
-Combine layers from the catalog to make your first map. When you need more control, change their props, extend a layer class, or write your own shaders.
+[Run an example](./get-started/getting-started.md#running-the-examples) and change it into your first map, or give your coding agent [llms.txt](https://deck.gl/llms.txt), an index of these docs in Markdown. When you need more control, combine more layers or write your own layer.
 
 </div>
 <div>
 
 ### Products you know use it
 
-[Google Maps](https://developers.google.com/maps/documentation/javascript/deckgl-overlay-view) and [CARTO](https://docs.carto.com/carto-for-developers/) document deck.gl as a way to draw data on a map. [kepler.gl](https://kepler.gl) and [Streamlit](https://docs.streamlit.io/develop/api-reference/charts/st.pydeck_chart) draw their maps with it. See more in the [showcase](https://deck.gl/showcase).
+[Google Maps](https://developers.google.com/maps/documentation/javascript/deckgl-overlay-view) and [CARTO](https://docs.carto.com/carto-for-developers/) document deck.gl as a way to draw data on a map. [kepler.gl](https://kepler.gl) and [Streamlit](https://docs.streamlit.io/develop/api-reference/charts/st.pydeck_chart) draw their maps with it. In 2026, npm counted more than 40 million downloads of `@deck.gl/core`. See more products in the [showcase](https://deck.gl/showcase).
 
 </div>
 <div>
 
-### It is proven and tested
+### It is proven and open
 
-deck.gl 1.0 came out in 2016. In 2026, npm counted more than 40 million downloads of `@deck.gl/core`. Automated tests draw the layers and compare them with more than 200 reference images.
-
-</div>
-<div>
-
-### It is ready for WebGPU
-
-A standalone deck.gl app uses WebGPU when the browser supports it, and WebGL2 when it doesn't.
-
-</div>
-<div>
-
-### It belongs to an open foundation
-
-deck.gl is part of the [OpenJS Foundation](https://openjsf.org) and has the MIT license. More than 300 people have contributed code.
+More than 300 people have written code for deck.gl since 2016. It has the MIT license, and it belongs to the [OpenJS Foundation](https://openjsf.org), where its community runs it in the open.
 
 </div>
 </div>
@@ -112,7 +103,7 @@ deck.gl is part of the [OpenJS Foundation](https://openjsf.org) and has the MIT 
 - [Keep your app fast](./developer-guide/performance.md)<br />Update a large dataset without a delay, and find what slows down your app.
 - [Use React](./get-started/using-with-react.md)<br />Write layers, views, and widgets as JSX.
 - [Write a layer](./developer-guide/custom-layers/README.md)<br />Combine layers, extend a layer class, or write your own shaders.
-- [Check WebGPU support](./developer-guide/webgpu.md)<br />The guide lists the layers and the features that work with WebGPU and with WebGL2.
+- [Check WebGPU support](./developer-guide/webgpu.md)<br />A standalone app uses WebGPU when the browser supports it, and WebGL2 when it doesn't. The guide lists the layers and the features that work with each.
 - [Look up the API](./api-reference/core/deck.md)<br />The reference lists the props and the methods of each class.
 
 </div>
