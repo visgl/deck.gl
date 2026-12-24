@@ -4,6 +4,8 @@
 
 import {afterEach, expect, test, vi} from 'vitest';
 import {type ControllerProps, GlobeView, LinearInterpolator} from '@deck.gl/core';
+import ViewManager from '@deck.gl/core/lib/view-manager';
+import {Timeline} from '@luma.gl/engine';
 import {zoomAdjust} from '../../../../modules/core/src/viewports/globe-viewport';
 import {GlobeInertiaInterpolator} from '../../../../modules/core/src/viewports/globe-util';
 import {createTestController} from './test-controller';
@@ -211,22 +213,57 @@ test.each(['map', 'ball'] as const)('GlobeState anchors elastic %s zoom', naviga
   controller.finalize();
 });
 
-test.each(['map', 'ball'] as const)('GlobeController rebounds after a %s pinch', navigation => {
-  const controller = createController({
-    controller: {navigation},
-    initialViewState: {zoom: 1, maxZoom: 1}
+test.each([
+  {navigation: 'map', multiTouchDrag: null},
+  {navigation: 'ball', multiTouchDrag: null},
+  {navigation: 'map', multiTouchDrag: 'rotate'},
+  {navigation: 'ball', multiTouchDrag: 'rotate'}
+] as const)(
+  'GlobeController rebounds after a $navigation pinch with multiTouchDrag=$multiTouchDrag',
+  ({navigation, multiTouchDrag}) => {
+    const controller = createController({
+      controller: {navigation, multiTouchDrag},
+      initialViewState: {zoom: 1, maxZoom: 1}
+    });
+    controller.handleEvent(gesture('pinchstart'));
+    controller.handleEvent(gesture('pinchmove', 50, 50, {scale: 4, rotation: 15}));
+    expect(controller.props.bearing).toBeCloseTo(multiTouchDrag === 'rotate' ? -15 : 0);
+    const overshoot = controller.props.zoom;
+    expect(overshoot).toBeGreaterThan(1);
+    controller.handleEvent(gesture('pinchend', 50, 50, {scale: 4}));
+    advance(controller, 75);
+    expect(controller.props.zoom).toBeGreaterThan(1);
+    expect(controller.props.zoom).toBeLessThan(overshoot);
+    advance(controller, 225);
+    expect(controller.props.zoom).toBeCloseTo(1, 8);
+    controller.finalize();
+  }
+);
+
+test('GlobeController keeps inertia when the app supplies no bounds', () => {
+  let now = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const viewManager = new ViewManager({
+    views: [new GlobeView({id: 'globe', controller: {rubberBand: true, inertia: 900}})],
+    viewState: {longitude: 0, latitude: 0, zoom: 4},
+    width: 100,
+    height: 100,
+    timeline: new Timeline(),
+    onViewStateChange: ({viewState}) => viewManager.setProps({viewState})
   });
-  controller.handleEvent(gesture('pinchstart'));
-  controller.handleEvent(gesture('pinchmove', 50, 50, {scale: 4}));
-  const overshoot = controller.props.zoom;
-  expect(overshoot).toBeGreaterThan(1);
-  controller.handleEvent(gesture('pinchend', 50, 50, {scale: 4}));
-  advance(controller, 75);
-  expect(controller.props.zoom).toBeGreaterThan(1);
-  expect(controller.props.zoom).toBeLessThan(overshoot);
-  advance(controller, 225);
-  expect(controller.props.zoom).toBeCloseTo(1, 8);
-  controller.finalize();
+  try {
+    const controller = viewManager.controllers.globe!;
+    controller.handleEvent(gesture('panstart'));
+    controller.handleEvent(gesture('panmove', 45));
+    now = 16;
+    controller.handleEvent(gesture('panmove', 30));
+    controller.handleEvent(gesture('panend', 30));
+    const target = controller._getTransitionTarget();
+    expect(target?.remainingTime).toBe(900);
+    expect(target?.viewState.longitude).toBeGreaterThan(controller.props.longitude);
+  } finally {
+    viewManager.finalize();
+  }
 });
 
 test.each([0.25, 4])('GlobeController rebounds double-click drag zoom at scale %s', scale => {

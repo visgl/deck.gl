@@ -438,6 +438,9 @@ export default class GlobeController extends Controller<MapState> {
 
   /** Update navigation policy without retaining gestures or inertia from the previous mode. */
   setProps(props: ControllerProps & MapStateProps): void {
+    // Match GlobeState's default when ViewManager leaves controller options out of the
+    // camera. Otherwise undefined vs null looks like an overshoot and cancels inertia.
+    props.maxBounds ??= null;
     const previous = this.props as ControllerProps & MapStateProps;
     if (!previous || (props.navigation ?? 'map') === (previous.navigation ?? 'map')) {
       super.setProps(props);
