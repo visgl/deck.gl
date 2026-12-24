@@ -125,7 +125,7 @@ export function createTaxiScene({
     maxPitch: 70
   });
 
-  // The ground, trails and heads share a plane, so only buildings write depth.
+  // Only buildings write depth, so the ground, trails and heads do not cut into each other.
   const groundParameters = {depthWriteEnabled: false};
   const groundLayer = new PolygonLayer({
     id: 'city-ground',
@@ -191,9 +191,10 @@ export function createTaxiScene({
   function getLayers() {
     return [
       groundLayer,
+      buildingLayer,
+      // The taxis are a little above the street. Drawn last, only the buildings in front of them hide them.
       tripsLayer.clone({currentTime}),
-      headLayer.clone({data: getTripHeads(animatedTrips, currentTime)}),
-      buildingLayer
+      headLayer.clone({data: getTripHeads(animatedTrips, currentTime)})
     ];
   }
 
@@ -276,11 +277,11 @@ export function createTaxiScene({
     scheduleAnimation();
   }
 
-  /** Pauses when the reader turns on reduced motion. */
+  /** Pauses and straightens the camera when the reader turns on reduced motion. */
   function handleReducedMotion(event) {
     if (event.matches) {
-      lean = [0, 0];
       setPlaying(false);
+      resetLean();
     }
   }
 

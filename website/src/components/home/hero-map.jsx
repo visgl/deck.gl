@@ -115,8 +115,7 @@ export default function HeroMap() {
             <img
               alt="Taxis driving among the towers of lower Manhattan"
               src={`${posterUrl}/city-${theme}-wide.webp`}
-              // Skips the still of the other theme, which is hidden.
-              loading="lazy"
+              // Not lazy, which would hold back the first picture of the page. Loads the hidden theme too.
               {...WIDE_CAPTURE}
             />
           </picture>
