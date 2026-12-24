@@ -37,7 +37,7 @@ Already use deck.gl? Read [What's new in v10](../whats-new.md#deckgl-v10).
 
 ## Run the examples {#running-the-examples}
 
-The deck.gl repository has 70 examples that you can run, change, and copy.
+The deck.gl repository has more than 70 examples that you can run, change, and copy.
 
 ### 1. Download the examples
 
@@ -78,7 +78,7 @@ Each folder is a separate project. Go to another folder, then run `npm install` 
 
 | Folder | What it has |
 | --- | --- |
-| `website` | 41 examples from the [deck.gl website](https://deck.gl/examples) |
+| `website` | The examples from the [deck.gl website](https://deck.gl/examples) |
 | `get-started/pure-js` | Small JavaScript projects, most with a base map |
 | `get-started/react` | The same kind of projects in React |
 | `get-started/scripting` | Single HTML files that open in a browser without an install |
