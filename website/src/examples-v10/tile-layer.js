@@ -18,7 +18,7 @@ class MapTileDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/map-tile`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/map-tile`;
 
   /** Interactive controls and their initial values. */
   static parameters = {

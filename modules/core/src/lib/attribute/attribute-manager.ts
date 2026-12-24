@@ -5,7 +5,6 @@
 /* eslint-disable guard-for-in */
 import Attribute, {AttributeOptions} from './attribute';
 import AttributeBufferGroups, {type AttributeBufferGroupBindings} from './attribute-buffer-groups';
-import log from '../../utils/log';
 import memoize from '../../utils/memoize';
 import {mergeBounds} from '../../utils/math-utils';
 import debug from '../../debug/index';
@@ -204,10 +203,6 @@ export default class AttributeManager {
       const accessorName = attribute.settings.accessor;
       attribute.startIndices = startIndices;
       attribute.numInstances = numInstances;
-
-      if (props[attributeName]) {
-        log.removed(`props.${attributeName}`, `data.attributes.${attributeName}`)();
-      }
 
       if (attribute.setExternalBuffer(buffers[attributeName])) {
         // Step 1: try update attribute directly from external buffers

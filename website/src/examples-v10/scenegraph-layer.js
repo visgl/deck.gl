@@ -15,7 +15,7 @@ class ScenegraphDemo extends Component {
   static title = 'Flight Tracker';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/scenegraph`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/scenegraph`;
 
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;

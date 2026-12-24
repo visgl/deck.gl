@@ -4,10 +4,13 @@
 
 import {test, expect, vi} from 'vitest';
 import {MapView, LayerManager, GlobeView, GlobeViewport} from '@deck.gl/core';
-import {SolidPolygonLayer} from '@deck.gl/layers';
+import type {Layer} from '@deck.gl/core';
+import {ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {GridLayer} from '@deck.gl/aggregation-layers';
 import MaskEffect from '@deck.gl/extensions/mask/mask-effect';
 import {lngLatToMercatorCommon} from '@deck.gl/extensions/utils/projection-utils';
 import * as FIXTURES from 'deck.gl-test/data';
+import {resolveCRS} from '@deck.gl/core/utils/crs';
 import {device} from '@deck.gl/test-utils/vitest';
 
 const testViewport = new MapView().makeViewport({
@@ -254,3 +257,126 @@ test('MaskEffect publishes the mask viewport bounds regardless of source coordin
     layerManager.finalize();
   }
 });
+
+test('MaskEffect#preRender ignores the layerFilter of one draw', () => {
+  const deckLayerFilter = vi.fn(() => true);
+  const maskEffect = new MaskEffect();
+  maskEffect.setup({device, deck: {props: {layerFilter: deckLayerFilter}}} as any);
+
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  layerManager.setLayers([TEST_MASK_LAYER, TEST_LAYER]);
+  layerManager.updateLayers();
+
+  const spy = vi.spyOn((maskEffect as any).maskPass, 'render');
+
+  // An interleaved overlay draws one map slot with a filter for that slot only
+  const slotLayerFilter = vi.fn(() => false);
+  maskEffect.preRender({
+    pass: 'screen',
+    layers: layerManager.getLayers(),
+    layerFilter: slotLayerFilter,
+    onViewportActive: layerManager.activateViewport,
+    viewports: [testViewport]
+  } as any);
+
+  expect(spy, 'Mask renders').toHaveBeenCalledTimes(1);
+  expect(spy.mock.calls[0][0].layerFilter, 'Mask uses the deck layerFilter').toBe(deckLayerFilter);
+
+  maskEffect.cleanup();
+  layerManager.finalize();
+});
+
+/** Converts longitude and latitude to EPSG:3857 meters. */
+function toWebMercatorMeters(lng: number, lat: number): [number, number] {
+  const radius = 6378137;
+  return [
+    (lng * Math.PI * radius) / 180,
+    radius * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
+  ];
+}
+
+for (const testCase of [
+  {
+    title: 'lnglat-offsets',
+    props: {coordinateSystem: 'lnglat-offsets', coordinateOrigin: [-122, 37, 0]},
+    toPosition: (dx: number, dy: number) => [dx, dy]
+  },
+  {
+    title: 'modelMatrix',
+    props: {modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.002, 0.001, 0, 1]},
+    toPosition: (dx: number, dy: number) => [-122 + dx, 37 + dy]
+  },
+  {
+    title: 'EPSG:3857 with dataBounds',
+    // Web Mercator meters are preprojected to longitude and latitude
+    props: {coordinateSystem: 'EPSG:3857'},
+    toPosition: (dx: number, dy: number) => toWebMercatorMeters(-122 + dx, 37 + dy),
+    gridProps: {
+      dataBounds: [
+        [...toWebMercatorMeters(-122, 37), 0],
+        [...toWebMercatorMeters(-121.998, 37.002), 0]
+      ]
+    }
+  }
+]) {
+  test(`MaskEffect bounds an aggregation layer like its points: ${testCase.title}`, async () => {
+    const {coordinateSystem} = testCase.props as {coordinateSystem?: string};
+    // Layers wait for a projected CRS to load before they initialize
+    if (coordinateSystem) await resolveCRS(coordinateSystem);
+    const data: number[][] = [];
+    for (let i = 0; i <= 10; i++) {
+      for (let j = 0; j <= 10; j++) data.push(testCase.toPosition(i * 0.0002, j * 0.0002));
+    }
+    const layerProps = {
+      id: 'aggregation-mask',
+      data,
+      getPosition: (d: number[]) => d,
+      operation: 'mask',
+      ...testCase.props
+    } as const;
+
+    /** Pre-renders one mask layer; returns its mask bounds and how often the mask redrew after warm-up. */
+    const renderMask = (layer: Layer) => {
+      const maskEffect = new MaskEffect();
+      maskEffect.setup({device});
+      const render = vi.spyOn(maskEffect.maskPass, 'render');
+      const layerManager = new LayerManager(device, {viewport: testViewport});
+      layerManager.setProps({
+        onError: error => {
+          throw error;
+        }
+      });
+      try {
+        layerManager.setLayers([layer]);
+        // The first frames add the aggregation layer's sublayers, which changes the mask
+        for (let frame = 0; frame < 4; frame++) {
+          if (frame === 2) render.mockClear();
+          layerManager.updateLayers();
+          maskEffect.preRender({
+            pass: 'screen',
+            layers: layerManager.getLayers(),
+            onViewportActive: layerManager.activateViewport,
+            viewports: [testViewport]
+          });
+        }
+        const mask = maskEffect.getShaderModuleProps().mask.maskChannels!['aggregation-mask'];
+        return {bounds: mask.bounds, redrawCount: render.mock.calls.length};
+      } finally {
+        maskEffect.cleanup();
+        layerManager.finalize();
+      }
+    };
+
+    const expected = renderMask(new ScatterplotLayer(layerProps as any));
+    const actual = renderMask(
+      new GridLayer({...layerProps, ...testCase.gridProps, cellSize: 50} as any)
+    );
+    expect(actual.redrawCount, 'Mask is not redrawn for unchanged data').toBe(0);
+    for (let i = 0; i < 4; i++) {
+      expect(actual.bounds[i], `Mask bounds[${i}] match the points`).toBeCloseTo(
+        expected.bounds[i],
+        6
+      );
+    }
+  });
+}
