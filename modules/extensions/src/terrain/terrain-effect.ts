@@ -36,22 +36,25 @@ export class TerrainEffect implements Effect {
 
   /** true if picking in the current pass */
   private isPicking: boolean = false;
-  /** Whether the current color or picking pass has a surface. The depth pass follows its pick. */
-  private hasTerrain: boolean = false;
-  /** Viewports drawn with terrain. A pick may omit the surface from its layer list. */
-  private terrainViewports = new WeakSet<Viewport>();
+  /** Surface availability captured by the color pick that requested this depth pass. */
+  private depthHasTerrain = false;
+  /** Interleaved maps and view-state changes recreate viewports but preserve view IDs. */
+  private terrainViewIds = new Set<string>();
   /** true if should use in the current pass */
   private isDrapingEnabled: boolean = false;
   /** An empty texture as placeholder */
   private dummyHeightMap?: Texture;
   /** A texture encoding the ground elevation, updated once per redraw. Used by layers with offset mode */
   private heightMap?: HeightMapBuilder;
+  /** Supplies the application's view filter before basemap group filtering. */
+  private deck!: EffectContext['deck'];
   private terrainPass!: TerrainPass;
   private terrainPickingPass!: TerrainPickingPass;
   /** One texture for each primitive terrain layer, into which the draped layers render */
   private terrainCovers: Map<string, TerrainCover> = new Map();
 
   setup({device, deck}: EffectContext) {
+    this.deck = deck;
     this.dummyHeightMap = device.createTexture({
       width: 1,
       height: 1,
@@ -78,7 +81,7 @@ export class TerrainEffect implements Effect {
       const pick: TerrainPickingStats | undefined = opts.preRenderStats?.[this.id];
       this.isPicking = true;
       this.isDrapingEnabled = false;
-      this.hasTerrain = Boolean(pick?.hasTerrain);
+      this.depthHasTerrain = Boolean(pick?.hasTerrain);
       return;
     }
 
@@ -87,30 +90,48 @@ export class TerrainEffect implements Effect {
     this.isPicking = isPicking;
     this.isDrapingEnabled = true;
 
-    // TODO - support multiple views?
-    const viewport = viewports[0];
-    const layers = (isPicking ? this.terrainPickingPass : this.terrainPass).getRenderableLayers(
-      viewport,
-      opts as TerrainPickingPassRenderOptions
-    );
-
-    const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
+    let viewport = viewports[0];
+    let layers: Layer[] = [];
+    let terrainLayers: Layer[] = [];
     if (isPicking) {
-      // layerIds and picking-only filters change what can be hit, not where it was drawn.
-      this.hasTerrain = this.terrainViewports.has(viewport);
+      // Picking filters restrict hits. The screen pass determines the surface.
+      layers = this.terrainPickingPass.getRenderableLayers(
+        viewport,
+        opts as TerrainPickingPassRenderOptions
+      );
+      terrainLayers = layers.filter(layer => layer.props.operation.includes('terrain'));
     } else {
-      this.hasTerrain = terrainLayers.length > 0;
+      // Mapbox and MapLibre split one view into layer groups. Build the offscreen
+      // inputs from the whole visible scene, even when the surface draws first.
+      if (opts.clearCanvas === false && opts.clearStack !== undefined) {
+        opts = {...opts, layerFilter: this.deck.props?.layerFilter ?? undefined};
+      }
+      if (opts.views) {
+        for (const id of this.terrainViewIds) {
+          if (!Object.hasOwn(opts.views, id)) this.terrainViewIds.delete(id);
+        }
+      }
       for (const view of viewports) {
-        if (this.hasTerrain) {
-          this.terrainViewports.add(view);
-        } else {
-          this.terrainViewports.delete(view);
+        const visibleLayers = this.terrainPass.getRenderableLayers(view, opts);
+        const surfaces = visibleLayers.filter(layer => layer.props.operation.includes('terrain'));
+        if (surfaces.length) {
+          this.terrainViewIds.add(view.id);
+          // The shared targets use the first view with a surface, even if a flat view draws first.
+          if (!terrainLayers.length) {
+            viewport = view;
+            layers = visibleLayers;
+            terrainLayers = surfaces;
+          }
+        } else if (opts.clearCanvas !== false || opts.clearStack !== undefined) {
+          // A final basemap pass may draw only layers outside the interleaved groups.
+          this.terrainViewIds.delete(view.id);
         }
       }
     }
 
-    if (terrainLayers.length === 0 || !this.hasTerrain) {
-      if (isPicking) return {drapeLayers: [], hasTerrain: this.hasTerrain};
+    const hasTerrain = this.terrainViewIds.has(viewport.id);
+    if (terrainLayers.length === 0 || !hasTerrain) {
+      if (isPicking) return {drapeLayers: [], hasTerrain};
       // A view filter can hide terrain for just one canvas. Only release the shared
       // targets when no visible terrain primitive remains in the whole scene.
       if (
@@ -140,7 +161,7 @@ export class TerrainEffect implements Effect {
       ...opts,
       effects: nonTerrainEffects
     });
-    if (isPicking) return {drapeLayers, hasTerrain: this.hasTerrain};
+    if (isPicking) return {drapeLayers, hasTerrain};
   }
 
   getShaderModuleProps(
@@ -156,9 +177,12 @@ export class TerrainEffect implements Effect {
       };
     }
 
+    const hasTerrain = this.isDrapingEnabled
+      ? this.terrainViewIds.has(otherShaderModuleProps.project.viewport.id)
+      : this.depthHasTerrain;
     const terrainDrawMode = getTerrainDrawMode(layer);
     const terrainCover =
-      this.isDrapingEnabled && this.hasTerrain ? (this.terrainCovers.get(layer.id) ?? null) : null;
+      this.isDrapingEnabled && hasTerrain ? (this.terrainCovers.get(layer.id) ?? null) : null;
 
     // Communicate cover FBO availability to getLayerParameters for blend factor selection
     if (this.isPicking && layer.props.operation.includes('terrain')) {
@@ -173,10 +197,9 @@ export class TerrainEffect implements Effect {
         heightMapBounds: this.heightMap?.bounds,
         dummyHeightMap: this.dummyHeightMap!,
         terrainCover,
-        useTerrainHeightMap: this.hasTerrain && terrainDrawMode === 'offset',
+        useTerrainHeightMap: hasTerrain && terrainDrawMode === 'offset',
         terrainSkipRender:
-          (this.hasTerrain && terrainDrawMode === 'drape') ||
-          !layer.props.operation.includes('draw')
+          (hasTerrain && terrainDrawMode === 'drape') || !layer.props.operation.includes('draw')
       }
     };
   }
@@ -198,6 +221,7 @@ export class TerrainEffect implements Effect {
 
   /** Release the height map and covers when terrain leaves the scene. */
   private _releaseTerrainTargets(): void {
+    this.terrainViewIds.clear();
     this.heightMap?.reset();
     for (const terrainCover of this.terrainCovers.values()) {
       terrainCover.delete();

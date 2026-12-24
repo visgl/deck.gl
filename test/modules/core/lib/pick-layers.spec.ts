@@ -950,7 +950,7 @@ test.each([true, false])(
         );
       }
       deck.setProps({viewState: {longitude: 0, latitude: 0, zoom: 12, pitch: 45}});
-      deck.redraw('check target reuse');
+      // A hover pick may run against a rebuilt viewport before its first redraw.
       const viewport = deck.getViewports({canvasId: 'surface'})[0];
       const [x, y] = viewport.project([0.005, 0, 400]);
       const tiltedPick = await deck.pickObjectAsync({
@@ -960,6 +960,7 @@ test.each([true, false])(
         layerIds: [points.id]
       });
       expect(tiltedPick?.layer?.id).toBe(points.id);
+      deck.redraw('check target reuse');
       expect(effect.heightMap.getRenderFramebuffer()).toBe(heightMap);
       expect(effect.terrainCovers.get(terrain.id)).toBe(cover);
     } finally {

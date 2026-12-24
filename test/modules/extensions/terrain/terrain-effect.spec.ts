@@ -326,3 +326,44 @@ test('TerrainEffect#releases covers of removed terrain layers', async () => {
 
   lifecycle.finalize();
 });
+
+test('TerrainEffect#independent terrain for side-by-side views and interleaved groups', async () => {
+  const lifecycle = new LifecycleTester();
+  const data = [
+    [-122.45, 37.75],
+    [-122.35, 37.85]
+  ];
+  const terrain = new ScatterplotLayer({
+    id: 'terrain',
+    data,
+    getPosition: position => position,
+    operation: 'terrain+draw'
+  });
+  const points = new ScatterplotLayer({
+    id: 'points',
+    data,
+    getPosition: position => position,
+    extensions: [new TerrainExtension()]
+  });
+  const props = {width: 300, height: 300, longitude: -122.4, latitude: 37.8, zoom: 10};
+  const flat = new WebMercatorViewport({...props, id: 'flat'});
+  const surface = new WebMercatorViewport({...props, x: 300, id: 'surface'});
+  try {
+    await lifecycle.update({viewport: flat, layers: [points], effects: [new TerrainEffect()]});
+    lifecycle.layerManager.setLayers([terrain, points]);
+    const layerFilter = ({layer, viewport}) => layer !== terrain || viewport.id === 'surface';
+    // Interleaved maps may put the terrain and its overlays in different groups.
+    const group = {viewports: [surface], clearCanvas: false};
+    lifecycle.render({...group, clearStack: true, layerFilter: ({layer}) => layer === terrain});
+    lifecycle.render({...group, clearStack: false, layerFilter: ({layer}) => layer !== terrain});
+    expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.USE_HEIGHT_MAP);
+
+    // Inspect the final view's shader uniforms in each order.
+    lifecycle.render({viewports: [flat, surface], layerFilter});
+    expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.USE_HEIGHT_MAP);
+    lifecycle.render({viewports: [surface, flat], layerFilter});
+    expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.NONE);
+  } finally {
+    lifecycle.finalize();
+  }
+});
