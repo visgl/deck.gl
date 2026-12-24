@@ -9,7 +9,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './introduction.module.css';
 
 /** The layers in the picture, from top to bottom. */
-const layers = [
+const LAYERS = [
   {name: 'PathLayer', to: 'layers/path-layer', data: 'Trails'},
   {name: 'GeoJsonLayer', to: 'layers/geojson-layer', data: 'Glaciers'},
   {name: 'TerrainLayer', to: 'geo-layers/terrain-layer', data: 'Ground'},
@@ -17,9 +17,9 @@ const layers = [
 ];
 
 /** Smallest distance between two names, in pixels. */
-const nameSpacing = 52;
+const NAME_SPACING = 52;
 /** Length of the opening animation, in milliseconds. */
-const openingDuration = 3200;
+const OPENING_DURATION = 3200;
 
 /** Shows the four layers of a Mount Rainier map. Readers can turn it and pull the layers apart. */
 export default function LayerStack() {
@@ -51,11 +51,13 @@ export default function LayerStack() {
     return () => observer.disconnect();
   }, []);
 
+  /** Moves the layers and the slider: 0 is the finished map and 1 is fully apart. */
   function changeSpread(value) {
     setSpread(value);
     sceneRef.current?.setSpread(value);
   }
 
+  /** Stops the opening animation where it is. */
   function stopOpening() {
     cancelAnimationFrame(animationRef.current);
   }
@@ -69,8 +71,9 @@ export default function LayerStack() {
     }
     hasOpenedRef.current = true;
     const start = performance.now();
+    /** Draws one frame of the opening, then asks for the next one. */
     const step = now => {
-      const progress = Math.max(0, Math.min(1, (now - start) / openingDuration));
+      const progress = Math.max(0, Math.min(1, (now - start) / OPENING_DURATION));
       const eased = (1 - Math.cos(progress * Math.PI)) / 2;
       changeSpread(Math.min(1, Math.abs(1 - 2 * eased) * 1.15));
       sceneRef.current?.setTurn(90 * eased);
@@ -92,7 +95,7 @@ export default function LayerStack() {
     let previousY = -Infinity;
     points.forEach(([x, y], index) => {
       const nameX = x + 28;
-      const nameY = Math.max(y, previousY + nameSpacing);
+      const nameY = Math.max(y, previousY + NAME_SPACING);
       previousY = nameY;
       names[index].style.left = `${nameX}px`;
       names[index].style.top = `${nameY}px`;
@@ -100,11 +103,19 @@ export default function LayerStack() {
     });
   }
 
+  /** Puts the names back beside the layers of the still picture, where the style sheet has them. */
+  function resetNames() {
+    for (const name of namesRef.current?.children || []) {
+      name.removeAttribute('style');
+    }
+  }
+
   useEffect(() => {
     if (!isNear) {
       return undefined;
     }
     let isCurrent = true;
+    /** Loads the scene and draws it in the current theme. */
     async function start() {
       const [{createMountainScene}, response] = await Promise.all([
         import(/* webpackChunkName: "introduction-mountain" */ './mountain-scene'),
@@ -131,6 +142,7 @@ export default function LayerStack() {
       setSpread(1);
       sceneRef.current?.finalize();
       sceneRef.current = null;
+      resetNames();
     };
   }, [isNear, dataUrl, colorMode]);
 
@@ -149,12 +161,12 @@ export default function LayerStack() {
         ))}
         <div className={styles.map} ref={mapRef} aria-hidden="true" />
         <svg className={styles.lines} ref={linesRef} aria-hidden="true">
-          {layers.map(({name}) => (
+          {LAYERS.map(({name}) => (
             <polyline key={name} />
           ))}
         </svg>
         <ol ref={namesRef}>
-          {layers.map(({name, to, data}) => (
+          {LAYERS.map(({name, to, data}) => (
             <li key={name}>
               <Link to={`/docs/api-reference/${to}`}>
                 <code>{name}</code>

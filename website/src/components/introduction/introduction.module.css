@@ -277,13 +277,24 @@
   color: var(--ink-muted);
 }
 
-.reasons ul {
+.reasons {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.75rem 3rem;
+  margin-top: 1.75rem;
+  color: var(--ink-muted);
 }
 
-.reasons strong {
+.reasons h3 {
+  margin: 0;
   color: var(--ink);
+  font-size: inherit;
   font-weight: 500;
+  line-height: inherit;
+}
+
+.reasons p {
+  margin: 0;
 }
 
 .guides li > a:first-child {
@@ -321,7 +332,7 @@
 }
 
 @media (max-width: 1200px) {
-  .reasons ul {
+  .reasons {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -348,7 +359,8 @@
     margin-top: 4rem;
   }
 
-  .guides ul {
+  .guides ul,
+  .reasons {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
   }

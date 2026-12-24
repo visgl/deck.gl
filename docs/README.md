@@ -45,7 +45,7 @@ new Deck({layers: [
 ]});
 ```
 
-The example leaves out the camera and the styling. It also leaves out the [`TerrainExtension`](./api-reference/extensions/terrain-extension.md), which fits the glaciers and the trails to the shape of the mountain.
+The example leaves out the camera and the styling. The data for the glaciers and the trails includes the height of the ground, so they follow the shape of the mountain. If your data has no heights, use the [`TerrainExtension`](./api-reference/extensions/terrain-extension.md).
 
 A **view** is the camera. It can show the layers on a flat map, on a globe, in first person, or in a 2D or 3D scene that has no map.
 
@@ -55,15 +55,49 @@ A **view** is the camera. It can show the layers on a flat map, on a globe, in f
 
 ## Why choose deck.gl
 
-<div className={`${styles.guides} ${styles.reasons}`}>
+<div className={styles.reasons}>
+<div>
 
-- **It draws large datasets fast.**<br />The GPU does the drawing. On a 2015 MacBook Pro, most basic layers draw about one million items at 60 frames per second.
-- **You can start with little code.**<br />Combine layers from the catalog to make your first map. When you need more control, change their props, extend a layer class, or write your own shaders.
-- **Products you know use it.**<br />[Google Maps](https://developers.google.com/maps/documentation/javascript/deckgl-overlay-view) and [CARTO](https://docs.carto.com/carto-for-developers/) document deck.gl as a way to draw data on a map. [kepler.gl](https://kepler.gl) and [Streamlit](https://docs.streamlit.io/develop/api-reference/charts/st.pydeck_chart) draw their maps with it. See more in the [showcase](https://deck.gl/showcase).
-- **It is proven and tested.**<br />deck.gl 1.0 came out in 2016. In 2026, npm counted more than 40 million downloads. Automated tests draw the layers and compare them with more than 200 reference images.
-- **It is ready for WebGPU.**<br />A standalone deck.gl app uses WebGPU when the browser supports it, and WebGL2 when it doesn't.
-- **It belongs to an open foundation.**<br />deck.gl is part of the [OpenJS Foundation](https://openjsf.org) and has the MIT license. More than 300 people have contributed code.
+### It draws large datasets fast
 
+The GPU does the drawing. On a 2015 MacBook Pro, most basic layers draw about one million items at 60 frames per second.
+
+</div>
+<div>
+
+### You can start with little code
+
+Combine layers from the catalog to make your first map. When you need more control, change their props, extend a layer class, or write your own shaders.
+
+</div>
+<div>
+
+### Products you know use it
+
+[Google Maps](https://developers.google.com/maps/documentation/javascript/deckgl-overlay-view) and [CARTO](https://docs.carto.com/carto-for-developers/) document deck.gl as a way to draw data on a map. [kepler.gl](https://kepler.gl) and [Streamlit](https://docs.streamlit.io/develop/api-reference/charts/st.pydeck_chart) draw their maps with it. See more in the [showcase](https://deck.gl/showcase).
+
+</div>
+<div>
+
+### It is proven and tested
+
+deck.gl 1.0 came out in 2016. In 2026, npm counted more than 40 million downloads. Automated tests draw the layers and compare them with more than 200 reference images.
+
+</div>
+<div>
+
+### It is ready for WebGPU
+
+A standalone deck.gl app uses WebGPU when the browser supports it, and WebGL2 when it doesn't.
+
+</div>
+<div>
+
+### It belongs to an open foundation
+
+deck.gl is part of the [OpenJS Foundation](https://openjsf.org) and has the MIT license. More than 300 people have contributed code.
+
+</div>
 </div>
 
 ## What you can do with deck.gl
@@ -93,8 +127,8 @@ npm install deck.gl
 
 The `deck.gl` package includes the layers, the views, and the React components. You can also [install only the packages that you need](./get-started/getting-started.md#selectively-install-dependencies).
 
-- **JavaScript.** Read the [JavaScript guide](./get-started/using-standalone.md) or copy a [JavaScript example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js).
-- **React.** Read the [React guide](./get-started/using-with-react.md) or copy a [React example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react).
+- For JavaScript, read the [JavaScript guide](./get-started/using-standalone.md) or copy a [JavaScript example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js).
+- For React, read the [React guide](./get-started/using-with-react.md) or copy a [React example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react).
 
 ### Script tag
 

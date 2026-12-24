@@ -8,29 +8,29 @@ import {GeoJsonLayer, PathLayer, ScatterplotLayer} from '@deck.gl/layers';
 
 // The scene is in meters. The origin is the center of the map at the bottom of the ground.
 /** How far one layer rises above the next one when they are fully apart. */
-const layerSpacing = 11000;
+const LAYER_SPACING = 11000;
 /** Heights at which the names point to each layer, from top to bottom. */
-const nameHeights = [900, 900, 900, -1500];
+const NAME_HEIGHTS = [900, 900, 900, -1500];
 /** Where each layer goes when they are apart, from top to bottom. The ground stays in place. */
-const layerLevels = [2, 1, 0, -0.8];
+const LAYER_LEVELS = [2, 1, 0, -0.8];
 /** Height at the middle of the picture when the layers are fully apart. */
-const centerHeight = 7600;
+const CENTER_HEIGHT = 7600;
 /** Width of the map from corner to corner, with room for the perspective. */
-const mapWidth = 32000;
+const MAP_WIDTH = 32000;
 /** Space on the right for the names, in pixels. */
-const nameWidth = 160;
+const NAME_WIDTH = 160;
 
 /** Camera angles at the start, which match the still picture. */
-const firstRotation = {rotationX: 24, rotationOrbit: -28};
+const FIRST_ROTATION = {rotationX: 24, rotationOrbit: -28};
 
 /** Direction of the sunlight at the start. */
-const sunDirection = [1.2, -0.6, -1];
+const SUN_DIRECTION = [1.2, -0.6, -1];
 
 /** Decodes heights that are stored as whole meters. */
-const elevationDecoder = {rScaler: 256, gScaler: 1, bScaler: 0, offset: 0};
+const ELEVATION_DECODER = {rScaler: 256, gScaler: 1, bScaler: 0, offset: 0};
 
 /** Colors for each theme. */
-const themes = {
+const THEMES = {
   light: {
     ground: [150, 165, 200],
     trails: [214, 92, 0],
@@ -76,7 +76,7 @@ function getModelMatrix(height) {
  * `onMove` receives the screen position where the name of each layer should point.
  */
 export function createMountainScene({container, data, dataUrl, dark, onMove, onTurn, onReady}) {
-  const colors = themes[dark ? 'dark' : 'light'];
+  const colors = THEMES[dark ? 'dark' : 'light'];
   const {bounds, glaciers, trails, quakes} = data;
   const corners = [
     [bounds[0], bounds[1]],
@@ -88,11 +88,12 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
   let isReady = false;
   let deck = null;
 
+  /** Creates the ground at a height. */
   function createGround(id, height, props) {
     return new TerrainLayer({
       id,
       elevationData: `${dataUrl}/elevation.png`,
-      elevationDecoder,
+      elevationDecoder: ELEVATION_DECODER,
       bounds,
       meshMaxError: 8,
       modelMatrix: getModelMatrix(height),
@@ -117,9 +118,10 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
     ];
   }
 
+  /** Creates the layers: 0 is the finished map and 1 is fully apart. */
   function createLayers(amount) {
-    const [trailsHeight, glaciersHeight, , quakesHeight] = layerLevels.map(
-      level => level * layerSpacing * amount
+    const [trailsHeight, glaciersHeight, , quakesHeight] = LAYER_LEVELS.map(
+      level => level * LAYER_SPACING * amount
     );
     return [
       new ScatterplotLayer({
@@ -168,8 +170,8 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
       return;
     }
     onMove(
-      nameHeights.map((nameHeight, index) => {
-        const height = nameHeight + layerLevels[index] * layerSpacing * spread;
+      NAME_HEIGHTS.map((nameHeight, index) => {
+        const height = nameHeight + LAYER_LEVELS[index] * LAYER_SPACING * spread;
         const points = corners.map(corner => viewport.project([...corner, height]));
         const right = Math.max(...points.map(point => point[0]));
         const weights = points.map(point => Math.exp((point[0] - right) / 12));
@@ -181,12 +183,12 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
     );
   }
 
-  let rotation = firstRotation;
+  let rotation = FIRST_ROTATION;
 
   /** Lights the scene from the left of the camera, so that every side has the same contrast. */
   function createLighting() {
-    const angle = ((firstRotation.rotationOrbit - rotation.rotationOrbit) * Math.PI) / 180;
-    const [x, y, z] = sunDirection;
+    const angle = ((FIRST_ROTATION.rotationOrbit - rotation.rotationOrbit) * Math.PI) / 180;
+    const [x, y, z] = SUN_DIRECTION;
     const direction = [
       x * Math.cos(angle) - y * Math.sin(angle),
       x * Math.sin(angle) + y * Math.cos(angle),
@@ -202,8 +204,8 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
   function getViewState() {
     return {
       ...rotation,
-      target: [0, 0, 1000 + (centerHeight - 1000) * spread],
-      zoom: Math.log2((container.clientWidth - nameWidth) / mapWidth),
+      target: [0, 0, 1000 + (CENTER_HEIGHT - 1000) * spread],
+      zoom: Math.log2((container.clientWidth - NAME_WIDTH) / MAP_WIDTH),
       minRotationX: 10,
       maxRotationX: 70
     };
@@ -215,7 +217,7 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
     deviceProps: {type: 'webgl'},
     views: new OrbitView({
       orbitAxis: 'Z',
-      padding: {right: nameWidth},
+      padding: {right: NAME_WIDTH},
       fovy: 20,
       // The page keeps the wheel, pinches and vertical swipes.
       controller: {
@@ -226,7 +228,7 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
         inertia: 400
       }
     }),
-    touchAction: 'pan-y',
+    touchAction: 'pan-y pinch-zoom',
     viewState: getViewState(),
     onViewStateChange: ({viewState}) => {
       onTurn();
@@ -255,9 +257,10 @@ export function createMountainScene({container, data, dataUrl, dark, onMove, onT
     },
     /** Turns the map from its first position by an angle in degrees. */
     setTurn(angle) {
-      rotation = {...firstRotation, rotationOrbit: firstRotation.rotationOrbit + angle};
+      rotation = {...FIRST_ROTATION, rotationOrbit: FIRST_ROTATION.rotationOrbit + angle};
       deck.setProps({viewState: getViewState(), effects: [createLighting()]});
     },
+    /** Removes the scene. */
     finalize() {
       deck.finalize();
     }
