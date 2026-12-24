@@ -1,7 +1,6 @@
 # @deck.gl/react
 
 The React renderer for deck.gl: deck.gl layers, views, widgets and effects as React elements.
-The previous `@deck.gl/react` API is published as `@deck.gl/react/legacy`.
 
 See [deck.gl](https://deck.gl) for documentation.
 

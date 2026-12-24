@@ -37,7 +37,6 @@ layout(std140) uniform projectUniforms {
   vec3 cameraPosition;
   vec3 coordinateOrigin;
   vec3 commonOrigin;
-  bool pseudoMeters;
   int sizeScaleSize;
   vec4 sizeScaleTransform;
 } project;
@@ -58,8 +57,7 @@ float project_size_at_latitude(float lat) {
 
 float project_size() {
   if (project.projectionMode == PROJECTION_MODE_WEB_MERCATOR &&
-    project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC &&
-    project.pseudoMeters == false) {
+    project.coordinateFrame == COORDINATE_SYSTEM_GEODETIC) {
 
     // uCommonUnitsPerMeter in low-zoom Web Mercator is non-linear
     // Adjust by 1 / cos(latitude)
@@ -164,7 +162,12 @@ mat3 project_get_orientation_matrix(vec3 up) {
 }
 
 bool project_needs_rotation(vec3 commonPosition, out mat3 transform) {
-  if ((project.projectionMode == PROJECTION_MODE_GLOBE || project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS)) {
+  if (project.projectionMode == PROJECTION_MODE_GLOBE_METER_OFFSETS) {
+    // Meter offsets lie in the tangent plane at the coordinate origin, as in project_position
+    transform = project_get_orientation_matrix(project.commonOrigin);
+    return true;
+  }
+  if (project.projectionMode == PROJECTION_MODE_GLOBE) {
     transform = project_get_orientation_matrix(commonPosition);
     return true;
   }

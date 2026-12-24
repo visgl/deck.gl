@@ -6,7 +6,8 @@
 /* eslint-disable no-console */
 import React, {Component} from 'react';
 import {createRoot} from 'react-dom/client';
-import DeckGL, {GeoJsonLayer} from 'deck.gl';
+import {DeckGL} from '@deck.gl/react';
+import {GeoJsonLayer} from '@deck.gl/layers';
 import {DataFilterExtension} from '@deck.gl/extensions';
 
 import {DATA, COLORS, SHAPE_NAMES, SIZES} from './data-sample';
@@ -44,6 +45,7 @@ type RootState = {
   sizes: Record<string, number>;
 };
 
+/** Shapes filtered by position and by category with `DataFilterExtension`, with a live count. */
 class Root extends Component<any, RootState> {
   constructor(props) {
     super(props);
@@ -128,11 +130,11 @@ class Root extends Component<any, RootState> {
   render() {
     return (
       <div>
-        <DeckGL
-          controller={true}
-          initialViewState={INITIAL_VIEW_STATE}
-          layers={this._renderLayers()}
-        />
+        <DeckGL controller={true} initialViewState={INITIAL_VIEW_STATE}>
+          {this._renderLayers().map(layer => (
+            <deckLayer key={layer.id} layer={layer} />
+          ))}
+        </DeckGL>
         <MultiSelect obj={CONTROLS} onChange={obj => this.setState({controls: obj})} />
         <MultiSelect obj={LABELS} onChange={obj => this.setState({labels: obj})} />
         <MultiSelect obj={ODDEVEN} onChange={obj => this.setState({oddeven: obj})} />

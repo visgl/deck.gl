@@ -284,7 +284,7 @@ export default class ScreenGridLayer<
     return aggregatorChanged;
   }
 
-  protected override updateAttributes(changedAttributes) {
+  protected override selectAggregatorForAttributes(changedAttributes) {
     if (
       this.state.aggregatorType === 'webgpu' &&
       !WebGPUScreenGridAggregator.supportsAttributes(
@@ -309,7 +309,6 @@ export default class ScreenGridLayer<
         binOptions: {cellSizePixels}
       });
     }
-    super.updateAttributes(changedAttributes);
   }
 
   onAttributeChange(id: string) {

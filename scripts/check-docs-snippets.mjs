@@ -4,16 +4,23 @@
 // Copyright (c) vis.gl contributors
 
 /**
- * Checks the imports in the docs' code snippets against the deck.gl source.
+ * Checks the syntax of the docs' code snippets, and their imports against the deck.gl source.
  *
- * Every ts, tsx, js or jsx code block under `docs/` that imports a deck.gl package is
- * type-checked with the TypeScript compiler, with each `@deck.gl/*` package and subpath resolved
- * to its source. Snippets are often fragments, so only import errors are reported: a deck.gl
- * module that doesn't exist, or a name that a module doesn't export. Third-party packages that
- * the repository doesn't install are not reported.
+ * Every ts, tsx, js or jsx code block under `docs/` must parse. A fragment leaves code out with
+ * a comment, such as `// ...` on its own line or a block comment inside braces, not with a bare
+ * `...`. A block that doesn't parse as code is accepted if it holds only signatures: a type such
+ * as `(info: PickingInfo) => void` or `{type: 'dots'; radius?: number}`, interface members such
+ * as `style?: string;`, or function and constructor signatures such as `useDeck(): Deck | null`
+ * or `new ScatterplotLayer(...props: ScatterplotLayerProps[]);`.
  *
- * Snippets that use `@deck.gl/react`, not `@deck.gl/react/legacy`, are also checked for patterns
- * that only `/legacy` supports: deck.gl classes used as JSX, function or HTML children of `DeckGL`
+ * Every block that imports a deck.gl package is also type-checked with the TypeScript compiler,
+ * with each `@deck.gl/*` package and subpath resolved to its source. Snippets are often
+ * fragments, so only import errors are reported: a deck.gl module that doesn't exist, or a name
+ * that a module doesn't export. Third-party packages that the repository doesn't install are not
+ * reported.
+ *
+ * Snippets that use `@deck.gl/react` are also checked for patterns from the deck.gl 9 React API,
+ * which the renderer does not support: deck.gl classes used as JSX, function or HTML children of `DeckGL`
  * or a view, a react-map-gl `<Map>` child, `ref.current.deck`, and the `ContextProvider` and `Deck`
  * props. Each finding names the migration guide section that explains the change.
  *
@@ -22,7 +29,7 @@
  * on the line before it.
  *
  * Usage: node scripts/check-docs-snippets.mjs [--all] [path ...]
- *   --all   report every TypeScript error in the snippets, not only import errors
+ *   --all   report every TypeScript error in the snippets, not only syntax and import errors
  *   path    markdown files or directories to check, `docs` by default
  */
 
@@ -91,7 +98,7 @@ function listMarkdownFiles(entries, explicit = true) {
   return files;
 }
 
-/** Returns the code blocks of a markdown file that import a deck.gl package. */
+/** Returns the ts, tsx, js and jsx code blocks of a markdown file. */
 function extractSnippets(markdownFile) {
   const lines = fs.readFileSync(markdownFile, 'utf8').split('\n');
   const snippets = [];
@@ -103,9 +110,7 @@ function extractSnippets(markdownFile) {
       return;
     }
     if (block) {
-      if (DECK_IMPORT.test(block.lines.join('\n'))) {
-        snippets.push(block);
-      }
+      snippets.push(block);
       block = null;
     } else if (
       LANGUAGE_EXTENSIONS[fence[1].toLowerCase()] &&
@@ -127,7 +132,8 @@ function extractSnippets(markdownFile) {
       '.docs-snippets',
       `${path.relative(ROOT, markdownFile)}.${index}${snippet.extension}`
     ),
-    text: snippet.lines.join('\n')
+    text: snippet.lines.join('\n'),
+    importsDeck: DECK_IMPORT.test(snippet.lines.join('\n'))
   }));
 }
 
@@ -171,7 +177,9 @@ function getCompilerOptions() {
 
 const markdownFiles = listMarkdownFiles(inputs.length ? inputs : ['docs']);
 const snippets = markdownFiles.flatMap(extractSnippets);
-const snippetsByFile = new Map(snippets.map(snippet => [snippet.fileName, snippet]));
+const snippetsByFile = new Map(
+  snippets.filter(snippet => snippet.importsDeck).map(snippet => [snippet.fileName, snippet])
+);
 
 const options = getCompilerOptions();
 const host = ts.createCompilerHost(options);
@@ -202,10 +210,10 @@ function isImportError(diagnostic) {
 
 const program = ts.createProgram([...snippetsByFile.keys()], options, host);
 
-/** The migration guide, where each legacy pattern's replacement is explained. */
+/** The migration guide, where the replacement of each deck.gl 9 pattern is explained. */
 const MIGRATION_GUIDE = 'docs/developer-guide/react/migrate-from-deckgl-react.md';
 
-/** Whether a snippet uses `@deck.gl/react` rather than `@deck.gl/react/legacy`. */
+/** Whether a snippet uses `@deck.gl/react`. */
 function usesReactRenderer(sourceFile) {
   const modules = sourceFile.statements
     .filter(ts.isImportDeclaration)
@@ -213,7 +221,7 @@ function usesReactRenderer(sourceFile) {
   const react = modules.filter(
     module => module === '@deck.gl/react' || module.startsWith('@deck.gl/react/')
   );
-  return react.length > 0 && !react.includes('@deck.gl/react/legacy');
+  return react.length > 0;
 }
 
 /** Maps each name a snippet imports from a deck.gl module other than `@deck.gl/react` to the module. */
@@ -242,7 +250,7 @@ function isDeckContainer(tagName) {
   return tagName === 'DeckGL' || /View$/.test(tagName);
 }
 
-/** Finds the patterns that only `@deck.gl/react/legacy` supports, as `{node, message}` pairs. */
+/** Finds the patterns from the deck.gl 9 React API, as `{node, message}` pairs. */
 function findLegacyPatterns(sourceFile) {
   const findings = [];
   const deckClasses = getDeckClassImports(sourceFile);
@@ -262,7 +270,7 @@ function findLegacyPatterns(sourceFile) {
         if (tagName === 'DeckGL' && (name === 'ContextProvider' || name === 'Deck')) {
           findings.push({
             node: attribute,
-            message: `The ${name} prop is /legacy only; see "Replace DeckGLRef" and "Remove unsupported children".`
+            message: `The ${name} prop is from the deck.gl 9 API; see "Replace DeckGLRef" and "Remove unsupported children".`
           });
         }
       }
@@ -275,19 +283,19 @@ function findLegacyPatterns(sourceFile) {
           ) {
             findings.push({
               node: child,
-              message: `A function child of <${tagName}> is /legacy only; see "Remove unsupported children".`
+              message: `A function child of <${tagName}> is from the deck.gl 9 API; see "Remove unsupported children".`
             });
           } else if (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) {
             const childTag = getTagName(child);
             if (/^[a-z]/.test(childTag) && !childTag.startsWith('deck')) {
               findings.push({
                 node: child,
-                message: `An HTML child (<${childTag}>) of <${tagName}> is /legacy only; see "Remove unsupported children".`
+                message: `An HTML child (<${childTag}>) of <${tagName}> is from the deck.gl 9 API; see "Remove unsupported children".`
               });
             } else if (/^(Map|StaticMap|ReactMapGL)$/.test(childTag)) {
               findings.push({
                 node: child,
-                message: `A react-map-gl <${childTag}> child is /legacy only; use a map root, see "Remove unsupported children".`
+                message: `A react-map-gl <${childTag}> child is from the deck.gl 9 API; use a map root, see "Remove unsupported children".`
               });
             }
           }
@@ -310,6 +318,90 @@ function findLegacyPatterns(sourceFile) {
   return findings;
 }
 
+/** Whether a line of a block ends with a comma, as in an object literal but not a type. */
+const COMMA_LINE = /,\s*(\/\/.*)?$/m;
+
+/** Whether every function in a parsed block is a signature with named, typed parameters. */
+function isSignatureList(sourceFile) {
+  return sourceFile.statements.every(
+    statement =>
+      ts.isImportDeclaration(statement) ||
+      (ts.isFunctionDeclaration(statement) &&
+        !statement.body &&
+        statement.parameters.every(parameter => ts.isIdentifier(parameter.name) && parameter.type))
+  );
+}
+
+/**
+ * The ways a block that isn't a module is wrapped to parse, and a check of each result: an
+ * object literal, the properties of one, a type, interface members, or function and
+ * constructor signatures.
+ */
+const FRAGMENT_PARSERS = [
+  {wrap: text => `(\n${text}\n);`},
+  {wrap: text => `({\n${text}\n});`},
+  {wrap: text => `type Signature = (\n${text}\n);`, accepts: text => !COMMA_LINE.test(text)},
+  {wrap: text => `interface Signature {\n${text}\n}`, accepts: text => !COMMA_LINE.test(text)},
+  {
+    wrap: text => text.replace(/^(new\s+)?(?=[A-Za-z_$][\w$]*\s*[<(])/gm, 'declare function '),
+    isValid: isSignatureList
+  }
+];
+
+/**
+ * Returns the second label of a top-level block or statement list whose labels each mark an
+ * expression, such as `{id: 'a' data: []}`. That is an object literal or its properties with
+ * commas left out: it parses as a block of labeled statements.
+ */
+function findMissingComma(sourceFile) {
+  const isPropertyLike = statement =>
+    ts.isLabeledStatement(statement) && ts.isExpressionStatement(statement.statement);
+  const lists = [sourceFile.statements];
+  for (const statement of sourceFile.statements) {
+    if (ts.isBlock(statement)) {
+      lists.push(statement.statements);
+    }
+  }
+  for (const statements of lists) {
+    const labels = statements.filter(isPropertyLike);
+    if (labels.length > 1) {
+      return labels[1];
+    }
+  }
+  return null;
+}
+
+/** Parses a snippet as a module, and returns its first syntax error, if any. */
+function getSyntaxError(snippet) {
+  const scriptKind = snippet.extension === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.JSX;
+  const parse = (text, kind) =>
+    ts.createSourceFile(snippet.fileName, text, ts.ScriptTarget.Latest, true, kind);
+  const sourceFile = parse(snippet.text, scriptKind);
+  let [error] = sourceFile.parseDiagnostics;
+  let fragmentParsers = FRAGMENT_PARSERS;
+  if (!error) {
+    const label = findMissingComma(sourceFile);
+    if (!label) {
+      return null;
+    }
+    error = {start: label.getStart(sourceFile), code: 1005, messageText: "',' expected."};
+    // Interface members and type literals need no commas, but `id: 'a'` is also a literal type,
+    // so a js block is only checked as an object
+    if (snippet.extension === '.jsx') {
+      fragmentParsers = FRAGMENT_PARSERS.filter(({accepts}) => !accepts);
+    }
+  }
+  // Fragments may use TypeScript syntax, also in a js block
+  const isFragment = fragmentParsers.some(({wrap, accepts, isValid}) => {
+    if (accepts && !accepts(snippet.text)) {
+      return false;
+    }
+    const fragment = parse(wrap(snippet.text), ts.ScriptKind.TS);
+    return fragment.parseDiagnostics.length === 0 && (!isValid || isValid(fragment));
+  });
+  return isFragment ? null : {sourceFile, error};
+}
+
 /** Prints one finding as `file:line  code  message`. */
 function report(snippet, sourceFile, position, code, message) {
   const {line} = sourceFile.getLineAndCharacterOfPosition(position);
@@ -318,15 +410,22 @@ function report(snippet, sourceFile, position, code, message) {
   );
 }
 
+let syntaxCount = 0;
 let errorCount = 0;
 let legacyCount = 0;
 for (const snippet of snippets) {
+  const syntaxError = getSyntaxError(snippet);
+  if (syntaxError) {
+    const {sourceFile, error} = syntaxError;
+    const message = ts.flattenDiagnosticMessageText(error.messageText, '\n').split('\n')[0];
+    report(snippet, sourceFile, error.start, `TS${error.code}`, message);
+    syntaxCount++;
+  }
+  if (!snippet.importsDeck) {
+    continue;
+  }
   const sourceFile = program.getSourceFile(snippet.fileName);
-  const diagnostics = [
-    ...program.getSyntacticDiagnostics(sourceFile),
-    ...program.getSemanticDiagnostics(sourceFile)
-  ];
-  for (const diagnostic of diagnostics) {
+  for (const diagnostic of program.getSemanticDiagnostics(sourceFile)) {
     if (!reportAll && !isImportError(diagnostic)) {
       continue;
     }
@@ -342,8 +441,8 @@ for (const snippet of snippets) {
   }
 }
 
-const kind = reportAll ? 'errors' : 'import errors';
+const kind = reportAll ? 'type errors' : 'import errors';
 console.log(
-  `\nChecked ${snippets.length} snippets in ${markdownFiles.length} files: ${errorCount} ${kind}, ${legacyCount} /legacy patterns (see ${MIGRATION_GUIDE}).`
+  `\nChecked ${snippets.length} snippets in ${markdownFiles.length} files: ${syntaxCount} syntax errors, ${errorCount} ${kind}, ${legacyCount} deck.gl 9 patterns (see ${MIGRATION_GUIDE}).`
 );
-process.exitCode = errorCount || legacyCount ? 1 : 0;
+process.exitCode = syntaxCount || errorCount || legacyCount ? 1 : 0;

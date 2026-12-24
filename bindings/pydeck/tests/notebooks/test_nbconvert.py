@@ -10,7 +10,7 @@ nb_glob = os.path.join(nb_path, "*.ipynb")
 
 
 @pytest.mark.skipif(os.getenv("GITHUB_ACTIONS") == "true", reason="Skipping in CI tests")
-def test_nbconvert():
+def test_nbconvert(tmp_path):
     for fname in glob.glob(nb_glob):
         # NOTE Massive data sets notebook takes too long to render, skipping for now
         # NOTE skipping 03 (which contains live singapore taxi data) until I can provide a static version of that data
@@ -20,4 +20,4 @@ def test_nbconvert():
         if "01" in fname or "02" in fname:
             continue
         print(fname)
-        assert nbconvert(fname)
+        assert nbconvert(fname, tmp_path)

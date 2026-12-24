@@ -3,17 +3,18 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {generateLayerTests, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
-import {GlobeView, LayerManager, MapView} from '@deck.gl/core';
+import {device, generateLayerTests, testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {
+  Deck,
+  LayerManager,
+  MapView,
+  _CustomProjectionView as CustomProjectionView
+} from '@deck.gl/core';
 import {TerrainLayer, TileLayer} from '@deck.gl/geo-layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {TerrainLoader} from '@loaders.gl/raster/terrain';
-import {
-  MAX_LATITUDE as MAX_WEB_MERCATOR_LATITUDE,
-  lngLatToWorld,
-  worldToLngLat
-} from '@math.gl/geospatial/web-mercator';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 const TEST_TERRAIN_MESH = {
   header: {
@@ -131,85 +132,262 @@ test('TerrainLayer', async () => {
   });
 });
 
-test('TerrainLayer#globe remaps WebMercator tile rows to lng/lat mesh positions', async () => {
-  const sourcePositions = new Float32Array([0, 80, 0, 0.5, 40, 0, 1, 0, 0]);
-  const sourceTexCoords = new Float32Array([0, 0, 0.5, 0.5, 1, 1]);
-  const sourceTexture = {id: 'source-texture'};
-  const tileSize = 512;
-  const bbox = {west: 0, south: 0, east: 1, north: 80};
-  const yPad = ((bbox.north - bbox.south) / tileSize) * 1;
-  const overlappedSouth = bbox.south - yPad;
-  const overlappedNorth = bbox.north + yPad;
-  const expectedMiddleLatitude = worldToLngLat([
-    0,
-    (lngLatToMercatorWorldY(overlappedNorth) + lngLatToMercatorWorldY(overlappedSouth)) / 2
-  ])[1];
+const webglTest = device.type === 'webgl' ? test : test.skip;
+const ELEVATION = 100;
 
-  const sourceMesh = {
-    attributes: {
-      POSITION: {value: sourcePositions, size: 3},
-      TEXCOORD_0: {value: sourceTexCoords, size: 2}
+/** Builds a flat mesh on the bounds that the layer asks for, at a fixed elevation */
+class BoundsTerrainLayer extends TerrainLayer {
+  static layerName = 'BoundsTerrainLayer';
+
+  loadTerrain({bounds}) {
+    const [minX, minY, maxX, maxY] = bounds;
+    return Promise.resolve({
+      header: {
+        boundingBox: [
+          [minX, minY, ELEVATION],
+          [maxX, maxY, ELEVATION]
+        ]
+      },
+      attributes: {
+        POSITION: {
+          size: 3,
+          value: new Float32Array([
+            minX,
+            minY,
+            ELEVATION,
+            maxX,
+            minY,
+            ELEVATION,
+            maxX,
+            maxY,
+            ELEVATION,
+            minX,
+            maxY,
+            ELEVATION
+          ])
+        },
+        TEXCOORD_0: {size: 2, value: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1])}
+      },
+      indices: {size: 1, value: new Uint32Array([0, 1, 2, 0, 2, 3])}
+    }) as any;
+  }
+}
+
+for (const {title, crs, viewState, span} of [
+  {
+    title: 'UTM zone 15N',
+    crs: 'EPSG:32615',
+    viewState: {center: [-93.2, 45, 0] as [number, number, number], zoom: 10, pitch: 30},
+    // Half of the size of a mesh that is approximately 100 pixels wide
+    span: [0.05, 0.02]
+  },
+  {
+    title: 'south polar stereographic',
+    crs: '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +datum=WGS84 +units=m',
+    viewState: {center: [-60, -70, 0] as [number, number, number], zoom: 6},
+    span: [1, 0.4]
+  }
+]) {
+  test(`TerrainLayer#CustomProjectionView draws each tile at its position (${title})`, async () => {
+    const view = new CustomProjectionView({crs});
+    await view.initialize();
+    const viewport = view.makeViewport({width: 400, height: 300, viewState})!;
+    let checkedTiles = 0;
+
+    await testLayerAsync({
+      Layer: BoundsTerrainLayer,
+      viewport,
+      testCases: [
+        {
+          props: {
+            elevationData: 'terrain/{z}/{x}/{y}.png',
+            fetch: fetchTerrainFixture
+          },
+          onAfterUpdate: ({layer}) => {
+            if (!layer.isLoaded) return;
+            const meshLayers = layer.getSubLayers()[0]?.getSubLayers() as SimpleMeshLayer[];
+            expect(meshLayers.length, 'draws tiles').toBeGreaterThan(0);
+            for (const meshLayer of meshLayers) {
+              const {west, south, east, north} = (meshLayer.props as any).tile.bbox;
+              // The mesh overlaps its neighbors by one pixel
+              const marginLng = (east - west) / 100;
+              const marginLat = (north - south) / 100;
+              const positions = (meshLayer.props.mesh as any).attributes.POSITION.value;
+              for (let i = 0; i < positions.length; i += 3) {
+                const common = meshLayer.projectPosition(Array.from(positions.subarray(i, i + 3)), {
+                  autoOffset: false
+                });
+                const [lng, lat, z] = viewport.unprojectPosition(common);
+                const message = `${meshLayer.id} vertex ${i / 3}: ${lng}, ${lat}, ${z}`;
+                expect(lng, message).toBeGreaterThan(west - marginLng);
+                expect(lng, message).toBeLessThan(east + marginLng);
+                expect(lat, message).toBeGreaterThan(south - marginLat);
+                expect(lat, message).toBeLessThan(north + marginLat);
+                expect(z, message).toBeCloseTo(ELEVATION, 3);
+              }
+              checkedTiles++;
+            }
+          }
+        }
+      ],
+      onError: err => expect(err).toBeFalsy()
+    });
+    expect(checkedTiles, 'checked loaded tiles').toBeGreaterThan(0);
+  });
+
+  webglTest(`TerrainLayer#CustomProjectionView draws a mesh in its bounds (${title})`, async () => {
+    const [lng0, lat0] = viewState.center;
+    const bounds: [number, number, number, number] = [
+      lng0 - span[0],
+      lat0 - span[1],
+      lng0 + span[0],
+      lat0 + span[1]
+    ];
+    const layer = new BoundsTerrainLayer({
+      id: `terrain-mesh-${title}`,
+      elevationData: 'terrain.png',
+      bounds,
+      fetch: fetchTerrainFixture,
+      pickable: true
+    });
+    const deck = new Deck({
+      // This test picks synchronously and releases a WebGL context, so it needs a WebGL device.
+      deviceProps: {type: 'webgl', adapters: [webgl2Adapter], _reuseDevices: false},
+      width: 400,
+      height: 300,
+      useDevicePixels: false,
+      views: new CustomProjectionView({crs}),
+      viewState,
+      layers: [layer]
+    });
+    await new Promise<void>(resolve => {
+      deck.setProps({
+        onAfterRender: () => {
+          // @ts-expect-error private member
+          if (deck.layerManager && !deck.layerManager.needsUpdate() && layer.isLoaded) {
+            resolve();
+          }
+        }
+      });
+    });
+    const viewport = deck.getViewports()[0];
+    for (const [lng, lat] of [
+      [lng0, lat0],
+      [bounds[0] + span[0] / 10, bounds[1] + span[1] / 10],
+      [bounds[2] - span[0] / 10, bounds[3] - span[1] / 10]
+    ]) {
+      const [x, y] = viewport.project([lng, lat, ELEVATION]);
+      expect(deck.pickObject({x, y, radius: 0})?.layer?.id, `${lng}, ${lat}`).toBe(layer.id);
     }
-  };
-  const layer = new TerrainLayer({
-    id: 'terrain-globe-mercator',
-    elevationData: 'terrain/{z}/{x}/{y}.png',
-    texture: 'texture/{z}/{x}/{y}.png',
-    tileSize,
-    fetch: (_url, context) =>
-      Promise.resolve(context.propName === 'texture' ? sourceTexture : sourceMesh)
+    // The Deck made a WebGL context. Release it: when there are too many, the browser loses the
+    // oldest one, which the other tests use.
+    const canvas = deck.getCanvas()!;
+    expect(canvas, 'the Deck made its own canvas').not.toBe(
+      device.getDefaultCanvasContext().canvas
+    );
+    const gl = canvas.getContext('webgl2')!;
+    deck.finalize();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
   });
-  layer.context = {
-    viewport: new GlobeView().makeViewport({
-      width: 512,
-      height: 512,
-      viewState: {
-        longitude: 0,
-        latitude: 0,
-        zoom: 1
+}
+
+test('TerrainLayer#CustomProjectionView keeps the precision of large CRS coordinates', async () => {
+  // The northings of UTM zone 15N are approximately 5e6 meters at this latitude.
+  // A float32 value has a spacing of 0.5 meters there.
+  const crs = 'EPSG:32615';
+  const view = new CustomProjectionView({crs});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: 400,
+    height: 300,
+    viewState: {center: [-93.2, 45, 0], zoom: 10}
+  })!;
+  const converter = viewport.crs.converter.WGS84;
+  const [west, south, east, north] = [-93.3, 44.9, -93.1, 45.1];
+  const corners = [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north]
+  ];
+  let checkedVertices = 0;
+
+  await testLayerAsync({
+    Layer: BoundsTerrainLayer,
+    viewport,
+    testCases: [
+      {
+        props: {
+          elevationData: 'terrain.png',
+          bounds: [west, south, east, north],
+          fetch: fetchTerrainFixture
+        },
+        onAfterUpdate: ({layer}) => {
+          const meshLayer = layer.getSubLayers()[0] as SimpleMeshLayer;
+          const mesh = meshLayer?.props.mesh as any;
+          if (!layer.isLoaded || !mesh?.attributes) return;
+          // The layer uploads these values to the GPU
+          const positions = mesh.attributes.POSITION.value;
+          expect(positions, 'positions in float32').toBeInstanceOf(Float32Array);
+          const origin = meshLayer.props.coordinateOrigin;
+          for (const [i, [lng, lat]] of corners.entries()) {
+            // The mesh of the loader has float32 longitudes and latitudes
+            const expected = converter.from(
+              converter.normalize([Math.fround(lng), Math.fround(lat), ELEVATION])
+            );
+            for (let axis = 0; axis < 3; axis++) {
+              const value = positions[i * 3 + axis] + origin[axis];
+              expect(
+                Math.abs(value - expected[axis]),
+                `vertex ${i} axis ${axis}: ${value} is ${expected[axis]}`
+              ).toBeLessThan(0.001);
+            }
+            checkedVertices++;
+          }
+        }
       }
-    })
-  };
-  layer.state = {isTiled: true};
-
-  const [mesh, texture] = await layer.getTiledTerrainData({
-    index: {x: 0, y: 0, z: 1},
-    id: '0-0-1',
-    bbox,
-    zoom: 1
+    ],
+    onError: err => expect(err).toBeFalsy()
   });
-  const positions = mesh!.attributes.POSITION.value;
-
-  expect(positions, 'remap copies the loader positions').not.toBe(sourcePositions);
-  expect(mesh!.attributes.TEXCOORD_0.value, 'remap preserves source texture coordinates').toBe(
-    sourceTexCoords
-  );
-  expect(texture, 'terrain surface texture is passed through').toBe(sourceTexture);
-  expect(sourcePositions[1], 'source top row is unchanged').toBe(80);
-  expect(sourcePositions[4], 'source middle row is unchanged').toBe(40);
-  expect(sourcePositions[7], 'source bottom row is unchanged').toBe(0);
-
-  expect(positions[1], 'top row latitude follows the overlapped tile north').toBeCloseTo(
-    overlappedNorth,
-    5
-  );
-  expect(positions[4], 'middle row uses Mercator latitude instead of linear latitude').toBeCloseTo(
-    expectedMiddleLatitude,
-    5
-  );
-  expect(positions[7], 'bottom row latitude follows the overlapped tile south').toBeCloseTo(
-    overlappedSouth,
-    5
-  );
+  expect(checkedVertices, 'checked the vertices').toBe(corners.length);
 });
 
-function lngLatToMercatorWorldY(latitude: number): number {
-  const clampedLatitude = Math.max(
-    -MAX_WEB_MERCATOR_LATITUDE,
-    Math.min(MAX_WEB_MERCATOR_LATITUDE, latitude)
-  );
-  return lngLatToWorld([0, clampedLatitude])[1];
-}
+test('TerrainLayer#CustomProjectionView keeps the height range in meters', async () => {
+  // Heights in feet
+  const view = new CustomProjectionView({
+    crs: '+proj=utm +zone=15 +datum=WGS84 +units=m +vunits=ft'
+  });
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: 400,
+    height: 300,
+    viewState: {center: [-93.2, 45, 0], zoom: 10, pitch: 30}
+  })!;
+  let zRange: number[] | null = null;
+
+  await testLayerAsync({
+    Layer: BoundsTerrainLayer,
+    viewport,
+    testCases: [
+      {
+        props: {
+          elevationData: 'terrain/{z}/{x}/{y}.png',
+          fetch: fetchTerrainFixture
+        },
+        onAfterUpdate: ({layer}) => {
+          if (layer.isLoaded && layer.state.zRange) {
+            zRange = layer.state.zRange;
+          }
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+  expect(zRange, 'zRange is set').toBeTruthy();
+  // TileLayer takes zRange in meters
+  expect(zRange![0]).toBeCloseTo(ELEVATION, 3);
+  expect(zRange![1]).toBeCloseTo(ELEVATION, 3);
+});
 
 test('TerrainLayer#lodStrategy is forwarded to the tile layer', () => {
   testLayer({

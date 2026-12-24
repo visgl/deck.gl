@@ -1,7 +1,7 @@
 <html>
   <head>
     <!-- deck.gl standalone bundle -->
-    <script src="https://unpkg.com/deck.gl@^9.0.0-beta.2/dist.min.js"></script>
+    <script src="https://unpkg.com/deck.gl@^10.0.0-rc.1/dist.min.js"></script>
 
     <style type="text/css">
       body {background: #111; margin: 0; padding: 0;}
@@ -30,7 +30,8 @@ const INITIAL_VIEW_STATE = {
 const deckgl = new deck.DeckGL({
   container: 'container',
 
-  views: new deck._GlobeView(),
+  // Subdivide large polygons so that they follow the globe
+  views: new deck._GlobeView({resolution: 36}),
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [

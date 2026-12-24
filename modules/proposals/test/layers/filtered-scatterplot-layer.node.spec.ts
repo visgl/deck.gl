@@ -4,14 +4,17 @@
 
 import {readFileSync} from 'node:fs';
 import type {LayerContext} from '@deck.gl/core';
-import {FilteredScatterplotLayer} from '@deck.gl/proposals/layers';
+import {
+  FilteredScatterplotLayer,
+  type FilteredScatterplotLayerProps
+} from '@deck.gl/proposals/layers';
 import type {Buffer, Device, RenderPass} from '@luma.gl/core';
 import type {Model} from '@luma.gl/engine';
 import type {DrawCommandBuffer} from '@luma.gl/graph/api';
 import {describe, expect, test, vi} from 'vitest';
 
 function makeLayer(
-  overrides: Partial<ConstructorParameters<typeof FilteredScatterplotLayer>[0]> = {}
+  overrides: Partial<FilteredScatterplotLayerProps> = {}
 ): FilteredScatterplotLayer {
   return new FilteredScatterplotLayer({
     id: 'test-luspatial-points',
@@ -71,7 +74,7 @@ describe('FilteredScatterplotLayer resource lifecycle', () => {
     const model = {destroy: vi.fn()} as unknown as Model;
     const styleUniforms = {destroy: vi.fn()} as unknown as Buffer;
     const layer = makeLayer({positions, pointIds, drawCommands});
-    layer.state = {model, styleUniforms};
+    layer.state = {model, styleUniforms, staged: false};
 
     layer.finalizeState({} as LayerContext);
 
@@ -98,7 +101,11 @@ describe('FilteredScatterplotLayer rendering', () => {
     const pointIds = {} as Buffer;
     const setBindings = vi.fn();
     const layer = makeLayer({positions: oldPositions, pointIds: oldPointIds});
-    layer.state = {model: {setBindings} as unknown as Model, styleUniforms: {} as Buffer};
+    layer.state = {
+      model: {setBindings} as unknown as Model,
+      styleUniforms: {} as Buffer,
+      staged: false
+    };
 
     layer.updateState({
       props: {...layer.props, positions, pointIds},
@@ -127,10 +134,18 @@ describe('FilteredScatterplotLayer rendering', () => {
       highlightRadiusScale: 1.65,
       opacity: 0.75
     });
-    layer.state = {model, styleUniforms};
+    layer.state = {model, styleUniforms, staged: false};
     Object.defineProperty(layer, 'context', {value: {viewport}});
 
-    layer.draw({renderPass, shaderModuleProps: {picking: {isActive: true}}});
+    const modelDrawOptions = {pipelineParameters: {depthWriteEnabled: false}};
+    layer.draw({
+      renderPass,
+      shaderModuleProps: {picking: {isActive: true}},
+      uniforms: {},
+      parameters: {},
+      context: layer.context,
+      modelDrawOptions
+    });
 
     expect(styleUniforms.write).toHaveBeenCalledOnce();
     const style = vi.mocked(styleUniforms.write).mock.calls[0]![0] as Float32Array;
@@ -143,7 +158,7 @@ describe('FilteredScatterplotLayer rendering', () => {
     expect(style[7]).toBeCloseTo(1.65);
     expect(radiusScale).toHaveBeenCalledWith(viewport);
     expect(model.setInstanceCount).toHaveBeenCalledWith(0);
-    expect(model.draw).toHaveBeenCalledWith(renderPass);
+    expect(model.draw).toHaveBeenCalledWith(renderPass, modelDrawOptions);
     expect(drawCommands.draw).toHaveBeenCalledWith(renderPass, 3);
   });
 
@@ -156,18 +171,25 @@ describe('FilteredScatterplotLayer rendering', () => {
     } as unknown as Model;
     const styleUniforms = {write: vi.fn()} as unknown as Buffer;
     const stagedLayer = makeLayer({staged: true, drawCommands});
-    stagedLayer.state = {model, styleUniforms};
+    stagedLayer.state = {model, styleUniforms, staged: true};
     stagedLayer.updateState({
       props: stagedLayer.props,
       oldProps: {...stagedLayer.props, staged: false}
     } as never);
 
-    stagedLayer.draw({renderPass});
+    const opts = {
+      renderPass,
+      shaderModuleProps: null,
+      uniforms: {},
+      parameters: {},
+      context: stagedLayer.context
+    };
+    stagedLayer.draw(opts);
     expect(model.draw).not.toHaveBeenCalled();
     expect(drawCommands.draw).not.toHaveBeenCalled();
 
     stagedLayer.reveal();
-    stagedLayer.draw({renderPass});
+    stagedLayer.draw(opts);
     expect(model.draw).toHaveBeenCalledOnce();
     expect(drawCommands.draw).not.toHaveBeenCalled();
   });

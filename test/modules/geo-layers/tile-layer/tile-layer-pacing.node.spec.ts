@@ -5,8 +5,7 @@
 import {test, expect, vi, afterEach, type Mock} from 'vitest';
 import {WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
-import {TileLayer} from '@deck.gl/geo-layers';
-import {Tile2DLayer} from '@deck.gl/proposals/layers';
+import {TileLayer, _Tile2DLayer as Tile2DLayer} from '@deck.gl/geo-layers';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -66,7 +65,11 @@ async function setup(
     layer.context.viewport = viewport;
     layer.updateState({changeFlags} as any);
     const {tileset} = layer.state;
-    await vi.waitFor(() => expect(tileset!.tiles.every(tile => tile.isLoaded)).toBe(true));
+    await vi.waitFor(() =>
+      expect(
+        tileset!.tiles.every(tile => ('isSettled' in tile ? tile.isSettled : tile.isLoaded))
+      ).toBe(true)
+    );
     changeFlags = {viewportChanged: true};
   }
   layer.updateState({changeFlags: {}} as any);
@@ -76,7 +79,9 @@ async function setup(
     layer.renderLayers();
     return tileset!.tiles
       .filter(tile =>
-        layer instanceof TileLayer ? tile.layers : layer.state.tileLayers.has(tile.id)
+        layer instanceof TileLayer
+          ? 'layers' in tile && tile.layers
+          : layer.state.tileLayers.has(tile.id)
       )
       .map(tile => tile.id);
   };
@@ -89,7 +94,11 @@ async function setup(
     viewport = nextViewport;
     layer.context.viewport = viewport;
     layer.updateState({changeFlags: {viewportChanged: true}} as any);
-    await vi.waitFor(() => expect(tileset!.tiles.every(tile => tile.isLoaded)).toBe(true));
+    await vi.waitFor(() =>
+      expect(
+        tileset!.tiles.every(tile => ('isSettled' in tile ? tile.isSettled : tile.isLoaded))
+      ).toBe(true)
+    );
     layer.updateState({changeFlags: {}} as any);
   };
   return {getCreatedIds, setViewport, runFrame, requestAnimationFrame, cancelAnimationFrame};

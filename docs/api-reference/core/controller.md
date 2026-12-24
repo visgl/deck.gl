@@ -64,7 +64,7 @@ The constructor takes one argument:
 
 Called by the event manager to handle pointer events.
 
-See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-reference/event).
+See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-reference/types).
 
 
 #### `setProps(props)` {#setprops}
@@ -93,6 +93,12 @@ If `event` is provided, returns `false` if the event is already handled, and mar
 
 Returns `true` if the user is dragging the view.
 
+
+#### `_getTransitionTarget()` {#_gettransitiontarget}
+
+Experimental. Returns `{viewState, remainingTime}` for an active transition or `null` when idle. `remainingTime` is measured in milliseconds. Use [Deck._getTransitionTarget](./deck.md#_gettransitiontarget) to also obtain the destination viewport.
+
+`getTransitionTarget()` is deprecated. Existing controller overrides continue to work.
 
 ## Members
 

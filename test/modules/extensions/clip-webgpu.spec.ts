@@ -3,17 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {beforeEach, expect, test} from 'vitest';
-import type {ShaderPlugin} from '@luma.gl/shaders';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Deck, OrthographicView, MapView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {BrushingExtension, ClipExtension} from '@deck.gl/extensions';
 import {luma, Texture, Buffer} from '@luma.gl/core';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
-
-const hasWebGPUBrushing = new BrushingExtension()
-  .getShaders()
-  .plugins?.some((plugin: ShaderPlugin) => Boolean(plugin.module?.source));
 
 // Pixel assertions exercise AttributeManager -> Model reflection -> generated WGSL inputs/varyings.
 test.for([
@@ -25,12 +20,7 @@ test.for([
   {clipByInstance: false, reverse: true, compose: true}
 ])(
   'ClipExtension#WebGPU clipping modes and optional Brushing composition (%j)',
-  async ({clipByInstance, reverse, compose}, context) => {
-    // This PR is independent of the Brushing WebGPU port. Run the integration
-    // regression when that implementation is present (including combined-branch validation).
-    if (compose && !hasWebGPUBrushing) {
-      context.skip('Requires the Brushing ShaderPlugin port');
-    }
+  async ({clipByInstance, reverse, compose}) => {
     const container = document.createElement('div');
     container.style.cssText = 'position:absolute;top:0;left:0;width:128px;height:128px';
     document.body.appendChild(container);
@@ -203,10 +193,7 @@ test.each([true, false])(
     });
     const errors: Error[] = [];
     manager.setProps({onError: error => errors.push(error)});
-    const extensions = [
-      ...(hasWebGPUBrushing ? [new BrushingExtension()] : []),
-      new ClipExtension()
-    ];
+    const extensions = [new BrushingExtension(), new ClipExtension()];
     device.handle.pushErrorScope('validation');
     try {
       manager.setLayers([
@@ -307,7 +294,7 @@ test.each([true, false])(
               attribute => attribute.name === 'brushingTargets'
             ),
             layer.id
-          ).toBe(Boolean(hasWebGPUBrushing));
+          ).toBe(true);
         }
       }
       await Promise.all(compilationChecks);
