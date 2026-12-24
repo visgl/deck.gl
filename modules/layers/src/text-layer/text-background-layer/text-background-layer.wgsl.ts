@@ -231,7 +231,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     var extensionColor = fragColor;
     DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
     // Color filters may discard, but must not alter the picking payload.
-    return vec4<f32>(varyings.pickingColor, 1.0);
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
   }
 
   DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);

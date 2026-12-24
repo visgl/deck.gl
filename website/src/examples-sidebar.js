@@ -57,7 +57,12 @@ const sidebars = {
     {
       type: 'category',
       label: 'Views',
-      items: ['multi-view', 'globe-view', 'plot', 'orthographic-view']
+      items: ['multi-view', 'globe-view', 'custom-projection-view', 'plot', 'orthographic-view']
+    },
+    {
+      type: 'category',
+      label: 'Data',
+      items: ['wind']
     },
     {
       type: 'category',
