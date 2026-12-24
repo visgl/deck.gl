@@ -1,71 +1,108 @@
 ---
-description: "deck.gl maps large datasets to GPU-rendered layers, drawn through views over optional base maps."
+title: deck.gl documentation
+sidebar_label: Introduction
+description: "What deck.gl is, how layers and views work, how to install it, and where to find each guide, the API reference, and older versions of the docs."
+hide_table_of_contents: true
 ---
 
-# Introduction
-  
-<p align="center">
-  These docs are for
-  &nbsp;
-  <a href="https://github.com/visgl/deck.gl/blob/9.1-release/docs/README.md">
-    <img alt="deck.gl v9.1 documentation" src="https://img.shields.io/badge/deck.gl-v9.1-brightgreen.svg?style=flat-square" />
-  </a>
-  <br />
-  Looking for an old version?
-  &nbsp;
-  <a href="https://github.com/visgl/deck.gl/blob/8.9-release/docs/README.md">
-    <img alt="deck.gl v8.x documentation" src="https://img.shields.io/badge/deck.gl-v8.x-green.svg?style=flat-square" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/visgl/deck.gl/blob/7.3-release/docs/README.md">
-    <img alt="deck.gl v7.x documentation" src="https://img.shields.io/badge/deck.gl-v7.x-green.svg?style=flat-square" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/visgl/deck.gl/blob/6.4-release/docs/README.md">
-    <img alt="deck.gl v6.x documentation" src="https://img.shields.io/badge/deck.gl-v6.x-green.svg?style=flat-square" />
-  </a>
-</p>
+import DocsVersion from '@site/src/components/introduction/docs-version';
+import LayerStack from '@site/src/components/introduction/layer-stack';
+import styles from '@site/src/components/introduction/introduction.module.css';
 
-deck.gl is designed to simplify high-performance, WebGPU/WebGL2 based visualization of large data sets. Users can quickly get impressive visual results with minimal effort by composing existing layers, or leverage deck.gl's extensible architecture to address custom needs.
+<div className={styles.page}>
+<div className={styles.lead}>
+<div>
 
-deck.gl maps **data** (typically in the form of arrays of JSON objects or binary data columns) into a stack of visual **layers** - e.g. icons, polygons, texts; and lets the application render these through various **views**: e.g. map, first-person, orthographic.
+# deck.gl documentation
 
-deck.gl handles a number of challenges out of the box:
+deck.gl draws large datasets on the GPU. Use it to add maps, globes, and 3D scenes to a web page.
 
-* Performant rendering of large data sets
-* Interactive event handling such as picking, highlighting and filtering
-* Cartographic projections and integration with major basemap providers including Maplibre, Google Maps, Mapbox, and Esri ArcGIS
-* A catalog of proven, well-tested layers
+<div className={styles.actions}>
 
-deck.gl is designed to be highly customizable. All layers come with flexible APIs to allow programmatic control of each aspect of the rendering. All core classes are easily extendable by the users to address custom use cases.
+[Get started](./get-started/getting-started.md) [Browse the examples](https://deck.gl/examples)
 
+</div>
+<div className={styles.version}>
 
-## Flavors
+These docs are for <DocsVersion />. Read [what's new](./whats-new.md), or [upgrade your app](./upgrade-guide.md).
 
-### Script Tag
+Older docs: [9.4](https://github.com/visgl/deck.gl/blob/9.4-release/docs/README.md), [8.9](https://github.com/visgl/deck.gl/blob/8.9-release/docs/README.md), [7.3](https://github.com/visgl/deck.gl/blob/7.3-release/docs/README.md), [6.4](https://github.com/visgl/deck.gl/blob/6.4-release/docs/README.md)
 
-```html
-<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+</div>
+
+## How deck.gl works
+
+deck.gl draws your data as a stack of **layers**. Each layer takes one dataset and draws it in one way, such as circles, paths, polygons, text, or terrain.
+
+This example draws Mount Rainier with four layers. deck.gl draws them in the order of the list, so the earthquakes are at the bottom of the stack.
+
+```js
+new Deck({layers: [
+  new ScatterplotLayer({data: quakes}),
+  new TerrainLayer({elevationData}),
+  new GeoJsonLayer({data: glaciers}),
+  new PathLayer({data: trails})
+]});
 ```
 
-- [Get started](./get-started/using-standalone.md#using-the-scripting-api)
-- [Full examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/scripting)
+The example leaves out the camera and the styling. It also leaves out the [`TerrainExtension`](./api-reference/extensions/terrain-extension.md), which fits the glaciers and the trails to the shape of the mountain.
 
-### NPM Module
+A **view** is the camera. It can show the layers on a flat map, on a globe, in first person, or in a 2D or 3D scene that has no map.
+
+</div>
+<LayerStack />
+</div>
+
+## Why choose deck.gl
+
+<div className={`${styles.guides} ${styles.reasons}`}>
+
+- **It draws large datasets fast.**<br />The GPU does the drawing. On a 2015 MacBook Pro, most basic layers draw about one million items at 60 frames per second.
+- **You can start with little code.**<br />Combine layers from the catalog to make your first map. When you need more control, change their props, extend a layer class, or write your own shaders.
+- **Products you know use it.**<br />[Google Maps](https://developers.google.com/maps/documentation/javascript/deckgl-overlay-view) and [CARTO](https://docs.carto.com/carto-for-developers/) document deck.gl as a way to draw data on a map. [kepler.gl](https://kepler.gl) and [Streamlit](https://docs.streamlit.io/develop/api-reference/charts/st.pydeck_chart) draw their maps with it. See more in the [showcase](https://deck.gl/showcase).
+- **It is proven and tested.**<br />deck.gl 1.0 came out in 2016. In 2026, npm counted more than 40 million downloads. Automated tests draw the layers and compare them with more than 200 reference images.
+- **It is ready for WebGPU.**<br />A standalone deck.gl app uses WebGPU when the browser supports it, and WebGL2 when it doesn't.
+- **It belongs to an open foundation.**<br />deck.gl is part of the [OpenJS Foundation](https://openjsf.org) and has the MIT license. More than 300 people have contributed code.
+
+</div>
+
+## What you can do with deck.gl
+
+<div className={styles.guides}>
+
+- [Load your data](./developer-guide/loading-data.md)<br />Pass an array of objects, binary data, an Apache Arrow table, or the URL of a JSON file.
+- [Choose a layer](./api-reference/layers/README.md)<br />The catalog has layers for points, lines, polygons, icons, text, heatmaps, map tiles, terrain, and 3D models. Set the props of a layer to control its color, size, and shape.
+- [Add a base map](./get-started/using-with-map.md)<br />Draw layers on a map from MapLibre, Mapbox, Google Maps, or ArcGIS. deck.gl follows the camera of the map.
+- [Set up views](./developer-guide/views.md)<br />Show several views on one page, such as a main map and a small overview map.
+- [Respond to the pointer](./developer-guide/interactivity.md)<br />Find the object under the pointer, highlight it, or show a tooltip. To show and hide objects by their values, use the [`DataFilterExtension`](./api-reference/extensions/data-filter-extension.md).
+- [Keep your app fast](./developer-guide/performance.md)<br />Update a large dataset without a delay, and find what slows down your app.
+- [Use React](./get-started/using-with-react.md)<br />Write layers, views, and widgets as JSX.
+- [Write a layer](./developer-guide/custom-layers/README.md)<br />Combine layers, extend a layer class, or write your own shaders.
+- [Check WebGPU support](./developer-guide/webgpu.md)<br />The guide lists the layers and the features that work with WebGPU and with WebGL2.
+- [Look up the API](./api-reference/core/deck.md)<br />The reference lists the props and the methods of each class.
+
+</div>
+
+## Install deck.gl {#flavors}
+
+### npm {#npm-module}
 
 ```bash
 npm install deck.gl
 ```
 
-#### Pure JS
+The `deck.gl` package includes the layers, the views, and the React components. You can also [install only the packages that you need](./get-started/getting-started.md#selectively-install-dependencies).
 
-- [Get started](./get-started/using-standalone.md)
-- [Full examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js)
+- **JavaScript.** Read the [JavaScript guide](./get-started/using-standalone.md) or copy a [JavaScript example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js).
+- **React.** Read the [React guide](./get-started/using-with-react.md) or copy a [React example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react).
 
-#### React
+### Script tag
 
-- [Get started](./get-started/using-with-react.md)
-- [Full examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react)
+```html
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+```
+
+Add this tag to an HTML file to use deck.gl without a build step. Read the [scripting guide](./get-started/using-standalone.md#using-the-scripting-api) or copy a [scripting example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/scripting).
 
 ### Python
 
@@ -73,41 +110,42 @@ npm install deck.gl
 pip install pydeck
 ```
 
-- [Get started](https://pydeck.gl/en/latest/installation.html)
-- [Examples](https://pydeck.gl/)
+pydeck draws deck.gl maps from Python. Read the [pydeck install guide](https://pydeck.gl/en/latest/installation.html) or browse the [pydeck examples](https://pydeck.gl/).
 
-## Ecosystem
+## Other vis.gl libraries {#ecosystem}
 
-deck.gl is the core framework in the **[vis.gl](http://vis.gl)** framework suite. To prevent the deck.gl code base from becoming an unmaintainable monolith, deck.gl relies on other official vis.gl companion frameworks for important functional areas such as data loading, low-level GPU access, and geospatial math:
+deck.gl is the core library of the [vis.gl](https://vis.gl) suite. Data loading, GPU access, map math, and the React components for base maps are in separate libraries. The split keeps the deck.gl code base small. You can also use each library without deck.gl.
 
-| Framework                                                           | Description                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **[react-map-gl](https://visgl.github.io/react-map-gl/)**           | A React wrapper around Mapbox GL which works seamlessly with deck.gl. There are two integration modes to choose from depending on which features you need, see [Using With Mapbox](./developer-guide/base-maps/using-with-mapbox.md#react-map-gl) for details. |
-| **[react-google-maps](https://visgl.github.io/react-google-maps/)** | A React wrapper around Google Maps which works seamlessly with deck.gl.                                                                                                                                                                                        |
-| **[loaders.gl](https://loaders.gl)**                                | Suite of framework-independent loaders for file formats focused on visualization of big geospatial data.                                                                                                                                                       |
-| **[luma.gl](https://luma.gl/)**                                     | A general purpose WebGPU/WebGL2 library designed to be interoperable with other WebGPU/WebGL2 libraries. luma.gl can work with WebGL contexts created by other libraries.                                                                                      |
-| **[math.gl](https://visgl.github.io/math.gl/)**                     | A 3D + geospatial math library.                                                                                                                                                                                                                                |
-### Community Add-Ons
+| Library | What it does |
+| --- | --- |
+| [react-map-gl](https://visgl.github.io/react-map-gl/) | Adds Mapbox and MapLibre maps to a React app. deck.gl can draw above the map or between its layers. To choose, read [Using with Mapbox](./developer-guide/base-maps/using-with-mapbox.md#integration-modes). |
+| [react-google-maps](https://visgl.github.io/react-google-maps/) | Adds Google Maps to a React app. deck.gl can draw layers on the map. |
+| [loaders.gl](https://loaders.gl) | Loads files for visualization, with a focus on large geospatial datasets. It works with any framework. |
+| [luma.gl](https://luma.gl) | Draws and computes on the GPU with WebGPU and WebGL2. It can use a WebGL2 context that another library created. |
+| [math.gl](https://visgl.github.io/math.gl/) | Has the math for 3D and geospatial apps. |
 
-A source of "semi-official" extension modules for deck.gl can be found in the [deck.gl-community](https://visgl.github.io/deck.gl-community/) repository, including experimental layer packs such as editable layers and graph layers, additional base map integrations, etc.
+### Community add-ons
 
-### Third-Party Bindings
+The [deck.gl-community](https://visgl.github.io/deck.gl-community/) repository has more modules for deck.gl. They include editable layers, graph layers, and support for more base maps. Some of the modules are experimental.
 
-The following is a list of third-party bindings of deck.gl to other languages. Note the project maintainers may not always keep up with the latest deck.gl releases.
+### Bindings for other languages {#third-party-bindings}
 
-| Language                            | Project URL                                                                      |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| **R**                               | [mapdeck](https://symbolixau.github.io/mapdeck/articles/mapdeck.html)                    |
-| **C++**                             | [deck.gl-native](https://github.com/UnfoldedInc/deck.gl-native)                          |
-| **[Vega](https://vega.github.io/)** | [vega-deck.gl](https://github.com/microsoft/SandDance/tree/master/packages/vega-deck.gl) |
-| **Python**                          | [Lonboard](https://github.com/developmentseed/lonboard)                                  |
+Other teams maintain these projects. A project may not support the latest version of deck.gl.
 
+| Language | Project |
+| --- | --- |
+| Python | [Lonboard](https://github.com/developmentseed/lonboard) |
+| R | [mapdeck](https://symbolixau.github.io/mapdeck/articles/mapdeck.html) |
+| C++ | [deck.gl-native](https://github.com/UnfoldedInc/deck.gl-native) |
+| [Vega](https://vega.github.io/) | [vega-deck.gl](https://github.com/microsoft/SandDance/tree/master/packages/vega-deck.gl) |
 
+## Community and governance {#governance}
 
-## Governance
+deck.gl is a leading project in [Open Visualization](https://www.openvisualization.org/), a collaboration space of the OpenJS Foundation.
 
-deck.gl is part of the [OpenJS Foundation](https://openjsf.org), and is a leading framework in OpenJS's [Open Visualization](https://www.openvisualization.org/) collaboration space, with a strong community of contributors and users.
+- To ask a question or talk with other users, join the [Slack workspace](https://slack-invite.openjsf.org/).
+- The community meets every two weeks and has a collaborator summit every year. Both are open to everyone. The dates are announced in Slack.
+- To report a bug or change the code, read the [contributing guide](./contributing.md).
+- To learn how the project makes decisions, read the [technical charter and the governance guidelines](https://github.com/visgl/tsc).
 
-- Find our Technical Charter and Community Governance Guidelines [here](https://github.com/visgl/tsc).
-- Join our [Slack workspace](https://slack-invite.openjsf.org/) for learning and discussions.
-- Our **bi-weekly meetings** and **yearly collaborator summits** are open to everyone and are announced in the slack channel.
+</div>

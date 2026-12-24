@@ -1,0 +1,243 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+.page {
+  --ifm-code-font-size: var(--text-code);
+  --ifm-leading: 1rem;
+  --ifm-pre-padding: 1.25rem;
+  --ifm-table-head-background: none;
+  --ifm-table-stripe-background: none;
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+.page h1 {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-display);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.page h2 {
+  margin: 5rem 0 0.75rem;
+  font-size: var(--text-title);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.page h3 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.page p {
+  max-width: 44rem;
+  margin-bottom: 0.75rem;
+  text-wrap: pretty;
+}
+
+.page ul li {
+  max-width: 44rem;
+}
+
+.page :not(pre) > code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.page :global(.theme-code-block) {
+  box-shadow: none;
+}
+
+.version p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.actions p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin: 1.75rem 0 2rem;
+}
+
+.actions a {
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.actions a:hover {
+  color: var(--link);
+}
+
+.actions a:first-child {
+  padding-inline: 2.25rem;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.actions a:first-child:hover {
+  background: var(--link-hover);
+}
+
+:global([data-theme='light']) .actions a:first-child:hover {
+  color: var(--paper);
+}
+
+/* Words and code on the left, with the picture they describe on the right. */
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: 3rem;
+}
+
+.lead h2 {
+  margin-top: 3.5rem;
+}
+
+.stack {
+  margin: 0;
+}
+
+.stack > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+}
+
+.stack img {
+  align-self: center;
+  width: 100%;
+  height: auto;
+}
+
+:global([data-theme='light']) .dark,
+:global([data-theme='dark']) .light {
+  display: none;
+}
+
+/* Each name sits beside its layer. */
+.stack ol {
+  display: grid;
+  grid-template-rows: 27fr 23fr 25fr 25fr;
+  align-items: center;
+  width: 8.5rem;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+  list-style: none;
+}
+
+.stack li + li {
+  margin-top: 0;
+}
+
+.page .stack code {
+  font-size: inherit;
+}
+
+.stack figcaption {
+  margin-top: 1rem;
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+}
+
+.guides ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 3rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guides li + li {
+  margin-top: 0;
+}
+
+.guides li {
+  color: var(--ink-muted);
+}
+
+.reasons ul {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.reasons strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.guides li > a:first-child {
+  font-weight: 500;
+}
+
+.page table {
+  display: table;
+  width: 100%;
+  margin: 1.5rem 0;
+}
+
+.page tr {
+  border: 0;
+  background: none;
+}
+
+.page th,
+.page td {
+  padding: 0.625rem 1rem 0.625rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.page th {
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  font-weight: 400;
+}
+
+.page td:first-child {
+  width: 12rem;
+}
+
+@media (max-width: 1200px) {
+  .reasons ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    --ifm-code-font-size: var(--text-fine);
+    --ifm-pre-padding: 0.875rem;
+  }
+
+  .page h2 {
+    margin-top: 4rem;
+  }
+
+  .guides ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+}
