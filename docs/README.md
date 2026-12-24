@@ -81,7 +81,7 @@ Combine layers from the catalog to make your first map. When you need more contr
 
 ### It is proven and tested
 
-deck.gl 1.0 came out in 2016. In 2026, npm counted more than 40 million downloads. Automated tests draw the layers and compare them with more than 200 reference images.
+deck.gl 1.0 came out in 2016. In 2026, npm counted more than 40 million downloads of `@deck.gl/core`. Automated tests draw the layers and compare them with more than 200 reference images.
 
 </div>
 <div>
