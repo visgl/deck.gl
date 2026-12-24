@@ -4,6 +4,7 @@
 
 import Layer, {UpdateParameters} from './layer';
 import debug from '../debug/index';
+import {deepEqual} from '../utils/deep-equal';
 import {flatten} from '../utils/flatten';
 import {packNormalizedColor} from '../utils/color';
 
@@ -13,11 +14,97 @@ import type {FilterContext} from '../passes/layers-pass';
 import type {LayersList, LayerContext} from './layer-manager';
 import type {CompositeLayerProps, Accessor, AccessorContext, Color} from '../types/layer-props';
 import {ConstructorOf} from '../types/types';
+import type {DefaultProps} from '../lifecycle/prop-types';
 import {
   ACCESSOR_QUERIES_SYMBOL,
   PROP_TYPES_SYMBOL,
   ROW_ACCESSOR_COLUMNS_SYMBOL
 } from '../lifecycle/constants';
+
+/** Returns `true` for an object literal or `Object.create(null)`, which is safe to compare by its keys */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** Returns `true` if both objects have the same keys and `isEqual` holds for each pair of values */
+function keysEqual(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  isEqual: (valueA: unknown, valueB: unknown, key: string) => boolean
+): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) {
+    return false;
+  }
+  return keys.every(
+    key => Object.prototype.hasOwnProperty.call(b, key) && isEqual(a[key], b[key], key)
+  );
+}
+
+/**
+ * Overriding props that the sub layer compares by value, and how many levels deep. Values that are
+ * equal to this depth change nothing in the sub layer.
+ */
+const SUB_LAYER_COMPARE_DEPTH: Record<string, number> = {
+  parameters: 2,
+  updateTriggers: 2,
+  extensions: 1
+};
+
+/**
+ * Compares one overriding prop value. Plain arrays and plain objects of primitives, such as a color,
+ * are equal when their elements are. If an element is itself an object, such as a row or a buffer,
+ * its contents may have changed in place, and a new array or object around it is how an application
+ * says so. Such values, `data` and anything else are compared by reference.
+ */
+function overridingValueEqual(a: unknown, b: unknown, propName: string): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (propName === 'data') {
+    return false;
+  }
+  if (propName in SUB_LAYER_COMPARE_DEPTH) {
+    return deepEqual(a, b, SUB_LAYER_COMPARE_DEPTH[propName]);
+  }
+  const isSamePrimitive = (elementA: unknown, elementB: unknown) =>
+    elementA === elementB && (elementA === null || typeof elementA !== 'object');
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((element, i) => isSamePrimitive(element, b[i]));
+  }
+  return isPlainObject(a) && isPlainObject(b) && keysEqual(a, b, isSamePrimitive);
+}
+
+/**
+ * Compares two `_subLayerProps` values by sub layer id and then by prop, so that an equal
+ * object that an application creates on every render is not a change.
+ */
+function subLayerPropsEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) {
+    return false;
+  }
+  return keysEqual(
+    a,
+    b,
+    (propsA, propsB) =>
+      propsA === propsB ||
+      (isPlainObject(propsA) &&
+        isPlainObject(propsB) &&
+        keysEqual(propsA, propsB, overridingValueEqual))
+  );
+}
+
+/** Prop types shared by every composite layer */
+const defaultProps: DefaultProps<CompositeLayerProps> = {
+  _subLayerProps: {type: 'object', value: null, optional: true, equal: subLayerPropsEqual}
+};
 
 const TRACE_RENDER_LAYERS = 'compositeLayer.renderLayers';
 
@@ -25,6 +112,8 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
   PropsT & Required<CompositeLayerProps>
 > {
   static layerName: string = 'CompositeLayer';
+  /** Prop types shared by every composite layer, merged into each subclass's `defaultProps` */
+  static defaultProps = defaultProps;
 
   /** `true` if this layer renders other layers */
   get isComposite(): boolean {
@@ -218,13 +307,16 @@ export default abstract class CompositeLayer<PropsT extends {} = {}> extends Lay
       operation
     };
 
-    const overridingSublayerProps =
+    let overridingSublayerProps =
       overridingProps && sublayerProps.id && overridingProps[sublayerProps.id];
     const overridingSublayerTriggers =
       overridingSublayerProps && overridingSublayerProps.updateTriggers;
     const sublayerId = sublayerProps.id || 'sublayer';
 
     if (overridingSublayerProps) {
+      // Wrap accessors in a copy. The application's object keeps its own functions, so the
+      // next render compares them with the same functions.
+      overridingSublayerProps = {...overridingSublayerProps};
       const propTypes = this.props[PROP_TYPES_SYMBOL];
       const subLayerPropTypes = sublayerProps.type ? sublayerProps.type._propTypes : {};
       for (const key in overridingSublayerProps) {
