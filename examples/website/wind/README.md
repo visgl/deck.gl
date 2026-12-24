@@ -22,7 +22,7 @@ npm start
 
 ### Data format
 
-`public/wind` has one image for every 3 hours from 00:00 UTC on 26 October to 00:00 UTC on 30 October 2025, when Hurricane Melissa crossed Jamaica, Cuba and the Bahamas. Each image is a gray grid with one pixel for every 0.25° of longitude and latitude, starting at 90°N, 0°E. The upper half is the eastward wind and the lower half is the northward wind, 10 m above the ground. Black is -64 m/s and white is 64 m/s. The shader blends the two images around the current time.
+The data is in [deck.gl Example Data](https://github.com/visgl/deck.gl-data/tree/master/examples/wind/hurricane-melissa). It has one image for every 3 hours from 00:00 UTC on 26 October to 00:00 UTC on 30 October 2025, when Hurricane Melissa crossed Jamaica, Cuba and the Bahamas. Each image is a gray grid with one pixel for every 0.25° of longitude and latitude, starting at 90°N, 0°E. The upper half is the eastward wind and the lower half is the northward wind, 10 m above the ground. Black is -64 m/s and white is 64 m/s. The shader blends the two images around the current time.
 
 The wind is from [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (public domain). The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) (public domain), simplified to about 3 km.
 

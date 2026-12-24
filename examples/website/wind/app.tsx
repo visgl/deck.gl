@@ -17,9 +17,9 @@ import type {Device} from '@luma.gl/core';
 
 import DeckWindLayer from './wind-layer';
 
-// TODO: move the files to visgl/deck.gl-data. The website page has no wind until then.
 /** Folder with the land and one wind image for every 3 hours. */
-const DATA_URL = 'wind';
+const DATA_URL =
+  'https://raw.githubusercontent.com/visgl/deck.gl-data/df20ddcb9a6edd926a451fd8ae4f2f0f4db78173/examples/wind/hurricane-melissa'; // eslint-disable-line
 /** 26 October 2025. */
 const START_TIME = Date.UTC(2025, 9, 26);
 /** Hours of weather from one image to the next. */

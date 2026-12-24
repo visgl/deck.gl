@@ -84,7 +84,7 @@ fn advect(position: vec3<f32>, wind: vec2<f32>, seconds: f32) -> vec3<f32> {
   return normalize(position + (east * wind.x + north * wind.y) * settings.speedScale * seconds);
 }
 
-// A random point, even by area, in the visible part of the globe
+// A random point, evenly spread out in the visible part of the globe
 fn spawn(seed: u32) -> vec3<f32> {
   let cosine = mix(settings.minCosine, 1.0, random(seed));
   let angle = 2.0 * PI * random(seed + 1u);

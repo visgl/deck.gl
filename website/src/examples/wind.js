@@ -24,8 +24,8 @@ class WindDemo extends Component {
     return (
       <div>
         <p>
-          Wind 10 m above the ground from 26 to 30 October 2025. A compute shader moves the
-          particles, and LineLayer draws them from the same GPU buffers.
+          Wind 10 m above the ground from 26 to 30 October 2025. A compute shader simulates
+          particles, and a LineLayer draws them from the same GPU buffers.
         </p>
         <p>
           Blue is light wind, teal is about 12 m/s and amber is a storm of 25 m/s or more. Zoom in
