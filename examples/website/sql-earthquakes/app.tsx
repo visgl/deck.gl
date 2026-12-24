@@ -38,7 +38,7 @@ const SQL_FUNCTIONS = [POWER];
 
 /** Lists the columns of the row under the pointer. `object` is an Arrow row of the query's result. */
 function getTooltip({object}: PickingInfo) {
-  const columns = object && Object.entries(object.toJSON());
+  const columns: [string, unknown][] | undefined = object && Object.entries(object.toJSON());
   return columns && columns.map(([name, value]) => `${name} ${value}`).join('\n');
 }
 
