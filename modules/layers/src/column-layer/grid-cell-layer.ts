@@ -31,6 +31,7 @@ export default class GridCellLayer<DataT = any, ExtraPropsT extends {} = {}> ext
   static layerName = 'GridCellLayer';
   static defaultProps = defaultProps;
 
+  /** Draws each cell as a box without a bottom face, so zero-height cells stay lit. */
   protected _updateGeometry() {
     const geometry = new GridCellGeometry();
     this._setFillGeometry(geometry);

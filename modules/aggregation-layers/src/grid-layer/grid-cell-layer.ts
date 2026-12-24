@@ -104,6 +104,7 @@ export class GridCellLayer<ExtraPropsT extends {} = {}> extends ColumnLayer<
     this.state.colorTexture?.destroy();
   }
 
+  /** Draws each cell as a box without a bottom face, so zero-height cells stay lit. */
   protected _updateGeometry() {
     const geometry = new GridCellGeometry();
     this._setFillGeometry(geometry);
