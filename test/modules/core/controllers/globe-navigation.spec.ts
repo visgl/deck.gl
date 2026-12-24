@@ -70,20 +70,23 @@ function playTransition(controller, onFrame = () => {}) {
 }
 
 // Characterization values from #10298's locked pan, before #10598 removed that path.
-// [latitude, longitude, pan offset, expected longitude, latitude and zoom]
+// Rotating the camera and the screen drag together must follow the same geographic path.
+// [bearing, latitude, longitude, pan offset, expected longitude, latitude and zoom]
 test.each([
-  [-75, 0, [80, 40], [-7.368659198256055, -73.99256541637756, 3.0914803297151443]],
-  [0, 0, [80, 40], [-7.872233702373929, 3.890096841116076, 2.9966722242700756]],
-  [75, 0, [80, 40], [-8.41004469276098, 76.00617245907846, 2.901974064385081]],
-  [45, 179, [-120, 0], [-169.21902754903826, 45, 3]]
+  [0, -75, 0, [80, 40], [-7.368659198256055, -73.99256541637756, 3.0914803297151443]],
+  [0, 0, 0, [80, 40], [-7.872233702373929, 3.890096841116076, 2.9966722242700756]],
+  [0, 75, 0, [80, 40], [-8.41004469276098, 76.00617245907846, 2.901974064385081]],
+  [90, 75, 0, [40, -80], [-8.41004469276098, 76.00617245907846, 2.901974064385081]],
+  [0, 45, 179, [-120, 0], [-169.21902754903826, 45, 3]]
 ])(
-  'GlobeState map pan keeps the locked v9 trajectory at %s',
-  (latitude, longitude, [dx, dy], expected) => {
+  'GlobeState map pan keeps the locked v9 trajectory at bearing %s and latitude %s',
+  (bearing, latitude, longitude, [dx, dy], expected) => {
     const makeViewport = props => new GlobeViewport(props);
     const state = new GlobeState({
       ...VIEW_STATE,
       latitude,
       longitude,
+      bearing,
       zoom: 3,
       navigation: 'map',
       makeViewport
@@ -95,7 +98,7 @@ test.each([
     [props.longitude, props.latitude, props.zoom].forEach((value, index) => {
       expect(value).toBeCloseTo(expected[index], 10);
     });
-    expect(props.bearing).toBe(0);
+    expect(props.bearing).toBe(bearing);
   }
 );
 
