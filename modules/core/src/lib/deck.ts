@@ -556,7 +556,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   /** Stop rendering and dispose all resources */
   finalize() {
     this._restoreDeviceResizeHandler();
-    this._setKeyListeners(false);
+    this._setKeyListeners(null);
 
     this.animationLoop?.stop();
     this.animationLoop?.destroy();
@@ -1699,10 +1699,10 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   // request and only do it once on the next animation frame.
   /** Internal use only: event handler for pointerdown */
   _onPointerMove = (event: MjolnirPointerEvent) => {
-    this._updateModifierKeys(event);
-    this._setKeyListeners(event.type !== 'pointerleave');
-    const {_pickRequest} = this;
     const canvasId = this._getCanvasIdFromEvent(event);
+    this._updateModifierKeys(event);
+    this._setKeyListeners(event.type === 'pointerleave' ? null : this._getCanvasWindow(canvasId));
+    const {_pickRequest} = this;
     if (event.type === 'pointerleave') {
       _pickRequest.x = -1;
       _pickRequest.y = -1;
@@ -1797,29 +1797,37 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /**
-   * Attaches or detaches the window listeners that follow modifier keys from the keyboard, so that
-   * pressing a key without moving the pointer updates the cursor. Listens on a window because
-   * mjolnir.js receives key events only while the canvas has focus. It is the canvas's own window,
-   * which differs from the global `window` when the canvas is in an iframe or popup. The listeners
-   * capture events, so that a focused element that stops their propagation does not hide them.
+   * Returns the window of the canvas that produced a pointer event. It differs from the global
+   * `window` when the canvas is in an iframe or popup, and between canvases in multi-canvas mode.
    */
-  private _setKeyListeners(enabled: boolean): void {
-    if (enabled === Boolean(this._keyListenerWindow)) {
+  private _getCanvasWindow(canvasId?: string): Window {
+    const canvas = this._canvasManager.getTarget(canvasId)?.canvas ?? this.canvas;
+    return canvas?.ownerDocument.defaultView ?? window;
+  }
+
+  /**
+   * Moves the window listeners that follow modifier keys from the keyboard to `targetWindow`, or
+   * detaches them when it is `null`, so that pressing a key without moving the pointer updates the
+   * cursor. Listens on a window because mjolnir.js receives key events only while the canvas has
+   * focus. The listeners capture events, so that a focused element that stops their propagation
+   * does not hide them.
+   */
+  private _setKeyListeners(targetWindow: Window | null): void {
+    const previousWindow = this._keyListenerWindow;
+    if (targetWindow === previousWindow) {
       return;
     }
-    if (enabled) {
-      const targetWindow = this.canvas?.ownerDocument.defaultView ?? window;
+    if (previousWindow) {
+      previousWindow.removeEventListener('keydown', this._onKeyChange, {capture: true});
+      previousWindow.removeEventListener('keyup', this._onKeyChange, {capture: true});
+      previousWindow.removeEventListener('blur', this._onWindowBlur, {capture: true});
+    }
+    if (targetWindow) {
       targetWindow.addEventListener('keydown', this._onKeyChange, {capture: true});
       targetWindow.addEventListener('keyup', this._onKeyChange, {capture: true});
       targetWindow.addEventListener('blur', this._onWindowBlur, {capture: true});
-      this._keyListenerWindow = targetWindow;
-    } else {
-      const targetWindow = this._keyListenerWindow!;
-      targetWindow.removeEventListener('keydown', this._onKeyChange, {capture: true});
-      targetWindow.removeEventListener('keyup', this._onKeyChange, {capture: true});
-      targetWindow.removeEventListener('blur', this._onWindowBlur, {capture: true});
-      this._keyListenerWindow = null;
     }
+    this._keyListenerWindow = targetWindow;
   }
 
   /** Updates the modifier key states from a `keydown` or `keyup` event */

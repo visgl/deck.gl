@@ -1715,6 +1715,77 @@ test('Deck#modifier keys are read from the window of the canvas', async () => {
   iframe.remove();
 });
 
+test('Deck#modifier keys are read from the window of the canvas under the pointer', async () => {
+  const canvasA = document.createElement('canvas');
+  canvasA.id = 'deck-test-modifier-keys-canvas-a';
+  document.body.appendChild(canvasA);
+  const canvasB = document.createElement('canvas');
+  canvasB.id = 'deck-test-modifier-keys-canvas-b';
+  document.body.appendChild(canvasB);
+
+  const deck = new Deck({
+    width: 1,
+    height: 1,
+    _canvases: [canvasA, canvasB],
+    initialViewState: {
+      left: {longitude: 0, latitude: 0, zoom: 1},
+      right: {longitude: 0, latitude: 0, zoom: 1}
+    },
+    views: [
+      new MapView({id: 'left', canvasId: canvasA.id}),
+      new MapView({id: 'right', canvasId: canvasB.id})
+    ],
+    layers: [],
+    getCursor: ({shiftKey}) => (shiftKey ? 'crosshair' : 'grab')
+  });
+
+  await waitForRender(deck);
+  const iframe = document.createElement('iframe');
+  document.body.appendChild(iframe);
+  const iframeWindow = iframe.contentWindow!;
+  // Places the first canvas in the iframe's document without recreating the device
+  Object.defineProperty(canvasA, 'ownerDocument', {
+    value: iframeWindow.document,
+    configurable: true
+  });
+  /** Presses or releases the Shift key in a window */
+  const setShiftKey = (targetWindow: Window, shiftKey: boolean) =>
+    targetWindow.dispatchEvent(
+      new KeyboardEvent(shiftKey ? 'keydown' : 'keyup', {key: 'Shift', shiftKey})
+    );
+  /** Moves the pointer over a canvas, which is its own event root */
+  const movePointer = (canvas: HTMLCanvasElement) =>
+    // @ts-expect-error testing with a partial pointer event
+    deck._onPointerMove({
+      offsetCenter: {x: 0, y: 0},
+      srcEvent: {},
+      rootElement: canvas,
+      type: 'pointermove'
+    });
+
+  movePointer(canvasB);
+  setShiftKey(window, true);
+  expect(canvasB.style.cursor, 'keys in the window of the second canvas update the cursor').toBe(
+    'crosshair'
+  );
+  setShiftKey(window, false);
+
+  movePointer(canvasA);
+  setShiftKey(window, true);
+  expect(canvasA.style.cursor, 'listeners move to the window of the first canvas').toBe('grab');
+  setShiftKey(iframeWindow, true);
+  expect(canvasA.style.cursor, 'keys in the window of the first canvas update the cursor').toBe(
+    'crosshair'
+  );
+
+  // @ts-expect-error deletes the own property that shadows Node#ownerDocument
+  delete canvasA.ownerDocument;
+  finalizeOwnedDeck(deck);
+  iframe.remove();
+  canvasA.remove();
+  canvasB.remove();
+});
+
 test('Deck#controller pickPosition returns null in async mode', async () => {
   const deck = new Deck({
     device,
