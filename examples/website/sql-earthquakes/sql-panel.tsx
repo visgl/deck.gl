@@ -50,10 +50,13 @@ export default function SQLPanel({
   /** Called with the new SQL when the reader types or uses a control. */
   onChange: (name: keyof SQLProps, sql: string) => void;
 }) {
+  // Until the table is there, an error could come from any of several edits
+  const isLoading = count === undefined;
+
   /** Props that make a control read and replace its token in the SQL. */
   const bindControl = (name: keyof SQLProps) => ({
     value: text[name].match(TOKENS[name])?.[0] ?? '',
-    disabled: !TOKENS[name].test(text[name]),
+    disabled: isLoading || !TOKENS[name].test(text[name]),
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       onChange(name, text[name].replace(TOKENS[name], event.target.value))
   });
@@ -80,6 +83,7 @@ export default function SQLPanel({
         // Browsers with `field-sizing` fit the text exactly
         rows={Math.ceil(text[name].length / 38)}
         spellCheck={false}
+        disabled={isLoading}
         autoCapitalize="off"
         value={text[name]}
         onChange={event => onChange(name, event.target.value)}
@@ -91,7 +95,7 @@ export default function SQLPanel({
     <div className="sql-panel">
       <header>
         <b>Edit the SQL</b>
-        <output>{count === undefined ? 'Loading' : `${count.toLocaleString()} earthquakes`}</output>
+        <output>{isLoading ? 'Loading' : `${count.toLocaleString()} earthquakes`}</output>
       </header>
       <div ref={legendRef} />
       {renderField(
