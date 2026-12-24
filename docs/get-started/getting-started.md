@@ -142,7 +142,7 @@ new Deck({
   // Drag to move, scroll to zoom
   controller: true,
   // Fill the page, with a dark background
-  style: {inset: 0, background: '#0b1230'},
+  style: {inset: 0, background: '#0c0f20'},
   // What to draw, from bottom to top
   layers: [
     new GeoJsonLayer({
@@ -219,7 +219,7 @@ export default function App() {
       // Drag to move, scroll to zoom
       controller
       // Dark background
-      style={{background: '#0b1230'}}
+      style={{background: '#0c0f20'}}
       // What to show when someone points at an earthquake
       getTooltip={({object}) => object?.properties.title}
     >
@@ -290,7 +290,7 @@ new Deck({
   // Drag to move, scroll to zoom
   controller: true,
   // Fill the page, with a dark background
-  style: {inset: 0, background: '#0b1230'},
+  style: {inset: 0, background: '#0c0f20'},
   // What to draw, from bottom to top
   layers: [
     new GeoJsonLayer({
