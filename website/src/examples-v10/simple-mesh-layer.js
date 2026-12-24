@@ -13,7 +13,7 @@ class SimpleMeshDemo extends Component {
   static title = 'Instanced 3D Mini Coopers';
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/mesh`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/mesh`;
 
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;

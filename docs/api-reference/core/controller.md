@@ -27,22 +27,13 @@ The base Controller class supports the following options:
     * `rotateSpeedX` (number) - speed of rotation using shift + left/right arrow keys, in degrees. Default `15`.
     * `rotateSpeedY` (number) - speed of rotation using shift + up/down arrow keys, in degrees. Default `10`.
 * `dragMode` (string) - drag behavior without pressing function keys, one of `pan` and `rotate`.
+* `navigation` (`'map' | 'ball'`) - how [GlobeController](./globe-controller.md#navigation) handles pan and zoom. Use `'map'` to preserve bearing or `'ball'` to rotate freely. Default `'map'`.
 * `zoomAround` (`'pointer' | 'center'`) - screen position that remains fixed during wheel, pinch, double-click, and double-click-drag zoom. The option is shared by all controllers. Pointer-based controls default to `'pointer'`; use `'center'` to keep the viewport's projected center fixed, including any offset created by view padding. Keyboard zoom remains center-based because it has no pointer position.
-* `inertia` (boolean | number) - Enable inertia after pointer panning/rotation and trackpad pinch. Touch pinch ends at the last live zoom to avoid lift-frame jumps and allow immediate gesture handoff. If a number is provided, indicates the duration of time over which the velocity reduces to zero, in milliseconds. Default `false`.
+* `inertia` (boolean | number) - Enable inertia after panning/pinching. If a number is provided, indicates the duration of time over which the velocity reduces to zero, in milliseconds. Default `false`.
 * `maxBounds` (`[min: number[], max: number[]]`) - constrain camera to the specified bounding box. Different type of views may handle this constraint differently.
 * `maxBoundsPadding` (`{left, right, top, bottom}`) - padding inside the viewport when fitting `maxBounds`, in the shape of `{left, right, top, bottom}` where each value is either a relative (e.g. `'50%'`) or absolute pixels. These values support the same CSS-style expressions (numbers/percentages/`px` with parentheses and `calc()` addition/subtraction) as view `x`, `y`, `width`, `height`, and `padding`. This can be used to move the target rectangle away from the center of the viewport. A non-positive remaining dimension does not contribute a zoom constraint; a negative remaining dimension also disables target constraints. Default `0`.
 
 > **Mobile users:** See [Optimization for Mobile](../../developer-guide/tips-and-tricks.md#optimization-for-mobile) for CSS and browser event guards that help prevent native selection, tap highlight, and touch callout UI during repeated touch gestures.
-
-### `navigation` (string) {#navigation}
-
-Navigation behavior for [GlobeController](./globe-controller.md#navigation). Default `'map'`.
-
-- `'map'`: preserve bearing during panning, zooming, and inertia. With `bearing: 0`, north stays up.
-- `'ball'`: rotate the camera frame freely, allowing bearing to evolve through the poles.
-
-This option is only used by `GlobeController`. It does not change input bindings such as `dragMode`,
-disable explicit rotation gestures, or choose the zoom anchor (`zoomAround`).
 
 ## Methods
 
@@ -74,7 +65,7 @@ The constructor takes one argument:
 
 Called by the event manager to handle pointer events.
 
-See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-reference/event).
+See [Event object documentation](https://visgl.github.io/mjolnir.js/docs/api-reference/types).
 
 
 #### `setProps(props)` {#setprops}
@@ -105,6 +96,12 @@ If `event` is provided, returns `false` if the event is already handled, and mar
 
 Returns `true` if the user is dragging the view.
 
+
+#### `_getTransitionTarget()` {#_gettransitiontarget}
+
+Experimental. Returns `{viewState, remainingTime}` for an active transition or `null` when idle. `remainingTime` is measured in milliseconds. Use [Deck._getTransitionTarget](./deck.md#_gettransitiontarget) to also obtain the destination viewport.
+
+`getTransitionTarget()` is deprecated. Existing controller overrides continue to work.
 
 ## Members
 

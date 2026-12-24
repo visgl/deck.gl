@@ -85,10 +85,6 @@ const baseProps = {
   pickable: true
 };
 
-const hasWebGPUBrushing = new BrushingExtension()
-  .getShaders()
-  .plugins?.some((plugin: ShaderPlugin) => Boolean(plugin.module?.source));
-
 test.each(
   [false, true].flatMap(fp64 => ([1, 2, 3, 4] as const).map(filterSize => ({fp64, filterSize})))
 )(
@@ -193,12 +189,7 @@ test('DataFilterExtension#WebGPU categorical dimensions and mask word boundaries
 
 test.for([false, true])(
   'DataFilterExtension#WebGPU composes with Brushing and Clip (reverse=%s)',
-  async (reverse, context) => {
-    // This PR is independent of the Brushing WebGPU port. Run the integration
-    // regression when that implementation is present (including combined-branch validation).
-    if (!hasWebGPUBrushing) {
-      context.skip('Requires the Brushing ShaderPlugin port');
-    }
+  async reverse => {
     const fixture = await createFixture();
     try {
       const extensions = [
@@ -309,7 +300,7 @@ test.each([true, false])(
     manager.setProps({onError: error => errors.push(error)});
     const extensions = [
       new DataFilterExtension({filterSize: 4, categorySize: 4, fp64: true}),
-      ...(hasWebGPUBrushing ? [new BrushingExtension()] : []),
+      new BrushingExtension(),
       new ClipExtension()
     ];
     device.handle.pushErrorScope('validation');

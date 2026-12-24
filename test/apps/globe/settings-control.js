@@ -4,6 +4,7 @@
 
 /* global document */
 
+/** Build the projection, navigation and zoom controls for the globe example. */
 export function createSettingsControl({
   onZoomAroundChange,
   onViewChange,
@@ -33,7 +34,7 @@ export function createSettingsControl({
 
   const controls = document.createElement('div');
   controls.innerHTML = `
-    <div>Globe navigation review</div>
+    <div>Globe navigation</div>
     <div class="label">Projection</div>
     <div class="button-row" role="group" aria-label="View">
       <button type="button" data-view-type="globe">Globe</button>
@@ -49,8 +50,6 @@ export function createSettingsControl({
       <button type="button" data-zoom-around="pointer">Pointer</button>
       <button type="button" data-zoom-around="center">Center</button>
     </div>
-    <div class="label">Mobile gestures</div>
-    <div class="gesture-hint">Pinch to zoom<br>Two-finger drag to rotate<br>Double-tap to zoom<br>Double-tap + drag for smooth zoom</div>
     <div class="button-row">
       <button type="button" data-action="reset">Reset</button>
     </div>
@@ -91,11 +90,6 @@ export function createSettingsControl({
       cursor: 'pointer'
     });
   }
-  Object.assign(controls.querySelector('.gesture-hint').style, {
-    color: 'rgba(255,255,255,0.72)',
-    lineHeight: '1.5',
-    margin: '4px 0 10px'
-  });
   document.body.appendChild(controls);
 
   controls.addEventListener('click', event => {

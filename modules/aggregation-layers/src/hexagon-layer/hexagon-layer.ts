@@ -506,7 +506,7 @@ export default class HexagonLayer<
   }
 
   private _updateBinOptions() {
-    const bounds = this.getBounds();
+    const bounds = this.getBinBounds();
     if (this.props.positions && !this.props.dataBounds) {
       throw new Error('GPU aggregation positions require dataBounds for world-space binning');
     }
@@ -547,7 +547,8 @@ export default class HexagonLayer<
             ? createAggregationViewport(viewport, centroid)
             : new Viewport({position: [centroid[0], centroid[1], 0], zoom: 12});
 
-      hexOriginCommon = [Math.fround(viewport.center[0]), Math.fround(viewport.center[1])];
+      // Match the origin the GPU aggregator's project module measures positions from
+      hexOriginCommon = this.getAggregationOriginCommon(viewport);
 
       binIdRange = getBinIdRange({
         dataBounds: bounds,
@@ -607,7 +608,7 @@ export default class HexagonLayer<
     }
   }
 
-  protected override updateAttributes(changedAttributes) {
+  protected override selectAggregatorForAttributes(changedAttributes) {
     // AttributeManager has populated current positions at this point. Backend selection
     // during updateState can only see the previous position bounds.
     if (
@@ -637,7 +638,6 @@ export default class HexagonLayer<
         onUpdate: this._onAggregationUpdate.bind(this)
       });
     }
-    super.updateAttributes(changedAttributes);
   }
 
   onAttributeChange(id: string) {
@@ -785,10 +785,9 @@ export default class HexagonLayer<
           bin.id as [number, number],
           this.state.radiusCommon
         );
-        if (project.isCustomProjection(this.context.viewport)) {
-          centroidCommon[0] += this.state.hexOriginCommon[0];
-          centroidCommon[1] += this.state.hexOriginCommon[1];
-        }
+        // Bin ids are relative to hexOriginCommon in every projection mode
+        centroidCommon[0] += this.state.hexOriginCommon[0];
+        centroidCommon[1] += this.state.hexOriginCommon[1];
         const viewport = this.context.viewport;
         let position: [number, number] | null = null;
         try {

@@ -31,6 +31,7 @@ let zoomAround = 'pointer';
 let viewType = 'globe';
 let navigation = 'map';
 
+/** Camera positions for testing both modes at the poles and at street level. */
 const PRESETS = {
   north: {latitude: 80, longitude: 0, zoom: 2},
   south: {latitude: -80, longitude: 0, zoom: 2},
@@ -40,24 +41,15 @@ const PRESETS = {
 
 const GRATICULES = getGraticules(30);
 
+/** Keep the navigation choice when switching zoom anchors. */
 function getControllerOptions() {
-  return {
-    inertia: 500,
-    zoomAround,
-    navigation,
-    multiTouchDrag: 'rotate',
-    doubleClickZoom: true,
-    doubleClickDragZoom: true
-  };
+  return {inertia: 500, zoomAround, navigation};
 }
 
 export const deck = new Deck({
   views: getView(viewType),
   initialViewState: INITIAL_VIEW_STATE,
   controller: getControllerOptions(),
-  eventRecognizerOptions: {
-    dblclick: {time: 500}
-  },
   parameters: {
     cull: true
   },

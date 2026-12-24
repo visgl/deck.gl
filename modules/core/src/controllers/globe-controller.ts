@@ -24,6 +24,7 @@ import type {MjolnirGestureEvent} from 'mjolnir.js';
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 const RADIANS_TO_DEGREES = 180 / Math.PI;
+/** Maximum elastic overshoot in zoom levels. */
 const ZOOM_RUBBER_BAND_RANGE = 1;
 
 /** Returns the longitude equivalent to `longitude` that is within half a turn of `reference`. */
@@ -36,15 +37,29 @@ function alignLongitude(longitude: number, reference: number): number {
  * instead of wrapping at ±180°, so an overshoot keeps its side of the bounds.
  */
 function hasLongitudeBounds(maxBounds: MapStateProps['maxBounds']): boolean {
-  return Boolean(maxBounds) && maxBounds![1][0] - maxBounds![0][0] < 360;
+  return Boolean(maxBounds && maxBounds[1][0] - maxBounds[0][0] < 360);
 }
 
-/** Whether `maxBounds` can move the camera, rather than covering the whole globe. */
+/** Whether a fling can encounter a geographic limit. */
 function limitsCamera({maxBounds, navigation}: MapStateProps): boolean {
+  if (!maxBounds) return false;
   const latitudeLimit = navigation === 'map' ? MAX_LATITUDE : 90;
   return (
     hasLongitudeBounds(maxBounds) ||
-    (Boolean(maxBounds) && (maxBounds![0][1] > -latitudeLimit || maxBounds![1][1] < latitudeLimit))
+    maxBounds[0][1] > -latitudeLimit ||
+    maxBounds[1][1] < latitudeLimit
+  );
+}
+
+/**
+ * Stop map gestures at the Mercator limit. A camera placed closer to a pole by the app
+ * or by ball navigation can move away from the pole without jumping to the limit.
+ */
+function constrainMapLatitude(latitude: number, startLatitude: number): number {
+  return clamp(
+    latitude,
+    Math.min(-MAX_LATITUDE, startLatitude),
+    Math.max(MAX_LATITUDE, startLatitude)
   );
 }
 
@@ -60,12 +75,19 @@ function pixelsToDegrees(pixels: number, zoom: number = 0): number {
   return radians * RADIANS_TO_DEGREES;
 }
 
+/** Globe-specific geometry captured at the start of a pan. */
 type GlobeStateInternal = MapStateInternal & {
+  /** Initial pointer position in screen pixels. */
   startPanPos?: [number, number];
+  /** Camera frame and rotation axes at the start of the gesture. */
   startPanCameraFrame?: CameraFrame;
+  /** Angular movement in radians per screen pixel. */
   startPanAngularRate?: number;
+  /** Unwrapped longitude before bounds and resistance were applied to the last drag sample. */
+  panLongitude?: number;
 };
 
+/** Maps globe gestures to camera positions and orientations. */
 class GlobeState extends MapState {
   constructor(
     options: MapStateProps &
@@ -74,16 +96,24 @@ class GlobeState extends MapState {
         constraintContext?: ConstraintContext;
       }
   ) {
-    const {startPanPos, startPanCameraFrame, startPanAngularRate, ...mapStateOptions} = options;
+    const {
+      startPanPos,
+      startPanCameraFrame,
+      startPanAngularRate,
+      panLongitude,
+      ...mapStateOptions
+    } = options;
     mapStateOptions.normalize = false;
     super(mapStateOptions);
 
-    const s = (this as any)._state;
-    if (startPanPos !== undefined) s.startPanPos = startPanPos;
-    if (startPanCameraFrame !== undefined) s.startPanCameraFrame = startPanCameraFrame;
-    if (startPanAngularRate !== undefined) s.startPanAngularRate = startPanAngularRate;
+    const state = this.getState() as GlobeStateInternal;
+    if (startPanPos !== undefined) state.startPanPos = startPanPos;
+    if (startPanCameraFrame !== undefined) state.startPanCameraFrame = startPanCameraFrame;
+    if (startPanAngularRate !== undefined) state.startPanAngularRate = startPanAngularRate;
+    if (panLongitude !== undefined) state.panLongitude = panLongitude;
   }
 
+  /** Choose pan axes from the navigation mode at the start of the gesture. */
   panStart({pos}: {pos: [number, number]}, constraintContext?: ConstraintContext): GlobeState {
     const {latitude, longitude, zoom, bearing = 0} = this.getViewportProps();
     const cameraFrame = Globe.cameraFrame(longitude, latitude, bearing);
@@ -102,12 +132,14 @@ class GlobeState extends MapState {
         startPanPos: pos,
         startPanCameraFrame: cameraFrame,
         startPanAngularRate: angularRate,
+        panLongitude: longitude,
         startZoom: zoom
       },
       constraintContext
     ) as GlobeState;
   }
 
+  /** Project the pointer displacement onto the map or rotate the full camera frame. */
   pan(
     {pos, startPos}: {pos: [number, number]; startPos?: [number, number]},
     constraintContext?: ConstraintContext
@@ -134,24 +166,26 @@ class GlobeState extends MapState {
       horizontalAngle =
         ((deltaX * Math.cos(bearing) - deltaY * Math.sin(bearing)) * rate) /
         Math.max(Math.cos(frame.latitude * DEGREES_TO_RADIANS), 0.25);
-      verticalAngle = clamp(
-        -(deltaX * Math.sin(bearing) + deltaY * Math.cos(bearing)) * rate,
-        -(MAX_LATITUDE + frame.latitude) * DEGREES_TO_RADIANS,
-        (MAX_LATITUDE - frame.latitude) * DEGREES_TO_RADIANS
-      );
+      const verticalDelta = -(deltaX * Math.sin(bearing) + deltaY * Math.cos(bearing)) * rate;
+      const targetLatitude = frame.latitude + verticalDelta * RADIANS_TO_DEGREES;
+      verticalAngle =
+        (constrainMapLatitude(targetLatitude, frame.latitude) - frame.latitude) *
+        DEGREES_TO_RADIANS;
     }
     const rotated = Globe.rotateFrame(frame, horizontalAngle, verticalAngle, lockBearing);
-    const zoom = startZoom + zoomAdjust(rotated.latitude, true) - zoomAdjust(frame.latitude, true);
+    const latitude = lockBearing
+      ? constrainMapLatitude(rotated.latitude, frame.latitude)
+      : rotated.latitude;
+    const zoom = startZoom + zoomAdjust(latitude, true) - zoomAdjust(frame.latitude, true);
 
+    // A rotated camera can move west during a positive horizontal rotation.
+    // Follow successive geographic positions, even while the displayed value is clamped.
+    const longitude = alignLongitude(rotated.longitude, state.panLongitude ?? frame.longitude);
     return this._getUpdatedState(
       {
-        // rotateFrame wraps longitude at ±180°. Keep the turn the drag has made, so that
-        // longitude bounds see an overshoot on the side it happened.
-        longitude: alignLongitude(
-          rotated.longitude,
-          frame.longitude + horizontalAngle * RADIANS_TO_DEGREES
-        ),
-        latitude: rotated.latitude,
+        longitude,
+        panLongitude: longitude,
+        latitude,
         bearing: rotated.bearing,
         zoom
       },
@@ -159,18 +193,21 @@ class GlobeState extends MapState {
     ) as GlobeState;
   }
 
+  /** Release the stored camera frame and gesture origin. */
   panEnd(constraintContext?: ConstraintContext): GlobeState {
     return this._getUpdatedState(
       {
         startPanPos: null,
         startPanCameraFrame: null,
         startPanAngularRate: null,
+        panLongitude: null,
         startZoom: null
       },
       constraintContext
     ) as GlobeState;
   }
 
+  /** Pan relative to the viewport center for keyboard navigation. */
   _panFromCenter(offset: [number, number], constraintContext?: ConstraintContext): GlobeState {
     const {width, height} = this.getViewportProps();
     const center: [number, number] = [width / 2, height / 2];
@@ -179,6 +216,7 @@ class GlobeState extends MapState {
       .panEnd(constraintContext);
   }
 
+  /** Apply the selected zoom anchor and enforce geographic bounds. */
   applyConstraints(
     props: Required<MapStateProps>,
     constraintContext?: ConstraintContext
@@ -223,7 +261,7 @@ class GlobeState extends MapState {
       }
     }
 
-    if (hasLongitudeBounds(maxBounds)) {
+    if (maxBounds && hasLongitudeBounds(maxBounds)) {
       // Move a [-180, 180] longitude that names a place inside the bounds onto their interval:
       // -175 on [170, 190] is 185. Drags and flings past the bounds keep their unwrapped side.
       const longitude = maxBounds[0][0] + mod(props.longitude - maxBounds[0][0], 360);
@@ -236,9 +274,7 @@ class GlobeState extends MapState {
     if (props.bearing < -180 || props.bearing > 180) {
       props.bearing = mod(props.bearing + 180, 360) - 180;
     }
-    // Map navigation can't cross the poles, so keep it off the poles to avoid getting stuck
-    const latitudeLimit = props.navigation === 'map' ? MAX_LATITUDE : 90;
-    props.latitude = clamp(props.latitude, -latitudeLimit, latitudeLimit);
+    props.latitude = clamp(props.latitude, -90, 90);
     props.pitch = clamp(props.pitch, props.minPitch, props.maxPitch);
 
     const requestedLongitude = props.longitude;
@@ -249,7 +285,7 @@ class GlobeState extends MapState {
         : null;
     if (maxBounds && maxBoundsRect) {
       // A negative target dimension is inverted and therefore has no legal interval.
-      if (maxBoundsRect.width >= 0) {
+      if (maxBoundsRect.width >= 0 && hasLongitudeBounds(maxBounds)) {
         props.longitude = clamp(props.longitude, maxBounds[0][0], maxBounds[1][0]);
       }
       if (maxBoundsRect.height >= 0) {
@@ -330,7 +366,7 @@ class GlobeState extends MapState {
       }
     }
     // maxBounds may extend past the globe's coordinate range.
-    props.latitude = clamp(props.latitude, -latitudeLimit, latitudeLimit);
+    props.latitude = clamp(props.latitude, -90, 90);
     if (props.latitude !== latitude) {
       props.zoom += zoomAdjust(props.latitude, true) - zoomAdjust(latitude, true);
     }
@@ -338,6 +374,7 @@ class GlobeState extends MapState {
     return props;
   }
 
+  /** Keeps transitions inside the allowed longitude interval, even for wide bounds. */
   shortestPathFrom(viewState: MapState): MapStateProps {
     const props = super.shortestPathFrom(viewState);
     if (hasLongitudeBounds(props.maxBounds)) {
@@ -380,6 +417,7 @@ class GlobeState extends MapState {
   }
 }
 
+/** Handles map-style navigation and free rotation on a GlobeView. */
 export default class GlobeController extends Controller<MapState> {
   ControllerState = GlobeState;
 
@@ -395,37 +433,40 @@ export default class GlobeController extends Controller<MapState> {
 
   dragMode: 'pan' | 'rotate' = 'pan';
 
-  // Ring buffer tracking globe position during pan for inertia velocity
+  /** Recent positions used to estimate pan velocity on release. */
   private _panHistory: Array<{longitude: number; latitude: number; timestamp: number}> = [];
 
   /** Update navigation policy without retaining gestures or inertia from the previous mode. */
   setProps(props: ControllerProps & MapStateProps): void {
-    const navigation = props.navigation || 'map';
-    const navigationChanged = this.props && navigation !== (this.props.navigation || 'map');
-    // The event's cached controller state may precede the latest controlled view state.
-    // During a transition, props hold its destination until the application applies
-    // the next frame, so report the interpolated view state that is displayed.
-    const oldViewState = navigationChanged
-      ? new this.ControllerState({
-          ...(this.props as ControllerProps & MapStateProps),
-          ...this.transitionManager.getViewportInTransition(),
-          makeViewport: this.makeViewport
-        }).getViewportProps()
-      : undefined;
-    if (navigationChanged) {
-      this._panHistory = [];
-      this._cancelInteraction();
-      props = {...props, transitionDuration: 0};
+    const previous = this.props as ControllerProps & MapStateProps;
+    if (!previous || (props.navigation ?? 'map') === (previous.navigation ?? 'map')) {
+      super.setProps(props);
+      return;
     }
+
+    // A controlled app can still hold a fling's destination when navigation changes.
+    // Cancel at the displayed frame, preserving any explicit camera edits in this update.
+    const displayed = this.transitionManager.getViewportInTransition();
+    const oldViewState =
+      displayed ??
+      new this.ControllerState({...previous, makeViewport: this.makeViewport}).getViewportProps();
+    props = {...props, transitionDuration: 0};
+    if (displayed) {
+      for (const key of ['longitude', 'latitude', 'zoom', 'bearing', 'pitch'] as const) {
+        if (props[key] === previous[key]) {
+          props[key] = displayed[key];
+        }
+      }
+    }
+    this._panHistory = [];
+    this._cancelInteraction();
     super.setProps(props);
-    if (navigationChanged) {
-      this.updateViewport(
-        new this.ControllerState({...props, makeViewport: this.makeViewport}),
-        null,
-        {},
-        oldViewState
-      );
-    }
+    this.updateViewport(
+      new this.ControllerState({...props, makeViewport: this.makeViewport}),
+      null,
+      {},
+      oldViewState
+    );
   }
 
   protected _onPanStart(event: MjolnirGestureEvent): boolean {
@@ -438,6 +479,7 @@ export default class GlobeController extends Controller<MapState> {
     return super._onMultiPanStart(event);
   }
 
+  /** Track each pan sample and apply resistance during the drag. */
   protected _onPanMove(event: MjolnirGestureEvent): boolean {
     if (!this.dragPan) {
       return false;
@@ -465,6 +507,7 @@ export default class GlobeController extends Controller<MapState> {
     return true;
   }
 
+  /** Continue a released pan in its original navigation mode. */
   protected _onPanMoveEnd(event: MjolnirGestureEvent): boolean {
     const constraintContext = this._getConstraintContext('pan', 'end');
     const settledState = this.controllerState.panEnd(constraintContext);
@@ -492,17 +535,16 @@ export default class GlobeController extends Controller<MapState> {
           const longitudeDelta = mod(last.longitude - first.longitude + 180, 360) - 180;
           const flingLongitude = viewportProps.longitude + (longitudeDelta * inertia) / (2 * dt);
           let interpolator: GlobeInertiaInterpolator | LinearInterpolator;
-          let endLng: number;
-          let endLat: number;
+          let endLongitude: number;
+          let endLatitude: number;
 
           if (viewportProps.navigation === 'map') {
-            endLng = flingLongitude;
-            endLat = clamp(
+            endLongitude = flingLongitude;
+            endLatitude = constrainMapLatitude(
               viewportProps.latitude + ((last.latitude - first.latitude) * inertia) / (2 * dt),
-              -MAX_LATITUDE,
-              MAX_LATITUDE
+              viewportProps.latitude
             );
-            interpolator = new GlobeInertiaInterpolator({targetLongitude: endLng});
+            interpolator = new GlobeInertiaInterpolator({targetLongitude: endLongitude});
           } else {
             // Spin around one fixed axis so position and up stay in the same
             // rigid camera frame through poles and across the antimeridian.
@@ -518,13 +560,15 @@ export default class GlobeController extends Controller<MapState> {
               totalAngle,
               0
             );
-            endLng = alignLongitude(endFrame.longitude, flingLongitude);
-            endLat = clamp(endFrame.latitude, -90, 90);
+            endLongitude = alignLongitude(endFrame.longitude, flingLongitude);
+            endLatitude = clamp(endFrame.latitude, -90, 90);
             interpolator = new GlobeInertiaInterpolator({axis, totalAngle});
           }
           if (limitsCamera(viewportProps)) {
-            // The inertia paths ignore the constrained endpoint, so they could leave the bounds
-            interpolator = this.transition.transitionInterpolator;
+            // Ease to the constrained latitude. Only a longitude limit should shorten the turn.
+            interpolator = hasLongitudeBounds(viewportProps.maxBounds)
+              ? this.transition.transitionInterpolator
+              : new GlobeInertiaInterpolator({targetLongitude: endLongitude});
           }
 
           this.updateViewport(
@@ -533,11 +577,11 @@ export default class GlobeController extends Controller<MapState> {
               transitionInterpolator: interpolator,
               transitionDuration: inertia,
               transitionEasing: GLOBE_INERTIA_EASING,
-              longitude: endLng,
-              latitude: endLat,
+              longitude: endLongitude,
+              latitude: endLatitude,
               zoom:
                 viewportProps.zoom +
-                zoomAdjust(endLat, true) -
+                zoomAdjust(endLatitude, true) -
                 zoomAdjust(viewportProps.latitude, true)
             },
             {

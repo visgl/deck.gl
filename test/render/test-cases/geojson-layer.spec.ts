@@ -111,7 +111,8 @@ const macOnlyTests = [
         id: 'geojson-text',
         data: capitals,
         parameters: {
-          depthTest: false
+          depthCompare: 'always',
+          depthWriteEnabled: false
         },
         pointType: 'text',
         getText: d => d.properties.name,

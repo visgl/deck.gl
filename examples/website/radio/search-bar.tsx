@@ -8,9 +8,10 @@ import Autocomplete from '@mui/material/Autocomplete';
 import {createTheme, ThemeProvider} from '@mui/material/styles';
 import type {Station} from './app';
 
+/** The deck.gl overlay container also has z-index 1 and comes later in the DOM, so the search bar needs 2. */
 const containerStyle: React.CSSProperties = {
   position: 'absolute',
-  zIndex: 1,
+  zIndex: 2,
   bottom: 40,
   left: 20,
   width: '20%',

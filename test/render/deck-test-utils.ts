@@ -5,6 +5,7 @@
 import {expect} from 'vitest';
 import {commands} from 'vitest/browser';
 import {Deck, MapView} from '@deck.gl/core';
+import type {DeckProps} from '@deck.gl/core';
 import {luma} from '@luma.gl/core';
 import type {Device} from '@luma.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
@@ -19,6 +20,8 @@ export interface TestCase {
   views?: any;
   viewState: any;
   layers: any[];
+  /** Passed to `Deck`'s `layerFilter` to choose which layers draw in which view. */
+  layerFilter?: DeckProps['layerFilter'];
   effects?: any[];
   useDevicePixels?: boolean | number;
   onBeforeRender?: (params: {deck: Deck; layers: any[]}) => void;
@@ -204,8 +207,16 @@ export async function runRenderTest(
 ): Promise<void> {
   await throwIfDeviceLost(ctx);
 
-  const {views, viewState, layers, effects, useDevicePixels, onBeforeRender, onAfterRender} =
-    testCase;
+  const {
+    views,
+    viewState,
+    layers,
+    layerFilter,
+    effects,
+    useDevicePixels,
+    onBeforeRender,
+    onAfterRender
+  } = testCase;
 
   // Create a new Deck instance for each test (like the old SnapshotTestRunner)
   // This ensures Deck enters a fresh render loop and properly handles async loading
@@ -226,6 +237,7 @@ export async function runRenderTest(
         views: views || new MapView({}),
         viewState,
         layers,
+        layerFilter: layerFilter ?? null,
         effects: effects || [],
         useDevicePixels: useDevicePixels ?? false,
         debug: true,
@@ -268,10 +280,13 @@ export async function runRenderTest(
 }
 
 /**
- * Captures and diffs a screenshot against a golden image.
- * Used by both runRenderTest and updateDeckForTest.
+ * Captures the deck canvas and diffs it against the test case's golden image.
+ * Used by runRenderTest, updateDeckForTest and specs that create their own Deck.
  */
-async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext): Promise<void> {
+export async function captureAndDiffScreenshot(
+  testCase: Pick<TestCase, 'name' | 'goldenImage' | 'imageDiffOptions'>,
+  ctx: Pick<DeckTestContext, 'deck' | 'device'>
+): Promise<void> {
   const {name, goldenImage, imageDiffOptions} = testCase;
   const goldenImagePath = goldenImage.split('golden-images/').at(-1)!;
   const deviceType = ctx.device?.type ?? 'webgl';
@@ -306,6 +321,14 @@ async function captureAndDiffScreenshot(testCase: TestCase, ctx: DeckTestContext
     createDiffImage: true
   };
 
+  // Wait until the GPU has done the submitted work. A large WebGPU pipeline (for example fp64 on
+  // software WebGPU in CI) can take more than 20 s to compile. Without this wait, that time falls
+  // into the 30 s timeout of `page.screenshot`, which waits for the next frame.
+  const device = ctx.device;
+  if (device?.type === 'webgpu' && !device.isLost) {
+    await (device.handle as GPUDevice).queue.onSubmittedWorkDone();
+  }
+
   const result = await commands.captureAndDiffScreen(diffOptions);
 
   expect(result.success, `${name}: ${result.error || `match: ${result.matchPercentage}%`}`).toBe(
@@ -327,8 +350,16 @@ export async function updateDeckForTest(
 ): Promise<void> {
   await throwIfDeviceLost(ctx);
 
-  const {views, viewState, layers, effects, useDevicePixels, onBeforeRender, onAfterRender} =
-    testCase;
+  const {
+    views,
+    viewState,
+    layers,
+    layerFilter,
+    effects,
+    useDevicePixels,
+    onBeforeRender,
+    onAfterRender
+  } = testCase;
 
   if (!ctx.deck) {
     throw new Error('Deck instance not found. Call createDeck() in beforeAll first.');
@@ -347,6 +378,7 @@ export async function updateDeckForTest(
         views: views || new MapView({}),
         viewState,
         layers,
+        layerFilter: layerFilter ?? null,
         effects: effects || [],
         useDevicePixels: useDevicePixels ?? false,
 

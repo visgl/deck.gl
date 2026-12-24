@@ -43,10 +43,6 @@ function resolveShaderAttribute(
   baseAccessor: DataColumnSettings<any>,
   shaderAttributeOptions: Partial<ShaderAttributeOptions>
 ): ShaderAttributeOptions {
-  if (shaderAttributeOptions.offset) {
-    log.removed('shaderAttribute.offset', 'vertexOffset, elementOffset')();
-  }
-
   // All shader attributes share the parent's stride
   const stride = getStride(baseAccessor);
   // `vertexOffset` is used to access the neighboring vertex's value
@@ -222,6 +218,15 @@ export default class DataColumn<Options, State> {
   /** @internal Whether this column's GPU buffer contains interleaved high and low components. */
   get isDoublePrecisionBuffer(): boolean {
     return this._shouldSplitDoublePrecisionValue(this.value);
+  }
+
+  /**
+   * @internal Whether this column split `value` into high and low components for its own GPU
+   * buffer, so `value` stays packed while the accessor stride describes the split buffer.
+   * External buffers keep the layout and stride of the supplied `value`.
+   */
+  get isSplitDoublePrecisionValue(): boolean {
+    return !this.state.externalBuffer && this._shouldSplitDoublePrecisionValue(this.value);
   }
 
   delete(): void {

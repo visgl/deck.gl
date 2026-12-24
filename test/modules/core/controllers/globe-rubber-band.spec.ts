@@ -8,14 +8,18 @@ import {zoomAdjust} from '../../../../modules/core/src/viewports/globe-viewport'
 import {GlobeInertiaInterpolator} from '../../../../modules/core/src/viewports/globe-util';
 import {createTestController} from './test-controller';
 
+/** Southwest and northeast corners in degrees. */
 type Bounds = [[number, number], [number, number]];
 
+/** Small bounds for testing overshoot on each edge. */
 const MAX_BOUNDS: Bounds = [
   [-10, -10],
   [10, 10]
 ];
+/** Center of the test viewport in pixels. */
 const CENTER: [number, number] = [50, 50];
 
+/** Creates a globe controller with elastic constraints enabled by default. */
 function createController({
   controller: controllerOptions,
   initialViewState,
@@ -30,6 +34,7 @@ function createController({
   });
 }
 
+/** Supplies the pointer and gesture fields read by the controller. */
 function gesture(type: string, x = 50, y = 50, overrides = {}): any {
   return {
     type,
@@ -49,6 +54,7 @@ function gesture(type: string, x = 50, y = 50, overrides = {}): any {
   };
 }
 
+/** Steps the transition on the test timeline. */
 function advance(controller: ReturnType<typeof createController>, milliseconds: number) {
   const timeline = controller.transitionManager.transition._timeline;
   timeline.setTime(timeline.getTime() + milliseconds);
@@ -205,6 +211,24 @@ test.each(['map', 'ball'] as const)('GlobeState anchors elastic %s zoom', naviga
   controller.finalize();
 });
 
+test.each(['map', 'ball'] as const)('GlobeController rebounds after a %s pinch', navigation => {
+  const controller = createController({
+    controller: {navigation},
+    initialViewState: {zoom: 1, maxZoom: 1}
+  });
+  controller.handleEvent(gesture('pinchstart'));
+  controller.handleEvent(gesture('pinchmove', 50, 50, {scale: 4}));
+  const overshoot = controller.props.zoom;
+  expect(overshoot).toBeGreaterThan(1);
+  controller.handleEvent(gesture('pinchend', 50, 50, {scale: 4}));
+  advance(controller, 75);
+  expect(controller.props.zoom).toBeGreaterThan(1);
+  expect(controller.props.zoom).toBeLessThan(overshoot);
+  advance(controller, 225);
+  expect(controller.props.zoom).toBeCloseTo(1, 8);
+  controller.finalize();
+});
+
 test.each([0.25, 4])('GlobeController rebounds double-click drag zoom at scale %s', scale => {
   const controller = createController({
     controller: {doubleClickDragZoom: true},
@@ -358,5 +382,96 @@ test.each(['map', 'ball'] as const)(
       GlobeInertiaInterpolator
     );
     controller.finalize();
+  }
+);
+
+test.each(['map', 'ball'] as const)(
+  'GlobeController %s pan rebounds on the crossed side of the antimeridian',
+  navigation => {
+    for (const direction of [-1, 1]) {
+      const controller = createController({
+        controller: {
+          navigation,
+          maxBounds: [
+            [-170, -80],
+            [170, 80]
+          ]
+        },
+        initialViewState: {longitude: 150 * direction}
+      });
+      controller.handleEvent(gesture('panstart'));
+      controller.handleEvent(gesture('panmove', 50 - direction * 800));
+      const overshoot = controller.props.longitude * direction;
+      const endpoint = settle(controller).longitude * direction;
+      expect(overshoot).toBeGreaterThan(endpoint);
+      expect(endpoint).toBeGreaterThan(150);
+      controller.handleEvent(gesture('panend', 50 - direction * 800));
+      advance(controller, 75);
+      expect(controller.props.longitude * direction).toBeGreaterThan(endpoint);
+      expect(controller.props.longitude * direction).toBeLessThan(overshoot);
+      advance(controller, 225);
+      expect(controller.props.longitude * direction).toBeCloseTo(endpoint, 8);
+      controller.finalize();
+    }
+  }
+);
+
+test('GlobeController follows the actual longitude of an upside-down ball drag', () => {
+  const controller = createController({
+    controller: {
+      navigation: 'ball',
+      maxBounds: [
+        [-120, -80],
+        [120, 80]
+      ]
+    },
+    initialViewState: {zoom: 1, bearing: 180}
+  });
+  controller.handleEvent(gesture('panstart'));
+  // The camera moves west even though the horizontal rotation angle is positive.
+  for (const x of [-250, -400, -550, -700]) {
+    controller.handleEvent(gesture('panmove', x));
+    expect(controller.props.longitude).toBeLessThan(0);
+  }
+  controller.handleEvent(gesture('panend', -700));
+  advance(controller, 300);
+  expect(controller.props.longitude).toBeLessThan(0);
+  controller.finalize();
+});
+
+test.each(['map', 'ball'] as const)(
+  'GlobeController %s fling keeps its turn when only latitude is bounded',
+  navigation => {
+    let now = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    for (const direction of [-1, 1]) {
+      const controller = createController({
+        controller: {
+          navigation,
+          inertia: 900,
+          maxBounds: [
+            [-180, -60],
+            [180, 60]
+          ]
+        }
+      });
+      controller.handleEvent(gesture('panstart'));
+      controller.handleEvent(gesture('panmove', 50 - direction * 5));
+      now += 16;
+      controller.handleEvent(gesture('panmove', 50 - direction * 165));
+      let previous = controller.props.longitude;
+      controller.handleEvent(gesture('panend', 50 - direction * 165));
+      let travel = 0;
+      for (let frame = 0; frame < 12; frame++) {
+        advance(controller, 75);
+        const current = controller.props.longitude;
+        const delta = ((current - previous + 540) % 360) - 180;
+        expect(delta * direction).toBeGreaterThanOrEqual(-1e-9);
+        travel += delta * direction;
+        previous = current;
+      }
+      expect(travel).toBeGreaterThan(180);
+      controller.finalize();
+    }
   }
 );

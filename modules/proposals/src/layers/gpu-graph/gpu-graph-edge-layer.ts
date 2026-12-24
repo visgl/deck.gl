@@ -7,9 +7,10 @@ import {
   project32,
   type LayerContext,
   type LayerProps,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import {Buffer, type RenderPass} from '@luma.gl/core';
+import {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 
 /** One original aligned source/target GPU chunk and its shared resident graph state. */
@@ -93,6 +94,9 @@ struct EdgeVertexOutput {
 /** Exactly one deck layer per nonempty original edge chunk; no implicit edge packing occurs. */
 export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
   static override layerName = 'GPUGraphEdgeLayer';
+
+  /** The edge model and its style uniform buffer. */
+  declare state: GPUGraphEdgeLayerState;
   static override defaultProps = {parameters: EDGE_BLEND_PARAMETERS};
 
   override getAttributeManager() {
@@ -133,7 +137,7 @@ export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
 
   /** Keeps same-ID chunk models pointed at the new graph's original physical allocations. */
   override updateState({props, oldProps}: UpdateParameters<this>): void {
-    const {model, styleUniforms} = this.state as GPUGraphEdgeLayerState;
+    const {model, styleUniforms} = this.state;
     if (!model || !styleUniforms) return;
     if (
       props.positions !== oldProps.positions ||
@@ -153,20 +157,21 @@ export class GPUGraphEdgeLayer extends Layer<GPUGraphEdgeLayerProps> {
   }
 
   override getModels(): Model[] {
-    const model = (this.state as GPUGraphEdgeLayerState).model;
+    const model = this.state.model;
     return model ? [model] : [];
   }
 
-  override draw({renderPass}: {renderPass: RenderPass}): void {
-    const {model, styleUniforms} = this.state as GPUGraphEdgeLayerState;
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass} = opts;
+    const {model, styleUniforms} = this.state;
     if (!model || !styleUniforms) return;
     styleUniforms.write(new Float32Array([this.props.opacity ?? 1, 0, 0, 0]));
     model.setInstanceCount(this.props.edgeCount);
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override finalizeState(context: LayerContext): void {
-    const state = this.state as GPUGraphEdgeLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.styleUniforms?.destroy();
     this.setState({model: null, styleUniforms: null} satisfies GPUGraphEdgeLayerState);
