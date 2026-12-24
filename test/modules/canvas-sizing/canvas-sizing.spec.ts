@@ -87,6 +87,27 @@ const SCENARIOS: Scenario[] = [
     }
   },
   {
+    name: 'hidden and shown before the next frame',
+    issues: '#11668',
+    integrations: ['mapbox-overlaid', 'maplibre-overlaid'],
+    async run(fixture) {
+      const map = fixture.map!;
+      // Mapbox GL JS sizes a hidden map to 400x300, so start from another size.
+      fixture.resize(521, 389);
+      await settle();
+      fixture.container.style.display = 'none';
+      map.resize();
+      fixture.resize(480, 360);
+      fixture.container.style.display = 'block';
+      map.resize();
+      // The map draws at this size next. No observer has run, so nothing else has told Deck.
+      const {clientWidth, clientHeight} = map.getCanvas();
+      const deck = fixture.getDeck()!;
+      expect([deck.width, deck.height]).toEqual([clientWidth, clientHeight]);
+      await settle();
+    }
+  },
+  {
     name: 'mounted while hidden, then shown',
     issues: '#10076 #10599 #10842',
     options: {hidden: true},

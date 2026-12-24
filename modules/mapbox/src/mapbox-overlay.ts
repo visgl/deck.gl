@@ -486,9 +486,11 @@ export default class MapboxOverlay implements IControl {
       // Only Deck's own canvas fills this container; the canvas of a `device` prop keeps its size.
       if (this._props.device === undefined) {
         // A canvas without a size waits for its measurement, which also sizes its drawing buffer.
+        // Skip a hidden map's zero size: the map can be shown before the canvas is measured.
         const canvasContext = this._deck?.getCanvasContext();
-        if (canvasContext?.getCSSSize().every(size => size > 0)) {
-          canvasContext.setCSSSize(clientWidth, clientHeight);
+        const sizes = [clientWidth, clientHeight, ...(canvasContext?.getCSSSize() || [])];
+        if (sizes.every(size => size > 0)) {
+          canvasContext?.setCSSSize(clientWidth, clientHeight);
         }
       }
     }
