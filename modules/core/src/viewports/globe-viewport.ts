@@ -9,7 +9,7 @@ import {altitudeToFovy, fovyToAltitude, MAX_LATITUDE} from '@math.gl/geospatial/
 import Viewport, {type DistanceScales, type ProjectPositionOptions} from './viewport';
 import {PROJECTION_MODE} from '../shaderlib/project/constants';
 import {mod} from '../utils/math-utils';
-import {GLOBE_CRS, GLOBE_EARTH_RADIUS as EARTH_RADIUS, zoomAdjust} from './globe-util';
+import {Globe, GLOBE_CRS, GLOBE_EARTH_RADIUS as EARTH_RADIUS, zoomAdjust} from './globe-util';
 
 export {zoomAdjust} from './globe-util';
 
@@ -36,6 +36,26 @@ function getEastNorthUpMatrix(longitude: number, latitude: number): Matrix4 {
   const north = [-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi];
   const up = [sinLambda * cosPhi, -cosLambda * cosPhi, sinPhi];
   return new Matrix4([...east, 0, ...north, 0, ...up, 0, 0, 0, 0, 1]);
+}
+
+// The pointer can pass a pole and reappear at a valid latitude on the other side.
+// Check the short arc between anchors, since even nonpolar zooms can span 90° of longitude.
+function crossesPolarLimit(coordinates: number[], currentCoordinates: number[]): boolean {
+  if (Math.abs(currentCoordinates[1]) > MAX_LATITUDE) {
+    return true;
+  }
+
+  const start = Globe.toPosition(coordinates[0], coordinates[1]);
+  const end = Globe.toPosition(currentCoordinates[0], currentCoordinates[1]);
+  const normal = vec3.cross([], start, end);
+  // The absolute z component of the unit normal is the cosine of the maximum latitude.
+  if (Math.abs(normal[2]) >= vec3.len(normal) * Math.cos(MAX_LATITUDE * DEGREES_TO_RADIANS)) {
+    return false;
+  }
+  // The latitude extremum lies on this arc only if its tangents change north/south direction.
+  const startTangent = vec3.cross([], normal, start);
+  const endTangent = vec3.cross([], normal, end);
+  return startTangent[2] * endTangent[2] < 0;
 }
 
 function getDistanceScales(): Partial<DistanceScales> {
@@ -401,12 +421,8 @@ export default class GlobeViewport extends Viewport {
       const currentCoordinates = this.unproject(screenPosition);
       const longitudeDelta = mod(coordinates[0] - currentCoordinates[0] + 180, 360) - 180;
       const latitudeDelta = coordinates[1] - currentCoordinates[1];
-      const crossesPole =
-        Math.abs(currentCoordinates[1]) > MAX_LATITUDE || Math.abs(longitudeDelta) > 90;
-      if (crossesPole) {
-        // A zoom gesture keeps its original geographic anchor. Once the
-        // pointer crosses a pole it can reappear in the opposite hemisphere,
-        // reversing longitude. Continue zooming around center in either case.
+      if (crossesPolarLimit(coordinates, currentCoordinates)) {
+        // Keep zooming around the center once the pointer passes the pole.
         return {longitude: this.longitude, latitude: this.latitude};
       }
       if (latitudeDelta !== 0) {
