@@ -32,9 +32,7 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 - Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
 - [`ScatterplotLayer`](../layers/scatterplot-layer.md) draws each circle as a flat disc, so a large circle does not follow the curve of the globe. To draw one that does, use a circle polygon (for example from turf's `circle`) in a [`GeoJsonLayer`](../layers/geojson-layer.md) and set `resolution`.
 - A layer shared across views prepares one set of geometry using the first viewport in which it is eligible to draw during a non-picking pass. To prepare geometry separately for a map and a globe, use separate layer instances with distinct IDs and filter each to its own viewport using [`layerFilter`](./deck.md#layerfilter).
-- These layers currently do not work in this view:
-  + Aggregation layers: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer`, `ScreenGridLayer`
-  + `MVTLayer` polygon fills
+- The aggregation layers do not work in this view: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer` and `ScreenGridLayer`.
 - Support for `TerrainLayer` and [TerrainExtension](../extensions/terrain-extension.md) is experimental.
 - In interleaved MapLibre globe mode, the depth test can hide deck.gl layers at some zoom levels. Use the overlaid mode (`interleaved: false`), or `parameters: {depthCompare: 'always'}` on the layer.
 
