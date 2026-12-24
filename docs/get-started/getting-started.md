@@ -29,7 +29,7 @@ Already use deck.gl? Read [What's new in v10](../whats-new.md#deckgl-v10).
 </div>
 <figure>
 
-![Hexagon columns over Great Britain, tallest around London](/images/get-started/3d-heatmap.webp)
+![Hexagon columns over Great Britain, tallest around London](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/3d-heatmap.webp)
 
 <figcaption>Road accidents in Great Britain, from the `3d-heatmap` example. `HexagonLayer`. DATA.GOV.UK, OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.</figcaption>
 </figure>
@@ -65,12 +65,12 @@ Each folder is a separate project. Go to another folder, then run `npm install` 
 
 <div className={styles.gallery}>
 
-- ![Taxi trips glowing on the streets of lower Manhattan](/images/get-started/trips.webp) `website/trips`
-- ![Arcs from Los Angeles across the United States](/images/get-started/arc.webp) `website/arc`
-- ![A mountain in 3D with satellite imagery](/images/get-started/terrain.webp) `website/terrain`
-- ![Vancouver city blocks as columns](/images/get-started/geojson.webp) `website/geojson`
-- ![Orange and red areas over a map of the United States](/images/get-started/contour.webp) `website/contour`
-- ![Arcs from London to other airports](/images/get-started/basic.webp) `get-started/pure-js/basic`
+- ![Taxi trips glowing on the streets of lower Manhattan](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/trips.webp) `website/trips`
+- ![Arcs from Los Angeles across the United States](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/arc.webp) `website/arc`
+- ![A mountain in 3D with satellite imagery](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/terrain.webp) `website/terrain`
+- ![Vancouver city blocks as columns](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/geojson.webp) `website/geojson`
+- ![Orange and red areas over a map of the United States](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/contour.webp) `website/contour`
+- ![Arcs from London to other airports](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/basic.webp) `get-started/pure-js/basic`
 
 </div>
 
@@ -112,7 +112,7 @@ Choose **JavaScript** or **React**. To skip the install, choose **HTML file**.
 </div>
 <figure>
 
-![Earthquakes as orange circles along Indonesia, the Philippines and Papua New Guinea](/images/get-started/earthquakes.webp)
+![Earthquakes as orange circles along Indonesia, the Philippines and Papua New Guinea](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/earthquakes.webp)
 
 <figcaption>Magnitude 4.5 and up, in the month before December 23, 2026. `GeoJsonLayer`. USGS, Natural Earth.</figcaption>
 </figure>
