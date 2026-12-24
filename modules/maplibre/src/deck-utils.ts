@@ -322,7 +322,6 @@ function getMapLibreViewport(
     | GlobeView;
 
   if (renderParameters) {
-    view.props.nearZMultiplier = 0.2;
     const height = map.getCanvas().clientHeight;
     if (
       height > 0 &&
@@ -331,6 +330,9 @@ function getMapLibreViewport(
     ) {
       viewState.nearZ = renderParameters.nearZ / height;
       viewState.farZ = renderParameters.farZ / height;
+    } else {
+      // Keep the fallback local to this draw. Mutating the view breaks equality on style changes.
+      viewState.nearZ = 0.2;
     }
   }
 

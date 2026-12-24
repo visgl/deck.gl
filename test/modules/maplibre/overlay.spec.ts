@@ -667,8 +667,24 @@ webglTest('MapLibreOverlay subdivides layers on the MapLibre globe', async () =>
         return CustomGlobeViewport;
       }
     }
-    const customView = new CustomGlobeView({id: 'maplibre'});
-    overlay.setProps({views: customView});
+    const customView = new CustomGlobeView({id: 'maplibre', nearZMultiplier: 0.35});
+    let drewGlobe = false;
+    overlay.setProps({
+      views: customView,
+      layers: [new ScatterplotLayer({id: 'point', data: [{position: [-122.45, 37.78]}]})],
+      layerFilter: ({viewport}) => {
+        drewGlobe = viewport instanceof CustomGlobeViewport;
+        return true;
+      }
+    });
+    await waitForRender(
+      () => drewGlobe,
+      () => map.triggerRepaint()
+    );
+    const liveView = overlay._deck!.getView('maplibre') as GlobeView;
+    map.fire('styledata', {dataType: 'style'});
+    expect(overlay._deck!.getView('maplibre'), 'keeps the view after a draw').toBe(liveView);
+    expect(liveView.props.nearZMultiplier, 'drawing keeps the supplied near plane').toBe(0.35);
     expect(overlay.getViewports()[0]).toBeInstanceOf(CustomGlobeViewport);
     expect(overlay.getViewports()[0].resolution).toBe(36);
     expect(customView.props.resolution, 'leaves the app view untouched').toBeUndefined();
