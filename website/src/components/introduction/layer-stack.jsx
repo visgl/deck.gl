@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import Link from '@docusaurus/Link';
+import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './introduction.module.css';
 
@@ -11,17 +12,131 @@ import styles from './introduction.module.css';
 const layers = [
   {name: 'PathLayer', to: 'layers/path-layer', data: 'Trails'},
   {name: 'GeoJsonLayer', to: 'layers/geojson-layer', data: 'Glaciers'},
-  {name: 'TerrainLayer', to: 'geo-layers/terrain-layer', data: 'Elevation and a satellite image'},
+  {name: 'TerrainLayer', to: 'geo-layers/terrain-layer', data: 'Ground'},
   {name: 'ScatterplotLayer', to: 'layers/scatterplot-layer', data: 'Earthquakes'}
 ];
 
-/** Shows the four layers of a Mount Rainier map pulled apart, with a name beside each one. */
+/** Smallest distance between two names, in pixels. */
+const nameSpacing = 52;
+/** Length of the opening animation, in milliseconds. */
+const openingDuration = 3200;
+
+/** Shows the four layers of a Mount Rainier map. Readers can turn it and pull the layers apart. */
 export default function LayerStack() {
+  const {colorMode} = useColorMode();
   const imageUrl = useBaseUrl('/images/introduction');
+  const dataUrl = useBaseUrl('/data/introduction');
+  const figureRef = useRef(null);
+  const sceneRef = useRef(null);
+  const mapRef = useRef(null);
+  const namesRef = useRef(null);
+  const linesRef = useRef(null);
+  const animationRef = useRef(0);
+  const hasOpenedRef = useRef(false);
+  const [spread, setSpread] = useState(1);
+  const [isNear, setIsNear] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const [isReady, setIsReady] = useState(false);
+
+  // The scene loads when the figure is close to the screen. Until then the page shows a picture.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsNear(isNear => isNear || entry.isIntersecting);
+        setIsVisible(isVisible => isVisible || entry.intersectionRatio > 0.5);
+      },
+      {rootMargin: '200px', threshold: [0, 0.5, 0.75]}
+    );
+    observer.observe(figureRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  function changeSpread(value) {
+    setSpread(value);
+    sceneRef.current?.setSpread(value);
+  }
+
+  function stopOpening() {
+    cancelAnimationFrame(animationRef.current);
+  }
+
+  // Once, the layers close into the finished map, and open again after a quarter turn.
+  useEffect(() => {
+    const isStill =
+      hasOpenedRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!isReady || !isVisible || isStill) {
+      return undefined;
+    }
+    hasOpenedRef.current = true;
+    const start = performance.now();
+    const step = now => {
+      const progress = Math.max(0, Math.min(1, (now - start) / openingDuration));
+      const eased = (1 - Math.cos(progress * Math.PI)) / 2;
+      changeSpread(Math.min(1, Math.abs(1 - 2 * eased) * 1.15));
+      sceneRef.current?.setTurn(90 * eased);
+      if (progress < 1) {
+        animationRef.current = requestAnimationFrame(step);
+      }
+    };
+    animationRef.current = requestAnimationFrame(step);
+    return stopOpening;
+  }, [isReady, isVisible]);
+
+  /** Moves each name and its line beside its layer, without drawing the component again. */
+  function moveNames(points) {
+    const names = namesRef.current?.children;
+    const lines = linesRef.current?.children;
+    if (!names || !lines) {
+      return;
+    }
+    let previousY = -Infinity;
+    points.forEach(([x, y], index) => {
+      const nameX = x + 28;
+      const nameY = Math.max(y, previousY + nameSpacing);
+      previousY = nameY;
+      names[index].style.left = `${nameX}px`;
+      names[index].style.top = `${nameY}px`;
+      lines[index].setAttribute('points', `${x},${y} ${nameX - 6},${nameY}`);
+    });
+  }
+
+  useEffect(() => {
+    if (!isNear) {
+      return undefined;
+    }
+    let isCurrent = true;
+    async function start() {
+      const [{createMountainScene}, response] = await Promise.all([
+        import(/* webpackChunkName: "introduction-mountain" */ './mountain-scene'),
+        fetch(`${dataUrl}/mount-rainier.json`)
+      ]);
+      const data = await response.json();
+      if (isCurrent) {
+        sceneRef.current = createMountainScene({
+          container: mapRef.current,
+          data,
+          dataUrl,
+          dark: colorMode === 'dark',
+          onMove: moveNames,
+          onTurn: stopOpening,
+          onReady: () => setIsReady(true)
+        });
+      }
+    }
+    // Without the scene the page keeps the picture.
+    start().catch(() => {});
+    return () => {
+      isCurrent = false;
+      setIsReady(false);
+      setSpread(1);
+      sceneRef.current?.finalize();
+      sceneRef.current = null;
+    };
+  }, [isNear, dataUrl, colorMode]);
 
   return (
-    <figure className={styles.stack}>
-      <div>
+    <figure className={styles.stack} ref={figureRef} data-ready={isReady ? '' : undefined}>
+      <div className={styles.scene}>
         {['light', 'dark'].map(theme => (
           <img
             key={theme}
@@ -32,7 +147,13 @@ export default function LayerStack() {
             loading="lazy"
           />
         ))}
-        <ol>
+        <div className={styles.map} ref={mapRef} aria-hidden="true" />
+        <svg className={styles.lines} ref={linesRef} aria-hidden="true">
+          {layers.map(({name}) => (
+            <polyline key={name} />
+          ))}
+        </svg>
+        <ol ref={namesRef}>
           {layers.map(({name, to, data}) => (
             <li key={name}>
               <Link to={`/docs/api-reference/${to}`}>
@@ -44,8 +165,23 @@ export default function LayerStack() {
           ))}
         </ol>
       </div>
+      <label className={styles.spread}>
+        Pull the layers apart
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value={spread}
+          disabled={!isReady}
+          onChange={event => {
+            stopOpening();
+            changeSpread(Number(event.target.value));
+          }}
+        />
+      </label>
       <figcaption>
-        The four layers of the Mount Rainier map, pulled apart. USGS, Mapterhorn, VersaTiles.
+        The four layers of the Mount Rainier map. Drag to turn it. USGS, Mapterhorn, VersaTiles.
       </figcaption>
     </figure>
   );
