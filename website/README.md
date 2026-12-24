@@ -19,3 +19,10 @@ Run `yarn test-website` from the repository root to validate the published site.
 ## Site style
 
 Colors, type sizes and corner radii come from `src/tokens.css`. `src/styles.css` maps them onto the Docusaurus theme.
+
+## Homepage taxi map
+
+Keep the opening captures in `static/images/home/` aligned with the camera in
+`src/components/home/taxi-scene.js`. The [fixture notes](static/data/home/README.md) describe the data
+used by both map views. To check the homepage, run `yarn test-website` and exercise the opening,
+view switch, pause control, and WebGL fallback under `/next/`.
