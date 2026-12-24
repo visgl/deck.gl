@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {AmbientLight, DirectionalLight, LightingEffect} from '@deck.gl/core';
+import {AmbientLight, DirectionalLight, LightingEffect, MapView} from '@deck.gl/core';
 import {TripsLayer} from '@deck.gl/geo-layers';
 import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
@@ -213,10 +213,16 @@ export function createTaxiScene({
     };
   }
 
+  /** Gives the map and the overlay the same field of view, which the overlay does not read from the map. */
+  function updateFieldOfView() {
+    const {fieldOfView} = getView();
+    map.setVerticalFieldOfView(fieldOfView);
+    overlay.setProps({views: new MapView({id: 'maplibre', fovy: fieldOfView})});
+  }
+
   /** Moves the camera to the view, plus the lean and turn it has reached. */
   function updateCamera() {
     const view = getView();
-    map.setVerticalFieldOfView(view.fieldOfView);
     map.jumpTo({
       zoom: view.zoom,
       center: turnAroundPivot(view.center, reached.bearing),
@@ -242,6 +248,12 @@ export function createTaxiScene({
     };
     updateCamera();
     return true;
+  }
+
+  /** Fits the scene to its box. */
+  function handleResize() {
+    updateFieldOfView();
+    updateCamera();
   }
 
   let cameraMoving = false;
@@ -302,8 +314,8 @@ export function createTaxiScene({
     onError
   });
   map.addControl(overlay);
-  updateCamera();
-  map.on('resize', updateCamera);
+  handleResize();
+  map.on('resize', handleResize);
   // Without the base map the page keeps the still. The city can do without a single tile.
   map.on('error', ({error, tile}) => {
     if (!ready && !tile) {

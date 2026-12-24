@@ -127,12 +127,19 @@ function Feature({title, module, to, language, code, picture, children}) {
   );
 }
 
+/** The earthquakes in the still picture. */
+const STILL_MAGNITUDE = 6.4;
+const STILL_COUNT = 2338;
+
 /** Lets readers change the number in a SQL query, and runs the query on a live map. */
 function SqlFeature() {
-  const [magnitude, setMagnitude] = useState(6.4);
-  const [count, setCount] = useState(2338);
+  const [magnitude, setMagnitude] = useState(STILL_MAGNITUDE);
+  const [count, setCount] = useState(STILL_COUNT);
   const [isReady, setIsReady] = useState(false);
-  const magnitudeText = magnitude.toFixed(1);
+  // The words describe what shows: the still, or the live globe with the reader's magnitude.
+  const shownMagnitude = isReady ? magnitude : STILL_MAGNITUDE;
+  const shownCount = isReady ? count : STILL_COUNT;
+  const magnitudeText = shownMagnitude.toFixed(1);
 
   return (
     <Feature
@@ -143,7 +150,7 @@ function SqlFeature() {
       code={getSqlCode(magnitudeText)}
       picture={
         <EarthquakeMap
-          query={`SELECT * WHERE magnitude >= ${magnitudeText}`}
+          query={`SELECT * WHERE magnitude >= ${magnitude.toFixed(1)}`}
           isReady={isReady}
           onReadyChange={setIsReady}
           onCount={setCount}
@@ -162,7 +169,7 @@ function SqlFeature() {
           min="5.5"
           max="8.5"
           step="0.1"
-          value={magnitude}
+          value={shownMagnitude}
           // The still picture shows one magnitude only.
           disabled={!isReady}
           // Stops Firefox from keeping the slider disabled after a reload.
@@ -170,7 +177,7 @@ function SqlFeature() {
           onChange={event => setMagnitude(Number(event.target.value))}
         />
       </label>
-      {count.toLocaleString('en-US')} earthquakes from 1979 to 2019. Red ones are the deepest.{' '}
+      {shownCount.toLocaleString('en-US')} earthquakes from 1979 to 2019. Red ones are the deepest.{' '}
       <code>ScatterplotLayer</code>, <code>GlobeView</code>. USGS, Natural Earth.
     </Feature>
   );
