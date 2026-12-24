@@ -16,6 +16,9 @@ const LAYERS = [
   {name: 'ScatterplotLayer', to: 'layers/scatterplot-layer', data: 'Earthquakes'}
 ];
 
+/** Folder of the still pictures. */
+const IMAGE_URL =
+  'https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/introduction';
 /** Smallest distance between two names, in pixels. */
 const NAME_SPACING = 52;
 /** Length of the opening animation, in milliseconds. */
@@ -24,7 +27,6 @@ const OPENING_DURATION = 3200;
 /** Shows the four layers of a Mount Rainier map. Readers can turn it and pull the layers apart. */
 export default function LayerStack() {
   const {colorMode} = useColorMode();
-  const imageUrl = useBaseUrl('/images/introduction');
   const dataUrl = useBaseUrl('/data/introduction');
   const figureRef = useRef(null);
   const sceneRef = useRef(null);
@@ -153,7 +155,7 @@ export default function LayerStack() {
           <img
             key={theme}
             className={styles[theme]}
-            src={`${imageUrl}/layers-${theme}.webp`}
+            src={`${IMAGE_URL}/layers-${theme}.webp`}
             alt="The layers of a Mount Rainier map, from top to bottom: trails, glaciers, the mountain with a satellite image, and earthquakes below the summit"
             // Skips the picture of the other theme, which is hidden.
             loading="lazy"
