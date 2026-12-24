@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import TransitionInterpolator from './transition-interpolator';
-import {lerp} from '@math.gl/core';
+import TransitionInterpolator, {MAP_TRANSITION_DEFAULTS} from './transition-interpolator';
+import {lerp} from '@math.gl/core/matrix';
 
 import type Viewport from '../viewports/viewport';
 
@@ -20,6 +20,9 @@ type PropsWithAnchor = {
  * Performs linear interpolation of two view states.
  */
 export default class LinearInterpolator extends TransitionInterpolator {
+  /** Camera defaults apply only to optional props in the selected list. */
+  protected _propDefaults = MAP_TRANSITION_DEFAULTS;
+
   opts: {
     around?: number[];
     makeViewport?: (props: Record<string, any>) => Viewport;
@@ -64,17 +67,6 @@ export default class LinearInterpolator extends TransitionInterpolator {
     this.opts = normalizedOpts;
   }
 
-  /**
-   * Preserve equality for existing view states that include pitch/bearing but omit roll.
-   * Otherwise the new comparison prop triggers transitions even when the camera is unchanged.
-   */
-  arePropsEqual(startProps: Record<string, any>, endProps: Record<string, any>): boolean {
-    return super.arePropsEqual(
-      {...startProps, roll: startProps.roll ?? 0},
-      {...endProps, roll: endProps.roll ?? 0}
-    );
-  }
-
   initializeProps(
     startProps: Record<string, any>,
     endProps: Record<string, any>
@@ -102,6 +94,7 @@ export default class LinearInterpolator extends TransitionInterpolator {
     return result;
   }
 
+  /** Interpolates the selected props and keeps an optional screen anchor fixed. */
   interpolateProps(
     startProps: PropsWithAnchor,
     endProps: PropsWithAnchor,
@@ -109,7 +102,12 @@ export default class LinearInterpolator extends TransitionInterpolator {
   ): Record<string, any> {
     const propsInTransition = {};
     for (const key of this._propsToExtract) {
-      propsInTransition[key] = lerp(startProps[key] || 0, endProps[key] || 0, t);
+      const defaultValue = this._propDefaults[key] ?? 0;
+      propsInTransition[key] = lerp(
+        startProps[key] ?? defaultValue,
+        endProps[key] ?? defaultValue,
+        t
+      );
     }
 
     if (endProps.aroundPosition && this.opts.makeViewport) {

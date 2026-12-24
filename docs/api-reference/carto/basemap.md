@@ -20,13 +20,21 @@ npm install deck.gl
 npm install @deck.gl/core @deck.gl/layers @deck.gl/carto
 ```
 
-```js
-import {DeckGL} from '@deck.gl/react';
+```tsx
 import {Map} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import {BASEMAP} from '@deck.gl/carto';
-<DeckGL initialViewState={INITIAL_VIEW_STATE} controller={true} layers={layers}>
-  <StaticMap mapStyle={BASEMAP.POSITRON} />
-</DeckGL>;
+
+function App() {
+  return (
+    <Map initialViewState={INITIAL_VIEW_STATE} mapStyle={BASEMAP.POSITRON}>
+      <DeckGL>
+        <ScatterplotLayer id="points" data={DATA} getPosition={d => d.position} />
+      </DeckGL>
+    </Map>
+  );
+}
 ```
 
 ### Standalone
@@ -34,19 +42,20 @@ import {BASEMAP} from '@deck.gl/carto';
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core/@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 
 <!-- basemap provider -->
-<script src="https://unpkg.com/maplibre-gl/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 ```
 
 ```js
@@ -65,7 +74,7 @@ const deckgl = new deck.DeckGL({
   onViewStateChange: ({viewState}) => {
     const {longitude, latitude, ...rest} = viewState;
     map.jumpTo({center: [longitude, latitude], ...rest});
-  }
+  },
   controller: true
 });
 ```

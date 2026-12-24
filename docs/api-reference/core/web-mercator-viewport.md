@@ -27,7 +27,7 @@ viewport.project([-122.45, 37.78]);
 ## Constructor
 
 ```js
-new WebMercatorViewport({width, height, longitude, latitude, zoom, pitch, bearing});
+new WebMercatorViewport({width, height, longitude, latitude, zoom, pitch, bearing, roll});
 ```
 
 Parameters:
@@ -44,13 +44,14 @@ Parameters:
   + `zoom` (number, optional) - Map zoom (scale is calculated as `2^zoom`). Default to `11`.
   + `pitch` (number, optional) - The pitch (tilt) of the map from the screen, in degrees (0 is straight down). Default to `0`.
   + `bearing` (number, optional) - The bearing (rotation) of the map from north, in degrees counter-clockwise (0 means north is up). Default to `0`.
-  + `roll` (number, optional) - Camera rotation around the forward axis, applied after pitch and bearing. Positive values rotate the image counter-clockwise on screen. Default `0`.
+  + `roll` (number, optional) - Camera rotation around the forward axis in degrees, applied after pitch and bearing. Positive values rotate the image counter-clockwise on screen. Default `0`.
   + `altitude` (number, optional) - Altitude of camera in screen units. Default to `1.5`.
 
   projection matrix arguments:
 
   + `nearZMultiplier` (number, optional) - Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.1`.
   + `farZMultiplier` (number, optional) - Scaler for the far plane, 1 unit equals to the distance from the camera to the top edge of the screen. Default to `1.01`.
+  + `minimumElevation` (number, optional) - Lowest elevation in meters that stays visible. Default `0`. See [MapView](./map-view.md#minimumelevation).
   + `orthographic` (boolean, optional) - Default `false`.
   + `projectionMatrix` (number[16], optional) - Optional 16-element 4x4 projection matrix, that overrides the matrix created from the parameters above.
 
@@ -63,6 +64,19 @@ Remarks:
 * When constructing the viewport, a field of view is not specified, but rather is calculated from the `altitude` or (if present) the `projectionMatrix`. The value can be obtained from `this.fovy` (in degrees).
 
 Inherits all [Viewport methods](./viewport.md#methods).
+
+## Target CRS
+
+`viewport.crs` describes deck.gl's `OSMTile512` coordinate system. X increases eastward
+and Y increases southward across a 512-unit zoom-zero tile; Z is altitude in meters.
+Its bounds `[[0, 0], [512, 512]]` describe an appropriate rendering target, not the
+projection algorithm's validity limits. This is a tile-coordinate convention, distinct
+from EPSG:3857 coordinates in meters.
+
+The descriptor's WGS84 converters use `@math.gl/geospatial/web-mercator`. Conversion preserves
+altitude and continuous longitude; explicit normalization wraps longitude and clamps
+latitude to the Mercator rendering extent. The viewport retains its northward Y in
+common space and its existing meter-based altitude scaling.
 
 ## Methods
 
@@ -146,7 +160,7 @@ Returns a new viewport that fit around the given bounding box. Viewport `width` 
 Parameters:
 
 * `bounds` (number[2][2]) - Bounding box in `[[longitude, latitude], [longitude, latitude]]`.
-* `opts` (object) - See additional options in [@math.gl/web-mercator](https://math.gl/modules/web-mercator/docs/api-reference/web-mercator-utils#fitboundsopts)
+* `opts` (object) - See additional options in [@math.gl/geospatial/web-mercator](https://visgl.github.io/math.gl/docs/modules/web-mercator/api-reference/web-mercator-utils)
   + `width` (number) - If not supplied, will use the current width of the viewport (default `1`)
   + `height` (number) - If not supplied, will use the current height of the viewport (default `1`)
   + `minExtent` (number) - In degrees, 0.01 would be about 1000 meters
@@ -171,7 +185,7 @@ import TabItem from '@theme/TabItem';
 import {Deck, WebMercatorViewport} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-const layer = new ScatterplotLayer({...});
+const layer = new ScatterplotLayer({/* ... */});
 
 const deckInstance = new Deck({
   initialViewState: {
@@ -215,7 +229,7 @@ function App() {
   });
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
 
-  const layer = new ScatterplotLayer({...});
+  const layer = new ScatterplotLayer({/* ... */});
 
   const onAfterRender = () => {
     if (!hasLoaded && layer.isLoaded) {

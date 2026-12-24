@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {Device, Framebuffer, Texture} from '@luma.gl/core';
-import {equals} from '@math.gl/core';
+import {equals} from '@math.gl/core/matrix';
 import {_deepEqual as deepEqual} from '@deck.gl/core';
 import type {Effect, EffectContext, Layer, PreRenderOptions, Viewport} from '@deck.gl/core';
 import CollisionFilterPass from './collision-filter-pass';
@@ -46,7 +46,6 @@ export default class CollisionFilterEffect implements Effect {
   preRender({
     effects: allEffects,
     layers,
-    layerFilter,
     viewports,
     onViewportActive,
     views,
@@ -77,6 +76,11 @@ export default class CollisionFilterEffect implements Effect {
     // Collect layers to render
     const channels = this._groupByCollisionGroup(device, collisionLayers);
 
+    // The collision map holds all collision layers of a group. Do not use the layerFilter of
+    // this draw: an interleaved overlay draws each map slot with a filter for that slot only.
+    // The app's own layerFilter still applies.
+    const layerFilter = this.context!.deck?.props.layerFilter ?? null;
+
     const viewport = viewports[0];
     const viewportChanged =
       !this.lastViewport || !this.lastViewport.equals(viewport) || maskEffectRendered;
@@ -85,19 +89,21 @@ export default class CollisionFilterEffect implements Effect {
     for (const collisionGroup in channels) {
       const collisionFBO = this.collisionFBOs[collisionGroup];
       const renderInfo = channels[collisionGroup];
-      // @ts-expect-error TODO - assuming WebGL context
-      const [width, height] = device.canvasContext.getPixelSize();
+      const [width, height] = device.canvasContext!.getDrawingBufferSize();
+      const {width: oldWidth, height: oldHeight} = collisionFBO;
       collisionFBO.resize({
         width: width / DOWNSCALE,
         height: height / DOWNSCALE
       });
+      // Resizing clears the collision map, so it must be redrawn
+      const sizeChanged = collisionFBO.width !== oldWidth || collisionFBO.height !== oldHeight;
       this._render(renderInfo, {
         effects,
         layerFilter,
         onViewportActive,
         views,
         viewport,
-        viewportChanged
+        viewportChanged: viewportChanged || sizeChanged
       });
     }
 
@@ -164,8 +170,8 @@ export default class CollisionFilterEffect implements Effect {
             dummyCollisionMap: this.dummyCollisionMap
           },
           project: {
-            // @ts-expect-error TODO - assuming WebGL context
-            devicePixelRatio: collisionFBO.device.canvasContext.getDevicePixelRatio() / DOWNSCALE
+            // Match the drawing buffer the collision FBO is sized from
+            devicePixelRatio: collisionFBO.device.canvasContext!.cssToDeviceRatio() / DOWNSCALE
           }
         }
       });
@@ -231,8 +237,9 @@ export default class CollisionFilterEffect implements Effect {
   }
 
   cleanup(): void {
+    this.collisionFilterPass?.cleanup();
     if (this.dummyCollisionMap) {
-      this.dummyCollisionMap.delete();
+      this.dummyCollisionMap.destroy();
       this.dummyCollisionMap = undefined;
     }
     this.channels = {};

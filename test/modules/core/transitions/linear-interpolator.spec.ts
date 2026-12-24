@@ -62,6 +62,24 @@ test('LinearInterpolator#constructor', () => {
   expect(interpolator._requiredProps, '_requiredProps is set').toEqual(['width', 'height']);
 });
 
+test('LinearInterpolator keeps required and custom comparisons strict', () => {
+  const required = new LinearInterpolator(['roll']);
+  expect(required.arePropsEqual({}, {})).toBe(false);
+  expect(required.arePropsEqual({}, {roll: 0})).toBe(false);
+  expect(() => required.initializeProps({}, {roll: 0})).toThrow();
+
+  const custom = new LinearInterpolator({transitionProps: {compare: ['radius']}});
+  expect(custom.arePropsEqual({}, {radius: 0})).toBe(false);
+  expect(custom.arePropsEqual({radius: 10}, {radius: 10, roll: 45})).toBe(true);
+});
+
+test('LinearInterpolator uses a zero vector for optional position', () => {
+  const interpolator = new LinearInterpolator({transitionProps: {compare: ['position']}});
+  expect(interpolator.arePropsEqual({}, {position: [0, 0, 0]})).toBe(true);
+  expect(interpolator.arePropsEqual({}, {position: [0, 0, 2]})).toBe(false);
+  expect(interpolator.interpolateProps({}, {position: [0, 0, 2]}, 0.5).position).toEqual([0, 0, 1]);
+});
+
 test('LinearInterpolator#initializeProps', () => {
   TEST_CASES.forEach(testCase => {
     const interpolator = new LinearInterpolator(testCase.transitionProps);

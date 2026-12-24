@@ -28,10 +28,16 @@ layer = pdk.Layer(
     get_background_color=[0, 0, 0, 160],
     # Props added to the layer by the CollisionFilterExtension:
     collision_enabled=True,
-    get_collision_priority="exits",
+    # Priorities must fall in [-1000, 1000]; exits run to ~47,000, so scale them down.
+    get_collision_priority="exits / 50",
     extensions=[pdk.Extension("CollisionFilterExtension")],
 )
 
 view_state = pdk.ViewState(latitude=37.775, longitude=-122.42, zoom=11)
-r = pdk.Deck(layers=[layer], initial_view_state=view_state, tooltip={"text": "{name}"})
+r = pdk.Deck(
+    layers=[layer],
+    initial_view_state=view_state,
+    tooltip={"text": "{name}"},
+    map_style="https://tiles.openfreemap.org/styles/dark",
+)
 r.to_html("collision_filter_extension.html")

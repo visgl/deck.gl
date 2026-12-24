@@ -48,6 +48,8 @@ The following properties are used to initialize a `Deck` instance. Any custom va
 
 The canvas to render into. It can be either a HTMLCanvasElement or the element id, and will be auto-created if not supplied.
 
+When Deck creates a WebGL device for a supplied canvas, finalizing the last Deck using it disposes of the device wrapper and its resize observers. By default the WebGL context stays available for reuse. Pass `deviceProps.ownsHandle: true` if Deck should also release the context when the canvas is removed during finalization.
+
 #### `_canvases` ((HTMLCanvasElement | String)[], optional) {#_canvases}
 
 Experimental: presentation canvases for multi-canvas mode. Deck renders into an offscreen default context and presents the result into one `PresentationContext` per canvas entry. String entries are resolved as DOM element ids. Views without an explicit [`canvasId`](./view.md#canvasid) render into the first configured canvas.
@@ -59,27 +61,26 @@ Unlike the other initialization settings in this section, `_canvases` is maintai
 Notes:
 
 * Do not supply `canvas` and `_canvases` together.
-* `_canvases` is not compatible with `gl`.
 * In multi-canvas mode, each canvas gets its own event manager and controller routing.
 * `_canvases: []` keeps the offscreen-backed device path active but does not create any presentation targets.
 
 Use `deck.getCanvasContext(viewId)` to access the presentation context assigned to a view. Canvas identifiers remain an internal presentation-target detail; Deck APIs that associate resources with a view accept its view id.
 
-#### `device` ([Device](https://luma.gl/docs/api-reference/core/device)) {#device}
+#### `device` ([Device](https://luma.gl/docs/api-reference/core/device) | `Promise<Device>`) {#device}
 
 luma.gl Device used to manage the application's connection with the GPU. Will be auto-created if not supplied.
+
+At construction, you can pass a promise for a device that is being created or attached asynchronously.
+Deck waits for it before rendering and reports rejection through `onError`.
+To switch devices, call `deck.finalize()` and construct a new `Deck`.
 
 When a `Device` is supplied, Deck does not destroy it when finalized. While the `Deck` instance is active, Deck owns the `device.props.onResize` callback for the active render canvas context; use `DeckProps.onResize` to observe Deck canvas resizes.
 
 #### `deviceProps` ([DeviceProps](https://luma.gl/docs/api-reference/core/device#deviceprops) | [WebGLDeviceProps](https://luma.gl/docs/api-reference/webgl/#webgldeviceprops)) {#deviceprops}
 
-Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). 
+Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). Standalone Deck uses the best available adapter by default, preferring WebGPU. See [device selection and migration](../../developer-guide/webgpu.md#device-selection-and-migration).
 
 Note that when using WebGL, `props.deviceProps.webgl` can be used to specify [WebGL context attributes](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#contextattributes).
-
-#### `gl` (WebGLContext) {#gl}
-
-WebGL context to use. This prop is deprecated and replaced by `device`.
 
 #### `id` (string) {#id}
 
@@ -97,10 +98,10 @@ The container to append the auto-created canvas to.
 
 * Default: `false`
 
-Flag to enable GPU debug mode. Also requires an extra luma.gl import:
+Flag to enable GPU debug mode when initializing a device. Import the luma.gl WebGL debug subpath to register the optional debugging tools. The tools are loaded on demand when debug mode is enabled:
 
 ```js
-import '@luma.gl/debug';
+import '@luma.gl/core/webgl-debug';
 import {Deck} from '@deck.gl/core';
 
 new Deck({
@@ -112,6 +113,8 @@ new Deck({
 Notes:
 
 - Debug mode is slower as it will use synchronous operations to keep track of GPU state.
+- This option applies when Deck creates a device. It does not change an externally supplied `device` or an already initialized device.
+- `deviceProps.debug`, if supplied, overrides this option.
 
 #### `_typedArrayManagerProps` (object) {#_typedarraymanagerprops}
 
@@ -174,7 +177,7 @@ Expects an object with GPU parameters. Before each frame is rendered, this objec
   blendColorSrcFactor: 'src-alpha',
   blendColorDstFactor: 'one-minus-src-alpha',  
   blendAlphaSrcFactor: 'one',
-  blendAlphaDstFactor: 'one-minus-src-alpha'
+  blendAlphaDstFactor: 'one-minus-src-alpha',
   polygonOffsetFill: true,
   depthWriteEnabled: true,
   depthCompare: 'less-equal'
@@ -190,7 +193,7 @@ new Deck({
     blendColorSrcFactor: 'one',
     blendColorDstFactor: 'one',
     blendAlphaSrcFactor: 'one',
-    blendAlphaDstFactor: 'one'
+    blendAlphaDstFactor: 'one',
     depthWriteEnabled: false
   }
 });
@@ -200,6 +203,18 @@ Notes:
 
 - GPU `parameters` supplied to a view override the global `parameters` for layers rendered in that view.
 - GPU `parameters` supplied to individual layers override both view and global `parameters` when that layer is rendered.
+
+#### `sqlParser` (SQLParser, optional) {#sqlparser}
+
+* Default: `undefined` (uses the math.gl SQL parser)
+
+Replaces the parser for [layer queries](./layer.md#query) and [SQL accessors](./layer.md#sql-accessor-inputs). Most apps can omit it. Supply `parseQuery` to parse `query` strings and `parseExpression` to parse SQL accessor expressions; a missing method keeps the default parser for that job. Deck loads the default parser the first time a layer needs it.
+
+#### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
+
+* Default: `[]`
+
+Extra math.gl Arrow functions that [SQL accessors](./layer.md#sql-accessor-inputs) in every layer can call. Function names are case-insensitive. A layer's own [`sqlFunctions`](./layer.md#sqlfunctions) replace a Deck function with the same name.
 
 #### `layers` (LayersList) {#layers}
 
@@ -213,12 +228,24 @@ Nested arrays are accepted, as well as falsy values (`null`, `false`, `undefined
 new Deck({
   // ...
   layers: dataSource.map((item, index) => item && [
-    new ScatterplotLayer({id: `scatterplot-${index}`, ...}),
-    new PolygonLayer({id: `polygon-${index}`, ...})
+    new ScatterplotLayer({id: `scatterplot-${index}`, /* ... */}),
+    new PolygonLayer({id: `polygon-${index}`, /* ... */})
   ])
 });
 // layers is in the shape of [[<layer>, <layer>], null, [<layer>, <layer>], ...]
 ```
+
+#### `normalizedColors` (boolean, optional) {#normalizedcolors}
+
+* Default: `false`
+
+When enabled, supported color props interpret plain JavaScript arrays as 0–1 channels,
+including arrays returned by accessor functions. Missing alpha is opaque. Color attributes and
+palette textures pack channels into bytes. Built-in defaults, byte typed arrays, Arrow columns,
+and binary or GPU inputs retain their existing encodings.
+
+See [Normalized colors](../../developer-guide/using-layers.md#normalized-colors) for the list of
+supported props and migration examples.
 
 #### `layerFilter` (Function) {#layerfilter}
 
@@ -236,7 +263,7 @@ new Deck({
     }
     return true;
   }
-}
+});
 ```
 
 Receives arguments:
@@ -259,6 +286,7 @@ Notes:
 
 - `layerFilter` does not override the visibility if the layer is disabled via `visible: false` or `pickable: false` props.
 - All the lifecycle methods other than `draw` are still triggered even a if a layer is filtered out using this method.
+- To select a layer's initial viewport, accept it in `layerFilter` with `isPicking: false` and `renderPass: 'screen'`. The first matching viewport supplies its initial projection context. The filter runs before initialization, so use layer props rather than initialized state. If none match, initialization uses the shared viewport context.
 
 #### `views` (View | View[]) {#views}
 
@@ -386,19 +414,22 @@ Remarks:
 
 #### `getTooltip` (Function) {#gettooltip}
 
-Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden.
+Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
 Receives arguments:
 
 * `info` - the [picking info](../../developer-guide/interactivity.md#the-pickinginfo-object) describing the object being hovered.
 
+Import the return type with `import type {DeckTooltipContent} from '@deck.gl/core'`.
+
 Returns one of the following:
 
-* `null` - the tooltip is hidden, with the CSS `display` property set to `none`.
+* `null` or `undefined` - the tooltip is hidden, with the CSS `display` property set to `none`.
 * A string - the string is rendered in a tooltip with the default CSS styling described below.
 * An object with the following fields:
   + `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   + `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
+  + `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
   + `className` (string, optional) - Class name to attach to the tooltip element. The element has the default class name of `deck-tooltip`.
   + `style` (object, optional) - An object of CSS styles to apply to the tooltip element, which can override the default styling.
 
@@ -577,18 +608,18 @@ Receives arguments:
 
 Called just before the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
 
 
 #### `onAfterRender` (Function) {#onafterrender}
 
 Called right after the canvas rerenders.
 
-Receives arguments:
+Receives a context object with:
 
-* `gl` - the WebGL context.
+* `device` - the luma.gl device used for rendering.
 
 
 #### `onError` (Function) {#onerror}
@@ -662,7 +693,7 @@ Get all views currently rendered by this `Deck` instance.
 
 Returns:
 
-* An array of [View](./view.md) instances.
+* An array of [View](./view.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 #### `getView` {#getview}
 
@@ -678,7 +709,7 @@ Parameters:
 
 Returns:
 
-* A [View](./view.md) instance, or `undefined` if no view with the given id exists.
+* A [View](./view.md) instance, or `undefined` if no view with the given id exists or the `Deck` is not yet [initialized](#isinitialized).
 
 #### `getViewports` {#getviewports}
 
@@ -699,14 +730,35 @@ Parameters:
 
 Returns:
 
-* An array of [Viewport](./viewport.md) instances.
+* An array of [Viewport](./viewport.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
+
+#### `_getTransitionTarget` {#_gettransitiontarget}
+
+Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](../geo-layers/tile-2d-layer.md#_preloadtransitiontarget) does with `_preloadTransitionTarget`.
+
+```js
+deck._getTransitionTarget(viewId)
+```
+
+Parameters:
+
+* `viewId` (string) - id of a view with a controller.
+
+Returns:
+
+* `null` if the view has no controller or no transition runs. Otherwise an object with these fields:
+  + `viewState` (object) - the view state at the end of the transition, in the same form as the view states that `onViewStateChange` receives during it.
+  + `viewport` ([Viewport](./viewport.md)) - the viewport of the view at the end of the transition.
+  + `remainingTime` (number) - milliseconds of timeline time until the transition ends.
+
+A transition stops when the user interacts with the view, or when a new view state starts a new transition. The returned target then changes or becomes `null`. Transitions that a base map runs (for example in the interleaved mode of a map integration) are not visible here.
 
 #### `setProps` {#setprops}
 
 Updates (partial) properties.
 
 ```js
-deck.setProps({...});
+deck.setProps({/* ... */});
 ```
 
 Parameters:
@@ -747,7 +799,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickObjectsAsync` {#pickobjectsasync}
@@ -770,7 +822,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -798,7 +850,7 @@ Parameters:
 
 Returns:
 
-* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found.
+* a single [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
 
 #### `pickMultipleObjects` {#pickmultipleobjects}
@@ -823,7 +875,7 @@ Parameters:
 
 Returns:
 
-* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked.
+* An array of [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array will be empty if no object was picked or until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 
@@ -853,7 +905,7 @@ Parameters:
 
 Returns:
 
-* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects
+* an array of unique [`info`](../../developer-guide/interactivity.md#the-pickinginfo-object) objects. The array is empty until the `Deck` is [initialized](#isinitialized).
 
 Notes:
 

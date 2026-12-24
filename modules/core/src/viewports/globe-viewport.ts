@@ -2,39 +2,52 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Matrix4, vec3, vec4} from '@math.gl/core';
-import {altitudeToFovy, fovyToAltitude, MAX_LATITUDE} from '@math.gl/web-mercator';
-import Viewport from './viewport';
-import {PROJECTION_MODE} from '../lib/constants';
-import {mod} from '../utils/math-utils';
+import {Matrix4, Vector3} from '@math.gl/core/matrix';
+import {vec3} from '@math.gl/core/matrix';
+import {vec4} from '@math.gl/core/matrix';
+import {altitudeToFovy, fovyToAltitude, MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
+import Viewport, {type DistanceScales, type ProjectPositionOptions} from './viewport';
+import {PROJECTION_MODE} from '../shaderlib/project/constants';
+import {type FrustumPlane, mod} from '../utils/math-utils';
+import {GLOBE_CRS, GLOBE_EARTH_RADIUS as EARTH_RADIUS, zoomAdjust} from './globe-util';
+
+export {zoomAdjust} from './globe-util';
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 const RADIANS_TO_DEGREES = 180 / Math.PI;
-const NORTH_UP_BEARING_THRESHOLD = 1;
-const EARTH_RADIUS = 6370972;
 export const GLOBE_RADIUS = 256;
-// Pointer correction depends on distance from the screen-space limb, not latitude.
-// Smoothly release edge and off-globe anchors so they converge to center without a snap.
+// Where along the screen-pixel-to-globe-center distance ratio the anchored
+// zoom starts losing strength. Below this ratio the anchor uses full correction; from
+// here to the limb (ratio = 1) the anchor blends toward MIN_STRENGTH so a
+// near-edge pixel doesn't snap the camera across the globe.
 const GLOBE_ZOOM_ANCHOR_DAMPING_START_RATIO = 0.75;
+const GLOBE_ZOOM_ANCHOR_MIN_STRENGTH = 0.35;
 const GLOBE_ZOOM_ANCHOR_MAX_DISTANCE_RATIO = 1.15;
 
-/** Returns whether a globe bearing uses the default north-up constraints. @internal */
-export function isGlobeNorthUp(bearing: number): boolean {
-  const normalizedBearing = mod(bearing + 180, 360) - 180;
-  return Math.abs(normalizedBearing) < NORTH_UP_BEARING_THRESHOLD;
+/**
+ * Rotation from meter offsets to the east, north and up at a location to common space,
+ * where the z axis is the polar axis (see `GlobeViewport.projectPosition`).
+ */
+function getEastNorthUpMatrix(longitude: number, latitude: number): Matrix4 {
+  const lambda = longitude * DEGREES_TO_RADIANS;
+  const phi = latitude * DEGREES_TO_RADIANS;
+  const sinLambda = Math.sin(lambda);
+  const cosLambda = Math.cos(lambda);
+  const sinPhi = Math.sin(phi);
+  const cosPhi = Math.cos(phi);
+  const east = [cosLambda, sinLambda, 0];
+  const north = [-sinLambda * sinPhi, cosLambda * sinPhi, cosPhi];
+  const up = [sinLambda * cosPhi, -cosLambda * cosPhi, sinPhi];
+  return new Matrix4([...east, 0, ...north, 0, ...up, 0, 0, 0, 0, 1]);
 }
 
-function getDistanceScales() {
+function getDistanceScales(): Partial<DistanceScales> {
   const unitsPerMeter = GLOBE_RADIUS / EARTH_RADIUS;
   const unitsPerDegree = (Math.PI / 180) * GLOBE_RADIUS;
 
   return {
     unitsPerMeter: [unitsPerMeter, unitsPerMeter, unitsPerMeter],
-    unitsPerMeter2: [0, 0, 0],
-    metersPerUnit: [1 / unitsPerMeter, 1 / unitsPerMeter, 1 / unitsPerMeter],
-    unitsPerDegree: [unitsPerDegree, unitsPerDegree, unitsPerMeter],
-    unitsPerDegree2: [0, 0, 0],
-    degreesPerUnit: [1 / unitsPerDegree, 1 / unitsPerDegree, 1 / unitsPerMeter]
+    unitsPerWorldUnit: [unitsPerDegree, unitsPerDegree, unitsPerMeter]
   };
 }
 
@@ -77,7 +90,7 @@ export type GlobeViewportOptions = {
   nearZ?: number;
   /** Optionally override the far plane position. `farZMultiplier` is ignored if `farZ` is supplied. */
   farZ?: number;
-  /** The resolution at which to turn flat features into 3D meshes, in degrees. Smaller numbers will generate more detailed mesh. Default `10` */
+  /** Subdivision intervals around the earth. Default 0 disables subdivision. */
   resolution?: number;
 };
 
@@ -88,9 +101,9 @@ export default class GlobeViewport extends Viewport {
   latitude: number;
   bearing: number;
   pitch: number;
+  /** Camera roll in degrees, positive counter-clockwise on screen. */
   roll: number;
   fovy: number;
-  resolution: number;
 
   constructor(opts: GlobeViewportOptions = {}) {
     const {
@@ -102,8 +115,7 @@ export default class GlobeViewport extends Viewport {
       // Matches Maplibre defaults
       // https://github.com/maplibre/maplibre-gl-js/blob/f8ab4b48d59ab8fe7b068b102538793bbdd4c848/src/geo/projection/globe_transform.ts#L632-L633
       nearZMultiplier = 0.5,
-      farZMultiplier = 1,
-      resolution = 10
+      farZMultiplier = 1
     } = opts;
 
     let {latitude = 0, height, altitude = 1.5, fovy} = opts;
@@ -149,14 +161,14 @@ export default class GlobeViewport extends Viewport {
       .rotateZ(-longitude * DEGREES_TO_RADIANS)
       .scale(scale / height);
 
-    // Premultiply in view space: roll acts around the camera forward axis after
-    // pitch, bearing and globe orientation, matching WebMercatorViewport.
+    // Apply roll around the camera's forward axis after pitch and bearing.
     if (roll) {
       viewMatrix.multiplyLeft(new Matrix4().rotateZ(roll * DEGREES_TO_RADIANS));
     }
 
-    super({
+    const viewportOptions = {
       ...opts,
+      crs: GLOBE_CRS,
       // x, y, width,
       height,
 
@@ -165,6 +177,9 @@ export default class GlobeViewport extends Viewport {
       longitude,
       latitude,
       zoom,
+      // `position` holds meter offsets to the east, north and up from the target, e.g. the
+      // elevation of the map center when a base map has terrain
+      modelMatrix: opts.position ? getEastNorthUpMatrix(longitude, latitude) : null,
 
       // projection matrix parameters
       distanceScales: getDistanceScales(),
@@ -172,7 +187,8 @@ export default class GlobeViewport extends Viewport {
       focalDistance: altitude,
       near: nearZ,
       far: farZ
-    });
+    };
+    super(viewportOptions);
 
     this.scale = scale;
     this.latitude = latitude;
@@ -181,7 +197,12 @@ export default class GlobeViewport extends Viewport {
     this.pitch = pitch;
     this.roll = roll;
     this.fovy = fovy;
-    this.resolution = resolution;
+  }
+
+  protected _getCenter(options: GlobeViewportOptions, position: number[]): number[] {
+    return new Vector3(position)
+      .scale(this.distanceScales.unitsPerMeter)
+      .add(this.projectPosition([options.longitude ?? 0, options.latitude ?? 0, 0]));
   }
 
   get projectionMode() {
@@ -192,23 +213,68 @@ export default class GlobeViewport extends Viewport {
     return this.distanceScales;
   }
 
-  getBounds(options: {z?: number} = {}): [number, number, number, number] {
-    const unprojectOption = {targetZ: options.z || 0};
+  /**
+   * Geographic bounds of the visible globe at elevation `z` in meters.
+   * Longitudes are continuous across the antimeridian around the view center.
+   */
+  getBounds({z = 0}: {z?: number} = {}): [number, number, number, number] {
+    const radius = GLOBE_RADIUS * (1 + z / EARTH_RADIUS);
+    const {left, right, top, bottom, far} = this.getFrustumPlanes();
+    // The limb is the circle of tangency of the camera rays with the sphere.
+    // Orthographic rays are parallel, so that circle passes through the origin.
+    const camera = new Vector3(this.cameraPosition);
+    const orthographic = this.projectionMatrix[15] === 1;
+    const horizon = orthographic
+      ? {normal: far.normal, distance: 0}
+      : {normal: camera.clone().normalize().negate(), distance: -(radius * radius) / camera.len()};
+    const planes = [left, right, top, bottom, horizon];
+    let west = this.longitude;
+    let east = this.longitude;
+    let south = this.latitude;
+    let north = this.latitude;
 
-    const left = this.unproject([0, this.height / 2], unprojectOption);
-    const top = this.unproject([this.width / 2, 0], unprojectOption);
-    const right = this.unproject([this.width, this.height / 2], unprojectOption);
-    const bottom = this.unproject([this.width / 2, this.height], unprojectOption);
+    /** Include only points inside the window and on the near side of the globe. */
+    const includePoint = (point: Vector3) => {
+      if (planes.some(plane => plane.normal.dot(point) > plane.distance + 1e-9)) return;
+      const [longitude, latitude] = this.unprojectPosition(point);
+      const offset = mod(longitude - this.longitude + 180, 360) - 180;
+      if (Math.abs(latitude) === 90 || Math.abs(offset) >= 180 - 1e-9) {
+        west = this.longitude - 180;
+        east = this.longitude + 180;
+      } else {
+        west = Math.min(west, this.longitude + offset);
+        east = Math.max(east, this.longitude + offset);
+      }
+      south = Math.min(south, latitude);
+      north = Math.max(north, latitude);
+    };
 
-    if (right[0] < this.longitude) right[0] += 360;
-    if (left[0] > this.longitude) left[0] -= 360;
-
-    return [
-      Math.min(left[0], right[0], top[0], bottom[0]),
-      Math.min(left[1], right[1], top[1], bottom[1]),
-      Math.max(left[0], right[0], top[0], bottom[0]),
-      Math.max(left[1], right[1], top[1], bottom[1])
-    ];
+    includePoint(new Vector3(0, 0, radius));
+    includePoint(new Vector3(0, 0, -radius));
+    const angle = this.longitude * DEGREES_TO_RADIANS;
+    const meridian = new Vector3(Math.cos(angle), Math.sin(angle), 0);
+    const polarAxis = new Vector3(0, 0, 1);
+    for (let index = 0; index < planes.length; index++) {
+      const plane = planes[index];
+      const {normal, distance} = plane;
+      // Each boundary is a circle. Its visible arcs end at other boundaries,
+      // e.g. a viewport corner or a screen edge crossing the limb.
+      for (let other = 0; other < index; other++) {
+        intersectGlobe(radius, plane, planes[other], includePoint);
+      }
+      // Check where the arc crosses the longitude wrap opposite the view center.
+      intersectGlobe(radius, plane, {normal: meridian, distance: 0}, includePoint);
+      // Latitude extrema lie on the meridian of the circle's normal.
+      const axis = new Vector3(-normal.y, normal.x, 0).normalize();
+      intersectGlobe(radius, plane, {normal: axis, distance: 0}, includePoint);
+      // Longitude is stationary where the tangent normal × point follows a meridian:
+      // (point × (normal × point)).z = radius² * normal.z - distance * point.z = 0.
+      if (distance && Math.abs(radius * normal.z) <= Math.abs(distance)) {
+        const height = (radius * radius * normal.z) / distance;
+        intersectGlobe(radius, plane, {normal: polarAxis, distance: height}, includePoint);
+      }
+    }
+    return [west, south, east, north];
   }
 
   /**
@@ -281,7 +347,7 @@ export default class GlobeViewport extends Viewport {
    */
   getZoomAnchorStrength(screenPosition: number[]): number {
     const distanceRatio = this._getRayDistanceToGlobeCenterRatio(screenPosition);
-    if (distanceRatio >= GLOBE_ZOOM_ANCHOR_MAX_DISTANCE_RATIO) {
+    if (distanceRatio > GLOBE_ZOOM_ANCHOR_MAX_DISTANCE_RATIO) {
       return 0;
     }
 
@@ -290,11 +356,10 @@ export default class GlobeViewport extends Viewport {
       Math.min(
         1,
         (distanceRatio - GLOBE_ZOOM_ANCHOR_DAMPING_START_RATIO) /
-          (GLOBE_ZOOM_ANCHOR_MAX_DISTANCE_RATIO - GLOBE_ZOOM_ANCHOR_DAMPING_START_RATIO)
+          (1 - GLOBE_ZOOM_ANCHOR_DAMPING_START_RATIO)
       )
     );
-    const smoothProgress = edgeProgress * edgeProgress * (3 - 2 * edgeProgress);
-    return 1 - smoothProgress;
+    return 1 - edgeProgress * (1 - GLOBE_ZOOM_ANCHOR_MIN_STRENGTH);
   }
 
   unproject(
@@ -340,7 +405,8 @@ export default class GlobeViewport extends Viewport {
     return Number.isFinite(targetZ) ? [X, Y, targetZ as number] : [X, Y];
   }
 
-  projectPosition(xyz: number[]): [number, number, number] {
+  projectPosition(xyz: number[], options: ProjectPositionOptions = {}): [number, number, number] {
+    if (options.sourceCrs) return this._projectPositionFromCRS(xyz, options.sourceCrs);
     const [lng, lat, Z = 0] = xyz;
     const lambda = lng * DEGREES_TO_RADIANS;
     const phi = lat * DEGREES_TO_RADIANS;
@@ -384,32 +450,18 @@ export default class GlobeViewport extends Viewport {
     dragStartPosition?: number[]
   ): GlobeViewportOptions {
     if (!dragStartPosition) {
-      let anchorStrength = this.getZoomAnchorStrength(screenPosition);
+      const anchorStrength = this.getZoomAnchorStrength(screenPosition);
       if (anchorStrength === 0) {
         return {longitude: this.longitude, latitude: this.latitude};
       }
 
       const currentCoordinates = this.unproject(screenPosition);
       const longitudeDelta = mod(coordinates[0] - currentCoordinates[0] + 180, 360) - 180;
-      const latitudeDelta = coordinates[1] - currentCoordinates[1];
-      const crossesPole =
-        Math.abs(currentCoordinates[1]) > MAX_LATITUDE || Math.abs(longitudeDelta) > 90;
-      if (isGlobeNorthUp(this.bearing) && crossesPole) {
-        // A zoom gesture keeps its original geographic anchor. Once the
-        // pointer crosses a pole it can reappear in the opposite hemisphere,
-        // reversing longitude. Continue zooming around center in either case.
-        return {longitude: this.longitude, latitude: this.latitude};
-      }
-      if (isGlobeNorthUp(this.bearing) && latitudeDelta !== 0) {
-        // Longitude and latitude are one coupled correction. If north-up runs
-        // out of latitude headroom, scale both axes together instead of
-        // clipping latitude while applying the full sideways rotation.
-        const latitudeLimit = latitudeDelta > 0 ? MAX_LATITUDE : -MAX_LATITUDE;
-        const latitudeConstraintStrength = (latitudeLimit - this.latitude) / latitudeDelta;
-        anchorStrength = Math.min(anchorStrength, Math.max(0, latitudeConstraintStrength));
-      }
       const longitude = this.longitude + longitudeDelta * anchorStrength;
-      const latitude = Math.max(Math.min(this.latitude + latitudeDelta * anchorStrength, 90), -90);
+      const latitude = Math.max(
+        Math.min(this.latitude + (coordinates[1] - currentCoordinates[1]) * anchorStrength, 90),
+        -90
+      );
 
       return {longitude, latitude};
     }
@@ -428,12 +480,28 @@ export default class GlobeViewport extends Viewport {
   }
 }
 
-export function zoomAdjust(latitude: number, clampToPoles?: boolean): number {
-  if (clampToPoles) {
-    latitude = Math.max(Math.min(latitude, MAX_LATITUDE), -MAX_LATITUDE);
-  }
-  const scaleAdjust = Math.PI * Math.cos((latitude * Math.PI) / 180);
-  return Math.log2(scaleAdjust);
+/** Visit the endpoints of the chord cut out by two planes on the globe. */
+function intersectGlobe(
+  radius: number,
+  first: FrustumPlane,
+  second: FrustumPlane,
+  visit: (point: Vector3) => void
+): void {
+  const direction = first.normal.clone().cross(second.normal);
+  const lengthSquared = direction.lengthSquared();
+  if (lengthSquared < 1e-20) return;
+
+  // Project the origin onto the line where the planes meet.
+  const cosine = first.normal.dot(second.normal);
+  const midpoint = first.normal
+    .clone()
+    .scale((first.distance - cosine * second.distance) / lengthSquared)
+    .addScaledVector(second.normal, (second.distance - cosine * first.distance) / lengthSquared);
+  const halfLengthSquared = radius * radius - midpoint.lengthSquared();
+  if (halfLengthSquared < 0) return;
+  direction.scale(Math.sqrt(halfLengthSquared / lengthSquared));
+  visit(midpoint.clone().add(direction));
+  visit(midpoint.subtract(direction));
 }
 
 function transformVector(matrix: number[], vector: number[]): number[] {

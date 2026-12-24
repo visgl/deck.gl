@@ -1,3 +1,7 @@
+---
+description: "ScreenGridLayer aggregates points into screen-space grid cells colored by count or weight."
+---
+
 # ScreenGridLayer
 ![webgpu](https://img.shields.io/badge/webgpu-supported-blue.svg?style=flat-square)
 
@@ -99,7 +103,8 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {ScreenGridLayer, ScreenGridLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {ScreenGridLayer} from '@deck.gl/react/aggregation-layers';
+import {ScreenGridLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -108,35 +113,37 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new ScreenGridLayer<BikeRack>({
-    id: 'ScreenGridLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    gpuAggregation: true,
-    cellSizePixels: 50,
-    colorRange: [
-      [0, 25, 0, 25],
-      [0, 85, 0, 85],
-      [0, 127, 0, 127],
-      [0, 170, 0, 170],
-      [0, 190, 0, 190],
-      [0, 255, 0, 255]
-    ],
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getWeight: (d: BikeRack) => d.SPACES,
-    opacity: 0.8
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: ScreenGridLayerPickingInfo<BikeRack>) => object && `Count: ${object.value}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: ScreenGridLayerPickingInfo<BikeRack>) =>
+        object && `Count: ${object.value}`
+      }
+    >
+      <ScreenGridLayer<BikeRack>
+        id="ScreenGridLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        gpuAggregation
+        cellSizePixels={50}
+        colorRange={[
+          [0, 25, 0, 25],
+          [0, 85, 0, 85],
+          [0, 127, 0, 127],
+          [0, 170, 0, 170],
+          [0, 190, 0, 190],
+          [0, 255, 0, 255]
+        ]}
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getWeight={(d: BikeRack) => d.SPACES}
+        opacity={0.8}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -149,6 +156,29 @@ needs to be reaggregated by the layer whenever the map is zoomed or panned.
 This means that this layer is best used with small data set, however the
 visuals when used with the right data set can be quite effective.
 
+
+
+## Compute aggregation
+
+On a WebGPU device, `gpuAggregation: true` uses compute aggregation for all five operations.
+Bin IDs and values remain in GPU buffers through cell rendering. Automatic color domains,
+picking metadata, and accessor-based compatible extensions are supported. Automatic domains
+and picking use asynchronous snapshots of completed results; stale snapshots are discarded.
+An explicit `colorDomain` with picking disabled keeps the result path entirely on the GPU.
+Extension hooks filter input points before reduction.
+
+```ts
+new ScreenGridLayer({
+  data,
+  getPosition: d => d.position,
+  getWeight: d => d.weight,
+  gpuAggregation: true,
+  colorDomain: [0, 100],
+  cellSizePixels: 40
+});
+```
+
+Unsupported binary input formats retain CPU aggregation for accessor-backed data.
 
 
 ## Installation
@@ -171,11 +201,11 @@ new ScreenGridLayer<DataT>(...props: ScreenGridLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -282,6 +312,22 @@ The [PickingInfo.object](../../developer-guide/interactivity.md#the-pickinginfo-
 - `pointIndices` (number[]) - Indices of the data objects in the picked cell. Only available if using CPU aggregation.
 - `points` (object[]) - The data objects in the picked cell. Only available if using CPU aggregation and layer data is an array.
 
+
+## GPUVector inputs 🧪 {#gpuvector-inputs-unstable}
+
+> GPU buffer layouts are internal to layer implementations and can change in future releases.
+
+GPUVector props let applications supply caller-owned GPU buffers to the aggregation path. This is particularly useful when applications compute input data on the GPU. Values follow input point order.
+
+- `positions` – `float32x2` or `float32x3` – A single-chunk position vector.
+- `weights` – `float32` – An array containing one matching single-chunk weight vector.
+
+Notes:
+
+- The built-in WebGPU compute path accepts buffers with `STORAGE` or `COPY_SRC` usage.
+- Use positions in the view's coordinate system for custom views.
+- Borrowed columns require positions that do not need CPU preprojection.
+- See [GPU column extensions](./aggregator.md#gpu-column-extensions) for clipping, brushing, and numeric filtering.
 
 ## Source
 

@@ -5,12 +5,12 @@
 import React, {useState, useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {MapView} from '@deck.gl/react/core';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import type {Device} from '@luma.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
 import {DataFilterExtension} from '@deck.gl/extensions';
-import {MapView} from '@deck.gl/core';
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 import {load} from '@loaders.gl/core';
 import RangeInput from './range-input';
 
@@ -21,15 +21,11 @@ import type {DataFilterExtensionProps} from '@deck.gl/extensions';
 const DATA_URL =
   'https://raw.githubusercontent.com/uber-web/kepler.gl-data/master/earthquakes/data.csv'; // eslint-disable-line
 
-// This is only needed for this particular dataset - the default view assumes
-// that the furthest geometries are on the ground. Because we are drawing the
-// circles at the depth of the earthquakes, i.e. below sea level, we need to
-// push the far plane away to avoid clipping them.
-const MAP_VIEW = new MapView({
-  repeat: true,
-  // 1 is the distance between the camera and the ground
-  farZMultiplier: 100
-});
+/**
+ * Id of the view that `MapLibreOverlay` syncs to the map camera. A `MapView` with this id
+ * replaces the default one, so its props apply to the map's view.
+ */
+const MAPLIBRE_VIEW_ID = 'maplibre';
 
 const INITIAL_VIEW_STATE: MapViewState = {
   latitude: 36.5,
@@ -39,7 +35,7 @@ const INITIAL_VIEW_STATE: MapViewState = {
   bearing: 0
 };
 
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 const MS_PER_DAY = 8.64e7;
 
@@ -103,47 +99,44 @@ export default function App({
   const timeRange = useMemo(() => getTimeRange(data), [data]);
   const filterValue = filter || timeRange;
 
-  const layers = [
-    filterValue &&
-      new ScatterplotLayer<Earthquake, DataFilterExtensionProps<Earthquake>>({
-        id: 'earthquakes',
-        data,
-        opacity: 0.8,
-        radiusScale: 100,
-        radiusMinPixels: 1,
-        wrapLongitude: true,
-
-        getPosition: d => [d.longitude, d.latitude, -d.depth * 1000],
-        getRadius: d => Math.pow(2, d.magnitude),
-        getFillColor: d => {
-          const r = Math.sqrt(Math.max(d.depth, 0));
-          return [255 - r * 15, r * 5, r * 10];
-        },
-
-        getFilterValue: d => d.timestamp,
-        filterRange: [filterValue[0], filterValue[1]],
-        filterSoftRange: [
-          filterValue[0] * 0.9 + filterValue[1] * 0.1,
-          filterValue[0] * 0.1 + filterValue[1] * 0.9
-        ],
-        extensions: [dataFilter],
-
-        pickable: true
-      })
-  ];
-
   return (
     <>
-      <DeckGL
-        device={device}
-        views={MAP_VIEW}
-        layers={layers}
-        initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        getTooltip={getTooltip}
-      >
-        <Map reuseMaps mapStyle={mapStyle} />
-      </DeckGL>
+      <Map reuseMaps mapStyle={mapStyle} initialViewState={INITIAL_VIEW_STATE}>
+        <DeckGL device={device} getTooltip={getTooltip}>
+          {/*
+            This is only needed for this particular dataset - the default view assumes
+            that the furthest geometries are on the ground. Because we are drawing the
+            circles at the depth of the earthquakes, i.e. below sea level, we need to
+            push the far plane away to avoid clipping them.
+            1 is the distance between the camera and the ground.
+          */}
+          <MapView id={MAPLIBRE_VIEW_ID} repeat={true} farZMultiplier={100} />
+          {filterValue && (
+            <ScatterplotLayer<Earthquake, DataFilterExtensionProps<Earthquake>>
+              id="earthquakes"
+              data={data}
+              opacity={0.8}
+              radiusScale={100}
+              radiusMinPixels={1}
+              wrapLongitude={true}
+              getPosition={d => [d.longitude, d.latitude, -d.depth * 1000]}
+              getRadius={d => Math.pow(2, d.magnitude)}
+              getFillColor={d => {
+                const r = Math.sqrt(Math.max(d.depth, 0));
+                return [255 - r * 15, r * 5, r * 10];
+              }}
+              getFilterValue={d => d.timestamp}
+              filterRange={[filterValue[0], filterValue[1]]}
+              filterSoftRange={[
+                filterValue[0] * 0.9 + filterValue[1] * 0.1,
+                filterValue[0] * 0.1 + filterValue[1] * 0.9
+              ]}
+              extensions={[dataFilter]}
+              pickable={true}
+            />
+          )}
+        </DeckGL>
+      </Map>
 
       {timeRange && (
         <RangeInput
@@ -163,7 +156,7 @@ export async function renderToDOM(container: HTMLDivElement) {
   const root = createRoot(container);
   root.render(<App />);
 
-  const data = (await load(DATA_URL, CSVLoader)).data;
+  const data = (await load(DATA_URL, CSVLoader, {csv: {shape: 'object-row-table'}})).data;
 
   const earthquakes = data.map(row => ({
     timestamp: new Date(`${row.DateTime} UTC`).getTime(),

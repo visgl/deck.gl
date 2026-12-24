@@ -96,7 +96,7 @@ To use deck.gl in a scripting environment, include the standalone version in a `
   <TabItem value="mapbox" label="Mapbox">
 
 ```html
-<script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- optional if mapbox base map is needed -->
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet" />
@@ -114,10 +114,10 @@ To use deck.gl in a scripting environment, include the standalone version in a `
   <TabItem value="maplibre" label="MapLibre">
 
 ```html
-<script src="https://unpkg.com/deck.gl@latest/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- optional if maplibre base map is needed -->
-<script src="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.js"></script>
-<link href="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 <!-- Allow the map to render in full screen  -->
 <style>
   body {
@@ -172,7 +172,7 @@ new DeckGL({
 const {DeckGL, ScatterplotLayer} = deck;
 
 new DeckGL({
-  mapStyle: 'https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json',
+  mapStyle: 'https://tiles.openfreemap.org/styles/positron',
   initialViewState: {
     longitude: -122.45,
     latitude: 37.8,

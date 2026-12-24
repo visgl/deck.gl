@@ -3,8 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {MapView, _GlobeView as GlobeView, WebMercatorViewport} from '@deck.gl/core';
-import GlobeViewport from '@deck.gl/core/viewports/globe-viewport';
+import {MapView, GlobeView, GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 
 const VIEW_STATE = {
   width: 960,
@@ -74,6 +73,50 @@ test('MapView and both GlobeView projection paths forward roll', () => {
       expect(viewport.roll).toBe(-32);
     }
   }
+});
+
+test.each([0, 30, -45, 90, 180, 390])(
+  'GlobeViewport bounds include the corners across the antimeridian at %s degrees',
+  roll => {
+    const viewport = new GlobeViewport({
+      ...VIEW_STATE,
+      longitude: 179.8,
+      latitude: 70,
+      zoom: 7,
+      pitch: 35,
+      roll
+    });
+    const [west, south, east, north] = viewport.getBounds({z: 1500});
+    expect(east).toBeGreaterThan(180);
+    expect(east - west).toBeLessThan(10);
+    for (const x of [0, viewport.width]) {
+      for (const y of [0, viewport.height]) {
+        const [longitude, latitude] = viewport.unproject([x, y], {targetZ: 1500});
+        const unwrapped = longitude < 0 ? longitude + 360 : longitude;
+        expect(unwrapped).toBeGreaterThanOrEqual(west - 1e-6);
+        expect(unwrapped).toBeLessThanOrEqual(east + 1e-6);
+        expect(latitude).toBeGreaterThanOrEqual(south - 1e-6);
+        expect(latitude).toBeLessThanOrEqual(north + 1e-6);
+      }
+    }
+  }
+);
+
+test('GlobeViewport bounds include the limb between screen edges and visible poles', () => {
+  const options = {width: 960, height: 540, longitude: 179, zoom: 0, roll: 117};
+  const viewport = new GlobeViewport(options);
+  const [west, south, east, north] = viewport.getBounds();
+  // With the whole disk in view at the equator, every extreme is a tangent to the globe.
+  const radius = Math.hypot(...viewport.projectPosition([0, 0]));
+  const angle = (Math.acos(radius / Math.hypot(...viewport.cameraPosition)) * 180) / Math.PI;
+  expect(west).toBeCloseTo(options.longitude - angle, 6);
+  expect(east).toBeCloseTo(options.longitude + angle, 6);
+  expect(south).toBeCloseTo(-angle, 6);
+  expect(north).toBeCloseTo(angle, 6);
+
+  const polarBounds = new GlobeViewport({...options, latitude: 80}).getBounds();
+  expect(polarBounds[2] - polarBounds[0]).toBe(360);
+  expect(polarBounds[3]).toBe(90);
 });
 
 test('repeated Mercator worlds retain roll', () => {

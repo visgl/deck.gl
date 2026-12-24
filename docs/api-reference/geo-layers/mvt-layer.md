@@ -25,9 +25,7 @@ import {MVTLayer} from '@deck.gl/geo-layers';
 
 const layer = new MVTLayer({
   id: 'MVTLayer',
-  data: [
-    'https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt'
-  ],
+  data: 'https://tiles.openfreemap.org/planet',
   minZoom: 0,
   maxZoom: 14,
   getFillColor: f => {
@@ -69,6 +67,14 @@ new Deck({
   getTooltip: ({object}) => object && (object.properties.name || object.properties.layerName),
   layers: [layer]
 });
+
+const attribution = document.createElement('div');
+attribution.innerHTML = '<a href="https://openfreemap.org/">OpenFreeMap</a> <a href="https://openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+Object.assign(attribution.style, {
+  position: 'absolute', right: '0', bottom: '0',
+  background: 'rgba(255,255,255,0.8)', padding: '0 5px', font: '12px/20px sans-serif'
+});
+document.body.appendChild(attribution);
 ```
 
   </TabItem>
@@ -88,9 +94,7 @@ type PropertiesType = {
 
 const layer = new MVTLayer<PropertiesType>({
   id: 'MVTLayer',
-  data: [
-    'https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt'
-  ],
+  data: 'https://tiles.openfreemap.org/planet',
   minZoom: 0,
   maxZoom: 14,
   getFillColor: (f: Feature<Geometry, PropertiesType>) => {
@@ -132,6 +136,14 @@ new Deck({
   getTooltip: ({object}: MVTLayerPickingInfo<PropertiesType>) => object && (object.properties.name || object.properties.layerName),
   layers: [layer]
 });
+
+const attribution = document.createElement('div');
+attribution.innerHTML = '<a href="https://openfreemap.org/">OpenFreeMap</a> <a href="https://openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+Object.assign(attribution.style, {
+  position: 'absolute', right: '0', bottom: '0',
+  background: 'rgba(255,255,255,0.8)', padding: '0 5px', font: '12px/20px sans-serif'
+});
+document.body.appendChild(attribution);
 ```
 
   </TabItem>
@@ -140,7 +152,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {MVTLayer} from '@deck.gl/geo-layers';
+import {MVTLayer} from '@deck.gl/react/geo-layers';
 import type {MVTLayerPickingInfo} from '@deck.gl/geo-layers';
 import type {Feature, Geometry} from 'geojson';
 
@@ -152,52 +164,69 @@ type PropertiesType = {
 };
 
 function App() {
-  const layer = new MVTLayer<PropertiesType>({
-    id: 'MVTLayer',
-    data: [
-      'https://tiles-a.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt'
-    ],
-    minZoom: 0,
-    maxZoom: 14,
-    getFillColor: (f: Feature<Geometry, PropertiesType>) => {
-      switch (f.properties.layerName) {
-        case 'poi':
-          return [255, 0, 0];
-        case 'water':
-          return [120, 150, 180];
-        case 'building':
-          return [218, 218, 218];
-        default:
-          return [240, 240, 240];
-      }
-    },
-    getLineWidth: (f: Feature<Geometry, PropertiesType>) => {
-      switch (f.properties.class) {
-        case 'street':
-          return 6;
-        case 'motorway':
-          return 10;
-        default:
-          return 1;
-      }
-    },
-    getLineColor: [192, 192, 192],
-    getPointRadius: 2,
-    pointRadiusUnits: 'pixels',
-    stroked: false,
-    picking: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: MVTLayerPickingInfo<PropertiesType>) => object && (object.properties.name || object.properties.layerName)}
-    layers={[layer]}
-  />;
+  return (
+    <>
+      <DeckGL
+        initialViewState={{
+          longitude: -122.4,
+          latitude: 37.74,
+          zoom: 11
+        }}
+        controller
+        getTooltip={({object}: MVTLayerPickingInfo<PropertiesType>) =>
+          object && (object.properties.name || object.properties.layerName)
+        }
+      >
+        <MVTLayer<PropertiesType>
+          id="MVTLayer"
+          data="https://tiles.openfreemap.org/planet"
+          minZoom={0}
+          maxZoom={14}
+          getFillColor={(f: Feature<Geometry, PropertiesType>) => {
+            switch (f.properties.layerName) {
+              case 'poi':
+                return [255, 0, 0];
+              case 'water':
+                return [120, 150, 180];
+              case 'building':
+                return [218, 218, 218];
+              default:
+                return [240, 240, 240];
+            }
+          }}
+          getLineWidth={(f: Feature<Geometry, PropertiesType>) => {
+            switch (f.properties.class) {
+              case 'street':
+                return 6;
+              case 'motorway':
+                return 10;
+              default:
+                return 1;
+            }
+          }}
+          getLineColor={[192, 192, 192]}
+          getPointRadius={2}
+          pointRadiusUnits="pixels"
+          stroked={false}
+          pickable
+        />
+      </DeckGL>
+      <div
+        style={{
+          position: 'absolute',
+          right: 0,
+          bottom: 0,
+          background: 'rgba(255,255,255,0.8)',
+          padding: '0 5px',
+          font: '12px/20px sans-serif'
+        }}
+      >
+        <a href="https://openfreemap.org/">OpenFreeMap</a>{' '}
+        <a href="https://openmaptiles.org/">© OpenMapTiles</a> Data from{' '}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+      </div>
+    </>
+  );
 }
 ```
 
@@ -205,6 +234,8 @@ function App() {
 </Tabs>
 
 
+
+When rendering OpenFreeMap tiles directly with `MVTLayer`, include visible attribution as above. MapLibre basemaps display their TileJSON attribution automatically.
 
 ## Installation
 
@@ -226,11 +257,11 @@ new MVTLayer<FeaturePropertiesT>(...props: MVTLayerProps<FeaturePropertiesT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -276,7 +307,8 @@ If `uniqueIdProperty` is provided, value within that feature property will be us
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [MVTLoader](https://loaders.gl/modules/mvt/docs/api-reference/mvt-loader)
+- [MVTLoader](https://loaders.gl/docs/modules/mvt/api-reference/mvt-loader)
+- [MLTLoader](https://loaders.gl/docs/modules/tiles/mlt/api-reference/mlt-loader), for MapLibre Tile (MLT) data. Add it to the `loaders` prop, and put its options under the `mlt` key. As for `MVTLoader`, the layer sets `coordinates`, `shape` and `tileIndex`.
 
 Note that by default, the `MVTLoader` parses data using web workers, with code loaded from a [CDN](https://unpkg.com). To change this behavior, see [loaders and workers](../../developer-guide/loading-data.md#loaders-and-web-workers).
 
@@ -302,28 +334,27 @@ Receives arguments:
 
 ## Methods
 
+#### `getRenderedFeaturesAsync` (Function) {#getrenderedfeaturesasync}
+
+Returns a promise for an array of GeoJSON features rendered in the current viewport. Works on WebGPU and WebGL2. Set `pickable: true` and wait until the layer has rendered.
+
+```js
+const features = await layer.getRenderedFeaturesAsync(100);
+```
+
+The optional `maxFeatures` argument limits the number of picks before deduplication. It defaults to `null` (no limit). By default, the layer returns each GeoJSON feature ID once. Features without an ID are kept.
+
+If you set `uniqueIdProperty`, the layer deduplicates by that property. For example, with `uniqueIdProperty: 'roadId'`, two features with the same `id` but no `roadId` in their `properties` objects are both kept. If the entire `properties` object is missing or null, the layer uses the GeoJSON feature ID.
+
+Picking the entire viewport is expensive. Query after tiles load or debounce queries during interaction.
+
 #### `getRenderedFeatures` (Function) {#getrenderedfeatures}
 
-Get the rendered features in the current viewport.
-
-If a `uniqueIdProperty` is provided only unique properties are returned.
-
-Requires `pickable` prop to be true.
-
-Parameters:
-
-- `maxFeatures` (number, optional): Max number of features to retrieve when getRenderedFeatures is called. Default to `null`.
-
-Returns:
-
-- An array with geometries in GeoJSON format.
-
-Remarks:
-
-- As it's an expensive operation, it's not recommended to call `getRenderedFeatures` every time `onViewStateChange` is executed, use a debounce function instead. 
-- In most of the cases you probably want to use it attached to `onViewStateChange` and `onViewportLoad`.
+The synchronous WebGL2-only version accepts the same argument and returns the array directly. Use `getRenderedFeaturesAsync` for applications that support WebGPU.
 
 ## Tile
+
+Tiles are loaded in tile-local coordinates. Sublayers declare `coordinateSystem: 'OSMTile512'`, with a tile-specific model matrix and origin mapping positions to a 512-unit Mercator world (X eastward, Y southward, Z in meters). Each sublayer converts these positions for the active viewport.
 
 Aside from all members of the [Tile](./tile-layer.md#tile) class, tile instances from the `MVTLayer` also include the following fields:
 
@@ -341,11 +372,15 @@ const onViewportLoad = tiles => {
   });
 };
 new MVTLayer({
-  id: "..."
-  data: "..."
+  id: "...",
+  data: "...",
   onViewportLoad
 })
 ```
+
+## Remarks
+
+- `clipBounds` has no effect. Sub layers are always clipped to their own tile. Use [`extent`](./tile-layer.md#extent) to limit the area that is rendered.
 
 ## Source
 

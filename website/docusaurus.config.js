@@ -11,7 +11,18 @@ const darkCodeTheme = prismThemes.nightOwl;
 
 const {getSwcLoaderOptions, rspack} = require('@docusaurus/faster');
 const {resolve} = require('path');
+const {createRequire} = require('node:module');
+const exampleCatalogs = require('./scripts/example-catalogs.cjs');
+const includeV10TestCatalog = exampleCatalogs.some(({id}) => id === 'examples-v10');
 const websiteBaseUrl = process.env.WEBSITE_BASE_URL || '/';
+const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
+const websiteBasePath =
+  websiteBasePathSegments.length === 0 ? '' : `/${websiteBasePathSegments.join('/')}`;
+
+/** Prefix a site-relative route with the configured website base path (staging builds). */
+function prefixWebsiteRoute(route) {
+  return `${websiteBasePath}${route}`;
+}
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -29,6 +40,7 @@ const config = {
   organizationName: 'visgl', // Usually your GitHub org/user name.
   projectName: 'deck.gl', // Usually your repo name.
   trailingSlash: false,
+  staticDirectories: includeV10TestCatalog ? ['static', '.v10-test-static'] : ['static'],
   future: {
     v4: {
       removeLegacyPostBuildHeadAttribute: true
@@ -89,49 +101,86 @@ const config = {
   ],
 
   plugins: [
+    ...(!includeV10TestCatalog ? ['./scripts/exclude-legacy-v10-test-assets.cjs'] : []),
+    // Publishes /llms.txt (a curated Markdown index of the documentation) and a raw
+    // Markdown sibling for every docs page (e.g. /docs/api-reference/json/overview.md),
+    // so coding agents can read current deck.gl documentation at inference time.
+    // Mirrors the setup used by luma.gl (https://luma.gl/llms.txt).
+    [
+      '@signalwire/docusaurus-plugin-llms-txt',
+      {
+        siteTitle: 'deck.gl',
+        siteDescription:
+          'GPU-powered, highly performant large-scale data visualization. Layers, views, ' +
+          'base map integrations (MapLibre, Mapbox, Google Maps, ArcGIS), the @deck.gl/json ' +
+          'declarative format, and the developer guide.',
+        // Plugin 1.x builds its route tree from base-prefixed Docusaurus paths.
+        // Preserve the configured three levels after the post-build base-path normalization
+        // (scripts/normalize-llm-output.mjs).
+        depth: Math.min(5, 3 + websiteBasePathSegments.length),
+        enableDescriptions: true,
+        includeOrder: [
+          '/docs/get-started/**',
+          '/docs/whats-new',
+          '/docs/upgrade-guide',
+          '/docs/developer-guide/**',
+          '/docs/api-reference/**'
+        ].map(prefixWebsiteRoute),
+        onRouteError: 'warn',
+        content: {
+          enableMarkdownFiles: true,
+          enableLlmsFullTxt: false,
+          relativePaths: false,
+          includeBlog: false,
+          includePages: false,
+          includeDocs: true,
+          includeVersionedDocs: false,
+          includeGeneratedIndex: true,
+          // Exclude the example catalogs.
+          excludeRoutes: exampleCatalogs.map(({route}) => `/${route}/**`).map(prefixWebsiteRoute)
+        }
+      }
+    ],
     [
       './ocular-docusaurus-plugin',
       {
         debug: true,
         resolve: {
+          // Resolve dependencies through their package export maps, including subpaths.
           modules: [resolve('node_modules'), resolve('../node_modules')],
           alias: {
+            // The legacy Web Mercator package still imports the math.gl v4 root.
+            '@math.gl/core$': createRequire(require.resolve('@math.gl/web-mercator')).resolve(
+              '@math.gl/core'
+            ),
+            // concaveman imports a UMD file from its nested robust-predicates 2.x dependency.
+            'robust-predicates/umd/orient2d.min.js$': createRequire(
+              require.resolve('concaveman')
+            ).resolve('robust-predicates/umd/orient2d.min.js'),
             '@deck.gl/aggregation-layers': resolve('../modules/aggregation-layers/dist'),
             '@deck.gl/arcgis': resolve('../modules/arcgis/dist'),
             '@deck.gl/carto': resolve('../modules/carto/dist'),
+            '@deck.gl/core/sql': resolve('../modules/core/dist/arrow/upstream-math/sql-parser.js'),
+            '@deck.gl/core/arrow': resolve('../modules/core/dist/arrow/upstream-luma/arrow-converter.js'),
             '@deck.gl/core': resolve('../modules/core/dist'),
             '@deck.gl/extensions': resolve('../modules/extensions/dist'),
             '@deck.gl/geo-layers': resolve('../modules/geo-layers/dist'),
+            '@deck.gl/proposals/layers': resolve('../modules/proposals/src/layers/index.ts'),
             '@deck.gl/google-maps': resolve('../modules/google-maps/dist'),
             '@deck.gl/json': resolve('../modules/json/dist'),
             '@deck.gl/layers': resolve('../modules/layers/dist'),
             '@deck.gl/mapbox': resolve('../modules/mapbox/dist'),
             '@deck.gl/maplibre': resolve('../modules/maplibre/dist'),
             '@deck.gl/mesh-layers': resolve('../modules/mesh-layers/dist'),
-            '@deck.gl/react': resolve('../modules/react/dist'),
             '@deck.gl/widgets': resolve('../modules/widgets/dist'),
+            'proposal-examples': resolve('../test/apps/examples-v10/proposals'),
+            'examples-root': resolve('../examples'),
             'website-examples': resolve('../examples/website'),
+            'v10-website-examples': resolve('../test/apps/examples-v10/website'),
+            // Use the same Arrow runtime for website loaders and workspace layer queries.
+            'apache-arrow$': resolve('../node_modules/apache-arrow/Arrow.dom.mjs'),
             react: resolve('node_modules/react'),
-            'react-dom': resolve('node_modules/react-dom'),
-            // Explicit subpaths must precede the namespace alias, which otherwise bypasses
-            // package exports and resolves them as nonexistent directories.
-            '@luma.gl/webgl/constants': resolve(
-              '../node_modules/@luma.gl/webgl/dist/constants'
-            ),
-            '@luma.gl/gpgpu/webgpu': resolve(
-              '../node_modules/@luma.gl/gpgpu/dist/operations/webgpu'
-            ),
-            '@luma.gl/gpgpu/gpu-data': resolve('../node_modules/@luma.gl/gpgpu/dist/gpu-data'),
-            '@luma.gl/shadertools/wgsl': resolve('../node_modules/@luma.gl/shadertools/dist/wgsl'),
-            '@luma.gl': resolve('../node_modules/@luma.gl'),
-            '@math.gl': resolve('../node_modules/@math.gl'),
-            '@loaders.gl/compression': resolve('node_modules/@loaders.gl/compression'),
-            '@loaders.gl/i3s': resolve('node_modules/@loaders.gl/i3s'),
-            '@loaders.gl/las': resolve('node_modules/@loaders.gl/las'),
-            '@loaders.gl/obj': resolve('node_modules/@loaders.gl/obj'),
-            '@loaders.gl/ply': resolve('node_modules/@loaders.gl/ply'),
-            '@loaders.gl/schema': resolve('../node_modules/@loaders.gl/schema-utils'),
-            '@loaders.gl': resolve('../node_modules/@loaders.gl')
+            'react-dom': resolve('node_modules/react-dom')
           }
         },
         plugins: [
@@ -147,6 +196,8 @@ const config = {
         ],
         module: {
           rules: [
+            // Match Vite asset imports used by standalone examples.
+            {resourceQuery: /\?url$/, type: 'asset/resource'},
             // https://github.com/Esri/calcite-components/issues/2865
             {
               test: /\.m?js/,
@@ -158,17 +209,17 @@ const config = {
         }
       }
     ],
-    [
+    ...exampleCatalogs.map(({id, route}) => [
       '@docusaurus/plugin-content-docs',
       {
-        id: 'examples',
-        path: './src/examples',
-        routeBasePath: 'examples',
-        sidebarPath: resolve('./src/examples-sidebar.js'),
+        id,
+        path: `./src/${id}`,
+        routeBasePath: route,
+        sidebarPath: resolve(`./src/${id}-sidebar.js`),
         breadcrumbs: false,
         docItemComponent: resolve('./src/components/example/doc-item-component.jsx')
       }
-    ]
+    ])
   ],
 
   themeConfig:
@@ -182,11 +233,11 @@ const config = {
           srcDark: 'images/visgl-logo-light.png'
         },
         items: [
-          {
-            to: '/examples',
+          ...exampleCatalogs.filter(({label}) => label).map(({route, label}) => ({
+            to: `/${route}`,
             position: 'left',
-            label: 'Examples'
-          },
+            label
+          })),
           {
             to: '/docs',
             position: 'left',

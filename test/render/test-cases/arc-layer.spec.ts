@@ -4,40 +4,54 @@
 
 import {describe, expect, test} from 'vitest';
 import {luma} from '@luma.gl/core';
-import {webgl2Adapter} from '@luma.gl/webgl';
+import {GPUVector} from '@luma.gl/graph/api';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {runRenderTestSuite, isRenderTestDeviceEnabled} from '../render-test-suite';
-import type {TestCase} from '../deck-test-utils';
+import {createContainer, createTestDevice, type TestCase} from '../deck-test-utils';
+import {expandViewMatrix} from '../view-presets';
 import {measureWebGPUEdges, STROKE_COLOR} from '../webgpu-antialiasing-test-utils';
 
-import {COORDINATE_SYSTEM, Deck, MapView, OrthographicView} from '@deck.gl/core';
+import {Deck, GlobeView, MapView, OrthographicView} from '@deck.gl/core';
 import {ArcLayer} from '@deck.gl/layers';
 
 import * as dataSamples from 'deck.gl-test/data';
 
 const testCases = [
-  {
-    name: 'arc-lnglat',
-    viewState: {
-      latitude: 37.76,
-      longitude: -122.45,
-      zoom: 11.5,
-      pitch: 20,
-      bearing: 0
+  // The globe variant guards the strip winding: GlobeView draws with cullMode: 'back', and a
+  // clockwise (back-facing) quad would be culled entirely
+  // Golden: San Francisco routes as arcs from green at the source to blue at the target, pitched
+  // 20°, the same picture on the map and on the globe
+  ...expandViewMatrix(
+    {
+      name: 'arc-lnglat',
+      viewState: {
+        latitude: 37.76,
+        longitude: -122.45,
+        zoom: 11.5,
+        pitch: 20,
+        bearing: 0
+      },
+      layers: [
+        new ArcLayer({
+          id: 'arc-lnglat',
+          data: dataSamples.routes,
+          opacity: 0.8,
+          getWidth: 2,
+          getSourcePosition: d => d.START,
+          getTargetPosition: d => d.END,
+          getSourceColor: [64, 255, 0],
+          getTargetColor: [0, 128, 200]
+        })
+      ],
+      goldenImage: './test/render/golden-images/arc-lnglat.png',
+      overrides: {
+        globe: {
+          imageDiffOptions: {threshold: 0.985}
+        }
+      }
     },
-    layers: [
-      new ArcLayer({
-        id: 'arc-lnglat',
-        data: dataSamples.routes,
-        opacity: 0.8,
-        getWidth: 2,
-        getSourcePosition: d => d.START,
-        getTargetPosition: d => d.END,
-        getSourceColor: [64, 255, 0],
-        getTargetColor: [0, 128, 200]
-      })
-    ],
-    goldenImage: './test/render/golden-images/arc-lnglat.png'
-  },
+    ['map', 'globe']
+  ),
   {
     name: 'arc-lnglat-wrap-longitude',
     viewState: {
@@ -246,6 +260,177 @@ const testCases = [
       })
     ],
     goldenImage: './test/render/golden-images/great-circle-modified-segments.png'
+  },
+  {
+    // A 3.5 m great-circle arc, shorter than 32-bit longitudes can resolve; drawn wide so that a
+    // missing arc fails the 99% match threshold
+    // Golden: a thick horizontal bar through the center, green on the left fading to blue on the right
+    name: 'great-circle-short',
+    viewState: {
+      latitude: 37.773456,
+      longitude: -122.444301,
+      zoom: 22,
+      pitch: 0,
+      bearing: 0
+    },
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short',
+        data: [{source: [-122.444321, 37.773456], target: [-122.444281, 37.773456]}],
+        getWidth: 50,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short.png'
+  },
+  {
+    // The same 3.5 m arc across the antimeridian, viewed at longitude 180. The target half is drawn
+    // past -180, off screen, as for longer arcs.
+    // Golden: a thick horizontal bar from left of center to the center, green fading to teal
+    name: 'great-circle-short-antimeridian',
+    viewState: {
+      latitude: 0,
+      longitude: 180,
+      zoom: 22,
+      pitch: 0,
+      bearing: 0
+    },
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-antimeridian',
+        data: [{source: [179.999984, 0], target: [-179.999984, 0]}],
+        getWidth: 50,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    // A split at the wrong crossing leaves a gap that still scores above 99%
+    imageDiffOptions: {threshold: 0.998},
+    goldenImage: './test/render/golden-images/great-circle-short-antimeridian.png'
+  },
+  {
+    // A 0.22 m arc across the antimeridian, shorter than one 32-bit step at longitude 180
+    // Golden: a tall bar from left of center to the center, the source half, green fading to teal
+    name: 'great-circle-short-antimeridian-submeter',
+    viewState: {latitude: 0, longitude: 180, zoom: 25},
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-antimeridian-submeter',
+        data: [{source: [179.999999, 0], target: [-179.999999, 0]}],
+        getWidth: 300,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    // A split at the wrong crossing leaves a gap that still scores above 99%
+    imageDiffOptions: {threshold: 0.998},
+    goldenImage: './test/render/golden-images/great-circle-short-antimeridian-submeter.png'
+  },
+  {
+    // A 7 m arc across the antimeridian, viewed from the target side
+    // Golden: a thick horizontal bar from left of center to right of center, cut off on the left
+    // at the antimeridian, light green fading to blue
+    name: 'great-circle-short-antimeridian-target-side',
+    viewState: {latitude: 0, longitude: -179.99997, zoom: 22},
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-antimeridian-target-side',
+        data: [{source: [179.999984, 0], target: [-179.999952, 0]}],
+        getWidth: 50,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    // A split at the wrong crossing leaves a gap that still scores above 99%
+    imageDiffOptions: {threshold: 0.998},
+    goldenImage: './test/render/golden-images/great-circle-short-antimeridian-target-side.png'
+  },
+  {
+    // A 1.1 m arc that ends next to the antimeridian, from a source whose 32-bit longitude is 180
+    // Golden: a wide horizontal bar through the center, green on the right fading to blue on the left
+    name: 'great-circle-short-antimeridian-source',
+    viewState: {latitude: 0, longitude: 179.999995, zoom: 22},
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-antimeridian-source',
+        data: [{source: [179.9999999, 0], target: [179.99999, 0]}],
+        getWidth: 200,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short-antimeridian-source.png'
+  },
+  {
+    // A 190 m arc near the north pole, whose longitudes differ by 120 degrees
+    // Golden: a thick, nearly straight band through the center, green on the left fading to blue on
+    // the right, with small notches along its edges as on master
+    name: 'great-circle-short-polar',
+    views: [new GlobeView()],
+    viewState: {latitude: 89.9993, longitude: 60, zoom: 12},
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-polar',
+        data: [{source: [0, 89.999], target: [120, 89.999]}],
+        getWidth: 40,
+        getHeight: 0,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short-polar.png'
+  },
+  {
+    // Raised arcs just below (front) and above (back) the 1e-4 radian short-arc cutoff
+    // Golden: two raised arcs of the same shape, one behind the other
+    name: 'great-circle-short-cutoff',
+    viewState: {
+      latitude: 0.001,
+      longitude: 0.0029,
+      zoom: 15.5,
+      pitch: 60,
+      bearing: 0
+    },
+    layers: [
+      new ArcLayer({
+        id: 'great-circle-short-cutoff',
+        data: [
+          {source: [0, 0], target: [0.0056723, 0]},
+          {source: [0, 0.002], target: [0.0057869, 0.002]}
+        ],
+        getWidth: 5,
+        greatCircle: true,
+        getSourcePosition: d => d.source,
+        getTargetPosition: d => d.target,
+        getSourceColor: [64, 255, 0],
+        getTargetColor: [0, 128, 200]
+      })
+    ],
+    goldenImage: './test/render/golden-images/great-circle-short-cutoff.png'
   }
 ];
 
@@ -264,7 +449,7 @@ function createAntialiasingGoldenVariant(antialiasing: boolean): ArcLayer {
       sourcePosition: [sourcePosition[0] + xOffset, sourcePosition[1], 0],
       targetPosition: [targetPosition[0] + xOffset, targetPosition[1], 0]
     })),
-    coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+    coordinateSystem: 'cartesian',
     getSourcePosition: data => data.sourcePosition,
     getTargetPosition: data => data.targetPosition,
     getSourceColor: [200, 60, 0],
@@ -422,3 +607,63 @@ describe.runIf(isRenderTestDeviceEnabled('webgpu'))('ArcLayer#antialiasing on We
     expect(worstOvershoot, 'premultiplied red should track alpha').toBeLessThanOrEqual(2);
   }, 60000);
 });
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test.runIf(isRenderTestDeviceEnabled(backend))(
+    `absolute arc rise is independent of span on ${backend}`,
+    async () => {
+      const parent = createContainer();
+      const device = await createTestDevice(backend, parent);
+      const source = device.createBuffer({data: new Float32Array([-20, -20, -45, 20])});
+      const target = device.createBuffer({data: new Float32Array([20, -20, 45, 20])});
+      const layer = new ArcLayer({
+        id: 'absolute-rise',
+        sourcePositions: new GPUVector({
+          type: 'buffer',
+          name: 'sources',
+          buffer: source,
+          format: 'float32x2',
+          length: 2
+        }),
+        targetPositions: new GPUVector({
+          type: 'buffer',
+          name: 'targets',
+          buffer: target,
+          format: 'float32x2',
+          length: 2
+        }),
+        getWidth: 4,
+        getHeight: 10,
+        heightMode: 'absolute',
+        getTilt: 90,
+        numSegments: 33,
+        pickable: true
+      });
+      const deck = new Deck({
+        device,
+        parent,
+        width: 128,
+        height: 128,
+        useDevicePixels: false,
+        views: new OrthographicView(),
+        initialViewState: {target: [0, 0, 0], zoom: 0},
+        layers: [layer]
+      });
+      try {
+        await expect.poll(() => layer.state?.columns?.length).toBe(2);
+        for (const [index, y] of [-10, 30].entries()) {
+          const [pixelX, pixelY] = deck.getViewports()[0].project([0, y, 0]);
+          expect((await deck.pickObjectAsync({x: pixelX, y: pixelY}))?.index).toBe(index);
+        }
+      } finally {
+        deck.finalize();
+        layer.props.sourcePositions?.destroy();
+        layer.props.targetPositions?.destroy();
+        source.destroy();
+        target.destroy();
+        device.destroy();
+        parent.remove();
+      }
+    }
+  );
+}

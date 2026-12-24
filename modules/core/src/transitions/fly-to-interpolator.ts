@@ -2,17 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import TransitionInterpolator from './transition-interpolator';
-import {lerp} from '@math.gl/core';
+import TransitionInterpolator, {MAP_TRANSITION_DEFAULTS} from './transition-interpolator';
+import {lerp} from '@math.gl/core/matrix';
 
-import {flyToViewport, getFlyToDuration} from '@math.gl/web-mercator';
+import {flyToViewport, getFlyToDuration} from '@math.gl/geospatial/web-mercator';
 
-const LINEARLY_INTERPOLATED_PROPS = {
-  bearing: 0,
-  pitch: 0,
-  roll: 0,
-  position: [0, 0, 0]
-};
 const DEFAULT_OPTS = {
   speed: 1.2,
   curve: 1.414
@@ -26,6 +20,9 @@ const DEFAULT_OPTS = {
  * "Jarke J. van Wijk and Wim A.A. Nuij"
  */
 export default class FlyToInterpolator extends TransitionInterpolator {
+  /** Camera props interpolated linearly along the flight path and their defaults. */
+  protected _propDefaults = MAP_TRANSITION_DEFAULTS;
+
   opts: {
     curve: number;
     speed: number;
@@ -63,31 +60,13 @@ export default class FlyToInterpolator extends TransitionInterpolator {
     this.opts = {...DEFAULT_OPTS, ...opts};
   }
 
-  /**
-   * Preserve equality for existing view states that include pitch/bearing but omit roll.
-   * Otherwise the new comparison prop triggers transitions even when the camera is unchanged.
-   */
-  arePropsEqual(startProps: Record<string, any>, endProps: Record<string, any>): boolean {
-    return super.arePropsEqual(
-      {...startProps, roll: startProps.roll ?? 0},
-      {...endProps, roll: endProps.roll ?? 0}
-    );
-  }
-
+  /** Follows the flight path while interpolating optional camera props linearly. */
   interpolateProps(startProps, endProps, t) {
     const viewport = flyToViewport(startProps, endProps, t, this.opts);
 
-    // Linearly interpolate 'bearing', 'pitch', 'roll' and 'position'.
-    // If they are not supplied, they are interpreted as zeros in viewport calculation
-    // (fallback defined in WebMercatorViewport)
-    // Because there is no guarantee that the current controller's ViewState normalizes
-    // these props, safe guard is needed to avoid generating NaNs
-    for (const key in LINEARLY_INTERPOLATED_PROPS) {
-      viewport[key] = lerp(
-        startProps[key] || LINEARLY_INTERPOLATED_PROPS[key],
-        endProps[key] || LINEARLY_INTERPOLATED_PROPS[key],
-        t
-      );
+    for (const key in this._propDefaults) {
+      const defaultValue = this._propDefaults[key];
+      viewport[key] = lerp(startProps[key] ?? defaultValue, endProps[key] ?? defaultValue, t);
     }
 
     return viewport;

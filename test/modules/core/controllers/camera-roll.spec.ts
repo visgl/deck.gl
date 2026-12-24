@@ -5,12 +5,12 @@
 import {test, expect} from 'vitest';
 import {
   MapController,
-  _GlobeController as GlobeController,
+  GlobeController,
+  GlobeViewport,
   WebMercatorViewport,
   LinearInterpolator,
   FlyToInterpolator
 } from '@deck.gl/core';
-import GlobeViewport from '@deck.gl/core/viewports/globe-viewport';
 
 for (const ControllerClass of [MapController, GlobeController]) {
   const State = new ControllerClass({} as any).ControllerState;
@@ -76,15 +76,15 @@ for (const interpolator of [new LinearInterpolator(), new FlyToInterpolator()]) 
       height: 600,
       longitude: 8.5,
       latitude: 47.3,
-      zoom: 6,
-      bearing: 25,
-      pitch: 35,
-      position: [0, 0, 0]
+      zoom: 6
     };
+    const normalized = {...props, bearing: 0, pitch: 0, roll: 0, position: [0, 0, 0]};
     expect(interpolator.arePropsEqual(props, {...props})).toBe(true);
-    expect(interpolator.arePropsEqual(props, {...props, roll: 0})).toBe(true);
-    expect(interpolator.arePropsEqual({...props, roll: 0}, {...props, roll: 0})).toBe(true);
-    expect(interpolator.arePropsEqual({...props, roll: 0}, {...props, roll: 28})).toBe(false);
+    expect(interpolator.arePropsEqual(props, normalized)).toBe(true);
+    expect(interpolator.arePropsEqual(normalized, props)).toBe(true);
+    expect(interpolator.arePropsEqual(props, {...props, roll: 28})).toBe(false);
+    expect(interpolator.arePropsEqual(props, {...props, pitch: 35})).toBe(false);
+    expect(interpolator.arePropsEqual(props, {...props, bearing: 25})).toBe(false);
     const transition = interpolator.initializeProps(props, {...props, roll: 28});
     expect(interpolator.interpolateProps(transition.start, transition.end, 0.5).roll).toBe(14);
     const reverse = interpolator.initializeProps({...props, roll: 28}, props);

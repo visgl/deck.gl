@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, _GlobeView as GlobeView} from '@deck.gl/core';
+import {Deck, MapView, GlobeView} from '@deck.gl/core';
 import {GeoJsonLayer, ArcLayer, ColumnLayer, BitmapLayer, PathLayer} from '@deck.gl/layers';
 import {ResetViewWidget as _ResetViewWidget} from '@deck.gl/widgets';
 import '@deck.gl/widgets/stylesheet.css';
@@ -20,10 +20,7 @@ const INITIAL_VIEW_STATE = {
   latitude: 51.47,
   longitude: 0.45,
   minZoom: 1,
-  zoom: 1,
-  bearing: 0,
-  pitch: 0,
-  transitionDuration: 0
+  zoom: 1
 };
 
 let currentViewState = {...INITIAL_VIEW_STATE};

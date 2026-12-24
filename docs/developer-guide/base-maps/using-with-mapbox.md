@@ -1,3 +1,7 @@
+---
+description: "Render deck.gl layers over Mapbox GL JS with MapboxOverlay from @deck.gl/mapbox, overlaid or interleaved."
+---
+
 # Using with Mapbox
 
 | Pure JS | React | Overlaid | Interleaved |
@@ -21,7 +25,7 @@ Interleaving is supported by using [MapboxOverlay](../../api-reference/mapbox/ma
 
 ### Overlaid
 
-The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas inside the Mapbox's controls container. If your use case does not require interleaving, but you still want to use certain features of mapbox-gl, such as mapbox-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-directions/), [mapbox-gl-draw](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-draw/)), then you should use this option.
+The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas directly above the map, below Mapbox's markers, popups and controls. If your use case does not require interleaving, but you still want to use certain features of mapbox-gl, such as mapbox-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-directions/), [mapbox-gl-draw](https://docs.mapbox.com/mapbox-gl-js/example/mapbox-gl-draw/)), then you should use this option.
 
 This is supported by using [MapboxOverlay](../../api-reference/mapbox/mapbox-overlay.md) with `interleaved: false`.
 
@@ -84,34 +88,16 @@ map.once('load', () => {
   </TabItem>
   <TabItem value="react" label="React">
 
+With `@deck.gl/react` and React Map GL 8.2 or later, `DeckGL` from `@deck.gl/react/mapbox` inside a `<Map>` finds the map. See [Attach the overlay to the host map](../react/using-with-maps.md#attach-the-overlay-to-the-host-map).
+
 ```tsx
 import React from 'react';
-import {Map, useControl} from 'react-map-gl/mapbox';
-import {MapboxOverlay} from '@deck.gl/mapbox';
-import {DeckProps} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {Map} from 'react-map-gl/mapbox';
+import {DeckGL} from '@deck.gl/react/mapbox';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-function DeckGLOverlay(props: DeckProps) {
-  const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
-
 function App() {
-  const layers: [
-    new ScatterplotLayer({
-      id: 'deckgl-circle',
-      data: [
-        {position: [0.45, 51.47]}
-      ],
-      getPosition: d => d.position,
-      getFillColor: [255, 0, 0, 100],
-      getRadius: 1000,
-      beforeId: 'waterway-label' // In interleaved mode render the layer under map labels
-    })
-  ];
-
   return (
     <Map
       initialViewState={{
@@ -122,7 +108,17 @@ function App() {
       mapStyle="mapbox://styles/mapbox/light-v9"
       mapboxAccessToken="<mapbox_access_token>"
     >
-      <DeckGLOverlay layers={layers} interleaved />
+      <DeckGL interleaved>
+        <ScatterplotLayer
+          id="deckgl-circle"
+          data={[{position: [0.45, 51.47]}]}
+          getPosition={d => d.position}
+          getFillColor={[255, 0, 0, 100]}
+          getRadius={1000}
+          // In interleaved mode, render the layer under the map's labels
+          beforeId="waterway-label"
+        />
+      </DeckGL>
     </Map>
   );
 }
@@ -142,8 +138,8 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 <Tabs groupId="language">
   <TabItem value="scripting" label="Scripting">
 
-```js
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+```html
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet" />
 <script type="text/javascript">
@@ -178,26 +174,16 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 
   <TabItem value="react" label="React">
 
+With `@deck.gl/react`, render the map in `<Html behind>` under the deck.gl canvas. React Map GL 8.2 and later follows the view's camera without props, and leaves input to deck.gl's controller. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](../react/using-with-maps.md).
+
 ```tsx
 import React from 'react';
 import {Map} from 'react-map-gl/mapbox';
-import {DeckGL} from '@deck.gl/react';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {DeckGL, Html} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 function App() {
-  const layers: [
-    new ScatterplotLayer({
-      id: 'deckgl-circle',
-      data: [
-        {position: [0.45, 51.47]}
-      ],
-      getPosition: d => d.position,
-      getFillColor: [255, 0, 0, 100],
-      getRadius: 1000,
-    })
-  ];
-
   return (
     <DeckGL
       initialViewState={{
@@ -206,11 +192,19 @@ function App() {
         zoom: 11
       }}
       controller
-      layers={layers}
     >
-      <Map
-        mapStyle="mapbox://styles/mapbox/light-v9"
-        mapboxAccessToken="<mapbox_access_token>"
+      <Html behind>
+        <Map
+          mapStyle="mapbox://styles/mapbox/light-v9"
+          mapboxAccessToken="<mapbox_access_token>"
+        />
+      </Html>
+      <ScatterplotLayer
+        id="deckgl-circle"
+        data={[{position: [0.45, 51.47]}]}
+        getPosition={d => d.position}
+        getFillColor={[255, 0, 0, 100]}
+        getRadius={1000}
       />
     </DeckGL>
   );
@@ -223,15 +217,19 @@ function App() {
 
 ## Additional Information
 
+### Styling layers by zoom
+
+To fade, resize or filter deck.gl layers by zoom the way Mapbox's `minzoom`, `maxzoom` and `["zoom"]` expressions do, see [Zoom-Dependent Layers](../zoom-dependent-layers.md).
+
 ### react-map-gl
 
 [react-map-gl](https://github.com/visgl/react-map-gl) is a React wrapper around mapbox-gl maintained by the vis.gl community. If you'd like to use deck.gl together with mapbox-gl and React, this library is the recommended companion.
 
 All the [examples on this website](https://github.com/visgl/deck.gl/tree/master/examples/website) are implemented using the React integration.
 
-When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component acts as the root component, and [MapboxOverlay](../../api-reference/mapbox/mapbox-overlay#example) is used with react-map-gl's `useControl` hook. 
+When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/mapbox/map) React component is the root component, and `DeckGL` from `@deck.gl/react/mapbox` renders inside it. Without `@deck.gl/react`, [MapboxOverlay](../../api-reference/mapbox/mapbox-overlay#example) is used with react-map-gl's `useControl` hook. 
 
-When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) is a child. In this case, `Map` will automatically interpret the deck.gl view state (i.e. latitude, longitude, zoom etc), so that deck.gl layers will render as a synchronized geospatial overlay over the underlying map.
+When you choose the reverse-controlled option, the `DeckGL` React component is the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/mapbox/map) renders in [`<Html behind>`](../../api-reference/react/html.md) under the deck.gl canvas and follows deck.gl's camera. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps).
 
 
 ### Mapbox Token

@@ -3,9 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 import AttributeManager from '@deck.gl/core/lib/attribute/attribute-manager';
-import {Layer} from '@deck.gl/core';
+import {Layer, Viewport} from '@deck.gl/core';
 import {IconLayer} from '@deck.gl/layers';
-import {getWebGPUTestDevice} from '@luma.gl/test-utils';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {beforeAll, test, expect, vi} from 'vitest';
 import {device} from '@deck.gl/test-utils/vitest';
 
@@ -295,15 +295,13 @@ test('AttributeManager buffer groups are shared across model step modes', () => 
   ]);
 
   const attributes = attributeManager.getAttributes();
-  const instancedBindings = attributeManager.getBufferGroupBindings(attributes, {
-    isInstanced: true
-  });
+  // Pack once, then bind each model without changes, as Layer.updateAttributes does
+  attributeManager.getBufferGroupBindings(attributes);
+  const instancedBindings = attributeManager.getBufferGroupBindings({}, {isInstanced: true});
   const packedBuffer = instancedBindings.buffers['group-a'];
   const deleteSpy = vi.spyOn(packedBuffer, 'delete');
 
-  const vertexBindings = attributeManager.getBufferGroupBindings(attributes, {
-    isInstanced: false
-  });
+  const vertexBindings = attributeManager.getBufferGroupBindings({}, {isInstanced: false});
 
   expect(instancedBindings.bufferLayouts[0].stepMode).toBe('instance');
   expect(vertexBindings.bufferLayouts[0].stepMode).toBe('vertex');
@@ -446,7 +444,7 @@ test('IconLayer opts into grouped WebGPU layouts without changing WebGL layouts'
   const getLayouts = (testDevice: Device) => {
     const attributeManager = new AttributeManager(testDevice);
     const layer = new IconLayer({id: 'icon-layer', data: []});
-    (layer as any).context = {device: testDevice};
+    (layer as any).context = {device: testDevice, viewport: new Viewport()};
     vi.spyOn(layer as any, 'getAttributeManager').mockReturnValue(attributeManager);
     (layer as any).initializeState();
 

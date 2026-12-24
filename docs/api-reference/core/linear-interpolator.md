@@ -2,6 +2,8 @@
 
 Performs simple linear interpolation between two view states. Implements [TransitionInterpolator](./transition-interpolator.md).
 
+With the default `transitionProps`, omitting `bearing`, `pitch`, or `roll` has the same effect as setting it to `0`. Switching between the two leaves the camera unchanged and does not start a transition.
+
 See [View State Transitions](../../developer-guide/animations-and-transitions.md#camera-transitions) for usage examples.
 
 

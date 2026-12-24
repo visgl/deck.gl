@@ -68,7 +68,7 @@ Add an attribute for each vertex or instance using the layer's [AttributeManager
 ```js
 class MyLayer extends Layer {
   initializeState() {
-    this.state.attributeManager.add({
+    this.getAttributeManager().add({
       rowIndexes: {
         size: 1,
         type: 'uint32',
@@ -84,7 +84,7 @@ Populate the attribute by providing the logical object index for every rendered 
 ```js
 class MyLayer extends Layer {
 
-  ...
+  // ...
 
   calculatePickingIndexes(attribute) {
       const {data} = this.props;
@@ -107,11 +107,12 @@ By default, the `object` field of the picking `info` object is indexed from the 
 If your layer creates its own [Model](https://github.com/visgl/luma.gl/blob/8.5-release/modules/engine/docs/api-reference/model.md) object, add picking module to `modules` array.
 
 ```js
-import {Model} from '@luma.gl/core';
-import {picking} from '@deck.gl/core';
+import {Model} from '@luma.gl/engine';
+import {picking, getShaderAssembler} from '@deck.gl/core';
 
-new Model(gl, {
-  ...
+new Model(device, {
+  shaderAssembler: getShaderAssembler('glsl'),
+  // ...
   vs: CUSTOM_VS,
   fs: CUSTOM_FS,
   modules: [picking]

@@ -60,7 +60,8 @@ deck.gl layers typically expect `data` to be one of the following types:
 - Any non-iterable object that contains a `length` field. deck.gl will not attempt to interpret its format, but simply call each accessor `length` times. (See remark below)
 - `String`: an URL pointing to the data source. deck.gl will attempt to fetch the remote content and parse it as JSON. The resulting object is then used as the value of the `data` prop.
 - `Promise`: the resolved value will be used as the value of the `data` prop.
-- `AsyncIterable`: an [async iterable](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/asyncIterator) object that yields data in batches. The default implementation expects each batch to be an array of data objects; one may change this behavior by supplying a custom `dataTransform` callback.
+- An Apache Arrow `Table`: each row is one object. [SQL accessors](#sql-accessor-inputs) read its columns by name, and [`query`](#query) can filter or aggregate it. See [Using with Arrow](../../developer-guide/using-with-arrow.md).
+- `AsyncIterable`: an [async iterable](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/asyncIterator) object that yields data in batches. Batches may be row arrays, Arrow record batches, or Arrow tables, but not a mix of rows and Arrow. Promises resolving to an async iterable are also supported. See [`_dataLoadOptions`](#_dataloadoptions) for how batches are combined and [`dataTransform`](#datatransform) to process each batch.
 
 ##### data.attributes
 
@@ -97,7 +98,7 @@ Whether the layer is visible. Under most circumstances, using `visible` prop to 
 
 ```ts
 const layers = [
-  new MyLayer({data: ..., visible: showMyLayer})
+  new MyLayer({data, visible: showMyLayer})
 ];
 ```
 
@@ -106,7 +107,7 @@ with
 ```ts
 const layers = [];
 if (showMyLayer) {
-  layers.push(new MyLayer({data: ...}));
+  layers.push(new MyLayer({data}));
 }
 ```
 
@@ -211,7 +212,7 @@ Requires `pickable` to be true.
 
 * Default: `[0, 0, 128, 128]`
 
-RGBA color to blend with the highlighted object (either the hovered over object if `autoHighlight: true`, or the object at the index specified by `highlightedObjectIndex`). When the value is a 3 component (RGB) array, a default alpha of 255 is applied.
+RGBA color to blend with the highlighted object (either the hovered over object if `autoHighlight: true`, or the object at the index specified by `highlightedObjectIndex`). Channels use 0–255 by default. With Deck’s [`normalizedColors`](./deck.md#normalizedcolors), plain-array constants and callback results on top-level layers use 0–1 channels. Omitted alpha is opaque in either mode. The built-in highlight and composite sublayer colors retain their byte interpretation.
 
 - If an array is supplied, it is used for the object that is currently highlighted.
 - If a function is supplied, it is called with a [pickingInfo](../../developer-guide/interactivity.md#the-pickinginfo-object) object when the hovered object changes. The return value is used as the highlight color for the picked object. Only works with `autoHighlight: true`.
@@ -241,7 +242,7 @@ Normally only used when the application wants to work with coordinates that are 
 
 * Default: `'default'`
 
-Specifies how layer positions and offsets should be geographically interpreted. One of:
+Specifies the CRS of layer positions after `modelMatrix` and `coordinateOrigin` are applied. Built-in coordinate systems include:
 
 - `'default'`
 - `'cartesian'`
@@ -249,7 +250,11 @@ Specifies how layer positions and offsets should be geographically interpreted. 
 - `'meter-offsets'`
 - `'lnglat-offsets'`
 
-The default is to interpret positions as latitude and longitude, however it is also possible to interpret positions as meter offsets added to projection center specified by the `coordinateOrigin` prop.
+`'lnglat'`, `'WGS84'`, `'EPSG:4326'`, and `'EPSG:4979'` identify WGS84 longitude/latitude/elevation. `'globe'` identifies geocentric meter coordinates on deck.gl's existing sphere; `'EPSG:4978'` identifies WGS84 ellipsoid geocentric coordinates. Other CRS identifiers and PROJ strings are resolved by `@math.gl/geospatial/projection`. While resolution is pending, the layer waits before initialization or updates; failures are reported through the layer's error handler.
+
+In [multi-view applications](../../developer-guide/views.md), the first viewport allowed by the layer filter determines the layer's CPU coordinate conversion. Use separate layer instances when views require different packed coordinate systems.
+
+`'default'` uses WGS84 in geospatial views and Cartesian coordinates in non-geospatial views. Shader-supported source CRSs retain their attribute coordinates. Other source CRSs are converted on the CPU to WGS84, or to the target CRS of a custom projection.
 
 See the article on [Coordinate Systems](../../developer-guide/coordinate-systems.md) for details.
 
@@ -257,7 +262,7 @@ See the article on [Coordinate Systems](../../developer-guide/coordinate-systems
 
 * Default: `[0, 0, 0]`
 
-Specifies a reference point for coordinates that are expressed as offsets. Used when the `coordinateSystem` is set to one of the following modes:
+For an absolute CRS, this value is added in source CRS units after `modelMatrix`, before projection. For offset modes, it specifies the geographic reference point:
 
 - `'cartesian'` (optional)
 - `'meter-offsets'` (required)
@@ -307,14 +312,138 @@ The function receives two arguments:
 And should return `true` if the two values are considered equal (no update needed), or `false` if the data has changed.
 
 
+#### `_dataLoadOptions` (string, optional) **Experimental** {#_dataloadoptions}
+
+* Default: `'auto'`
+
+Controls whether a URL is loaded all at once or in batches, and whether each streamed batch adds to the data or replaces it. Loading in batches lets the layer start drawing a large file before it has finished downloading.
+
+| Mode | URL `data` | Async iterable `data` |
+| --- | --- | --- |
+| `'auto'` | Loads the whole file, then draws it | Appends each batch |
+| `'batched'` | Loads in batches and appends each one | Appends each batch |
+| `'snapshots'` | Loads in batches; each Arrow result replaces all data | Each Arrow batch or table replaces all data |
+
+* A stream can yield row arrays, Arrow `RecordBatch` objects or Arrow tables, but not a mix of rows and Arrow.
+* `'snapshots'` requires Arrow results. Each one must contain every row to display at that point.
+* [`dataTransform`](#datatransform) receives each batch, including Arrow batches.
+* `loaders` and `loadOptions` are forwarded to loaders.gl. Changing the mode, `loaders` or `loadOptions` during batch loading reloads the same URL.
+* A custom [`fetch`](#fetch) still loads the URL, and may return an async iterable or a promise resolving to one.
+
+See [Streaming Arrow data](../../developer-guide/using-with-arrow.md#streaming-arrow-data) for an example.
+
+
+#### `sqlFunctions` (SQLFunctions, optional) {#sqlfunctions}
+
+* Default: `[]`
+
+Extra math.gl Arrow functions that this layer's [SQL accessors](#sql-accessor-inputs) can call. Functions are matched by `name`, ignoring case, and replace a [Deck function](./deck.md#sqlfunctions) with the same name. They are not available to [`query`](#query).
+
+```ts
+new ScatterplotLayer({
+  data: table,
+  sqlFunctions: [WIND_SPEED], // a math.gl ArrowTableFunction named 'WIND_SPEED'
+  getRadius: {sql: 'WIND_SPEED(u, v)'}
+});
+```
+
+#### `query` (string, optional) {#query}
+
+* Default: `null`
+
+SQL that runs on the layer's data before anything is drawn. Use it to keep only some rows, pick columns, or aggregate. The result is an Arrow table that replaces the loaded data, so accessors, [SQL accessors](#sql-accessor-inputs), picking and `onDataLoad` all see the query result. In the query, the layer's data is the table `data`, and `FROM data` is optional.
+
+This example loads a JSON file of airports and draws only the most important ones (those with a low `scalerank`):
+
+```ts
+import {JSONTableLoader} from '@loaders.gl/tables/json';
+
+new ScatterplotLayer({
+  data: 'airports.json',
+  loaders: [JSONTableLoader],
+  query: 'SELECT * WHERE scalerank < 4',
+  getPosition: {sql: 'ARRAY[longitude, latitude]'},
+  getRadius: {sql: 'FLOAT32(11 - scalerank)'}
+});
+```
+
+1. `JSONTableLoader` loads `airports.json` as an Arrow table.
+2. The query keeps the rows whose `scalerank` is below 4.
+3. The SQL accessors read `longitude`, `latitude` and `scalerank` from the remaining rows.
+
+What `query` supports depends on `data`:
+
+| `data` | Supported queries |
+| --- | --- |
+| Arrow table, or a promise resolving to one | `SELECT ... WHERE ...`, and `GROUP BY` when the query names `FROM data`, for example `SELECT hex, SUM(count) AS visits FROM data GROUP BY hex` |
+| URL | Requires a loader in `loaders` that can run queries, such as `JSONTableLoader`. A `GROUP BY` query must select one grouping column first, followed by named `COUNT`, `SUM`, `AVG`, `MIN` or `MAX` aggregates. Loaders that support query pushdown can use the query to load less data. |
+| URL with a custom [`fetch`](#fetch) | Runs on the Arrow table that `fetch` returns |
+| `null`, `undefined` or `[]` | Draws nothing until data arrives |
+
+Other inputs, such as a non-empty array of row objects, are reported through [`onError`](#onerror). Omit `query` to use the loaded data as-is.
+
+Deck loads the SQL parser the first time a layer uses `query`. To replace the parser, see Deck's [`sqlParser`](./deck.md#sqlparser).
+
+#### SQL accessor inputs {#sql-accessor-inputs}
+
+Any accessor that accepts an Arrow column also accepts an object `{sql: string}`. The SQL expression computes one value per row from the columns of the layer's table, so you can name columns instead of writing a callback. The layer's `data` must be an Arrow table: passed directly, loaded from a URL, or produced by [`query`](#query). Expressions run after `query` and `dataTransform`, and return one value per row in source order. To filter rows or change how many rows there are, use `query` instead.
+
+An Arrow-enabled position accessor can reference columns by name. If the
+loaded `data` table has separate `longitude` and `latitude` columns, this packs
+them into a two-component 64-bit position for each row.
+
+```ts
+getPosition: {sql: 'FLOAT64x2(longitude, latitude)'}
+```
+
+If the table has `red`, `green`, and `blue` columns with floating-point values
+in the range 0–1, this packs them into an 8-bit RGBA color with full opacity.
+
+```ts
+getFillColor: {sql: 'RGBA8(red, green, blue, 1)'}
+```
+
+To read one element of a list column, write `column[1]`; to read one field of a struct column, write `column.field`. These are shorthand for `LIST_EXTRACT(column, 1)` and `STRUCT_EXTRACT(column, 'field')`. List indices start at 1, negative indices count from the end, and a non-integer or out-of-range index returns null. To call your own functions, add them with [`sqlFunctions`](#sqlfunctions).
+
+An accessor can map values through a scale. The scale call must be the outermost function in the expression. Numeric accessors accept linear, square-root, logarithmic, power and symmetric-log scales with a numeric `RANGE`. This example gives a row with `value` 1 a radius of 10 and a row with `value` 4 a radius of 40:
+
+```ts
+getRadius: {sql: 'SCALE_LINEAR(value, DOMAIN(1, 4), RANGE(10, 40))'}
+```
+
+Color accessors accept sequential, cyclic, diverging, ordinal, quantile, quantize and threshold scales. This example colors each row by its temperature with the viridis palette:
+
+```ts
+getFillColor: {sql: "SCALE_COLOR(temperature, DOMAIN(temperature), PALETTE('viridis'))"}
+```
+
+`DOMAIN(temperature)` is computed from all rows of the loaded table. When data changes, the domain is recomputed, so existing rows can change color. Rows with a missing value are transparent. To read the resolved domain and colors, for example to draw a legend, call the experimental `_getResolvedColorScales()` method described below.
+
+For a fixed color scale, pass numeric stops to `DOMAIN` and one hex color
+per stop to `PALETTE`, in the same order. Each stop maps to its corresponding
+color, and values between stops interpolate between the adjacent colors.
+
+```ts
+getFillColor: {sql: "SCALE_COLOR(SQRT(count), DOMAIN(1, 3, 10), PALETTE('#edf8b1', '#7fcdbb', '#2c7fb8'))"}
+```
+
+In this example, counts of 1, 9, and 100 map to the three palette colors.
+
 #### `dataTransform` (Function, optional) {#datatransform}
 
-Executed to manipulate remote data when it's fetched. This callback applies when `data` is assigned a value that is either string (URL), Promise or an async iterable.
+Executed to manipulate data after it is loaded and before the layer uses it. This callback applies to every `data` value, including URLs, Promises and async iterables. When [`query`](#query) is set, it receives the query result.
 
 The function receives two arguments:
 
-- `data` - the newly fetched data
-- `previousData` - (only available when `data` is an async iterable) the previously loaded data. If `dataTransform` is not supplied, the new data chunk is appended to the previous data array.
+- `data` - the newly loaded data. Arrow tables, Arrow URL loads and Arrow stream chunks supply an Apache Arrow `Table`. For an async iterable, this is only the newest batch.
+- `previousData` - (only available when `data` is an async iterable) the value this function returned for the previous batch. The first batch receives `[]` for row data and `undefined` for Arrow data.
+
+For an async iterable, the return value replaces the layer's data, so include the earlier batches yourself. Without `dataTransform`, deck.gl appends each batch, or replaces the data in [snapshot mode](#_dataloadoptions).
+
+```ts
+// Row stream: keep only the visible rows of each batch
+dataTransform: (batch, previousData = []) => previousData.concat(batch.filter(d => d.visible))
+```
 
 And must return a valid `data` object: an array, an iterable or a non-iterable object that contains a `length` field. See documentation of the `data` prop for details.
 
@@ -325,7 +454,7 @@ This function is called when the data changes, either shallowly when `dataCompar
 
 
 ```ts
-let data: DataType[] = [...];
+let data: DataType[] = [/* ... */];
 
 function updateData(index: number, item: DataType) {
   // make a shallow copy
@@ -392,8 +521,8 @@ type DataType = {
   position: [x: number, y: number];
   gender: 'M'|'F';
 };
-const data: DataType[] = [...];
-const deckInstance = new Deck({...});
+const data: DataType[] = [/* ... */];
+const deckInstance = new Deck({/* ... */});
 
 function render({maleColor, femaleColor}: {
   maleColor: Color;
@@ -401,7 +530,7 @@ function render({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
     })
   ];
@@ -419,7 +548,7 @@ function render({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
       // getFillColor should be re-evaluated when something in [maleColor, femaleColor] changes
       updateTriggers: {
@@ -445,8 +574,8 @@ type DataType = {
   position: [x: number, y: number];
   gender: 'M'|'F';
 };
-const data: DataType[] = [...];
-const deckInstance = new Deck({...});
+const data: DataType[] = [/* ... */];
+const deckInstance = new Deck({/* ... */});
 
 function App({maleColor, femaleColor}: {
   maleColor: Color;
@@ -454,7 +583,7 @@ function App({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor
     })
   ];
@@ -475,7 +604,7 @@ function App({maleColor, femaleColor}: {
 }) {
   const layers = [
     new ScatterplotLayer<DataType>({
-      getPosition: (d: DataType) => d.position;
+      getPosition: (d: DataType) => d.position,
       getFillColor: (d: DataType) => d.gender === 'M' ? maleColor : femaleColor,
       // getFillColor should be re-evaluated when something in [maleColor, femaleColor] changes
       updateTriggers: {
@@ -514,17 +643,18 @@ Note:
 
 An array of [loaders.gl loaders](https://loaders.gl/docs/developer-guide/using-loaders).
 
-Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
+Out of the box, deck.gl supports loading JSON and image files (with [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader)), and specific layer implementation such as `MVTLayer`, `TerrainLayer` and `ScenegraphLayer` also include loaders for their targeted formats.
 
 Support for addtional formats can be added by adding loaders to the `loaders` prop. For example, to load data from CSV files:
 
 ```js
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 
 const layer = new HexagonLayer({
   data: './data.csv',
-  loaders: [CSVLoader]
-  ...
+  loaders: [CSVLoader],
+  loadOptions: {csv: {shape: 'object-row-table'}},
+  // ...
 });
 ```
 
@@ -532,7 +662,7 @@ const layer = new HexagonLayer({
 
 - Default: `null`
 
-Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/modules/core/docs/api-reference/parse#options), as well as loader-specific options targeting a particular format.
+Layers use [loaders.gl](https://loaders.gl) to load data and other resources. `loadOptions` is an object to customize the behavior of any loader used during fetching and parsing. The object may contain any of the [top-level options](https://loaders.gl/docs/modules/core/api-reference/loader-options), as well as loader-specific options targeting a particular format.
 
 Layers may also include specialized loaders for their own use case, such as images, 3d-tiles, etc. See the documentation of each layer for additional load options that are available.
 
@@ -558,9 +688,25 @@ The function is expected to return a Promise that resolves to loaded data.
 * Default: `load(url, loaders, loadOptions)`
 
 
+#### `onDataProgress` (Function, optional) **Experimental** {#ondataprogress}
+
+Called after each accepted streamed data batch is applied. Receives `(value, context)`, where
+`value` is the accumulated row array or Arrow table (the replacement table in snapshot mode),
+and `context` contains `layer` and `propName` (`'data'`). Metadata batches do not trigger this
+callback. It also applies to application-supplied streams in `'auto'` mode.
+
+`onDataLoad` runs once at successful stream completion. An empty stream completes with `[]`
+and no progress callback. Iterator errors use the layer's error handler. Replaced or finalized
+streams do not publish subsequent progress, completion, or error callbacks.
+
+
 #### `onDataLoad` (Function, optional) {#ondataload}
 
-Called when remote data is fully loaded. This callback applies when `data` is assigned a value that is either string (URL), Promise or an async iterable.
+Called when a new `data` input resolves. Direct inputs are reported after any
+`dataTransform` is applied. URL and promise inputs are reported after loading,
+query evaluation, and transformation. Async iterables report completion after
+the stream ends. The callback receives the same resolved value as `layer.props.data`
+and can pass it to the application UI.
 
 The function receives two arguments:
 
@@ -573,24 +719,31 @@ The function receives two arguments:
 
 #### `parameters` (object, optional) {#parameters}
 
-The `parameters` allows applications to specify values for GPU parameters such as blending mode, depth testing etc. Any `parameters` will be applied temporarily while rendering this layer only.
+GPU parameters such as blending, depth testing and face culling, applied while this layer
+draws. For example, `parameters: {depthCompare: 'always'}` draws the layer over the layers
+before it. These values take precedence over the `parameters` of `Deck` and the view, and over
+parameters set on the layer's models, such as a glTF material's blending.
 
 Please refer to the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation on supported parameters and values.
 
 
+#### `autoDepthBias` (Boolean, optional) {#autodepthbias}
+
+* Default: `true`
+
+deck.gl supplies a constant depth bias based on the layer index so that coplanar layers
+can stack in order. Set `autoDepthBias: false` to omit that fallback. A model's own
+bias and any explicit `parameters.depthBias` or `parameters.depthBiasSlopeScale`
+continue to apply. Composite layers forward the setting to sublayers.
+
 #### `getPolygonOffset` (Function, optional) {#getpolygonoffset}
 
-* Default: `({layerIndex}) => [0, -layerIndex * 100]`
-
-When multiple layers are rendered on the same plane, [z-fighting](https://en.wikipedia.org/wiki/Z-fighting) may create undesirable artifacts. To improve the visual quality of composition, deck.gl allows layers to use `gl.polygonOffset` to apply an offset to its depth. By default, each layer is offset a small amount by its index so that layers are cleanly stacked from bottom to top.
-
-This accessor takes a single parameter `uniform` - an object that contains the current render uniforms, and returns an array of two numbers `factor` and `units`. Negative values pull layer towards the camera, and positive values push layer away from the camera. For more information, refer to the [documentation](https://www.khronos.org/registry/OpenGL-Refpages/es2.0/xhtml/glPolygonOffset.xml) and [FAQ](https://www.opengl.org/archives/resources/faq/technical/polygonoffset.htm).
-
-If the accessor is assigned a falsy value, polygon offset will be set to `[0, 0]`.
-
-Remarks:
-
-* While this feature helps mitigate z-fighting, at close up zoom levels the issue might return because of the precision error of 32-bit projection matrices. Try set the `fp64` prop to `true` in this case.
+Deprecated. Use `autoDepthBias: false` to disable the automatic offset. A fixed offset
+can be set through the [`parameters`](#parameters) prop with `depthBiasSlopeScale` for
+the factor and integer `depthBias` for the units. Existing callbacks still receive draw uniforms and
+return `[factor, units]`. deck.gl rounds the units to an integer on both backends.
+`getPolygonOffset: null` still disables the offset, and `autoDepthBias: false` bypasses
+the legacy callback.
 
 #### `transitions` (object, optional) {#transitions}
 
@@ -652,15 +805,13 @@ The [Animations and Transitions](../../developer-guide/animations-and-transition
 
 The context object stores information that are shared by all layers.
 
-* `gl` ([WebGL2RenderingContext](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext)) - WebGL context of the current canvas.
+* `device` ([Device](https://luma.gl/docs/api-reference/core/device)) - The luma.gl device of the current canvas.
 * `viewport` ([Viewport](./viewport.md)) - The current viewport
 * `deck` ([Deck](./deck.md)) - The current deck.gl instance
 
 #### `state` (object) {#state}
 
 The state object allows a layer to store persistent information cross rendering cycles.
-
-* `attributeManager` ([AttributeManager](./attribute-manager.md)) - The attribute manager of this layer.
 
 #### `props` (object) {#props}
 
@@ -697,6 +848,10 @@ Arguments:
 
 Used to update the layers [`state`](./layer.md#state) object. Calling this method will also cause the layer to rerender.
 
+#### `getAttributeManager` {#getattributemanager}
+
+Returns the layer's [AttributeManager](./attribute-manager.md), or `null` if the layer has none.
+
 #### `setModuleParameters` {#setmoduleparameters}
 
 Used to update the settings of shader modules.
@@ -710,6 +865,15 @@ Used to propagate errors thrown in layers to the deck.gl error handling system. 
 - `error` (Error) - a JavaScript Error object
 - `message` (string, optional) - additional contextual description to amend the error message with
 
+#### `_getResolvedColorScales()` 🧪
+
+Returns a read-only map of accessor names to `ResolvedScale` objects. The type is
+available from `@deck.gl/core`. A scale descriptor provides the domain and color
+range, and `sample(value)` returns RGBA channels in `[0, 1]`. The method returns
+`undefined` before the first evaluation completes or on layers without SQL
+color accessors. During replacement, the method returns the scales for the
+previously applied colors. Call it after a deck redraw to read the latest scales.
+
 ### Layer Lifecycle Methods
 
 For more information about when these methods are called, see [layer lifecycle](../../developer-guide/custom-layers/layer-lifecycle.md).
@@ -721,10 +885,10 @@ This method is called only once for each layer to set up the initial state.
 `initializeState(context)`
 
 * `context` - The layer context is supplied as a parameter
-  - `context.gl` (`WebGL2RenderingContext`) - gl context
+  - `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   - ...
 
-deck.gl will already have created the `state` object at this time, and added the `gl` context and the `attributeManager` state.
+deck.gl will already have created the `state` object and the layer's attribute manager at this time. Get the attribute manager with [`getAttributeManager()`](#getattributemanager).
 
 #### `shouldUpdateState` {#shouldupdatestate}
 
@@ -780,7 +944,7 @@ Parameters:
 
 * an object that contains all the [default unforms](../../developer-guide/custom-layers/writing-shaders.md#uniforms) to be passed to the shaders.
 * `context` - The layer context is supplied as a parameter
-  - `context.gl` (`WebGL2RenderingContext`) - gl context
+  - `context.device` ([Device](https://luma.gl/docs/api-reference/core/device)) - the luma.gl device
   - ...
 
 The default implementation looks for a variable `model` in the layer's state (which is expected to be an instance of the luma.gl `Model` class) and calls `draw` on that model with the parameters.
@@ -845,22 +1009,24 @@ Returns:
 
 #### `projectPosition` {#projectposition}
 
-Projects a map coordinate to world coordinate using the current viewport settings and the current coordinate system. Can be useful to calculate world space angle and distances.
+To calculate common-space angles and distances, use `projectPosition` to convert coordinates from a resolved source CRS. With the default parameters, the result uses the same common-space origin as this layer's shader. Set `autoOffset: false` for absolute common-space coordinates.
 
 Parameters:
 
-* `coordinates` (number[]) - `[x, y, z]` in this layer's coordinate system.
-* `params` (object, optional) - Projection parameters override. It accepts the following fields:
-  - `viewport` (Viewport) - defaults to `this.context.viewport`.
-  - `modelMatrix` (Matrix4) - defaults to `this.props.modelMatrix`.
-  - `coordinateOrigin` (number[3]) - defaults to `this.props.coordinateOrigin`.
-  - `coordinateSystem` (string) - defaults to `this.props.coordinateSystem`.
-  - `fromCoordinateOrigin` (number[3]) - defaults to passed `coordinateOrigin`.
-  - `fromCoordinateSystem` (string) - defaults to passed `coordinateSystem`.
+* `coordinates` (number[]) - `[x, y, z]` in the source CRS.
+* `params` (object, optional):
+  - `sourceCrs` (CRSDescriptor) - absolute CRS of the supplied coordinates. Defaults to the layer's resolved CRS. Passing a descriptor selects that CRS instead of the layer's coordinate-system mode.
+  - `coordinateSystem` (`'cartesian'` | `'meter-offsets'`) - selects local coordinates or meter offsets and takes precedence over `sourceCrs`.
+  - `viewport` ([Viewport](./viewport.md)) - supplies the target projection; defaults to the layer's active viewport.
+  - `modelMatrix` (Matrix4 | null) - defaults to `this.props.modelMatrix`. Pass `null` to skip the layer matrix.
+  - `coordinateOrigin` (number[3]) - input origin applied before CRS conversion; defaults to `this.props.coordinateOrigin`.
+  - `autoOffset` (boolean) - defaults to `true`. Set to `false` to return absolute common-space coordinates.
+
+The supplied CRS and origin also determine the automatic common-space offset. Use `autoOffset: false` to compare positions projected with different parameter sets.
 
 Returns:
 
-* World coordinates in `[x, y]`.
+* Common-space coordinates in `[x, y, z]`.
 
 ### Layer Picking Methods
 

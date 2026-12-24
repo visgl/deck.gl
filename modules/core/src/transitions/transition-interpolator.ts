@@ -2,13 +2,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {equals} from '@math.gl/core';
+import {equals} from '@math.gl/core/matrix';
 import assert from '../utils/assert';
+
+/** Defaults for optional map camera props during comparison and interpolation. */
+export const MAP_TRANSITION_DEFAULTS = {
+  bearing: 0,
+  pitch: 0,
+  roll: 0,
+  position: [0, 0, 0]
+};
 
 export default abstract class TransitionInterpolator {
   protected _propsToCompare: string[];
   protected _propsToExtract: string[];
   protected _requiredProps?: string[];
+  /** Values to compare when either state omits an optional prop. */
+  protected _propDefaults?: Record<string, number | number[]>;
 
   /**
    * @param opts {array|object}
@@ -26,18 +36,23 @@ export default abstract class TransitionInterpolator {
   }
 
   /**
-   * Checks if two sets of props need transition in between
+   * Compares the selected props using the interpolator's defaults for optional values.
    * @param currentProps {object} - a list of viewport props
    * @param nextProps {object} - a list of viewport props
    * @returns {bool} - true if two props are equivalent
    */
   arePropsEqual(currentProps: Record<string, any>, nextProps: Record<string, any>): boolean {
     for (const key of this._propsToCompare) {
-      if (
-        !(key in currentProps) ||
-        !(key in nextProps) ||
-        !equals(currentProps[key], nextProps[key])
-      ) {
+      let currentValue = currentProps[key];
+      let nextValue = nextProps[key];
+      const defaultValue = this._propDefaults?.[key];
+      if (defaultValue !== undefined && !this._requiredProps?.includes(key)) {
+        currentValue ??= defaultValue;
+        nextValue ??= defaultValue;
+      } else if (!(key in currentProps) || !(key in nextProps)) {
+        return false;
+      }
+      if (!equals(currentValue, nextValue)) {
         return false;
       }
     }

@@ -3,26 +3,22 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {useState, useMemo, useCallback} from 'react';
+import {useState, useCallback} from 'react';
 
 import {createRoot} from 'react-dom/client';
 
-import {DeckGL} from '@deck.gl/react';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
+import {GlobeView, LightingEffect} from '@deck.gl/react/core';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
 import type {Device} from '@luma.gl/core';
-import {
-  _GlobeView as GlobeView,
-  LightingEffect,
-  AmbientLight,
-  _SunLight as SunLight
-} from '@deck.gl/core';
-import {GeoJsonLayer} from '@deck.gl/layers';
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {AmbientLight, _SunLight as SunLight} from '@deck.gl/core';
 
 import {SphereGeometry} from '@luma.gl/engine';
 import {load} from '@loaders.gl/core';
-import {CSVLoader} from '@loaders.gl/csv';
+import {CSVLoader} from '@loaders.gl/tables/csv';
 
-import AnimatedArcLayer from './animated-arc-group-layer';
+import DeckAnimatedArcGroupLayer from './animated-arc-group-layer';
 import RangeInput from './range-input';
 import type {GlobeViewState} from '@deck.gl/core';
 
@@ -48,8 +44,12 @@ const sunLight = new SunLight({
   intensity: 2.0,
   timestamp: 0
 });
-// create lighting effect with light sources
-const lightingEffect = new LightingEffect({ambientLight, sunLight});
+
+/** Sphere that the land and flights are drawn on. */
+const EARTH_MESH = new SphereGeometry({radius: EARTH_RADIUS_METERS, nlat: 18, nlong: 36});
+
+/** JSX component for the example's custom layer. */
+const AnimatedArcGroupLayer = createLayerComponent(DeckAnimatedArcGroupLayer);
 
 type Flight = {
   // Departure
@@ -81,59 +81,47 @@ export default function App({device, data}: {device?: Device; data?: DailyFlight
     sunLight.timestamp = getDate(data, currentTime);
   }
 
-  const backgroundLayers = useMemo(
-    () => [
-      new SimpleMeshLayer({
-        id: 'earth-sphere',
-        data: [0],
-        mesh: new SphereGeometry({radius: EARTH_RADIUS_METERS, nlat: 18, nlong: 36}),
-        coordinateSystem: 'cartesian',
-        getPosition: [0, 0, 0],
-        getColor: [255, 255, 255]
-      }),
-      new GeoJsonLayer({
-        id: 'earth-land',
-        data: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson',
-        // Styles
-        stroked: false,
-        filled: true,
-        opacity: 0.1,
-        getFillColor: [30, 80, 120]
-      })
-    ],
-    []
-  );
-
-  const dataLayers =
-    data &&
-    data.map(
-      ({date, flights}) =>
-        new AnimatedArcLayer<Flight>({
-          id: `flights-${date}`,
-          data: flights,
-          getSourcePosition: d => [d.lon1, d.lat1, d.alt1],
-          getTargetPosition: d => [d.lon2, d.lat2, d.alt2],
-          getSourceTimestamp: d => d.time1,
-          getTargetTimestamp: d => d.time2,
-          getHeight: 0.5,
-          getWidth: 1,
-          timeRange,
-          getSourceColor: [255, 0, 128],
-          getTargetColor: [0, 128, 255],
-          parameters: {cullMode: 'none'}
-        })
-    );
-
   return (
     <>
-      <DeckGL
-        device={device}
-        views={new GlobeView()}
-        initialViewState={INITIAL_VIEW_STATE}
-        controller={true}
-        effects={[lightingEffect]}
-        layers={[backgroundLayers, dataLayers]}
-      />
+      <DeckGL device={device} initialViewState={INITIAL_VIEW_STATE} controller={true}>
+        {/* Subdivide large land polygons so that they follow the globe */}
+        <GlobeView resolution={36} />
+        <LightingEffect ambientLight={ambientLight} sunLight={sunLight} />
+        <SimpleMeshLayer
+          id="earth-sphere"
+          data={[0]}
+          mesh={EARTH_MESH}
+          coordinateSystem="cartesian"
+          getPosition={[0, 0, 0]}
+          getColor={[255, 255, 255]}
+        />
+        <GeoJsonLayer
+          id="earth-land"
+          data="https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson"
+          // Styles
+          stroked={false}
+          filled={true}
+          opacity={0.1}
+          getFillColor={[30, 80, 120]}
+        />
+        {data?.map(({date, flights}) => (
+          <AnimatedArcGroupLayer<Flight>
+            key={date}
+            id={`flights-${date}`}
+            data={flights}
+            getSourcePosition={d => [d.lon1, d.lat1, d.alt1]}
+            getTargetPosition={d => [d.lon2, d.lat2, d.alt2]}
+            getSourceTimestamp={d => d.time1}
+            getTargetTimestamp={d => d.time2}
+            getHeight={0.5}
+            getWidth={1}
+            timeRange={timeRange}
+            getSourceColor={[255, 0, 128]}
+            getTargetColor={[0, 128, 255]}
+            parameters={{cullMode: 'none'}}
+          />
+        ))}
+      </DeckGL>
       {data && (
         <RangeInput
           min={0}
@@ -181,7 +169,9 @@ export async function renderToDOM(container: HTMLDivElement) {
   const data: DailyFlights[] = [];
   for (const date of dates) {
     const url = `${DATA_URL}/${date}.csv`;
-    const flights: Flight[] = (await load(url, CSVLoader, {csv: {skipEmptyLines: true}})).data;
+    const flights: Flight[] = (
+      await load(url, CSVLoader, {csv: {shape: 'object-row-table', skipEmptyLines: true}})
+    ).data;
 
     // Join flight data from multiple dates into one continuous animation
     const offset = SEC_PER_DAY * data.length;

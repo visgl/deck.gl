@@ -8,7 +8,7 @@ import debug from '../debug/index';
 import DrawLayersPass from '../passes/draw-layers-pass';
 import PickLayersPass from '../passes/pick-layers-pass';
 import type {RenderStats} from '../passes/layers-pass';
-import type {Stats} from '@probe.gl/stats';
+import type {Stats} from 'probe.gl/stats';
 import type Layer from './layer';
 import type Viewport from '../viewports/viewport';
 import type View from '../views/view';
@@ -27,6 +27,8 @@ export default class DeckRenderer {
   pickLayersPass: PickLayersPass;
   stats?: Stats;
 
+  /** Whether view clear colors use 0–1 channels. */
+  private normalizedColors = false;
   private renderCount: number;
   private _needsRedraw: string | false;
   private renderBuffers: Framebuffer[];
@@ -45,7 +47,17 @@ export default class DeckRenderer {
     this.lastPostProcessEffect = null;
   }
 
-  setProps(props: {layerFilter: LayerFilter; drawPickingColors: boolean}) {
+  setProps(props: {
+    layerFilter: LayerFilter;
+    drawPickingColors: boolean;
+    normalizedColors?: boolean;
+  }) {
+    const normalizedColors = props.normalizedColors ?? false;
+    if (this.normalizedColors !== normalizedColors) {
+      this.normalizedColors = normalizedColors;
+      this._needsRedraw = 'normalizedColors changed';
+    }
+
     if (this.layerFilter !== props.layerFilter) {
       this.layerFilter = props.layerFilter;
       this._needsRedraw = 'layerFilter changed';
@@ -63,19 +75,28 @@ export default class DeckRenderer {
     viewports: Viewport[];
     views: {[viewId: string]: View};
     onViewportActive: (viewport: Viewport) => void;
+    /** Reports screen-layer eligibility to the caller. */
+    onLayerEligible?: LayersPassRenderOptions['onLayerEligible'];
     effects: Effect[];
-    target?: Framebuffer | null;
+    framebuffer?: Framebuffer | null;
     canvasContext?: CanvasContext | PresentationContext;
     layerFilter?: LayerFilter;
     clearStack?: boolean;
     clearCanvas?: boolean;
   }) {
+    const canvasContext = opts.canvasContext ?? this.device.canvasContext;
+    const framebuffer = opts.framebuffer ?? canvasContext?.getCurrentFramebuffer();
+    if (!framebuffer) {
+      return;
+    }
     const layerPass = this.drawPickingColors ? this.pickLayersPass : this.drawLayersPass;
 
     const renderOpts: LayersPassRenderOptions = {
       layerFilter: this.layerFilter,
       isPicking: this.drawPickingColors,
-      ...opts
+      normalizedColors: this.normalizedColors,
+      ...opts,
+      framebuffer
     };
 
     if (!opts.viewports.length) {
@@ -89,13 +110,15 @@ export default class DeckRenderer {
       this._preRender(renderOpts.effects, renderOpts);
     }
 
-    const outputBuffer = this.lastPostProcessEffect ? this.renderBuffers[0] : renderOpts.target;
+    const outputBuffer = this.lastPostProcessEffect
+      ? this.renderBuffers[0]
+      : renderOpts.framebuffer;
 
     if (this.lastPostProcessEffect) {
       renderOpts.clearColor = [0, 0, 0, 0];
       renderOpts.clearCanvas = true;
     }
-    const renderResult = layerPass.render({...renderOpts, target: outputBuffer});
+    const renderResult = layerPass.render({...renderOpts, framebuffer: outputBuffer});
     const renderStats = 'stats' in renderResult ? renderResult.stats : renderResult;
 
     if (renderOpts.effects) {
@@ -122,9 +145,11 @@ export default class DeckRenderer {
   }
 
   finalize() {
+    this.drawLayersPass.cleanup();
+    this.pickLayersPass.cleanup();
     const {renderBuffers} = this;
     for (const buffer of renderBuffers) {
-      buffer.delete();
+      buffer.destroy();
     }
     renderBuffers.length = 0;
   }
@@ -168,7 +193,10 @@ export default class DeckRenderer {
         renderBuffers.push(
           this.device.createFramebuffer({
             id: `deck-renderbuffer-${i}`,
-            colorAttachments: [texture]
+            colorAttachments: [texture],
+            ...(this.device.type === 'webgpu'
+              ? {depthStencilAttachment: 'depth24plus' as const}
+              : {})
           })
         );
       });
@@ -180,19 +208,20 @@ export default class DeckRenderer {
 
   private _postRender(effects: Effect[], opts: LayersPassRenderOptions) {
     const {renderBuffers} = this;
-    const target = opts.target ?? opts.canvasContext?.getCurrentFramebuffer() ?? opts.target;
+    const {framebuffer} = opts;
     const params: PostRenderOptions = {
       ...opts,
       inputBuffer: renderBuffers[0],
-      swapBuffer: renderBuffers[1]
+      swapBuffer: renderBuffers[1],
+      depthTexture: renderBuffers[0]?.depthStencilAttachment?.texture
     };
     for (const effect of effects) {
       if (effect.postRender) {
-        // If not the last post processing effect, unset the target so that
+        // If not the last post processing effect, unset the framebuffer so that
         // it only renders between the swap buffers
-        params.target = effect.id === this.lastPostProcessEffect ? target : undefined;
+        params.framebuffer = effect.id === this.lastPostProcessEffect ? framebuffer : undefined;
         const buffer = effect.postRender(params);
-        // Buffer cannot be null if target is unset
+        // Buffer cannot be null if framebuffer is unset
         params.inputBuffer = buffer!;
         params.swapBuffer = buffer === renderBuffers[0] ? renderBuffers[1] : renderBuffers[0];
       }

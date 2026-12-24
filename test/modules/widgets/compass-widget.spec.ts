@@ -49,3 +49,28 @@ test('CompassWidget', async () => {
   });
   expect(viewState.pitch).toBe(0);
 });
+
+test('CompassWidget - removing it with its tooltip open cleans up the tooltip', async () => {
+  testInstance = new WidgetTester({
+    widgets: [new CompassWidget({id: 'compass', tooltip: 'North'})]
+  });
+  await testInstance.idle();
+  const added = vi.spyOn(window, 'addEventListener');
+  const removed = vi.spyOn(window, 'removeEventListener');
+  try {
+    testInstance
+      .findElements('.deck-widget-tooltip-trigger')[0]
+      .dispatchEvent(new PointerEvent('pointerenter', {bubbles: true}));
+    await testInstance.idle();
+    const scrollListeners = added.mock.calls.filter(([type]) => type === 'scroll').length;
+    expect(scrollListeners, 'the open tooltip follows scrolling').toBeGreaterThan(0);
+
+    testInstance.setProps({widgets: []});
+    await testInstance.idle();
+    const scrollRemoved = removed.mock.calls.filter(([type]) => type === 'scroll').length;
+    expect(scrollRemoved, 'removal cleans up the tooltip').toBe(scrollListeners);
+  } finally {
+    added.mockRestore();
+    removed.mockRestore();
+  }
+});

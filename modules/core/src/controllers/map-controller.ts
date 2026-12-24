@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {clamp} from '@math.gl/core';
+import {clamp} from '@math.gl/core/matrix';
 import Controller, {ControllerProps, InteractionState} from './controller';
 import ViewState, {
   CONSTRAINT_AROUND,
@@ -10,7 +10,7 @@ import ViewState, {
   type ConstraintContext
 } from './view-state';
 import {applyRubberBand, getMaxBoundsExtents, getMaxBoundsRect} from './utils';
-import {worldToLngLat, lngLatToWorld as _lngLatToWorld} from '@math.gl/web-mercator';
+import {worldToLngLat, lngLatToWorld as _lngLatToWorld} from '@math.gl/geospatial/web-mercator';
 import assert from '../utils/assert';
 import {mod} from '../utils/math-utils';
 
@@ -460,8 +460,8 @@ export class MapState extends ViewState<MapState, MapStateProps, MapStateInterna
     });
   }
 
+  /** Adjust longitude, bearing and roll to take the shortest path from the starting camera. */
   shortestPathFrom(viewState: MapState): MapStateProps {
-    // const endViewStateProps = new this.ControllerState(endProps).shortestPathFrom(startViewstate);
     const fromProps = viewState.getViewportProps();
     const props = {...this.getViewportProps()};
     const {bearing, longitude, roll} = props;
@@ -479,7 +479,7 @@ export class MapState extends ViewState<MapState, MapStateProps, MapStateInterna
     return props;
   }
 
-  // Apply any constraints (mathematical or defined by _viewportProps) to map state
+  /** Apply zoom, angle and geographic constraints to the map state. */
   applyConstraints(
     props: Required<MapStateProps>,
     constraintContext?: ConstraintContext

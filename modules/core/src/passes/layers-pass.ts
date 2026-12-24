@@ -11,22 +11,26 @@ import type {
   RenderPipelineParameters
 } from '@luma.gl/core';
 import type {Framebuffer, RenderPass} from '@luma.gl/core';
-import type {NumberArray4} from '@math.gl/core';
+import type {WebGLDevice} from '@luma.gl/core/webgl';
+import type {NumberArray4} from '@math.gl/core/matrix';
 
+import {normalizeByteColor4} from '@luma.gl/shaders';
 import Pass from './pass';
+import ViewportClear from './viewport-clear';
 import type Viewport from '../viewports/viewport';
 import type View from '../views/view';
 import type Layer from '../lib/layer';
+import type CompositeLayer from '../lib/composite-layer';
 import type {Effect} from '../lib/effect';
 import type {ProjectProps} from '../shaderlib/project/viewport-uniforms';
-import type {PickingProps} from '@luma.gl/shadertools';
+import type {PickingProps} from '@luma.gl/shaders';
 
 export type Rect = {x: number; y: number; width: number; height: number};
 
-// WebGPU complication: Matching attachment state of the renderpass requires including a depth buffer
+// The WebGPU layer shaders output premultiplied color.
 const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
-  depthWriteEnabled: true,
-  depthCompare: 'less-equal',
+  // Models retain pipeline state across mask and screen passes.
+  colorMask: 0xf,
   blendColorOperation: 'add',
   blendColorSrcFactor: 'one',
   blendColorDstFactor: 'one-minus-src-alpha',
@@ -35,9 +39,15 @@ const WEBGPU_DEFAULT_DRAW_PARAMETERS: RenderPipelineParameters = {
   blendAlphaDstFactor: 'one-minus-src-alpha'
 };
 
+// Picking writes depth to retain the nearest hit when a model disables screen depth writes.
+const PICKING_DEPTH_PARAMETERS: RenderPipelineParameters = {
+  depthWriteEnabled: true,
+  depthCompare: 'less-equal'
+};
+
 export type LayersPassRenderOptions = {
-  /** @deprecated TODO v9 recommend we rename this to framebuffer to minimize confusion */
-  target?: Framebuffer | null;
+  /** Framebuffer to draw into. Defaults to the canvas context's current framebuffer. */
+  framebuffer?: Framebuffer | null;
   /** Canvas context that provides framebuffer dimensions and pixel conversion. */
   canvasContext?: CanvasContext | PresentationContext;
   isPicking?: boolean;
@@ -45,6 +55,8 @@ export type LayersPassRenderOptions = {
   layers: Layer[];
   viewports: Viewport[];
   onViewportActive?: (viewport: Viewport) => void;
+  /** Reports layers eligible to draw in each logical screen viewport. */
+  onLayerEligible?: (layer: Layer, viewport: Viewport) => void;
   cullRect?: Rect;
   views?: Record<string, View>;
   effects?: Effect[];
@@ -52,6 +64,9 @@ export type LayersPassRenderOptions = {
   clearStack?: boolean;
   clearCanvas?: boolean;
   clearColor?: number[];
+  /** Interpret View clear colors as 0–1. */
+  normalizedColors?: boolean;
+  /** Color write channels for layer pipelines and WebGL attachment clears. */
   colorMask?: number;
   scissorRect?: number[];
   layerFilter?: ((context: FilterContext) => boolean) | null;
@@ -65,6 +80,7 @@ export type DrawLayerParameters = {
   layerRenderIndex: number;
   shaderModuleProps: any;
   layerParameters: Parameters;
+  renderPassParameters?: RenderPassParameters;
 };
 
 export type FilterContext = {
@@ -85,14 +101,39 @@ export type RenderStats = {
 /** A Pass that renders all layers */
 export default class LayersPass extends Pass {
   _lastRenderIndex: number = -1;
+  private _activatedLayers = new Set<Layer>();
+  /** Clears views on WebGPU. Created the first time a view sets `clear`. */
+  private _viewportClear?: ViewportClear;
 
   render(options: LayersPassRenderOptions): void {
     this._render(options);
   }
 
+  /** Releases the GPU resources owned by this pass. */
+  cleanup(): void {
+    this._viewportClear?.destroy();
+    this._viewportClear = undefined;
+  }
+
   protected _render(options: LayersPassRenderOptions): RenderStats[] {
+    if (this.device.type === 'webgl' && options.colorMask !== undefined) {
+      // WebGL clears honor the write mask; mask passes must preserve other channels.
+      const mask = options.colorMask;
+      return (this.device as WebGLDevice).withParametersWebGL(
+        {colorMask: [Boolean(mask & 1), Boolean(mask & 2), Boolean(mask & 4), Boolean(mask & 8)]},
+        () => this._renderLayers(options)
+      );
+    }
+    return this._renderLayers(options);
+  }
+
+  private _renderLayers(options: LayersPassRenderOptions): RenderStats[] {
+    this._activatedLayers.clear();
     const {canvasContext = this.device.canvasContext!} = options;
-    const framebuffer = options.target ?? canvasContext.getCurrentFramebuffer();
+    const framebuffer = options.framebuffer ?? canvasContext.getCurrentFramebuffer();
+    if (!framebuffer) {
+      return [];
+    }
     const [width, height] = canvasContext.getDrawingBufferSize();
 
     // Explicitly specify clearColor and clearDepth, overriding render pass defaults.
@@ -100,12 +141,7 @@ export default class LayersPass extends Pass {
     let clearColor = options.clearColor ?? (clearCanvas ? [0, 0, 0, 0] : false);
     let clearDepth = clearCanvas ? 1 : false;
     let clearStencil = clearCanvas ? 0 : false;
-    const colorMask = options.colorMask ?? 0xf;
-
     const parameters: RenderPassParameters = {viewport: [0, 0, width, height]};
-    if (options.colorMask) {
-      parameters.colorMask = colorMask;
-    }
     if (options.scissorRect) {
       parameters.scissorRect = options.scissorRect as NumberArray4;
     }
@@ -160,14 +196,17 @@ export default class LayersPass extends Pass {
               const stats = this._drawLayersInViewport(
                 renderPass,
                 {
-                  target: framebuffer,
+                  framebuffer,
                   canvasContext,
                   shaderModuleProps,
                   viewport: subViewport,
-                  view,
+                  // World copies share one rectangle, so only the first one clears it.
+                  view: subViewport === subViewports[0] ? view : undefined,
                   pass,
                   layers: options.layers,
-                  isPicking: options.isPicking
+                  isPicking: options.isPicking,
+                  normalizedColors: options.normalizedColors,
+                  colorMask: options.colorMask
                 },
                 drawLayerParams
               );
@@ -192,6 +231,38 @@ export default class LayersPass extends Pass {
     }
   }
 
+  /** Draws a viewport into a pass opened and managed by a caller. */
+  protected _drawIntoPass(
+    renderPass: RenderPass,
+    viewport: Viewport,
+    options: LayersPassRenderOptions
+  ): void {
+    const {
+      layers,
+      shaderModuleProps = {},
+      canvasContext = this.device.canvasContext!,
+      framebuffer
+    } = options;
+    this._activatedLayers.clear();
+    this._lastRenderIndex = -1;
+    options.onViewportActive?.(viewport);
+    const drawLayerParams = this._getDrawLayerParams(viewport, options);
+    this._drawLayersInViewport(
+      renderPass,
+      {
+        layers,
+        shaderModuleProps,
+        canvasContext,
+        framebuffer,
+        viewport,
+        pass: options.pass || 'unknown',
+        normalizedColors: options.normalizedColors
+      },
+      drawLayerParams,
+      framebuffer ? [0, 0, framebuffer.width, framebuffer.height] : undefined
+    );
+  }
+
   // When a viewport contains multiple subviewports (e.g. repeated web mercator map),
   // this is only done once for the parent viewport
   /* Resolve the parameters needed to draw each layer */
@@ -202,10 +273,12 @@ export default class LayersPass extends Pass {
       pass,
       isPicking = false,
       layerFilter,
+      onLayerEligible,
       cullRect,
       views,
       effects,
       canvasContext = this.device.canvasContext!,
+      colorMask,
       shaderModuleProps
     }: LayersPassRenderOptions,
     /** Internal flag, true if only used to determine whether each layer should be drawn */
@@ -235,6 +308,9 @@ export default class LayersPass extends Pass {
 
       if (shouldDrawLayer && !evaluateShouldDrawOnly) {
         layerParam.shouldDrawLayer = true;
+        if (onLayerEligible && pass === 'screen' && !isPicking && layer.isDrawable) {
+          onLayerEligible(layer, viewport);
+        }
 
         // This is the "logical" index for ordering this layer in the stack
         // used to calculate polygon offsets
@@ -252,10 +328,15 @@ export default class LayersPass extends Pass {
           layer.context.device.type === 'webgpu' ? WEBGPU_DEFAULT_DRAW_PARAMETERS : null;
         layerParam.layerParameters = {
           ...defaultParams,
+          ...(isPicking && PICKING_DEPTH_PARAMETERS),
           ...layer.context.deck?.props.parameters,
           ...views?.[viewport.id]?.props.parameters,
           ...this.getLayerParameters(layer, layerIndex, viewport)
         };
+        layerParam.renderPassParameters = this.getLayerRenderPassParameters(layer, viewport);
+        if (colorMask !== undefined) {
+          layerParam.layerParameters.colorMask = colorMask;
+        }
       }
 
       drawLayerParams[layerIndex] = layerParam;
@@ -273,29 +354,36 @@ export default class LayersPass extends Pass {
       layers,
       shaderModuleProps: globalModuleParameters,
       pass,
-      target,
+      framebuffer,
       canvasContext,
       viewport,
       view,
-      isPicking
+      isPicking,
+      normalizedColors = false,
+      colorMask
     }: {
       layers: Layer[];
       shaderModuleProps: Record<string, any>;
       pass: string;
-      target?: Framebuffer | null;
+      framebuffer?: Framebuffer | null;
       canvasContext: CanvasContext | PresentationContext;
       viewport: Viewport;
       view?: View;
       isPicking?: boolean;
+      normalizedColors?: boolean;
+      colorMask?: number;
     },
-    drawLayerParams: DrawLayerParameters[]
+    drawLayerParams: DrawLayerParameters[],
+    renderViewport?: [number, number, number, number]
   ): RenderStats {
-    const glViewport = getGLViewport(this.device, {
-      canvasContext,
-      shaderModuleProps: globalModuleParameters,
-      target,
-      viewport
-    });
+    const glViewport =
+      renderViewport ??
+      getGLViewport(this.device, {
+        canvasContext,
+        shaderModuleProps: globalModuleParameters,
+        framebuffer,
+        viewport
+      });
 
     if (view) {
       const {clear, clearColor, clearDepth, clearStencil} = view.props;
@@ -309,9 +397,16 @@ export default class LayersPass extends Pass {
         // references as colors and is already cleared to transparent black.
         // `clearColor: false` below still means "don't clear color" in both modes.
         if (Array.isArray(clearColor) && !isPicking) {
-          colorToUse = [...clearColor.slice(0, 3), clearColor[3] || 255].map(
-            c => c / 255
-          ) as NumberArray4;
+          // An omitted alpha is opaque. An explicit zero alpha clears to transparent.
+          colorToUse = normalizeByteColor4(
+            [
+              clearColor[0],
+              clearColor[1],
+              clearColor[2],
+              clearColor[3] ?? (normalizedColors ? 1 : 255)
+            ],
+            !normalizedColors
+          );
         } else if (clearColor === false) {
           colorToUse = false;
         }
@@ -324,17 +419,29 @@ export default class LayersPass extends Pass {
           stencilToUse = clearStencil;
         }
 
-        const clearRenderPass = this.device.beginRenderPass({
-          framebuffer: target,
-          parameters: {
+        if (this.device.type === 'webgpu') {
+          // WebGPU cannot begin a pass inside the open one.
+          this._viewportClear ??= new ViewportClear(this.device);
+          this._viewportClear.draw(renderPass, {
             viewport: glViewport,
-            scissorRect: glViewport
-          },
-          clearColor: colorToUse,
-          clearDepth: depthToUse,
-          clearStencil: stencilToUse
-        });
-        clearRenderPass.end();
+            clearColor: colorToUse,
+            clearDepth: depthToUse,
+            clearStencil: stencilToUse,
+            colorMask
+          });
+        } else {
+          const clearRenderPass = this.device.beginRenderPass({
+            framebuffer,
+            parameters: {
+              viewport: glViewport,
+              scissorRect: glViewport
+            },
+            clearColor: colorToUse,
+            clearDepth: depthToUse,
+            clearStencil: stencilToUse
+          });
+          clearRenderPass.end();
+        }
       }
     }
 
@@ -362,7 +469,8 @@ export default class LayersPass extends Pass {
         renderStatus.compositeCount++;
       }
       if (layer.isDrawable && drawLayerParameters.shouldDrawLayer) {
-        const {layerRenderIndex, shaderModuleProps, layerParameters} = drawLayerParameters;
+        const {layerRenderIndex, shaderModuleProps, layerParameters, renderPassParameters} =
+          drawLayerParameters;
         // Draw the layer
         renderStatus.visibleCount++;
 
@@ -383,7 +491,9 @@ export default class LayersPass extends Pass {
             renderPass,
             shaderModuleProps,
             uniforms: {layerIndex: layerRenderIndex},
-            parameters: layerParameters
+            parameters: layerParameters,
+            pipelineParameters: layerParameters,
+            renderPassParameters
           });
         } catch (err) {
           layer.raiseError(err as Error, `drawing ${layer} to ${pass}`);
@@ -412,6 +522,14 @@ export default class LayersPass extends Pass {
     return layer.props.parameters;
   }
 
+  /** Returns dynamic render-pass state for the layer in this viewport. */
+  protected getLayerRenderPassParameters(
+    _layer: Layer,
+    _viewport: Viewport
+  ): RenderPassParameters | undefined {
+    return undefined;
+  }
+
   /* Private */
   private _shouldDrawLayer(
     layer: Layer,
@@ -419,6 +537,7 @@ export default class LayersPass extends Pass {
     layerFilter: ((params: FilterContext) => boolean) | undefined | null,
     layerFilterCache: Record<string, boolean>
   ) {
+    if (!layer.internalState || !layer.isCoordinateSystemLoaded) return false;
     const shouldDrawLayer = layer.props.visible && this.shouldDrawLayer(layer);
 
     if (!shouldDrawLayer) {
@@ -429,8 +548,11 @@ export default class LayersPass extends Pass {
 
     let parent = layer.parent;
     while (parent) {
-      // @ts-ignore
-      if (!parent.props.visible || !parent.filterSubLayer(drawContext)) {
+      if (
+        !parent.isCoordinateSystemLoaded ||
+        !parent.props.visible ||
+        !(parent as CompositeLayer).filterSubLayer(drawContext)
+      ) {
         return false;
       }
       drawContext.layer = parent;
@@ -447,8 +569,12 @@ export default class LayersPass extends Pass {
       }
     }
 
-    // If a layer is drawn, update its viewportChanged flag
-    layer.activateViewport(drawContext.viewport);
+    // One attribute set is shared by all views. Only the first eligible viewport
+    // selects its conversion; later views and picking reuse the prepared geometry.
+    if (!drawContext.isPicking && !this._activatedLayers.has(layer)) {
+      this._activatedLayers.add(layer);
+      layer.activateViewport(drawContext.viewport);
+    }
 
     return true;
   }
@@ -470,9 +596,11 @@ export default class LayersPass extends Pass {
       } satisfies PickingProps,
       project: {
         viewport: layer.context.viewport,
+        sizeScale: layer.context.layerManager.projectionScaleResources.get(layer.context.viewport),
         devicePixelRatio,
         modelMatrix: layerProps.modelMatrix,
         coordinateSystem: layerProps.coordinateSystem,
+        sourceCrs: layer.internalState!.sourceCrs,
         coordinateOrigin: layerProps.coordinateOrigin,
         autoWrapLongitude: layer.wrapLongitude
       } satisfies ProjectProps
@@ -482,7 +610,7 @@ export default class LayersPass extends Pass {
       for (const effect of effects) {
         mergeModuleParameters(
           shaderModuleProps,
-          effect.getShaderModuleProps?.(layer, shaderModuleProps)
+          effect.getShaderModuleProps?.(layer, shaderModuleProps, pass)
         );
       }
     }
@@ -552,18 +680,18 @@ export function layerIndexResolver(
   return resolveLayerIndex;
 }
 
-// Convert viewport top-left CSS coordinates to bottom up WebGL coordinates
+// Convert viewport top-left CSS coordinates to framebuffer pixel coordinates
 function getGLViewport(
   device: Device,
   {
     canvasContext = device.canvasContext!,
     shaderModuleProps,
-    target,
+    framebuffer,
     viewport
   }: {
     canvasContext?: CanvasContext | PresentationContext;
     shaderModuleProps: any;
-    target?: Framebuffer | null;
+    framebuffer?: Framebuffer | null;
     viewport: Viewport;
   }
 ): [number, number, number, number] {
@@ -572,13 +700,18 @@ function getGLViewport(
 
   // Default framebuffer is used when writing to canvas
   const [, drawingBufferHeight] = canvasContext.getDrawingBufferSize();
-  const height = target ? target.height : drawingBufferHeight;
+  const height = framebuffer ? framebuffer.height : drawingBufferHeight;
 
-  // Convert viewport top-left CSS coordinates to bottom up WebGL coordinates
+  // Viewports are in top-left CSS coordinates. WebGPU framebuffers also have a top-left origin,
+  // WebGL framebuffers have a bottom-left origin.
   const dimensions = viewport;
+  const y =
+    device.type === 'webgpu'
+      ? dimensions.y * pixelRatio
+      : height - (dimensions.y + dimensions.height) * pixelRatio;
   return [
     dimensions.x * pixelRatio,
-    height - (dimensions.y + dimensions.height) * pixelRatio,
+    y,
     dimensions.width * pixelRatio,
     dimensions.height * pixelRatio
   ];

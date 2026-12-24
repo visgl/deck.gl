@@ -2,11 +2,11 @@
   <head>
     <title>deck.gl HexagonLayer Example</title>
 
-    <script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+    <script src="https://unpkg.com/deck.gl@^10.0.0-rc.2/dist.min.js"></script>
     <script src="https://d3js.org/d3.v5.min.js"></script>
-    <script src='https://unpkg.com/maplibre-gl@3.6.0/dist/maplibre-gl.js'></script>
+    <script src='https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js'></script>
 
-    <link href='https://unpkg.com/maplibre-gl@3.6.0/dist/maplibre-gl.css' rel='stylesheet' />
+    <link href='https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css' rel='stylesheet' />
     <style type="text/css">
       body {
         font-family: Helvetica, Arial, sans-serif;
@@ -61,7 +61,7 @@
     const {DeckGL, HexagonLayer} = deck;
 
     const deckgl = new DeckGL({
-      mapStyle: 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',
+      mapStyle: 'https://tiles.openfreemap.org/styles/dark',
       initialViewState: {
         longitude: -1.4157,
         latitude: 52.2324,

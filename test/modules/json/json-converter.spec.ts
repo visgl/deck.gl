@@ -4,7 +4,6 @@
 
 import {test, expect, vi} from 'vitest';
 
-import {COORDINATE_SYSTEM} from '@deck.gl/core';
 import {MapController} from '@deck.gl/core';
 import {JSONConfiguration, JSONConverter} from '@deck.gl/json';
 import {JSON_CONFIGURATION, log, calculateRadius} from './json-configuration-for-deck';
@@ -31,11 +30,12 @@ test('JSONConverter#convert', () => {
   expect(deckProps.views.length, 'JSONConverter converted views').toBe(2);
   expect(deckProps.controller, 'Should evaluate constants.').toBe(MapController);
 
-  deckProps = jsonConverter.convert(COMPLEX_JSON);
+  deckProps = jsonConverter.convert({...COMPLEX_JSON, primitive: '@@#Primitive.TRIANGLES'});
   const pointCloudLayerProps = deckProps.layers[3].props;
-  expect(pointCloudLayerProps.coordinateSystem, 'Should evaluate enums.').toBe(
-    COORDINATE_SYSTEM.METER_OFFSETS
+  expect(deckProps.primitive, 'Should evaluate enums.').toBe(
+    JSON_CONFIGURATION.enumerations.Primitive.TRIANGLES
   );
+  expect(pointCloudLayerProps.coordinateSystem, 'Should retain CRS strings.').toBe('meter-offsets');
 
   expect(deckProps.layers[0].props.getRadius, 'Should evaluate functions.').toEqual(
     calculateRadius({base: 10, exponent: 3})
@@ -173,4 +173,16 @@ test('JSONConverter#hooksSurviveMergeConfiguration', () => {
 
   expect(deckProps.mergedPostProcess, 'merged postProcessConvertedJson should run').toBeTruthy();
   expect(deckProps.item.props.merged, 'merged preProcessClassProps should run').toBeTruthy();
+});
+
+test('JSONConverter#mergeConfiguration keeps values that a merged configuration leaves at defaults', () => {
+  const React = {createElement: () => null};
+  const logger = {log: () => {}, warn: () => {}, error: () => {}};
+  const jsonConverter = new JSONConverter({configuration: {React, log: logger}});
+  jsonConverter.mergeConfiguration(new JSONConfiguration({constants: {VALUE: 1}}));
+
+  const {config} = jsonConverter.configuration;
+  expect(config.React, 'React kept').toBe(React);
+  expect(config.log, 'log kept').toBe(logger);
+  expect(config.constants.VALUE, 'catalog merged').toBe(1);
 });
