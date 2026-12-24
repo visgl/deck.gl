@@ -60,6 +60,20 @@ export type AggregationLayerProps<DataT> = CompositeLayerProps & {
   dataBounds?: [number[], number[]] | null;
 };
 
+/** Bounds that `getBounds` converted to packed coordinates, with the inputs it converted them from. */
+type PackedBounds = {
+  /** Source bounds: `dataBounds` or the position attribute's bounds */
+  bounds: number[][];
+  /** `modelMatrix` prop the bounds were transformed with */
+  modelMatrix: unknown;
+  /** `coordinateOrigin` prop the bounds were offset by */
+  coordinateOrigin: unknown;
+  /** Preprojection the bounds were packed with */
+  preproject: unknown;
+  /** Bounds in packed coordinates */
+  result: [number[], number[]];
+};
+
 export default abstract class AggregationLayer<
   DataT,
   ExtraPropsT extends {} = {}
@@ -515,30 +529,47 @@ export default abstract class AggregationLayer<
   }
 
   /**
-   * Returns the data bounds in layer coordinates, or packed coordinates in custom projections.
-   * `MaskEffect` projects these bounds with the layer's own coordinate system.
+   * Returns the data bounds in packed coordinates when the layer preprojects its positions or the
+   * view uses a custom projection, otherwise in layer coordinates.
+   * `MaskEffect` projects these bounds the same way as the layer's position attribute.
    */
   getBounds(): [number[], number[]] | null {
     const bounds = this.props.dataBounds || super.getBounds();
     const {viewport} = this.context;
-    if (!bounds || !project.isCustomProjection(viewport)) return bounds;
+    // MaskEffect can ask for the bounds while the layer waits for its CRS to load
+    const preproject = this.state?.preproject;
+    if (!bounds) return bounds;
     // Attribute-derived bounds are already packed; explicit bounds describe source coordinates.
-    if (this.state.preproject && !this.props.dataBounds) return bounds;
+    if (preproject ? !this.props.dataBounds : !project.isCustomProjection(viewport)) {
+      return bounds;
+    }
+    // MaskEffect redraws the mask when the returned array changes, so keep it while the inputs hold
+    const {modelMatrix, coordinateOrigin} = this.props;
+    const packed = this.state.packedBounds as PackedBounds | undefined;
+    if (
+      packed?.bounds === bounds &&
+      packed.modelMatrix === modelMatrix &&
+      packed.coordinateOrigin === coordinateOrigin &&
+      packed.preproject === preproject
+    ) {
+      return packed.result;
+    }
     // Both backends need bounds in packed coordinates, before viewport projection.
     // Transforming the box is conservative under rotation, but includes every transformed point.
     const result: [number[], number[]] = [Array(3).fill(Infinity), Array(3).fill(-Infinity)];
     for (let corner = 0; corner < 8; corner++) {
       const position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
       position.push(1);
-      if (this.props.modelMatrix) transformMat4(position, position, this.props.modelMatrix);
-      for (let axis = 0; axis < 3; axis++) position[axis] += this.props.coordinateOrigin[axis];
-      const packedPosition = this.state.preproject ? this.state.preproject(position) : position;
+      if (modelMatrix) transformMat4(position, position, modelMatrix);
+      for (let axis = 0; axis < 3; axis++) position[axis] += coordinateOrigin[axis];
+      const packedPosition = preproject ? preproject(position) : position;
       for (let axis = 0; axis < 3; axis++) {
         const value = packedPosition[axis];
         result[0][axis] = Math.min(result[0][axis], value);
         result[1][axis] = Math.max(result[1][axis], value);
       }
     }
+    this.state.packedBounds = {bounds, modelMatrix, coordinateOrigin, preproject, result};
     return result;
   }
 
@@ -555,17 +586,10 @@ export default abstract class AggregationLayer<
 
   /** Converts position bounds to longitude and latitude bounds through their eight corners. */
   private getLngLatBounds(bounds: [number[], number[]], viewport: Viewport): [number[], number[]] {
-    const {preproject} = this.state;
     const result: [number[], number[]] = [Array(3).fill(Infinity), Array(3).fill(-Infinity)];
     for (let corner = 0; corner < 8; corner++) {
-      let position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
-      if (preproject && this.props.dataBounds) {
-        // Explicit bounds describe source coordinates; attribute bounds are already packed
-        position.push(1);
-        if (this.props.modelMatrix) transformMat4(position, position, this.props.modelMatrix);
-        for (let axis = 0; axis < 3; axis++) position[axis] += this.props.coordinateOrigin[axis];
-        position = preproject(position);
-      }
+      // `getBounds` already packs explicit bounds of preprojected layers
+      const position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
       // Same projection as the CPU aggregators use for each point
       const lngLat = viewport.unprojectPosition(
         this.projectPositionFromAttribute(position, viewport)
