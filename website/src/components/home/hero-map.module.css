@@ -1,0 +1,116 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+.figure {
+  margin: 0;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.map,
+.preview,
+.preview img {
+  position: absolute !important; /* MapLibre sets this on its container. */
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A sideways drag turns the city. Other gestures belong to the page. */
+.map {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+:global([data-theme='light']) .dark,
+:global([data-theme='dark']) .light {
+  display: none;
+}
+
+.preview {
+  transition: opacity var(--time-picture) var(--ease-out);
+  pointer-events: none;
+}
+
+.preview img {
+  object-fit: cover;
+}
+
+.figure[data-ready] .preview {
+  opacity: 0;
+}
+
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: 0 var(--page-edge) 1.25rem;
+  pointer-events: none;
+}
+
+.caption p {
+  margin: 0;
+  padding: 0.25rem 0.625rem;
+  background: var(--paper);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+}
+
+.caption a {
+  color: inherit;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
+.playback {
+  flex: none;
+  min-width: 4.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 var(--text-fine) / 1 var(--font-sans);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color var(--time-hover) var(--ease-out);
+}
+
+.playback:hover {
+  color: var(--link);
+}
+
+.playback:disabled {
+  visibility: hidden;
+}
+
+@media (max-width: 900px) {
+  .scene {
+    position: relative;
+    height: 380px;
+    margin-top: 1.5rem;
+  }
+
+  .caption {
+    position: static;
+    justify-content: space-between;
+    padding-top: 0.75rem;
+  }
+
+  .caption p {
+    padding: 0;
+  }
+}

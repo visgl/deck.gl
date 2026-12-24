@@ -1,4 +1,4 @@
-/* deck.gl visual language: colours, type and shape as CSS variables. tokens.json has the same values.
+/* deck.gl visual language: colours, type and shape as CSS variables.
    The numbers after a colour are its contrast on each ground it may sit on. */
 :root {
   /* Grounds */
@@ -39,9 +39,11 @@
   --time-picture: 240ms;
 }
 
-/* The dark theme. The footer has the same colours on both themes.
+/* The dark theme. .night gives any band of a light page the same colours.
+   The footer is a night band too.
    Contrast: on field, on surface, on raised. */
 [data-theme='dark'],
+.night,
 .footer {
   --paper: #0c0f20;
   --tile: #161b34;
