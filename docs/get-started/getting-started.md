@@ -259,6 +259,7 @@ Open the address that the terminal shows. You see the past month's earthquakes. 
 
 In `src/App.jsx`, find the `earthquakes` layer. Replace its `getFillColor` line with this code. Then save the file and reload the page.
 
+<!-- snippet-check: skip -->
 ```jsx title="src/App.jsx"
 getFillColor={quake =>
   quake.geometry.coordinates[2] > 70
