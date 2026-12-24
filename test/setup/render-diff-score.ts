@@ -126,7 +126,10 @@ function clearShiftedMatches(
   width: number,
   height: number,
   maxShift: number,
-  options: {threshold: number; includeAA: boolean}
+  options: {
+    /** Pixelmatch color difference threshold, from 0 to 1. */
+    threshold: number;
+  }
 ): Uint8Array {
   const unmatched = mask.slice();
   const shiftedDiff = new Uint8Array(reference.length);
@@ -137,7 +140,10 @@ function clearShiftedMatches(
       }
       const shifted = shiftImage(other, width, height, dx, dy);
       // Count a pixel as matched only when its color matches, never as antialiasing
-      pixelmatch(reference, shifted, shiftedDiff, width, height, {...options, includeAA: true});
+      pixelmatch(reference, shifted, shiftedDiff, width, height, {
+        threshold: options.threshold,
+        includeAA: true
+      });
       const shiftedMask = getMismatchMask(shiftedDiff, unmatched.length);
       for (let i = 0; i < unmatched.length; i++) {
         unmatched[i] &= shiftedMask[i];
