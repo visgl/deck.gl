@@ -4,9 +4,18 @@
 
 import {test, expect} from 'vitest';
 
-import {Deck, GlobeView, MapView} from '@deck.gl/core';
+import {
+  Deck,
+  DirectionalLight,
+  GlobeView,
+  LightingEffect,
+  MapView,
+  OrthographicView
+} from '@deck.gl/core';
 import {ColumnLayer, GridCellLayer} from '@deck.gl/layers';
 import {device, testLayer} from '@deck.gl/test-utils/vitest';
+import {Buffer, Texture} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 
 function expectUniqueGeometryLayout(layer: ColumnLayer): void {
   const model = layer.state.fillModel!;
@@ -238,6 +247,82 @@ test('ColumnLayer - cap picking with back-face culling on WebGL', async () => {
     deck.finalize();
   }
 });
+
+for (const backend of ['webgl', 'webgpu'] as const) {
+  test(`ColumnLayer - smooth cap lighting follows each column's slope on ${backend}`, async ({
+    skip
+  }) => {
+    const testDevice = backend === 'webgpu' ? await getWebGPUTestDevice('core') : device;
+    if (!testDevice) return skip();
+
+    const size = 64;
+    const target = testDevice.createTexture({
+      format: 'rgba8unorm',
+      width: size,
+      height: size,
+      usage: Texture.RENDER | Texture.COPY_SRC
+    });
+    const framebuffer = testDevice.createFramebuffer({
+      width: size,
+      height: size,
+      colorAttachments: [target],
+      depthStencilAttachment: 'depth24plus'
+    });
+    const row = {x: 0, y: size / 2, width: size, height: 1};
+    const readback = testDevice.createBuffer({
+      byteLength: target.computeMemoryLayout(row).byteLength,
+      usage: Buffer.COPY_DST | Buffer.MAP_READ
+    });
+    // At zoom 1, a 12-pixel radius spans 6 common units. The cap heights are 3 and 12.
+    const layer = new ColumnLayer({
+      data: [
+        {position: [-8, 0], height: 4.5},
+        {position: [8, 0], height: 18}
+      ],
+      cap: 'cone',
+      radiusUnits: 'pixels',
+      radius: 24,
+      coverage: 0.5,
+      getElevation: d => d.height,
+      elevationScale: 2,
+      getFillColor: [200, 200, 200],
+      material: {ambient: 0, diffuse: 1, specularColor: [0, 0, 0]}
+    });
+    const deck = new Deck({
+      device: testDevice,
+      width: size,
+      height: size,
+      useDevicePixels: false,
+      views: new OrthographicView(),
+      initialViewState: {target: [0, 0, 50], zoom: 1},
+      effects: [new LightingEffect({overhead: new DirectionalLight()})],
+      layers: [layer],
+      _framebuffer: framebuffer
+    });
+    try {
+      await expect.poll(() => deck.isInitialized && layer.isLoaded).toBe(true);
+      await expect
+        .poll(() => layer.getModels().every(model => model.pipeline.linkStatus === 'success'))
+        .toBe(true);
+      deck.redraw('read cone lighting');
+      target.readBuffer(row, readback);
+      const pixels = new Uint8Array(await readback.readAsync());
+      // A vertical light scales the diffuse color by the normal's z component.
+      for (const [x, slope] of [
+        [16, 0.5],
+        [48, 2]
+      ]) {
+        const expected = 200 / Math.hypot(1, slope);
+        expect(Math.abs(pixels[x * 4] - expected)).toBeLessThanOrEqual(1);
+      }
+    } finally {
+      deck.finalize();
+      readback.destroy();
+      framebuffer.destroy();
+      target.destroy();
+    }
+  });
+}
 
 test('ColumnLayer updates normalized fill and line colors through Deck context', () => {
   const getLineColor = () => [1, 0.5, 0, 0] as const;

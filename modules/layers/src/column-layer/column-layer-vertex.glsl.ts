@@ -68,8 +68,18 @@ void main(void) {
   vec3 pos = vec3(offset, 0.);
   DECKGL_FILTER_SIZE(pos, geometry);
 
+  vec3 normal = vec3(rotationMatrix * normals.xy, normals.z);
+#ifndef FLAT_SHADING
+  if (normal.z > 0.0 && normal.z < 1.0 && dotRadius > 0.0) {
+    // Inverse-transpose the sloped cap normals for a mesh of radius 1 and height 2.
+    // Multiplying by the opposite scale avoids division when the elevation is zero.
+    float halfHeight = project_size_to_pixel(instanceElevations * column.elevationScale * 0.5);
+    float radius = project_size_to_pixel(dotRadius, column.radiusUnits);
+    normal = vec3(normal.xy * halfHeight, normal.z * radius);
+  }
+#endif
   gl_Position = project_position_to_clipspace(centroidPosition, centroidPosition64Low, pos, geometry.position);
-  geometry.normal = project_normal(vec3(rotationMatrix * normals.xy, normals.z));
+  geometry.normal = project_normal(normal);
   DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
 
   // Light calculations

@@ -90,6 +90,14 @@ fn vertexMain(attributes: Attributes) -> Varyings {
     );
   var offset = getOffset(attributes.positions, strokeOffsetRatio, dotRadius, rotationMatrix);
   DECKGL_FILTER_SIZE(&offset, geometry);
+  var normal = vec3<f32>(rotationMatrix * attributes.normals.xy, attributes.normals.z);
+  if (normal.z > 0.0 && normal.z < 1.0 && dotRadius > 0.0) {
+    // Inverse-transpose the sloped cap normals for a mesh of radius 1 and height 2.
+    // Multiplying by the opposite scale avoids division when the elevation is zero.
+    let halfHeight = project_meter_size_to_pixel(attributes.instanceElevations * column.elevationScale * 0.5);
+    let radius = project_unit_size_to_pixel(dotRadius, column.radiusUnits);
+    normal = vec3<f32>(normal.xy * halfHeight, normal.z * radius);
+  }
   let projected = project_position_to_clipspace_and_commonspace(
     centroidPosition,
     attributes.instancePositions64Low,
@@ -97,7 +105,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   );
 
   geometry.position = projected.commonPosition;
-  geometry.normal = project_normal(vec3<f32>(rotationMatrix * attributes.normals.xy, attributes.normals.z));
+  geometry.normal = project_normal(normal);
 
   let lightColor = lighting_getLightColor2(
     baseColor.rgb,
