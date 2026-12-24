@@ -587,20 +587,12 @@ test('Deck#host canvas size applies before the canvas context observes it', asyn
 
   try {
     resizeEvents.length = 0;
-    deck._syncCanvasSize(23, 29);
+    canvasContext.setCSSSize(23, 29);
     expect([deck.width, deck.height], 'Deck takes the host size').toEqual([23, 29]);
-    expect(canvasContext.getCSSSize(), 'luma.gl takes the host size').toEqual([23, 29]);
     expect(resizeEvents, 'onResize fires once').toEqual([{width: 23, height: 29}]);
 
-    deck._syncCanvasSize(23, 29);
+    canvasContext.setCSSSize(23, 29);
     expect(resizeEvents.length, 'the same size does not fire onResize again').toBe(1);
-
-    // The observer takes over when it reports a size, such as a hidden map's.
-    canvasContext.setCSSSize(0, 0);
-    // @ts-expect-error testing private resize hook
-    deck._onCanvasContextResize(canvasContext);
-    deck._syncCanvasSize(0, 29);
-    expect([deck.width, deck.height], 'a zero size is ignored').toEqual([0, 0]);
   } finally {
     canvasContext.setCSSSize(...initialCSSSize);
     deck.finalize();

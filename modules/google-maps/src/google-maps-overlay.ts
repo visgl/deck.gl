@@ -394,8 +394,7 @@ export default class GoogleMapsOverlay {
       // @ts-expect-error altitude is accepted by WebMercatorViewport but not exposed by type
       viewState: {altitude, ...rest} as MapViewState
     });
-    // The map draws at this size in this frame, before Deck's canvas observes it (#11668)
-    deck._syncCanvasSize(width, height);
+    setCanvasSize(deck, width, height);
     // Deck is initialized
     deck.redraw();
   }
@@ -417,8 +416,7 @@ export default class GoogleMapsOverlay {
       // Using external gl context - do not set css size
       ...(interleaved && {width: null, height: null})
     });
-    // The map draws at this size in this frame, before Deck's canvas observes it (#11668)
-    deck._syncCanvasSize(viewProps.width, viewProps.height);
+    setCanvasSize(deck, viewProps.width, viewProps.height, interleaved);
 
     if (interleaved && deck.isInitialized) {
       // @ts-expect-error
@@ -475,5 +473,18 @@ export default class GoogleMapsOverlay {
     } else if (!interleaved) {
       deck.redraw();
     }
+  }
+}
+
+/**
+ * Gives Deck's canvas context the size the map draws at in this frame, before the context observes
+ * it (#11668).
+ */
+function setCanvasSize(deck: Deck, width: number, height: number, interleaved = false): void {
+  const canvasContext = deck.getCanvasContext();
+  // Deck's own canvas, while it has no size, waits for its measurement, which also sizes its
+  // drawing buffer.
+  if (interleaved || canvasContext?.getCSSSize().every(size => size > 0)) {
+    canvasContext?.setCSSSize(width, height);
   }
 }

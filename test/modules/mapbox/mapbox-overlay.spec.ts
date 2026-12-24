@@ -195,6 +195,9 @@ test('MapboxOverlay#overlaid follows a map container shown after it was added', 
       map.fire({type: 'render'});
       expect(frameSizes[frameSizes.length - 1]).toEqual([400, 300]);
     });
+    // The map draws before Deck's canvas is measured. Deck must not draw into the 1x1 drawing
+    // buffer it had while hidden.
+    expect(frameSizes.filter(size => size.join() !== '400,300')).toEqual([]);
   } finally {
     overlay.onRemove();
     mapContainer.remove();

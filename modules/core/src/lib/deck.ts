@@ -1528,32 +1528,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
   }
 
-  /**
-   * Internal: tells Deck the CSS size a basemap draws at, before `ResizeObserver` reports it.
-   *
-   * A basemap resizes and draws in the same animation frame, before the browser delivers
-   * `ResizeObserver` callbacks. Deck would otherwise draw that frame at its previous size (#11668).
-   * @param width CSS width in pixels.
-   * @param height CSS height in pixels.
-   */
-  _syncCanvasSize(width: number, height: number): void {
-    const canvasContext = this._canvasContext;
-    // A canvas that Deck owns waits for its first measurement, which also sizes its drawing buffer.
-    if (
-      !canvasContext ||
-      this._ownedCanvasNeedsSize ||
-      this._isMultiCanvasMode() ||
-      !(width > 0 && height > 0)
-    ) {
-      return;
-    }
-    const [cssWidth, cssHeight] = canvasContext.getCSSSize();
-    if (cssWidth !== width || cssHeight !== height) {
-      canvasContext.setCSSSize(width, height);
-      this._updateCanvasSize(canvasContext);
-    }
-  }
-
   /** Redraws and updates Deck's dimensions after luma.gl reports a canvas resize. */
   private _onCanvasContextResize(canvasContext: CanvasContext): void {
     // luma owns resize detection; Deck reacts by invalidating redraw and updating view state.
