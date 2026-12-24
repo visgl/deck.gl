@@ -17,24 +17,12 @@ Descriptor bounds enclose the reference sphere and describe a rendering target, 
 The goal of `GlobeView` is to provide a generic solution to rendering and navigating data in the 3D space.
 
 * Above zoom 12, `GlobeView` renders with a [WebMercatorViewport](https://deck.gl/next/docs/api-reference/core/web-mercator-viewport.md), at the same precision as `MapView`. Below zoom 12, positions are projected with 32-bit floats; software renderers such as SwiftShader can place them hundreds of meters off.
-
 * Supports layers in `'lnglat'` (the default value of the `coordinateSystem` prop) and `'meter-offsets'` coordinates.
-
 * Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
-
 * [`ScatterplotLayer`](https://deck.gl/next/docs/api-reference/layers/scatterplot-layer.md) draws each circle as a flat disc, so a large circle does not follow the curve of the globe. To draw one that does, use a circle polygon (for example from turf's `circle`) in a [`GeoJsonLayer`](https://deck.gl/next/docs/api-reference/layers/geojson-layer.md) and set `resolution`.
-
 * A layer shared across views prepares one set of geometry using the first viewport in which it is eligible to draw during a non-picking pass. To prepare geometry separately for a map and a globe, use separate layer instances with distinct IDs and filter each to its own viewport using [`layerFilter`](https://deck.gl/next/docs/api-reference/core/deck.md#layerfilter).
-
-* These layers currently do not work in this view:
-
-  <!-- -->
-
-  * Aggregation layers: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer`, `ScreenGridLayer`
-  * `MVTLayer` polygon fills
-
+* The aggregation layers do not work in this view: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer` and `ScreenGridLayer`.
 * Support for `TerrainLayer` and [TerrainExtension](https://deck.gl/next/docs/api-reference/extensions/terrain-extension.md) is experimental.
-
 * In interleaved MapLibre globe mode, the depth test can hide deck.gl layers at some zoom levels. Use the overlaid mode (`interleaved: false`), or `parameters: {depthCompare: 'always'}` on the layer.
 
 When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [ArcLayer](https://deck.gl/next/docs/api-reference/layers/arc-layer.md) with [`greatCircle: true`](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#greatcircle) and `getHeight: 0`.
