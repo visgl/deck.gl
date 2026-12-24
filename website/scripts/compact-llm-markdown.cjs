@@ -29,8 +29,14 @@ function getBadgeText(node) {
   return badge ? `(${decodeURIComponent(badge[1]).replace(/-/g, ' ')})` : null;
 }
 
+/** Makes a code block inline, because a Markdown table cell cannot hold several lines. */
+function getInlineCode(block) {
+  const text = getText(block).trim().replace(/\s*\n\s*/g, ' ');
+  return {type: 'element', tagName: 'code', properties: {}, children: [{type: 'text', value: text}]};
+}
+
 /** Removes heading links and comments, replaces badges with text, and joins code lines. */
-function compactChildren(parent) {
+function compactChildren(parent, isInTableCell = false) {
   if (parent.children.some(node => hasClass(node, 'token-line'))) {
     // Each line is a block that also ends with a line break, which would double every line ending.
     parent.children = [{type: 'text', value: parent.children.map(getText).join('\n')}];
@@ -39,12 +45,15 @@ function compactChildren(parent) {
   parent.children = parent.children
     .filter(node => node.type !== 'comment' && !hasClass(node, 'hash-link'))
     .map(node => {
+      if (isInTableCell && node.tagName === 'pre') {
+        return getInlineCode(node);
+      }
       const badgeText = getBadgeText(node);
       return badgeText ? {type: 'text', value: badgeText} : node;
     });
   for (const node of parent.children) {
     if (node.children) {
-      compactChildren(node);
+      compactChildren(node, isInTableCell || node.tagName === 'td');
     }
   }
 }
@@ -62,7 +71,7 @@ function findTitleParent(node) {
 
 /** Shortens a page without removing its content. */
 function rehypeCompact() {
-  return compactChildren;
+  return tree => compactChildren(tree);
 }
 
 /** Adds the release under the page title, or at the top of a page that has no title. */

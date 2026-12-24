@@ -99,6 +99,17 @@ function resolveGeneratedMarkdownLink(sourcePath, link) {
   return path.join(buildDirectory, pathname.replace(/^\/+/, ''));
 }
 
+/**
+ * Lists the fenced code samples of a page, also those inside lists.
+ * Leaves out the indentation of the fence and spaces at the ends of lines.
+ */
+function extractCodeSamples(markdown) {
+  const fencedCode = /^([ \t]*)```[^`\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
+  return [...markdown.replaceAll('\r\n', '\n').matchAll(fencedCode)].map(([, indent, code]) =>
+    code.replace(new RegExp(`^[ \\t]{0,${indent.length}}`, 'gm'), '').replace(/[ \t]+$/gm, '')
+  );
+}
+
 if (!existsSync(llmsTxtPath)) {
   fail('missing llms.txt');
 }
@@ -172,18 +183,17 @@ for (const badgeText of ['(webgpu supported)', '(transition enabled)']) {
   }
 }
 
-// Compares the code samples with the source files, without spaces at the ends of lines.
-const trimLines = (text) => text.replace(/[ \t]+$/gm, '');
+// Compares the code samples with the source files.
 let codeSampleCount = 0;
 for (const sourcePath of findFiles(docsDirectory, '.md')) {
-  const pagePath = path.relative(websiteDirectory, sourcePath).replace(/^\.\.\//, '');
-  const markdownPath = path.join(buildDirectory, pagePath.replace(/\/README\.md$/, '.md'));
+  const {dir, name} = path.parse(path.join('docs', path.relative(docsDirectory, sourcePath)));
+  const pagePath = `${name === 'README' ? dir : path.join(dir, name)}.md`;
+  const markdownPath = path.join(buildDirectory, pagePath);
   if (existsSync(markdownPath)) {
-    const markdown = trimLines(readFileSync(markdownPath, 'utf8'));
-    const source = trimLines(readFileSync(sourcePath, 'utf8'));
-    for (const [, code] of source.matchAll(/^```\w[^\n]*\n([\s\S]*?)\n {0,3}```$/gm)) {
+    const pageSamples = new Set(extractCodeSamples(readFileSync(markdownPath, 'utf8')));
+    for (const code of extractCodeSamples(readFileSync(sourcePath, 'utf8'))) {
       codeSampleCount++;
-      if (!markdown.includes(`\n${code}\n`)) {
+      if (!pageSamples.has(code)) {
         fail(`${pagePath} has a changed code sample:\n${code}`);
       }
     }
