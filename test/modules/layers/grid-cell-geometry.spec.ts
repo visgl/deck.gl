@@ -5,10 +5,13 @@
 import {test, expect} from 'vitest';
 import {CubeGeometry} from '@luma.gl/engine';
 
-import {_GridCellGeometry as GridCellGeometry} from '@deck.gl/layers';
+import GridCellGeometry from '@deck.gl/layers/column-layer/grid-cell-geometry';
+import AggregationGridCellGeometry from '@deck.gl/aggregation-layers/grid-layer/grid-cell-geometry';
 
 /** Returns the z component of each triangle's vertex normals. */
-function getTriangleNormalsZ(geometry: CubeGeometry | GridCellGeometry): number[][] {
+function getTriangleNormalsZ(
+  geometry: CubeGeometry | GridCellGeometry | AggregationGridCellGeometry
+): number[][] {
   const normals = geometry.attributes.NORMAL!.value;
   const indices = geometry.indices!.value;
   const triangles: number[][] = [];
@@ -18,9 +21,12 @@ function getTriangleNormalsZ(geometry: CubeGeometry | GridCellGeometry): number[
   return triangles;
 }
 
-test('GridCellGeometry leaves out the bottom face of the cube', () => {
+test.each([
+  ['layers', GridCellGeometry],
+  ['aggregation-layers', AggregationGridCellGeometry]
+])('GridCellGeometry in %s leaves out the bottom face of the cube', (_module, Geometry) => {
   const cubeTriangles = getTriangleNormalsZ(new CubeGeometry());
-  const triangles = getTriangleNormalsZ(new GridCellGeometry());
+  const triangles = getTriangleNormalsZ(new Geometry());
 
   expect(triangles, 'keeps the top and side faces').toEqual(
     cubeTriangles.filter(normalsZ => normalsZ.some(z => z >= 0))

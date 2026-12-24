@@ -4,8 +4,9 @@
 
 import {Texture} from '@luma.gl/core';
 import {UpdateParameters, Color} from '@deck.gl/core';
-import {ColumnLayer, _GridCellGeometry as GridCellGeometry} from '@deck.gl/layers';
+import {ColumnLayer} from '@deck.gl/layers';
 import {createColorRangeTexture, updateColorRangeTexture} from '../common/utils/color-utils';
+import GridCellGeometry from './grid-cell-geometry';
 import source from './grid-cell-layer.wgsl';
 import vs from './grid-cell-layer-vertex.glsl';
 import {GridProps, gridUniforms} from './grid-layer-uniforms';

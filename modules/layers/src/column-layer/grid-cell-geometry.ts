@@ -7,7 +7,8 @@ import {CubeGeometry, Geometry} from '@luma.gl/engine';
 /**
  * A unit box from -1 to 1 on each axis without its bottom face. Grid cells draw it from z = 0 to
  * their elevation. The bottom face of a closed cube would share a depth with the top face of a
- * zero-height cell and draw some of those cells dark.
+ * zero-height cell and draw some of those cells dark. `@deck.gl/aggregation-layers` keeps a copy
+ * for its GridCellLayer; change both together.
  */
 export default class GridCellGeometry extends Geometry {
   /** Creates the geometry. `id` names it for debugging. */
