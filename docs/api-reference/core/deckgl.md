@@ -9,7 +9,7 @@ Make sure to read the [Using deck.gl Scripting API](../../get-started/using-stan
 
 ```js
 new deck.DeckGL({
-  mapStyle: 'https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json',
+  mapStyle: 'https://tiles.openfreemap.org/styles/positron',
   initialViewState: {
     longitude: -122.45,
     latitude: 37.8,
@@ -48,8 +48,8 @@ The scripting API offers out-of-the-box integration with [Mapbox GL JS](https://
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet" />
 <!-- or -->
-<script src="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.js"></script>
-<link href="https://unpkg.com/maplibre-gl@3.0.0/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
+<link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 ```
 
 The above script adds `mapboxgl` or `maplibregl` to the global scope, which will be picked up by default. 
@@ -61,14 +61,14 @@ In some environments such as Observable, libraries cannot be imported into the g
 ```js
 mapboxgl = require('mapbox-gl@^3.0.0/dist/mapbox-gl.js');
 // or
-maplibregl = require('maplibre-gl@^3.0.0/dist/maplibre-gl.js');
+maplibregl = require('maplibre-gl@^5.0.0/dist/maplibre-gl.js');
 ```
 
 And
 
 ```js
 new deck.DeckGL({
-  ...
+  // ...
   map: mapboxgl  // or maplibregl
 });
 ```

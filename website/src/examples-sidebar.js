@@ -24,11 +24,12 @@ const sidebars = {
       label: 'Layers',
       items: [
         'arc-layer',
+        'bitmap-layer',
         'contour-layer',
         'geojson-layer-polygons',
         'geojson-layer-paths',
         'global-grids',
-        // 'grid-layer',
+        'grid-layer',
         'heatmap-layer',
         'hexagon-layer',
         'icon-layer',
@@ -56,7 +57,12 @@ const sidebars = {
     {
       type: 'category',
       label: 'Views',
-      items: ['multi-view', 'globe-view', 'plot', 'orthographic-view']
+      items: ['multi-view', 'globe-view', 'custom-projection-view', 'plot', 'orthographic-view']
+    },
+    {
+      type: 'category',
+      label: 'Data',
+      items: ['wind']
     },
     {
       type: 'category',
@@ -66,6 +72,7 @@ const sidebars = {
         'collision-filter-extension',
         'data-filter-extension',
         'mask-extension',
+        'path-style-extension',
         'terrain-extension'
       ]
     },

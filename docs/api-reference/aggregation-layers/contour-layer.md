@@ -1,3 +1,7 @@
+---
+description: "ContourLayer aggregates points into a grid and renders iso-lines or iso-bands at given thresholds."
+---
+
 # ContourLayer
 ![webgpu](https://img.shields.io/badge/webgpu-supported-blue.svg?style=flat-square)
 
@@ -50,8 +54,9 @@ new Deck({
   <TabItem value="ts" label="TypeScript">
 
 ```ts
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 import {ContourLayer} from '@deck.gl/aggregation-layers';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -82,7 +87,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`,
+  getTooltip: ({object}: ContourLayerPickingInfo) => object && `threshold: ${object.contour.threshold}`,
   layers: [layer]
 });
 ```
@@ -93,8 +98,8 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {ContourLayer} from '@deck.gl/aggregation-layers';
-import type {PickingInfo} from '@deck.gl/core';
+import {ContourLayer} from '@deck.gl/react/aggregation-layers';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -103,32 +108,34 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new ContourLayer<BikeRack>({
-    id: 'ContourLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    cellSize: 200,
-    contours: [
-      {threshold: 1, color: [255, 0, 0], strokeWidth: 2, zIndex: 1},
-      {threshold: [3, 10], color: [55, 0, 55], zIndex: 0},
-      {threshold: 5, color: [0, 255, 0], strokeWidth: 6, zIndex: 2},
-      {threshold: 15, color: [0, 0, 255], strokeWidth: 4, zIndex: 3}
-    ],
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getWeight: (d: BikeRack) => d.SPACES,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: ContourLayerPickingInfo) =>
+        object && `threshold: ${object.contour.threshold}`
+      }
+    >
+      <ContourLayer<BikeRack>
+        id="ContourLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        cellSize={200}
+        contours={[
+          {threshold: 1, color: [255, 0, 0], strokeWidth: 2, zIndex: 1},
+          {threshold: [3, 10], color: [55, 0, 55], zIndex: 0},
+          {threshold: 5, color: [0, 255, 0], strokeWidth: 6, zIndex: 2},
+          {threshold: 15, color: [0, 0, 255], strokeWidth: 4, zIndex: 3}
+        ]}
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getWeight={(d: BikeRack) => d.SPACES}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -156,11 +163,11 @@ new ContourLayer<DataT>(...props: ContourLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -179,6 +186,8 @@ Inherits from all [Base Layer](../core/layer.md) properties.
 * Default: `1000`
 
 Size of each cell in meters
+
+In geospatial views, this size represents locally approximated ground meters. The viewport's distance scale is evaluated at the center of the data bounds and applied uniformly to all bins. Projection distortion may vary across the dataset, so ground dimensions away from that anchor are approximate. Panning does not change the bin definitions.
 
 #### `gpuAggregation` (boolean, optional) {#gpuaggregation}
 
@@ -262,6 +271,24 @@ The `ContourLayer` renders the following sublayers:
 
 * `lines` - For Isolines, rendered by [PathLayer](../layers/path-layer.md)
 * `bands` - For Isobands, rendered by [SolidPolygonLayer](../layers/solid-polygon-layer.md)
+
+
+## Compute aggregation
+
+On a WebGPU device, `gpuAggregation: true` aggregates points in a compute shader for all five
+`aggregation` operations. Contours are still generated on the CPU, so they update a frame or
+more after each change. Previous contours remain visible until the new results arrive.
+[DataFilterExtension](../extensions/data-filter-extension.md), [ClipExtension](../extensions/clip-extension.md),
+and [BrushingExtension](../extensions/brushing-extension.md) filter input points before aggregation. They also support [borrowed GPU columns](./aggregator.md#gpu-column-extensions).
+With accessor inputs, PathStyleExtension, FillStyleExtension, and MaskExtension
+can style contours while binning remains on the GPU. Unknown extensions select CPU aggregation.
+
+Set the experimental `gpuGeometry` prop to `true` to generate isolines from the bin
+buffer and draw them without readback. This path supports numeric thresholds, with
+picking disabled and no line sublayer overrides or rendering extensions.
+Isobands and other configurations use CPU contour geometry.
+
+ContourLayer also accepts [GPU column inputs](./aggregator.md#gpu-column-inputs), which need `dataBounds`.
 
 
 ## Source

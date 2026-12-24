@@ -90,7 +90,8 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {GridLayer, GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
+import {GridLayer} from '@deck.gl/react/aggregation-layers';
+import {GridLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -99,30 +100,32 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new GridLayer<BikeRack>({
-    id: 'GridLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    gpuAggregation: true,
-    extruded: true,
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getColorWeight: (d: BikeRack) => d.SPACES,
-    getElevationWeight: (d: BikeRack) => d.SPACES,
-    elevationScale: 4,
-    cellSize: 200,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: GridLayerPickingInfo<BikeRack>) => object && `Count: ${object.elevationValue}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: GridLayerPickingInfo<BikeRack>) =>
+        object && `Count: ${object.elevationValue}`
+      }
+    >
+      <GridLayer<BikeRack>
+        id="GridLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        gpuAggregation
+        extruded
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getColorWeight={(d: BikeRack) => d.SPACES}
+        getElevationWeight={(d: BikeRack) => d.SPACES}
+        elevationScale={4}
+        cellSize={200}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -150,11 +153,11 @@ new GridLayer<DataT>(...props: GridLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -179,11 +182,36 @@ In the right context, enabling GPU aggregation can significantly speed up your a
 CPU aggregation is used as fallback in the following cases:
 
 - The current browser does not support GPU aggregation
-- The layer is rendered with WebGPU, which does not support WebGL GPU aggregation
+- The compute aggregation requirements below are not met when using a WebGPU device
 - `gridAggregator` is defined
 - `getColorValue` is defined
 - `getElevationValue` is defined
 
+
+#### Compute aggregation
+
+On a WebGPU device, `GridLayer` uses compute aggregation when `gpuAggregation` is enabled. Color and elevation are aggregated
+independently using `SUM`, `MEAN`, `MIN`, `MAX`, or `COUNT`. Results remain in GPU buffers
+and are passed directly to the cell layer.
+
+```typescript
+new GridLayer({
+  data,
+  getPosition: d => d.position,
+  getColorWeight: d => d.colorWeight,
+  getElevationWeight: d => d.elevationWeight,
+  cellSize: 1000,
+  colorAggregation: 'SUM',
+  elevationAggregation: 'MEAN',
+  colorDomain: [0, 100],
+  elevationDomain: [0, 50]
+});
+```
+
+Custom JavaScript callbacks and grids exceeding device limits use CPU aggregation.
+
+Previous cells remain visible and cannot be picked while new domains or scales are pending,
+as described for [HexagonLayer](./hexagon-layer.md#compute-aggregation).
 
 #### `cellSize` (number, optional) {#cellsize}
 
@@ -191,6 +219,8 @@ CPU aggregation is used as fallback in the following cases:
 
 Size of each cell in meters.
 
+
+In geospatial views, this size represents locally approximated ground meters. The viewport's distance scale is evaluated at the center of the data bounds and applied uniformly to all bins. Projection distortion may vary across the dataset, so ground dimensions away from that anchor are approximate. Panning does not change the bin definitions.
 
 #### `colorAggregation` (string, optional) {#coloraggregation}
 
@@ -522,6 +552,22 @@ The [PickingInfo.object](../../developer-guide/interactivity.md#the-pickinginfo-
 The GridLayer renders the following sublayers:
 
 * `cells` - a custom layer that extends the [ColumnLayer](../layers/column-layer.md).
+
+## GPUVector inputs 🧪 {#gpuvector-inputs-unstable}
+
+> GPU buffer layouts are internal to layer implementations and can change in future releases.
+
+GPUVector props let applications supply caller-owned GPU buffers to the aggregation path. This is particularly useful when applications compute input data on the GPU. Values follow input point order.
+
+- `positions` – `float32x2` or `float32x3` – A single-chunk position vector.
+- `weights` – `float32` – Two matching single-chunk vectors, in color and elevation order.
+- `dataBounds` – `[min, max]` – Bounds in input coordinates.
+
+Notes:
+
+- The built-in WebGPU compute path requires buffers with `STORAGE` or `COPY_SRC` usage.
+- Use positions in the view's coordinate system for custom views.
+- Positions must not require CPU preprojection. See [GPU column extensions](./aggregator.md#gpu-column-extensions) for supported extensions.
 
 ## Source
 

@@ -87,7 +87,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {} from '@deck.gl/layers';
+import {TextLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type BartStation = {
@@ -96,29 +96,29 @@ type BartStation = {
 };
 
 function App() {
-  const layer = new TextLayer<BartStation>({
-    id: 'TextLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
-
-    getPosition: (d: BartStation) => d.coordinates,
-    getText: (d: BartStation) => d.name,
-    getAlignmentBaseline: 'center',
-    getColor: [255, 128, 0],
-    getSize: 16,
-    getTextAnchor: 'middle',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    >
+      <TextLayer<BartStation>
+        id="TextLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
+        getPosition={(d: BartStation) => d.coordinates}
+        getText={(d: BartStation) => d.name}
+        getAlignmentBaseline="center"
+        getColor={[255, 128, 0]}
+        getSize={16}
+        getTextAnchor="middle"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -146,10 +146,10 @@ new TextLayer<DataT>(...props: TextLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -257,7 +257,7 @@ Advance options for fine tuning the appearance and performance of the generated 
 Options:
 
 * `fontSize` (number): Font size in pixels. Default is `64`. This option is only applied for generating `fontAtlas`, it does not impact the size of displayed text labels. Larger `fontSize` will give you a sharper look when rendering text labels with very large font sizes. But larger `fontSize` requires more time and space to generate the `fontAtlas`.
-* `buffer` (number): Whitespace buffer around each side of the character. Default is `4`. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters.
+* `buffer` (number): Whitespace buffer around each side of the character. Default is `4`. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters. With `sdf: true`, the atlas raises smaller buffers toward `ceil(radius * (1 - cutoff))` pixels (9 with the defaults). Automatic padding is capped by the atlas width and glyph size, so extreme settings can still clip the distance field.
 * `sdf` (boolean): Flag to enable / disable `sdf`. Default is `false`. [`sdf` (Signed Distance Fields)](http://cs.brown.edu/people/pfelzens/papers/dt-final.pdf) will provide a sharper look when rendering with very large or small font sizes. `TextLayer` integrates with [`TinySDF`](https://github.com/mapbox/tiny-sdf) which implements the `sdf` algorithm.
 * `radius` (number): How many pixels around the glyph shape to use for encoding distance. Default is `12`. Bigger radius yields higher quality outcome. Only applies when `sdf: true`.
 * `cutoff` (number): How much of the radius (relative) is used for the inside part the glyph. Default is `0.25`. Bigger `cutoff` makes character thinner. Smaller `cutoff` makes character look thicker. Only applies when `sdf: true`.
@@ -271,7 +271,7 @@ Options:
 (settings: Required<FontSettings>) => FontRenderer
 ```
 
-If provided, this callback is invoked with the resolved font settings and should return an object with:
+For SDF glyphs, the callback's resolved `buffer` includes the automatic padding described above. The callback should return an object with:
 
 * `measure`: given a character, returns glyph metrics. The metrics are expected to contain the following fields:
   - `advance` (number): horizontal distance to move the cursor before placing the next glyph, in pixels.
@@ -355,6 +355,12 @@ Width of outline around the text, relative to the font size. Only effective if `
 
 Color of outline around the text, in `[r, g, b, [a]]`. Each channel is a number between 0-255 and `a` is 255 if not supplied.
 
+
+With Deck's [`normalizedColors`](../core/deck.md#normalizedcolors), plain arrays for `outlineColor` on a top-level layer use 0–1 channels. Built-in defaults and byte typed arrays retain their byte encoding.
+
+On top-level TextLayer, Deck's [`normalizedColors`](../core/deck.md#normalizedcolors)
+also applies to plain arrays and callback results for glyph, background, and border colors.
+Omitted alpha is opaque.
 
 ### Data Accessors
 
@@ -623,7 +629,7 @@ Another way is to use the [FontFace](https://developer.mozilla.org/en-US/docs/We
 import {Deck} from '@deck.gl/core';
 import {TextLayer} from '@deck.gl/layers';
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 renderLayers();
 
 async function renderLayers() {
@@ -649,14 +655,17 @@ async function renderLayers() {
 ```tsx
 import React, {useState, useEffect} from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {TextLayer} from '@deck.gl/layers';
+import {TextLayer} from '@deck.gl/react/layers';
 
 function App() {
   const [fontLoaded, setFontLoaded] = useState<boolean>(false);
 
   useEffect(() => {
     (async () => {
-      const font = new FontFace('Material Icons', 'url(https://fonts.gstatic.com/s/materialicons/v90/flUhRq6tzZclQEJ-Vdg-IuiaDsNcIhQ8tQ.woff2)');
+      const font = new FontFace(
+        'Material Icons',
+        'url(https://fonts.gstatic.com/s/materialicons/v90/flUhRq6tzZclQEJ-Vdg-IuiaDsNcIhQ8tQ.woff2)'
+      );
       // wait for font to be loaded
       await font.load();
       // add font to document
@@ -665,15 +674,16 @@ function App() {
     })();
   }, []);
 
-  const textLayer = fontLoaded && new TextLayer({
-    fontFamily: 'Material Icons',
-    // ...
-  });
-
-  return <DeckGL
-    // ...
-    layers={[textLayer]}
-  />;
+  return (
+    <DeckGL>
+      {fontLoaded && (
+        <TextLayer
+          fontFamily="Material Icons"
+          // ...
+        />
+      )}
+    </DeckGL>
+  );
 }
 ```
 
@@ -702,7 +712,10 @@ TextLayer.fontAtlasCacheLimit = 10;
 // ... rest of the application
 ```
 
-It is recommended to set `fontAtlasCacheLimit` once in your application since it recreates the cache which removes existing cached `fontAtlas`.
+Set `fontAtlasCacheLimit` once, before creating any TextLayer. Each assignment clears cached atlases,
+which are rebuilt on next use. The limit must be at least 3.
+
+This setting controls TextLayer's cache. luma.gl manages its shared font atlas cache separately.
 
 ### Content Box Behavior
 

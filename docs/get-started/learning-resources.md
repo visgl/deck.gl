@@ -1,3 +1,7 @@
+---
+description: "Where to learn deck.gl: API reference, developer guide, examples, tutorials and community channels."
+---
+
 # Learning Resources
 
 ## API Documentation
@@ -29,7 +33,7 @@ PureJS examples in prototyping environments. These are great templates for featu
 
 [vis.gl's Medium blog](https://medium.com/vis-gl) 
 
-[Showcases](https://deck.gl/showcases) of projects built with deck.gl
+[Showcases](https://deck.gl/showcase) of projects built with deck.gl
 
 Join our [Slack workspace](https://slack-invite.openjsf.org/) for learning and discussions.
 

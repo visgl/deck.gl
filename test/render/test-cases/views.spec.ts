@@ -3,17 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import {SphereGeometry} from '@luma.gl/engine';
-import {
-  COORDINATE_SYSTEM,
-  _GlobeView as GlobeView,
-  OrthographicView,
-  MapView,
-  FirstPersonView
-} from '@deck.gl/core';
+import {GlobeView, OrthographicView, MapView, FirstPersonView} from '@deck.gl/core';
 import {ScatterplotLayer, GeoJsonLayer} from '@deck.gl/layers';
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
 import {MVTLayer} from '@deck.gl/geo-layers';
-import {MVTLoader} from '@loaders.gl/mvt';
+import {MVTLoader} from '@loaders.gl/tiles/mvt';
 import {parseColor} from '../../../examples/layer-browser/src/utils/color';
 
 import * as dataSamples from 'deck.gl-test/data';
@@ -38,7 +32,9 @@ const testCases = [
       latitude: 37.751537058389985,
       longitude: -122.42694203247012,
       altitude: 20,
-      bearing: 270
+      bearing: 270,
+      // Looks slightly down, so distant lines do not sit on the pixel boundary at the horizon
+      pitch: -1
     },
     layers: [
       new GeoJsonLayer({
@@ -68,7 +64,7 @@ const testCases = [
       new ScatterplotLayer({
         id: 'orthographic-64',
         opacity: 0.1,
-        coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+        coordinateSystem: 'cartesian',
         data: dataSamples.getPoints100K().map(p => [p[0] + 10000, p[1] + 10000]),
         getPosition: d => d,
         getRadius: 0,
@@ -101,7 +97,7 @@ const testCases = [
     const id = `globe-mvt${binary ? '-binary' : ''}`;
     return {
       name: id,
-      views: new GlobeView(),
+      views: new GlobeView({resolution: 36}),
       viewState: {
         longitude: -100,
         latitude: 80,
@@ -112,7 +108,7 @@ const testCases = [
           id: 'earth-sphere',
           data: [{position: [0, 0, 0]}],
           mesh: new SphereGeometry({radius: EARTH_RADIUS_METERS, nlat: 18, nlong: 36}),
-          coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
+          coordinateSystem: 'cartesian',
           getColor: [255, 255, 255]
         }),
         new MVTLayer({
@@ -190,9 +186,6 @@ const testCases = [
   }
 ];
 
-describe.each([
-  'webgl'
-  // 'webgpu'
-] as const)('%s', deviceType => {
+describe.each(['webgl', 'webgpu'] as const)('%s', deviceType => {
   runRenderTestSuite(testCases as TestCase[], deviceType);
 });

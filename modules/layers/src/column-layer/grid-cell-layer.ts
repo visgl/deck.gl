@@ -4,9 +4,9 @@
 
 import type {DefaultProps} from '@deck.gl/core';
 import {UNIT} from '@deck.gl/core';
-import {CubeGeometry} from '@luma.gl/engine';
 import ColumnLayer, {ColumnLayerProps} from './column-layer';
 import {ColumnProps} from './column-layer-uniforms';
+import GridCellGeometry from './grid-cell-geometry';
 
 const defaultProps: DefaultProps<GridCellLayerProps> = {
   cellSize: {type: 'number', min: 0, value: 1000},
@@ -31,12 +31,13 @@ export default class GridCellLayer<DataT = any, ExtraPropsT extends {} = {}> ext
   static layerName = 'GridCellLayer';
   static defaultProps = defaultProps;
 
+  /** Draws each cell as a box without a bottom face, so zero-height cells stay lit. */
   protected _updateGeometry() {
-    const geometry = new CubeGeometry();
+    const geometry = new GridCellGeometry();
     this._setFillGeometry(geometry);
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {elevationScale, extruded, offset, coverage, cellSize, angle, radiusUnits} = this.props;
     const fillModel = this.state.fillModel!;
     const columnProps: ColumnProps = {
@@ -53,9 +54,10 @@ export default class GridCellLayer<DataT = any, ExtraPropsT extends {} = {}> ext
       widthUnits: 0,
       widthScale: 0,
       widthMinPixels: 0,
-      widthMaxPixels: 0
+      widthMaxPixels: 0,
+      rowIndexOffset: 0
     };
     fillModel.shaderInputs.setProps({column: columnProps});
-    fillModel.draw(this.context.renderPass);
+    this.drawModel(fillModel, opts);
   }
 }

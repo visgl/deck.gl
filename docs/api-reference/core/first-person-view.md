@@ -17,7 +17,7 @@ It's recommended that you read the [Views and Projections guide](../../developer
 
 ```js
 import {FirstPersonView} from '@deck.gl/core';
-new FirstPersonView({id, ...});
+new FirstPersonView({id, /* ... */});
 ```
 
 `FirstPersonView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:
@@ -57,6 +57,8 @@ To render, a `FirstPersonView` needs to be combined with a `viewState` object wi
 - `maxPitch` (number, optional) - max pitch angle. Default `90` (down).
 - `minPitch` (number, optional) - min pitch angle. Default `-90` (up).
 
+
+When both `longitude` and `latitude` are supplied, the viewport uses the `OSMTile512` CRS. Otherwise, positions use local coordinates. Altitude is scaled using the camera latitude.
 
 ## Controller
 

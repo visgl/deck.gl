@@ -27,7 +27,8 @@ layer = pdk.Layer(
     get_color=[253, 128, 93],
     opacity=0.8,
     width_min_pixels=5,
-    rounded=True,
+    cap_rounded=True,
+    joint_rounded=True,
     trail_length=600,
     current_time=500,
 )
@@ -35,5 +36,9 @@ layer = pdk.Layer(
 view_state = pdk.ViewState(latitude=37.7749295, longitude=-122.4194155, zoom=11, bearing=0, pitch=45)
 
 # Render
-r = pdk.Deck(layers=[layer], initial_view_state=view_state)
+r = pdk.Deck(
+    layers=[layer],
+    initial_view_state=view_state,
+    map_style="https://tiles.openfreemap.org/styles/dark",
+)
 r.to_html("trips_layer.html")

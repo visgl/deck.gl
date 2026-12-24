@@ -1,3 +1,7 @@
+---
+description: "HeatmapLayer renders a smooth density heatmap from weighted points."
+---
+
 # HeatmapLayer
 ![webgpu](https://img.shields.io/badge/webgpu-supported-blue.svg?style=flat-square)
 
@@ -79,7 +83,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {HeatmapLayer} from '@deck.gl/aggregation-layers';
+import {HeatmapLayer} from '@deck.gl/react/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -88,25 +92,25 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new HeatmapLayer<BikeRack>({
-    id: 'HeatmapLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    aggregation: 'SUM',
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getWeight: (d: BikeRack) => d.SPACES,
-    radiusPixels: 25
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+    >
+      <HeatmapLayer<BikeRack>
+        id="HeatmapLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        aggregation="SUM"
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getWeight={(d: BikeRack) => d.SPACES}
+        radiusPixels={25}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -134,11 +138,11 @@ new HeatmapLayer<DataT>(...props: HeatmapLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -232,9 +236,38 @@ Method called to retrieve weight of each point. By default each point will use a
 
 ## Limitations
 
-The `HeatmapLayer` performs aggregation on the GPU. On WebGPU, it uses instanced quads and a 16-bit floating-point render target to preserve Gaussian kernel density estimation without requiring WebGL point sprites. On WebGL, this feature is fully supported in evergreen desktop browsers, but limited in the following platforms due to partial WebGL support:
+The `HeatmapLayer` accumulates weights on the GPU. On WebGPU it uses instanced quads and
+prefers 32-bit float textures when the device enables both `float32-blendable` and
+`float32-filterable`. Request these features through Deck's `deviceProps.optionalFeatures`
+when you need the additional precision. Heatmap falls back to 16-bit float textures when
+available. Both backends use an 8-bit target if they lack a suitable floating-point format.
 
 - iOS Safari: WebGL context does not support rendering to a float texture. The layer therefore falls back to an 8-bit low-precision mode, where weights must be integers and the accumulated weights in any pixel cannot exceed 255.
+
+On WebGPU, [ClipExtension](../extensions/clip-extension.md) filters the points
+that contribute to the heatmap. Set `clipByInstance: false` to clip the displayed
+heatmap instead.
+
+## GPUVector inputs 🧪 {#gpuvector-inputs-unstable}
+
+> GPU buffer layouts are internal to layer implementations and can change in future releases.
+
+GPUVector props let applications supply caller-owned GPU buffers to the aggregation path. This is particularly useful when applications compute input data on the GPU. Values follow input point order.
+
+- `positions` – `float32x3` – A single-chunk position vector.
+- `weights` – `float32` – An array containing one matching single-chunk weight vector.
+
+Notes:
+
+- Buffers must support vertex binding.
+- Offsets and strides are preserved.
+- The position vector supplies the input count. `numInstances` can select a prefix.
+- Borrowed columns require WebGPU and positions that do not need CPU preprojection.
+- [ClipExtension](../extensions/clip-extension.md) reads the position column.
+- For numeric [DataFilterExtension](../extensions/data-filter-extension.md), pass
+  `extensionAttributes.filterValues` as a single-chunk float32 vector with one row per
+  position and a component count matching `filterSize`. Category filtering, `fp64`,
+  and item counting require accessor inputs.
 
 ## Source
 

@@ -3,10 +3,11 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {LayerManager, MapView} from '@deck.gl/core';
+import {LayerManager, MapView, OrthographicView} from '@deck.gl/core';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import DeckPicker from '@deck.gl/core/lib/deck-picker';
 import {device} from '@deck.gl/test-utils/vitest';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import type {CanvasContext} from '@luma.gl/core';
 
 const DEVICE_RECT_TEST_CASES = [
@@ -193,4 +194,225 @@ test('DeckPicker#pick async empty', async () => {
 
   layerManager.finalize();
   deckPicker.finalize();
+});
+
+for (const async of [false, true]) {
+  test(`DeckPicker#hover without a viewport clears the last hovered object${async ? ' (async)' : ''}`, async () => {
+    const deckPicker = new DeckPicker(device);
+    const view = new MapView();
+    const viewport = view.makeViewport({
+      width: 100,
+      height: 100,
+      viewState: {longitude: 0, latitude: 0, zoom: 1}
+    });
+    const layerManager = new LayerManager(device, {viewport});
+    const layer = new ScatterplotLayer({
+      data: [{position: [0, 0]}],
+      radiusMinPixels: 100,
+      pickable: true,
+      autoHighlight: true
+    });
+    layerManager.setLayers([layer]);
+    const updateAutoHighlight = vi.spyOn(layer, 'updateAutoHighlight');
+    const pick = (viewports: (typeof viewport)[]) => {
+      const opts = {
+        layers: [layer],
+        views: [view],
+        viewports,
+        effects: [],
+        onViewportActive: layerManager.activateViewport,
+        x: 1,
+        y: 1,
+        mode: 'hover'
+      };
+      return async ? deckPicker.pickObjectAsync(opts) : deckPicker.pickObject(opts);
+    };
+
+    let output = await pick([viewport]);
+    expect(output.result[0].picked, 'the layer is hovered').toBe(true);
+
+    // A pointerleave picks outside every viewport.
+    output = await pick([]);
+    expect(output.result, 'the left layer gets a leave info').toHaveLength(1);
+    expect(output.result[0].layer).toBe(layer);
+    expect(output.result[0].picked, 'the leave info is not picked').toBe(false);
+    expect(output.result[0].index).toBe(-1);
+    expect(updateAutoHighlight, 'the auto highlight is cleared').toHaveBeenLastCalledWith(
+      expect.objectContaining({picked: false})
+    );
+    expect(deckPicker.lastPickedInfo.layerId, 'the hovered object is reset').toBe(null);
+
+    output = await pick([]);
+    expect(output.result, 'a second leave sends nothing').toEqual([]);
+
+    layerManager.finalize();
+    deckPicker.finalize();
+  });
+}
+
+test('DeckPicker#async hover pick that finishes after a pointerleave keeps the hover cleared', async () => {
+  const deckPicker = new DeckPicker(device);
+  const view = new MapView();
+  const viewport = view.makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  const layer = new ScatterplotLayer({
+    data: [{position: [0, 0]}],
+    radiusMinPixels: 100,
+    pickable: true,
+    autoHighlight: true
+  });
+  layerManager.setLayers([layer]);
+  const updateAutoHighlight = vi.spyOn(layer, 'updateAutoHighlight');
+  const getOptions = (viewports: (typeof viewport)[]) => ({
+    layers: [layer],
+    views: [view],
+    viewports,
+    effects: [],
+    onViewportActive: layerManager.activateViewport,
+    x: 1,
+    y: 1,
+    mode: 'hover'
+  });
+
+  // The hover pick waits for its readback while the pointer leaves the canvas.
+  const hoverPick = deckPicker.pickObjectAsync(getOptions([viewport]));
+  await deckPicker.pickObjectAsync(getOptions([]));
+  const staleOutput = await hoverPick;
+
+  expect(staleOutput.result, 'the stale hover pick reports nothing').toEqual([]);
+  expect(deckPicker.lastPickedInfo.layerId, 'the hover stays cleared').toBe(null);
+  expect(
+    updateAutoHighlight,
+    'the stale pick does not highlight the layer'
+  ).not.toHaveBeenCalledWith(expect.objectContaining({picked: true}));
+
+  layerManager.finalize();
+  deckPicker.finalize();
+});
+
+test('DeckPicker#hover clears a hovered layer that becomes unpickable', () => {
+  const deckPicker = new DeckPicker(device);
+  const view = new MapView();
+  const viewport = view.makeViewport({
+    width: 100,
+    height: 100,
+    viewState: {longitude: 0, latitude: 0, zoom: 1}
+  });
+  const layerManager = new LayerManager(device, {viewport});
+  const makeLayers = (pickable: boolean) => [
+    new ScatterplotLayer({
+      id: 'hovered',
+      data: [{position: [0, 0]}],
+      radiusMinPixels: 100,
+      pickable,
+      autoHighlight: true
+    }),
+    // Another pickable layer keeps the normal picking path active.
+    new ScatterplotLayer({id: 'other', data: [{position: [90, 60]}], pickable: true})
+  ];
+  const pick = (layers: ScatterplotLayer[]) =>
+    deckPicker.pickObject({
+      layers,
+      views: [view],
+      viewports: [viewport],
+      effects: [],
+      onViewportActive: layerManager.activateViewport,
+      x: 1,
+      y: 1,
+      mode: 'hover'
+    });
+
+  let layers = makeLayers(true);
+  layerManager.setLayers(layers);
+  expect(pick(layers).result[0].picked, 'the layer is hovered').toBe(true);
+
+  layers = makeLayers(false);
+  layerManager.setLayers(layers);
+  const updateAutoHighlight = vi.spyOn(layers[0], 'updateAutoHighlight');
+  const output = pick(layers);
+  expect(output.result.map(info => [info.layer?.id, info.picked])).toEqual([['hovered', false]]);
+  expect(updateAutoHighlight, 'the auto highlight is cleared').toHaveBeenCalledWith(
+    expect.objectContaining({picked: false})
+  );
+
+  layerManager.finalize();
+  deckPicker.finalize();
+});
+
+test('DeckPicker#pick async on WebGPU uses a top-left framebuffer origin', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  const size = 64;
+  // A 1:1 canvas context, so CSS pixels and device pixels match
+  const canvasContext = {
+    getCSSSize: () => [size, size],
+    getDrawingBufferSize: () => [size, size],
+    cssToDeviceRatio: () => 1,
+    cssToDevicePixels: ([x, y]: number[], yInvert = true) => ({
+      x,
+      y: yInvert ? size - 1 - y : y,
+      width: 1,
+      height: 1
+    })
+  } as unknown as CanvasContext;
+  // The view covers the top quarter of the canvas. Its dot is centered at CSS [32, 8].
+  const view = new OrthographicView({id: 'top', x: 0, y: 0, width: '100%', height: '25%'});
+  const viewport = view.makeViewport({
+    width: size,
+    height: size,
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const layer = new ScatterplotLayer({
+    id: 'webgpu-picking-origin',
+    data: [{position: [0, 0]}],
+    getPosition: point => point.position,
+    radiusUnits: 'pixels',
+    getRadius: 4,
+    pickable: true
+  });
+  const deckPicker = new DeckPicker(webgpuDevice);
+  const layerManager = new LayerManager(webgpuDevice, {viewport});
+
+  try {
+    layerManager.setLayers([layer]);
+    const opts = {
+      layers: layerManager.getLayers(),
+      views: {[view.id]: view},
+      viewports: [viewport],
+      effects: [],
+      onViewportActive: layerManager.activateViewport,
+      canvasContext
+    };
+
+    const beginRenderPass = vi.spyOn(webgpuDevice, 'beginRenderPass');
+    let output = await deckPicker.pickObjectAsync({...opts, x: 32, y: 8});
+    expect(output.result[0]?.layer, 'the dot is picked in the top quarter').toBe(layer);
+    expect(
+      beginRenderPass.mock.calls[0][0]?.parameters?.scissorRect,
+      'the picking scissor rectangle has a top-left origin'
+    ).toEqual([32, 8, 1, 1]);
+    beginRenderPass.mockRestore();
+
+    output = await deckPicker.pickObjectAsync({...opts, x: 32, y: size - 8});
+    expect(output.result, 'nothing is picked in the bottom quarter').toEqual([]);
+
+    // Picking below the dot, the closest dot pixel is above the pick point (larger bottom-left y)
+    output = await deckPicker.pickObjectAsync({...opts, x: 32, y: 16, radius: 6});
+    expect(output.result[0]?.layer, 'the dot is picked within the radius').toBe(layer);
+    expect(
+      output.result[0]?.devicePixel?.[1],
+      'readback rows are in bottom-to-top order'
+    ).toBeGreaterThan(size - 1 - 16);
+  } finally {
+    layerManager.finalize();
+    deckPicker.finalize();
+  }
 });

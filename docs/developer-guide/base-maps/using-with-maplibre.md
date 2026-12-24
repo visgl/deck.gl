@@ -1,3 +1,7 @@
+---
+description: "Render deck.gl layers over MapLibre GL JS with MapLibreOverlay from @deck.gl/maplibre, overlaid or interleaved."
+---
+
 # Using with MapLibre
 
 | Pure JS | React | Overlaid | Interleaved |
@@ -21,7 +25,7 @@ Interleaving is supported by using [MapLibreOverlay](../../api-reference/maplibr
 
 ### Overlaid
 
-The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas inside the MapLibre's controls container. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
+The [overlaid](../../get-started/using-with-map.md#overlaid) mode renders deck.gl in a separate canvas directly above the map, below MapLibre's markers, popups and controls. If your use case does not require interleaving, but you still want to use certain features of maplibre-gl, such as maplibre-gl controls (e.g. `NavigationControl`, `Popup`) or plugins (e.g. [navigation directions](https://github.com/mapbox/mapbox-gl-directions), [mapbox-gl-draw](https://maplibre.org/maplibre-gl-js/docs/examples/mapbox-gl-draw/)), then you should use this option.
 
 This is supported by using [MapLibreOverlay](../../api-reference/maplibre/overview.md) with `interleaved: false`.
 
@@ -59,7 +63,7 @@ setWorkerUrl(maplibreWorkerUrl);
 
 const map = new Map({
   container: 'map',
-  style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+  style: 'https://tiles.openfreemap.org/styles/positron',
   center: [0.45, 51.47],
   zoom: 11
 });
@@ -77,7 +81,7 @@ const deckOverlay = new MapLibreOverlay({
       getPosition: d => d.position,
       getFillColor: [255, 0, 0, 100],
       getRadius: 1000,
-      beforeId: 'watername_ocean' // In interleaved mode render the layer under map labels
+      beforeId: 'waterway_line_label' // In interleaved mode render the layer under map labels
     })
   ]
 });
@@ -88,37 +92,20 @@ map.addControl(deckOverlay);
   </TabItem>
   <TabItem value="react" label="React">
 
+With `@deck.gl/react` and React Map GL 8.2 or later, `DeckGL` from `@deck.gl/react/maplibre` inside a `<Map>` finds the map. See [Attach the overlay to the host map](../react/using-with-maps.md#attach-the-overlay-to-the-host-map).
+
 ```tsx
 import React from 'react';
-import {Map, useControl} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {setWorkerUrl} from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import {MapLibreOverlay, MapLibreOverlayProps} from '@deck.gl/maplibre';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(maplibreWorkerUrl);
 
-function DeckGLOverlay(props: MapLibreOverlayProps) {
-  const overlay = useControl<MapLibreOverlay>(() => new MapLibreOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
-
 function App() {
-  const layers = [
-    new ScatterplotLayer({
-      id: 'deckgl-circle',
-      data: [
-        {position: [0.45, 51.47]}
-      ],
-      getPosition: d => d.position,
-      getFillColor: [255, 0, 0, 100],
-      getRadius: 1000,
-      beforeId: 'watername_ocean' // In interleaved mode render the layer under map labels
-    })
-  ];
-
   return (
     <Map
       initialViewState={{
@@ -126,9 +113,19 @@ function App() {
         latitude: 51.47,
         zoom: 11
       }}
-      mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+      mapStyle="https://tiles.openfreemap.org/styles/positron"
     >
-      <DeckGLOverlay layers={layers} interleaved />
+      <DeckGL interleaved>
+        <ScatterplotLayer
+          id="deckgl-circle"
+          data={[{position: [0.45, 51.47]}]}
+          getPosition={d => d.position}
+          getFillColor={[255, 0, 0, 100]}
+          getRadius={1000}
+          // In interleaved mode, render the layer under the map's labels
+          beforeId="waterway_line_label"
+        />
+      </DeckGL>
     </Map>
   );
 }
@@ -148,15 +145,15 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 <Tabs groupId="language">
   <TabItem value="scripting" label="Scripting">
 
-```js
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+```html
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <script src="https://unpkg.com/maplibre-gl@^4.0.0/dist/maplibre-gl.js"></script>
 <link href="https://unpkg.com/maplibre-gl@^4.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 <script type="text/javascript">
   const {DeckGL, ScatterplotLayer} = deck;
 
   new DeckGL({
-    mapStyle: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+    mapStyle: 'https://tiles.openfreemap.org/styles/positron',
     initialViewState: {
       longitude: 0.45,
       latitude: 51.47,
@@ -182,26 +179,16 @@ The reverse-controlled option is supported by the pre-built scripting bundle, an
 
   <TabItem value="react" label="React">
 
+With `@deck.gl/react`, render the map in `<Html behind>` under the deck.gl canvas. React Map GL 8.2 and later follows the view's camera without props, and leaves input to deck.gl's controller. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps). To add deck.gl to a map you create, see [Using with maps](../react/using-with-maps.md).
+
 ```tsx
 import React from 'react';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {DeckGL, Html} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 function App() {
-  const layers = [
-    new ScatterplotLayer({
-      id: 'deckgl-circle',
-      data: [
-        {position: [0.45, 51.47]}
-      ],
-      getPosition: d => d.position,
-      getFillColor: [255, 0, 0, 100],
-      getRadius: 1000,
-    })
-  ];
-
   return (
     <DeckGL
       initialViewState={{
@@ -210,9 +197,19 @@ function App() {
         zoom: 11
       }}
       controller
-      layers={layers}
     >
-      <Map mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" />
+      <Html behind>
+        <Map
+          mapStyle="https://tiles.openfreemap.org/styles/positron"
+        />
+      </Html>
+      <ScatterplotLayer
+        id="deckgl-circle"
+        data={[{position: [0.45, 51.47]}]}
+        getPosition={d => d.position}
+        getFillColor={[255, 0, 0, 100]}
+        getRadius={1000}
+      />
     </DeckGL>
   );
 }
@@ -224,22 +221,26 @@ function App() {
 
 ## Additional Information
 
+### Styling layers by zoom
+
+To fade, resize or filter deck.gl layers by zoom the way MapLibre's `minzoom`, `maxzoom` and `["zoom"]` expressions do, see [Zoom-Dependent Layers](../zoom-dependent-layers.md).
+
 ### react-map-gl
 
 [react-map-gl](https://github.com/visgl/react-map-gl) is a React wrapper around maplibre-gl maintained by the vis.gl community. If you'd like to use deck.gl together with maplibre-gl and React, this library is the recommended companion.
 
 All the [examples on this website](https://github.com/visgl/deck.gl/tree/master/examples/website) are implemented using the React integration.
 
-When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) React component acts as the root component, and [MapLibreOverlay](../../api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
+When you choose the interleaved or overlaid option, the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/map) React component is the root component, and `DeckGL` from `@deck.gl/react/maplibre` renders inside it. Without `@deck.gl/react`, [MapLibreOverlay](../../api-reference/maplibre/overview.md#example) is used with react-map-gl's `useControl` hook.
 
-When you choose the reverse-controlled option, the `DeckGL` React component acts as the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/map) is a child. In this case, `Map` will automatically interpret the deck.gl view state (i.e. latitude, longitude, zoom etc), so that deck.gl layers will render as a synchronized geospatial overlay over the underlying map.
+When you choose the reverse-controlled option, the `DeckGL` React component is the root component, and the react-map-gl [Map](https://visgl.github.io/react-map-gl/docs/api-reference/maplibre/map) renders in [`<Html behind>`](../../api-reference/react/html.md) under the deck.gl canvas and follows deck.gl's camera. See [Reverse-controlled maps](../react/using-with-maps.md#reverse-controlled-maps).
 
 
 ### Choosing a map tile service
 
 There are paid map tile servers such as [MapTiler](https://www.maptiler.com/), [Stadia Maps](https://stadiamaps.com/), and [AWS Location Service](https://docs.aws.amazon.com/location/latest/developerguide/map-concepts.html).
 
-deck.gl public demos use [CARTO free basemaps](https://carto.com/basemaps) as a non-commercial application. Checkout [this guide](../../api-reference/carto/basemap.md) to start using it.
+deck.gl public demos use [OpenFreeMap](https://openfreemap.org/) basemaps. See the [OpenFreeMap quick start guide](https://openfreemap.org/quick_start/) to use them in your application.
 
 If you host your own map tiles, you will need a custom map style JSON that points to your own [vector tile source](https://maplibre.org/maplibre-style-spec/), this custom style must match the schema of your tile source.
 
@@ -247,7 +248,7 @@ Open source tile schemas include:
 
 - [TileZen schema](https://tilezen.readthedocs.io/en/latest/layers/)
 - [OpenMapTiles schema ](https://openmaptiles.org/schema/)
-- [Mapbox Vector Tile Spec](https://www.mapbox.com/developers/vector-tiles/)
+- [Mapbox Vector Tile Spec](https://github.com/mapbox/vector-tile-spec)
 
 Some useful resources for hosting your own map tiles:
 

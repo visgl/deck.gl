@@ -4,17 +4,24 @@
 
 import {test, expect, vi} from 'vitest';
 
-import {Layer, CompositeLayer, LayerManager, Viewport, MapView} from '@deck.gl/core';
+import {
+  Layer,
+  CompositeLayer,
+  LayerManager,
+  Viewport,
+  MapView,
+  OrthographicView
+} from '@deck.gl/core';
 import {layerIndexResolver} from '@deck.gl/core/passes/layers-pass';
 import DrawLayersPass from '@deck.gl/core/passes/draw-layers-pass';
 import PickLayersPass from '@deck.gl/core/passes/pick-layers-pass';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
 import {Buffer, Texture} from '@luma.gl/core';
-import {getWebGPUTestDevice} from '@luma.gl/test-utils';
-import {getGLParameters} from '@luma.gl/webgl';
-import {GL} from '@luma.gl/webgl/constants';
-import type {CanvasContext} from '@luma.gl/core';
+import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {getGLParameters} from '@luma.gl/core/webgl';
+import type {CanvasContext, RenderPipelineParameters} from '@luma.gl/core';
+import {Model} from '@luma.gl/engine';
 
 class TestLayer extends Layer {
   initializeState() {}
@@ -45,6 +52,85 @@ class TestCompositeLayer extends CompositeLayer {
     );
   }
 }
+
+test.for(['webgl', 'webgpu'] as const)(
+  'Layer resolves depth settings on a real %s draw',
+  async (backend, {skip}) => {
+    const renderDevice = backend === 'webgpu' ? await getWebGPUTestDevice() : device;
+    if (!renderDevice || renderDevice.type !== backend) {
+      skip();
+      return;
+    }
+
+    const viewport = new Viewport({width: 4, height: 4});
+    const manager = new LayerManager(renderDevice, {viewport});
+    const framebuffer = renderDevice.createFramebuffer({
+      width: 4,
+      height: 4,
+      colorAttachments: ['rgba8unorm'],
+      depthStencilAttachment: 'depth24plus'
+    });
+    const model = new Model(renderDevice, {
+      ...(backend === 'webgpu'
+        ? {
+            source: `
+              @vertex fn vertexMain() -> @builtin(position) vec4<f32> {
+                return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+              }
+              @fragment fn fragmentMain() -> @location(0) vec4<f32> {
+                return vec4<f32>(1.0);
+              }
+            `,
+            vertexEntryPoint: 'vertexMain',
+            fragmentEntryPoint: 'fragmentMain'
+          }
+        : {
+            vs: '#version 300 es\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }',
+            fs: '#version 300 es\nprecision highp float;\nout vec4 color;\nvoid main() { color = vec4(1.0); }'
+          }),
+      depthStencilAttachmentFormat: 'depth24plus',
+      parameters: {depthWriteEnabled: false, depthBias: -8},
+      vertexCount: 3
+    });
+    const layer = new TestLayer({autoDepthBias: false});
+    vi.spyOn(layer, 'getModels').mockReturnValue([model]);
+    try {
+      manager.setLayers([layer]);
+      const initialParameters = model.parameters;
+      for (const depthWriteEnabled of [undefined, true, undefined]) {
+        const renderPass = renderDevice.beginRenderPass({framebuffer});
+        const setPipeline = vi.spyOn(renderPass, 'setPipeline');
+        const draw = vi.spyOn(renderPass, 'draw');
+        try {
+          const parameters: RenderPipelineParameters = {depthWriteEnabled};
+          layer._drawLayer({
+            renderPass,
+            shaderModuleProps: null,
+            uniforms: {layerIndex: 2},
+            parameters,
+            pipelineParameters: parameters
+          });
+          const resolved =
+            backend === 'webgpu'
+              ? setPipeline.mock.lastCall?.[0].props.parameters
+              : draw.mock.lastCall?.[0].parameters;
+          expect(resolved).toMatchObject({
+            depthWriteEnabled: depthWriteEnabled ?? false,
+            depthBias: -8
+          });
+          expect(model.parameters).toBe(initialParameters);
+        } finally {
+          renderPass.end();
+          renderDevice.submit();
+        }
+      }
+    } finally {
+      manager.finalize();
+      model.destroy();
+      framebuffer.destroy();
+    }
+  }
+);
 
 test('LayersPass#layerIndexResolver', () => {
   const TEST_CASES = [
@@ -195,7 +281,7 @@ test('LayersPass#layerIndexResolver', () => {
     const resolver = layerIndexResolver();
     const resolver2 = layerIndexResolver();
 
-    const layerManager = new LayerManager(device, {});
+    const layerManager = new LayerManager(device, {viewport: new Viewport()});
     layerManager.setLayers(testCase.layers);
     const layers = layerManager.getLayers();
 
@@ -240,7 +326,7 @@ test('LayersPass#shouldDrawLayer', () => {
     })
   ];
 
-  const layerManager = new LayerManager(device, {});
+  const layerManager = new LayerManager(device, {viewport: new Viewport()});
   const layersPass = new DrawLayersPass(device);
   layerManager.setLayers(layers);
 
@@ -293,6 +379,7 @@ test('LayersPass#viewParameters', () => {
   ];
 
   const layerManager = new LayerManager(device, {
+    viewport: new Viewport(),
     deck: {
       props: {
         parameters: {
@@ -359,6 +446,51 @@ test('LayersPass#viewParameters', () => {
   submit.mockRestore();
 });
 
+test('PickLayersPass scopes the encoded WebGL blend constant to each layer', ({skip}) => {
+  if (device.type !== 'webgl') {
+    skip();
+    return;
+  }
+
+  const viewport = new Viewport({width: 4, height: 4});
+  const manager = new LayerManager(device, {viewport});
+  const pickingFBO = device.createFramebuffer({
+    width: 4,
+    height: 4,
+    colorAttachments: ['rgba8unorm']
+  });
+  const layers = ['first', 'second'].map(id => new TestLayer({id, pickable: true}));
+  const layerCodes: number[] = [];
+  for (const layer of layers) {
+    vi.spyOn(layer, 'draw').mockImplementation(({renderPass, renderPassParameters}) => {
+      const blendConstant = renderPassParameters?.blendConstant;
+      expect(blendConstant).toBeDefined();
+      const alpha = renderPass.getParameters().blendConstant[3];
+      expect(alpha).toBeCloseTo(blendConstant![3]);
+      layerCodes.push(Math.round(alpha * 255));
+    });
+  }
+
+  try {
+    manager.setLayers(layers);
+    const {decodePickingColor} = new PickLayersPass(device).render({
+      pickingFBO,
+      deviceRect: {x: 0, y: 0, width: 4, height: 4},
+      layers: manager.getLayers(),
+      viewports: [viewport],
+      onViewportActive: manager.activateViewport
+    });
+    expect(
+      layerCodes.map(
+        alpha => decodePickingColor?.(new Uint8Array([1, 0, 0, alpha]))?.pickedLayer.id
+      )
+    ).toEqual(['first', 'second']);
+  } finally {
+    manager.finalize();
+    pickingFBO.destroy();
+  }
+});
+
 test('LayersPass#WebGPU renders and picks each repeated world in a separate pass', async ({
   skip
 }) => {
@@ -421,7 +553,7 @@ test('LayersPass#WebGPU renders and picks each repeated world in a separate pass
     submit.mockClear();
 
     const renderStats = layersPass.render({
-      target: framebuffer,
+      framebuffer,
       viewports: [viewport],
       views: {[view.id]: view},
       layers: layerManager.getLayers(),
@@ -489,9 +621,238 @@ test('LayersPass#WebGPU renders and picks each repeated world in a separate pass
   }
 });
 
+test('LayersPass#WebGPU viewport uses a top-left origin', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  const size = 64;
+  // The view covers the top quarter of the framebuffer
+  const view = new OrthographicView({id: 'top', x: 0, y: 0, width: '100%', height: '25%'});
+  const viewport = view.makeViewport({
+    width: size,
+    height: size,
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const colorTexture = webgpuDevice.createTexture({
+    format: 'rgba8unorm',
+    width: size,
+    height: size,
+    usage: Texture.RENDER | Texture.COPY_SRC
+  });
+  const framebuffer = webgpuDevice.createFramebuffer({
+    width: size,
+    height: size,
+    colorAttachments: [colorTexture],
+    depthStencilAttachment: 'depth24plus'
+  });
+  const readbackOptions = {x: size / 2, y: 0, width: 1, height: size};
+  const readbackLayout = colorTexture.computeMemoryLayout(readbackOptions);
+  const readbackBuffer = webgpuDevice.createBuffer({
+    byteLength: readbackLayout.byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  const layerManager = new LayerManager(webgpuDevice, {viewport});
+  const layersPass = new DrawLayersPass(webgpuDevice);
+
+  try {
+    layerManager.setProps({
+      onError: error => {
+        throw error;
+      }
+    });
+    layerManager.setLayers([
+      new ScatterplotLayer({
+        id: 'webgpu-viewport-origin',
+        data: [{position: [0, 0]}],
+        getPosition: point => point.position,
+        getFillColor: [255, 0, 0, 255],
+        radiusUnits: 'pixels',
+        getRadius: 4
+      })
+    ]);
+    layersPass.render({
+      framebuffer,
+      viewports: [viewport],
+      views: {[view.id]: view},
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      clearColor: [0, 0, 0, 0]
+    });
+
+    colorTexture.readBuffer(readbackOptions, readbackBuffer);
+    const pixels = await readbackBuffer.readAsync(0, readbackLayout.byteLength);
+    const getRowColor = (row: number) => {
+      const start = row * readbackLayout.bytesPerRow;
+      return Array.from(pixels.subarray(start, start + 4));
+    };
+
+    expect(getRowColor(size / 8), 'the view is drawn in the top quarter').toEqual([255, 0, 0, 255]);
+    expect(getRowColor(size - size / 8), 'nothing is drawn in the bottom quarter').toEqual([
+      0, 0, 0, 0
+    ]);
+  } finally {
+    readbackBuffer.destroy();
+    layerManager.finalize();
+    framebuffer.destroy();
+    colorTexture.destroy();
+  }
+});
+
+test('LayersPass#WebGPU view clear stays inside its viewport', async ({skip}) => {
+  const webgpuDevice = await getWebGPUTestDevice();
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  const size = 64;
+  const colorTexture = webgpuDevice.createTexture({
+    format: 'rgba8unorm',
+    width: size,
+    height: size,
+    usage: Texture.RENDER | Texture.COPY_SRC
+  });
+  const framebuffer = webgpuDevice.createFramebuffer({
+    width: size,
+    height: size,
+    colorAttachments: [colorTexture],
+    depthStencilAttachment: 'depth24plus-stencil8'
+  });
+  const layout = colorTexture.computeMemoryLayout();
+  const readbackBuffer = webgpuDevice.createBuffer({
+    byteLength: layout.byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  const base = new OrthographicView({id: 'base'});
+  const viewState = {target: [0, 0, 0], zoom: 0};
+  const baseViewport = base.makeViewport({width: size, height: size, viewState});
+  const layerManager = new LayerManager(webgpuDevice, {viewport: baseViewport});
+  const layersPass = new DrawLayersPass(webgpuDevice);
+
+  /** Draws a full-size view under an inset, and returns the colors at the left edge and the inset. */
+  const renderInset = async (insetProps, options = {}) => {
+    const inset = new OrthographicView({
+      id: 'inset',
+      x: '50%',
+      width: '50%',
+      clear: true,
+      ...insetProps
+    });
+    webgpuDevice.pushErrorScope('validation');
+    layersPass.render({
+      framebuffer,
+      viewports: [baseViewport, inset.makeViewport({width: size, height: size, viewState})!],
+      views: {base, inset},
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      ...options
+    });
+    let validationError = '';
+    webgpuDevice.popErrorScope(error => {
+      validationError = error.message;
+    });
+    colorTexture.readBuffer({}, readbackBuffer);
+    const pixels = await readbackBuffer.readAsync(0, layout.byteLength);
+    const getColor = (x: number, y: number) => {
+      const start = y * layout.bytesPerRow + x * 4;
+      return Array.from(pixels.subarray(start, start + 4));
+    };
+    expect(validationError).toBe('');
+    // The layer covers the middle of each view. The corner of the inset shows its background.
+    return {
+      base: getColor(16, 32),
+      insetLayer: getColor(48, 32),
+      insetBackground: getColor(62, 2)
+    };
+  };
+
+  const red = [255, 0, 0, 255];
+  const green = [0, 255, 0, 255];
+  try {
+    layerManager.setProps({
+      onError: error => {
+        throw error;
+      }
+    });
+    // Writes the nearest depth in the base view, so the inset's layer needs a cleared depth
+    layerManager.setLayers([
+      new ScatterplotLayer({
+        id: 'view-clear-base',
+        data: [[0, 0]],
+        getPosition: point => point,
+        getFillColor: red,
+        radiusUnits: 'pixels',
+        getRadius: 60,
+        parameters: {depthWriteEnabled: true, depthCompare: 'less'}
+      })
+    ]);
+
+    let colors = await renderInset({clearColor: [0, 255, 0]});
+    expect(colors.base, 'the other view is kept').toEqual(red);
+    expect(colors.insetLayer, 'the layer draws over the cleared depth').toEqual(red);
+
+    const layerFilter = ({viewport}) => viewport.id === 'base';
+    colors = await renderInset({clearColor: [0, 255, 0]}, {layerFilter});
+    expect(colors.base).toEqual(red);
+    expect(colors.insetBackground, 'the inset is cleared to its color').toEqual(green);
+
+    colors = await renderInset({}, {layerFilter});
+    expect(colors.insetBackground, 'the default is transparent').toEqual([0, 0, 0, 0]);
+
+    colors = await renderInset({clearColor: false}, {layerFilter});
+    expect(colors.insetBackground, 'clearColor: false keeps the color').toEqual(red);
+
+    colors = await renderInset({clearColor: [0, 255, 0]}, {layerFilter, isPicking: true});
+    expect(colors.insetBackground, 'picking ignores clearColor').toEqual([0, 0, 0, 0]);
+
+    colors = await renderInset({clearColor: [0, 255, 0]}, {layerFilter, colorMask: 2});
+    expect(colors.insetBackground, 'the clear honors colorMask').toEqual([0, 255, 0, 0]);
+  } finally {
+    layersPass.cleanup();
+    layerManager.finalize();
+    readbackBuffer.destroy();
+    framebuffer.destroy();
+    colorTexture.destroy();
+  }
+});
+
+test('LayersPass#clears a view once for all of its world copies', () => {
+  const view = new MapView({id: 'repeat', repeat: true, clear: true, clearColor: [255, 0, 0]});
+  const viewport = view.makeViewport({
+    width: 400,
+    height: 400,
+    viewState: {longitude: 0, latitude: 0, zoom: -2}
+  })!;
+  expect(viewport.subViewports!.length, 'several world copies are visible').toBeGreaterThan(1);
+
+  const layerManager = new LayerManager(device, {viewport});
+  const layersPass = new DrawLayersPass(device);
+  const beginRenderPass = vi.spyOn(device, 'beginRenderPass');
+  try {
+    layersPass.render({
+      views: {[view.id]: view},
+      viewports: [viewport],
+      layers: [],
+      onViewportActive: layerManager.activateViewport
+    });
+    const viewClears = beginRenderPass.mock.calls.filter(
+      ([props]) => Array.isArray(props?.clearColor) && props.clearColor[0] === 1
+    );
+    expect(viewClears.length).toBe(1);
+  } finally {
+    beginRenderPass.mockRestore();
+    layersPass.cleanup();
+    layerManager.finalize();
+  }
+});
+
 test('LayersPass#uses the supplied canvas context for viewport and clear passes', () => {
   const layer = new TestLayer({id: 'canvas-context-layer'});
-  const layerManager = new LayerManager(device, {});
+  const viewport = new Viewport({id: 'canvas-context-view', x: 2, y: 3, width: 10, height: 8});
+  const layerManager = new LayerManager(device, {viewport});
   const layersPass = new DrawLayersPass(device);
   const framebuffer = device.createFramebuffer({
     width: 60,
@@ -503,13 +864,14 @@ test('LayersPass#uses the supplied canvas context for viewport and clear passes'
     getDrawingBufferSize: () => [60, 40],
     cssToDeviceRatio: () => 2
   } as CanvasContext;
-  const viewport = new Viewport({id: 'canvas-context-view', x: 2, y: 3, width: 10, height: 8});
 
   layerManager.setLayers([layer]);
   const beginRenderPass = vi.spyOn(device, 'beginRenderPass');
   layersPass.render({
     canvasContext,
-    views: {[viewport.id]: new MapView({id: viewport.id, clear: true})},
+    views: {
+      [viewport.id]: new MapView({id: viewport.id, clear: true, clearColor: [255, 128, 0, 0]})
+    },
     viewports: [viewport],
     layers: layerManager.getLayers(),
     onViewportActive: layerManager.activateViewport
@@ -522,7 +884,45 @@ test('LayersPass#uses the supplied canvas context for viewport and clear passes'
   ).toEqual([4, 18, 20, 16]);
   expect(beginRenderPass).toHaveBeenCalledTimes(2);
   expect(beginRenderPass.mock.calls[0][0].framebuffer).toBe(framebuffer);
+  expect(beginRenderPass.mock.calls[1][0].clearColor).toEqual([1, 128 / 255, 0, 0]);
   expect(beginRenderPass.mock.calls[1][0].framebuffer).toBe(framebuffer);
+
+  beginRenderPass.mockClear();
+  layersPass.render({
+    canvasContext,
+    views: {[viewport.id]: new MapView({id: viewport.id, clear: true, clearColor: [255, 128, 0]})},
+    viewports: [viewport],
+    layers: layerManager.getLayers(),
+    onViewportActive: layerManager.activateViewport
+  });
+  expect(beginRenderPass.mock.calls[1][0].clearColor, 'omitted byte alpha is opaque').toEqual([
+    1,
+    128 / 255,
+    0,
+    1
+  ]);
+
+  for (const [clearColor, expected] of [
+    [
+      [1, 0.5, 0, 0],
+      [1, 0.5, 0, 0]
+    ],
+    [
+      [1, 0.5, 0],
+      [1, 0.5, 0, 1]
+    ]
+  ]) {
+    beginRenderPass.mockClear();
+    layersPass.render({
+      canvasContext,
+      normalizedColors: true,
+      views: {[viewport.id]: new MapView({id: viewport.id, clear: true, clearColor})},
+      viewports: [viewport],
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport
+    });
+    expect(beginRenderPass.mock.calls[1][0].clearColor).toEqual(expected);
+  }
 
   beginRenderPass.mockRestore();
   layerManager.finalize();
@@ -536,7 +936,7 @@ test('LayersPass#GLViewport', () => {
     })
   ];
 
-  const layerManager = new LayerManager(device, {});
+  const layerManager = new LayerManager(device, {viewport: new Viewport()});
   const layersPass = new DrawLayersPass(device);
   const framebuffer = device.createFramebuffer({
     width: 100,
@@ -563,12 +963,12 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer',
-      target: framebuffer,
+      framebuffer,
       viewport: {}
     },
     {
       name: 'external framebuffer pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {},
       shaderModuleProps: {
         project: {
@@ -578,17 +978,17 @@ test('LayersPass#GLViewport', () => {
     },
     {
       name: 'external framebuffer fill viewport',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 0, y: 0, width: 100, height: 100}
     },
     {
       name: 'external framebuffer offset',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30}
     },
     {
       name: 'external framebuffer offset pixel ratio 2',
-      target: framebuffer,
+      framebuffer,
       viewport: {x: 5, y: 10, width: 30, height: 30},
       shaderModuleProps: {
         project: {
@@ -598,9 +998,9 @@ test('LayersPass#GLViewport', () => {
     }
   ];
 
-  for (const {name, target, viewport, shaderModuleProps} of testCases) {
+  for (const {name, framebuffer: caseFramebuffer, viewport, shaderModuleProps} of testCases) {
     layersPass.render({
-      target,
+      framebuffer: caseFramebuffer,
       viewports: [new Viewport({id: 'A', ...viewport})],
       layers: layerManager.getLayers(),
       onViewportActive: layerManager.activateViewport,
@@ -610,7 +1010,7 @@ test('LayersPass#GLViewport', () => {
 
     const pixelRatio =
       shaderModuleProps?.project?.devicePixelRatio ?? device.canvasContext.cssToDeviceRatio();
-    const height = target ? target.height : drawingBufferHeight;
+    const height = caseFramebuffer ? caseFramebuffer.height : drawingBufferHeight;
     const dimensions = new Viewport({id: 'A', ...viewport});
     const expectedGLViewport = [
       dimensions.x * pixelRatio,

@@ -2,10 +2,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, _GlobeView as GlobeView, _flatten as flatten} from '@deck.gl/core';
+import {
+  Deck,
+  MapView,
+  GlobeView,
+  FlyToInterpolator,
+  _flatten as flatten,
+  _getDeviceProps
+} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 import {
-  getMapLibreElevation,
+  getMapLibreCameraElevation,
   getMapLibreProjection,
   type MapLibreRenderParameters
 } from './compatibility';
@@ -13,11 +21,45 @@ import {getMapLibreLayerGroupId} from './layer-utils';
 
 import type {DeckProps, Layer, MapViewState, Viewport} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
-import type {Map as MapLibreMap} from 'maplibre-gl';
+import type {JumpToOptions, Map as MapLibreMap} from 'maplibre-gl';
 import type MapLibreLayerGroup from './layer-group';
 import type {MapLibreLayerProps} from './layer-utils';
 
 export const MAPLIBRE_VIEW_ID = 'maplibre';
+
+/** A deck.gl view state with the transition props a widget or app may pass. */
+type MapViewStateChange = Partial<MapViewState> & {
+  transitionDuration?: number | 'auto';
+  transitionInterpolator?: unknown;
+};
+
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * The map owns the camera, so deck.gl's own transitions don't apply: a `FlyToInterpolator` or an
+ * `'auto'` duration flies, a positive duration eases, and anything else jumps.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(map: MapLibreMap, viewState: MapViewStateChange): void {
+  const {longitude, latitude, zoom, bearing, pitch, transitionDuration, transitionInterpolator} =
+    viewState;
+  const camera = {
+    ...(longitude !== undefined && latitude !== undefined && {center: [longitude, latitude]}),
+    ...(zoom !== undefined && {zoom}),
+    ...(bearing !== undefined && {bearing}),
+    ...(pitch !== undefined && {pitch})
+  } as JumpToOptions;
+
+  if (transitionInterpolator instanceof FlyToInterpolator || transitionDuration === 'auto') {
+    map.flyTo(
+      typeof transitionDuration === 'number' ? {...camera, duration: transitionDuration} : camera
+    );
+  } else if (typeof transitionDuration === 'number' && transitionDuration > 0) {
+    map.easeTo({...camera, duration: transitionDuration});
+  } else {
+    map.jumpTo(camera);
+  }
+}
 
 type UserData = {
   currentViewport?: Viewport | null;
@@ -43,7 +85,10 @@ export function createMapLibreInterleavedDeck(map: MapLibreMap, props: DeckProps
   }
 
   const {device: _, ...deckProps} = props;
-  const deck = new Deck({...deckProps, gl});
+  const deck = new Deck({
+    ...deckProps,
+    device: webgl2Adapter.attach(gl, _getDeviceProps(deckProps))
+  });
   try {
     return createMapLibreDeckInstance(map, deck);
   } catch (error) {
@@ -103,8 +148,8 @@ export function getMapLibreViewState(map: MapLibreMap): MapViewState & {
     repeat: map.getRenderWorldCopies()
   };
 
-  const elevation = getMapLibreElevation(map);
-  if (typeof elevation === 'number' && Number.isFinite(elevation)) {
+  const elevation = getMapLibreCameraElevation(map, viewState.zoom);
+  if (elevation !== undefined) {
     viewState.position = [0, 0, elevation];
   }
 
@@ -131,6 +176,7 @@ export function createMapLibreDeckInstance(map: MapLibreMap, deck: Deck): Deck {
     },
     renderListener: () => {
       if (deck.isInitialized) {
+        syncMapLibreElevation(deck, map);
         afterMapLibreRender(deck, map);
       }
     }
@@ -156,10 +202,11 @@ export function createMapLibreDeckInstance(map: MapLibreMap, deck: Deck): Deck {
     startWatchingMove(map, state);
   } else {
     deckProps.onLoad = () => {
-      onLoad?.();
       if (MAPLIBRE_DECK_STATES.get(map) === state) {
         startWatchingMove(map, state);
+        onMapLibreMove(deck, map);
       }
+      onLoad?.();
     };
   }
 
@@ -295,12 +342,23 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
     });
   } else {
     const device = (deck as any).device;
-    const gl = device?.gl;
-    deck.props.onBeforeRender?.({device, gl});
-    deck.props.onAfterRender?.({device, gl});
+    deck.props.onBeforeRender?.({device});
+    deck.props.onAfterRender?.({device});
   }
 
   (deck.userData as UserData).currentViewport = null;
+}
+
+/**
+ * Picking uses the stored view state, so it has to follow the center elevation that MapLibre
+ * changes without a move event while terrain loads.
+ */
+function syncMapLibreElevation(deck: Deck, map: MapLibreMap): void {
+  const elevation = getMapLibreCameraElevation(map, map.getZoom());
+  const viewState = deck.props.viewState as MapViewState | null;
+  if (viewState?.position?.[2] !== elevation) {
+    onMapLibreMove(deck, map);
+  }
 }
 
 function onMapLibreMove(deck: Deck, map: MapLibreMap): void {

@@ -12,7 +12,7 @@ struct Attributes {
   @location(4) instanceElevations: f32,
   @location(5) instanceFillColors: vec4<f32>,
   @location(6) instanceLineColors: vec4<f32>,
-  @location(7) instanceStrokeWidths: f32
+  @location(7) instanceStrokeWidths: f32,
 };
 
 fn getRotationMatrix(angle: f32) -> mat2x2<f32> {
@@ -40,12 +40,45 @@ fn getOffset(
 }
 `;
 
+/** Ends a fragment shader: picking output, highlight color, or the filtered color. */
+const fragmentOutputSource = /* wgsl */ `\
+  // Color filters may discard, but must not alter the picking payload.
+  DECKGL_FILTER_COLOR(&fragColor, fragmentGeometry);
+
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(varyings.pickingColor)) {
+      discard;
+    }
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
+  }
+
+  if (picking.isHighlightActive > 0.5) {
+    let highlightedObjectColor = picking_normalizeColor(picking.highlightedObjectColor);
+    if (picking_isColorZero(abs(varyings.pickingColor - highlightedObjectColor))) {
+      let highlightAlpha = picking.highlightColor.a;
+      let blendedAlpha = highlightAlpha + fragColor.a * (1.0 - highlightAlpha);
+      if (blendedAlpha > 0.0) {
+        let highlightRatio = highlightAlpha / blendedAlpha;
+        fragColor = vec4<f32>(
+          mix(fragColor.rgb, picking.highlightColor.rgb, highlightRatio),
+          blendedAlpha
+        );
+      } else {
+        fragColor = vec4<f32>(fragColor.rgb, 0.0);
+      }
+    }
+  }
+
+  return deckgl_premultiplied_alpha(fragColor);
+`;
+
 const smoothSource = /* wgsl */ `\
 ${sharedSource}
 
 struct Varyings {
   @builtin(position) position: vec4<f32>,
-  @location(0) color: vec4<f32>
+  @location(0) color: vec4<f32>,
+  @location(1) pickingColor: vec3<f32>,
 };
 
 @vertex
@@ -53,19 +86,20 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   var varyings: Varyings;
 
   geometry.worldPosition = attributes.instancePositions;
-  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
+  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + column.rowIndexOffset);
+  varyings.pickingColor = geometry.pickingColor;
 
-  let isStroke = column.isStroke > 0.5;
+  let isStroke = column.isStroke != 0;
   let baseColor = select(attributes.instanceFillColors, attributes.instanceLineColors, isStroke);
   let rotationMatrix = getRotationMatrix(column.angle);
 
   var elevation = 0.0;
   var strokeOffsetRatio = 1.0;
 
-  if (column.extruded > 0.5) {
+  if (column.extruded != 0) {
     elevation =
       attributes.instanceElevations * (attributes.positions.z + 1.0) / 2.0 * column.elevationScale;
-  } else if (column.stroked > 0.5) {
+  } else if (column.stroked != 0) {
     let widthPixels = clamp(
       project_unit_size_to_pixel(attributes.instanceStrokeWidths * column.widthScale, column.widthUnits),
       column.widthMinPixels,
@@ -88,7 +122,8 @@ fn vertexMain(attributes: Attributes) -> Varyings {
       attributes.instancePositions.xy,
       attributes.instancePositions.z + elevation
     );
-  let offset = getOffset(attributes.positions, strokeOffsetRatio, dotRadius, rotationMatrix);
+  var offset = getOffset(attributes.positions, strokeOffsetRatio, dotRadius, rotationMatrix);
+  DECKGL_FILTER_SIZE(&offset, geometry);
   let projected = project_position_to_clipspace_and_commonspace(
     centroidPosition,
     attributes.instancePositions64Low,
@@ -107,9 +142,11 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   varyings.position = projected.clipPosition;
   varyings.color = vec4<f32>(
-    select(baseColor.rgb, lightColor, column.extruded > 0.5 && !isStroke),
+    select(baseColor.rgb, lightColor, column.extruded != 0 && !isStroke),
     baseColor.a * layer.opacity
   );
+
+  DECKGL_FILTER_GL_POSITION(&varyings.position, geometry);
 
   return varyings;
 }
@@ -117,8 +154,10 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 @fragment
 fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   geometry.uv = vec2<f32>(0.0);
-  return deckgl_premultiplied_alpha(varyings.color);
-}
+  fragmentGeometry.uv = geometry.uv;
+  var fragColor = varyings.color;
+
+${fragmentOutputSource}}
 `;
 
 const flatSource = /* wgsl */ `\
@@ -128,7 +167,8 @@ struct Varyings {
   @builtin(position) position: vec4<f32>,
   @location(0) color: vec4<f32>,
   @location(1) cameraPosition: vec3<f32>,
-  @location(2) positionCommonspace: vec4<f32>
+  @location(2) positionCommonspace: vec4<f32>,
+  @location(3) pickingColor: vec3<f32>,
 };
 
 @vertex
@@ -136,19 +176,20 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   var varyings: Varyings;
 
   geometry.worldPosition = attributes.instancePositions;
-  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
+  geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + column.rowIndexOffset);
+  varyings.pickingColor = geometry.pickingColor;
 
-  let isStroke = column.isStroke > 0.5;
+  let isStroke = column.isStroke != 0;
   let baseColor = select(attributes.instanceFillColors, attributes.instanceLineColors, isStroke);
   let rotationMatrix = getRotationMatrix(column.angle);
 
   var elevation = 0.0;
   var strokeOffsetRatio = 1.0;
 
-  if (column.extruded > 0.5) {
+  if (column.extruded != 0) {
     elevation =
       attributes.instanceElevations * (attributes.positions.z + 1.0) / 2.0 * column.elevationScale;
-  } else if (column.stroked > 0.5) {
+  } else if (column.stroked != 0) {
     let widthPixels = clamp(
       project_unit_size_to_pixel(attributes.instanceStrokeWidths * column.widthScale, column.widthUnits),
       column.widthMinPixels,
@@ -171,7 +212,8 @@ fn vertexMain(attributes: Attributes) -> Varyings {
       attributes.instancePositions.xy,
       attributes.instancePositions.z + elevation
     );
-  let offset = getOffset(attributes.positions, strokeOffsetRatio, dotRadius, rotationMatrix);
+  var offset = getOffset(attributes.positions, strokeOffsetRatio, dotRadius, rotationMatrix);
+  DECKGL_FILTER_SIZE(&offset, geometry);
   let projected = project_position_to_clipspace_and_commonspace(
     centroidPosition,
     attributes.instancePositions64Low,
@@ -186,15 +228,18 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   varyings.cameraPosition = project.cameraPosition;
   varyings.positionCommonspace = projected.commonPosition;
 
+  DECKGL_FILTER_GL_POSITION(&varyings.position, geometry);
+
   return varyings;
 }
 
 @fragment
 fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   geometry.uv = vec2<f32>(0.0);
+  fragmentGeometry.uv = geometry.uv;
 
   var fragColor = varyings.color;
-  if (column.extruded > 0.5 && column.isStroke < 0.5) {
+  if (column.extruded != 0 && column.isStroke == 0) {
     // WebGPU's screen-space Y axis reverses the derivative orientation used by GLSL flat shading.
     let normal = normalize(cross(dpdy(varyings.positionCommonspace.xyz), dpdx(varyings.positionCommonspace.xyz)));
     fragColor = vec4<f32>(
@@ -208,8 +253,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     );
   }
 
-  return deckgl_premultiplied_alpha(fragColor);
-}
+${fragmentOutputSource}}
 `;
 
 export function getColumnLayerWGSL(flatShading: boolean): string {

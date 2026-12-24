@@ -1,3 +1,7 @@
+---
+description: "Controlling the camera and view state, picking, and handling hover and click events in deck.gl."
+---
+
 # Interactivity
 
 ## Controlling the Camera
@@ -477,7 +481,7 @@ const layer = new ScatterplotLayer({
   getRadius: 1000,
   getFillColor: [255, 255, 0],
   // Required to enable picking
-  pickable: true
+  pickable: true,
   // Callback when the pointer enters or leaves an object
   onHover: (info, event) => console.log('Hovered:', info, event),
   // Callback when the pointer clicks on an object
@@ -505,7 +509,7 @@ const layer = new ScatterplotLayer<DataType>({
   getRadius: 1000,
   getFillColor: [255, 255, 0],
   // Required to enable picking
-  pickable: true
+  pickable: true,
   // Callback when the pointer enters or leaves an object
   onHover: (info: PickingInfo<DataType>, event: MjolnirEvent) => console.log('Hovered:', info, event),
   // Callback when the pointer clicks on an object
@@ -602,7 +606,7 @@ The picking engine returns "picking info" objects which contains a variety of fi
 | `object` | any | The object that was picked. This is typically an element from the layer's `props.data` array, but can vary from layer to layer. This field is usually only present when picking from layers where `props.data` [is an array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/isArray#description), unless indicated otherwise in the layer's documentation.|
 | `x`      | number | Mouse position x relative to the viewport. |
 | `y`      | number | Mouse position y relative to the viewport. |
-| `coordinate` | number[] | Corresponding point of the mouse position in the coordinate system of the layer. When using the built-in callbacks, this coordinate is 2D, assuming z=0 (i.e. on sea level in a geospatial dataset). You may optionally acquire a 3D position by setting the layer's [`pickable`](../api-reference/core/layer.md#pickable) prop to `'3d'`, or by [calling the picking engine directly](#calling-the-picking-engine-directly) with `unproject3D: true`. Note that 3D picking comes with a performance overhead. |
+| `coordinate` | number[] \| null | Corresponding point of the mouse position in the coordinate system of the layer, or `null` when the screen position cannot be unprojected. When using the built-in callbacks, this coordinate is 2D, assuming z=0 (i.e. on sea level in a geospatial dataset). You may optionally acquire a 3D position by setting the layer's [`pickable`](../api-reference/core/layer.md#pickable) prop to `'3d'`, or by [calling the picking engine directly](#calling-the-picking-engine-directly) with `unproject3D: true`. Note that 3D picking comes with a performance overhead. |
 | `viewport` | Viewport | The viewport that the picked object belongs to. |
 
 
@@ -1019,7 +1023,7 @@ function App() {
   }, [])
 
   return <div onClick={onClick}>
-    <DeckGL ref={deckRef} ... />
+    <DeckGL ref={deckRef} /* ... */ />
   </div>;
 }
 ```

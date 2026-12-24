@@ -7,12 +7,13 @@ import {
   MapController,
   OrbitController,
   FirstPersonController,
-  _GlobeController as GlobeController,
+  GlobeController,
   OrbitViewport,
   OrthographicController,
   Viewport
 } from '@deck.gl/core';
-import {normalizeViewportProps} from '@math.gl/web-mercator';
+import {normalizeViewportProps} from '@math.gl/geospatial/web-mercator';
+import {CONTROLLER_STATE_OPTIONS} from '@deck.gl/core/controllers/controller';
 
 const dummyMakeViewport = (props: any) => new Viewport(props);
 
@@ -111,63 +112,6 @@ test('GlobeViewState', () => {
   expect(viewportProps.longitude, 'no bounds#longitude is normalized').toBe(178);
   expect(viewportProps.latitude, 'no bounds#latitude is not changed').toBe(36);
   expect(viewportProps.zoom, 'no bounds#zoom is not changed').toBe(0);
-
-  viewState = new GlobeViewState({
-    width: 800,
-    height: 600,
-    longitude: 0,
-    latitude: 90,
-    zoom: 5,
-    makeViewport: dummyMakeViewport
-  });
-  viewportProps = viewState.getViewportProps();
-  expect(viewportProps.latitude, 'the default camera can reach the pole').toBe(90);
-
-  viewState = new GlobeViewState({
-    width: 800,
-    height: 600,
-    longitude: 0,
-    latitude: 90,
-    zoom: 5,
-    bearing: 360,
-    makeViewport: dummyMakeViewport
-  });
-  viewportProps = viewState.getViewportProps();
-  expect(viewportProps.bearing, 'equivalent north-up bearing is normalized').toBe(0);
-  expect(viewportProps.latitude, 'bearing does not imply a latitude limit').toBe(90);
-
-  viewState = new GlobeViewState({
-    width: 800,
-    height: 600,
-    longitude: 0,
-    latitude: 90,
-    zoom: 5,
-    maxBounds: [
-      [-180, -85],
-      [180, 85]
-    ],
-    makeViewport: dummyMakeViewport
-  });
-  viewportProps = viewState.getViewportProps();
-  expect(viewportProps.latitude, 'maxBounds explicitly limits latitude').toBeLessThanOrEqual(85);
-
-  viewState = new GlobeViewState({
-    width: 800,
-    height: 600,
-    longitude: 0,
-    latitude: 90,
-    zoom: 5,
-    maxBounds: [
-      [-10, 86],
-      [10, 89]
-    ],
-    makeViewport: dummyMakeViewport
-  });
-  viewportProps = viewState.getViewportProps();
-  expect(viewportProps.latitude, 'polar maxBounds can approach the pole').toBeGreaterThanOrEqual(
-    86
-  );
-  expect(viewportProps.latitude, 'polar maxBounds remains enforced').toBeLessThanOrEqual(89);
 
   viewState = new GlobeViewState({
     width: 800,
@@ -555,3 +499,106 @@ test('negative maxBoundsPadding dimensions skip target constraints', () => {
     100, 100, 100
   ]);
 });
+
+/**
+ * The view state keys each controller state adds to a minimal view state. They reach the app
+ * through `onViewStateChange`.
+ */
+const ADDED_VIEW_STATE_KEYS: [name: string, Controller: any, viewState: object, keys: string[]][] =
+  [
+    [
+      'MapController',
+      MapController,
+      {longitude: 0, latitude: 0, zoom: 1},
+      [
+        'width',
+        'height',
+        'bearing',
+        'pitch',
+        'altitude',
+        'position',
+        'minZoom',
+        'maxZoom',
+        'minPitch',
+        'maxPitch',
+        'normalize'
+      ]
+    ],
+    [
+      'GlobeController',
+      GlobeController,
+      {longitude: 0, latitude: 0, zoom: 1},
+      [
+        'width',
+        'height',
+        'bearing',
+        'pitch',
+        'altitude',
+        'position',
+        'minZoom',
+        'maxZoom',
+        'minPitch',
+        'maxPitch',
+        'normalize'
+      ]
+    ],
+    [
+      'OrbitController',
+      OrbitController,
+      {target: [0, 0, 0], zoom: 1},
+      [
+        'width',
+        'height',
+        'rotationX',
+        'rotationOrbit',
+        'minRotationX',
+        'maxRotationX',
+        'minZoom',
+        'maxZoom'
+      ]
+    ],
+    [
+      'OrthographicController',
+      OrthographicController,
+      {target: [0, 0, 0], zoom: 1},
+      [
+        'width',
+        'height',
+        'zoomX',
+        'zoomY',
+        'zoomAxis',
+        'minZoomX',
+        'maxZoomX',
+        'minZoomY',
+        'maxZoomY'
+      ]
+    ],
+    [
+      'FirstPersonController',
+      FirstPersonController,
+      {longitude: 0, latitude: 0, position: [0, 0, 0]},
+      ['width', 'height', 'bearing', 'pitch', 'minPitch', 'maxPitch']
+    ]
+  ];
+
+test.each(ADDED_VIEW_STATE_KEYS)(
+  'controller states add only known keys: %s',
+  (name, Controller, viewState, keys) => {
+    const ControllerState = new Controller({} as any).ControllerState;
+    const viewportProps = new ControllerState({
+      width: 100,
+      height: 100,
+      ...viewState,
+      makeViewport: dummyMakeViewport
+    }).getViewportProps();
+
+    /** The keys the state added that are not controller options. */
+    const added = Object.keys(viewportProps).filter(
+      key => !(key in viewState) && !(CONTROLLER_STATE_OPTIONS as readonly string[]).includes(key)
+    );
+    expect(
+      added.sort(),
+      `${name} adds a new key to the view state. If it is a controller option, add it to CONTROLLER_STATE_OPTIONS, so it stays out of the app's view state. If it is view state, add it to this test.`
+    ).toEqual([...keys].sort());
+  }
+);

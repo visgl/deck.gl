@@ -26,7 +26,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   var output: Varyings;
   output.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex);
 
-  if (attributes.instanceWeights != attributes.instanceWeights) {
+  if ((bitcast<u32>(attributes.instanceWeights) & 0x7fffffffu) > 0x7f800000u) {
     output.position = vec4<f32>(0.0);
     output.color = vec4<f32>(0.0);
     return output;
@@ -50,7 +50,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(varyings.pickingColor)) {
       discard;
     }
-    return vec4<f32>(varyings.pickingColor, 1.0);
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
   }
 
   var color = varyings.color;

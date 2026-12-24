@@ -6,9 +6,9 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Map} from 'react-map-gl/maplibre';
-import {DeckGL} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
-import {GeoJsonLayer, TextLayer} from '@deck.gl/layers';
+import {GeoJsonLayer, TextLayer} from '@deck.gl/react/layers';
 import {CollisionFilterExtension, CollisionFilterExtensionProps} from '@deck.gl/extensions';
 import {calculateLabels, Label} from './calculate-labels';
 
@@ -21,9 +21,7 @@ const DATA_URL =
 const INITIAL_VIEW_STATE: MapViewState = {
   longitude: -100,
   latitude: 24,
-  zoom: 5,
-  minZoom: 5,
-  maxZoom: 12
+  zoom: 5
 };
 
 type RoadProperties = {
@@ -33,7 +31,7 @@ type RoadProperties = {
 
 export default function App({
   device,
-  mapStyle = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',
+  mapStyle = 'https://tiles.openfreemap.org/styles/dark',
   sizeScale = 10,
   collisionEnabled = true,
   pointSpacing = 5
@@ -58,53 +56,56 @@ export default function App({
     [roads, pointSpacing]
   );
 
-  const layers = [
-    new GeoJsonLayer({
-      id: 'roads-outline',
-      data: roads,
-      getLineWidth: f => f.properties.scalerank + 2,
-      lineWidthScale: 40,
-      lineWidthMinPixels: 3,
-      getLineColor: [0, 173, 230]
-    }),
-    new GeoJsonLayer({
-      id: 'roads',
-      data: roads,
-      getLineWidth: f => f.properties.scalerank,
-      lineWidthScale: 40,
-      lineWidthMinPixels: 1,
-      parameters: {depthCompare: 'always'},
-      getLineColor: [255, 255, 255]
-    }),
-    new TextLayer<Label<RoadProperties>, CollisionFilterExtensionProps>({
-      id: 'labels',
-      data: roadLabels,
-      getColor: [0, 0, 0],
-      getBackgroundColor: [255, 255, 255],
-      getBorderColor: [0, 173, 230],
-      getBorderWidth: 1,
-      getPosition: d => d.position as Position,
-      getText: d => d.parent.name,
-      getSize: d => Math.max(d.parent.scalerank * 2, 10),
-      getAngle: d => d.angle,
-      billboard: false,
-      background: true,
-      backgroundPadding: [4, 1],
-      characterSet: 'auto',
-      fontFamily: 'monospace',
-
-      // CollisionFilterExtension props
-      collisionEnabled,
-      getCollisionPriority: d => d.priority,
-      collisionTestProps: {sizeScale},
-      extensions: [new CollisionFilterExtension()]
-    })
-  ];
-
   return (
-    <DeckGL device={device} layers={layers} initialViewState={INITIAL_VIEW_STATE} controller={true}>
-      <Map reuseMaps mapStyle={mapStyle} />
-    </DeckGL>
+    <Map
+      reuseMaps
+      mapStyle={mapStyle}
+      initialViewState={INITIAL_VIEW_STATE}
+      maxZoom={12}
+      minZoom={5}
+    >
+      <DeckGL device={device}>
+        <GeoJsonLayer
+          id="roads-outline"
+          data={roads}
+          getLineWidth={f => f.properties.scalerank + 2}
+          lineWidthScale={40}
+          lineWidthMinPixels={3}
+          getLineColor={[0, 173, 230]}
+        />
+        <GeoJsonLayer
+          id="roads"
+          data={roads}
+          getLineWidth={f => f.properties.scalerank}
+          lineWidthScale={40}
+          lineWidthMinPixels={1}
+          parameters={{depthCompare: 'always'}}
+          getLineColor={[255, 255, 255]}
+        />
+        <TextLayer<Label<RoadProperties>, CollisionFilterExtensionProps>
+          id="labels"
+          data={roadLabels}
+          getColor={[0, 0, 0]}
+          getBackgroundColor={[255, 255, 255]}
+          getBorderColor={[0, 173, 230]}
+          getBorderWidth={1}
+          getPosition={d => d.position as Position}
+          getText={d => d.parent.name}
+          getSize={d => Math.max(d.parent.scalerank * 2, 10)}
+          getAngle={d => d.angle}
+          billboard={false}
+          background={true}
+          backgroundPadding={[4, 1]}
+          characterSet="auto"
+          fontFamily="monospace"
+          // CollisionFilterExtension props
+          collisionEnabled={collisionEnabled}
+          getCollisionPriority={d => d.priority}
+          collisionTestProps={{sizeScale}}
+          extensions={[new CollisionFilterExtension()]}
+        />
+      </DeckGL>
+    </Map>
   );
 }
 

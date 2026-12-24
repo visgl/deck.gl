@@ -2,12 +2,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-export type LayerOverlayProps = {
+/** Props `MapboxOverlay` reads from a layer in interleaved mode. */
+export type MapboxLayerProps = {
+  /** The slot to draw the layer in, for styles that define slots, such as Mapbox Standard. */
   slot?: 'bottom' | 'middle' | 'top';
+  /**
+   * The id of the map style layer to draw the layer before. Works with styles whose layers the
+   * map lists, such as Streets or a custom style. Mapbox Standard does not list its layers, so
+   * use `slot` there.
+   */
   beforeId?: string;
 };
 
-// Types that offer basic interface compatible with mapbox-gl and maplibre-gl
+// Types that offer basic interface compatible with mapbox-gl
 
 type Listener = (event?: any) => any;
 
@@ -75,9 +82,17 @@ export type MapMouseEvent = {
 };
 
 /**
- * A minimal type that represents Mapbox.Map or Maplibre.Map
+ * A minimal type that represents Mapbox.Map
  * Only losely typed for compatibility
  */
+/** The camera options deck.gl passes to the map's camera methods. */
+export type CameraOptions = {
+  center?: [number, number];
+  zoom?: number;
+  bearing?: number;
+  pitch?: number;
+};
+
 export interface Map extends Evented {
   addControl(control: IControl, position?: ControlPosition);
 
@@ -114,9 +129,13 @@ export interface Map extends Evented {
   getPadding(): PaddingOptions;
   getRenderWorldCopies(): boolean;
 
-  // mapbox v2+, maplibre v3+
+  jumpTo(options: CameraOptions): this;
+  easeTo(options: CameraOptions & {duration?: number}): this;
+  flyTo(options: CameraOptions & {duration?: number}): this;
+
+  // mapbox v2+
   getTerrain?(): any;
-  // mapbox v2+, maplibre v5+
+  // mapbox v2+
   getProjection?(): any;
   // mapbox v2+
   getFreeCameraOptions?(): FreeCameraOptions;

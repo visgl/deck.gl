@@ -100,7 +100,7 @@ fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
     if (!picking_isColorValid(inputs.pickingColor)) {
       discard;
     }
-    return vec4<f32>(inputs.pickingColor, 1.0);
+    return picking_getFragmentOutput(inputs.pickingColor, inputs.position);
   }
 
   fragmentInputs.pbr_vPosition = inputs.pbrPosition;
@@ -108,7 +108,7 @@ fn fragmentMain(inputs: FragmentInputs) -> @location(0) vec4<f32> {
   fragmentInputs.pbr_vUV1 = vec2<f32>(0.0);
   fragmentInputs.pbr_vNormal = inputs.pbrNormal;
 
-  var color = inputs.color * pbr_filterColor(vec4<f32>(0.0));
+  var color = pbr_filterColor(inputs.color);
   color.a *= layer.opacity;
 
   if (picking.isHighlightActive > 0.5) {

@@ -3,8 +3,9 @@
 // Copyright (c) vis.gl contributors
 
 /* global google, document */
-import {Deck, MapView} from '@deck.gl/core';
-import {Matrix4, Vector2} from '@math.gl/core';
+import {Deck, MapView, _getDeviceProps} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
+import {Matrix4, Vector2} from '@math.gl/core/matrix';
 import type {MjolnirGestureEvent, MjolnirPointerEvent} from 'mjolnir.js';
 export const POSITIONING_CONTAINER_ID = 'deck-gl-google-maps-container';
 
@@ -19,17 +20,24 @@ type UserData = {
 /**
  * Get a new deck instance
  * @param map (google.maps.Map) - The parent Map instance
- * @param overlay (google.maps.OverlayView) - A maps Overlay instance
+ * @param pane (HTMLElement) - The element to place the deck container in
  * @param [deck] (Deck) - a previously created instances
  */
 export function createDeckInstance(
   map: google.maps.Map,
-  overlay: google.maps.OverlayView | google.maps.WebGLOverlayView,
+  pane: HTMLElement | null | undefined,
   deck: Deck | null | undefined,
   props
 ): Deck {
   if (deck) {
     if (deck.userData._googleMap === map) {
+      // The pane may be new, e.g. the positioning container of an overlay bound again to the map
+      const parent = deck.props.parent;
+      if (pane && parent && parent.parentElement !== pane) {
+        pane.appendChild(parent);
+      }
+      // Show the layers that removing the previous overlay hid
+      deck.setProps({layerFilter: props.layerFilter ?? null});
       return deck;
     }
     // deck instance was created for a different map
@@ -44,14 +52,18 @@ export function createDeckInstance(
     mouseout: null
   };
 
+  const {gl, ...deckProps} = props;
   const newDeck = new Deck({
-    ...props,
+    ...deckProps,
     // The basemap owns the shared canvas in interleaved mode; Deck only forwards the preferred DPR.
     // In non-interleaved mode this still feeds the luma canvas context that Deck creates.
     useDevicePixels: props.useDevicePixels ?? true,
-    ...(!props.gl && {
+    ...(gl && {device: props.device ?? webgl2Adapter.attach(gl, _getDeviceProps(props))}),
+    ...(!gl && {
       deviceProps: {
         ...props.deviceProps,
+        // Overlay picking APIs are synchronous.
+        type: props.deviceProps?.type ?? 'webgl',
         createCanvasContext: {
           ...(typeof props.deviceProps?.createCanvasContext === 'object'
             ? props.deviceProps.createCanvasContext
@@ -61,7 +73,7 @@ export function createDeckInstance(
       }
     }),
     style: props.interleaved ? null : {pointerEvents: 'none'},
-    parent: getContainer(overlay, props.style),
+    parent: getContainer(pane, props.style),
     views: new MapView({repeat: true}),
     initialViewState: {
       longitude: 0,
@@ -87,25 +99,13 @@ export function createDeckInstance(
 
 // Create a container that will host the deck canvas and tooltip
 function getContainer(
-  overlay: google.maps.OverlayView | google.maps.WebGLOverlayView,
+  pane: HTMLElement | null | undefined,
   style?: Partial<CSSStyleDeclaration>
 ): HTMLElement {
   const container = document.createElement('div');
   container.style.position = 'absolute';
   Object.assign(container.style, style);
-
-  const googleMapsContainer = (overlay.getMap() as google.maps.Map).getDiv();
-
-  // Check if there's a pre-created positioning container (for vector maps)
-  const positioningContainer = googleMapsContainer.querySelector(`#${POSITIONING_CONTAINER_ID}`);
-
-  if (positioningContainer) {
-    // Vector maps (both interleaved and non-interleaved): Use positioning container
-    positioningContainer.appendChild(container);
-  } else if ('getPanes' in overlay) {
-    // Raster maps: Append to overlayLayer pane
-    overlay.getPanes()?.overlayLayer.appendChild(container);
-  }
+  pane?.appendChild(container);
   return container;
 }
 
@@ -125,6 +125,35 @@ export function destroyDeckInstance(deck: Deck) {
   }
 
   deck.finalize();
+  // Deck does not remove a canvas it does not own, such as the `device` prop's
+  deck.props.parent?.remove();
+}
+
+/**
+ * Moves the map's camera to a view state that deck.gl received, such as one set by a widget.
+ * Google Maps has no general camera animation, so transitions jump, as its own zoom buttons do
+ * on vector maps. deck.gl's zoom is one less than Google Maps' zoom.
+ * @param map The map whose camera follows
+ * @param viewState The view state deck.gl was asked to apply
+ */
+export function moveMapToViewState(
+  map: google.maps.Map,
+  viewState: {
+    longitude?: number;
+    latitude?: number;
+    zoom?: number;
+    bearing?: number;
+    pitch?: number;
+  }
+): void {
+  const {longitude, latitude, zoom, bearing, pitch} = viewState;
+  map.moveCamera({
+    ...(longitude !== undefined &&
+      latitude !== undefined && {center: {lat: latitude, lng: longitude}}),
+    ...(zoom !== undefined && {zoom: zoom + 1}),
+    ...(bearing !== undefined && {heading: bearing}),
+    ...(pitch !== undefined && {tilt: pitch})
+  });
 }
 
 /* eslint-disable max-statements */
@@ -155,19 +184,17 @@ export function getViewPropsFromOverlay(map: google.maps.Map, overlay: google.ma
   // google maps places overlays in a container anchored at the map center.
   // the container CSS is manipulated during dragging.
   // We need to update left/top of the deck canvas to match the base map.
-  const centerLngLat = pixelToLngLat(projection, width / 2, height / 2);
-  const centerH = new google.maps.LatLng(0, centerLngLat[0]);
-  const centerContainerPx = projection.fromLatLngToContainerPixel(centerH);
-  const centerDivPx = projection.fromLatLngToDivPixel(centerH);
+  const divOrigin = getDivOrigin(map, projection);
 
-  if (!topRight || !bottomLeft || !centerDivPx || !centerContainerPx) {
+  if (!topRight || !bottomLeft || !divOrigin) {
     return {width, height, left: 0, top: 0};
   }
-  const leftOffset = Math.round(centerDivPx.x - centerContainerPx.x);
-  let topOffset = centerDivPx.y - centerContainerPx.y;
+  const leftOffset = Math.round(-divOrigin.x);
+  let topOffset = -divOrigin.y;
 
-  const topLngLat = pixelToLngLat(projection, width / 2, 0);
-  const bottomLngLat = pixelToLngLat(projection, width / 2, height);
+  const centerLngLat = pixelToLngLat(projection, divOrigin, width / 2, height / 2);
+  const topLngLat = pixelToLngLat(projection, divOrigin, width / 2, 0);
+  const bottomLngLat = pixelToLngLat(projection, divOrigin, width / 2, height);
 
   // Compute fractional center.
   let latitude = centerLngLat[1];
@@ -177,14 +204,14 @@ export function getViewPropsFromOverlay(map: google.maps.Map, overlay: google.ma
   if (Math.abs(latitude) > MAX_LATITUDE) {
     latitude = latitude > 0 ? MAX_LATITUDE : -MAX_LATITUDE;
     const center = new google.maps.LatLng(latitude, longitude);
-    const centerPx = projection.fromLatLngToContainerPixel(center);
+    const centerDivPx = projection.fromLatLngToDivPixel(center);
     // @ts-ignore (TS2531) Object is possibly 'null'
-    topOffset += centerPx.y - height / 2;
+    topOffset += centerDivPx.y + divOrigin.y - height / 2;
   }
   topOffset = Math.round(topOffset);
 
   // Compute fractional bearing
-  const delta = new Vector2(topLngLat).sub(bottomLngLat);
+  const delta = new Vector2(topLngLat).subtract(bottomLngLat);
   let bearing = (180 * delta.verticalAngle()) / Math.PI;
   if (bearing < 0) bearing += 360;
 
@@ -202,7 +229,7 @@ export function getViewPropsFromOverlay(map: google.maps.Map, overlay: google.ma
   } else if (bearing === heading) {
     // Fractional zoom calculation only correct when bearing is not animating
     const viewDiagonal = new Vector2([topRight.x, topRight.y])
-      .sub([bottomLeft.x, bottomLeft.y])
+      .subtract([bottomLeft.x, bottomLeft.y])
       .len();
     const mapDiagonal = new Vector2([width, -height]).len();
     scale = mapDiagonal ? viewDiagonal / mapDiagonal : 1;
@@ -284,20 +311,66 @@ function getMapSize(map: google.maps.Map): {width: number; height: number} {
   };
 }
 
+/**
+ * Google Maps reports container pixels (mouse event pixels, and the div-to-container offset
+ * in MapCanvasProjection) in rendered units, which differ from CSS layout units when the map
+ * or an ancestor has a CSS transform. Returns the rendered / layout size ratio of the map.
+ */
+function getContainerPixelScale(map: google.maps.Map): {x: number; y: number} {
+  const container = map.getDiv().firstChild as HTMLElement | null;
+  if (!container?.offsetWidth || !container.offsetHeight) {
+    return {x: 1, y: 1};
+  }
+  const {width, height} = container.getBoundingClientRect();
+  return {
+    x: width / container.offsetWidth || 1,
+    y: height / container.offsetHeight || 1
+  };
+}
+
+/**
+ * Position of the overlay pane origin (div pixel 0,0) relative to the map container, in CSS
+ * layout pixels. Div pixels are always in layout units, but container pixels add this offset
+ * in rendered units, so it is measured from a single point and scaled back.
+ */
+function getDivOrigin(
+  map: google.maps.Map,
+  projection: google.maps.MapCanvasProjection
+): {x: number; y: number} | null {
+  const center = map.getCenter();
+  if (!center) {
+    return null;
+  }
+  const latLng = new google.maps.LatLng(0, center.lng());
+  const containerPx = projection.fromLatLngToContainerPixel(latLng);
+  const divPx = projection.fromLatLngToDivPixel(latLng);
+  if (!containerPx || !divPx) {
+    return null;
+  }
+  const pixelScale = getContainerPixelScale(map);
+  return {
+    x: (containerPx.x - divPx.x) / pixelScale.x,
+    y: (containerPx.y - divPx.y) / pixelScale.y
+  };
+}
+
+/** Get the coordinates at a container position given in CSS layout pixels */
 function pixelToLngLat(
   projection: google.maps.MapCanvasProjection,
+  divOrigin: {x: number; y: number},
   x: number,
   y: number
 ): [longitude: number, latitude: number] {
-  const point = new google.maps.Point(x, y);
-  const latLng = projection.fromContainerPixelToLatLng(point);
+  const point = new google.maps.Point(x - divOrigin.x, y - divOrigin.y);
+  const latLng = projection.fromDivPixelToLatLng(point);
   // @ts-ignore (TS2531) Object is possibly 'null'
   return [latLng.lng(), latLng.lat()];
 }
 
 function getEventPixel(event, deck: Deck): {x: number; y: number} {
   if (event.pixel) {
-    return event.pixel;
+    const pixelScale = getContainerPixelScale(deck.userData._googleMap);
+    return {x: event.pixel.x / pixelScale.x, y: event.pixel.y / pixelScale.y};
   }
   // event.pixel may not exist when clicking on a POI
   // https://developers.google.com/maps/documentation/javascript/reference/map#MouseEvent

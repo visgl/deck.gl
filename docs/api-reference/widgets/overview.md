@@ -16,6 +16,7 @@ This module contains the following widgets:
 - [CompassWidget](./compass-widget.md)
 - [GeocoderWidget](./geocoder-widget.md)
 - [ScaleWidget](./scale-widget.md)
+- [_LegendWidget](./color-scale-widget.md)
 
 ### View Widgets
 
@@ -63,12 +64,12 @@ new FullscreenWidget();
 ### Include the Standalone Bundle
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-<link href="https://unpkg.com/deck.gl@^9.0.0/dist/stylesheet.css" rel='stylesheet' />
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<link href="https://unpkg.com/deck.gl@^10.0.0/dist/stylesheet.css" rel='stylesheet' />
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/widgets@^9.0.0/dist.min.js"></script>
-<link href="https://unpkg.com/@deck.gl/widgets@^9.0.0/dist/stylesheet.css" rel='stylesheet' />
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/widgets@^10.0.0/dist.min.js"></script>
+<link href="https://unpkg.com/@deck.gl/widgets@^10.0.0/dist/stylesheet.css" rel='stylesheet' />
 ```
 
 ## Using Widgets
@@ -87,7 +88,7 @@ new Deck({
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
   layers: [
-    ...
+    // ...
   ],
   widgets: [
     new ZoomWidget(),
@@ -119,7 +120,7 @@ const widgetTheme = prefersDarkScheme.matches ? DarkGlassTheme : LightGlassTheme
 new Deck({
   initialViewState: INITIAL_VIEW_STATE,
   controller: true,
-  layers: [ ... ],
+  layers: [/* ... */],
   widgets: [
     new ZoomWidget({style: widgetTheme}),
     new CompassWidget({style: widgetTheme}),
@@ -225,13 +226,15 @@ When you provide a state prop (e.g., `themeMode`, `fullscreen`, `time`), the wid
 ```ts
 let themeMode = 'light';
 
-new ThemeWidget({
-  themeMode,
-  onThemeModeChange: (mode) => {
-    themeMode = mode;
-    deck.setProps({widgets: [new ThemeWidget({themeMode, onThemeModeChange: ...})]});
-  }
-})
+function createThemeWidget() {
+  return new ThemeWidget({
+    themeMode,
+    onThemeModeChange: mode => {
+      themeMode = mode;
+      deck.setProps({widgets: [createThemeWidget()]});
+    }
+  });
+}
 ```
 
 ### Reading Widget State
@@ -240,31 +243,47 @@ Widgets with internal state expose getter methods (e.g., `getThemeMode()`, `getF
 
 ## Writing new Widgets
 
-A widget should inherit the `Widget` class. 
+A widget should extend the [`Widget`](../core/widget.md) class.
 Here is a custom widget that shows a spinner while layers are loading:
 
 ```ts
 import {Deck, Widget} from '@deck.gl/core';
+import type {Layer, WidgetProps, WidgetPlacement} from '@deck.gl/core';
 
-class LoadingIndicator extends Widget {
-  element?: HTMLDivElement;
-  size: number;
+type LoadingIndicatorProps = WidgetProps & {
+  placement?: WidgetPlacement;
+  size?: number;
+};
 
-  constructor(options: {
-    size: number;
-  }) {
-    this.size = options.size;
+class LoadingIndicator extends Widget<LoadingIndicatorProps> {
+  static defaultProps: Required<LoadingIndicatorProps> = {
+    ...Widget.defaultProps,
+    id: 'loading-indicator',
+    placement: 'top-left',
+    size: 32
+  };
+
+  className = 'spinner';
+  placement: WidgetPlacement = 'top-left';
+  loading = false;
+
+  constructor(props: LoadingIndicatorProps = {}) {
+    super(props);
+    this.placement = this.props.placement;
   }
 
   onRenderHTML(el: HTMLElement) {
-    el.className = 'spinner';
-    el.style.width = `${this.size}px`;
+    el.style.width = `${this.props.size}px`;
+    el.style.display = this.loading ? 'block' : 'none';
     // TODO - create animation for .spinner in the CSS stylesheet
   }
 
-  onRedraw({layers}) {
-    const isVisible = layers.some(layer => !layer.isLoaded);
-    this.rootElement.style.display = isVisible ? 'block' : 'none';
+  onRedraw({layers}: {layers: Layer[]}) {
+    const loading = layers.some(layer => !layer.isLoaded);
+    if (loading !== this.loading) {
+      this.loading = loading;
+      this.updateHTML();
+    }
   }
 }
 
@@ -272,6 +291,8 @@ new Deck({
   widgets: [new LoadingIndicator({size: 48})]
 });
 ```
+
+For a full walk-through of the widget lifecycle, styling, and using Preact or React to render widget UI, see the [Writing Custom Widgets](../../developer-guide/custom-widgets/README.md) developer guide.
 
 ## Tooltips
 
