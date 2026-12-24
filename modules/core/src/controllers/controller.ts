@@ -90,14 +90,14 @@ export type ControllerOptions = {
   /** Drag behavior without pressing function keys, one of `pan` and `rotate`. */
   dragMode?: 'pan' | 'rotate';
   /**
-   * Globe navigation behavior. `'map'` preserves bearing while panning and zooming;
+   * Globe navigation behavior. `'map'` preserves bearing while panning and zooming.
    * `'ball'` rotates the camera frame freely through the poles. Default `'map'`.
    * Only used by GlobeController. Explicit rotation gestures are unchanged.
    */
   navigation?: 'map' | 'ball';
   /** Screen position that remains fixed while zooming. Default `'pointer'`. */
   zoomAround?: 'center' | 'pointer';
-  /** Enable inertia after pointer panning/rotation and trackpad pinch. Touch pinch ends at the last live zoom to avoid lift-frame jumps. If a number is provided, indicates the duration of time over which the velocity reduces to zero, in milliseconds. Default `false`. */
+  /** Enable inertia after panning/pinching. If a number is provided, indicates the duration of time over which the velocity reduces to zero, in milliseconds. Default `false`. */
   inertia?: boolean | number;
   /** Bounding box of content that the controller is constrained in */
   maxBounds?:
@@ -485,7 +485,7 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
     this.state = {};
     this._controllerState = undefined;
     this._panMove = false;
-    this._multiPanMode = null;
+    this._resetMultiPan();
     this._doubleClickDragAnchor = null;
     if (this._eventStartBlocked) {
       clearTimeout(this._eventStartBlocked);
@@ -500,7 +500,13 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
     });
   }
 
-  /** Experimental. The destination of the active view state transition, or null. */
+  /** Experimental. Returns the destination and remaining time of the active transition, or null. */
+  _getTransitionTarget(): TransitionTarget | null {
+    // Honor overrides of the method shipped in v10 alpha.
+    return this.getTransitionTarget();
+  }
+
+  /** @deprecated Use _getTransitionTarget() to read the active transition destination. */
   getTransitionTarget(): TransitionTarget | null {
     return this.transitionManager.getTransitionTarget();
   }
@@ -940,17 +946,7 @@ export default abstract class Controller<ControllerState extends IViewState<Cont
     }
     const {inertia} = this;
     const {_lastPinchEvent} = pinchEventWorkaround;
-    // Touch pinch-end commonly carries a noisy final scale as fingers lift.
-    // Applying inertia to that frame can fling the zoom and blocks the next
-    // gesture for the full inertia duration. Trackpad pinch inertia is stable.
-    const isTouchPinch = event.pointerType === 'touch';
-    if (
-      this.touchZoom &&
-      inertia &&
-      !isTouchPinch &&
-      _lastPinchEvent &&
-      event.scale !== _lastPinchEvent.scale
-    ) {
+    if (this.touchZoom && inertia && _lastPinchEvent && event.scale !== _lastPinchEvent.scale) {
       const pos = this.getCenter(event);
       const zoomPosition = this.getZoomPosition(pos);
       let newControllerState = this.controllerState.rotateEnd();

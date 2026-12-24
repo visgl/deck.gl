@@ -56,6 +56,8 @@ export type AttributeOptions = DataColumnOptions<{
   transition?: boolean | Partial<TransitionSettings>;
   stepMode?: 'vertex' | 'instance' | 'dynamic';
   noAlloc?: boolean;
+  /** @internal Extra scalar values to upload when a finite update reaches the last instance. */
+  endPadding?: number;
   /**
    * @internal
    * WebGPU-only hint to publish compatible CPU-backed attributes through one shared vertex
@@ -241,7 +243,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
 
     const {
       state: {updateRanges},
-      settings: {update, noAlloc}
+      settings: {update, noAlloc, endPadding}
     } = this;
 
     let updated = true;
@@ -274,12 +276,15 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       } else {
         for (const [startRow, endRow] of updateRanges) {
           const startOffset = Number.isFinite(startRow) ? this.getVertexOffset(startRow) : 0;
-          const endOffset = Number.isFinite(endRow)
+          let endOffset = Number.isFinite(endRow)
             ? this.getVertexOffset(endRow)
             : noAlloc || !Number.isFinite(numInstances)
               ? this.value.length
               : numInstances * this.size;
 
+          if (endPadding && endOffset === numInstances * this.size) {
+            endOffset = Math.min(endOffset + endPadding, this.value.length);
+          }
           super.updateSubBuffer({startOffset, endOffset});
         }
       }

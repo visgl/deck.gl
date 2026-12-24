@@ -2,28 +2,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-// NOTE: To use this example standalone (e.g. outside of deck.gl repo)
-// delete the local development overrides at the bottom of this file
-
 const webpack = require('webpack');
-const {addHarpWebpackConfig} = require('@here/harp-webpack-utils/scripts/HarpWebpackConfig');
+const HtmlPlugin = require('html-webpack-plugin');
 
-let config = {
-  mode: 'development',
-
-  entry: {
-    app: './app.js'
+/** Compiler settings shared by the map page and its decoder worker. */
+const baseConfig = {
+  devtool: 'source-map',
+  output: {filename: '[name].bundle.js'},
+  resolve: {extensions: ['.web.ts', '.ts', '.tsx', '.webpack.js', '.web.js', '.js']},
+  module: {
+    rules: [{test: /\.tsx?$/, exclude: /node_modules/, loader: 'ts-loader'}]
   },
-
-  // Optional: Enables reading mapbox token from environment variable
-  plugins: [new webpack.EnvironmentPlugin(['HereApiKey'])]
+  performance: {hints: false}
 };
 
-config = addHarpWebpackConfig(config, {
-  mainEntry: './app.js',
-  decoderEntry: './decoder.js',
-  htmlTemplate: './index.html'
-});
-
-// This line enables bundling against src in this repo rather than installed module
-module.exports = config;
+module.exports = [
+  {
+    ...baseConfig,
+    name: 'mapview',
+    entry: {mapview: './app.ts'},
+    plugins: [
+      new webpack.EnvironmentPlugin(['HereApiKey']),
+      new HtmlPlugin({template: './index.html'})
+    ]
+  },
+  {
+    ...baseConfig,
+    name: 'decoder',
+    target: 'webworker',
+    entry: {decoder: './decoder.ts'}
+  }
+];

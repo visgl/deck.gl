@@ -7,15 +7,18 @@ import {GlobeController, GlobeView, GlobeViewport} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import {Globe} from '@deck.gl/core/viewports/globe-util';
 import {Timeline} from '@luma.gl/engine';
-import {MAX_LATITUDE} from '@math.gl/web-mercator';
+import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 import {createTestController} from './test-controller';
 
-type Navigation = 'map' | 'ball';
+/** Camera properties used to compare consecutive frames. */
 type ViewState = {longitude: number; latitude: number; bearing?: number};
 
+/** Starting camera centered in the northern hemisphere. */
 const VIEW_STATE = {width: 800, height: 600, longitude: 0, latitude: 75, zoom: 0, bearing: 0};
+/** Controller state constructor for checking gestures without a running transition. */
 const GlobeState = new GlobeController({} as any).ControllerState;
 
+/** Generate a pointer or pinch event in viewport pixels. */
 const makeEvent = (type: string, x = 400, y = 300, props = {}) => ({
   type,
   pointerType: type.startsWith('pinch') ? 'touch' : 'mouse',
@@ -32,12 +35,14 @@ const makeEvent = (type: string, x = 400, y = 300, props = {}) => ({
   ...props
 });
 
+/** Create a controller and apply emitted camera updates. */
 const makeController = (controller: object, viewState = {}) =>
   createTestController({
     view: new GlobeView({controller}),
     initialViewState: {...VIEW_STATE, ...viewState}
   });
 
+/** Drag from the screen center to the given pixel. */
 const drag = (controller, [x, y] = [480, 340]) => {
   controller.handleEvent(makeEvent('panstart'));
   controller.handleEvent(makeEvent('panmove', x, y));
@@ -398,19 +403,45 @@ test('GlobeController navigation change reports the view state on screen', () =>
   expect(displayed.longitude).not.toBeCloseTo(props.longitude, 3);
 
   updates.length = 0;
-  controller.setProps({...props, ...displayed, navigation: 'map'});
+  controller.setProps({...props, navigation: 'map'});
   expect(updates).toHaveLength(1);
   const {oldViewState, viewState} = updates[0];
   for (const key of ['longitude', 'latitude', 'zoom', 'bearing']) {
     expect(oldViewState[key], key).toBeCloseTo(displayed[key], 10);
+    expect(viewState[key], key).toBeCloseTo(displayed[key], 10);
   }
+  expect(controller.transitionManager.transition.inProgress).toBe(false);
   expect([oldViewState.navigation, viewState.navigation]).toEqual(['ball', 'map']);
   controller.finalize();
+});
 
-  // Switching to map navigation moves a camera beyond the latitude limit back inside it.
-  const polar = makeController({navigation: 'ball'}, {latitude: 89, zoom: 3});
-  polar.setProps({...polar.props, navigation: 'map'});
-  expect(polar.props.latitude).toBeCloseTo(MAX_LATITUDE);
+test.each([-90, 90])(
+  'GlobeController map navigation starts at latitude %s without jumping',
+  latitude => {
+    for (const zoomAround of ['center', 'pointer']) {
+      const controller = makeController({zoomAround}, {latitude, zoom: 2});
+      controller.handleEvent(makeEvent('wheel'));
+      expect(controller.props.latitude, 'center zoom preserves the pole').toBeCloseTo(latitude, 8);
+      expect(controller.props.zoom).not.toBeCloseTo(2);
+      controller.handleEvent(makeEvent('panstart'));
+      controller.handleEvent(makeEvent('panmove', 400, 300 - Math.sign(latitude) * 10));
+      expect(Math.abs(controller.props.latitude), 'drag moves away from the pole').toBeLessThan(90);
+      expect(Math.abs(controller.props.latitude), 'no jump to the latitude limit').toBeGreaterThan(
+        89
+      );
+      expect(controller.props.longitude).toBeCloseTo(0, 8);
+      controller.handleEvent(makeEvent('panmove', 400, 300 + Math.sign(latitude) * 10));
+      expect(controller.props.latitude, 'drag stops at the pole').toBeCloseTo(latitude, 8);
+      controller.finalize();
+    }
+  }
+);
+
+test('GlobeController keeps the polar camera when switching to map navigation', () => {
+  const controller = makeController({navigation: 'ball'}, {latitude: 89, zoom: 3, bearing: 45});
+  controller.setProps({...controller.props, navigation: 'map'});
+  expect(controller.props.latitude).toBeCloseTo(89, 8);
+  controller.finalize();
 });
 
 test.each([true, {inertia: true}] as const)(

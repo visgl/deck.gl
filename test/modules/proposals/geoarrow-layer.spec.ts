@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, OrthographicView} from '@deck.gl/core';
+import {Deck, MapView, OrthographicView} from '@deck.gl/core';
 import {ClipExtension} from '@deck.gl/extensions';
 import {Matrix4} from '@math.gl/core/matrix';
 import {device as webglDevice} from '@deck.gl/test-utils/vitest';
@@ -15,7 +15,10 @@ import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Field, Schema, Table, tableFromArrays} from 'apache-arrow';
 import {expect, test} from 'vitest';
 import {ArrowPolygonLayer} from '../../../modules/proposals/src/layers/arrow-polygon-layer';
-import {GeoArrowLayer} from '../../../modules/proposals/src/layers/geoarrow-layer';
+import {
+  GeoArrowLayer,
+  StorageGeoArrowLayer
+} from '../../../modules/proposals/src/layers/geoarrow-layer';
 
 /** Builds a mixed source with a null row before the visible features. */
 function makeSource() {
@@ -324,3 +327,103 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     }
   );
 }
+
+const storageCases = [
+  {
+    type: 'geoarrow.polygon',
+    mapView: true,
+    outside: 'POLYGON ((-90 36, -89 36, -89 37, -90 37, -90 36))',
+    inside:
+      'POLYGON ((-123 37, -121 37, -121 39, -123 39, -123 37), (-121.85 38, -121.85 38.2, -121.65 38.2, -121.65 38, -121.85 38))'
+  },
+  {type: 'geoarrow.point', outside: 'POINT (100 100)', inside: 'POINT (0 0)'},
+  {
+    type: 'geoarrow.linestring',
+    outside: 'LINESTRING (100 100, 120 100)',
+    inside: 'LINESTRING (-10 0, 10 0)'
+  },
+  {
+    type: 'geoarrow.polygon',
+    outside: 'POLYGON ((100 100, 120 100, 120 120, 100 120, 100 100))',
+    inside: 'POLYGON ((-10 -10, 10 -10, 10 10, -10 10, -10 -10), (3 3, 3 7, 7 7, 7 3, 3 3))'
+  },
+  {
+    type: 'geoarrow.multipolygon',
+    outside: 'MULTIPOLYGON (((100 100, 120 100, 120 120, 100 120, 100 100)))',
+    inside: 'MULTIPOLYGON (((-10 -10, 10 -10, 10 10, -10 10, -10 -10)))'
+  }
+] as const;
+
+test.for(storageCases)(
+  'StorageGeoArrowLayer renders $type and picks across batches',
+  async (testCase, {skip}) => {
+    const {type, outside, inside} = testCase;
+    const mapView = 'mapView' in testCase;
+    const device = await getWebGPUTestDevice('core');
+    if (!device) return skip();
+
+    const rows = tableFromArrays({geometry: [outside, inside], label: ['outside', 'inside']});
+    const field = rows.schema.fields[0];
+    const schema = new Schema([
+      new Field(field.name, field.type, true, new Map([['ARROW:extension:name', 'geoarrow.wkt']])),
+      rows.schema.fields[1]
+    ]);
+    const wkt = new Table(schema, rows.batches);
+    const native = convertGeoArrowGeometry(wkt, type);
+    const data = native.slice(0, 1).concat(native.slice(1));
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const errors: Error[] = [];
+    const layer = new StorageGeoArrowLayer({
+      id: 'storage',
+      data,
+      getRadius: 6,
+      widths: 4,
+      pickable: true
+    });
+    const deck = new Deck({
+      device,
+      parent,
+      width: 64,
+      height: 64,
+      useDevicePixels: false,
+      views: mapView ? new MapView() : new OrthographicView({near: -1000, far: 100}),
+      initialViewState: mapView
+        ? {longitude: -122, latitude: 38, zoom: 6, pitch: 50, bearing: 25}
+        : {target: [0, 0, 0], zoom: 0},
+      layers: [layer],
+      onError: error => errors.push(error)
+    });
+
+    try {
+      await expect
+        .poll(
+          async () => {
+            expect(errors.map(error => error.message)).toEqual([]);
+            const info = await deck.pickObjectAsync({x: 32, y: 32});
+            return info && [info.index, info.object?.label];
+          },
+          {timeout: 15_000}
+        )
+        .toEqual([1, 'inside']);
+      const drawable = layer.context.layerManager
+        .getLayers()
+        .find(sublayer => sublayer.id.startsWith(layer.id + '-') && !sublayer.isComposite)!;
+      drawable.disablePickingIndex(1);
+      expect(await deck.pickObjectAsync({x: 32, y: 32})).toBeNull();
+      drawable.restorePickingColors();
+      expect((await deck.pickObjectAsync({x: 32, y: 32}))?.index).toBe(1);
+      if (type === 'geoarrow.polygon') {
+        const [x, y] = deck.getViewports()[0].project(mapView ? [-121.75, 38.1] : [5, 5]);
+        expect(await deck.pickObjectAsync({x: Math.round(x), y: Math.round(y)})).toBeNull();
+        const styled = new StorageGeoArrowLayer({id: layer.id, data, stroked: true});
+        deck.setProps({layers: [styled]});
+        await expect.poll(() => errors[0]?.message).toContain('cannot render geoarrow.polygon');
+        expect(styled.getSubLayers()).toHaveLength(0);
+      }
+    } finally {
+      deck.finalize();
+      parent.remove();
+    }
+  }
+);

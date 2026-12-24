@@ -68,27 +68,28 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {BitmapLayer} from '@deck.gl/layers';
+import {BitmapLayer} from '@deck.gl/react/layers';
 import type {BitmapLayerPickingInfo} from '@deck.gl/layers';
 
 function App() {
-  const layer = new BitmapLayer({
-    id: 'BitmapLayer',
-    bounds: [-122.519, 37.7045, -122.355, 37.829],
-    image: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-districts.png',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({bitmap}: BitmapLayerPickingInfo) => bitmap && `${bitmap.pixel}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({bitmap}: BitmapLayerPickingInfo) => bitmap && `${bitmap.pixel}`}
+    >
+      <BitmapLayer
+        id="BitmapLayer"
+        bounds={[-122.519, 37.7045, -122.355, 37.829]}
+        image="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-districts.png"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -111,16 +112,16 @@ npm install @deck.gl/core @deck.gl/layers
 import {BitmapLayer} from '@deck.gl/layers';
 import type {BitmapLayerProps, BitmapLayerPickingInfo} from '@deck.gl/layers';
 
-new BitmapLayer(...props: BitmapLayerProps);
+new BitmapLayer(...props: BitmapLayerProps[]);
 ```
 
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -260,7 +261,7 @@ Maximum sampled projection error in meters when a preprojecting view bends the i
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [ImageLoader](https://loaders.gl/modules/images/docs/api-reference/image-loader) if the `image` prop is an URL
+- [ImageLoader](https://loaders.gl/docs/modules/images/api-reference/image-loader) if the `image` prop is an URL
 
 #### `textureParameters` (object) {#textureparameters}
 
@@ -344,26 +345,40 @@ The [picking info](../../developer-guide/interactivity.md#the-pickinginfo-object
 
 Note that the `bitmap` field can be `null` if on mouse leave or if the bitmap has not yet loaded.
 
-The following code reads the picked pixel color from the bitmap when the layer is clicked:
+This WebGL example copies one RGBA8 pixel into a readback buffer on click. Readback can stall rendering, so avoid doing this on every pointer move. For WebGPU, supply an image texture created with `Texture.COPY_SRC` in its usage flags.
 
 ```ts
+import {BitmapLayer, type BitmapLayerPickingInfo} from '@deck.gl/layers';
+import {Buffer, Texture} from '@luma.gl/core';
+
+async function readPixel(texture: Texture, [x, y]: [number, number]) {
+  const region = {x, y, width: 1, height: 1};
+  const {byteLength} = texture.computeMemoryLayout(region);
+  const buffer = texture.device.createBuffer({
+    byteLength,
+    usage: Buffer.COPY_DST | Buffer.MAP_READ
+  });
+  try {
+    texture.readBuffer(region, buffer);
+    const bytes = await buffer.readAsync();
+    return Array.from(bytes.subarray(0, 4));
+  } finally {
+    buffer.destroy();
+  }
+}
+
 new BitmapLayer({
   image: './my-image.png',
   bounds: [-122.45, 37.75, -122.43, 37.78],
   pickable: true,
-  onClick: ({bitmap, layer}) => {
-    if (bitmap) {
-      const {device} = layer.context;
-      const pixelColor = device.readPixelsToArrayWebGL(layer.props.image, {
-        sourceX: bitmap.pixel[0],
-        sourceY: bitmap.pixel[1],
-        sourceWidth: 1,
-        sourceHeight: 1
-      });
-      console.log('Color at picked pixel:', pixelColor);
+  onClick: info => {
+    const {bitmap, layer} = info as BitmapLayerPickingInfo;
+    const image = layer instanceof BitmapLayer && layer.props.image;
+    if (bitmap && image instanceof Texture) {
+      readPixel(image, bitmap.pixel).then(console.log).catch(console.error);
     }
   }
-})
+});
 ```
 
 ## Source

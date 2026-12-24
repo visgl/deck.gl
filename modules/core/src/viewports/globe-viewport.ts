@@ -16,9 +16,9 @@ export {zoomAdjust} from './globe-util';
 const DEGREES_TO_RADIANS = Math.PI / 180;
 const RADIANS_TO_DEGREES = 180 / Math.PI;
 export const GLOBE_RADIUS = 256;
-// Pointer correction depends on distance from the screen-space limb, not latitude.
-// Smoothly release edge and off-globe anchors so they converge to center without a snap.
+/** Fraction of the globe radius where pointer zoom starts easing toward the center. */
 const GLOBE_ZOOM_ANCHOR_DAMPING_START_RATIO = 0.75;
+/** Distance in globe radii where pointer zoom falls back to center zoom. */
 const GLOBE_ZOOM_ANCHOR_MAX_DISTANCE_RATIO = 1.15;
 
 /**
@@ -381,6 +381,7 @@ export default class GlobeViewport extends Viewport {
   /**
    * Pan the globe to place geographic coordinates at a screen pixel.
    * When `dragStartPosition` is supplied, applies the delta-based movement used by globe dragging.
+   * Zoom anchors ease toward the center near the edge of the globe and stop at the latitude limit.
    * @param coordinates - Geographic anchor, or the starting longitude, latitude and zoom.
    * @param screenPosition - Current screen position.
    * @param dragStartPosition - Screen position where a drag started.

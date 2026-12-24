@@ -97,7 +97,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {ScenegraphLayer} from '@deck.gl/mesh-layers';
+import {ScenegraphLayer} from '@deck.gl/react/mesh-layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type BartStation = {
@@ -106,31 +106,31 @@ type BartStation = {
 };
 
 function App() {
-  const layer = new ScenegraphLayer<BartStation>({
-    id: 'ScenegraphLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
-    
-    getPosition: (d: BartStation) => d.coordinates,
-    getOrientation: (d: BartStation) => [0, Math.random() * 180, 90],
-    scenegraph: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxAnimated/glTF-Binary/BoxAnimated.glb',
-    sizeScale: 500,
-    _animations: {
-      '*': {speed: 5}
-    },
-    _lighting: 'pbr',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    >
+      <ScenegraphLayer<BartStation>
+        id="ScenegraphLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
+        getPosition={(d: BartStation) => d.coordinates}
+        getOrientation={(d: BartStation) => [0, Math.random() * 180, 90]}
+        scenegraph="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxAnimated/glTF-Binary/BoxAnimated.glb"
+        sizeScale={500}
+        _animations={{
+          '*': {speed: 5}
+        }}
+        _lighting="pbr"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -179,10 +179,10 @@ new ScenegraphLayer<DataT>(...props: ScenegraphLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -209,7 +209,7 @@ The layer calls `destroy()` on the scene root when it is replaced or the layer i
 
 On top of the [default options](../core/layer.md#loadoptions), also accepts options for the following loaders:
 
-- [GLTFLoader](https://loaders.gl/modules/gltf/docs/api-reference/gltf-loader) if the `scenegraph` prop is an URL
+- [GLTFLoader](https://loaders.gl/docs/modules/gltf/api-reference/gltf-loader) if the `scenegraph` prop is an URL
 
 
 ### Render Options

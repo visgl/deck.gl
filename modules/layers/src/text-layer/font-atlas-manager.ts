@@ -5,7 +5,8 @@
 import {
   buildBitmapFontAtlas,
   buildSdfFontAtlas,
-  buildBrowserFontAtlas
+  buildBrowserFontAtlas,
+  MAX_CANVAS_WIDTH
 } from '@luma.gl/engine/text/fonts';
 
 import {log} from '@deck.gl/core';
@@ -71,7 +72,7 @@ export type FontSettings = {
    * @default 64
    */
   fontSize?: number;
-  /** Whitespace buffer around each side of the character. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters.
+  /** Whitespace buffer around each side of the character. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters. With `sdf: true`, the atlas raises smaller buffers toward `ceil(radius * (1 - cutoff))` pixels (9 with the defaults). Automatic padding is capped by the atlas width and glyph size, so extreme settings can still clip the distance field.
    * @default 4
    */
   buffer?: number;
@@ -228,16 +229,18 @@ export default class FontAtlasManager {
       ...this.props,
       characterSet: new Set([...Object.keys(cachedFontAtlas?.mapping ?? {}), ...characterSet])
     };
+    // Luma's built-in SDF renderer computes its own padding. Custom renderers need it here.
+    const customBuffer = this._getFontRenderer ? getGlyphPadding(settings) : settings.buffer;
     const atlas = this._getFontRenderer
       ? buildBrowserFontAtlas({
-          settings,
+          settings: {...settings, buffer: customBuffer},
           cacheKey: `deck.gl ${this._key}`,
           renderSettings: {
             mode: settings.sdf ? 'sdf' : 'bitmap',
             threshold: settings.cutoff,
             smoothing: settings.smoothing
           },
-          createRenderer: () => this._getFontRenderer!(this.props)
+          createRenderer: () => this._getFontRenderer!({...this.props, buffer: customBuffer})
         })
       : settings.sdf
         ? buildSdfFontAtlas(settings)
@@ -261,4 +264,21 @@ export default class FontAtlasManager {
     }
     return `${fontFamily} ${fontWeight} ${fontSize} ${buffer}`;
   }
+}
+
+/**
+ * Space to reserve around each glyph in the atlas. A signed distance field extends
+ * `radius * (1 - cutoff)` pixels beyond the glyph edge before reaching zero. Outlines are drawn
+ * inside that range, so a smaller padding clips them at the edges of the glyph frame.
+ * The padding is capped so that the widest bitmap TinySDF can draw still fits the atlas width.
+ * TinySDF clips glyphs to `fontSize + 3 * padding` pixels and adds `padding` on each side, so
+ * its bitmaps are at most `fontSize + 5 * padding` pixels wide.
+ */
+function getGlyphPadding({sdf, buffer, radius, cutoff, fontSize}: Required<FontSettings>): number {
+  if (!sdf) {
+    return buffer;
+  }
+  const fieldPadding = Math.ceil(radius * (1 - cutoff));
+  const maxPadding = Math.floor((MAX_CANVAS_WIDTH - fontSize) / 5);
+  return Math.max(buffer, Math.min(fieldPadding, maxPadding));
 }

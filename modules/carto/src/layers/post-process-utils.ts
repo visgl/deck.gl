@@ -183,11 +183,11 @@ export function PostProcessModifier<T extends Constructor<DrawableCompositeLayer
 
       // Apply post process effect
       const [inputBuffer, swapBuffer] = this.internalState.renderBuffers;
-      const {framebuffer: target} = this.context.renderPass.props;
+      const {framebuffer} = this.context.renderPass.props;
       this.internalState.postProcess.postRender({
         inputBuffer,
         swapBuffer,
-        target
+        framebuffer
       } as PostRenderOptions);
 
       this.internalState.renderInProgress = false;
