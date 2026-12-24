@@ -1,6 +1,6 @@
 # GlobeViewport
 
-The `GlobeViewport` class takes globe view states (`latitude`, `longitude`, `zoom`, `bearing`, and `pitch`), and performs projections between world and screen coordinates. It is a helper class for visualizing the earth as a 3D globe.
+The `GlobeViewport` class takes globe view states (`latitude`, `longitude`, `zoom`, `bearing`, `pitch`, and `roll`), and performs projections between world and screen coordinates. It is a helper class for visualizing the earth as a 3D globe.
 
 ## Usage
 
@@ -25,7 +25,7 @@ viewport.project([-122.45, 37.78]);
 ## Constructor
 
 ```js
-new GlobeViewport({width, height, longitude, latitude, zoom, bearing, pitch});
+new GlobeViewport({width, height, longitude, latitude, zoom, bearing, pitch, roll});
 ```
 
 Parameters:
@@ -42,6 +42,7 @@ Parameters:
   + `zoom` (number, optional) - Map zoom (scale is calculated as `2^zoom`). Default to `11`.
   + `bearing` (number, optional) - Bearing angle in degrees. Default to `0`.
   + `pitch` (number, optional) - Pitch angle in degrees. Default to `0`.
+  + `roll` (number, optional) - Camera rotation around the forward axis in degrees, applied after pitch and bearing. Positive values rotate the image counter-clockwise on screen. Default `0`.
   + `altitude` (number, optional) - Altitude of camera, 1 unit equals to the height of the viewport. Default to `1.5`.
 
   projection matrix arguments:
@@ -59,6 +60,12 @@ Inherits all [Viewport methods](./viewport.md#methods).
 ## Methods
 
 Inherits all methods from [Viewport](./viewport.md).
+
+#### `getBounds` {#getbounds}
+
+[`getBounds({z})`](./viewport.md#getbounds) returns `[west, south, east, north]` for the visible part of the globe at elevation `z` in meters. The default elevation is `0`.
+
+Longitudes stay continuous around the view center. A view across the antimeridian can return an eastern longitude above 180° or a western longitude below −180°. When a pole is visible, the bounds span all 360° of longitude.
 
 #### `project` {#project}
 

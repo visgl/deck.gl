@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import TransitionManager from '@deck.gl/core/controllers/transition-manager';
 import {MapState} from '@deck.gl/core/controllers/map-controller';
+import ViewManager from '@deck.gl/core/lib/view-manager';
 import {Timeline} from '@luma.gl/engine';
 import {config} from '@math.gl/core/matrix';
-import {LinearInterpolator, FlyToInterpolator, WebMercatorViewport} from '@deck.gl/core';
+import {LinearInterpolator, FlyToInterpolator, MapView, WebMercatorViewport} from '@deck.gl/core';
 
 const makeViewport = (props: Record<string, any>) => new WebMercatorViewport(props);
 
@@ -156,6 +157,34 @@ test('TransitionManager#processViewStateChange', () => {
     });
   });
 });
+
+for (const transitionInterpolator of [new LinearInterpolator(), new FlyToInterpolator()]) {
+  test(`${transitionInterpolator.constructor.name} starts only when the camera changes`, () => {
+    const viewState = {longitude: 0, latitude: 0, zoom: 5};
+    const manager = new ViewManager({
+      timeline: new Timeline(),
+      eventManager: null,
+      views: [new MapView({controller: true})],
+      viewState,
+      width: 800,
+      height: 600
+    });
+    const onTransitionStart = vi.fn();
+    const target = {
+      ...viewState,
+      transitionInterpolator,
+      transitionDuration: 300,
+      onTransitionStart
+    };
+
+    manager.setProps({viewState: target});
+    manager.setProps({viewState: {...target, bearing: 0, pitch: 0, roll: 0}});
+    expect(onTransitionStart).not.toHaveBeenCalled();
+    manager.setProps({viewState: {...target, roll: 30}});
+    expect(onTransitionStart).toHaveBeenCalledOnce();
+    manager.finalize();
+  });
+}
 
 test('TransitionManager#callbacks', () => {
   const oldEpsilon = config.EPSILON;

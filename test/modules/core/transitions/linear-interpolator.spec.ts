@@ -36,7 +36,7 @@ const TEST_CASES = [
       end: {longitude: -74, latitude: 40.7, zoom: 11, pitch: undefined, bearing: 10}
     },
     transition: {
-      0.5: {longitude: -98.225, latitude: 39.24, zoom: 11.5, pitch: 0, bearing: 5}
+      0.5: {longitude: -98.225, latitude: 39.24, zoom: 11.5, pitch: 0, bearing: 5, roll: 0}
     }
   },
   {
@@ -60,6 +60,24 @@ test('LinearInterpolator#constructor', () => {
   expect(interpolator._propsToCompare, '_propsToCompare is set').toEqual(['width', 'height']);
   expect(interpolator._propsToExtract, '_propsToExtract is set').toEqual(['width', 'height']);
   expect(interpolator._requiredProps, '_requiredProps is set').toEqual(['width', 'height']);
+});
+
+test('LinearInterpolator keeps required and custom comparisons strict', () => {
+  const required = new LinearInterpolator(['roll']);
+  expect(required.arePropsEqual({}, {})).toBe(false);
+  expect(required.arePropsEqual({}, {roll: 0})).toBe(false);
+  expect(() => required.initializeProps({}, {roll: 0})).toThrow();
+
+  const custom = new LinearInterpolator({transitionProps: {compare: ['radius']}});
+  expect(custom.arePropsEqual({}, {radius: 0})).toBe(false);
+  expect(custom.arePropsEqual({radius: 10}, {radius: 10, roll: 45})).toBe(true);
+});
+
+test('LinearInterpolator uses a zero vector for optional position', () => {
+  const interpolator = new LinearInterpolator({transitionProps: {compare: ['position']}});
+  expect(interpolator.arePropsEqual({}, {position: [0, 0, 0]})).toBe(true);
+  expect(interpolator.arePropsEqual({}, {position: [0, 0, 2]})).toBe(false);
+  expect(interpolator.interpolateProps({}, {position: [0, 0, 2]}, 0.5).position).toEqual([0, 0, 1]);
 });
 
 test('LinearInterpolator#initializeProps', () => {

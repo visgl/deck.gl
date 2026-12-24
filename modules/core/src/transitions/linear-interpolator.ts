@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import TransitionInterpolator from './transition-interpolator';
+import TransitionInterpolator, {MAP_TRANSITION_DEFAULTS} from './transition-interpolator';
 import {lerp} from '@math.gl/core/matrix';
 
 import type Viewport from '../viewports/viewport';
 
-const DEFAULT_PROPS = ['longitude', 'latitude', 'zoom', 'bearing', 'pitch'];
+/** Map camera properties compared and interpolated when no property list is supplied. */
+const DEFAULT_PROPS = ['longitude', 'latitude', 'zoom', 'bearing', 'pitch', 'roll'];
+/** Camera properties that have no default during a map transition. */
 const DEFAULT_REQUIRED_PROPS = ['longitude', 'latitude', 'zoom'];
 
 type PropsWithAnchor = {
@@ -20,6 +22,9 @@ type PropsWithAnchor = {
  * Performs linear interpolation of two view states.
  */
 export default class LinearInterpolator extends TransitionInterpolator {
+  /** Camera defaults apply only to optional props in the selected list. */
+  protected _propDefaults = MAP_TRANSITION_DEFAULTS;
+
   opts: {
     around?: number[];
     makeViewport?: (props: Record<string, any>) => Viewport;
@@ -91,6 +96,7 @@ export default class LinearInterpolator extends TransitionInterpolator {
     return result;
   }
 
+  /** Interpolates the selected props and keeps an optional screen anchor fixed. */
   interpolateProps(
     startProps: PropsWithAnchor,
     endProps: PropsWithAnchor,
@@ -98,7 +104,12 @@ export default class LinearInterpolator extends TransitionInterpolator {
   ): Record<string, any> {
     const propsInTransition = {};
     for (const key of this._propsToExtract) {
-      propsInTransition[key] = lerp(startProps[key] || 0, endProps[key] || 0, t);
+      const defaultValue = this._propDefaults[key] ?? 0;
+      propsInTransition[key] = lerp(
+        startProps[key] ?? defaultValue,
+        endProps[key] ?? defaultValue,
+        t
+      );
     }
 
     if (endProps.aroundPosition && this.opts.makeViewport) {

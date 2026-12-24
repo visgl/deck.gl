@@ -94,6 +94,7 @@ class GlobeState extends MapState {
     }) as GlobeState;
   }
 
+  /** Rotate the globe along the screen axes, accounting for camera roll. */
   pan({pos, startPos}: {pos: [number, number]; startPos?: [number, number]}): GlobeState {
     const state = this.getState() as GlobeStateInternal;
     const startPanPos = state.startPanPos || startPos;
@@ -109,21 +110,25 @@ class GlobeState extends MapState {
     const dx = startPanPos[0] - pos[0];
     const dy = startPanPos[1] - pos[1];
 
-    let hAngle = dx * rate;
-    let vAngle = -dy * rate;
+    // Convert screen deltas back into the camera frame before roll.
+    const roll = (this.getViewportProps().roll || 0) * DEGREES_TO_RADIANS;
+    const cosine = Math.cos(roll);
+    const sine = Math.sin(roll);
+    let horizontalAngle = (cosine * dx - sine * dy) * rate;
+    let verticalAngle = -(sine * dx + cosine * dy) * rate;
     const locked = state.startPanLockBearing;
 
     if (locked) {
       // Boost horizontal rate by 1/cos(lat) for the polar axis, capped at 4x
       const cosLat = Math.cos(frame.latitude * DEGREES_TO_RADIANS);
-      hAngle = (dx * rate) / Math.max(cosLat, 0.25);
+      horizontalAngle /= Math.max(cosLat, 0.25);
       // Clamp vertical angle to prevent crossing the poles
       const maxUp = (MAX_LATITUDE - frame.latitude) * DEGREES_TO_RADIANS;
       const maxDown = -(MAX_LATITUDE + frame.latitude) * DEGREES_TO_RADIANS;
-      vAngle = clamp(vAngle, maxDown, maxUp);
+      verticalAngle = clamp(verticalAngle, maxDown, maxUp);
     }
 
-    const rotated = Globe.rotateFrame(frame, hAngle, vAngle, locked);
+    const rotated = Globe.rotateFrame(frame, horizontalAngle, verticalAngle, locked);
     const zoom = startZoom + zoomAdjust(rotated.latitude, true) - zoomAdjust(frame.latitude, true);
 
     return this._getUpdatedState({
@@ -152,6 +157,7 @@ class GlobeState extends MapState {
       .panEnd();
   }
 
+  /** Normalize camera angles and constrain the globe center and zoom. */
   applyConstraints(props: Required<MapStateProps>): Required<MapStateProps> {
     const internalProps = props as typeof props & ConstraintAround;
     const constraintAround = internalProps[CONSTRAINT_AROUND];
@@ -176,6 +182,9 @@ class GlobeState extends MapState {
     if (props.bearing < -180 || props.bearing > 180) {
       props.bearing = mod(props.bearing + 180, 360) - 180;
     }
+    if (props.roll < -180 || props.roll > 180) {
+      props.roll = mod(props.roll + 180, 360) - 180;
+    }
     props.pitch = clamp(props.pitch, props.minPitch, props.maxPitch);
 
     const maxBoundsRect = maxBounds
@@ -192,7 +201,7 @@ class GlobeState extends MapState {
     }
 
     if (maxBounds && maxBoundsRect) {
-      const viewport = this.makeViewport({...props, bearing: 0, pitch: 0});
+      const viewport = this.makeViewport({...props, bearing: 0, pitch: 0, roll: 0});
       const screenExtents = getMaxBoundsExtents(
         viewport,
         [props.longitude, props.latitude],
@@ -288,11 +297,12 @@ class GlobeState extends MapState {
 export default class GlobeController extends Controller<MapState> {
   ControllerState = GlobeState;
 
+  /** Default transition for camera changes on the globe. */
   transition = {
     transitionDuration: 300,
     transitionInterpolator: new LinearInterpolator({
       transitionProps: {
-        compare: ['longitude', 'latitude', 'zoom', 'bearing', 'pitch'],
+        compare: ['longitude', 'latitude', 'zoom', 'bearing', 'pitch', 'roll'],
         required: ['longitude', 'latitude', 'zoom']
       }
     })

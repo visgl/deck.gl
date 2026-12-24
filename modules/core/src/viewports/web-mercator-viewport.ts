@@ -27,8 +27,10 @@ import {
 } from '@math.gl/geospatial/web-mercator';
 import {Padding} from './viewport';
 
-import {Matrix4, Vector3, clamp} from '@math.gl/core/matrix';
-import {vec2} from '@math.gl/core/matrix';
+import {Matrix4, Vector3, clamp, vec2} from '@math.gl/core/matrix';
+
+/** Convert camera angles in degrees to radians for matrix and clipping calculations. */
+const DEGREES_TO_RADIANS = Math.PI / 180;
 
 export type WebMercatorViewportOptions = {
   /** Subdivision intervals around the earth for nonlinear source CRS conversions. Default 0 disables subdivision. */
@@ -49,6 +51,8 @@ export type WebMercatorViewportOptions = {
   latitude?: number;
   /** Tilt of the camera in degrees */
   pitch?: number;
+  /** Camera roll in degrees, positive counter-clockwise on screen. Default `0`. */
+  roll?: number;
   /** Heading of the camera in degrees */
   bearing?: number;
   /** Camera altitude relative to the viewport height, legacy property used to control the FOV. Default `1.5` */
@@ -83,10 +87,11 @@ export type WebMercatorViewportOptions = {
   worldOffset?: number;
 };
 
+/** Camera and projection values passed to the base viewport. */
 type MercatorCameraOptions = ViewportOptions &
   Pick<
     WebMercatorViewportOptions,
-    'longitude' | 'latitude' | 'pitch' | 'bearing' | 'altitude' | 'repeat'
+    'longitude' | 'latitude' | 'pitch' | 'bearing' | 'roll' | 'altitude' | 'repeat'
   >;
 
 /**
@@ -98,6 +103,8 @@ export default class WebMercatorViewport extends Viewport {
   longitude: number;
   latitude: number;
   pitch: number;
+  /** Camera roll in degrees, positive counter-clockwise on screen. */
+  roll: number;
   bearing: number;
   altitude: number;
   fovy: number;
@@ -113,6 +120,7 @@ export default class WebMercatorViewport extends Viewport {
     this.longitude = options.longitude ?? 0;
     this.zoom = options.zoom ?? 0;
     this.pitch = options.pitch ?? 0;
+    this.roll = options.roll ?? 0;
     this.bearing = options.bearing ?? 0;
     this.altitude = options.altitude ?? 1.5;
     this.fovy = options.fovy ?? 75;
@@ -129,6 +137,7 @@ export default class WebMercatorViewport extends Viewport {
       longitude = 0,
       zoom = 0,
       pitch = 0,
+      roll = 0,
       bearing = 0,
       nearZMultiplier = 0.1,
       farZMultiplier = 1.01,
@@ -145,6 +154,7 @@ export default class WebMercatorViewport extends Viewport {
 
     let {width, height, altitude = 1.5} = opts;
     const scale = Math.pow(2, zoom);
+    const rollRadians = roll * DEGREES_TO_RADIANS;
 
     // Silently allow apps to send in 0,0 to facilitate isomorphic render etc
     width = width || 1;
@@ -167,6 +177,22 @@ export default class WebMercatorViewport extends Viewport {
       if (padding) {
         const {top = 0, bottom = 0} = padding;
         offset = [0, clamp((top + height - bottom) / 2, 0, height) - height / 2];
+      }
+
+      if (roll) {
+        // Roll can bring a side or bottom corner closer to the horizon. Use the
+        // upper extent of the rotated viewport when calculating the far plane.
+        // Padding shifts the projection center in screen space, after roll.
+        const sine = Math.sin(rollRadians);
+        const cosine = Math.cos(rollRadians);
+        const {left = 0, right = 0} = padding || {};
+        const offsetX = clamp((left + width - right) / 2, 0, width) - width / 2;
+        const offsetY = offset?.[1] || 0;
+        const upperExtent =
+          (Math.abs(sine) * width + Math.abs(cosine) * height) / 2 +
+          sine * offsetX +
+          cosine * offsetY;
+        offset = [0, upperExtent - height / 2];
       }
 
       const targetElevation = position?.[2] || 0;
@@ -209,6 +235,12 @@ export default class WebMercatorViewport extends Viewport {
       scale,
       altitude
     });
+
+    // Roll around the camera forward axis after bearing and pitch. Premultiplying
+    // in view space keeps projection, unprojection, picking and shader math aligned.
+    if (roll) {
+      viewMatrixUncentered = new Matrix4().rotateZ(rollRadians).multiplyRight(viewMatrixUncentered);
+    }
 
     if (worldOffset) {
       const viewOffset = new Matrix4().translate([512 * worldOffset, 0, 0]);
@@ -349,17 +381,24 @@ export default class WebMercatorViewport extends Viewport {
     return {longitude: this.longitude + deltaLngLat[0], latitude: this.latitude + deltaLngLat[1]};
   }
 
+  /** Return the geographic bounds of the visible plane at elevation `z` in meters. */
   getBounds(options: {z?: number} = {}): [number, number, number, number] {
-    // math.gl types this helper with its own viewport class; deck supplies the fields it uses.
-    // @ts-ignore
-    const corners = getBounds(this, options.z || 0);
+    const corners = this.roll
+      ? getRolledBounds(this, options.z || 0)
+      : // @ts-ignore math.gl only reads the shared viewport properties
+        getBounds(this, options.z || 0);
 
-    return [
-      Math.min(corners[0][0], corners[1][0], corners[2][0], corners[3][0]),
-      Math.min(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
-      Math.max(corners[0][0], corners[1][0], corners[2][0], corners[3][0]),
-      Math.max(corners[0][1], corners[1][1], corners[2][1], corners[3][1])
-    ];
+    let west = Infinity;
+    let south = Infinity;
+    let east = -Infinity;
+    let north = -Infinity;
+    for (const [longitude, latitude] of corners) {
+      west = Math.min(west, longitude);
+      south = Math.min(south, latitude);
+      east = Math.max(east, longitude);
+      north = Math.max(north, latitude);
+    }
+    return [west, south, east, north];
   }
 
   /**
@@ -388,4 +427,32 @@ export default class WebMercatorViewport extends Viewport {
     const {longitude, latitude, zoom} = fitBounds({width, height, bounds, ...options});
     return new WebMercatorViewport({width, height, longitude, latitude, zoom});
   }
+}
+
+/**
+ * Return the longitude and latitude of each frustum edge crossing elevation `z` in meters.
+ * A rolled horizon can cross any screen edge, so all twelve frustum edges are candidates.
+ */
+function getRolledBounds(viewport: WebMercatorViewport, z: number): number[][] {
+  const targetZ = z * viewport.distanceScales.unitsPerMeter[2];
+  // Each bit selects one side of the frustum along the x, y or depth axis.
+  const corners = Array.from({length: 8}, (_, index) =>
+    pixelsToWorld(
+      [index & 1 ? viewport.width : 0, index & 2 ? viewport.height : 0, index & 4 ? 1 : -1],
+      viewport.pixelUnprojectionMatrix
+    )
+  );
+  const intersections: number[][] = [];
+  for (let index = 0; index < corners.length; index++) {
+    for (const axis of [1, 2, 4]) {
+      if (index & axis) continue;
+      const start = corners[index];
+      const end = corners[index | axis];
+      const fraction = (targetZ - start[2]) / (end[2] - start[2]);
+      if (fraction >= 0 && fraction <= 1) {
+        intersections.push(viewport.unprojectFlat(vec2.lerp([], start, end, fraction)));
+      }
+    }
+  }
+  return intersections.length ? intersections : [[viewport.longitude, viewport.latitude]];
 }

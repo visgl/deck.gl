@@ -135,6 +135,9 @@ requires React 19. To move from the previous API, see
 
 ### Views
 
+- Set `roll` in the view state to bank the camera in [`MapView`](./api-reference/core/map-view.md)
+  or [`GlobeView`](./api-reference/core/globe-view.md). [`LinearInterpolator`](./api-reference/core/linear-interpolator.md)
+  and [`FlyToInterpolator`](./api-reference/core/fly-to-interpolator.md) animate the change.
 - [`GlobeView`](./api-reference/core/globe-view.md), `GlobeViewport` and `GlobeController` are no
   longer experimental. Import them without the underscore.
 - [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep
@@ -198,6 +201,8 @@ requires React 19. To move from the previous API, see
 
 ### Base maps
 
+- [`MapLibreOverlay`](./api-reference/maplibre/overview.md) follows camera roll in MapLibre GL JS
+  v5 and later, in both overlaid and interleaved modes.
 - `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or
   `viewId: 'maplibre'` in the map's control corners, next to native controls such as
   `NavigationControl`. See Using Widgets for

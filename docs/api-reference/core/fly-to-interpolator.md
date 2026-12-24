@@ -2,6 +2,10 @@
 
 Performs "fly to" style interpolation between two geospatial view states. Implements [TransitionInterpolator](./transition-interpolator.md).
 
+The flight combines changes in `longitude`, `latitude`, and `zoom`. For distant destinations, the camera can zoom out to show more of the route, then zoom in as it approaches the destination. The `curve` option controls how far it zooms out.
+
+The camera's `bearing`, `pitch`, `roll`, and `position` are interpolated linearly during the flight. Omitted angles default to `0` and an omitted `position` defaults to `[0, 0, 0]`.
+
 See [View State Transitions](../../developer-guide/animations-and-transitions.md#camera-transitions) for usage examples.
 
 

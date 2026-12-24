@@ -72,17 +72,14 @@ function waitForMapEvent(map: MapLibreMap, type: 'load' | 'idle'): Promise<void>
   return new Promise<void>(resolve => map.once(type, () => resolve()));
 }
 
-function readCenterPixel(gl: WebGL2RenderingContext): number[] {
+/** Reads a pixel in drawing buffer coordinates, defaulting to the center. */
+function readPixel(
+  gl: WebGL2RenderingContext,
+  x = gl.drawingBufferWidth / 2,
+  y = gl.drawingBufferHeight / 2
+): number[] {
   const pixel = new Uint8Array(4);
-  gl.readPixels(
-    Math.floor(gl.drawingBufferWidth / 2),
-    Math.floor(gl.drawingBufferHeight / 2),
-    1,
-    1,
-    gl.RGBA,
-    gl.UNSIGNED_BYTE,
-    pixel
-  );
+  gl.readPixels(Math.floor(x), Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   return Array.from(pixel);
 }
 
@@ -245,6 +242,7 @@ function createCameraMap() {
     getZoom: () => 14,
     getBearing: () => 0,
     getPitch: () => 0,
+    getRoll: () => 0,
     getPadding: () => ({left: 0, right: 0, top: 0, bottom: 0}),
     getRenderWorldCopies: () => true,
     getCenterElevation: () => 0,
@@ -281,8 +279,8 @@ test('MapLibreOverlay moves the map when deck.gl changes the map view state', ()
   overlay.onAdd(map);
   const changeViewState = (viewId: string, viewState: Record<string, unknown>) =>
     overlay._deck!.props.onViewStateChange({viewId, viewState, interactionState: {}} as any);
-  const viewState = {longitude: -122, latitude: 37, zoom: 15, bearing: 10, pitch: 20};
-  const target = {center: [-122, 37], zoom: 15, bearing: 10, pitch: 20};
+  const viewState = {longitude: -122, latitude: 37, zoom: 15, bearing: 10, pitch: 20, roll: 25};
+  const target = {center: [-122, 37], zoom: 15, bearing: 10, pitch: 20, roll: 25};
 
   // A view state without a transition, such as one from ResetViewWidget without a duration
   changeViewState('maplibre', viewState);
@@ -384,7 +382,7 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
             if (!gl || interleaved) {
               return;
             }
-            const renderedPixel = readCenterPixel(gl);
+            const renderedPixel = readPixel(gl);
             if (renderedPixel[0] === 255) {
               centerPixel = renderedPixel;
             }
@@ -399,7 +397,7 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
         map.triggerRepaint();
         await waitForRender(() => {
           if (interleaved) {
-            const renderedPixel = readCenterPixel(map.getCanvas().getContext('webgl2')!);
+            const renderedPixel = readPixel(map.getCanvas().getContext('webgl2')!);
             if (renderedPixel[0] === 255) {
               centerPixel = renderedPixel;
             }
@@ -427,6 +425,7 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
         expect(viewState.longitude).toBeCloseTo(map.getCenter().lng);
         expect(viewState.latitude).toBeCloseTo(map.getCenter().lat);
         expect(viewState.zoom).toBe(map.getZoom());
+        expect(viewState.roll).toBe(0);
 
         map.removeControl(overlay);
         expect(overlay._deck).toBeFalsy();
@@ -440,6 +439,104 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS) {
       container.remove();
     }
   });
+}
+
+for (const {version, MapClass} of MAPLIBRE_VERSIONS.slice(1)) {
+  for (const projection of ['mercator', 'globe'] as const) {
+    for (const interleaved of [false, true]) {
+      webglTest(
+        `MapLibre ${version} ${projection} roll and resize keep rendering and picking aligned (interleaved=${interleaved})`,
+        async () => {
+          const container = document.createElement('div');
+          Object.assign(container.style, {width: '640px', height: '400px'});
+          document.body.append(container);
+          const position: [number, number] = projection === 'globe' ? [20, 55] : [8.53, 47.32];
+          const map = new MapClass({
+            container,
+            style: {version: 8, sources: {}, layers: []},
+            center: [8.5, 47.3],
+            zoom: projection === 'globe' ? 2 : 11,
+            pitch: 45,
+            bearing: 25,
+            attributionControl: false
+          }) as unknown as MapLibreMap;
+          try {
+            await waitForMapEvent(map, 'load');
+            map.setProjection({type: projection});
+            map.setPadding({left: 70, right: 10, top: 25, bottom: 5});
+            const data = [{position}];
+            let renderedPixel: number[] = [];
+            const overlay = new MapLibreOverlay({
+              interleaved,
+              layers: [
+                new ScatterplotLayer<(typeof data)[number]>({
+                  id: 'rolled-point',
+                  data,
+                  getPosition: d => d.position,
+                  getRadius: 8,
+                  radiusUnits: 'pixels',
+                  getFillColor: [0, 0, 255],
+                  pickable: true
+                })
+              ],
+              onAfterRender: ({device: renderDevice}) => {
+                const gl = renderDevice.handle as WebGL2RenderingContext;
+                const {x, y} = map.project(position);
+                const {clientWidth, clientHeight} = map.getCanvas();
+                renderedPixel = readPixel(
+                  gl,
+                  (x * gl.drawingBufferWidth) / clientWidth,
+                  gl.drawingBufferHeight - (y * gl.drawingBufferHeight) / clientHeight
+                );
+              }
+            });
+            map.addControl(overlay);
+            await waitForRender(() => overlay.getViewports().length > 0);
+            for (const [roll, width, height] of [
+              [28, 640, 400],
+              [28, 740, 460],
+              [-32, 740, 460],
+              [-32, 540, 340],
+              [28, 540, 340],
+              [0, 640, 400]
+            ]) {
+              container.style.width = `${width}px`;
+              container.style.height = `${height}px`;
+              // Avoid camera updates in the resize-only steps.
+              if (map.getRoll() !== roll) {
+                map.setRoll(roll);
+              }
+              map.resize();
+              renderedPixel = [];
+              map.triggerRepaint();
+              await waitForRender(() => {
+                const viewport = overlay.getViewports()[0];
+                return (
+                  viewport?.width === width &&
+                  viewport.height === height &&
+                  renderedPixel[2] === 255
+                );
+              });
+              expect(renderedPixel).toEqual([0, 0, 255, 255]);
+              const projected = map.project(position);
+              const viewport = overlay.getViewports()[0];
+              expect(viewport).toMatchObject({roll: expect.closeTo(roll, 6)});
+              const actual = viewport.project(position);
+              expect(actual[0]).toBeCloseTo(projected.x, 2);
+              expect(actual[1]).toBeCloseTo(projected.y, 2);
+              const picked = overlay.pickObject({x: projected.x, y: projected.y});
+              expect(picked?.object).toBe(data[0]);
+              expect(picked!.coordinate![0]).toBeCloseTo(position[0], 2);
+              expect(picked!.coordinate![1]).toBeCloseTo(position[1], 2);
+            }
+          } finally {
+            map.remove();
+            container.remove();
+          }
+        }
+      );
+    }
+  }
 }
 
 const TERRAIN_CASES = MAPLIBRE_VERSIONS.flatMap(({version, MapClass}) =>
@@ -662,8 +759,6 @@ for (const {version, MapClass} of MAPLIBRE_VERSIONS.slice(1)) {
     try {
       await waitForMapEvent(map, 'load');
 
-      // Interleaved: an overlaid Deck keeps its own WebGL context after removal, and the tests share a
-      // page with a limit on live contexts
       const overlay = new MapLibreOverlay({interleaved: true, layers: []});
       map.addControl(overlay);
       await waitForRender(() => Boolean(overlay._deck?.isInitialized));

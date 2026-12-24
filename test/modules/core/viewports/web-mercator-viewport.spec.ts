@@ -325,6 +325,7 @@ test.each([
   {zoom: 21, pitch: 0, elevation: -30, orthographic: false},
   {zoom: 15, pitch: 1, elevation: -30, orthographic: false},
   {zoom: 18, pitch: 45, elevation: 400, orthographic: false},
+  {zoom: 17, pitch: 45, roll: 60, elevation: 400, orthographic: false},
   {zoom: 18, pitch: 0, elevation: -30, orthographic: true},
   {zoom: 18, pitch: 45, elevation: 0, orthographic: true}
 ])(

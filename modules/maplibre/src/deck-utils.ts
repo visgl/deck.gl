@@ -41,13 +41,22 @@ type MapViewStateChange = Partial<MapViewState> & {
  * @param viewState The view state deck.gl was asked to apply
  */
 export function moveMapToViewState(map: MapLibreMap, viewState: MapViewStateChange): void {
-  const {longitude, latitude, zoom, bearing, pitch, transitionDuration, transitionInterpolator} =
-    viewState;
+  const {
+    longitude,
+    latitude,
+    zoom,
+    bearing,
+    pitch,
+    roll,
+    transitionDuration,
+    transitionInterpolator
+  } = viewState;
   const camera = {
     ...(longitude !== undefined && latitude !== undefined && {center: [longitude, latitude]}),
     ...(zoom !== undefined && {zoom}),
     ...(bearing !== undefined && {bearing}),
-    ...(pitch !== undefined && {pitch})
+    ...(pitch !== undefined && {pitch}),
+    ...(roll !== undefined && typeof map.getRoll === 'function' && {roll})
   } as JumpToOptions;
 
   if (transitionInterpolator instanceof FlyToInterpolator || transitionDuration === 'auto') {
@@ -124,6 +133,7 @@ export function getMapLibreDefaultView(map: MapLibreMap): GlobeView | MapView {
     : new MapView({id: MAPLIBRE_VIEW_ID});
 }
 
+/** Reads the map camera, defaulting to zero roll on MapLibre v4. */
 export function getMapLibreViewState(map: MapLibreMap): MapViewState & {
   repeat: boolean;
   padding: {top: number; bottom: number; left: number; right: number};
@@ -139,6 +149,7 @@ export function getMapLibreViewState(map: MapLibreMap): MapViewState & {
     zoom: map.getZoom(),
     bearing: map.getBearing(),
     pitch: map.getPitch(),
+    roll: map.getRoll?.() ?? 0,
     padding: {
       top: padding.top ?? 0,
       bottom: padding.bottom ?? 0,

@@ -83,13 +83,14 @@ To render, `GlobeView` needs to be used together with a `viewState` with the fol
 - `zoom` (number) - zoom level
 - `bearing` (number, optional) - bearing angle in degrees. Default `0` (north up).
 - `pitch` (number, optional) - pitch angle in degrees. `0` looks straight down at the earth. Default `0`.
+- `roll` (number, optional) - camera bank angle in degrees. Positive values rotate the image counter-clockwise on screen. Default `0`.
 - `maxZoom` (number, optional) - max zoom level. Default `20`.
 - `minZoom` (number, optional) - min zoom level. Default `0`.
 - `maxPitch` (number, optional) - max pitch angle. Default `60`.
 - `minPitch` (number, optional) - min pitch angle. Default `0`.
 - `position` (number[3], optional) - Viewport center offsets from lng, lat in meters. Default: `[0,0,0]`.
 
-When `bearing` is `0` (the default), north is always kept pointing up and the globe behaves like a traditional desk globe — horizontal drag changes longitude, vertical drag changes latitude, and the polar axis stays fixed. When the user changes the bearing (via shift+drag or right-click drag), the globe enters free rotation mode where bearing evolves naturally to avoid orientation discontinuities near the poles.
+When `bearing` and `roll` are both `0` (the default), north stays up. Drag horizontally to change longitude and vertically to change latitude. Setting `roll` rotates these drag directions with the globe. When the user changes the bearing (via shift+drag or right-click drag), the globe enters free rotation mode where bearing evolves naturally to avoid orientation discontinuities near the poles.
 
 
 ## Controller
