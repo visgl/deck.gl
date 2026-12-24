@@ -502,7 +502,7 @@ export default class GridLayer<DataT = any, ExtraPropsT extends {} = {}> extends
   }
 
   private _updateBinOptions() {
-    const bounds = this.getBounds();
+    const bounds = this.getBinBounds();
     if (this.props.positions && !this.props.dataBounds) {
       throw new Error('GPU aggregation positions require dataBounds for world-space binning');
     }
@@ -604,7 +604,7 @@ export default class GridLayer<DataT = any, ExtraPropsT extends {} = {}> extends
     }
   }
 
-  protected override updateAttributes(changedAttributes) {
+  protected override selectAggregatorForAttributes(changedAttributes) {
     // AttributeManager has populated current positions at this point. Backend selection
     // during updateState can only see the previous position bounds.
     if (
@@ -634,7 +634,6 @@ export default class GridLayer<DataT = any, ExtraPropsT extends {} = {}> extends
         onUpdate: this._onAggregationUpdate.bind(this)
       });
     }
-    super.updateAttributes(changedAttributes);
   }
 
   onAttributeChange(id: string) {
