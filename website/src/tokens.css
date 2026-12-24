@@ -1,4 +1,4 @@
-/* deck.gl visual language: colours, type and shape as CSS variables. tokens.json has the same values.
+/* deck.gl visual language: colours, type and shape as CSS variables.
    The numbers after a colour are its contrast on each ground it may sit on. */
 :root {
   /* Grounds */
