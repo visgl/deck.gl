@@ -29,15 +29,19 @@ const Frame = styled.div`
 
 /** Connects the projections example to the website. */
 class CustomProjectionViewDemo extends Component {
+  /** Title shown above the description. */
   static title = 'Earthquakes in Eight Map Projections';
 
   /** Enables graphics backend selection for this demo. */
   static hasDeviceTabs = true;
 
+  /** Land and earthquake cells, in the order that `render` reads them. */
   static data = [{url: LAND_URL}, {url: EARTHQUAKES_URL}];
 
+  /** Source directory of the example. */
   static code = `${GITHUB_TREE}/examples/website/projections`;
 
+  /** The projection menu in the info panel. */
   static parameters = {
     projection: {
       displayName: 'Projection',
@@ -47,6 +51,7 @@ class CustomProjectionViewDemo extends Component {
     }
   };
 
+  /** Describes the data, the colors and the selected projection. */
   static renderInfo({projection}) {
     const counts = COLOR_SCALE.domain();
     const width = `${100 / counts.length}%`;
@@ -94,10 +99,12 @@ class CustomProjectionViewDemo extends Component {
     );
   }
 
+  /** Fills in the info panel for the first projection. */
   componentDidMount() {
     this._showProjection();
   }
 
+  /** Updates the info panel when the reader picks another projection. */
   componentDidUpdate({params}) {
     if (params.projection.value !== this.props.params.projection.value) {
       this._showProjection();
@@ -114,6 +121,7 @@ class CustomProjectionViewDemo extends Component {
     this.props.onStateChange({projection: this._getProjection()});
   }
 
+  /** Renders the example, with a new instance for each graphics backend. */
   render() {
     const {device, data} = this.props;
     return (

@@ -14,6 +14,7 @@ export type Rings = LngLat[][];
 /**
  * Cuts a polygon at the edges of a projection. `_CustomProjectionView` projects vertices one by one,
  * so without the cut a shape that crosses the edge of the map would be drawn across the whole map.
+ * A polygon that crosses the 180th meridian must continue past it, for example from 179 to 181.
  * @returns Zero or more polygons with longitudes within 180 degrees of the central meridian.
  */
 export function clipPolygon(polygon: Rings, projection: Projection): Rings[] {
