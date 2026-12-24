@@ -23,7 +23,7 @@ import {OBJLoader} from '@loaders.gl/scene/obj';
 
 const layer = new SimpleMeshLayer({
   id: 'SimpleMeshLayer',
-  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+  data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
   
   getColor: d => [Math.sqrt(d.exits), 140, 0],
   getOrientation: d => [0, Math.random() * 180, 0],
@@ -31,7 +31,8 @@ const layer = new SimpleMeshLayer({
   mesh: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj',
   sizeScale: 30,
   pickable: true,
-  loaders: [OBJLoader]
+  loaders: [OBJLoader],
+  loadOptions: {obj: {shape: 'mesh'}}
 });
 
 new Deck({
@@ -63,7 +64,7 @@ type BartStation = {
 
 const layer = new SimpleMeshLayer<BartStation>({
   id: 'SimpleMeshLayer',
-  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+  data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
   
   getColor: (d: BartStation) => [Math.sqrt(d.exits), 140, 0],
   getOrientation: (d: BartStation) => [0, Math.random() * 180, 0],
@@ -71,7 +72,8 @@ const layer = new SimpleMeshLayer<BartStation>({
   mesh: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj',
   sizeScale: 30,
   pickable: true,
-  loaders: [OBJLoader]
+  loaders: [OBJLoader],
+  loadOptions: {obj: {shape: 'mesh'}}
 });
 
 new Deck({
@@ -116,7 +118,7 @@ function App() {
     >
       <SimpleMeshLayer<BartStation>
         id="SimpleMeshLayer"
-        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
+        data="https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json"
         getColor={(d: BartStation) => [Math.sqrt(d.exits), 140, 0]}
         getOrientation={(d: BartStation) => [0, Math.random() * 180, 0]}
         getPosition={(d: BartStation) => d.coordinates}
@@ -124,6 +126,7 @@ function App() {
         sizeScale={30}
         pickable
         loaders={[OBJLoader]}
+        loadOptions={{obj: {shape: 'mesh'}}}
       />
     </DeckGL>
   );
@@ -156,7 +159,7 @@ See [Using with Arrow](../../developer-guide/using-with-arrow.md) for column lay
 </Tabs>
 
 
-`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading meshes from standard formats. For example, the following code adds support for PLY files:
+`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading meshes from standard formats. Set the loader's `shape` option to `'mesh'`, the format this layer reads. For example, the following code adds support for PLY files:
 
 ```ts
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
@@ -164,7 +167,8 @@ import {PLYLoader} from '@loaders.gl/pointclouds/ply';
 
 new SimpleMeshLayer({
   mesh: 'path/to/model.ply',
-  loaders: [PLYLoader]
+  loaders: [PLYLoader],
+  loadOptions: {ply: {shape: 'mesh'}}
 });
 ```
 
