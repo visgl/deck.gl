@@ -40,12 +40,11 @@
 }
 
 /* The dark theme. .night gives any band of a light page the same colours.
-   The footer and the home page's header are night bands too.
+   The footer is a night band too.
    Contrast: on field, on surface, on raised. */
 [data-theme='dark'],
 .night,
-.footer,
-.home-page .navbar {
+.footer {
   --paper: #0c0f20;
   --tile: #161b34;
   --raised: #212848;

@@ -41,8 +41,7 @@
 :root,
 html[data-theme='dark'],
 .night,
-.footer,
-.home-page .navbar {
+.footer {
   --ifm-color-primary: var(--link);
   --ifm-color-primary-dark: var(--link-hover);
   --ifm-color-primary-darker: var(--link-hover);
@@ -88,23 +87,6 @@ html[data-theme='dark'] {
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.4;
-}
-
-/* The home page's header joins the hero below it. */
-.home-page .navbar {
-  --ifm-navbar-shadow: none;
-  --docsearch-search-button-background: var(--tile);
-  --docsearch-search-button-text-color: var(--ink-muted);
-  --docsearch-subtle-color: var(--hairline);
-  --docsearch-text-color: var(--ink);
-  --docsearch-muted-color: var(--ink-muted);
-  --docsearch-key-background: var(--raised);
-  --docsearch-key-color: var(--ink-muted);
-  color: var(--ink);
-}
-
-.home-page .navbar__logo img {
-  content: url('../static/images/visgl-icon-on-dark.svg');
 }
 
 .footer {

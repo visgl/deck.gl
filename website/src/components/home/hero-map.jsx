@@ -4,26 +4,39 @@
 
 import React, {useEffect, useRef, useState} from 'react';
 import Link from '@docusaurus/Link';
+import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {loadTaxiData, taxiDataPath} from './taxi-data';
 import styles from './hero-map.module.css';
 
-const mobileViewport = '(max-width: 760px)';
+const mobileViewport = '(max-width: 900px)';
 /** Sizes of the captured stills in CSS pixels. */
-const mobileCapture = {width: 420, height: 330};
-const wideCapture = {width: 1040, height: 620};
+const mobileCapture = {width: 420, height: 380};
+const wideCapture = {width: 1440, height: 600};
 
-/** Shows a still of the taxi trips, then the live deck.gl scene once it has drawn. */
+/** Shows a still of lower Manhattan, then the live map once it has drawn. Follows the site's theme. */
 export default function HeroMap() {
-  const canvasRef = useRef(null);
+  const mapRef = useRef(null);
+  const {colorMode} = useColorMode();
   const sceneRef = useRef(null);
+  const [data, setData] = useState(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const baseUrl = useBaseUrl('/');
-  const widePoster = useBaseUrl('/images/home/taxi-wide.webp');
-  const mobilePoster = useBaseUrl('/images/home/taxi-mobile.webp');
+  const posterUrl = useBaseUrl('/images/home');
+
+  // Loaded apart from the scene, which starts again when the theme changes.
+  useEffect(() => {
+    const controller = new AbortController();
+    // Without the data the page keeps the still.
+    loadTaxiData(baseUrl, controller.signal).then(setData, () => {});
+    return () => controller.abort();
+  }, [baseUrl]);
 
   useEffect(() => {
+    if (!data) {
+      return undefined;
+    }
     const controller = new AbortController();
     const {signal} = controller;
 
@@ -43,14 +56,14 @@ export default function HeroMap() {
     }
 
     async function start() {
-      const [{createTaxiScene}, data] = await Promise.all([
-        import(/* webpackChunkName: "home-taxi-scene" */ './taxi-scene'),
-        loadTaxiData(baseUrl, signal)
-      ]);
+      const {createTaxiScene} = await import(
+        /* webpackChunkName: "home-taxi-scene" */ './taxi-scene'
+      );
       signal.throwIfAborted();
-      const scene = await createTaxiScene({
-        canvas: canvasRef.current,
+      sceneRef.current = createTaxiScene({
+        container: mapRef.current,
         data,
+        dark: colorMode === 'dark',
         signal,
         getCaptureSize: () =>
           window.matchMedia(mobileViewport).matches ? mobileCapture : wideCapture,
@@ -62,19 +75,15 @@ export default function HeroMap() {
         onPlaybackChange: setPlaying,
         onError: reportFailure
       });
-      if (signal.aborted) {
-        scene.finalize();
-      } else {
-        sceneRef.current = scene;
-      }
     }
 
     start().catch(reportFailure);
     return () => {
       controller.abort();
+      setReady(false);
       dispose();
     };
-  }, [baseUrl]);
+  }, [data, colorMode]);
 
   return (
     <figure className={styles.figure} data-ready={ready ? '' : undefined}>
@@ -86,21 +95,30 @@ export default function HeroMap() {
         fetchPriority="low"
       />
       <div className={styles.scene}>
-        <canvas className={styles.canvas} ref={canvasRef} aria-hidden="true" />
-        <picture className={styles.preview}>
-          <source srcSet={mobilePoster} media={mobileViewport} {...mobileCapture} />
-          <img
-            alt="Taxi trips across New York City as glowing trails"
-            src={widePoster}
-            fetchPriority="high"
-            {...wideCapture}
-          />
-        </picture>
+        <div className={styles.map} ref={mapRef} aria-hidden="true" />
+        {['light', 'dark'].map(theme => (
+          <picture key={theme} className={`${styles.preview} ${styles[theme]}`}>
+            <source
+              srcSet={`${posterUrl}/city-${theme}-mobile.webp`}
+              media={mobileViewport}
+              {...mobileCapture}
+            />
+            <img
+              alt="Taxis driving among the towers of lower Manhattan"
+              src={`${posterUrl}/city-${theme}-wide.webp`}
+              // Skips the still of the other theme, which is hidden.
+              loading="lazy"
+              {...wideCapture}
+            />
+          </picture>
+        ))}
       </div>
       <figcaption className={styles.caption}>
         <p>
           <Link to="/examples/trips-layer">New York City taxi trips</Link>. <code>TripsLayer</code>.{' '}
           <a href="https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page">NYC TLC</a>,{' '}
+          <a href="https://openfreemap.org">OpenFreeMap</a>,{' '}
+          <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>,{' '}
           <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.
         </p>
         <button

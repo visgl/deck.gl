@@ -2,41 +2,45 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView} from '@deck.gl/core';
+import {AmbientLight, DirectionalLight, LightingEffect} from '@deck.gl/core';
 import {TripsLayer} from '@deck.gl/geo-layers';
-import {PathLayer, PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
-import {luma} from '@luma.gl/core';
-import {webgl2Adapter} from '@luma.gl/core/webgl';
+import {PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
+import {MapLibreOverlay} from '@deck.gl/maplibre';
+import {Map as MapLibreMap} from 'maplibre-gl';
+import {createCityStyle, cityThemes} from './city-theme';
 import {tripLoopLength, tripTrailLength} from './taxi-data';
-import TaxiSpotlightExtension from './taxi-spotlight';
 
-/** Camera shared by the desktop capture and the live scene. */
-const initialViewState = {
-  longitude: -73.989,
-  latitude: 40.7197,
-  zoom: 13.3,
-  pitch: 34,
-  bearing: -68,
-  minZoom: 11,
-  maxZoom: 17,
-  maxPitch: 60
-};
+/** Camera of the captured stills, looking north at lower Manhattan from the harbor. */
+const camera = {center: [-74.0177, 40.706], zoom: 14.7, pitch: 50, bearing: 8};
+const mobileCamera = {center: [-74.0112, 40.7065], zoom: 13.75, pitch: 50, bearing: 8};
+/** The point that the city turns around, near Wall Street. */
+const pivot = [-74.0095, 40.7075];
+/** Degrees that the camera turns when the pointer reaches a side of the scene. */
+const leanBearing = 7;
+/** Degrees that the camera tilts when the pointer reaches the top or bottom. */
+const leanPitch = 4;
+/** Degrees of turn for each pixel dragged. */
+const turnSpeed = 0.2;
+/** Milliseconds in which the camera covers about two thirds of the way to its target. */
+const followEasing = 220;
+/** The same, for the turn back after a drag. */
+const returnEasing = 600;
 
 /** Trip timestamp units advanced per second of playback. */
 const playbackSpeed = 60;
 /** Point in the trip loop used for the paused captures. */
 const previewStartTime = 840;
-/** Trail colors: the --amber and --teal picture accents in tokens.css. */
-const yellowTripColor = [255, 179, 87];
-const greenTripColor = [70, 222, 214];
-const yellowHeadColor = [255, 236, 204];
-const greenHeadColor = [210, 250, 247];
-const yellowHeadStroke = [206, 125, 40];
-const greenHeadStroke = [30, 150, 146];
 
-/** Gives each trail the color of its taxi vendor. */
-function getTripColor({vendor}) {
-  return vendor === 0 ? yellowTripColor : greenTripColor;
+/** Turns the camera around the pivot, so that the city stays in the same part of the scene. */
+function turnAroundPivot([longitude, latitude], degrees) {
+  const angle = (-degrees * Math.PI) / 180;
+  const longitudeScale = Math.cos((pivot[1] * Math.PI) / 180);
+  const x = (longitude - pivot[0]) * longitudeScale;
+  const y = latitude - pivot[1];
+  return [
+    pivot[0] + (x * Math.cos(angle) - y * Math.sin(angle)) / longitudeScale,
+    pivot[1] + x * Math.sin(angle) + y * Math.cos(angle)
+  ];
 }
 
 /** Locates each active trip head by interpolating between its adjacent timed positions. */
@@ -85,10 +89,11 @@ function isNewYorkTrip({path, timestamps}) {
   );
 }
 
-/** Creates the homepage's WebGL scene and returns its playback and cleanup controls. */
-export async function createTaxiScene({
-  canvas,
+/** Creates the live city and returns its playback and cleanup controls. */
+export function createTaxiScene({
+  container,
   data,
+  dark,
   signal,
   getCaptureSize,
   onReady,
@@ -96,121 +101,161 @@ export async function createTaxiScene({
   onError
 }) {
   const [trips, buildings] = data;
-  signal.throwIfAborted();
   const animatedTrips = trips.filter(isNewYorkTrip);
-  // The decoder wraps some trips around the loop for playback. Draw each static route once.
-  const routes = animatedTrips.filter(trip => trip.startTime >= 0);
-  if (!routes.length) {
-    throw new Error('No taxi routes to display');
+  if (!animatedTrips.length) {
+    throw new Error('No taxi trips to display');
   }
+  const theme = cityThemes[dark ? 'dark' : 'light'];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Await device creation so a browser without WebGL can keep showing the poster.
-  const device = await luma.createDevice({
-    type: 'webgl',
-    adapters: [webgl2Adapter],
-    createCanvasContext: {canvas}
+  // MapLibre throws here if the browser has no WebGL, so the still stays.
+  const map = new MapLibreMap({
+    container,
+    style: createCityStyle(theme),
+    // The page owns scrolling and touch. Dragging is handled below.
+    interactive: false,
+    // The caption has the credits.
+    attributionControl: false,
+    fadeDuration: 0,
+    maxPitch: 70
   });
-  if (signal.aborted) {
-    device.destroy();
-    signal.throwIfAborted();
-  }
 
+  // The ground, trails and heads share a plane, so only buildings write depth.
+  const groundParameters = {depthWriteEnabled: false};
+  const groundLayer = new PolygonLayer({
+    id: 'city-ground',
+    data: [theme.ground],
+    getPolygon: polygon => polygon,
+    getFillColor: [0, 0, 0, 0],
+    stroked: false,
+    // Receives shadows without casting one on itself.
+    shadowEnabled: false,
+    parameters: groundParameters
+  });
   const buildingLayer = new PolygonLayer({
-    id: 'taxi-map-buildings',
+    id: 'city-buildings',
     data: buildings,
     getPolygon: building => building.polygon,
     getElevation: building => building.height,
-    getFillColor: [44, 56, 112],
+    getFillColor: theme.building,
+    material: theme.material,
     extruded: true,
     stroked: false
   });
-  // Routes, trails and heads share the ground plane, so only buildings write depth. Otherwise a road
-  // drawn first would cover the trails and cut into the heads.
-  const groundParameters = {depthWriteEnabled: false};
-  const routeLayer = new PathLayer({
-    id: 'taxi-map-routes',
-    data: routes,
-    getPath: trip => trip.path,
-    getColor: [122, 134, 190, 64],
-    widthMinPixels: 1,
-    parameters: groundParameters
-  });
   const tripsLayer = new TripsLayer({
-    id: 'taxi-map-trips',
+    id: 'city-trips',
     data: animatedTrips,
     getPath: trip => trip.path,
-    getColor: getTripColor,
+    getColor: ({vendor}) => theme.trails[vendor],
     trailLength: tripTrailLength,
-    widthMinPixels: 3.3,
+    widthMinPixels: 4,
     capRounded: true,
     jointRounded: true,
+    shadowEnabled: false,
     parameters: groundParameters
   });
-  const haloLayer = tripsLayer.clone({
-    id: 'taxi-map-trail-halo',
-    extensions: [new TaxiSpotlightExtension()],
-    brushingEnabled: false,
-    opacity: 0.14,
-    widthMinPixels: 7.5
-  });
-  // TripsLayer clips the moving end within a segment, beyond the reach of capRounded.
-  // A contrasting rim keeps the head distinct from the trail and its halo in the captures.
   const headLayer = new ScatterplotLayer({
-    id: 'taxi-map-trip-heads',
+    id: 'city-trip-heads',
     billboard: true,
     radiusUnits: 'pixels',
-    getRadius: 4.6,
+    getRadius: 5,
     stroked: true,
     lineWidthUnits: 'pixels',
-    getLineWidth: 1.15,
-    getFillColor: ({vendor}) => (vendor === 0 ? yellowHeadColor : greenHeadColor),
-    getLineColor: ({vendor}) => (vendor === 0 ? yellowHeadStroke : greenHeadStroke),
+    getLineWidth: 1.25,
+    getFillColor: ({vendor}) => theme.heads[vendor],
+    getLineColor: ({vendor}) => theme.headStrokes[vendor],
+    shadowEnabled: false,
     parameters: groundParameters
   });
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   let playing = !reducedMotion.matches;
-  let spotlightVisible = false;
   let currentTime = previewStartTime;
   let animationFrame = 0;
   let lastFrameTime;
   let inView = false;
   let ready = false;
-  let deck;
-  let headTime;
-  let timedHeadLayer;
+  /** Where the pointer sits in the scene, from -1 to 1 on each axis. */
+  let lean = [0, 0];
+  let dragStart = null;
+  let turn = 0;
+  let easing = followEasing;
+  /** The part of the lean and turn that the camera has reached. */
+  let reached = {bearing: 0, pitch: 0};
 
-  /** Updates the animated layers and reuses head data on pointer-only redraws. */
+  /** Updates the animated layers. */
   function getLayers() {
-    if (headTime !== currentTime) {
-      headTime = currentTime;
-      timedHeadLayer = headLayer.clone({data: getTripHeads(animatedTrips, currentTime)});
-    }
     return [
-      buildingLayer,
-      routeLayer,
-      haloLayer.clone({currentTime, brushingEnabled: spotlightVisible}),
+      groundLayer,
       tripsLayer.clone({currentTime}),
-      timedHeadLayer
+      headLayer.clone({data: getTripHeads(animatedTrips, currentTime)}),
+      buildingLayer
     ];
   }
 
+  /** Frames the scene like the captured still, which covers the same box. */
+  function getView() {
+    const {width: captureWidth, height: captureHeight} = getCaptureSize();
+    const width = container.clientWidth || captureWidth;
+    const height = container.clientHeight || captureHeight;
+    const scale = Math.max(width / captureWidth, height / captureHeight);
+    const view = captureWidth < 600 ? mobileCamera : camera;
+    return {
+      ...view,
+      zoom: view.zoom + Math.log2(scale),
+      // Keeps the still's perspective when the scene has another shape. MapLibre's camera is 1.5 heights away.
+      fieldOfView: (Math.atan(height / (3 * scale * captureHeight)) * 360) / Math.PI
+    };
+  }
+
+  /** Moves the camera to the view, plus the lean and turn it has reached. */
+  function updateCamera() {
+    const view = getView();
+    map.setVerticalFieldOfView(view.fieldOfView);
+    map.jumpTo({
+      zoom: view.zoom,
+      center: turnAroundPivot(view.center, reached.bearing),
+      bearing: view.bearing + reached.bearing,
+      pitch: view.pitch + reached.pitch
+    });
+  }
+
+  /** Eases the camera toward the pointer. Returns whether it is still moving. */
+  function easeCamera(elapsed) {
+    const share = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / easing);
+    const remaining = {
+      bearing: turn + lean[0] * leanBearing - reached.bearing,
+      pitch: lean[1] * leanPitch - reached.pitch
+    };
+    if (Math.abs(remaining.bearing) + Math.abs(remaining.pitch) < 0.01) {
+      easing = followEasing;
+      return false;
+    }
+    reached = {
+      bearing: reached.bearing + remaining.bearing * share,
+      pitch: reached.pitch + remaining.pitch * share
+    };
+    updateCamera();
+    return true;
+  }
+
+  let cameraMoving = false;
+
   function animate(frameTime) {
     animationFrame = 0;
-    if (lastFrameTime !== undefined) {
-      const elapsed = (frameTime - lastFrameTime) / 1000;
-      currentTime = (currentTime + elapsed * playbackSpeed) % tripLoopLength;
-      deck.setProps({layers: getLayers()});
-    }
+    const elapsed = lastFrameTime === undefined ? 16 : Math.min(frameTime - lastFrameTime, 100);
     lastFrameTime = frameTime;
+    cameraMoving = easeCamera(elapsed);
+    if (playing) {
+      currentTime = (currentTime + (elapsed / 1000) * playbackSpeed) % tripLoopLength;
+      overlay.setProps({layers: getLayers()});
+    }
     scheduleAnimation();
   }
 
-  /** Advances trip playback only while the scene is visible. */
+  /** Runs while the scene is visible and something moves. */
   function scheduleAnimation() {
-    if (playing && ready && inView && !document.hidden) {
-      if (!animationFrame) {
-        animationFrame = requestAnimationFrame(animate);
-      }
+    if ((playing || cameraMoving) && ready && inView && !document.hidden) {
+      animationFrame ||= requestAnimationFrame(animate);
     } else {
       cancelAnimationFrame(animationFrame);
       animationFrame = 0;
@@ -226,91 +271,117 @@ export async function createTaxiScene({
 
   function handleReducedMotion(event) {
     if (event.matches) {
+      lean = [0, 0];
       setPlaying(false);
     }
   }
 
-  /** Frames the scene like the captured still, which covers the same box. */
-  function getViewProps() {
-    const {width: captureWidth, height: captureHeight} = getCaptureSize();
-    const width = canvas.clientWidth || captureWidth;
-    const height = canvas.clientHeight || captureHeight;
-    const scale = Math.max(width / captureWidth, height / captureHeight);
-    const captureZoom = initialViewState.zoom + Math.min(0, Math.log2(captureWidth / 650));
-    const altitude = (1.5 * scale * captureHeight) / height;
-    return {
-      views: new MapView({altitude}),
-      viewState: {...initialViewState, zoom: captureZoom + Math.log2(scale)}
-    };
+  const lighting = new LightingEffect({
+    ambient: new AmbientLight({intensity: theme.ambient}),
+    sun: new DirectionalLight({
+      intensity: theme.sun,
+      direction: theme.sunDirection,
+      castShadows: true
+    })
+  });
+  lighting.shadowColor = theme.shadow;
+
+  const overlay = new MapLibreOverlay({
+    layers: getLayers(),
+    effects: [lighting],
+    getCursor: () => 'inherit',
+    onError
+  });
+  map.addControl(overlay);
+  updateCamera();
+  map.on('resize', updateCamera);
+  // Without the map tiles the page keeps the still. Once live, a missing tile does not matter.
+  map.on('error', ({error}) => {
+    if (!ready) {
+      onError(error);
+    }
+  });
+  // `idle` fires when the map tiles have loaded and drawn.
+  map.once('idle', () => {
+    if (!signal.aborted) {
+      ready = true;
+      onPlaybackChange(playing);
+      onReady();
+      scheduleAnimation();
+    }
+  });
+
+  function startCamera() {
+    cameraMoving = true;
+    scheduleAnimation();
   }
 
-  try {
-    deck = new Deck({
-      canvas,
-      device,
-      width: null,
-      height: null,
-      // The scene is a picture: it leaves scrolling, touch and dragging to the page.
-      controller: false,
-      touchAction: 'auto',
-      ...getViewProps(),
-      layers: getLayers(),
-      getCursor: () => 'inherit',
-      onResize: () => deck?.setProps(getViewProps()),
-      onAfterRender: () => {
-        if (!ready) {
-          ready = true;
-          onPlaybackChange(playing);
-          onReady();
-          scheduleAnimation();
-        }
-      },
-      onError
-    });
-  } catch (error) {
-    device.destroy();
-    throw error;
+  /** Leans the camera toward the pointer, and turns it during a drag. */
+  function handleMove(event) {
+    if (dragStart) {
+      turn = dragStart.turn - (event.clientX - dragStart.x) * turnSpeed;
+      easing = followEasing;
+    }
+    if (event.pointerType !== 'touch' && !reducedMotion.matches) {
+      const {left, top, width, height} = container.getBoundingClientRect();
+      lean = [
+        ((event.clientX - left) / width) * 2 - 1,
+        1 - ((event.clientY - top) / height) * 2
+      ];
+    }
+    startCamera();
   }
 
-  function setSpotlight(visible) {
-    if (visible !== spotlightVisible) {
-      spotlightVisible = visible;
-      deck.setProps({layers: getLayers()});
+  function startDrag(event) {
+    if (event.button === 0) {
+      dragStart = {x: event.clientX, turn};
+      container.setPointerCapture(event.pointerId);
     }
   }
 
-  function updateSpotlight(event) {
-    setSpotlight(event.pointerType !== 'touch' && !event.buttons);
+  /** Lets the city turn back the short way, so that it does not stay behind the headline. */
+  function endDrag() {
+    if (dragStart) {
+      dragStart = null;
+      reached.bearing -= 360 * Math.round(reached.bearing / 360);
+      turn = 0;
+      easing = returnEasing;
+      startCamera();
+    }
   }
 
-  function hideSpotlight() {
-    setSpotlight(false);
+  function resetLean() {
+    lean = [0, 0];
+    startCamera();
   }
 
-  canvas.addEventListener('pointermove', updateSpotlight);
-  canvas.addEventListener('pointerdown', hideSpotlight);
-  canvas.addEventListener('pointerleave', hideSpotlight);
+  container.addEventListener('pointermove', handleMove);
+  container.addEventListener('pointerdown', startDrag);
+  container.addEventListener('pointerup', endDrag);
+  container.addEventListener('pointercancel', endDrag);
+  container.addEventListener('pointerleave', resetLean);
   document.addEventListener('visibilitychange', scheduleAnimation);
   reducedMotion.addEventListener('change', handleReducedMotion);
   const observer = new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     scheduleAnimation();
   });
-  observer.observe(canvas);
+  observer.observe(container);
 
   return {
     setPlaying,
     finalize() {
       ready = false;
-      canvas.removeEventListener('pointermove', updateSpotlight);
-      canvas.removeEventListener('pointerdown', hideSpotlight);
-      canvas.removeEventListener('pointerleave', hideSpotlight);
+      container.removeEventListener('pointermove', handleMove);
+      container.removeEventListener('pointerdown', startDrag);
+      container.removeEventListener('pointerup', endDrag);
+      container.removeEventListener('pointercancel', endDrag);
+      container.removeEventListener('pointerleave', resetLean);
       document.removeEventListener('visibilitychange', scheduleAnimation);
       reducedMotion.removeEventListener('change', handleReducedMotion);
       observer.disconnect();
       cancelAnimationFrame(animationFrame);
-      deck.finalize();
-      device.destroy();
+      map.remove();
     }
   };
 }

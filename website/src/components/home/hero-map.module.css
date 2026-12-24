@@ -9,28 +9,32 @@
 
 .scene {
   position: absolute;
-  inset: 0 0 0 28%;
-}
-
-/* Fades the scene into the night field behind the words, the header and the caption. */
-.scene::after {
-  position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, var(--paper), transparent 42%),
-    linear-gradient(var(--paper), transparent 22%, transparent 66%, var(--paper) 96%);
-  content: '';
-  pointer-events: none;
 }
 
-.canvas,
+.map,
 .preview,
 .preview img {
-  position: absolute;
+  position: absolute !important; /* MapLibre sets this on its container. */
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* A sideways drag turns the city. Other gestures belong to the page. */
+.map {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+:global([data-theme='light']) .dark,
+:global([data-theme='dark']) .light {
+  display: none;
 }
 
 .preview {
@@ -59,6 +63,8 @@
 
 .caption p {
   margin: 0;
+  padding: 0.25rem 0.625rem;
+  background: var(--paper);
   font-size: var(--text-fine);
   line-height: 1.5;
 }
@@ -91,21 +97,20 @@
   visibility: hidden;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .scene {
     position: relative;
-    inset: auto;
-    height: 330px;
-    margin-top: 0.5rem;
-  }
-
-  .scene::after {
-    background: linear-gradient(var(--paper), transparent 30%);
+    height: 380px;
+    margin-top: 1.5rem;
   }
 
   .caption {
     position: static;
     justify-content: space-between;
     padding-top: 0.75rem;
+  }
+
+  .caption p {
+    padding: 0;
   }
 }

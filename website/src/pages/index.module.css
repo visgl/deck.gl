@@ -275,11 +275,13 @@
   padding-top: 1rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .words {
     padding-block: 1.5rem 0;
   }
+}
 
+@media (max-width: 760px) {
   .section {
     padding-top: 4rem;
   }

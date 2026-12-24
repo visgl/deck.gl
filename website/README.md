@@ -23,8 +23,8 @@ Add the `night` class to give a band of a light page the dark colors.
 
 ## Homepage
 
-The hero shows `static/images/home/taxi-wide.webp` or `taxi-mobile.webp` until the live scene draws. If you change the
-camera or colors in `src/components/home/taxi-scene.js`, replace both stills with a capture of the paused scene, at twice
+The hero shows one of the `static/images/home/city-*.webp` stills until the live map draws. If you change the
+camera or colors in `src/components/home/taxi-scene.js`, replace the stills with captures of the paused scene, at twice
 the sizes in `src/components/home/hero-map.jsx`. The [fixture notes](static/data/home/README.md) describe the data.
 
 `scripts/library-versions.js` reads the vis.gl library versions from npm when the site builds. If npm cannot be reached,

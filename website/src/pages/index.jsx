@@ -19,7 +19,7 @@ const description =
 /** Introduces deck.gl beside the taxi trips. */
 function Hero() {
   return (
-    <section className={`night ${styles.hero}`} aria-labelledby="home-title">
+    <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.words}>
         <h1 id="home-title">Make big data explorable.</h1>
         <p>{description}</p>
