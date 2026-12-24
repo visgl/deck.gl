@@ -468,7 +468,7 @@ export default class MapLibreOverlay implements IControl {
       // The map draws at this size in this frame, before Deck's canvas observes it (#11668).
       // Only Deck's own canvas fills this container; the canvas of a `device` prop keeps its size.
       if (this._props.device === undefined) {
-        this._deck?._setHostCanvasSize(clientWidth, clientHeight);
+        this._deck?._syncCanvasSize(clientWidth, clientHeight);
       }
     }
   };

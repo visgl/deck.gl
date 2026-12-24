@@ -358,7 +358,7 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
  */
 function syncMapLibreSize(deck: Deck, map: MapLibreMap): void {
   const {clientWidth, clientHeight} = map.getCanvas();
-  deck._setHostCanvasSize(clientWidth, clientHeight);
+  deck._syncCanvasSize(clientWidth, clientHeight);
 }
 
 /**

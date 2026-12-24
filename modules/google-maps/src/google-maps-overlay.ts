@@ -395,7 +395,7 @@ export default class GoogleMapsOverlay {
       viewState: {altitude, ...rest} as MapViewState
     });
     // The map draws at this size in this frame, before Deck's canvas observes it (#11668)
-    deck._setHostCanvasSize(width, height);
+    deck._syncCanvasSize(width, height);
     // Deck is initialized
     deck.redraw();
   }
@@ -418,7 +418,7 @@ export default class GoogleMapsOverlay {
       ...(interleaved && {width: null, height: null})
     });
     // The map draws at this size in this frame, before Deck's canvas observes it (#11668)
-    deck._setHostCanvasSize(viewProps.width, viewProps.height);
+    deck._syncCanvasSize(viewProps.width, viewProps.height);
 
     if (interleaved && deck.isInitialized) {
       // @ts-expect-error

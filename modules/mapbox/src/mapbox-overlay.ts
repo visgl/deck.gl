@@ -485,7 +485,7 @@ export default class MapboxOverlay implements IControl {
       // The map draws at this size in this frame, before Deck's canvas observes it (#11668).
       // Only Deck's own canvas fills this container; the canvas of a `device` prop keeps its size.
       if (this._props.device === undefined) {
-        this._deck?._setHostCanvasSize(clientWidth, clientHeight);
+        this._deck?._syncCanvasSize(clientWidth, clientHeight);
       }
     }
   };
@@ -499,7 +499,7 @@ export default class MapboxOverlay implements IControl {
   private _updateHostCanvasSize = () => {
     const canvas = this._map?.getCanvas();
     if (canvas) {
-      this._deck?._setHostCanvasSize(canvas.clientWidth, canvas.clientHeight);
+      this._deck?._syncCanvasSize(canvas.clientWidth, canvas.clientHeight);
     }
   };
 

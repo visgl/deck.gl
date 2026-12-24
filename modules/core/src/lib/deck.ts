@@ -436,11 +436,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _ownedCanvas: HTMLCanvasElement | null = null;
   /** Whether the owned canvas is waiting for its first positive measured layout. */
   private _ownedCanvasNeedsSize = false;
-  /**
-   * The CSS size of the canvas as a basemap last drew it, set by `_setHostCanvasSize`. While set, it
-   * takes precedence over the size the canvas context last observed.
-   */
-  private _hostCanvasSize: [number, number] | null = null;
   /** Device wrapper created by Deck, including in-flight initialization. */
   private _createdDevice: CreatedDevice | null = null;
   /** The canvas this Deck renders to, counted so its context isn't released while in use. */
@@ -1511,17 +1506,6 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       : // Fallback to width/height when there is no default canvas context available yet.
         [canvas?.clientWidth ?? canvas?.width ?? 0, canvas?.clientHeight ?? canvas?.height ?? 0];
 
-    // A basemap knows the size it draws at before the canvas context observes it. A canvas that
-    // Deck owns waits for its first measurement, which also sizes its drawing buffer.
-    if (this._hostCanvasSize && canvasContext && !this._ownedCanvasNeedsSize) {
-      [newWidth, newHeight] = this._hostCanvasSize;
-      const [cssWidth, cssHeight] = canvasContext.getCSSSize();
-      if (cssWidth !== newWidth || cssHeight !== newHeight) {
-        // Keep luma.gl's CSS-to-device ratio and coordinate mapping in step with the viewport.
-        canvasContext.setCSSSize(newWidth, newHeight);
-      }
-    }
-
     // A detached canvas has no CSS layout box. Use explicit viewport dimensions.
     if (canvas && !canvas.isConnected) {
       if (typeof this.props.width === 'number') {
@@ -1545,28 +1529,29 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /**
-   * Internal: the CSS size that a basemap draws Deck's canvas at in this frame.
+   * Internal: tells Deck the CSS size a basemap draws at, before `ResizeObserver` reports it.
    *
    * A basemap resizes and draws in the same animation frame, before the browser delivers
    * `ResizeObserver` callbacks. Deck would otherwise draw that frame at its previous size (#11668).
-   * Map overlays call this with the map's size before they build a viewport or redraw. The size
-   * applies until the next call, because a canvas sized to whole device pixels can report a CSS
-   * size a fraction of a pixel off the size the map projects with. A size that is not positive,
-   * such as a hidden map's, clears it, and the canvas context's observed size applies again.
    * @param width CSS width in pixels.
    * @param height CSS height in pixels.
    */
-  _setHostCanvasSize(width: number, height: number): void {
-    if (this._isMultiCanvasMode()) {
+  _syncCanvasSize(width: number, height: number): void {
+    const canvasContext = this._canvasContext;
+    // A canvas that Deck owns waits for its first measurement, which also sizes its drawing buffer.
+    if (
+      !canvasContext ||
+      this._ownedCanvasNeedsSize ||
+      this._isMultiCanvasMode() ||
+      !(width > 0 && height > 0)
+    ) {
       return;
     }
-    const size: [number, number] | null = width > 0 && height > 0 ? [width, height] : null;
-    const [hostWidth, hostHeight] = this._hostCanvasSize || [];
-    if (hostWidth === size?.[0] && hostHeight === size?.[1]) {
-      return;
+    const [cssWidth, cssHeight] = canvasContext.getCSSSize();
+    if (cssWidth !== width || cssHeight !== height) {
+      canvasContext.setCSSSize(width, height);
+      this._updateCanvasSize(canvasContext);
     }
-    this._hostCanvasSize = size;
-    this._updateCanvasSize();
   }
 
   /** Redraws and updates Deck's dimensions after luma.gl reports a canvas resize. */
