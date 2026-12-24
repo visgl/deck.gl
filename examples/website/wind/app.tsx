@@ -17,9 +17,9 @@ import type {Device} from '@luma.gl/core';
 
 import DeckWindLayer from './wind-layer';
 
-/** Folder with the land and one wind image for every 3 hours. */
+/** Folder with the land and the wind images, one for every 3 hours. */
 const DATA_URL =
-  'https://raw.githubusercontent.com/visgl/deck.gl-data/df20ddcb9a6edd926a451fd8ae4f2f0f4db78173/examples/wind/hurricane-melissa'; // eslint-disable-line
+  'https://raw.githubusercontent.com/visgl/deck.gl-data/31b0638dae6102bc4114ce41b044b98353e1b8e1/examples/wind/hurricane-melissa'; // eslint-disable-line
 /** 26 October 2025. */
 const START_TIME = Date.UTC(2025, 9, 26);
 /** Hours of weather from one image to the next. */
@@ -40,15 +40,6 @@ const INITIAL_VIEW_STATE: GlobeViewState = {
 
 /** Sphere just below sea level, which hides the far side of the globe. */
 const OCEAN_MESH = new SphereGeometry({radius: 6.3e6, nlat: 72, nlong: 144});
-
-/** Images named by date and hour, e.g. 2025102818.webp. */
-const WIND_IMAGES = Array.from({length: LAST_HOUR / HOURS_PER_IMAGE + 1}, (_, index) => {
-  const name = getDate(index * HOURS_PER_IMAGE)
-    .toISOString()
-    .slice(0, 13)
-    .replace(/\D/g, '');
-  return `${DATA_URL}/${name}.webp`;
-});
 
 /** Style of the message for browsers without WebGPU. */
 const MESSAGE_STYLE: React.CSSProperties = {
@@ -116,7 +107,7 @@ export default function App({device}: {device?: Device}) {
         {deviceType === 'webgpu' && (
           <WindLayer
             id="wind"
-            images={WIND_IMAGES}
+            images={`${DATA_URL}/wind-images.bin`}
             windRange={64}
             opacity={0.8}
             time={hours / HOURS_PER_IMAGE}

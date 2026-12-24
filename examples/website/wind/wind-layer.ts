@@ -161,11 +161,14 @@ const SHADER_LAYOUT: ComputeShaderLayout = {
 
 /** Properties of WindLayer. */
 export type WindLayerProps = {
-  /** One gray image per time step: eastward wind above northward wind, from 90°N and 0°E. Read once, when the layer is created. */
-  images: string[];
+  /**
+   * URL of a file with one gray WebP image per time step, one after the other. Each image has the
+   * eastward wind above the northward wind, from 90°N and 0°E. Read once, when the layer is created.
+   */
+  images: string;
   /** Speed in m/s that white stands for. Black is the same speed the other way. */
   windRange: number;
-  /** Time to show, as a fractional index into `images`. */
+  /** Time to show, as a fractional index into the images. */
   time?: number;
   /** Number of particles. Read once, when the layer is created. */
   particleCount?: number;
@@ -177,7 +180,7 @@ export type WindLayerProps = {
 
 /** Default values of the props. */
 const defaultProps: DefaultProps<WindLayerProps> = {
-  images: {type: 'array', value: []},
+  images: '',
   windRange: {type: 'number', value: 64},
   time: {type: 'number', value: 0},
   particleCount: {type: 'number', value: 100000},
@@ -264,18 +267,19 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
 
   /** Loads the wind, then starts the animation. */
   private async _loadWind() {
-    const {images} = this.props;
-    const blobs = await Promise.all(
-      images.map(url => fetch(url).then(response => response.blob()))
-    );
-    for (let z = 0; z < blobs.length; z++) {
+    const response = await fetch(this.props.images);
+    if (!response.ok) {
+      throw new Error(`HTTP status ${response.status}`);
+    }
+    const images = splitImages(await response.arrayBuffer());
+    for (let z = 0; z < images.length; z++) {
       // The pixels are speeds, so the browser must not adjust them as colors
-      const image = await createImageBitmap(blobs[z], {colorSpaceConversion: 'none'});
+      const image = await createImageBitmap(images[z], {colorSpaceConversion: 'none'});
       try {
         if (this.state.isRemoved) {
           return;
         }
-        this._copyImage(image, z);
+        this._copyImage(image, z, images.length);
       } finally {
         image.close();
       }
@@ -285,8 +289,8 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
     this._animate();
   }
 
-  /** Copies an image into one layer of the texture. The first image creates the texture. */
-  private _copyImage(image: ImageBitmap, z: number) {
+  /** Copies an image into layer `z` of the texture. The first image creates the texture. */
+  private _copyImage(image: ImageBitmap, z: number, depth: number) {
     const {width, height} = image;
     // In the state from the start, so that `finalizeState` destroys it even if a later image fails
     this.state.windTexture ??= this.context.device.createTexture({
@@ -294,7 +298,7 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
       format: 'r8unorm',
       width,
       height,
-      depth: this.props.images.length,
+      depth,
       sampler: {minFilter: 'linear', magFilter: 'linear', addressModeU: 'repeat'}
     });
     this.state.windTexture.copyExternalImage({image, width, height, z});
@@ -368,6 +372,19 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
       parameters: {depthWriteEnabled: false}
     });
   }
+}
+
+/** Splits a file of WebP images, which each start with 'RIFF' and the number of bytes that follow. */
+function splitImages(file: ArrayBuffer): Blob[] {
+  const view = new DataView(file);
+  const images: Blob[] = [];
+  let start = 0;
+  while (start < file.byteLength) {
+    const end = start + 8 + view.getUint32(start + 4, true);
+    images.push(new Blob([file.slice(start, end)], {type: 'image/webp'}));
+    start = end;
+  }
+  return images;
 }
 
 /**
