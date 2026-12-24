@@ -271,7 +271,7 @@ Both branches use the same WebGPU device; WebGL does not accept these borrowed c
 import {GridLayer, ReadbackAggregator} from '@deck.gl/aggregation-layers';
 import {Deck, OrthographicView} from '@deck.gl/core';
 import {luma} from '@luma.gl/core';
-import {webgpuAdapter} from '@luma.gl/webgpu';
+import {webgpuAdapter} from '@luma.gl/core/webgpu';
 
 const device = await luma.createDevice({adapters: [webgpuAdapter], type: 'webgpu'});
 // Create positionVector and weight vectors on this same device.

@@ -134,7 +134,7 @@ requires React 19. To move from the previous API, see
   `PopupWidget`'s `content` and `marker` accept React elements, rendered with the app's context.
 - [Custom widget UI](./developer-guide/custom-widgets/react-widgets.md).
   `createWidgetComponent(Class, {render})` renders a custom widget's UI with React.
-- React Map GL. With React Map GL 8.2, currently in beta, a `<Map>` inside
+- React Map GL. With React Map GL 8.2, a `<Map>` inside
   [`<Html behind>`](./developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the
   view's camera without props.
 
