@@ -51,9 +51,12 @@ function useCameraRotation(mapRef: MapRef | null) {
     const map = mapRef.getMap();
     /** False once the user has interacted with the map. */
     let rotating = true;
-    /** Starts the next turn of the camera, unless the user has taken over. */
+    /**
+     * Starts the next turn of the camera, unless the user has taken over. Skips a turn that is
+     * running, because MapLibre leaves a stray animation frame behind if `easeTo` interrupts itself.
+     */
     const rotate = () => {
-      if (rotating) {
+      if (rotating && !map.isEasing()) {
         map.easeTo({
           bearing: map.getBearing() + ROTATION_STEP,
           duration: ROTATION_STEP_DURATION,
