@@ -42,8 +42,10 @@ const sqlCode = `new ScatterplotLayer({
     WHERE magnitude >= 6.4\`,
   getPosition: {sql: \`FLOAT64x2(
     longitude, latitude)\`},
-  getRadius: {sql:
-    \`POWER(2.2, magnitude)\`},
+  radiusUnits: 'pixels',
+  getRadius: {sql: \`SCALE_LINEAR(
+    magnitude, DOMAIN(6, 9),
+    RANGE(2, 40))\`},
   getFillColor: {sql:
     \`SCALE_COLOR(depth,
       DOMAIN(0, 150),
@@ -52,41 +54,40 @@ const sqlCode = `new ScatterplotLayer({
 
 const reactCode = `<DeckGL viewState={viewState}>
   <MapView id="map" />
-  <PolygonLayer id="land"
-    data={zipCodes}
-    getPolygon={d => d.contour}
-  />
   <ScatterplotLayer id="trees"
     data={trees}
     getPosition={d => d.position}
+    getRadius={d => d.diameter}
   />
   <ArcLayer id="bart"
     data={bartSegments}
     getSourcePosition={d => d.from}
     getTargetPosition={d => d.to}
   />
+  <Html position={mission}>
+    <Label name="Mission" />
+  </Html>
 </DeckGL>`;
 
 const lightingCode = `new Deck({
   effects: [new LightingEffect({
     sun: new _SunLight({
       timestamp: Date.UTC(
-        2024, 9, 16, 21, 30),
+        2024, 9, 16, 20),
       castShadows: true
     })
   })],
-  layers: [
-    new PolygonLayer({
-      data: buildings,
-      extruded: true,
-      getFillColor: getAgeColor
-    }),
-    new ArcLayer({data: trips})
-  ]
+  layers: [new PolygonLayer({
+    data: buildings,
+    extruded: true,
+    getFillColor: getAgeColor
+  })]
 });`;
 
-/** Shows a capability as a sentence, its code, and a picture of what such code draws. */
+/** Shows a capability as a sentence, its code, and a picture of what such code draws in each theme. */
 function Feature({title, module, to, language, code, image, alt, children}) {
+  const imageUrl = useBaseUrl('/images/home');
+
   return (
     <section className={`${styles.section} ${styles.feature}`}>
       <div>
@@ -97,13 +98,18 @@ function Feature({title, module, to, language, code, image, alt, children}) {
         <CodeBlock language={language}>{code}</CodeBlock>
       </div>
       <figure>
-        <img
-          src={useBaseUrl(`/images/home/${image}.webp`)}
-          alt={alt}
-          width="1200"
-          height="750"
-          loading="lazy"
-        />
+        {['light', 'dark'].map(theme => (
+          <img
+            key={theme}
+            className={styles[theme]}
+            src={`${imageUrl}/${image}-${theme}.webp`}
+            alt={alt}
+            width="1200"
+            height="750"
+            // Skips the picture of the other theme, which is hidden.
+            loading="lazy"
+          />
+        ))}
         <figcaption>{children}</figcaption>
       </figure>
     </section>
@@ -258,10 +264,10 @@ export default function IndexPage() {
             language="js"
             code={sqlCode}
             image="sql"
-            alt="Earthquakes around the Pacific, sized by magnitude and colored by depth from yellow to red"
+            alt="A globe with earthquakes along the western edge of the Pacific, larger for stronger ones and redder for deeper ones"
           >
-            Earthquakes of magnitude 6.4 and up, colored by depth. <code>ScatterplotLayer</code>.
-            USGS, Natural Earth.
+            Earthquakes of magnitude 6.4 and up. Red ones are the deepest.{' '}
+            <code>ScatterplotLayer</code>, <code>GlobeView</code>. USGS, Natural Earth.
           </Feature>
           <Feature
             title="Write your map in React."
@@ -270,24 +276,23 @@ export default function IndexPage() {
             language="jsx"
             code={reactCode}
             image="react"
-            alt="San Francisco drawn from its street trees, with a BART line crossing it"
+            alt="San Francisco drawn from its street trees, with a BART line crossing it and labels on the Mission and Embarcadero"
           >
-            San Francisco drawn from its street trees, and a BART line.{' '}
-            <code>ScatterplotLayer</code>, <code>ArcLayer</code>. DataSF, BART.
+            San Francisco’s street trees, sized by trunk, and a BART line.{' '}
+            <code>ScatterplotLayer</code>, <code>ArcLayer</code>, <code>Html</code>. DataSF, BART.
           </Feature>
           <Feature
             title="Data can look good too."
             module="@deck.gl/core"
-            to="/docs/developer-guide/using-effects"
+            to="/docs/developer-guide/shadows"
             language="js"
             code={lightingCode}
             image="lighting"
-            alt="Subway trips rising as gold arcs from lower Manhattan, over buildings lit from the west"
+            alt="Lower Manhattan with long afternoon shadows, its old buildings in orange and its new ones in blue"
           >
-            The busiest subway trips out of lower Manhattan, 5 to 6 pm on an October Wednesday.
-            Buildings run from old in orange to new in blue. <code>ArcLayer</code>,{' '}
-            <code>LightingEffect</code>. MTA, NYC Open Data, © OpenStreetMap contributors,
-            OpenMapTiles, OpenFreeMap.
+            Lower Manhattan, lit from where the sun is at 4 pm in October. Old buildings are orange
+            and new ones are blue. <code>PolygonLayer</code>, <code>LightingEffect</code>. NYC Open
+            Data, © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.
           </Feature>
           <p className={styles.more}>
             <Link to="/docs/whats-new">See everything new in v10</Link>

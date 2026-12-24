@@ -204,6 +204,11 @@
   object-fit: cover;
 }
 
+:global([data-theme='light']) .feature .dark,
+:global([data-theme='dark']) .feature .light {
+  display: none;
+}
+
 .feature figcaption {
   margin-top: 0.625rem;
 }
