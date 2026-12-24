@@ -162,6 +162,16 @@ if (/<(?:Tabs|TabItem|Link)\b/.test(gettingStarted)) {
 }
 
 
+const scatterplotLayer = readFileSync(
+  path.join(buildDirectory, 'docs/api-reference/layers/scatterplot-layer.md'),
+  'utf8'
+);
+for (const badgeText of ['(webgpu supported)', '(transition enabled)']) {
+  if (!scatterplotLayer.includes(badgeText)) {
+    fail(`the ScatterplotLayer page does not have the badge text ${badgeText}`);
+  }
+}
+
 // Compares the code samples with the source files, without spaces at the ends of lines.
 const trimLines = (text) => text.replace(/[ \t]+$/gm, '');
 let codeSampleCount = 0;
