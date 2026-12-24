@@ -709,10 +709,18 @@ export default abstract class AggregationLayer<
     for (const buffer of this.state.retainedAggregationBuffers || []) buffer.destroy();
   }
 
+  /**
+   * Called with the changed attributes after the position bounds are refreshed and before the
+   * aggregator receives the attributes. Subclasses switch to CPU aggregation here when the current
+   * attributes exceed what their GPU aggregator supports.
+   */
+  protected selectAggregatorForAttributes(_changedAttributes: {[id: string]: Attribute}): void {}
+
   // Override Layer.updateAttributes to update the aggregator
   protected updateAttributes(changedAttributes: {[id: string]: Attribute}) {
-    // Subclasses lay out bins from the packed bounds in onAttributeChange('positions')
+    // Backend checks and onAttributeChange('positions') lay out bins from the packed bounds
     if (changedAttributes.positions && !this.props.dataBounds) this.updatePackedBounds();
+    this.selectAggregatorForAttributes(changedAttributes);
     const {aggregator} = this.state;
     aggregator.setProps({
       attributes: changedAttributes,
