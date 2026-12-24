@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {Deck, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
+import {Deck, GlobeView, Layer, log, MapView, _getDeviceProps} from '@deck.gl/core';
 import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {ScatterplotLayer} from '@deck.gl/layers';
 import {FullscreenWidget} from '@deck.gl/widgets';
@@ -2198,5 +2198,47 @@ test('Deck waits for asynchronous viewports before initializing and updating lay
     expect(errors).not.toHaveBeenCalled();
   } finally {
     deck.finalize();
+  }
+});
+
+// Regression for #11334: GlobeView far plane should keep high-altitude objects renderable and pickable.
+test('Deck#GlobeView maximumElevation renders and picks high-altitude objects', async () => {
+  const geoPosition = [135, 0, 35786000];
+  const geoDatum = {id: 'geo-sat', position: geoPosition};
+  const loaded = createDeferred<void>();
+  const deck = new Deck({
+    width: 800,
+    height: 600,
+    views: new GlobeView(),
+    initialViewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [
+      new ScatterplotLayer({
+        id: 'geo-satellites',
+        data: [geoDatum],
+        getPosition: d => d.position,
+        radiusMinPixels: 10,
+        billboard: true,
+        pickable: true
+      })
+    ],
+    onLoad: () => loaded.resolve()
+  });
+
+  try {
+    await loaded.promise;
+    await waitForRender(deck);
+
+    const [defaultX, defaultY, defaultZ] = deck.getViewports()[0].project(geoPosition);
+    expect(defaultZ).toBeGreaterThan(1);
+    expect(await deck.pickObjectAsync({x: defaultX, y: defaultY, radius: 5})).toBeNull();
+
+    deck.setProps({views: new GlobeView({maximumElevation: 35786000})});
+    await waitForRender(deck);
+
+    const [x, y, z] = deck.getViewports()[0].project(geoPosition);
+    expect(z).toBeLessThan(1);
+    expect((await deck.pickObjectAsync({x, y, radius: 5}))?.object).toBe(geoDatum);
+  } finally {
+    finalizeOwnedDeck(deck);
   }
 });

@@ -40,12 +40,14 @@ export type GlobeViewState = {
 } & CommonViewState;
 
 export type GlobeViewProps = {
-  /** Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.1`. Overwrites the `near` parameter. */
+  /** Scaler for the near plane, 1 unit equals to the height of the viewport. Default `0.5` (`0.1` above zoom 12). Overwrites the `near` parameter. */
   nearZMultiplier?: number;
-  /** Scaler for the far plane, 1 unit equals to the distance from the camera to the top edge of the screen. Default to `1.01`. Overwrites the `far` parameter. */
+  /** Scaler for the far plane, 1 unit equals to the distance from the camera to the far side of the globe. Default `1` (`1.01` above zoom 12). Overwrites the `far` parameter. */
   farZMultiplier?: number;
   /** Lowest visible elevation in meters when GlobeView uses WebMercatorViewport above zoom 12. */
   minimumElevation?: number;
+  /** Highest elevation in meters used to extend the automatic far plane above the globe surface. Default `0`. */
+  maximumElevation?: number;
   /** Distance of the camera relative to viewport height. Default `1.5`. */
   altitude?: number;
 } & CommonViewProps<GlobeViewState>;
