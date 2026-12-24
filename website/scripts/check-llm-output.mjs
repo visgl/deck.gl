@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 const {docsVersion} = createRequire(import.meta.url)('./compact-llm-markdown.cjs');
 const websiteDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const buildDirectory = path.join(websiteDirectory, 'build');
+const docsDirectory = path.join(websiteDirectory, '../docs');
 const llmsTxtPath = path.join(buildDirectory, 'llms.txt');
 const llmsFullTxtPath = path.join(buildDirectory, 'llms-full.txt');
 const websiteOrigin = 'https://deck.gl';
@@ -160,6 +161,27 @@ if (/<(?:Tabs|TabItem|Link)\b/.test(gettingStarted)) {
   fail('rendered Getting Started Markdown contains unprocessed MDX components');
 }
 
+
+// Compares the code samples with the source files, without spaces at the ends of lines.
+const trimLines = (text) => text.replace(/[ \t]+$/gm, '');
+let codeSampleCount = 0;
+for (const sourcePath of findFiles(docsDirectory, '.md')) {
+  const pagePath = path.relative(websiteDirectory, sourcePath).replace(/^\.\.\//, '');
+  const markdownPath = path.join(buildDirectory, pagePath.replace(/\/README\.md$/, '.md'));
+  if (existsSync(markdownPath)) {
+    const markdown = trimLines(readFileSync(markdownPath, 'utf8'));
+    const source = trimLines(readFileSync(sourcePath, 'utf8'));
+    for (const [, code] of source.matchAll(/^```\w[^\n]*\n([\s\S]*?)\n {0,3}```$/gm)) {
+      codeSampleCount++;
+      if (!markdown.includes(`\n${code}\n`)) {
+        fail(`${pagePath} has a changed code sample:\n${code}`);
+      }
+    }
+  }
+}
+if (codeSampleCount < 1000) {
+  fail(`only ${codeSampleCount} code samples were compared`);
+}
 
 const brokenLinks = [];
 for (const markdownPath of [llmsTxtPath, ...markdownFiles]) {
