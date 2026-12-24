@@ -833,8 +833,10 @@ test.each(['removing terrain', 'removing extension', 'hiding terrain'])(
           'hiding terrain': [terrain.clone({visible: false}), overlay]
         }[change]
       });
+      const depthLayers = vi.spyOn(deck.deckPicker, '_getDepthLayers');
       const pick = deck.pickObject({x: 250, y: 275, unproject3D: true});
       expect(pick?.layer?.id).toBe(overlay.id);
+      expect(depthLayers.mock.results[0].value.map(layer => layer.id)).toEqual([overlay.id]);
       expect(pick?.coordinate?.[2]).toBeCloseTo(1000, 0);
     } finally {
       const gl = deck.getCanvas()?.getContext('webgl2');
@@ -882,6 +884,7 @@ test.each([true, false])(
     });
     const points = new ScatterplotLayer({
       id: 'offset',
+      pickable: true,
       data: [[0.005, 0]],
       getPosition: position => position,
       getRadius: 50,
@@ -911,8 +914,31 @@ test.each([true, false])(
         const pick = deck.pickObject({x: 64, y: 64, canvasId, unproject3D: true});
         expect(pick?.layer?.id, canvasId).toBe(overlay.id);
         expect(pick?.coordinate?.[2], canvasId).toBeCloseTo(canvasId === 'surface' ? 400 : 1000, 0);
+        const [x, y] = deck.getViewports({canvasId})[0].project([0.005, 0]);
+        const offsetPick = deck.pickObject({
+          x,
+          y,
+          canvasId,
+          layerIds: [points.id],
+          unproject3D: true
+        });
+        expect(offsetPick?.layer?.id, canvasId).toBe(points.id);
+        expect(offsetPick?.coordinate?.[2], canvasId).toBeCloseTo(
+          canvasId === 'surface' ? 400 : 0,
+          0
+        );
       }
+      deck.setProps({viewState: {longitude: 0, latitude: 0, zoom: 12, pitch: 45}});
       deck.redraw('check target reuse');
+      const viewport = deck.getViewports({canvasId: 'surface'})[0];
+      const [x, y] = viewport.project([0.005, 0, 400]);
+      const tiltedPick = await deck.pickObjectAsync({
+        x,
+        y,
+        canvasId: 'surface',
+        layerIds: [points.id]
+      });
+      expect(tiltedPick?.layer?.id).toBe(points.id);
       expect(effect.heightMap.getRenderFramebuffer()).toBe(heightMap);
       expect(effect.terrainCovers.get(terrain.id)).toBe(cover);
     } finally {

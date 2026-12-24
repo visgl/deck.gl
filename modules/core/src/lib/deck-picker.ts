@@ -1125,16 +1125,11 @@ export default class DeckPicker {
       return [];
     }
     const {pickedLayer} = pickInfo;
-    const isDraped = pickedLayer?.state?.terrainDrawMode === 'drape';
+    const isDraped = pickedLayer?.state?._isDrapedForPicking;
     if (pickedLayer && !isDraped) {
       return [pickedLayer];
     }
-    const terrainLayers = pickableLayers.filter(l => l.props.operation.includes('terrain'));
-    // A draped layer skips its own draw while terrain is drawn.
-    if (pickedLayer && !terrainLayers.includes(pickedLayer)) {
-      terrainLayers.push(pickedLayer);
-    }
-    return terrainLayers;
+    return pickableLayers.filter(layer => layer.props.operation.includes('terrain'));
   }
 
   /**

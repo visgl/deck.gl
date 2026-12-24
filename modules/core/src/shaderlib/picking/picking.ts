@@ -206,6 +206,8 @@ export const pickingPlugin: ShaderPlugin = {
     {
       stage: 'vertex',
       target: 'DECKGL_FILTER_GL_POSITION',
+      // Read depth after extensions such as TerrainExtension adjust the vertex.
+      order: 99,
       glsl: `
     // for picking depth values
     picking_setPickingAttribute(position.z / position.w);

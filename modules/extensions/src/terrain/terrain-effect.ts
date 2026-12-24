@@ -30,6 +30,8 @@ export class TerrainEffect implements Effect {
   private isPicking: boolean = false;
   /** Whether the current color or picking pass has a surface. The depth pass follows its pick. */
   private hasTerrain: boolean = false;
+  /** Whether offset layers can use the height map in this view. */
+  private useHeightMap: boolean = false;
   /** true if should use in the current pass */
   private isDrapingEnabled: boolean = false;
   /** An empty texture as placeholder */
@@ -82,7 +84,21 @@ export class TerrainEffect implements Effect {
 
     const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
     this.hasTerrain = terrainLayers.length > 0;
+    this.useHeightMap = this.hasTerrain;
     if (!this.hasTerrain) {
+      // layerIds can exclude the source from a pick without removing the height
+      // under the selected layer. Reapply the view filter to the actual sources.
+      if (
+        isPicking &&
+        this.heightMap?.renderViewport &&
+        layers.some(layer => getTerrainDrawMode(layer) === 'offset')
+      ) {
+        this.useHeightMap =
+          this.terrainPass.getRenderableLayers(viewport, {
+            ...opts,
+            layers: this.heightMap.sourceLayers
+          }).length > 0;
+      }
       // A view filter can hide terrain for just one canvas. Only release the shared
       // targets when no visible terrain primitive remains in the whole scene.
       if (
@@ -128,13 +144,17 @@ export class TerrainEffect implements Effect {
       };
     }
 
-    const terrainDrawMode = this.hasTerrain ? getTerrainDrawMode(layer) : undefined;
+    const terrainDrawMode = getTerrainDrawMode(layer);
     const terrainCover =
       this.isDrapingEnabled && this.hasTerrain ? (this.terrainCovers.get(layer.id) ?? null) : null;
 
     // Communicate cover FBO availability to getLayerParameters for blend factor selection
-    if (this.isPicking && layer.props.operation.includes('terrain')) {
-      layer.state._hasPickingCover = Boolean(terrainCover?.getPickingFramebuffer());
+    if (this.isPicking && this.isDrapingEnabled) {
+      // The depth pass must follow this color pick, even if an extension was removed.
+      layer.state._isDrapedForPicking = this.hasTerrain && terrainDrawMode === 'drape';
+      if (layer.props.operation.includes('terrain')) {
+        layer.state._hasPickingCover = Boolean(terrainCover?.getPickingFramebuffer());
+      }
     }
 
     return {
@@ -145,8 +165,10 @@ export class TerrainEffect implements Effect {
         heightMapBounds: this.heightMap?.bounds,
         dummyHeightMap: this.dummyHeightMap!,
         terrainCover,
-        useTerrainHeightMap: terrainDrawMode === 'offset',
-        terrainSkipRender: terrainDrawMode === 'drape' || !layer.props.operation.includes('draw')
+        useTerrainHeightMap: this.useHeightMap && terrainDrawMode === 'offset',
+        terrainSkipRender:
+          (this.hasTerrain && terrainDrawMode === 'drape') ||
+          !layer.props.operation.includes('draw')
       }
     };
   }
