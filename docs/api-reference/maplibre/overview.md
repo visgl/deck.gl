@@ -69,7 +69,7 @@ In interleaved mode, add a `beforeId` property to a deck.gl layer to render it b
 ```ts
 new ScatterplotLayer({
   id: 'points-under-labels',
-  beforeId: 'waterway-label',
+  beforeId: 'waterway_line_label',
   data,
   getPosition: d => d.position
 });
