@@ -94,67 +94,30 @@ test('ColumnGeometry#tesselation', () => {
   ]), 'positions generated').toBeTruthy();
 });
 
-test('ColumnGeometry#cap', () => {
-  const nradial = 4;
-  const vertsAroundEdge = nradial + 1;
+test.each(['dome', 'cone'] as const)('ColumnGeometry#%s fits inside the elevation', cap => {
+  const options = {radius: 1, height: 2, nradial: 4};
+  const flat = new ColumnGeometry(options).getAttributes();
+  const {POSITION, NORMAL, indices} = new ColumnGeometry({...options, cap}).getAttributes();
+  // Four sides, then one strip for a cone or two strips for a dome.
+  expect(POSITION.value.length / 3).toBe(cap === 'cone' ? 22 : 34);
+  expect(NORMAL.value.length).toBe(POSITION.value.length);
+  expect(indices.value, 'wireframe follows the sides').toEqual(flat.indices.value);
 
-  // capSegs = 1 for cone
-  const capSegsCone = 1;
-  const expectedConeVerts = vertsAroundEdge * 2 * (1 + capSegsCone) + capSegsCone * 2;
-  let geometry = new ColumnGeometry({radius: 1, height: 1, nradial, cap: 'cone'});
-  let attributes = geometry.getAttributes();
-
-  expect(attributes.POSITION.value.length, 'cone cap POSITION has correct size').toBe(
-    expectedConeVerts * 3
-  );
-  expect(attributes.NORMAL.value.length, 'cone cap NORMAL has correct size').toBe(
-    expectedConeVerts * 3
-  );
-  // wireframe indices unchanged (covers sides only)
-  expect(attributes.indices.value.length, 'cone cap indices has correct size').toBe(
-    nradial * 3 * 2
-  );
-
-  // Verify apex vertices (ring_1 = theta=PI/2) have z = height/2 + radius = 1/2 + 1 = 1.5
-  // and position (0, 0, 1.5) (radius * cos(PI/2) = 0)
-  const apexZ = 1 / 2 + 1; // 1.5
-  let foundApex = false;
-  for (let n = 0; n < expectedConeVerts; n++) {
-    const x = attributes.POSITION.value[n * 3];
-    const y = attributes.POSITION.value[n * 3 + 1];
-    const z = attributes.POSITION.value[n * 3 + 2];
-    if (Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6 && Math.abs(z - apexZ) < 1e-6) {
-      foundApex = true;
+  const heights = [];
+  for (let index = 0; index < POSITION.value.length; index += 3) {
+    const [x, y, z] = POSITION.value.slice(index, index + 3);
+    // Both vertex shaders map z from [-1, 1] to [0, getElevation * elevationScale].
+    heights.push((z + 1) / 2);
+    if (z === 1) {
+      expect(Math.hypot(x, y), 'the apex is centered').toBeCloseTo(0);
     }
   }
-  expect(foundApex, 'cone cap has apex vertex at (0, 0, height/2 + radius)').toBeTruthy();
+  expect(Math.min(...heights)).toBe(0);
+  expect(Math.max(...heights)).toBe(1);
+  expect(heights[0], 'the sides reach the bottom of the cap').toBeCloseTo(2 / 3);
 
-  // capSegs = max(2, round(nradial/4)) for dome; nradial=4 → max(2,1) = 2
-  const capSegsDome = Math.max(2, Math.round(nradial / 4));
-  const expectedDomeVerts = vertsAroundEdge * 2 * (1 + capSegsDome) + capSegsDome * 2;
-  geometry = new ColumnGeometry({radius: 1, height: 1, nradial, cap: 'dome'});
-  attributes = geometry.getAttributes();
-
-  expect(attributes.POSITION.value.length, 'dome cap POSITION has correct size').toBe(
-    expectedDomeVerts * 3
-  );
-
-  // Verify side geometry is preserved (first 8 side vertices unchanged from flat)
-  const flatGeometry = new ColumnGeometry({radius: 1, height: 1, nradial});
-  const flatAttributes = flatGeometry.getAttributes();
-  expect(
-    equals(
-      attributes.POSITION.value.slice(0, 3 * 8),
-      flatAttributes.POSITION.value.slice(0, 3 * 8)
-    ),
-    'dome cap: side positions match flat'
-  ).toBeTruthy();
-
-  geometry = new ColumnGeometry({radius: 1, height: 0, nradial, cap: 'dome'});
-  attributes = geometry.getAttributes();
-  expect(attributes.POSITION.value.length, 'cap ignored when height=0 (not extruded)').toBe(
-    nradial * 3
-  );
+  const disk = new ColumnGeometry({...options, height: 0, cap}).getAttributes();
+  expect(disk.POSITION.value.length, 'unextruded disks ignore caps').toBe(options.nradial * 3);
 });
 
 /** Returns the face normals of the non-degenerate triangles of a triangle strip. */
@@ -195,18 +158,23 @@ test('ColumnGeometry#cap winding faces outward', () => {
   }
 });
 
-test('ColumnGeometry#cone cap normals follow the slope', () => {
+test.each(['dome', 'cone'] as const)('ColumnGeometry#%s normals follow the cap slope', cap => {
   const nradial = 4;
-  const geometry = new ColumnGeometry({radius: 1, height: 1, nradial, cap: 'cone'});
+  const geometry = new ColumnGeometry({radius: 1, height: 2, nradial, cap});
   const {POSITION, NORMAL} = geometry.getAttributes();
   const capStart = (nradial + 1) * 2 + 2;
+  const capHeight = 2 / 3;
   for (let index = capStart; index < POSITION.value.length / 3; index++) {
-    const normal = [0, 1, 2].map(axis => NORMAL.value[index * 3 + axis]);
-    const z = POSITION.value[index * 3 + 2];
-    // The cone rises 1 above the sides over a base radius of 1
-    expect(normal[2], `normal ${index} is 45 degrees up the slope at z ${z}`).toBeCloseTo(
-      Math.SQRT1_2
-    );
-    expect(Math.hypot(...normal), `normal ${index} has unit length`).toBeCloseTo(1);
+    const [x, y, z] = POSITION.value.slice(index * 3, index * 3 + 3);
+    const [nx, ny, nz] = NORMAL.value.slice(index * 3, index * 3 + 3);
+    expect(Math.hypot(nx, ny, nz), 'unit normal').toBeCloseTo(1);
+    if (cap === 'cone') {
+      // A straight side runs one radius inward and one cap height up.
+      expect(Math.hypot(nx, ny)).toBeCloseTo(nz * capHeight);
+    } else {
+      // The ellipsoid's gradient scales its vertical component by the inverse squared height.
+      const dz = (z - (1 - capHeight)) / (capHeight * capHeight);
+      expect(nx * x + ny * y + nz * dz).toBeCloseTo(Math.hypot(x, y, dz));
+    }
   }
 });

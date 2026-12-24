@@ -220,6 +220,17 @@ describe('renderer', () => {
       });
     });
 
+    it('accepts a single layer in the layers prop, as Deck does', () => {
+      const {root, deck} = createTestRoot();
+      const layer = new ScatterplotLayer({data: [], id: 'single-layer'});
+
+      // The LayersList type wants an array, but Deck and the legacy DeckGL accept one layer.
+      root.configure({layers: layer as never});
+
+      expect(root.store.getState()._passedLayers).toStrictEqual([layer]);
+      expect(deck.setProps).toHaveBeenLastCalledWith({layers: [layer], widgets: [], effects: []});
+    });
+
     it('should clear passed layers when the prop is removed', () => {
       const {root} = createTestRoot();
       const layers = [new ScatterplotLayer({data: [], id: 'stale-layer'})];
@@ -684,7 +695,7 @@ describe('renderer', () => {
 
   describe('effects', () => {
     function createPostProcessEffect(name: string) {
-      return new PostProcessEffect({name, fs: '', passes: []} as never, {} as never);
+      return new PostProcessEffect({name, passes: []});
     }
 
     it('sends JSX effects to deck.gl in tree order, from any depth', async () => {

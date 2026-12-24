@@ -26,6 +26,7 @@ import {
 
 import type {
   LayerProps,
+  GetPickingInfoParams,
   LayerDataSource,
   UpdateParameters,
   Accessor,
@@ -35,6 +36,9 @@ import type {
   Color,
   DefaultProps
 } from '@deck.gl/core';
+
+// A caller can supply one logical picking index per point.
+const ROW_INDEX_ATTRIBUTE = {size: 1, type: 'uint32', noAlloc: true} as const;
 
 const defaultPosition = (row: any) => row.position;
 
@@ -142,18 +146,6 @@ type _ScatterplotLayerProps<DataT> = ScatterplotColumnProps & {
    * @default [0, 0]
    */
   getPixelOffset?: Accessor<DataT, Readonly<[number, number]>>;
-  /**
-   * @deprecated Use `getLineWidth` instead
-   */
-  strokeWidth?: number;
-  /**
-   * @deprecated Use `stroked` instead
-   */
-  outline?: boolean;
-  /**
-   * @deprecated Use `getFillColor` and `getLineColor` instead
-   */
-  getColor?: Accessor<DataT, Color>;
 };
 
 const defaultProps: DefaultProps<ScatterplotLayerProps> = {
@@ -198,12 +190,7 @@ const defaultProps: DefaultProps<ScatterplotLayerProps> = {
   radii: {type: 'object', value: null, optional: true},
   fillColors: {type: 'object', value: null, optional: true},
   lineColors: {type: 'object', value: null, optional: true},
-  lineWidths: {type: 'object', value: null, optional: true},
-
-  // deprecated
-  strokeWidth: {deprecatedFor: 'getLineWidth'},
-  outline: {deprecatedFor: 'stroked'},
-  getColor: {deprecatedFor: ['getFillColor', 'getLineColor']}
+  lineWidths: {type: 'object', value: null, optional: true}
 };
 
 /** Render circles at given coordinates. */
@@ -227,6 +214,16 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
   /** Bypasses accessor attribute generation when explicit columns drive the model. */
   protected _getAttributeManager() {
     return hasScatterplotColumns(this.props) ? null : super._getAttributeManager();
+  }
+
+  /** Picks from the same rows as the currently bound columns. */
+  override getPickingInfo(params: GetPickingInfoParams) {
+    const {info} = params;
+    if (!this.state.columns || info.index < 0) {
+      return super.getPickingInfo(params);
+    }
+    info.object = this.state.columns.getPickingObject(info.index);
+    return info;
   }
 
   /** Uses the prepared column length as the instance count in column mode. */
@@ -274,14 +271,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
   /** Registers the normal accessor attributes when entering or returning to accessor mode. */
   private initializeAccessorAttributes() {
     const attributes: Record<string, any> = (this.props.data as any)?.attributes?.rowIndexes
-      ? {
-          /** Caller-provided logical picking index per point instance. */
-          rowIndexes: {
-            size: 1,
-            type: 'uint32',
-            noAlloc: true
-          }
-        }
+      ? {rowIndexes: ROW_INDEX_ATTRIBUTE}
       : {};
     this.getAttributeManager()!.addInstanced({
       instancePositions: {
@@ -342,10 +332,22 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     this.restoreAccessorState();
     super.updateState(params);
 
-    if (params.changeFlags.extensionsChanged) {
+    const attributeManager = this.getAttributeManager()!;
+    const useRowIndexes = Boolean((this.props.data as any)?.attributes?.rowIndexes);
+    const layoutChanged = useRowIndexes !== Boolean(attributeManager.attributes.rowIndexes);
+    if (layoutChanged) {
+      if (useRowIndexes) {
+        attributeManager.addInstanced({rowIndexes: ROW_INDEX_ATTRIBUTE});
+      } else {
+        attributeManager.remove(['rowIndexes']);
+      }
+    }
+
+    // The shader and the vertex layout must agree on the source of the picking index.
+    if (params.changeFlags.extensionsChanged || layoutChanged) {
       this.state.model?.destroy();
       this.state.model = this._getModel();
-      this.getAttributeManager()!.invalidateAll();
+      attributeManager.invalidateAll();
     }
   }
 
@@ -404,7 +406,7 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
     });
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       radiusUnits,
       radiusScale,
@@ -443,14 +445,15 @@ export default class ScatterplotLayer<DataT = any, ExtraPropsT extends {} = {}> 
       return;
     model.shaderInputs.setProps({scatterplot: scatterplotProps});
     if (this.state.columns) {
-      this.state.columns.draw(model, this.context.renderPass, offset => {
-        model.setInstanceCount(
-          Math.min(model.instanceCount, Math.max(0, this.getNumInstances() - offset))
-        );
-        model.shaderInputs.setProps({scatterplot: {rowIndexOffset: offset}});
-      });
+      this.state.columns.draw(
+        model,
+        this.context.renderPass,
+        offset => model.shaderInputs.setProps({scatterplot: {rowIndexOffset: offset}}),
+        this.getModelDrawOptions(model, opts),
+        this.getNumInstances()
+      );
     } else {
-      model.draw(this.context.renderPass);
+      model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
     }
   }
 

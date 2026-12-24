@@ -52,6 +52,7 @@ export const ColumnLayerDemo = makeLayerDemo({
   props: `{
     data: '${DATA_URI}/hexagons.json',
     diskResolution: 12,
+    cap: 'dome',
     radius: 250,
     extruded: true,
     pickable: true,
@@ -139,7 +140,7 @@ export const PathLayerDemo = makeLayerDemo({
   props: `{
     data: '${DATA_URI}/bart-lines.json',
     parameters: {
-      depthMask: false
+      depthWriteEnabled: false
     },
     pickable: true,
     widthMinPixels: 2,

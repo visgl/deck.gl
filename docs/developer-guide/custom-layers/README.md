@@ -22,7 +22,7 @@ Your layer class must be a subclass of [Layer](../../api-reference/core/layer.md
 ```js
 import {Layer} from 'deck.gl';
 
-class AwesomeLayer extends Layer {...}
+class AwesomeLayer extends Layer {/* ... */}
 ```
 
 It can be a direct subclass of `Layer`, or extend another layer.

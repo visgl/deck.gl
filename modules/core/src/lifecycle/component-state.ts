@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {normalizeArrowBatch, normalizeArrowSchema} from '../arrow/normalize-arrow-batch';
-import {isArrowTable} from '../arrow/upstream-math/is-arrow-table';
-import {unwrapLoaderArrowResult} from '../utils/loader-utils';
+import {deepEqual} from '../utils/deep-equal';
 import {isAsyncIterable} from '../utils/iterable-utils';
 import {
   COMPONENT_SYMBOL,
@@ -15,6 +13,11 @@ import {
 } from './constants';
 import type Component from './component';
 import {PropType} from './prop-types';
+
+/** Processes one chunk, returning null for chunks that do not publish data. */
+export type StreamProcessor = (
+  chunk: any
+) => {value: unknown} | null | Promise<{value: unknown} | null>;
 
 const EMPTY_PROPS = Object.freeze({});
 
@@ -35,16 +38,21 @@ type AsyncPropState = {
 export default class ComponentState<ComponentT extends Component> {
   /** The component that this state instance belongs to. `null` if this state has been finalized. */
   component: ComponentT | null;
-  onAsyncPropUpdated: (propName: string, value: any) => void;
+  /** Notify the current owner after resolution. Only individual async loads have a prop name. */
+  onPropsUpdated?(component: ComponentT, propName?: string): void;
+
+  /** Already resolved values retained across owner replacement. */
+  private overrides: Partial<ComponentT['props']> | null = null;
 
   private asyncProps: Partial<Record<string, AsyncPropState>>;
+  /** First snapshot for updateState when several resolutions precede one update. */
+  private updateStartProps: ComponentT['props'] | null = null;
   private oldProps: ComponentT['props'] | null;
   private oldAsyncProps: ComponentT['props'] | null;
 
   constructor(component: ComponentT) {
     this.component = component;
     this.asyncProps = {}; // Prop values that the layer sees
-    this.onAsyncPropUpdated = () => {};
     this.oldProps = null; // Last props before update
     this.oldAsyncProps = null; // Last props before update, with async values copied.
   }
@@ -62,17 +70,62 @@ export default class ComponentState<ComponentT extends Component> {
       }
     }
     this.asyncProps = {};
+    this.overrides = null;
     this.component = null;
     this.resetOldProps();
   }
 
+  /**
+   * @internal Replace the complete set of resolved overrides, or clear it with null.
+   * Any prop may be shadowed, including an async getter. Clearing reveals the
+   * current owner's value, including any load that completed while shadowed.
+   *
+   * Publish between lifecycle passes, e.g. when a computation resolves. The
+   * producer owns validation, cancellation and stale results. This operation
+   * neither starts loads nor schedules writes during update, transition or draw.
+   * The usual prop diff determines the effect of the newly visible values.
+   */
+  setDerivedProps(values: Partial<ComponentT['props']> | null): void {
+    const {component} = this;
+    if (!component || deepEqual(values, this.overrides, 1)) return;
+    // Keep updateState's baseline while advancing the diff after each publication.
+    this._freezeAsyncOldProps();
+    this.updateStartProps ??= this.oldAsyncProps;
+    this.overrides = values && {...values};
+    this._applyOverrides(component);
+    this.onPropsUpdated?.(component);
+    this.oldProps = component.props;
+    this.oldAsyncProps = null;
+  }
+
+  /** Preserve the default prototype, own keys used by diffing and internal async metadata. */
+  private _applyOverrides(component: ComponentT): void {
+    const props = component._originalProps;
+    component.props = this.overrides
+      ? Object.freeze(
+          Object.create(Object.getPrototypeOf(props), {
+            ...Object.getOwnPropertyDescriptors(props),
+            ...Object.getOwnPropertyDescriptors(this.overrides)
+          })
+        )
+      : props;
+  }
+
   /* Layer-facing props API */
 
+  /** Values observed at the last completed lifecycle update. */
   getOldProps(): ComponentT['props'] | typeof EMPTY_PROPS {
+    return this.updateStartProps || this.getLastProps();
+  }
+
+  /** Diff against the last publication so ownership transfer cannot replay a transition. */
+  getLastProps(): ComponentT['props'] | typeof EMPTY_PROPS {
     return this.oldAsyncProps || this.oldProps || EMPTY_PROPS;
   }
 
+  /** Begin a new update interval. */
   resetOldProps() {
+    this.updateStartProps = null;
     this.oldAsyncProps = null;
     this.oldProps = this.component ? this.component.props : null;
   }
@@ -110,10 +163,14 @@ export default class ComponentState<ComponentT extends Component> {
     this._watchPromise(propName, Promise.resolve(value));
   }
 
-  // Updates all async/overridden props (when new props come in)
-  // Checks if urls have changed, starts loading, or removes override
+  /**
+   * Bind the latest owner and process its caller inputs. Reapply resolved values
+   * before callbacks run. The owner transfer already performs its own prop diff.
+   */
   setAsyncProps(props: ComponentT['props']) {
     this.component = (props[COMPONENT_SYMBOL] as ComponentT) || this.component;
+
+    if (this.overrides && this.component) this._applyOverrides(this.component);
 
     // NOTE: prop param and default values are only support for testing
     const resolvedValues = props[ASYNC_RESOLVED_SYMBOL] || {};
@@ -160,6 +217,20 @@ export default class ComponentState<ComponentT extends Component> {
   }
 
   /** Reports the accumulated value after an accepted streamed batch. */
+  /** Normalizes a resolved value before applying its prop type. */
+  protected _normalizeAsyncValue(_propName: string, value: unknown): unknown {
+    return value;
+  }
+
+  /** Creates a processor with state scoped to this stream. */
+  protected _createStreamProcessor(_propName: string, _isCurrent: () => boolean): StreamProcessor {
+    let rows: unknown[] = [];
+    return chunk => {
+      rows = rows.concat(chunk);
+      return {value: rows};
+    };
+  }
+
   protected _onProgress(propName: string, value: unknown) {} // eslint-disable-line @typescript-eslint/no-empty-function
 
   protected _onResolve(propName: string, value: any) {} // eslint-disable-line @typescript-eslint/no-empty-function
@@ -232,10 +303,7 @@ export default class ComponentState<ComponentT extends Component> {
 
     const asyncProp = this.asyncProps[propName];
     if (asyncProp) {
-      value = this._postProcessValue(
-        asyncProp,
-        propName === 'data' ? unwrapLoaderArrowResult(value) : value
-      );
+      value = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, value));
       asyncProp.resolvedValue = value;
       asyncProp.pendingLoadCount++;
       asyncProp.resolvedLoadCount = asyncProp.pendingLoadCount;
@@ -254,8 +322,9 @@ export default class ComponentState<ComponentT extends Component> {
       asyncProp.resolvedValue = value;
       asyncProp.resolvedLoadCount = loadCount;
 
-      // Call callback to inform listener
-      this.onAsyncPropUpdated(propName, value);
+      if (this.component) {
+        this.onPropsUpdated?.(this.component, propName);
+      }
     }
   }
 
@@ -279,10 +348,7 @@ export default class ComponentState<ComponentT extends Component> {
           if (propName === 'data' && isAsyncIterable(data)) {
             return this._resolveAsyncIterable(propName, data, loadCount);
           }
-          data = this._postProcessValue(
-            asyncProp,
-            propName === 'data' ? unwrapLoaderArrowResult(data) : data
-          );
+          data = this._postProcessValue(asyncProp, this._normalizeAsyncValue(propName, data));
           this._setAsyncPropValue(propName, data, loadCount);
           if (this.component && loadCount === asyncProp.pendingLoadCount) {
             this._onResolve(propName, data);
@@ -316,105 +382,39 @@ export default class ComponentState<ComponentT extends Component> {
     if (loadCount !== asyncProp.pendingLoadCount) {
       return;
     }
-    let data: any[] = [];
-    let count = 0;
-    let arrowBatches: import('apache-arrow').RecordBatch[] = [];
-    let lastResult: unknown = data;
-    let chunkKind: 'rows' | 'arrow' | undefined;
+    const isCurrent = () => Boolean(this.component && loadCount === asyncProp.pendingLoadCount);
+    let lastResult: unknown = [];
+    let published = false;
 
     try {
+      const processChunk = this._createStreamProcessor(propName, isCurrent);
       for await (const chunk of iterable) {
-        if (!this.component || loadCount !== asyncProp.pendingLoadCount) {
-          // The layer was finalized or a newer data stream superseded this one.
+        if (!isCurrent()) {
           return;
         }
-
-        // loaders.gl can emit metadata independently of data batches.
-        if (chunk?.batchType === 'metadata' || chunk?.shape === 'metadata') {
-          continue;
+        const result = processChunk(chunk);
+        const update = result instanceof Promise ? await result : result;
+        if (!isCurrent()) {
+          return;
         }
-        // @ts-expect-error (2339) layer-only props are not declared on Component
-        const {dataTransform, _dataLoadOptions = 'auto'} = this.component.props;
-        // Arrow is an optional peer dependency. Import it only for Arrow inputs.
-        const arrow = unwrapLoaderArrowResult(chunk);
-        if (isArrowTable(arrow)) {
-          if (chunkKind === 'rows') {
-            throw new Error('Cannot mix Arrow and row chunks');
+        if (update) {
+          published = true;
+          lastResult = update.value;
+          this._setAsyncPropValue(propName, lastResult, loadCount);
+          if (isCurrent()) {
+            this._onProgress(propName, lastResult);
           }
-          chunkKind = 'arrow';
-          const arrowRuntime = await import('apache-arrow');
-          const {Table, RecordBatch} = arrowRuntime;
-          if (!this.component || loadCount !== asyncProp.pendingLoadCount) {
-            return;
-          }
-          const batches = ('batches' in arrow ? arrow.batches : [arrow]).map(batch => {
-            // Arrow 21.2 recognizes batches from other runtimes through instanceof.
-            if (Object.getPrototypeOf(batch) === RecordBatch.prototype) {
-              return batch;
-            }
-            return normalizeArrowBatch(batch as import('apache-arrow').RecordBatch, arrowRuntime);
-          });
-          if (_dataLoadOptions === 'snapshots') {
-            arrowBatches = [...batches];
-          } else {
-            // Preserve Arrow columnar storage without converting to row objects.
-            arrowBatches.push(...batches);
-          }
-          const table = new Table(
-            batches[0]?.schema ?? normalizeArrowSchema(arrow.schema, arrowRuntime),
-            arrowBatches
-          );
-          lastResult = table;
-          this._setAsyncPropValue(propName, table, loadCount);
-          if (this.component && loadCount === asyncProp.pendingLoadCount) {
-            this._onProgress(propName, table);
-          }
-          continue;
-        }
-        if (_dataLoadOptions === 'snapshots') {
-          throw new Error('snapshots requires Arrow chunks');
-        }
-        if (chunkKind === 'arrow') {
-          throw new Error('Cannot mix Arrow and row chunks');
-        }
-        chunkKind = 'rows';
-        // Row-oriented loaders wrap their arrays in a table batch.
-        const rows =
-          (chunk?.shape === 'object-row-table' ||
-            chunk?.shape === 'array-row-table' ||
-            chunk?.shape === 'unknown') &&
-          Array.isArray(chunk.data)
-            ? chunk.data
-            : chunk;
-        if (dataTransform) {
-          data = dataTransform(rows, data) as any[];
-        } else {
-          data = data.concat(rows);
-        }
-
-        // Used by the default _dataDiff function
-        Object.defineProperty(data, '__diff', {
-          enumerable: false,
-          value: [{startRow: count, endRow: data.length}]
-        });
-
-        count = data.length;
-        lastResult = data;
-        this._setAsyncPropValue(propName, data, loadCount);
-        if (this.component && loadCount === asyncProp.pendingLoadCount) {
-          this._onProgress(propName, data);
         }
       }
 
-      if (this.component && loadCount === asyncProp.pendingLoadCount && !chunkKind) {
-        // An empty replacement stream still clears old data and finishes loading.
-        this._setAsyncPropValue(propName, data, loadCount);
+      if (isCurrent() && !published) {
+        this._setAsyncPropValue(propName, lastResult, loadCount);
       }
-      if (this.component && loadCount === asyncProp.pendingLoadCount) {
+      if (isCurrent()) {
         this._onResolve(propName, lastResult);
       }
     } catch (error) {
-      if (this.component && loadCount === asyncProp.pendingLoadCount) {
+      if (isCurrent()) {
         this._onError(propName, error as Error);
       }
     }

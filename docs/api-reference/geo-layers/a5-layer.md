@@ -94,7 +94,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {A5Layer} from '@deck.gl/geo-layers';
+import {A5Layer} from '@deck.gl/react/geo-layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -103,31 +103,33 @@ type DataType = {
 };
 
 function App() {
-  const layer = new A5Layer<DataType>({
-    id: 'A5Layer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.bike.parking.a5v1.json',
-    
-    extruded: true,
-    getPentagon: (f: DataType) => f.pentagon,
-    getFillColor: (f: DataType) => {
-      const value = f.count / 211;
-      return [(1 - value) * 235, 255 - 85 * value, 255 - 170 * value];
-    },
-    getElevation: (f: DataType) => f.count,
-    elevationScale: 10,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && `${object.pentagon} count: ${object.count}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) =>
+        object && `${object.pentagon} count: ${object.count}`
+      }
+    >
+      <A5Layer<DataType>
+        id="A5Layer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf.bike.parking.a5v1.json"
+        extruded
+        getPentagon={(f: DataType) => f.pentagon}
+        getFillColor={(f: DataType) => {
+          const value = f.count / 211;
+          return [(1 - value) * 235, 255 - 85 * value, 255 - 170 * value];
+        }}
+        getElevation={(f: DataType) => f.count}
+        elevationScale={10}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -175,11 +177,11 @@ new A5Layer<DataT>(...props: A5LayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

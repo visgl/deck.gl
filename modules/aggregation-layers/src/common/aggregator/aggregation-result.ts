@@ -4,7 +4,7 @@
 
 import type {BinaryAttribute} from '@deck.gl/core';
 import {Buffer} from '@luma.gl/core';
-import {GPUVector, getGPUVectorData} from '@luma.gl/graph/gpu-data';
+import {GPUVector, getGPUVectorData} from '@luma.gl/graph/api';
 import type {AggregationResult} from './aggregator';
 
 /** Bridges borrowed vectors to the existing AttributeManager/GPUVectorModel rendering path. */
@@ -26,4 +26,17 @@ export function getAggregationAttribute(result: AggregationResult | null): Binar
     offset: chunk.byteOffset,
     stride: chunk.byteStride
   };
+}
+
+/** Returns the extent of the finite values, or [0, 0]. */
+export function getValueDomain(values: Float32Array): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (Number.isFinite(value)) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  return min === Infinity ? [0, 0] : [min, max];
 }

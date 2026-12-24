@@ -58,8 +58,8 @@ const inject = {
   'glsl:vs:DECKGL_FILTER_GL_POSITION': /* glsl */ `
   collision_fade = 1.0;
   if (collision.sort) {
-    float collisionPriority = collisionPriorities;
-    position.z = -0.001 * collisionPriority * position.w; // Support range -1000 -> 1000
+    float collisionPriority = clamp(collisionPriorities, -1000.0, 1000.0); // Support range -1000 -> 1000
+    position.z = -0.001 * collisionPriority * position.w;
   }
 
   if (collision.enabled) {

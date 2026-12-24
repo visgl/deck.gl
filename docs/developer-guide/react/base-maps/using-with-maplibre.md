@@ -5,7 +5,7 @@
 | `@deck.gl/react/maplibre` | [`MapLibreOverlay`](../../../api-reference/maplibre/overview.md) | ✓ | ✓ | ✓ |
 
 [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) is an open-source library that renders
-interactive maps from vector tiles. The `/maplibre` provider root creates a
+interactive maps from vector tiles. The `/maplibre` map root creates a
 [`MapLibreOverlay`](../../../api-reference/maplibre/overview.md) from
 [`@deck.gl/maplibre`](../../../api-reference/maplibre/overview.md) and renders its JSX
 layers into it. The application owns the MapLibre map and attaches the overlay to it.
@@ -20,11 +20,11 @@ guide covers the same integration without `@deck.gl/react`.
   See deck.gl's
   [interleaved mode](../../base-maps/using-with-maplibre.md#interleaved)
   description.
-- **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas inside
-  the MapLibre controls container. See deck.gl's
+- **Overlaid:** omit `interleaved`, or pass `false`, to render deck.gl into its own canvas directly
+  above the map, below MapLibre's markers, popups and controls. See deck.gl's
   [overlaid mode](../../base-maps/using-with-maplibre.md#overlaid)
   description.
-- **Reverse controlled:** provider roots do not support this mode. See
+- **Reverse controlled:** map roots do not support this mode. See
   [Using with maps](../using-with-maps.md#reverse-controlled-maps).
 
 MapLibre interleaved rendering requires WebGL2 and supports one interleaved overlay per map. Use
@@ -32,12 +32,12 @@ MapLibre interleaved rendering requires WebGL2 and supports one interleaved over
 host map with `canvasContextAttributes.antialias` and `pixelRatio`; deck's `useDevicePixels` and
 `device` do not control that context.
 
-The MapLibre overlay excludes `width`, `height`, and `gl` in addition to the map-owned props listed
-in [Provider prop boundary](../using-with-maps.md#provider-prop-boundary).
+The MapLibre overlay excludes `width` and `height` in addition to the map-owned props listed
+in [Props a map root takes](../using-with-maps.md#provider-prop-boundary).
 
 ## Install
 
-Install the provider integration and the host SDK:
+Install deck.gl's MapLibre package and MapLibre GL JS:
 
 ```bash
 yarn add @deck.gl/maplibre maplibre-gl
@@ -49,7 +49,7 @@ boundary or a module that runs only in the browser.
 ## Configure the MapLibre worker
 
 MapLibre GL JS 6 ships as ES modules and runs its tile parsing in a separate worker module. A
-bundled application tells MapLibre where the bundler emitted that worker: call `setWorkerUrl(url)`
+bundled application tells MapLibre where the bundler emitted that worker. Call `setWorkerUrl(url)`
 once, in browser code, before it creates the first map. This applies to MapLibre only; Mapbox needs
 no worker setup.
 
@@ -84,31 +84,27 @@ MapLibre loads a same-origin worker URL directly, so a Content Security Policy n
 
 ## Examples
 
-Keep the map in React state and pass it in `map`. `DeckGL` adds its overlay to the map, adds the
-new one when it recreates the overlay because `interleaved` changed, and removes it on unmount.
-It does not wait for the map to load: `MapLibreOverlay` waits for the style before it adds layers.
+Inside a React Map GL `<Map>` (8.2 and later), `DeckGL` finds the map. For a map you create
+yourself, keep it in React state and pass it in [`map`](../../../api-reference/react/deckgl.md#map).
+[Attach the overlay to the host map](../using-with-maps.md#attach-the-overlay-to-the-host-map) says when `DeckGL` adds and removes the overlay.
 
 ### React Map GL
 
 The React Map GL MapLibre component owns all MapLibre options. It can contain provider `DeckGL`
-because that component does not render a host child. Its callback ref stores the map in state.
+because that component does not render a host child, and finds the map itself. With React Map GL before 8.2, store the map from a callback ref (`ref={setMap}`) and pass it in `map`.
 
 ```tsx
-import {useState} from 'react';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 
 export function MapLibreMap() {
-  const [map, setMap] = useState<MapRef | null>(null);
-
   return (
     <Map
-      ref={setMap}
       mapStyle="https://demotiles.maplibre.org/style.json"
       initialViewState={{longitude: -122.4, latitude: 37.8, zoom: 12}}
       canvasContextAttributes={{antialias: true}}
     >
-      <DeckGL map={map} interleaved>
+      <DeckGL interleaved>
         {/* Layer components, such as <ScatterplotLayer /> */}
       </DeckGL>
     </Map>
@@ -163,10 +159,8 @@ export function ManualMapLibreMap() {
 
 ### React Map GL `useControl`
 
-deck.gl's own guides attach the overlay with React Map GL's `useControl` hook. That does not work
-with these roots. `useControl` creates its control once, when it mounts, and keeps it. The root
-creates its own overlay, and creates a new one when `interleaved` changes, so `useControl` would
-hold the wrong instance. Pass the map in `map` instead.
+deck.gl's own guides attach the overlay with React Map GL's `useControl` hook, which doesn't work
+with `DeckGL`. Render `DeckGL` inside React Map GL's `<Map>`, or pass the map in `map`. [Attach the overlay to the host map](../using-with-maps.md#attach-the-overlay-to-the-host-map) explains why.
 
 ### Choosing a map tile service
 

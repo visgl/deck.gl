@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
+import type {LayerDrawOptions} from '@deck.gl/core';
 import type {FixedSizeList, Float, Int} from 'apache-arrow';
 
 import {
@@ -16,7 +17,6 @@ import {
   UpdateParameters,
   Unit,
   Position,
-  Accessor,
   ArrowAccessor,
   Color,
   Material,
@@ -38,7 +38,7 @@ import {
   type ColumnLayerColumnProps
 } from './column-layer-columns';
 import {DEFAULT_COLOR} from './column-layer-columns';
-import ColumnGeometry from './column-geometry';
+import ColumnGeometry, {type ColumnCap} from './column-geometry';
 
 import {columnUniforms, ColumnProps} from './column-layer-uniforms';
 import {getColumnLayerWGSL as source} from './column-layer.wgsl';
@@ -81,7 +81,6 @@ const defaultProps: DefaultProps<ColumnLayerProps> = {
   filled: true,
   stroked: false,
   flatShading: false,
-
   cap: 'flat',
 
   getPosition: {type: 'accessor', arrow: true, constantTypes: ['array'], value: defaultPosition},
@@ -89,8 +88,7 @@ const defaultProps: DefaultProps<ColumnLayerProps> = {
   getLineColor: {type: 'accessor', arrow: true, value: DEFAULT_COLOR},
   getLineWidth: {type: 'accessor', arrow: true, value: 1},
   getElevation: {type: 'accessor', arrow: true, value: 1000},
-  material: true,
-  getColor: {deprecatedFor: ['getFillColor', 'getLineColor']}
+  material: true
 };
 
 /** All properties supported by ColumnLayer. */
@@ -172,14 +170,11 @@ type _ColumnLayerProps<DataT> = ColumnLayerColumnProps & {
   flatShading?: boolean;
 
   /**
-   * The shape of the cap at the top of each column. Only applies if `extruded: true`.
-   * - `'flat'`: flat disk cap (default, no additional geometry)
-   * - `'dome'`: rounded cap with normals curving from outward to upward
-   * - `'cone'`: pointed conical cap
-   * A dome or cone adds half of the column's elevation on top of it.
+   * The shape of the top of each extruded column.
+   * A dome or cone occupies the top third of the column's elevation.
    * @default 'flat'
    */
-  cap?: 'flat' | 'dome' | 'cone';
+  cap?: ColumnCap;
 
   /**
    * The units of the radius.
@@ -225,11 +220,6 @@ type _ColumnLayerProps<DataT> = ColumnLayerColumnProps & {
    * @default object => object.position
    */
   getPosition?: ArrowAccessor<DataT, Position, FixedSizeList<Int | Float>>;
-
-  /**
-   * @deprecated Use getFilledColor and getLineColor instead
-   */
-  getColor?: Accessor<DataT, Color>;
 
   /**
    * Fill collor value or accessor.
@@ -417,7 +407,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
       regenerateModels ||
       props.diskResolution !== oldProps.diskResolution ||
       props.vertices !== oldProps.vertices ||
-      props.cap !== oldProps.cap ||
+      (props.extruded && props.cap !== oldProps.cap) ||
       props.extruded !== oldProps.extruded ||
       props.stroked !== oldProps.stroked
     ) {
@@ -450,18 +440,19 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     });
   }
 
+  /** Builds the shared column mesh and computes the distance used to inset strokes. */
   getGeometry(
     diskResolution: number,
     vertices: number[] | undefined,
-    hasThinkness: boolean,
-    cap?: string
+    hasThickness: boolean,
+    cap?: ColumnCap
   ) {
     const geometry = new ColumnGeometry({
       radius: 1,
-      height: hasThinkness ? 2 : 0,
+      height: hasThickness ? 2 : 0,
       vertices,
       nradial: diskResolution,
-      cap: cap as 'flat' | 'dome' | 'cone'
+      cap
     });
 
     let meanVertexDistance = 0;
@@ -519,8 +510,9 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     };
   }
 
+  /** Updates the fill, stroke and wireframe when the shared mesh changes. */
   protected _updateGeometry({diskResolution, vertices, extruded, stroked, cap}) {
-    // Caps apply only when extruded; the flat stroke below assumes the flat top's vertex count.
+    // The stroke of an unextruded disk assumes the flat top's vertex count.
     const geometry = this.getGeometry(
       diskResolution,
       vertices,
@@ -596,20 +588,22 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
   }
 
   /** Draws aligned chunks with global picking indices and the requested instance limit. */
-  protected drawModel(model: GPUVectorModel): void {
+  protected drawModel(model: GPUVectorModel, opts?: LayerDrawOptions): void {
+    const drawOptions = opts && this.getModelDrawOptions(model, opts);
     if (!this.state.columns) {
-      model.draw(this.context.renderPass);
+      model.draw(this.context.renderPass, drawOptions);
       return;
     }
-    this.state.columns.draw(model, this.context.renderPass, rowIndexOffset => {
-      model.setInstanceCount(
-        Math.max(0, Math.min(model.instanceCount, this.getNumInstances() - rowIndexOffset))
-      );
-      model.shaderInputs.setProps({column: {rowIndexOffset}});
-    });
+    this.state.columns.draw(
+      model,
+      this.context.renderPass,
+      rowIndexOffset => model.shaderInputs.setProps({column: {rowIndexOffset}}),
+      drawOptions,
+      this.getNumInstances()
+    );
   }
 
-  draw({uniforms}) {
+  draw(opts) {
     const {
       lineWidthUnits,
       lineWidthScale,
@@ -656,7 +650,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
           isStroke: true
         }
       });
-      this.drawModel(wireframeModel);
+      this.drawModel(wireframeModel, opts);
     }
 
     if (filled) {
@@ -666,7 +660,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
           isStroke: false
         }
       });
-      this.drawModel(fillModel);
+      this.drawModel(fillModel, opts);
     }
     // When drawing 2d: draw fill before stroke so that the outline is always on top
     if (!extruded && stroked) {
@@ -676,7 +670,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
           isStroke: true
         }
       });
-      this.drawModel(strokeModel);
+      this.drawModel(strokeModel, opts);
     }
   }
 }

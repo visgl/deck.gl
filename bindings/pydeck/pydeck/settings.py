@@ -8,7 +8,7 @@ settings = None
 
 # Packages bundled into the pydeck frontend, which ES modules loaded with ``register_library(npm=...)``
 # import by name and share. Keep in sync with SHARED_MODULES in
-# modules/jupyter-widget/src/playground/shared-modules.js; the CDN keeps their subpaths external too.
+# modules/jupyter-widget/src/playground/shared-modules.ts; the CDN keeps their subpaths external too.
 SHARED_PACKAGES = (
     "@deck.gl/core",
     "@deck.gl/layers",
