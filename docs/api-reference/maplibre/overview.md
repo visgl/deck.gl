@@ -99,7 +99,7 @@ new ScatterplotLayer({
 
   id: 'points-under-labels',
 
-  beforeId: 'waterway-label',
+  beforeId: 'waterway_line_label',
 
   data,
 
