@@ -634,11 +634,18 @@ getShaders() {
     ...shaders,
     plugins: [...(shaders.plugins || []), {
       name: 'customFilter',
-      injections: {'glsl:fs:DECKGL_FILTER_COLOR': 'color.a *= 0.5;'}
+      injections: {
+        'glsl:fs:DECKGL_FILTER_COLOR': 'color.a *= 0.5;',
+        'wgsl:fs:DECKGL_FILTER_COLOR': '(*color).a *= 0.5;'
+      }
     }]
   };
 }
 ```
+
+An `inject` map in model options still applies, and its code must be in the shader language of the
+device: GLSL on WebGL2, WGSL on WebGPU. A GLSL map on WebGPU fails to compile, and the layer doesn't
+draw.
 
 - Keep reusable shader source, uniforms and dependencies in a `ShaderModule`. If the module also
   adds injections, set it as the plugin's `module`.
