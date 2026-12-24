@@ -87,7 +87,7 @@ export async function createEarthquakeScene({container, dataUrl, dark, query, on
       // The page keeps the wheel, pinches and vertical swipes.
       controller: {scrollZoom: false, doubleClickZoom: false, touchZoom: false}
     }),
-    touchAction: 'pan-y',
+    touchAction: 'pan-y pinch-zoom',
     viewState: getViewState(),
     onViewStateChange: ({viewState}) => {
       const {longitude, latitude, zoom} = viewState;

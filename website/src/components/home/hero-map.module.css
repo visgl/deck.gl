@@ -25,7 +25,7 @@
 /* A sideways drag turns the city. Other gestures belong to the page. */
 .map {
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .map:active {

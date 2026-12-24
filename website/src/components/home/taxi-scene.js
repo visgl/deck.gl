@@ -336,7 +336,7 @@ export function createTaxiScene({
 
   /** Leans the camera toward the pointer, and turns it during a drag. */
   function handleMove(event) {
-    if (dragStart) {
+    if (dragStart && event.isPrimary) {
       turn = dragStart.turn - (event.clientX - dragStart.x) * TURN_SPEED;
       easing = FOLLOW_EASING;
     }
@@ -350,9 +350,9 @@ export function createTaxiScene({
     startCamera();
   }
 
-  /** Remembers where a drag starts. */
+  /** Remembers where a drag starts. A pinch must not shake the city, so only one finger turns it. */
   function startDrag(event) {
-    if (event.button === 0) {
+    if (event.button === 0 && event.isPrimary) {
       dragStart = {x: event.clientX, turn};
       container.setPointerCapture(event.pointerId);
     }
