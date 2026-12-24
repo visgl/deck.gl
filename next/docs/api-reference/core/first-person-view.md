@@ -1,44 +1,45 @@
 # FirstPersonView
 
+deck.gl 10.0 (prerelease)
+
 The `FirstPersonView` class is a subclass of [View](https://deck.gl/next/docs/api-reference/core/viewport.md) that describes a camera placed at a provided location, looking **towards** the direction and orientation specified by `viewState`. The behavior is similar to that of a [first-person game](https://en.wikipedia.org/wiki/First-person_\(gaming\)).
 
 It's recommended that you read the [Views and Projections guide](https://deck.gl/next/docs/developer-guide/views.md) before using this class.
 
 [deck.gl FirstPersonView](https://codepen.io/vis-gl/embed/oNYXxNE?height=450\&theme-id=light\&default-tab=result)
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 import {FirstPersonView} from '@deck.gl/core';
-
 new FirstPersonView({id, /* ... */});
 ```
 
 `FirstPersonView` takes the same parameters as the [View](https://deck.gl/next/docs/api-reference/core/view.md) superclass constructor, plus the following:
 
-#### `projectionMatrix` (number\[16], optional)[​](#projectionmatrix "Direct link to projectionmatrix")
+#### `projectionMatrix` (number\[16], optional)
 
 Projection matrix.
 
 If `projectionMatrix` is not supplied, the `View` class will build a projection matrix from the following parameters:
 
-#### `fovy` (number, optional)[​](#fovy "Direct link to fovy")
+#### `fovy` (number, optional)
 
 Field of view covered by camera, in the perspective case. In degrees. Default `75`.
 
-#### `near` (number, optional)[​](#near "Direct link to near")
+#### `near` (number, optional)
 
 Distance of near clipping plane. Default `0.1`.
 
-#### `far` (number, optional)[​](#far "Direct link to far")
+#### `far` (number, optional)
 
 Distance of far clipping plane. Default `1000`.
 
-#### `focalDistance` (number, optional)[​](#focaldistance "Direct link to focaldistance")
+#### `focalDistance` (number, optional)
 
 Modifier of viewport scale. Corresponds to the number of pixels per meter. Default `1`.
 
-## View State[​](#view-state "Direct link to View State")
+## View State
 
 To render, a `FirstPersonView` needs to be combined with a `viewState` object with the following parameters:
 
@@ -54,7 +55,7 @@ To render, a `FirstPersonView` needs to be combined with a `viewState` object wi
 
 When both `longitude` and `latitude` are supplied, the viewport uses the `OSMTile512` CRS. Otherwise, positions use local coordinates. Altitude is scaled using the camera latitude.
 
-## Controller[​](#controller "Direct link to Controller")
+## Controller
 
 By default, `FirstPersonView` uses the `FirstPersonController` to handle interactivity. To enable the controller, use:
 
@@ -64,6 +65,6 @@ const view = new FirstPersonView({id: 'pov', controller: true});
 
 Visit the [FirstPersonController](https://deck.gl/next/docs/api-reference/core/first-person-controller.md) documentation for a full list of supported options.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/core/src/views/first-person-view.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/views/first-person-view.ts)

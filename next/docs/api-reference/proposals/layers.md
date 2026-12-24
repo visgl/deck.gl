@@ -1,5 +1,7 @@
 # Proposed layers
 
+deck.gl 10.0 (prerelease)
+
 Private home for experimental GPU-resident, Arrow, atmospheric, and particle layers. Import these from `@deck.gl/proposals/layers`; the following focused GPU layer entry points remain available.
 
 * `@deck.gl/proposals/layers/path-layer`: `StoragePathLayer`

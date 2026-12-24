@@ -1,10 +1,12 @@
 # MapLibreOverlay
 
+deck.gl 10.0 (prerelease)
+
 `@deck.gl/maplibre` is the recommended deck.gl integration for MapLibre GL JS v4.5.1, v5, and v6. Its `MapLibreOverlay` renders deck.gl layers using MapLibre's public APIs.
 
 The module supports both [overlaid and interleaved](https://deck.gl/next/docs/get-started/using-with-map.md#base-maps-renderers) rendering. Interleaved mode inserts deck.gl layers into the MapLibre style and shares its WebGL2 context.
 
-## Installation[​](#installation "Direct link to Installation")
+## Installation
 
 `@deck.gl/maplibre` is distributed as ES modules only.
 
@@ -14,77 +16,49 @@ npm install @deck.gl/maplibre maplibre-gl
 
 Bundled applications must configure the MapLibre worker. The example below uses Vite. See the [MapLibre installation guide](https://maplibre.org/maplibre-gl-js/docs/#installation) for other bundlers. Direct browser ES module imports configure the worker automatically.
 
-## Example[​](#example "Direct link to Example")
+## Example
 
 ```
 import {MapLibreOverlay} from '@deck.gl/maplibre';
-
 import {ScatterplotLayer} from '@deck.gl/layers';
-
 import {Map, setWorkerUrl} from 'maplibre-gl';
-
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-
 import 'maplibre-gl/dist/maplibre-gl.css';
-
-
 
 setWorkerUrl(maplibreWorkerUrl);
 
-
-
 const map = new Map({
-
   container: 'map',
-
   style: 'https://tiles.openfreemap.org/styles/positron',
-
   center: [0.45, 51.47],
-
   zoom: 11
-
 });
-
-
 
 await map.once('load');
 
-
-
 map.addControl(new MapLibreOverlay({
-
   interleaved: true,
-
   layers: [
-
     new ScatterplotLayer({
-
       id: 'points',
-
       data: [{position: [0.45, 51.47]}],
-
       getPosition: d => d.position,
-
       getFillColor: [255, 0, 0],
-
       getRadius: 1000
-
     })
-
   ]
-
 }));
 ```
 
 See [Using with MapLibre](https://deck.gl/next/docs/developer-guide/base-maps/using-with-maplibre.md) for React usage and integration modes.
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 `MapLibreOverlay` implements MapLibre's `IControl` interface. It accepts the same properties as [`Deck`](https://deck.gl/next/docs/api-reference/core/deck.md), except that MapLibre manages the camera, canvas size, and interaction controller.
 
 `width`, `height`, `parent`, `canvas`, `viewState`, `initialViewState`, and `controller` cannot be supplied. `useDevicePixels` and `device` are ignored in interleaved mode because MapLibre owns the shared canvas and rendering context.
 
-### interleaved[​](#interleaved "Direct link to interleaved")
+### interleaved
 
 If `false`, deck.gl renders to a separate canvas over the map. If `true`, deck.gl layers share MapLibre's WebGL2 context and may be inserted into its style layer stack. The default is `false`.
 
@@ -92,21 +66,16 @@ In overlaid mode, the deck.gl canvas sits directly above the basemap, below MapL
 
 This property is fixed when the overlay is constructed. To change rendering modes, remove the overlay and create another one.
 
-### Layer ordering[​](#layer-ordering "Direct link to Layer ordering")
+### Layer ordering
 
 In interleaved mode, add a `beforeId` property to a deck.gl layer to render it before a [MapLibre style layer](https://maplibre.org/maplibre-style-spec/layers/). Layers with the same `beforeId` are rendered together in their array order.
 
 ```
 new ScatterplotLayer({
-
   id: 'points-under-labels',
-
   beforeId: 'waterway-label',
-
   data,
-
   getPosition: d => d.position
-
 });
 ```
 
@@ -115,12 +84,10 @@ In TypeScript, a layer with an explicit data type takes `MapLibreLayerProps` as 
 ```
 import type {MapLibreLayerProps} from '@deck.gl/maplibre';
 
-
-
 new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway-label'});
 ```
 
-### Methods[​](#methods "Direct link to Methods")
+### Methods
 
 * `setProps(props)` updates the underlying Deck properties. It cannot change `interleaved`.
 * `pickObject`, `pickObjects`, and `pickMultipleObjects` forward to Deck's picking methods.
@@ -128,7 +95,7 @@ new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', befo
 * `getViewports()` is the equivalent of `deck.getViewports()`, and returns an empty list before the control has drawn and after it is removed.
 * `finalize()` removes the control and releases its resources.
 
-### Using Widgets[​](#using-widgets "Direct link to Using Widgets")
+### Using Widgets
 
 deck.gl [widgets](https://deck.gl/next/docs/api-reference/widgets/overview.md) work with `MapLibreOverlay`. The widget's `viewId` prop picks where it goes.
 
@@ -143,31 +110,20 @@ Widgets with `viewId: 'maplibre'` are added to the map's [control](https://mapli
 
 ```
 const overlay = new MapLibreOverlay({
-
   widgets: [
-
     // In the top-right corner, above the NavigationControl added after the overlay
-
     new FullscreenWidget({viewId: 'maplibre', placement: 'top-right'}),
-
     new ThemeWidget({viewId: 'maplibre', placement: 'top-right'}),
-
     // In deck.gl's widget container
-
     new PopupWidget({position: [0.45, 51.47], content: 'London'})
-
   ]
-
 });
 
-
-
 map.addControl(overlay);
-
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 ```
 
-## Compatibility[​](#compatibility "Direct link to Compatibility")
+## Compatibility
 
 * MapLibre GL JS v4.5.1, v5, and v6 are supported.
 * Interleaved mode only works when WebGL2 is available.
@@ -176,7 +132,7 @@ map.addControl(new maplibregl.NavigationControl(), 'top-right');
 * Non-default vertical field of view and camera roll are not synchronized.
 * One interleaved overlay may be attached to a map.
 
-### Antialiasing[​](#antialiasing "Direct link to Antialiasing")
+### Antialiasing
 
 MapLibre creates its WebGL context with `antialias: false` by default. In interleaved mode, deck.gl shares that context, so layers whose edges depend on MSAA — including [PathLayer](https://deck.gl/next/docs/api-reference/layers/path-layer.md), [LineLayer](https://deck.gl/next/docs/api-reference/layers/line-layer.md), [ArcLayer](https://deck.gl/next/docs/api-reference/layers/arc-layer.md), and [PointCloudLayer](https://deck.gl/next/docs/api-reference/layers/point-cloud-layer.md) — render with hard, aliased edges.
 

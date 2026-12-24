@@ -1,8 +1,10 @@
 # Frequently Asked Questions
 
+deck.gl 10.0 (prerelease)
+
 deck.gl is designed to be easy to use, however it is built on top of a complex technology (WebGL2/WebGPU) and supports a functional/reactive programming paradigm which many users are initially unfamiliar with.
 
-## Installing npm modules, learning React, it is just too much\![​](#installing-npm-modules-learning-react-it-is-just-too-much "Direct link to Installing npm modules, learning React, it is just too much!")
+## Installing npm modules, learning React, it is just too much!
 
 Not to worry, there are easier ways to use deck.gl:
 
@@ -12,11 +14,11 @@ Not to worry, there are easier ways to use deck.gl:
 
 * **kepler.gl** - If scripting JSON is also too much, and you just want to play around with deck.gl visualizations in a polished application user interface, please check out [kepler.gl](http://kepler.gl/).
 
-## Layer pixels render randomly on top of each other[​](#layer-pixels-render-randomly-on-top-of-each-other "Direct link to Layer pixels render randomly on top of each other")
+## Layer pixels render randomly on top of each other
 
 You are likely experiencing a well-known issue in 3D graphics known as Z-fighting. The good news is that there are many ways to mitigate Z-fighting and deck.gl provides several mechanisms to help you. To get started, see the [tips and tricks](https://deck.gl/next/docs/developer-guide/tips-and-tricks.md) article.
 
-## Should I really regenerate all layers every time something changes?[​](#should-i-really-regenerate-all-layers-every-time-something-changes "Direct link to Should I really regenerate all layers every time something changes?")
+## Should I really regenerate all layers every time something changes?
 
 Q: If I wanted to, say, change the opacity of a layer, Is my only option to create a new layer with the same Id and different properties?
 
@@ -28,7 +30,7 @@ If you are coming from a more "imperative" programming experience, it can initia
 
 For more information, see the article about [updates](https://deck.gl/next/docs/developer-guide/performance.md).
 
-## I can't "extend" my Custom Layer[​](#i-cant-extend-my-custom-layer "Direct link to I can't \"extend\" my Custom Layer")
+## I can't "extend" my Custom Layer
 
 Q: Why does deck.gl call `Object.seal` on the `Layer` base class? I can't add members to my subclass.
 
@@ -36,13 +38,13 @@ An important thing to understand about layer instances is that they are essentia
 
 Every time you change your layer, you create a new layer and pass it to Deck or DeckGL. Internally DeckGL matches new layers with old layers, and the old layers are released for garbage collection. So storing data on the layer itself typically does not make sense.
 
-## How do I **debug** deck.gl applications?[​](#how-do-i-debug-deckgl-applications "Direct link to how-do-i-debug-deckgl-applications")
+## How do I **debug** deck.gl applications?
 
 Both deck.gl and luma.gl have powerful logging capabilities.
 
 See the article about [debugging](https://deck.gl/next/docs/developer-guide/debugging.md).
 
-## How do I **test** deck.gl applications?[​](#how-do-i-test-deckgl-applications "Direct link to how-do-i-test-deckgl-applications")
+## How do I **test** deck.gl applications?
 
 Q: It is hard to test WebGL2/WebGPU based applications, assuming deck.gl is no different?
 

@@ -1,5 +1,7 @@
 # @deck.gl/arcgis
 
+deck.gl 10.0 (prerelease)
+
 Use deck.gl layers with the ArcGIS API for JavaScript.
 
 The functionality exported by this module must be loaded asynchronously using the loader function `loadArcGISModules`. This function can be used to load any module that ships with the ArcGIS API for JavaScript, plus an additional `arcGIS` module that acts as an interface between deck.gl and ArcGIS.
@@ -8,47 +10,35 @@ The functionality exported by this module must be loaded asynchronously using th
 
 3D integration with `SceneView` is experimental and currently targets `viewingMode: 'local'`: see the [DeckRenderer](https://deck.gl/next/docs/api-reference/arcgis/deck-renderer.md) class.
 
-## Installation[​](#installation "Direct link to Installation")
+## Installation
 
-### Include the Standalone Bundle[​](#include-the-standalone-bundle "Direct link to Include the Standalone Bundle")
+### Include the Standalone Bundle
 
 ```
 <script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
-
 <!-- or -->
-
 <script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
-
 <script src="https://unpkg.com/@deck.gl/arcgis@^10.0.0/dist.min.js"></script>
-
 <!-- usage -->
-
 <script type="text/javascript">
-
   deck.loadArcGISModules();
-
 </script>
 ```
 
 Note that only [loadArcGISModules](https://deck.gl/next/docs/api-reference/arcgis/load-arcgis-modules.md#usage) is exported by the standalone bundle. `DeckLayer` and `DeckRenderer` are available when `loadArcGISModules()` is resolved.
 
-### Install from NPM[​](#install-from-npm "Direct link to Install from NPM")
+### Install from NPM
 
 ```
 npm install deck.gl @arcgis/core
-
 # or
-
 npm install @deck.gl/core @deck.gl/arcgis @arcgis/core
 ```
 
 ```
 // if using with esri-loader
-
 import {loadArcGISModules} from '@deck.gl/arcgis';
-
 // if using with @arcgis/core
-
 import {DeckLayer} from '@deck.gl/arcgis';
 ```
 
@@ -58,7 +48,7 @@ If the application is importing the ArcGIS Map via AMD modules (`esri-loader`), 
 
 If the application is importing the ArcGIS Map from locally installed ES modules (`@arcgis/core`), then the Deck classes should be imported directly from `@deck.gl/arcgis`.
 
-## Supported Features and Limitations[​](#supported-features-and-limitations "Direct link to Supported Features and Limitations")
+## Supported Features and Limitations
 
 Supported deck.gl features:
 
@@ -74,7 +64,7 @@ Not supported features:
 * Controller
 * React integration
 
-### Antialiasing[​](#antialiasing "Direct link to Antialiasing")
+### Antialiasing
 
 deck.gl renders into an auxiliary framebuffer here and composites the result into the ArcGIS scene. That framebuffer is not multisampled, so layers whose edges depend on MSAA — including [PathLayer](https://deck.gl/next/docs/api-reference/layers/path-layer.md), [LineLayer](https://deck.gl/next/docs/api-reference/layers/line-layer.md), [ArcLayer](https://deck.gl/next/docs/api-reference/layers/arc-layer.md), and [PointCloudLayer](https://deck.gl/next/docs/api-reference/layers/point-cloud-layer.md) — render with hard, aliased edges regardless of how the ArcGIS API created its context.
 

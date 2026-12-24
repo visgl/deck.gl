@@ -1,6 +1,8 @@
 # Arrow layers
 
-## Overview[​](#overview "Direct link to Overview")
+deck.gl 10.0 (prerelease)
+
+## Overview
 
 `@deck.gl/proposals` is a private, experimental package. It is not published to npm, and its APIs can change at any time. Its layers are prototypes that draw Apache Arrow tables directly on the GPU. To use Arrow with the standard deck.gl layers, see [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md).
 
@@ -8,7 +10,7 @@ These layers do not use deck.gl's `AttributeManager`. Each Arrow column is conve
 
 In these prototype layers, an accessor string names a column, for example `getRadius: 'radius'`. The standard layers use `{sql: 'radius'}` for the same thing.
 
-## GPUVector-first core family[​](#gpuvector-first-core-family "Direct link to GPUVector-first core family")
+## GPUVector-first core family
 
 Icon and Scatterplot each come as a pair of layers:
 
@@ -18,20 +20,12 @@ Icon and Scatterplot each come as a pair of layers:
 ```
 import {ArrowScatterplotLayer} from '@deck.gl/proposals/layers';
 
-
-
 const layer = new ArrowScatterplotLayer({
-
   id: 'arrow-points',
-
   data: arrowTable,
-
   getPosition: 'geometry',
-
   getRadius: 'radius',
-
   getFillColor: 'color'
-
 });
 ```
 
@@ -50,29 +44,20 @@ To render a derived geometry per source row, pass a SQL accessor such as `getGeo
 
 ```
 import {GeoArrowLayer} from '@deck.gl/proposals/layers';
-
 import {GeoJSONLoader} from '@loaders.gl/tables/geojson';
 
-
-
 new GeoArrowLayer({
-
   id: 'boundaries',
-
   data: '/data/boundaries.geojson',
-
   loaders: [GeoJSONLoader],
-
   getFillColor: [93, 138, 82, 255],
-
   pickable: true
-
 });
 ```
 
 These layers accept only Arrow sources. For JavaScript arrays or binary attributes, use the standard deck.gl layers.
 
-## StorageGeoArrowLayer[​](#storagegeoarrowlayer "Direct link to StorageGeoArrowLayer")
+## StorageGeoArrowLayer
 
 Use `StorageGeoArrowLayer` on WebGPU to render native GeoArrow points, linestrings, polygons, and multipolygons from an Arrow table or record batch. Lines and polygon fills use storage-buffer models. Points use GPUVector vertex attributes and upload XY coordinates as Float32. Picking returns the original Arrow row across record batches. Polygon rings are tessellated during preparation.
 
@@ -81,56 +66,38 @@ Polygon fills use deck.gl projection and support pitched and rotated `MapView` c
 ```
 import {StorageGeoArrowLayer} from '@deck.gl/proposals/layers';
 
-
-
 new StorageGeoArrowLayer({
-
   id: 'storage-boundaries',
-
   data: arrowTable,
-
   getGeometry: 'geometry',
-
   getFillColor: [93, 138, 82, 255],
-
   pickable: true
-
 });
 ```
 
 Polygon rendering supports flat fills. The layer reports an error for inputs that require another renderer, including encoded geometry, polygon outlines and extrusion, and layer extensions.
 
-## When to use graph layers[​](#when-to-use-graph-layers "Direct link to When to use graph layers")
+## When to use graph layers
 
 Use the graph adapters when a deck.gl application already owns GPU-resident relationship data and needs to visualize social networks, service dependencies, transaction communities, or citation graphs without turning each vertex and edge into a JavaScript object.
 
 Choose another path when a small one-off graph starts and stays on the CPU or the application needs a graph database, automatic CPU fallback, or converged clustering guarantees. This package adapts existing GPU results to real deck.gl layers; it does not replace the underlying graph API.
 
-## Graph effects and layers[​](#graph-effects-and-layers "Direct link to Graph effects and layers")
+## Graph effects and layers
 
 The graph explorer example’s local `GraphExplorerEffect` composes topology, vertex degree, PageRank, weak components, deterministic communities, neighborhood search, and progressive force layout inside deck.gl's existing frame. Deck owns queue submission; the effect retains original source and target edge partitions, including empty batches, without staging or reading graph data back to the CPU.
 
 ```
 import {GPUGraphEdgeLayer, GPUGraphNodeLayer} from '@deck.gl/proposals/layers';
-
 import {GraphExplorerEffect, type GraphExplorerDataset} from './graph-explorer-effect';
 
-
-
 const dataset: GraphExplorerDataset = {
-
   vertexCount,
-
   sourceChunks,
-
   targetChunks,
-
   positions,
-
   velocities
-
 };
-
 const effect = new GraphExplorerEffect(device, dataset);
 ```
 
@@ -140,11 +107,8 @@ Choose exact layout for small networks, the explicit uniform-grid approximation 
 
 ```
 const sampledEffect = new GraphExplorerEffect(device, dataset, {
-
   layoutMode: 'sampled',
-
   addSampledLayoutToGraph: addApplicationOwnedSampledLayout
-
 });
 ```
 
@@ -152,7 +116,7 @@ const sampledEffect = new GraphExplorerEffect(device, dataset, {
 
 The graph explorer uses algorithms from `@luma.gl/graph/gpu-graph-algorithms`. Its diagnostics report resident populations, visible edge detail, CPU encoding, and frame cadence without inventing GPU timings or claiming convergence for a fixed iteration budget.
 
-## Development in deck.gl[​](#development-in-deckgl "Direct link to Development in deck.gl")
+## Development in deck.gl
 
 Source snapshot: `visgl/luma.gl@23eb0f713e1f66dc8cf6c9b73aefbd740309de92`.
 
@@ -162,6 +126,6 @@ luma.gl 10 publishes the required integrations, including Arrow and text under `
 
 Apache Arrow is also a peer dependency (`>=17.0.0`), so applications and the luma.gl adapter share the same Arrow types. Supply it in the consuming workspace. The deck.gl workspace already receives Arrow through its loaders.gl dependencies.
 
-## Examples and integration tests[​](#examples-and-integration-tests "Direct link to Examples and integration tests")
+## Examples and integration tests
 
 The original standalone examples and their shared fixtures are available in [`test/apps/examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals). Run `yarn build-private-examples` after installing workspace dependencies. `yarn test-private` includes the copied example integration tests alongside the module tests.

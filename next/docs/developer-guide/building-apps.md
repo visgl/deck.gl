@@ -1,29 +1,31 @@
 # Building Apps
 
+deck.gl 10.0 (prerelease)
+
 This article discusses considerations in building and deploying applications that contain deck.gl.
 
-## Package Format[​](#package-format "Direct link to Package Format")
+## Package Format
 
 Starting from v9.0, deck.gl is fully [ES module](https://nodejs.org/api/packages.html) compliant with support for both ESM-style `import` and CommonJS-style `require()`.
 
 When installed from npm, each submodule provides the following entry points:
 
-| Entry              | Type               | Description                                                                                                          |
-| ------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `dist/index.js`    | ESM (import)       | Code is only lightly transpiled to target ES2020. Tree-shakable.                                                     |
-| `dist/index.cjs`   | CommonJS (require) | Code is bundled without dependencies, and transpiled to target Node16. Not tree-shakable.                            |
-| `dist.min.js`      | UMD (script tag)   | Code is bundled with dependencies, and transpiled to target `['chrome110', 'firefox110', 'safari15']` then minified. |
-| `dist/dist.dev.js` | UMD (script tag)   | Same as above, but not minified.                                                                                     |
+| Entry | Type | Description |
+| - | - | - |
+| `dist/index.js` | ESM (import) | Code is only lightly transpiled to target ES2020. Tree-shakable. |
+| `dist/index.cjs` | CommonJS (require) | Code is bundled without dependencies, and transpiled to target Node16. Not tree-shakable. |
+| `dist.min.js` | UMD (script tag) | Code is bundled with dependencies, and transpiled to target `['chrome110', 'firefox110', 'safari15']` then minified. |
+| `dist/dist.dev.js` | UMD (script tag) | Same as above, but not minified. |
 
 Although the packages are designed to work with the widest range of use cases, it's going to be much easier if you work with an up-to-date development framework.
 
-### Known issues[​](#known-issues "Direct link to Known issues")
+### Known issues
 
 * Some older bundlers may not support the latest syntax featuers (e.g. Webpack 4 does not recognize optional chaining). You need to use a Babel plugin and tell it to include `node_modules` with `@babel/preset-ev`.
 * Frameworks such as `Next.js` and `Gatsby` leverage Server Side Rendering to improve page loading performance. For projects that do not use `type: "module"` in their package.json, SSR may fail with an error message `Error: require() of ES Module 'xxx'`. This is because some of deck.gl's upstream dependencies, such as `d3`, have opted to become ESM-only and no longer support `require()`. See [possible solutions](https://github.com/visgl/deck.gl/issues/7735).
 * deck.gl's types need TypeScript 5.3 or later. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`. The type files of luma.gl, loaders.gl and math.gl reference the `es2025.float16` library, which is new in TypeScript 6.0.
 
-## Bundle Size[​](#bundle-size "Direct link to Bundle Size")
+## Bundle Size
 
 deck.gl provides a lot of functionality and the amount of code these libraries contain will unsurprisingly impact the size of your application bundle and your startup load time.
 
@@ -33,14 +35,14 @@ Starting with v9.4, applications that only target WebGL2 can further reduce bund
 
 deck.gl maintainers are conscious about how design decisions and code changes impact bundle size. The test harness has a script that evaluates the size of a minified bundle after each build. The following numbers are offered for your reference.
 
-| Imports        | Bundle size | Compressed | Bundle size (WebGL only) | Compressed (WebGL only) | Comments                                                                                                               |
-| -------------- | ----------- | ---------- | ------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Deck + Layer   | 504.9 kb    | 146.8 kb   | 493.6 kb                 | 144.5 kb                | Minimal core; baseline                                                                                                 |
-| DeckGL (React) | 13.6 kb     | 5.2 kb     | 13.6 kb                  | 5.2 kb                  |                                                                                                                        |
-| HexagonLayer   | 50.9 kb     | 14.4 kb    | 40.2 kb                  | 12.5 kb                 |                                                                                                                        |
-| GeoJsonLayer   | 167.4 kb    | 46.9 kb    | 129.6 kb                 | 39.5 kb                 | Includes the most commonly used primitive layers:<br />ScatterplotLayer, IconLayer, TextLayer, PathLayer, PolygonLayer |
-| MVTLayer       | 283.4 kb    | 82.1 kb    | 245.6 kb                 | 74.6 kb                 | GeoJsonLayer + TileLayer + MVT loader                                                                                  |
-| Tile3DLayer    | 355.4 kb    | 106.1 kb   | 343.9 kb                 | 103.7 kb                | ScenegraphLayer + SimpleMeshLayer + GLTF loader + 3D tiles loader                                                      |
+| Imports | Bundle size | Compressed | Bundle size (WebGL only) | Compressed (WebGL only) | Comments |
+| - | - | - | - | - | - |
+| Deck + Layer | 504.9 kb | 146.8 kb | 493.6 kb | 144.5 kb | Minimal core; baseline |
+| DeckGL (React) | 13.6 kb | 5.2 kb | 13.6 kb | 5.2 kb | |
+| HexagonLayer | 50.9 kb | 14.4 kb | 40.2 kb | 12.5 kb | |
+| GeoJsonLayer | 167.4 kb | 46.9 kb | 129.6 kb | 39.5 kb | Includes the most commonly used primitive layers:<br />ScatterplotLayer, IconLayer, TextLayer, PathLayer, PolygonLayer |
+| MVTLayer | 283.4 kb | 82.1 kb | 245.6 kb | 74.6 kb | GeoJsonLayer + TileLayer + MVT loader |
+| Tile3DLayer | 355.4 kb | 106.1 kb | 343.9 kb | 103.7 kb | ScenegraphLayer + SimpleMeshLayer + GLTF loader + 3D tiles loader |
 
 * Numbers measured using v9.4.0-alpha.2.
 * Each row is an independent bundle that exposes only the listed class or classes. Rows after the first externalize `@deck.gl/core` and its direct `@luma.gl/*` dependencies to show their incremental impact on an application that already includes the core bundle.

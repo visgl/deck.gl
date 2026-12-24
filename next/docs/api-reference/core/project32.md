@@ -1,16 +1,17 @@
 # project32 (Shader Module)
 
+deck.gl 10.0 (prerelease)
+
 The `project32` shader module is an extension of the [project](https://deck.gl/next/docs/api-reference/core/project.md) shader module that adds some projection utilities.
 
-## GLSL Functions[​](#glsl-functions "Direct link to GLSL Functions")
+## GLSL Functions
 
-### project_position_to_clipspace[​](#project_position_to_clipspace "Direct link to project_position_to_clipspace")
+### project_position_to_clipspace
 
 32 bit implementation of the `project_position_to_clipspace` interface.
 
 ```
 vec4 project_position_to_clipspace(vec3 position, vec3 position64Low, vec3 offset)
-
 vec4 project_position_to_clipspace(vec3 position, vec3 position64Low, vec3 offset, out vec4 commonPosition)
 ```
 

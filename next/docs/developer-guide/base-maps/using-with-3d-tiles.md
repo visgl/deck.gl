@@ -1,129 +1,75 @@
 # Using with 3D Tiles
 
+deck.gl 10.0 (prerelease)
+
 deck.gl has excellent support for visualizing [3D Tiles](https://www.ogc.org/standard/3dtiles/) tilesets, such as photogrammetric city models from Google Maps or Cesium ion. This guide explains how to set up an application with [Tile3DLayer](https://deck.gl/next/docs/api-reference/geo-layers/tile-3d-layer.md), use the [TerrainController](https://deck.gl/next/docs/api-reference/core/terrain-controller.md) for terrain-aware navigation, and overlay your own data layers on top of the 3D surface.
 
-## Basic Setup[​](#basic-setup "Direct link to Basic Setup")
+## Basic Setup
 
 The minimal setup involves a `Tile3DLayer` to load the 3D tileset and a `TerrainController` for camera interaction that follows the terrain:
-
-<!-- -->
 
 * TypeScript
 * React
 
 ```
 import {Deck, MapView, TerrainController} from '@deck.gl/core';
-
 import {Tile3DLayer} from '@deck.gl/geo-layers';
 
-
-
 const deckgl = new Deck({
-
   views: new MapView({minimumElevation: -500}),
-
   initialViewState: {
-
     latitude: 50.089,
-
     longitude: 14.42,
-
     zoom: 16,
-
     pitch: 60,
-
     bearing: 90
-
   },
-
   controller: {type: TerrainController},
-
   layers: [
-
     new Tile3DLayer({
-
       id: 'google-3d-tiles',
-
       data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
-
       loadOptions: {
-
         core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
-
       },
-
       pickable: '3d',
-
       operation: 'terrain+draw'
-
     })
-
   ]
-
 });
 ```
 
 ```
 import {DeckGL} from '@deck.gl/react';
-
 import {TerrainController} from '@deck.gl/core';
-
 import {Tile3DLayer} from '@deck.gl/geo-layers';
 
-
-
 function App() {
-
   const layers = [
-
     new Tile3DLayer({
-
       id: 'google-3d-tiles',
-
       data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
-
       loadOptions: {
-
         core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
-
       },
-
       pickable: '3d',
-
       operation: 'terrain+draw'
-
     })
-
   ];
 
-
-
   return (
-
     <DeckGL
-
       initialViewState={{
-
         latitude: 50.089,
-
         longitude: 14.42,
-
         zoom: 16,
-
         pitch: 60,
-
         bearing: 90
-
       }}
-
       controller={{type: TerrainController}}
-
       layers={layers}
-
     />
-
   );
-
 }
 ```
 
@@ -132,7 +78,7 @@ There are two key props to note:
 * **`pickable: '3d'`** - This enables depth picking on the tileset, which is required for the `TerrainController` to determine the terrain elevation under the camera and pointer.
 * **`operation: 'terrain+draw'`** - This tells deck.gl to both render the tiles visually *and* use them as a terrain surface that other layers can be draped on to.
 
-## TerrainController[​](#terraincontroller "Direct link to TerrainController")
+## TerrainController
 
 The [TerrainController](https://deck.gl/next/docs/api-reference/core/terrain-controller.md) extends `MapController` with terrain-aware navigation. As the user pans and zooms, the camera's elevation automatically adjusts to follow the terrain surface. It also defaults to `rotationPivot: '3d'`, which means the camera rotates around the 3D point under the pointer rather than the map center - providing natural interaction with elevated terrain.
 
@@ -140,7 +86,7 @@ The controller works by picking the terrain elevation at the center of the viewp
 
 Without `TerrainController`, the camera will orbit around the sea-level plane, which can cause it to clip through the terrain.
 
-## Below-ellipsoid terrain and clipping[​](#below-ellipsoid-terrain-and-clipping "Direct link to Below-ellipsoid terrain and clipping")
+## Below-ellipsoid terrain and clipping
 
 3D Tiles heights are measured from the WGS84 ellipsoid and can be negative, for example along coasts. When the camera looks straight down at high zoom, terrain below elevation 0 can disappear while a slightly tilted camera still shows it. Set `minimumElevation` on the `MapView` to the lowest height in your data, as the example above does with -500 m. A deeper value than needed reduces depth precision.
 
@@ -152,7 +98,7 @@ This example is scoped to the standard `MapController`. `TerrainController` can 
 
 With an interleaved Mapbox or MapLibre overlay, the base map controls clipping, so configure its camera instead.
 
-## Integrating Layers with the Terrain[​](#integrating-layers-with-the-terrain "Direct link to Integrating Layers with the Terrain")
+## Integrating Layers with the Terrain
 
 A common use case is overlaying your own 2D data on top of the 3D surface. The [TerrainExtension](https://deck.gl/next/docs/api-reference/extensions/terrain-extension.md) re-projects 2D layers onto the terrain on the GPU.
 
@@ -163,53 +109,29 @@ To drape a layer:
 
 ```
 import {GeoJsonLayer} from '@deck.gl/layers';
-
 import {_TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
 
-
-
 const layers = [
-
   // Terrain source
-
   new Tile3DLayer({
-
     id: 'google-3d-tiles',
-
     data: 'https://tile.googleapis.com/v1/3dtiles/root.json',
-
     loadOptions: {
-
       core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}}
-
     },
-
     pickable: '3d',
-
     operation: 'terrain+draw'
-
   }),
 
-
-
   // Draped layer
-
   new GeoJsonLayer({
-
     id: 'buildings',
-
     data: BUILDINGS_GEOJSON_URL,
-
     stroked: false,
-
     filled: true,
-
     getFillColor: [0, 160, 180, 200],
-
     extensions: [new TerrainExtension()]
-
   })
-
 ];
 ```
 
@@ -220,54 +142,44 @@ The `TerrainExtension` supports two draw modes via the `terrainDrawMode` prop:
 
 The draw mode is automatically determined from the layer type if not specified.
 
-## Overlaid Layers (non-draped)[​](#overlaid-layers-non-draped "Direct link to Overlaid Layers (non-draped)")
+## Overlaid Layers (non-draped)
 
 Not all layers need to conform to the terrain. Layers without the `TerrainExtension` will render in their own coordinate space as usual. This is useful for UI-like layers (e.g. text labels at fixed altitudes) or data that has its own elevation values.
 
-## Load Options[​](#load-options "Direct link to Load Options")
+## Load Options
 
 `loadOptions.core` applies to every request the layer makes, such as the headers that carry an API key. `loadOptions.tileset` is passed to the loaders.gl [Tileset3D](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d), which decides which tiles to load, draw and keep:
 
 ```
 new Tile3DLayer({
-
   // ...
-
   loadOptions: {
-
     core: {fetch: {headers: {'X-GOOG-API-KEY': YOUR_API_KEY}}},
-
     tileset: {
-
       maximumScreenSpaceError: 20,
-
       cacheBytes: 512 * 1024 * 1024,
-
       memoryAdjustedScreenSpaceError: true
-
     }
-
   }
-
 })
 ```
 
 The tileset options that matter most for performance and visual quality:
 
-| Option                           | Effect                                                                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `maximumScreenSpaceError`        | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
-| `cacheBytes`                     | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted.                                      |
-| `maximumCacheOverflowBytes`      | How far the tiles in view may exceed `cacheBytes` before detail is reduced.                                                          |
-| `memoryAdjustedScreenSpaceError` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed.           |
-| `foveatedScreenSpaceError`       | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves.                             |
-| `skipLevelOfDetail`              | Skips intermediate levels of the tree on the way to the detail the view needs.                                                       |
-| `maximumDrawnScreenSpaceError`   | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8.          |
-| `maxRequests`                    | The number of tile requests in flight at once.                                                                                       |
+| Option | Effect |
+| - | - |
+| `maximumScreenSpaceError` | The error in pixels a tile may show before it is replaced by its children. Lower values load more detail, at the cost of more tiles. |
+| `cacheBytes` | The target size, in bytes, of the tile content kept in memory. Tiles in view are never evicted. |
+| `maximumCacheOverflowBytes` | How far the tiles in view may exceed `cacheBytes` before detail is reduced. |
+| `memoryAdjustedScreenSpaceError` | Raises the error limit while memory use is above `cacheBytes + maximumCacheOverflowBytes`, so that fewer tiles are needed. |
+| `foveatedScreenSpaceError` | Requests tiles near the center of the view first. Requests toward the edges wait while the camera moves. |
+| `skipLevelOfDetail` | Skips intermediate levels of the tree on the way to the detail the view needs. |
+| `maximumDrawnScreenSpaceError` | The error in pixels above which a tile that has children is not drawn while those children load. Requires loaders.gl 5.0.8. |
+| `maxRequests` | The number of tile requests in flight at once. |
 
 The [Tileset3D constructor](https://loaders.gl/docs/modules/tiles-3d/api-reference/tileset-3d#constructor) reference lists every option and its default. Some defaults differ between 3D Tiles and I3S. See [Caching and memory](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/caching-and-memory) and [Request scheduling and priorities](https://loaders.gl/docs/modules/tiles-3d/3d-tiles/concepts/request-scheduling-and-priorities) in the loaders.gl documentation for how these interact.
 
-### Cameras near the ground[​](#cameras-near-the-ground "Direct link to Cameras near the ground")
+### Cameras near the ground
 
 The defaults suit a map seen from above. A first-person camera, or one that follows a moving object close to the surface, differs in two ways:
 
@@ -276,64 +188,42 @@ The defaults suit a map seen from above. A first-person camera, or one that foll
 
 ```
 loadOptions: {
-
   tileset: {
-
     foveatedScreenSpaceError: false,
-
     skipLevelOfDetail: false
-
   }
-
 }
 ```
 
 While tiles load, a coarse tile stands in for the finer tiles that replace it. Near the camera its surface can cover finer tiles that have already arrived, and objects placed on the ground. From loaders.gl 5.0.8, `maximumDrawnScreenSpaceError` leaves out a tile that has children when its error in pixels is above the limit, so that part of the view stays empty until finer tiles arrive. Lower values leave out more. Set it to `Infinity` to always draw the coarse tile, which suits a map seen from above where a gap shows more than a coarse surface.
 
-## Displaying Credits[​](#displaying-credits "Direct link to Displaying Credits")
+## Displaying Credits
 
 Many 3D tile providers (including Google) require that copyright information embedded in the tiles is displayed to the user. The `onTraversalComplete` callback on the `Tile3DLayer` load options can be used to extract this information from the currently visible tiles:
 
 ```
 const [credits, setCredits] = useState('');
 
-
-
 const onTraversalComplete = (selectedTiles) => {
-
   const uniqueCredits = new Set();
-
   selectedTiles.forEach(tile => {
-
     const {copyright} = tile.content.gltf.json.asset;
-
     copyright.split(';').forEach(uniqueCredits.add, uniqueCredits);
-
   });
-
   setCredits([...uniqueCredits].join('; '));
-
   return selectedTiles;
-
 };
 
-
-
 new Tile3DLayer({
-
   // ...
-
   loadOptions: {
-
     tileset: {onTraversalComplete}
-
   }
-
 })
 ```
 
 The credits string updates as the user navigates and new tiles become visible. Render it in a corner of the viewport to comply with the provider's attribution requirements.
 
-## Examples[​](#examples "Direct link to Examples")
+## Examples
 
 * [Google 3D Tiles](https://deck.gl/examples/google-3d-tiles) - Photogrammetric city model with draped GeoJSON buildings

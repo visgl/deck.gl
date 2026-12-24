@@ -1,5 +1,7 @@
 # Using with custom overlays
 
+deck.gl 10.0 (prerelease)
+
 The Mapbox and MapLibre map roots are made with `createDeckGL`. Use the same factory to bring your own overlay, a deck.gl overlay for a host map that has no provider root in this package. Examples of such hosts include the Leaflet and Bing Maps integrations in this repository:
 
 * [`@deck.gl-community/leaflet`](https://visgl.github.io/deck.gl-community/docs/modules/leaflet) and its [`DeckOverlay`](https://visgl.github.io/deck.gl-community/docs/modules/leaflet/api-reference/deck-overlay)
@@ -7,7 +9,7 @@ The Mapbox and MapLibre map roots are made with `createDeckGL`. Use the same fac
 
 [Using with maps](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md) describes the behavior shared by every overlay root. The [DeckGL API](https://deck.gl/next/docs/api-reference/react/deckgl.md#custom-compatible-overlays) defines the factory options.
 
-## Overlay requirements[​](#overlay-requirements "Direct link to Overlay requirements")
+## Overlay requirements
 
 The factory accepts any overlay that implements deck.gl's `setProps` and `finalize` lifecycle:
 
@@ -16,44 +18,32 @@ The factory accepts any overlay that implements deck.gl's `setProps` and `finali
 
 An overlay that lacks one of these methods, or whose `finalize` does not release its resources, needs a subclass or wrapper that adds it before it can be used with `createDeckGL`.
 
-## Create the root[​](#create-the-root "Direct link to Create the root")
+## Create the root
 
 Create the component once, at module scope, never during render. Creating it during render makes React remount the root on every render.
 
 ```
 import {createDeckGL} from '@deck.gl/react';
 
-
-
 const DeckGL = createDeckGL({
-
   createExternalOverlay: props => new MyCompatibleOverlay({...props})
-
 });
 ```
 
 The factory runs only when the root is first configured, with the root's props. Later changes reach the overlay through `setProps`. If the overlay reads some props only at construction, list them in `recreateOverlayOnChange` so that a change finalizes the overlay and calls the factory again.
 
-## Attach to the host[​](#attach-to-the-host "Direct link to Attach to the host")
+## Attach to the host
 
 Give the factory an `attach` function, and the root accepts a `map` prop. `attach(map, overlay)` attaches the overlay with the host's own API and returns a function that detaches it. The root calls it for each overlay it creates while `map` is set, and calls the returned function before it replaces or finalizes the overlay, when `map` changes or becomes `null`, and on unmount. A Strict Mode replay can call the pair twice, so both steps must be safe to repeat. `map` never reaches the overlay.
 
 ```
 const DeckGL = createDeckGL({
-
   createExternalOverlay: props => new MyCompatibleOverlay(props),
-
   attach: (map, overlay) => {
-
     overlay.addTo(map);
-
     return () => overlay.remove();
-
   }
-
 });
-
-
 
 <DeckGL map={hostMap}>{/* Layer components */}</DeckGL>;
 ```
@@ -64,7 +54,7 @@ Without `attach`, the application attaches the instance it receives through `onD
 
 The host map owns the camera. Do not pass `viewState`, `initialViewState` or `controller` to a custom overlay root. JSX `<deckView>` descriptors reach the overlay only when the root sets `forwardViews: true`, which suits an overlay that renders deck.gl views beside its map.
 
-## Recipe: ArcGIS[​](#recipe-arcgis "Direct link to Recipe: ArcGIS")
+## Recipe: ArcGIS
 
 > This recipe is untested and may change.
 
@@ -72,36 +62,20 @@ The host map owns the camera. Do not pass `viewState`, `initialViewState` or `co
 
 ```
 import {DeckLayer} from '@deck.gl/arcgis';
-
 import type ArcGISMap from '@arcgis/core/Map';
-
 import {createDeckGL} from '@deck.gl/react';
 
-
-
 const ArcGISDeckGL = createDeckGL({
-
   createExternalOverlay: props => {
-
     const layer = new DeckLayer({});
-
     layer.deck.set(props);
-
     return {layer, setProps: next => layer.deck.set(next), finalize: () => layer.destroy()};
-
   },
-
   attach: (map: ArcGISMap, overlay) => {
-
     map.add(overlay.layer);
-
     return () => map.remove(overlay.layer);
-
   }
-
 });
-
-
 
 <ArcGISDeckGL map={view.map}>{/* Layer components */}</ArcGISDeckGL>;
 ```

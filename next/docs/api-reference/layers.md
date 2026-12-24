@@ -1,11 +1,13 @@
 # Layer Catalog Overview
 
+deck.gl 10.0 (prerelease)
+
 For first-time deck.gl developers, it is helpful to read the following pages before jumping into the layer catalog:
 
 * [Guide to using deck.gl layers](https://deck.gl/next/docs/developer-guide/using-layers.md): general concepts and frequently asked questions
 * All deck.gl layers inherit from either the [`Layer`](https://deck.gl/next/docs/api-reference/core/layer.md) or the [`CompositeLayer`](https://deck.gl/next/docs/api-reference/core/composite-layer.md) base classes, and the props of those layers are available to all layers unless otherwise documented. The base class props are not repeated in individual layer documentation.
 
-## Core Layers[​](#core-layers "Direct link to Core Layers")
+## Core Layers
 
 The [Core Layers](https://www.npmjs.com/package/@deck.gl/layers) are a group of generic-purpose layers, intended to represent the building blocks for all data visualizations.
 
@@ -25,7 +27,7 @@ The core layers are the most stable and supported deck.gl layers.
 * [SolidPolygonLayer](https://deck.gl/next/docs/api-reference/layers/solid-polygon-layer.md)
 * [TextLayer](https://deck.gl/next/docs/api-reference/layers/text-layer.md)
 
-## Aggregation Layers[​](#aggregation-layers "Direct link to Aggregation Layers")
+## Aggregation Layers
 
 The [Aggregation Layers](https://www.npmjs.com/package/@deck.gl/aggregation-layers) are layers that aggregate the input data and visualize them in alternative representations, such as grid and hexagon binning, contour, and heatmap.
 
@@ -35,7 +37,7 @@ The [Aggregation Layers](https://www.npmjs.com/package/@deck.gl/aggregation-laye
 * [HexagonLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/hexagon-layer.md)
 * [ScreenGridLayer](https://deck.gl/next/docs/api-reference/aggregation-layers/screen-grid-layer.md)
 
-## Geo Layers[​](#geo-layers "Direct link to Geo Layers")
+## Geo Layers
 
 The [Geo Layers](https://www.npmjs.com/package/@deck.gl/geo-layers) collects layers that specifically target geospatial visualization use cases, including support for map tiles, popular geospatial indexing systems, GIS formats, etc.
 
@@ -55,7 +57,7 @@ The [Geo Layers](https://www.npmjs.com/package/@deck.gl/geo-layers) collects lay
 * [TripsLayer](https://deck.gl/next/docs/api-reference/geo-layers/trips-layer.md)
 * [WMSLayer](https://deck.gl/next/docs/api-reference/geo-layers/wms-layer.md)
 
-## Mesh Layers[​](#mesh-layers "Direct link to Mesh Layers")
+## Mesh Layers
 
 The [Mesh Layers](https://www.npmjs.com/package/@deck.gl/mesh-layers) visualize 3D models, with experimental support for scenegraph in the glTF format.
 

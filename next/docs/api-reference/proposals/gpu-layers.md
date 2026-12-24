@@ -1,10 +1,12 @@
 # GPU layers
 
+deck.gl 10.0 (prerelease)
+
 Reusable deck.gl layers for geographic rendering that consume caller-owned GPU buffers.
 
-## Spatial points[​](#spatial-points "Direct link to Spatial points")
+## Spatial points
 
-## GPUVector layer core[​](#gpuvector-layer-core "Direct link to GPUVector layer core")
+## GPUVector layer core
 
 The GPU layer family defines the rendering ABI below Arrow, classic JavaScript, and classic binary inputs. It consumes caller-owned GPU data, does not import Apache Arrow, and never destroys input vectors.
 
@@ -13,18 +15,11 @@ The fixed-width primitives are `GPUIconLayer` and `GPUScatterplotLayer`. They co
 ```
 import {GPUScatterplotLayer} from '@deck.gl/proposals/layers';
 
-
-
 const layer = new GPUScatterplotLayer({
-
   id: 'points',
-
   getPosition: positions, // GPUVector<'float32x2'>
-
   getRadius: radii, // number or GPUVector<'float32'>
-
   getFillColor: colors // Color or GPUVector<'unorm8x4'>
-
 });
 ```
 
@@ -41,30 +36,17 @@ The root layer entry point deliberately does not import Arrow, GeoArrow, or the 
 ```
 import {FilteredScatterplotLayer} from '@deck.gl/proposals/layers';
 
-
-
 const layer = new FilteredScatterplotLayer({
-
   id: 'selected-points',
-
   pickable: true,
-
   positions,
-
   pointIds: selectedPointIds,
-
   drawCommands,
-
   commandIndex: 0,
-
   color: [60, 220, 245, 210],
-
   radiusPixels: 1.5,
-
   radiusScale: viewport => Math.max(1, 2 ** ((viewport.zoom - 12) * 0.15)),
-
   highlightRadiusScale: 1.5
-
 });
 ```
 
@@ -72,59 +54,35 @@ const layer = new FilteredScatterplotLayer({
 
 Deck's RGB24 picking reserves zero for “no object,” so indices through `16_777_214` are pickable. Larger indices continue to render but are intentionally omitted from the picking pass; use compact resident row indices and keep any global corpus-ID mapping in the application.
 
-## Geographic point queries[​](#geographic-point-queries "Direct link to Geographic point queries")
+## Geographic point queries
 
 The optional `@deck.gl/proposals/layers/filtered-scatterplot-layer/geographic-point-query-effect` subpath adds a WebGPU Deck effect that projects WGS84 longitude/latitude rows into local kilometres, builds a flat uniform-grid index once, and runs viewport-bounds plus local-radius queries before each draw. It keeps result IDs and clamped counts on the GPU; the two `outputs` objects can be passed directly to `FilteredScatterplotLayer`.
 
 ```
 import {FilteredScatterplotLayer} from '@deck.gl/proposals/layers';
-
 import {GeographicPointQueryEffect} from '@deck.gl/proposals/layers/filtered-scatterplot-layer/geographic-point-query-effect';
 
-
-
 const queryEffect = new GeographicPointQueryEffect(device, {
-
   longitudeLatitudes,
-
   sourceBounds: [-74.1, 40.65, -73.84, 40.85],
-
   projectionOrigin: [-73.97, 40.75],
-
   projectedBounds: [-12, -10, 12, 10],
-
   gridSize: [256, 256],
-
   initialSelection: {center: [-73.9855, 40.758], radiusKilometres: 0.35},
-
   selectionRadiusRangeKilometres: [0.05, 5],
-
   onStats: stats => updateInspector(stats.inspectorSnapshot)
-
 });
-
-
 
 const contextLayer = new FilteredScatterplotLayer({
-
   id: 'context-points',
-
   ...queryEffect.outputs.viewport
-
 });
-
 const selectionLayer = new FilteredScatterplotLayer({
-
   id: 'selected-points',
-
   ...queryEffect.outputs.selection
-
 });
-
-
 
 deck.setProps({effects: [queryEffect], layers: [contextLayer, selectionLayer]});
-
 queryEffect.setSelection([-73.99, 40.75], 0.5);
 ```
 
@@ -134,11 +92,11 @@ Selection centers pass through the same GPU projection kernel as resident points
 
 `drawCommands` and `inspector` remain public for custom renderers and inspector UIs. Diagnostics are sampled asynchronously and never gate the GPU-driven render path. Readbacks are enabled when `onStats` is supplied, or explicitly with `enableDiagnostics`. The effect owns every buffer and graph it creates; Deck calls `cleanup`, while applications may call `destroy` when an effect is constructed but never adopted.
 
-## Tiled sources[​](#tiled-sources "Direct link to Tiled sources")
+## Tiled sources
 
 Tiled GPUVector and Arrow adapters are intentionally outside this layer core. They should integrate with deck.gl's proposed shared tile layer so cache ownership, refinement, cancellation, and request deduplication remain common infrastructure rather than being reimplemented in this package.
 
-## Sky and effect layers[​](#sky-and-effect-layers "Direct link to Sky and effect layers")
+## Sky and effect layers
 
 The sky and effect layers moved to deck.gl-community. Import astronomy and cloud layers, including `SkyLayer`, from `@deck.gl-community/layers/sky-layers`. Import particle, sketch, glow, and water layers from `@deck.gl-community/layers/effect-layers`.
 
@@ -147,7 +105,7 @@ The sky and effect layers moved to deck.gl-community. Import astronomy and cloud
 * [Globe Clouds source](https://github.com/visgl/deck.gl-community/tree/master/examples/layers/globe-clouds)
 * [Sketch Edges source](https://github.com/visgl/deck.gl-community/tree/master/examples/layers/sketch-edges)
 
-## Development in deck.gl[​](#development-in-deckgl "Direct link to Development in deck.gl")
+## Development in deck.gl
 
 Source snapshot: `visgl/luma.gl@23eb0f713e1f66dc8cf6c9b73aefbd740309de92`.
 
@@ -155,6 +113,6 @@ This private package was copied from luma.gl's `modules/proposals`. Its package 
 
 luma.gl alpha.6 publishes the required integrations, including Arrow and text under `@luma.gl/engine`. A regular workspace install supplies these dependencies.
 
-## Examples and integration tests[​](#examples-and-integration-tests "Direct link to Examples and integration tests")
+## Examples and integration tests
 
 The original standalone examples and their shared fixtures are available in [`test/apps/examples-v10/proposals`](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/proposals) and [`test/apps/examples-v10/gpu-graph`](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/gpu-graph). Run `yarn build-private-examples` after installing workspace dependencies. `yarn test-private` includes the copied example integration tests alongside the module tests.

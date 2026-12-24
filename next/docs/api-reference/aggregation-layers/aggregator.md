@@ -1,8 +1,10 @@
 # Aggregator Interface
 
+deck.gl 10.0 (prerelease)
+
 The `Aggregator` interface describes a type of class that performs aggregation.
 
-## Terminology[​](#terminology "Direct link to Terminology")
+## Terminology
 
 *Aggregation* is a 2-step process:
 
@@ -22,7 +24,7 @@ And yields the following outputs:
 * The aggregated values (*result*) as a list of numbers, comprised of one number per bin per channel
 * The \[min, max] among all aggregated values (*domain*) for each channel
 
-### Example[​](#example "Direct link to Example")
+### Example
 
 Consider the task of making a [histogram](https://en.wikipedia.org/wiki/Histogram) that shows the result of a survey by age distribution.
 
@@ -32,14 +34,10 @@ Consider the task of making a [histogram](https://en.wikipedia.org/wiki/Histogra
 
 3. For each bin (i.e. age group), we calculate 2 *values*:
 
-   <!-- -->
-
    * The first *channel* is "number of participants". Each participant in this group yields a *value* of 1, and the result equals all values added together (*operation*: SUM).
    * The second *channel* is "average score". Each participant in this group yields a *value* that is their test score, and the result equals the sum of all scores divided by the number of participants (*operation*: MEAN).
 
 4. As the outcome of the aggregation, we have:
-
-   <!-- -->
 
    * Bins: `[15, 20, 25, 30, 35, 40]`
    * Channel 0 result: `[1, 5, 12, 10, 8, 3]`
@@ -47,25 +45,20 @@ Consider the task of making a [histogram](https://en.wikipedia.org/wiki/Histogra
    * Channel 1 result: `[6, 8.2, 8.5, 7.9, 7.75, 8]`
    * Channel 1 domain: `[6, 8.5]`
 
-## Methods[​](#methods "Direct link to Methods")
+## Methods
 
 An implementation of `Aggregator` should expose the following methods:
 
-#### `setProps`[​](#setprops "Direct link to setprops")
+#### `setProps`
 
 Set runtime properties of the aggregation.
 
 ```
 aggregator.setProps({
-
   pointCount: 10000,
-
   attributes: {/* ... */},
-
   operations: ['SUM', 'MEAN'],
-
   binOptions: {groupSize: 5}
-
 });
 ```
 
@@ -77,14 +70,13 @@ Arguments:
 * `binOptions` (object) - arbitrary settings that affect bin sorting.
 * `onNeedsRedraw` (() => void, optional; default: undefined) - requests another draw, for example to retry a metadata copy.
 * `onUpdate` (Function) - callback when a channel has been recalculated. Receives the following arguments:
-  <!-- -->
   * `channel` (number) - the channel that just updated
 
-#### `setShaderContext(context)` (optional)[​](#setshadercontext "Direct link to setshadercontext")
+#### `setShaderContext(context)` (optional)
 
 Default: undefined. Receives the layer's shader configuration after initialization and when extensions change. `context.shaders` contains plugins, modules, defines and the shader assembler. `context.getAttributeBindings()` returns current GPU attributes and buffer layouts. These bindings are borrowed. Release compiled shader resources when the context changes and in `destroy()`.
 
-#### `setNeedsUpdate`[​](#setneedsupdate "Direct link to setneedsupdate")
+#### `setNeedsUpdate`
 
 Flags a channel to need update. This could be a result of change in the input data or bin options.
 
@@ -96,7 +88,7 @@ Arguments:
 
 * `channel` (number, optional) - mark the given channel as dirty. If not provided, all channels will be updated.
 
-#### `update`[​](#update "Direct link to update")
+#### `update`
 
 Called after all props are set and before results are accessed. The aggregator should allocate resources and redo aggregations if needed at this stage.
 
@@ -104,7 +96,7 @@ Called after all props are set and before results are accessed. The aggregator s
 aggregator.update();
 ```
 
-#### `preDraw`[​](#predraw "Direct link to predraw")
+#### `preDraw`
 
 Called before the result buffers are drawn to screen. Certain types of aggregations are dependent on render time context and this is alternative opportunity to update just-in-time.
 
@@ -112,7 +104,7 @@ Called before the result buffers are drawn to screen. Certain types of aggregati
 aggregator.preDraw();
 ```
 
-#### `getBin`[​](#getbin "Direct link to getbin")
+#### `getBin`
 
 Get the information of a given bin.
 
@@ -131,7 +123,7 @@ Returns:
 * `count` (number) - Number of data points in this bin.
 * `pointIndices` (number\[] | undefined) - Indices of data points in this bin if available. This field may not be populated when using GPU-based implementations.
 
-#### `getBins`[​](#getbins "Direct link to getbins")
+#### `getBins`
 
 Get an accessor to all bin IDs.
 
@@ -144,7 +136,7 @@ Returns:
 * A [binary attribute](https://deck.gl/next/docs/api-reference/core/layer.md#dataattributes) of the output bin IDs, or
 * null, if `update` has never been called
 
-#### `getResult`[​](#getresult "Direct link to getresult")
+#### `getResult`
 
 Get an accessor to the aggregated values of a given channel.
 
@@ -161,7 +153,7 @@ Returns:
 * A [binary attribute](https://deck.gl/next/docs/api-reference/core/layer.md#dataattributes) of the output values of the given channel, or
 * null, if `update` has never been called
 
-#### `getResultDomain`[​](#getresultdomain "Direct link to getresultdomain")
+#### `getResultDomain`
 
 Get the \[min, max] of aggregated values of a given channel.
 
@@ -175,7 +167,7 @@ Arguments:
 
 Returns the domain (\[number, number]) of the aggregated values of the given channel.
 
-#### `destroy`[​](#destroy "Direct link to destroy")
+#### `destroy`
 
 Dispose all allocated resources.
 
@@ -183,37 +175,34 @@ Dispose all allocated resources.
 aggregator.destroy();
 ```
 
-## Members[​](#members "Direct link to Members")
+## Members
 
 An implementation of `Aggregator` should expose the following members:
 
-#### `supportsExtensions` (boolean, optional)[​](#supportsextensions "Direct link to supportsextensions")
+#### `supportsExtensions` (boolean, optional)
 
 Default: undefined. Set to `false` to reject layer shader extensions when adopted.
 
-#### `requiresProjectedPositions` (boolean, optional)[​](#requiresprojectedpositions "Direct link to requiresprojectedpositions")
+#### `requiresProjectedPositions` (boolean, optional)
 
 Default: `false`. Set to `true` to require borrowed position vectors to already use the view coordinate system. Accessor inputs can use the layer's CPU preprojection.
 
-#### `binCount` (number)[​](#bincount "Direct link to bincount")
+#### `binCount` (number)
 
 The number of bins in the aggregated result.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/aggregation-layers/src/common/aggregator/aggregator.ts](https://github.com/visgl/deck.gl/tree/master/modules/aggregation-layers/src/common/aggregator/aggregator.ts)
 
-## Supplying an aggregator to a layer[​](#supplying-an-aggregator-to-a-layer "Direct link to Supplying an aggregator to a layer")
+## Supplying an aggregator to a layer
 
 `ScreenGridLayer`, `GridLayer`, `HexagonLayer`, and `ContourLayer` accept an optional `aggregator` instance. When omitted, the layer creates its default aggregator using the existing layer settings.
 
 ```
 new ScreenGridLayer({
-
   data,
-
   aggregator: new CustomAggregator()
-
 });
 ```
 
@@ -221,7 +210,7 @@ The layer owns the supplied instance and destroys it when replaced or finalized.
 
 Custom implementations receive `binIdRange`, `binOptions`, operations, and projection/extension settings through `setProps`. Accessor inputs remain available as `Attribute` objects; `Attribute.getGPUVector()` exposes their typed GPU columns. Allocate outputs in `update()` before sublayers are built, and encode GPU work in `preDraw()` before those sublayers draw. Notify `onUpdate` when a channel's output changes, following the existing aggregator lifecycle.
 
-### GPU column extensions[​](#gpu-column-extensions "Direct link to GPU column extensions")
+### GPU column extensions
 
 The built-in compute aggregators for ScreenGridLayer, GridLayer, HexagonLayer, and ContourLayer can apply ClipExtension, BrushingExtension, and numeric DataFilterExtension to borrowed GPU columns. Use single-chunk `float32x3` positions and scalar `float32` weights. Both buffers need `VERTEX` usage in addition to the normal compute requirements.
 
@@ -231,7 +220,7 @@ The built-in compute aggregators for ScreenGridLayer, GridLayer, HexagonLayer, a
 
 Extension columns must have one row per position in the same order and one concrete buffer with `VERTEX` usage. The layer borrows these buffers.
 
-### GPU column results[​](#gpu-column-results "Direct link to GPU column results")
+### GPU column results
 
 `getBins()` and `getResult(channel)` may return either the existing `BinaryAttribute` or a borrowed `GPUVector`. Cell rendering uses the same AttributeManager/`GPUVectorModel` path as accessor-backed layers, including ArcLayer. The vector adapter preserves offsets and strides without uploading, copying, or reading the buffer. Results require one concrete buffer chunk: `float32x2` bin IDs and `float32` channel values. Result vectors and buffers remain owned by the aggregator, and must stay valid through sublayer drawing.
 
@@ -239,13 +228,13 @@ Domains are returned as JavaScript arrays by `getResultDomain()`. Supplying expl
 
 Percentile and ordinal scales access results on the CPU. Picking uses `getBin()`. ContourLayer uses CPU-readable results for marching squares.
 
-### Asynchronous result metadata[​](#asynchronous-result-metadata "Direct link to Asynchronous result metadata")
+### Asynchronous result metadata
 
 Picking and percentile scales need results on the CPU. An aggregator can copy its GPU results asynchronously and return the copy from `getResultValues(channel)`. Set `isLoaded` to false while the copy is pending, then call `onUpdate` when it is ready. Rendering continues to use the GPU buffers returned by `getResult()`.
 
 `ScreenGridLayer` aggregates again each time the view moves. Set the optional `isDrawable` to true when the GPU buffers and a domain are available while `isLoaded` is false. The layer then continues to draw its cells, and `getResultDomain()` can return the last known domain.
 
-### Comparing GPU and CPU aggregation with the same inputs[​](#comparing-gpu-and-cpu-aggregation-with-the-same-inputs "Direct link to Comparing GPU and CPU aggregation with the same inputs")
+### Comparing GPU and CPU aggregation with the same inputs
 
 [`ReadbackAggregator`](https://deck.gl/next/docs/api-reference/aggregation-layers/cpu-aggregator.md#readbackaggregator) aggregates GPU column inputs on the CPU, so you can compare CPU and GPU aggregation on the same buffers. It copies the columns back first, and the layer reports `isLoaded: false` until aggregation finishes. Columns need `COPY_SRC` usage. See the [constructor docs](https://deck.gl/next/docs/api-reference/aggregation-layers/cpu-aggregator.md#readbackaggregator) for accepted formats. Strided and interleaved columns work.
 
@@ -253,89 +242,47 @@ For Cartesian GridLayer inputs, compare the native WebGPU aggregator with the CP
 
 ```
 import {GridLayer, ReadbackAggregator} from '@deck.gl/aggregation-layers';
-
 import {Deck, OrthographicView} from '@deck.gl/core';
-
 import {luma} from '@luma.gl/core';
-
 import {webgpuAdapter} from '@luma.gl/webgpu';
 
-
-
 const device = await luma.createDevice({adapters: [webgpuAdapter], type: 'webgpu'});
-
 // Create positionVector and weight vectors on this same device.
 
-
-
 const createCPUAggregator = () => new ReadbackAggregator({
-
   dimensions: 2,
-
   weightAttributes: ['colorWeights', 'elevationWeights'],
-
   getBin: {
-
     sources: ['positions'],
-
     getValue: ({positions}, index, {cellSizeCommon, cellOriginCommon}) => [
-
       Math.floor((positions[0] - cellOriginCommon[0]) / cellSizeCommon[0]),
-
       Math.floor((positions[1] - cellOriginCommon[1]) / cellSizeCommon[1])
-
     ]
-
   },
-
   getValue: [
-
     {sources: ['colorWeights'], getValue: ({colorWeights}) => colorWeights},
-
     {sources: ['elevationWeights'], getValue: ({elevationWeights}) => elevationWeights}
-
   ]
-
 });
 
-
-
 // Keep the adapter while CPU mode is active; replace it on each switch back to CPU.
-
 let cpuAggregator = null;
-
 function render(useCPU) {
-
   if (useCPU && !cpuAggregator) cpuAggregator = createCPUAggregator();
-
   if (!useCPU) cpuAggregator = null;
-
   return new GridLayer({
-
     coordinateSystem: 'cartesian',
-
     gpuAggregation: true,
-
     positions: positionVector,
-
     weights: [colorWeightVector, elevationWeightVector],
-
     dataBounds,
-
     cellSize: 10,
-
     colorDomain: [0, 100],
-
     elevationDomain: [0, 100],
-
     aggregator: useCPU ? cpuAggregator : undefined
-
   });
-
 }
-
 const deck = new Deck({device, views: new OrthographicView(), layers: [render(false)]});
-
 // Switch modes with deck.setProps({layers: [render(useCPU)]}).
 ```
 
@@ -347,25 +294,18 @@ Limitations:
 * After writing to a buffer in place, call the adapter's `setNeedsUpdate()`.
 * CPU timings include readback. Compare end-to-end frame times.
 
-### \_GraphScreenGridAggregator[​](#graphscreengridaggregator "Direct link to _GraphScreenGridAggregator")
+### \_GraphScreenGridAggregator
 
 `_GraphScreenGridAggregator` is an experimental alternative for applications that want to customize or extend ScreenGrid aggregation using GPU graphs. For ordinary `ScreenGridLayer` usage, keep the default `gpuAggregation: true` backend; this alternative does not add rendering features.
 
 ```
 import {ScreenGridLayer, _GraphScreenGridAggregator} from '@deck.gl/aggregation-layers';
 
-
-
 new ScreenGridLayer({
-
   data,
-
   getPosition: d => d.position,
-
   aggregator: new _GraphScreenGridAggregator(),
-
   colorDomain: [0, 100]
-
 });
 ```
 

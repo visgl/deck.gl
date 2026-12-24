@@ -1,44 +1,32 @@
 # Deck
 
+deck.gl 10.0 (prerelease)
+
 `Deck` is a class that takes deck.gl layer instances and viewport parameters, renders those layers as a transparent overlay, and handles events.
 
 If you are using React, you should not use this class directly. Instead you should be rendering the [DeckGL](https://deck.gl/next/docs/api-reference/react/deckgl.md) React component.
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 ```
 // Basic standalone use
-
 import {Deck} from '@deck.gl/core';
-
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-
-
 const deck = new Deck({
-
   initialViewState: {
-
     longitude: -122.45,
-
     latitude: 37.78,
-
     zoom: 12
-
   },
-
   controller: true,
-
   layers: [
-
     new ScatterplotLayer({data})
-
   ]
-
 });
 ```
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 Creates a new Deck instance.
 
@@ -50,19 +38,19 @@ Parameters:
 
 See the [Properties](#properties) section.
 
-## Properties[​](#properties "Direct link to Properties")
+## Properties
 
-### Initialization Settings[​](#initialization-settings "Direct link to Initialization Settings")
+### Initialization Settings
 
 The following properties are used to initialize a `Deck` instance. Any custom value should always be provided to the `Deck` constructor. Changing them with `setProps` afterwards will have no effect.
 
-#### `canvas` (HTMLCanvasElement | String, optional)[​](#canvas "Direct link to canvas")
+#### `canvas` (HTMLCanvasElement | String, optional)
 
 The canvas to render into. It can be either a HTMLCanvasElement or the element id, and will be auto-created if not supplied.
 
 When Deck creates a WebGL device for a supplied canvas, finalizing the last Deck using it disposes of the device wrapper and its resize observers. By default the WebGL context stays available for reuse. Pass `deviceProps.ownsHandle: true` if Deck should also release the context when the canvas is removed during finalization.
 
-#### `_canvases` ((HTMLCanvasElement | String)\[], optional)[​](#_canvases "Direct link to _canvases")
+#### `_canvases` ((HTMLCanvasElement | String)\[], optional)
 
 Experimental: presentation canvases for multi-canvas mode. Deck renders into an offscreen default context and presents the result into one `PresentationContext` per canvas entry. String entries are resolved as DOM element ids. Views without an explicit [`canvasId`](https://deck.gl/next/docs/api-reference/core/view.md#canvasid) render into the first configured canvas.
 
@@ -78,7 +66,7 @@ Notes:
 
 Use `deck.getCanvasContext(viewId)` to access the presentation context assigned to a view. Canvas identifiers remain an internal presentation-target detail; Deck APIs that associate resources with a view accept its view id.
 
-#### `device` ([Device](https://luma.gl/docs/api-reference/core/device) | `Promise<Device>`)[​](#device "Direct link to device")
+#### `device` ([Device](https://luma.gl/docs/api-reference/core/device) | `Promise<Device>`)
 
 luma.gl Device used to manage the application's connection with the GPU. Will be auto-created if not supplied.
 
@@ -86,25 +74,25 @@ At construction, you can pass a promise for a device that is being created or at
 
 When a `Device` is supplied, Deck does not destroy it when finalized. While the `Deck` instance is active, Deck owns the `device.props.onResize` callback for the active render canvas context; use `DeckProps.onResize` to observe Deck canvas resizes.
 
-#### `deviceProps` ([DeviceProps](https://luma.gl/docs/api-reference/core/device#deviceprops) | [WebGLDeviceProps](https://luma.gl/docs/api-reference/webgl/#webgldeviceprops))[​](#deviceprops "Direct link to deviceprops")
+#### `deviceProps` ([DeviceProps](https://luma.gl/docs/api-reference/core/device#deviceprops) | [WebGLDeviceProps](https://luma.gl/docs/api-reference/webgl/#webgldeviceprops))
 
 Options used for creating a new luma.gl GPU [Device](https://luma.gl/docs/api-reference/core/device). Standalone Deck uses the best available adapter by default, preferring WebGPU. See [device selection and migration](https://deck.gl/next/docs/developer-guide/webgpu.md#device-selection-and-migration).
 
 Note that when using WebGL, `props.deviceProps.webgl` can be used to specify [WebGL context attributes](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#contextattributes).
 
-#### `id` (string)[​](#id "Direct link to id")
+#### `id` (string)
 
 * Default: `'deckgl-overlay'`
 
 ID assigned to the canvas that is created by this `Deck` instance, to allow style customization in CSS.
 
-#### `parent` (HTMLElement)[​](#parent "Direct link to parent")
+#### `parent` (HTMLElement)
 
 * Default: `document.body`
 
 The container to append the auto-created canvas to.
 
-#### `debug` (boolean)[​](#debug "Direct link to debug")
+#### `debug` (boolean)
 
 * Default: `false`
 
@@ -112,17 +100,11 @@ Flag to enable GPU debug mode when initializing a device. Import the luma.gl Web
 
 ```
 import '@luma.gl/core/webgl-debug';
-
 import {Deck} from '@deck.gl/core';
 
-
-
 new Deck({
-
   // ...
-
   debug: true
-
 })
 ```
 
@@ -132,7 +114,7 @@ Notes:
 * This option applies when Deck creates a device. It does not change an externally supplied `device` or an already initialized device.
 * `deviceProps.debug`, if supplied, overrides this option.
 
-#### `_typedArrayManagerProps` (object)[​](#_typedarraymanagerprops "Direct link to _typedarraymanagerprops")
+#### `_typedArrayManagerProps` (object)
 
 * Default:
 
@@ -145,33 +127,30 @@ The above default settings make data updates faster, at the price of using more 
 
 ```
 new Deck({
-
   // ...
-
   _typedArrayManagerProps: isMobile ? {overAlloc: 1, poolSize: 0} : null
-
 })
 ```
 
-### Rendering Configuration[​](#rendering-configuration "Direct link to Rendering Configuration")
+### Rendering Configuration
 
-#### `width` (number | string)[​](#width "Direct link to width")
+#### `width` (number | string)
 
 * Default: `'100%'`
 
 Width of the canvas, a number in pixels or a valid CSS string.
 
-#### `height` (number | string)[​](#height "Direct link to height")
+#### `height` (number | string)
 
 * Default: `'100%'`
 
 Height of the canvas, a number in pixels or a valid CSS string.
 
-#### `style` (object)[​](#style "Direct link to style")
+#### `style` (object)
 
 Additional CSS styles for the canvas.
 
-#### `useDevicePixels` (boolean | number)[​](#usedevicepixels "Direct link to usedevicepixels")
+#### `useDevicePixels` (boolean | number)
 
 * Default: `true`
 
@@ -186,29 +165,20 @@ Note:
 * Consider setting to `false` or to a number `<=1` if better rendering performance is needed.
 * When it is set to a high Number (like, 4 or more), it is possible to hit the system limit for allocating drawing buffer, such cases will log a warning and fallback to system allowed resolution.
 
-#### `parameters` (object)[​](#parameters "Direct link to parameters")
+#### `parameters` (object)
 
 Expects an object with GPU parameters. Before each frame is rendered, this object will be passed to luma.gl's `RenderPass` to reset the GPU context parameters, e.g. to disable depth testing, change blending modes etc. The default parameters set by `Deck` on initialization are the following:
 
 ```
 {
-
   blend: true,
-
   blendColorSrcFactor: 'src-alpha',
-
   blendColorDstFactor: 'one-minus-src-alpha',  
-
   blendAlphaSrcFactor: 'one',
-
   blendAlphaDstFactor: 'one-minus-src-alpha',
-
   polygonOffsetFill: true,
-
   depthWriteEnabled: true,
-
   depthCompare: 'less-equal'
-
 }
 ```
 
@@ -216,23 +186,14 @@ Refer to the luma.gl [GPU parameters](https://luma.gl/docs/api-reference/core/pa
 
 ```
 new Deck({
-
   // ...
-
   parameters: {
-
     blendColorSrcFactor: 'one',
-
     blendColorDstFactor: 'one',
-
     blendAlphaSrcFactor: 'one',
-
     blendAlphaDstFactor: 'one',
-
     depthWriteEnabled: false
-
   }
-
 });
 ```
 
@@ -241,19 +202,19 @@ Notes:
 * GPU `parameters` supplied to a view override the global `parameters` for layers rendered in that view.
 * GPU `parameters` supplied to individual layers override both view and global `parameters` when that layer is rendered.
 
-#### `sqlParser` (SQLParser, optional)[​](#sqlparser "Direct link to sqlparser")
+#### `sqlParser` (SQLParser, optional)
 
 * Default: `undefined` (uses the math.gl SQL parser)
 
 Replaces the parser for [layer queries](https://deck.gl/next/docs/api-reference/core/layer.md#query) and [SQL accessors](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs). Most apps can omit it. Supply `parseQuery` to parse `query` strings and `parseExpression` to parse SQL accessor expressions; a missing method keeps the default parser for that job. Deck loads the default parser the first time a layer needs it.
 
-#### `sqlFunctions` (SQLFunctions, optional)[​](#sqlfunctions "Direct link to sqlfunctions")
+#### `sqlFunctions` (SQLFunctions, optional)
 
 * Default: `[]`
 
 Extra math.gl Arrow functions that [SQL accessors](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs) in every layer can call. Function names are case-insensitive. A layer's own [`sqlFunctions`](https://deck.gl/next/docs/api-reference/core/layer.md#sqlfunctions) replace a Deck function with the same name.
 
-#### `layers` (LayersList)[​](#layers "Direct link to layers")
+#### `layers` (LayersList)
 
 * Default: `[]`
 
@@ -263,23 +224,16 @@ Nested arrays are accepted, as well as falsy values (`null`, `false`, `undefined
 
 ```
 new Deck({
-
   // ...
-
   layers: dataSource.map((item, index) => item && [
-
     new ScatterplotLayer({id: `scatterplot-${index}`, /* ... */}),
-
     new PolygonLayer({id: `polygon-${index}`, /* ... */})
-
   ])
-
 });
-
 // layers is in the shape of [[<layer>, <layer>], null, [<layer>, <layer>], ...]
 ```
 
-#### `normalizedColors` (boolean, optional)[​](#normalizedcolors "Direct link to normalizedcolors")
+#### `normalizedColors` (boolean, optional)
 
 * Default: `false`
 
@@ -287,7 +241,7 @@ When enabled, supported color props interpret plain JavaScript arrays as 0–1 c
 
 See [Normalized colors](https://deck.gl/next/docs/developer-guide/using-layers.md#normalized-colors) for the list of supported props and migration examples.
 
-#### `layerFilter` (Function)[​](#layerfilter "Direct link to layerfilter")
+#### `layerFilter` (Function)
 
 * Default: `null`
 
@@ -295,23 +249,14 @@ If supplied, will be called before a layer is drawn to determine whether it shou
 
 ```
 new Deck({
-
   // ...
-
   layerFilter: ({layer, viewport}) => {
-
     if (viewport.id !== 'minimap' && layer.id === 'geofence') {
-
       // only display geofence in the minimap
-
       return false;
-
     }
-
     return true;
-
   }
-
 });
 ```
 
@@ -326,8 +271,6 @@ Receives arguments:
 * `cullRect` (object) - if defined, indicates that only the content rendered to the given rectangle is needed.
 
 * `renderPass` (string) - the name of the current render pass. Some standard passes are:
-
-  <!-- -->
 
   * `'screen'` - drawing to screen
   * `'picking:hover'` - drawing to offscreen picking buffer due to pointer move
@@ -344,7 +287,7 @@ Notes:
 * All the lifecycle methods other than `draw` are still triggered even a if a layer is filtered out using this method.
 * To select a layer's initial viewport, accept it in `layerFilter` with `isPicking: false` and `renderPass: 'screen'`. The first matching viewport supplies its initial projection context. The filter runs before initialization, so use layer props rather than initialized state. If none match, initialization uses the shared viewport context.
 
-#### `views` (View | View\[])[​](#views "Direct link to views")
+#### `views` (View | View\[])
 
 * Default: `new MapView()`
 
@@ -352,29 +295,20 @@ A single [`View`](https://deck.gl/next/docs/api-reference/core/view.md) instance
 
 `View`s represent the "camera(s)" (essentially viewport dimensions and projection matrices) that you look at your data with. deck.gl offers multiple view types for both geospatial and non-geospatial use cases. Read the [Views and Projections](https://deck.gl/next/docs/developer-guide/views.md) guide for the concept and examples.
 
-#### `viewState` (object)[​](#viewstate "Direct link to viewstate")
+#### `viewState` (object)
 
 An object that describes the [view state](https://deck.gl/next/docs/developer-guide/views.md#view-state) for each view in the `views` prop. For example, the default view's view state is described [here](https://deck.gl/next/docs/api-reference/core/map-view.md#view-state):
 
 ```
 new Deck({
-
   // ...
-
   viewState: {
-
     longitude: -122.45,
-
     latitude: 37.78,
-
     zoom: 12,
-
     pitch: 30,
-
     bearing: 0
-
   }
-
 })
 ```
 
@@ -386,7 +320,7 @@ Notes:
 
 * If you supply this prop, you are responsible of managing the changes to the view state upon user interaction. This prop is therefore usually used together with the `onViewStateChange` callback ([example](https://deck.gl/next/docs/developer-guide/interactivity.md#externally-manage-view-state)). For `Deck` to update view states automatically, use the `initialViewState` prop instead.
 
-#### `initialViewState` (object)[​](#initialviewstate "Direct link to initialviewstate")
+#### `initialViewState` (object)
 
 If `initialViewState` is provided, the `Deck` component will track view state changes from any attached `controller` using internal state, with `initialViewState` as its initial view state. This is the easiest way to [control the camera](https://deck.gl/next/docs/developer-guide/interactivity.md).
 
@@ -399,26 +333,26 @@ Notes:
 * In simple applications, use of the `initialViewState` prop can avoid the need to track the view state in the application.
 * One drawback of using `initialViewState` for reactive/functional applications is that the `Deck` component becomes more stateful.
 
-#### `effects` (Effect\[])[​](#effects "Direct link to effects")
+#### `effects` (Effect\[])
 
 The array of effects to be rendered. A lighting effect will be added if an empty array is supplied. Refer to effect's documentation to see details:
 
 * [LightingEffect](https://deck.gl/next/docs/api-reference/core/lighting-effect.md)
 * [PostProcessEffect](https://deck.gl/next/docs/api-reference/core/post-process-effect.md)
 
-#### `_framebuffer` (object)[​](#_framebuffer "Direct link to _framebuffer")
+#### `_framebuffer` (object)
 
 (Experimental) Render to a custom frame buffer other than to screen.
 
-#### `_animate` (boolean)[​](#_animate "Direct link to _animate")
+#### `_animate` (boolean)
 
 * Default: `false`
 
 (Experimental) Forces deck.gl to redraw layers every animation frame. Normally deck.gl layers are only redrawn if any change is detected.
 
-### Interaction Settings[​](#interaction-settings "Direct link to Interaction Settings")
+### Interaction Settings
 
-#### `controller` (Function | Boolean | Object)[​](#controller "Direct link to controller")
+#### `controller` (Function | Boolean | Object)
 
 * Default: `null`
 
@@ -426,19 +360,12 @@ Options for viewport interactivity, e.g. pan, rotate and zoom with mouse, touch 
 
 ```
 new Deck({
-
   // ...
-
   views: [
-
     new MapView({
-
       controller: {touchRotate: true, doubleClickZoom: false}
-
     })
-
   ]
-
 })
 ```
 
@@ -446,13 +373,9 @@ is equivalent to:
 
 ```
 new Deck({
-
   // ...
-
   // views: undefined
-
   controller: {touchRotate: true, doubleClickZoom: false}
-
 })
 ```
 
@@ -466,12 +389,10 @@ new Deck({
 
 * `Object`: controller options. This will be merged with the default controller options.
 
-  <!-- -->
-
   * `controller.type`: the controller class, must be a subclass of [Controller](https://deck.gl/next/docs/api-reference/core/controller.md).
   * Other options supported by the controller type. Consult the documentation of [Controller](https://deck.gl/next/docs/api-reference/core/controller.md#options).
 
-#### `getCursor` (Function)[​](#getcursor "Direct link to getcursor")
+#### `getCursor` (Function)
 
 * Default: `({isDragging}) => isDragging ? 'grabbing' : 'grab'`
 
@@ -480,8 +401,6 @@ A custom callback to retrieve the cursor type.
 Receives arguments:
 
 * `interactiveState` (object)
-
-  <!-- -->
 
   * `isDragging` (boolean) - whether the pointer is down and moving
   * `isHovering` (boolean) - whether the pointer is over a pickable object
@@ -494,7 +413,7 @@ Remarks:
 
 * It is worth noting that when supplying a custom image for the cursor icon, Chrome requires a fallback option to be supplied, otherwise the custom image will not be loaded; e.g. `getCursor={() => 'url(images/custom.png), auto'}`
 
-#### `getTooltip` (Function)[​](#gettooltip "Direct link to gettooltip")
+#### `getTooltip` (Function)
 
 Callback that takes a hovered-over point and renders a tooltip. If the prop is not specified, the tooltip is always hidden. A new `getTooltip` refreshes a shown tooltip.
 
@@ -512,8 +431,6 @@ Returns one of the following:
 
 * An object with the following fields:
 
-  <!-- -->
-
   * `text` (string, optional) - Specifies the `innerText` attribute of the tooltip.
   * `html` (string, optional) - Specifies the `innerHTML` attribute of the tooltip. Note that this will override the specified `innerText`.
   * `element` (HTMLElement, optional) - An element to show in the tooltip, in place of `text` and `html`.
@@ -524,21 +441,17 @@ By default, the tooltip has the following CSS style:
 
 ```
 z-index: 1;
-
 position: absolute;
-
 color: #a0a7b4;
-
 background-color: #29323c;
-
 padding: 10px;
 ```
 
-#### `pickingRadius` (number)[​](#pickingradius "Direct link to pickingradius")
+#### `pickingRadius` (number)
 
 Extra pixels around the pointer to include while picking. This is helpful when rendered objects are difficult to target, for example irregularly shaped icons, small moving circles or interaction by touch. Default `0`.
 
-#### `touchAction` (string)[​](#touchaction "Direct link to touchaction")
+#### `touchAction` (string)
 
 * Default: `none`.
 
@@ -546,7 +459,7 @@ Allow browser default touch actions. See [hammer.js documentation](http://hammer
 
 By default, the deck canvas captures all touch interactions. This prop is useful for mobile applications to unblock default scrolling behavior. For example, use the combination `controller: {dragPan: false}` and `touchAction: 'pan-y'` to allow vertical page scroll when dragging over the canvas.
 
-#### `eventRecognizerOptions` (object)[​](#eventrecognizeroptions "Direct link to eventrecognizeroptions")
+#### `eventRecognizerOptions` (object)
 
 * default: `{}`
 
@@ -562,29 +475,23 @@ For example, the following setting makes panning less sensitive and clicking eas
 
 ```
 new Deck({
-
   // ...
-
   eventRecognizerOptions: isMobile ? {
-
     pan: {threshold: 10},
-
     tap: {threshold: 5}
-
   } : {}
-
 })
 ```
 
-#### `_pickable` (boolean)[​](#_pickable "Direct link to _pickable")
+#### `_pickable` (boolean)
 
 * Default: `true`
 
 (Experimental) If set to `false`, force disables all picking features, disregarding the `pickable` prop set in any layer.
 
-### Event Callbacks[​](#event-callbacks "Direct link to Event Callbacks")
+### Event Callbacks
 
-#### `onDeviceInitialized` (Function)[​](#ondeviceinitialized "Direct link to ondeviceinitialized")
+#### `onDeviceInitialized` (Function)
 
 Called once the [Device](https://luma.gl/docs/api-reference/core/device) context has been initiated.
 
@@ -592,7 +499,7 @@ Receives arguments:
 
 * `device` (Device) - a `WebGLDevice` or `WebGPUDevice`.
 
-#### `onViewStateChange` (Function)[​](#onviewstatechange "Direct link to onviewstatechange")
+#### `onViewStateChange` (Function)
 
 Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard.
 
@@ -603,8 +510,6 @@ Receives arguments:
 * `viewState` - An updated [view state](https://deck.gl/next/docs/developer-guide/views.md) object.
 
 * `interactionState` - Describes the interaction that invoked the view state change. May include the following fields:
-
-  <!-- -->
 
   * `inTransition` (boolean)
   * `isDragging` (boolean)
@@ -621,7 +526,7 @@ A view state object that is used to update `Deck`'s internally tracked view stat
 
 If no value is returned, it's equivalent to `(viewState) => viewState`.
 
-#### `onInteractionStateChange` (Function)[​](#oninteractionstatechange "Direct link to oninteractionstatechange")
+#### `onInteractionStateChange` (Function)
 
 Called when the user has interacted with the deck.gl canvas, e.g. using mouse, touch or keyboard.
 
@@ -630,8 +535,6 @@ Called when the user has interacted with the deck.gl canvas, e.g. using mouse, t
 Receives arguments:
 
 * `interactionState` - Describes the current interaction. May include the following fields:
-
-  <!-- -->
 
   * `inTransition` (boolean)
   * `isDragging` (boolean)
@@ -644,7 +547,7 @@ Note:
 
 * `onInteractionStateChange` may be fired without `onViewStateChange`. For example, when the pointer is released at the end of a drag-pan, `isDragging` is reset to `false`, without the viewport's `longitude` and `latitude` changing.
 
-#### `onHover` (Function)[​](#onhover "Direct link to onhover")
+#### `onHover` (Function)
 
 Called when the pointer moves over the canvas.
 
@@ -653,7 +556,7 @@ Receives arguments:
 * `info` - the [picking info](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) describing the object being hovered.
 * `event` - the original gesture event
 
-#### `onClick` (Function)[​](#onclick "Direct link to onclick")
+#### `onClick` (Function)
 
 Called when clicking on the canvas.
 
@@ -662,7 +565,7 @@ Receives arguments:
 * `info` - the [picking info](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) describing the object being clicked.
 * `event` - the original gesture event
 
-#### `onDragStart` (Function)[​](#ondragstart "Direct link to ondragstart")
+#### `onDragStart` (Function)
 
 Called when the user starts dragging on the canvas.
 
@@ -671,7 +574,7 @@ Receives arguments:
 * `info` - the [picking info](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) describing the object being dragged.
 * `event` - the original gesture event
 
-#### `onDrag` (Function)[​](#ondrag "Direct link to ondrag")
+#### `onDrag` (Function)
 
 Called when dragging the canvas.
 
@@ -680,7 +583,7 @@ Receives arguments:
 * `info` - the [picking info](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) describing the object being dragged.
 * `event` - the original gesture event
 
-#### `onDragEnd` (Function)[​](#ondragend "Direct link to ondragend")
+#### `onDragEnd` (Function)
 
 Called when the user releases from dragging the canvas.
 
@@ -689,11 +592,11 @@ Receives arguments:
 * `info` - the [picking info](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) describing the object being dragged.
 * `event` - the original gesture event
 
-#### `onLoad` (Function)[​](#onload "Direct link to onload")
+#### `onLoad` (Function)
 
 Called once after gl context and Deck components (`ViewManager`, `LayerManager`, etc) are created. It is safe to trigger viewport transitions after this event.
 
-#### `onResize` (Function)[​](#onresize "Direct link to onresize")
+#### `onResize` (Function)
 
 Called when the canvas resizes.
 
@@ -706,7 +609,7 @@ Receives arguments:
 
 * `canvasContext` ([CanvasContext](https://luma.gl/docs/api-reference/core/canvas-context), optional) - the luma.gl canvas context that reported the resize
 
-#### `onBeforeRender` (Function)[​](#onbeforerender "Direct link to onbeforerender")
+#### `onBeforeRender` (Function)
 
 Called just before the canvas rerenders.
 
@@ -714,7 +617,7 @@ Receives a context object with:
 
 * `device` - the luma.gl device used for rendering.
 
-#### `onAfterRender` (Function)[​](#onafterrender "Direct link to onafterrender")
+#### `onAfterRender` (Function)
 
 Called right after the canvas rerenders.
 
@@ -722,7 +625,7 @@ Receives a context object with:
 
 * `device` - the luma.gl device used for rendering.
 
-#### `onError` (Function)[​](#onerror "Direct link to onerror")
+#### `onError` (Function)
 
 * Default: `console.error`
 
@@ -733,7 +636,7 @@ Receives arguments:
 * `error` ([Error](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error))
 * `layer` (Layer?) - the layer where the error is originated, if applicable
 
-#### `_onMetrics` (Function)[​](#_onmetrics "Direct link to _onmetrics")
+#### `_onMetrics` (Function)
 
 (Experimental) Called once every second with performance metrics.
 
@@ -741,15 +644,15 @@ Receives arguments:
 
 * `metrics` - an object with fields specified [here](#metrics).
 
-## Methods[​](#methods "Direct link to Methods")
+## Methods
 
-#### `finalize`[​](#finalize "Direct link to finalize")
+#### `finalize`
 
 Frees all resources associated with this `Deck` instance.
 
 `deck.finalize()`
 
-#### `getCanvas`[​](#getcanvas "Direct link to getcanvas")
+#### `getCanvas`
 
 Get the canvas element attached to this `Deck` instance.
 
@@ -764,7 +667,7 @@ Notes:
 * See the [canvas](#canvas) prop for more information.
 * In multi-canvas mode, this returns the first configured presentation canvas.
 
-#### `getCanvasContext`[​](#getcanvascontext "Direct link to getcanvascontext")
+#### `getCanvasContext`
 
 Get the canvas context associated with a view, or the default Deck canvas when no view id is supplied.
 
@@ -782,7 +685,7 @@ Returns:
 
 In multi-canvas mode, the context is resolved from the view's `canvasId`. This lets view-bound components use a view id without depending on presentation-target identifiers.
 
-#### `getViews`[​](#getviews "Direct link to getviews")
+#### `getViews`
 
 Get all views currently rendered by this `Deck` instance.
 
@@ -792,7 +695,7 @@ Returns:
 
 * An array of [View](https://deck.gl/next/docs/api-reference/core/view.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
-#### `getView`[​](#getview "Direct link to getview")
+#### `getView`
 
 Get a specific view by id.
 
@@ -808,7 +711,7 @@ Returns:
 
 * A [View](https://deck.gl/next/docs/api-reference/core/view.md) instance, or `undefined` if no view with the given id exists or the `Deck` is not yet [initialized](#isinitialized).
 
-#### `getViewports`[​](#getviewports "Direct link to getviewports")
+#### `getViewports`
 
 Get all viewports currently rendered by this `Deck` instance.
 
@@ -820,8 +723,6 @@ Parameters:
 
 * `rect` (object, optional) - if provided, only returns viewports that contain the given rectangle. Has the following fields:
 
-  <!-- -->
-
   * `x` (number) - left of the bounding box in pixels
   * `y` (number) - top of the bounding box in pixels
   * `width` (number, optional) - width of the bounding box in pixels
@@ -832,7 +733,7 @@ Returns:
 
 * An array of [Viewport](https://deck.gl/next/docs/api-reference/core/viewport.md) instances. The array is empty until the `Deck` is [initialized](#isinitialized).
 
-#### `_getTransitionTarget`[​](#_gettransitiontarget "Direct link to _gettransitiontarget")
+#### `_getTransitionTarget`
 
 Experimental. Get the destination of the active view state transition of a view. Layers use it to load data for the destination before the camera arrives, as [`Tile2DLayer`](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#_preloadtransitiontarget) does with `_preloadTransitionTarget`.
 
@@ -848,15 +749,13 @@ Returns:
 
 * `null` if the view has no controller or no transition runs. Otherwise an object with these fields:
 
-  <!-- -->
-
   * `viewState` (object) - the view state at the end of the transition, in the same form as the view states that `onViewStateChange` receives during it.
   * `viewport` ([Viewport](https://deck.gl/next/docs/api-reference/core/viewport.md)) - the viewport of the view at the end of the transition.
   * `remainingTime` (number) - milliseconds of timeline time until the transition ends.
 
 A transition stops when the user interacts with the view, or when a new view state starts a new transition. The returned target then changes or becomes `null`. Transitions that a base map runs (for example in the interleaved mode of a map integration) are not visible here.
 
-#### `setProps`[​](#setprops "Direct link to setprops")
+#### `setProps`
 
 Updates (partial) properties.
 
@@ -868,7 +767,7 @@ Parameters:
 
 * One or more properties to update, as described in the "Properties" section on this page.
 
-#### `redraw`[​](#redraw "Direct link to redraw")
+#### `redraw`
 
 Attempt to draw immediately, rather than waiting for the next draw cycle. By default, deck flushes all changes to the canvas on each animation frame. This behavior might cause the deck canvas to fall out of sync with other components if synchronous updates are required.
 
@@ -882,7 +781,7 @@ Parameters:
 
 * `force` (boolean) - if `false`, only redraw if necessary (e.g. changes have been made to views or layers). If `true`, skip the check. Default `false`.
 
-#### `pickObjectAsync`[​](#pickobjectasync "Direct link to pickobjectasync")
+#### `pickObjectAsync`
 
 Get the closest pickable and visible object at the given screen coordinate.
 
@@ -903,7 +802,7 @@ Returns:
 
 * a single [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
-#### `pickObjectsAsync`[​](#pickobjectsasync "Direct link to pickobjectsasync")
+#### `pickObjectsAsync`
 
 Get all pickable and visible objects within a bounding box.
 
@@ -930,9 +829,9 @@ Notes:
 * The query methods are designed to quickly find objects by utilizing the picking buffer.
 * The query methods offer more flexibility for developers to handle events compared to the built-in hover and click callbacks.
 
-#### `pickObject`[​](#pickobject "Direct link to pickobject")
+#### `pickObject`
 
-![](https://img.shields.io/badge/WebGPU-❌-brightgreen.svg?style=flat-square)
+(WebGPU ❌)
 
 Get the closest pickable and visible object at the given screen coordinate.
 
@@ -953,9 +852,9 @@ Returns:
 
 * a single [`info`](https://deck.gl/next/docs/developer-guide/interactivity.md#the-pickinginfo-object) object, or `null` if nothing is found or until the `Deck` is [initialized](#isinitialized).
 
-#### `pickMultipleObjects`[​](#pickmultipleobjects "Direct link to pickmultipleobjects")
+#### `pickMultipleObjects`
 
-![](https://img.shields.io/badge/WebGPU-❌-brightgreen.svg?style=flat-square)
+(WebGPU ❌)
 
 Performs deep picking. Finds all close pickable and visible object at the given screen coordinate, even if those objects are occluded by other objects.
 
@@ -982,9 +881,9 @@ Notes:
 * Deep picking is implemented as a sequence of simpler picking operations and can have a performance impact. Should this become a concern, you can use the `depth` parameter to limit the number of matches that can be returned, and thus the maximum number of picking operations.
 * Layers that provide explicit picking index buffers support buffer mutation between picking passes and are not subject to the default-depth unique-object guarantee.
 
-#### `pickObjects`[​](#pickobjects "Direct link to pickobjects")
+#### `pickObjects`
 
-![](https://img.shields.io/badge/WebGPU-❌-brightgreen.svg?style=flat-square)
+(WebGPU ❌)
 
 Get all pickable and visible objects within a bounding box.
 
@@ -1011,13 +910,13 @@ Notes:
 * The query methods are designed to quickly find objects by utilizing the picking buffer.
 * The query methods offer more flexibility for developers to handle events compared to the built-in hover and click callbacks.
 
-## Member Variables[​](#member-variables "Direct link to Member Variables")
+## Member Variables
 
-#### `isInitialized`[​](#isinitialized "Direct link to isinitialized")
+#### `isInitialized`
 
 Flag indicating that the Deck instance has initialized its resources. It is safe to call public methods when `isInitialized` is `true`.
 
-#### `metrics`[​](#metrics "Direct link to metrics")
+#### `metrics`
 
 A map of various performance statistics for the last 60 frames of rendering. Metrics gathered in deck.gl are the following:
 
@@ -1045,12 +944,10 @@ Note that `gpuTime` and `gpuTimePerFrame` metrics are disabled by default for pe
 
 ```
 new Deck({
-
   deviceProps: {debugGPUTime: true}
-
 })
 ```
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/core/src/lib/deck.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/lib/deck.ts)

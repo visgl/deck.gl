@@ -1,5 +1,7 @@
 # Using with Arrow
 
+deck.gl 10.0 (prerelease)
+
 [Apache Arrow](https://arrow.apache.org/docs/js/) is a format for tables. Instead of one JavaScript object per row, an Arrow table stores each column, such as `longitude` or `population`, as one packed array. Many data tools, such as DuckDB and Parquet readers, can hand you an Arrow table directly.
 
 deck.gl layers can draw from these columns as they are. You don't build an array of row objects, and deck.gl turns each numeric column into a GPU buffer without creating an object per row.
@@ -15,77 +17,49 @@ This guide shows how to:
 
 Install `apache-arrow` (version 17 or later) alongside the deck.gl package that exports your layer. Each layer's prop descriptions say which accessors accept Arrow.
 
-## What is an Arrow table?[​](#what-is-an-arrow-table "Direct link to What is an Arrow table?")
+## What is an Arrow table?
 
 Here are the same three cities stored as rows and as columns:
 
 ```
 Rows: one JavaScript object per city
-
   {city: 'New York', longitude: -74.01,  latitude: 40.71, population: 8260000}
-
   {city: 'Chicago',  longitude: -87.63,  latitude: 41.88, population: 2660000}
-
   {city: 'Seattle',  longitude: -122.33, latitude: 47.61, population: 755000}
 
-
-
 Columns: one packed array per field (an Arrow table)
-
   city:       ['New York', 'Chicago', 'Seattle']
-
   longitude:  [-74.01, -87.63, -122.33]
-
   latitude:   [40.71, 41.88, 47.61]
-
   population: [8260000, 2660000, 755000]
 ```
 
 Each column is called a **vector**. Row `i` of the table is the `i`th value of every vector.
 
-## Example: plotting cities from an Arrow table[​](#example-plotting-cities-from-an-arrow-table "Direct link to Example: plotting cities from an Arrow table")
+## Example: plotting cities from an Arrow table
 
 This layer draws a circle for each city with more than one million people, sized by population:
 
 ```
 import {tableFromArrays} from 'apache-arrow';
-
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-
-
 const cities = tableFromArrays({
-
   city: ['New York', 'Chicago', 'Seattle'],
-
   longitude: [-74.01, -87.63, -122.33],
-
   latitude: [40.71, 41.88, 47.61],
-
   population: [8260000, 2660000, 755000]
-
 });
 
-
-
 const layer = new ScatterplotLayer({
-
   id: 'cities',
-
   data: cities,
-
   query: 'SELECT * WHERE population > 1000000',
-
   getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
-
   getRadius: {sql: 'SQRT(population)'},
-
   radiusScale: 20,
-
   getFillColor: [255, 140, 0],
-
   pickable: true
-
 });
 ```
 
@@ -95,15 +69,15 @@ const layer = new ScatterplotLayer({
 
 Use `query` to change which rows are drawn, and accessors to compute a value for each row:
 
-|          | `query`                                                | `{sql}` accessor                     |
-| -------- | ------------------------------------------------------ | ------------------------------------ |
-| Runs on  | the whole table, once                                  | each row, once per accessor          |
+| | `query` | `{sql}` accessor |
+| - | - | - |
+| Runs on | the whole table, once | each row, once per accessor |
 | Produces | a new table (rows can be removed, grouped, or renamed) | one value per row, in the same order |
-| Example  | `SELECT * WHERE population > 1000000`                  | `SQRT(population)`                   |
+| Example | `SELECT * WHERE population > 1000000` | `SQRT(population)` |
 
 See the [`query`](https://deck.gl/next/docs/api-reference/core/layer.md#query) prop and [SQL accessor inputs](https://deck.gl/next/docs/api-reference/core/layer.md#sql-accessor-inputs) for the supported SQL, including color scales.
 
-## What happens when the data loads[​](#what-happens-when-the-data-loads "Direct link to What happens when the data loads")
+## What happens when the data loads
 
 For the example above:
 
@@ -116,7 +90,7 @@ For the example above:
 
 When `data` or `query` changes, these steps run again. Changing only a `{sql}` expression re-evaluates the accessors (steps 3 to 5) without rerunning the query.
 
-## Supplying columns[​](#supplying-columns "Direct link to Supplying columns")
+## Supplying columns
 
 Instead of a `{sql}` expression, you can pass an Arrow vector (one column, one value per row) to an accessor directly. Get a vector from a table with `table.getChild('population')`, or build one with `vectorFromArray`.
 
@@ -126,89 +100,65 @@ For example, these ScatterplotLayer inputs draw the same two circles:
 
 ```
 import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
-
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-
-
 const data = [
-
   {position: [-122.4, 37.74], radius: 100},
-
   {position: [-122.41, 37.75], radius: 200}
-
 ];
-
 const radii = vectorFromArray([100, 200], new Float32());
-
 const positions = vectorFromArray(
-
   data.map(row => row.position),
-
   new FixedSizeList(2, new Field('value', new Float32(), false))
-
 );
 
-
-
 // Row callbacks
-
 const rowsLayer = new ScatterplotLayer({
-
   data,
-
   getPosition: row => row.position,
-
   getRadius: row => row.radius
-
 });
 
-
-
 // An Arrow accessor alongside row data
-
 const mixedLayer = new ScatterplotLayer({data, getRadius: radii});
 
-
-
 // Arrow accessors, without row data
-
 const columnsLayer = new ScatterplotLayer({getPosition: positions, getRadius: radii});
 ```
 
 A position vector must be a fixed-size list with two or three numbers per row. If your table stores longitude and latitude in separate columns, use a SQL accessor such as `{sql: 'FLOAT64x2(longitude, latitude)'}` instead of building the list yourself.
 
-## Column layouts and conversion[​](#column-layouts-and-conversion "Direct link to Column layouts and conversion")
+## Column layouts and conversion
 
 The accessor determines the required layout and how deck.gl converts the values for rendering.
 
-### Scalars[​](#scalars "Direct link to Scalars")
+### Scalars
 
 Numeric scalar columns accept Arrow integer and floating-point types and convert to Float32. Each prop defines its units and scaling. Scatterplot radii use `radiusUnits` and `radiusScale`. Conversion can lose precision for values not representable in Float32.
 
-### Colors[​](#colors "Direct link to Colors")
+### Colors
 
 Color columns accept numeric `FixedSizeList` values with three (RGB) or four (RGBA) components. Integer channels use 0–255. Floating-point channels use 0–1. Conversion clamps and rounds channels to RGBA8 (`unorm8x4`). RGB inputs receive opaque alpha.
 
 Constant arrays and callback results typically use 0–255 for all channels.
 
-### Positions and other vectors[​](#positions-and-other-vectors "Direct link to Positions and other vectors")
+### Positions and other vectors
 
 Position columns require numeric fixed-size lists with two (XY) or three (XYZ) components. Other numeric vector columns use the width specified by their prop. Layer coordinate-system settings determine how the layer interprets positions.
 
 Dictionary, string, and variable-size list inputs are unsupported by these numeric conversions. Null values and invalid transformed values raise conversion errors, even when the schema is compatible.
 
-## Cell identifiers[​](#cell-identifiers "Direct link to Cell identifiers")
+## Cell identifiers
 
 Cell layers accept Arrow vectors through their identifier accessors, such as `getHexagon`, `getS2Token`, and `getQuadkey`. A row can contain one identifier or a list of identifiers for one source feature. Arrow decodes dictionary-encoded identifiers before geometry generation. H3, S2, and A5 accept Int64 and Uint64 identifiers without losing precision; signed values are interpreted as unsigned 64-bit identifiers. Geohash and quadkey identifiers must be strings.
 
 Picking reports the source feature index, while `highlightedObjectIndex` selects an expanded cell row. H3Cluster uses each row's identifiers as one cluster.
 
-### Cell styling[​](#cell-styling "Direct link to Cell styling")
+### Cell styling
 
 Style columns follow source-feature order. A value applies to all cells belonging to that feature. Fill and outline colors follow the shared [Arrow color convention](#colors). Width and elevation columns contain numeric scalars. Nonempty `data` and style columns must match the identifier column's row count. Null identifiers and styles are unsupported.
 
-## Mixed inputs[​](#mixed-inputs "Direct link to Mixed inputs")
+## Mixed inputs
 
 Supplying an Arrow vector to a supported accessor enables column processing. Other accessors can use constants or row callbacks. Binary inputs in `data.attributes` can supply attributes omitted by Arrow accessors.
 
@@ -216,19 +166,19 @@ Keep row metadata in the same order as the columns when you need labels or other
 
 With columns alone, use constant fallback accessors for omitted attributes. A row callback cannot read fields from absent row objects. Binary attributes can also supply omitted attributes, including constant descriptors.
 
-## Loading and updates[​](#loading-and-updates "Direct link to Loading and updates")
+## Loading and updates
 
 Converting columns into GPU buffers is asynchronous, so a layer can draw its new data a frame or more after receiving it. `layer.isLoaded` stays `false` until conversion finishes. If `data` is still loading, accessors that read row objects wait for it. Conversion errors, such as a null value in a column, are reported through the layer's [`onError`](https://deck.gl/next/docs/api-reference/core/layer.md#onerror) callback.
 
 Pass the same vector object on every render while its contents are unchanged, and a new vector when they change. deck.gl reconverts a column only when it receives a different vector. Chunked columns must have identical chunk lengths and draw in aligned ranges. The layer uploads converted Arrow values to GPU buffers and releases those buffers when it replaces the data or is removed. `numInstances` can limit rendering to a prefix of the columns.
 
-## Limitations[​](#limitations "Direct link to Limitations")
+## Limitations
 
 Rendering columns must have equal lengths and matching chunk structures, and must not contain nulls. Arrow columns bound directly to the GPU do not support attribute transitions or layer extensions. When a ScatterplotLayer has extensions, it reads its Arrow and SQL accessors row by row instead, so the extensions still work. Its explicit column props (`positions`, `radii`, `fillColors`, `lineColors`, `lineWidths`) throw an error when extensions are set.
 
 See each layer's prop descriptions for supported inputs and the [loading data guide](https://deck.gl/next/docs/developer-guide/loading-data.md) for other ways to provide data.
 
-## Direct GPUVector inputs[​](#direct-gpuvector-inputs "Direct link to Direct GPUVector inputs")
+## Direct GPUVector inputs
 
 Some layers expose optional props for caller-owned luma.gl `GPUVector` buffers. These unstable props follow the layer's GPU layout and can change at any time. Check the layer reference for supported formats and the meaning and order of rows.
 
@@ -240,25 +190,18 @@ Layers that process features, tessellate geometry, or aggregate inputs can requi
 
 Keep the vectors and their buffers alive while the layer uses them. The layer borrows those buffers and releases its own conversion allocations.
 
-## Streaming Arrow data[​](#streaming-arrow-data "Direct link to Streaming Arrow data")
+## Streaming Arrow data
 
 Layers can consume an async iterable of Apache Arrow `RecordBatch` objects or Arrow `Table` objects. Promises resolving to these iterables are also supported. Arrow remains an optional dependency and is loaded only when an Arrow chunk arrives.
 
 ```
 new ScatterplotLayer({
-
   id: 'streamed-points',
-
   data: recordBatchStream,
-
   _dataLoadOptions: 'batched',
-
   getPosition: row => [row.longitude, row.latitude],
-
   getRadius: row => row.radius,
-
   onDataProgress: table => console.log(table.numRows)
-
 });
 ```
 
@@ -276,7 +219,7 @@ Arrow columns retain their GPU buffers when new batches extend the existing chun
 
 `dataTransform` receives each Arrow chunk as an Arrow `Table`, with `previousData` set to its previous result (`undefined` for the first chunk). Its return value replaces the layer's data, so combine the chunks yourself; `_dataLoadOptions` no longer appends or replaces them. When a layer has a `query`, a URL is passed to the query through its loader instead of being streamed, so the `_dataLoadOptions` streaming modes do not apply. `{sql}` accessors and explicit column props work with streamed tables as with other Arrow inputs.
 
-## Arrow accessors that use row processing[​](#arrow-accessors-that-use-row-processing "Direct link to Arrow accessors that use row processing")
+## Arrow accessors that use row processing
 
 Path, Trips, Polygon, SolidPolygon, Text, and the aggregation layers accept Arrow vectors and SQL expressions on their row accessors. Supply a nested list for paths and polygons, a list of numbers for trip timestamps, and a string column for text or icon selection. GeoJsonLayer accepts an Arrow table with a GeoArrow geometry field and uses the source feature order for styling. SimpleMeshLayer and ScenegraphLayer accept Arrow and SQL instance transforms.
 

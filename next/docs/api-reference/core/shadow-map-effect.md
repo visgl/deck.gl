@@ -1,32 +1,24 @@
 # ShadowMapEffect
 
+deck.gl 10.0 (prerelease)
+
 `ShadowMapEffect` adds soft, cascaded directional shadows to a WebGPU scene using luma.gl's `ShadowMapRenderer`. Pair it with a `LightingEffect` to light the scene and pass the same direction to both effects.
 
 ```
 import {Deck, DirectionalLight, LightingEffect, ShadowMapEffect} from '@deck.gl/core';
 
-
-
 const direction: [number, number, number] = [1, -0.5, -1];
-
 const deck = new Deck({
-
   deviceProps: {type: 'webgpu'},
-
   effects: [
-
     new LightingEffect({sun: new DirectionalLight({direction})}),
-
     new ShadowMapEffect({direction, quality: 'balanced'})
-
   ],
-
   layers
-
 });
 ```
 
-## Options[​](#options "Direct link to Options")
+## Options
 
 * `direction` is the direction the light travels in Deck common space.
 * `quality` is `'low'`, `'balanced'`, or `'cinematic'`. Higher quality increases the shadow-map resolution and sampling cost. The default is `'balanced'`.

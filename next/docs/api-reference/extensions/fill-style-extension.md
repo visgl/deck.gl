@@ -1,5 +1,7 @@
 # FillStyleExtension
 
+deck.gl 10.0 (prerelease)
+
 The `FillStyleExtension` adds selected features to layers that render a "fill", such as the `PolygonLayer` and `ScatterplotLayer`.
 
 Choose texture atlas patterns or procedural hatches, cross-hatches, and dots.
@@ -8,67 +10,42 @@ Choose texture atlas patterns or procedural hatches, cross-hatches, and dots.
 
 ```
 import {GeoJsonLayer} from '@deck.gl/layers';
-
 import {FillStyleExtension} from '@deck.gl/extensions';
 
-
-
 const layer = new GeoJsonLayer({
-
   id: 'geojson-layer',
-
   data: GEOJSON,
 
-
-
   // props from GeoJsonLayer
-
   getFillColor: [255, 0, 0],
-
   getLineColor: [0, 0, 0],
-
   getLineWidth: 10,
 
-
-
   // props added by FillStyleExtension
-
   fillPatternAtlas: './pattern.png',
-
   fillPatternMapping: './pattern.json',
-
   getFillPattern: f => 'hatch',
-
   getFillPatternScale: 1,
-
   getFillPatternOffset: [0, 0],
-
   getFillPatternBackgroundColor: [200, 200, 200],
 
-
-
   // Define extensions
-
   extensions: [new FillStyleExtension({pattern: true})]
-
 });
 ```
 
-## Installation[​](#installation "Direct link to Installation")
+## Installation
 
 To install the dependencies from NPM:
 
 ```
 npm install deck.gl
-
 # or
-
 npm install @deck.gl/core @deck.gl/layers @deck.gl/extensions
 ```
 
 ```
 import {FillStyleExtension} from '@deck.gl/extensions';
-
 new FillStyleExtension({});
 ```
 
@@ -76,13 +53,9 @@ To use pre-bundled scripts:
 
 ```
 <script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
-
 <!-- or -->
-
 <script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
-
 <script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
-
 <script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
@@ -90,7 +63,7 @@ To use pre-bundled scripts:
 new deck.FillStyleExtension({});
 ```
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 new FillStyleExtension({pattern, proceduralPattern});
@@ -99,95 +72,64 @@ new FillStyleExtension({pattern, proceduralPattern});
 * `pattern` (boolean) - if `true`, adds the ability to tile the filled area with a pattern.
 * `proceduralPattern` (boolean) - if `true`, generates patterns in the fragment shader instead of sampling an image atlas. This also enables `pattern`; `fillPatternAtlas` is ignored.
 
-### Procedural patterns[​](#procedural-patterns "Direct link to Procedural patterns")
+### Procedural patterns
 
 Set `proceduralPattern: true` and supply procedural definitions through `fillPatternMapping`:
 
 ```
 const PATTERNS = {
-
   hatch: {type: 'hatch'},
-
   doubleLines: {
-
     type: 'hatch',
-
     angle: 30,
-
     strokeWidth: 2,
-
     gap: [2, 8]
-
   },
-
   crossHatch: {
-
     type: 'cross-hatch',
-
     angles: [30, 120],
-
     strokeWidth: 2,
-
     gap: 6
-
   },
-
   dots: {
-
     type: 'dots',
-
     radius: 3,
-
     gap: 5,
-
     angle: 20,
-
     skew: 30
-
   }
-
 };
 
-
-
 const layer = new GeoJsonLayer({
-
   // ...
-
   fillPatternMapping: PATTERNS,
-
   fillPatternSizeUnits: 'pixels',
-
   getFillPattern: feature => feature.properties.pattern,
-
   getFillColor: [255, 255, 255],
-
   getFillPatternBackgroundColor: [0, 0, 0, 255],
-
   extensions: [new FillStyleExtension({proceduralPattern: true})]
-
 });
 ```
 
-## Layer Properties[​](#layer-properties "Direct link to Layer Properties")
+## Layer Properties
 
 When added to a layer via the `extensions` prop, the `FillStyleExtension` adds the following properties to the layer:
 
-### Fill Pattern[​](#fill-pattern "Direct link to Fill Pattern")
+### Fill Pattern
 
 The following properties are available if the `pattern` option is enabled.
 
-#### `fillPatternAtlas` (Texture2D | String)[​](#fillpatternatlas "Direct link to fillpatternatlas")
+#### `fillPatternAtlas` (Texture2D | String)
 
 Sprite image url or texture that packs all your patterns into one layout. You can create sprite images with tools such as [TexturePacker](https://www.codeandweb.com/texturepacker) or [SpriteSheet.dev](https://spritesheet.dev). Ignored when `proceduralPattern` is enabled.
 
-#### `fillPatternEnabled` (boolean)[​](#fillpatternenabled "Direct link to fillpatternenabled")
+#### `fillPatternEnabled` (boolean)
 
 * Default: `true`
 
 Whether to use pattern fill. If `false`, then the extension has no effect.
 
-#### `fillPatternMapping` (object | String)[​](#fillpatternmapping "Direct link to fillpatternmapping")
+#### `fillPatternMapping` (object | String)
 
 Pattern names mapped to pattern definitions.
 
@@ -200,19 +142,14 @@ For raster patterns, this may also be a URL to a JSON mapping. Each pattern is d
 
 For procedural patterns, this must be an object whose values are one of the following configurations. All dimensions use [`fillPatternSizeUnits`](#fillpatternsizeunits) and are multiplied by [`getFillPatternScale`](#getfillpatternscale). The `HatchPatternConfig`, `CrossHatchPatternConfig`, `DotPatternConfig`, `ProceduralPatternConfig`, and `ProceduralPatternMapping` TypeScript types are exported from `@deck.gl/extensions`.
 
-##### Hatch pattern[​](#hatch-pattern "Direct link to Hatch pattern")
+##### Hatch pattern
 
 ```
 {
-
   type: 'hatch';
-
   angle?: number;
-
   strokeWidth?: number;
-
   gap?: number | [number, number];
-
 }
 ```
 
@@ -220,19 +157,14 @@ For procedural patterns, this must be an object whose values are one of the foll
 * `strokeWidth` - width of each line; must be greater than `0`. Default `1`.
 * `gap` - empty edge-to-edge distance between lines; values must be non-negative. A two-element array alternates the two gap values, which can be used to create groups of double lines. Default `1`.
 
-##### Cross-hatch pattern[​](#cross-hatch-pattern "Direct link to Cross-hatch pattern")
+##### Cross-hatch pattern
 
 ```
 {
-
   type: 'cross-hatch';
-
   angles?: [number, number];
-
   strokeWidth?: number;
-
   gap?: number;
-
 }
 ```
 
@@ -240,21 +172,15 @@ For procedural patterns, this must be an object whose values are one of the foll
 * `strokeWidth` - width of each line; must be greater than `0`. Default `1`.
 * `gap` - empty edge-to-edge distance between adjacent lines; must be non-negative. Default `1`.
 
-##### Dot pattern[​](#dot-pattern "Direct link to Dot pattern")
+##### Dot pattern
 
 ```
 {
-
   type: 'dots';
-
   radius?: number;
-
   gap?: number;
-
   angle?: number;
-
   skew?: number;
-
 }
 ```
 
@@ -263,7 +189,7 @@ For procedural patterns, this must be an object whose values are one of the foll
 * `angle` - rotation of the dot grid in degrees. Default `0`.
 * `skew` - degrees that the second grid axis tilts toward the first. `0` produces an orthogonal grid. Must be greater than `-90` and less than `90`. Default `0`.
 
-#### `fillPatternMask` (boolean)[​](#fillpatternmask "Direct link to fillpatternmask")
+#### `fillPatternMask` (boolean)
 
 * Default: `true`
 
@@ -276,7 +202,7 @@ Procedural patterns always generate alpha and use the layer's fill color, so thi
 
 In both cases the pattern is composited over [`getFillPatternBackgroundColor`](#getfillpatternbackgroundcolor), so the layer's fill color styles the pattern and the background color styles the area behind it.
 
-#### `fillPatternSizeUnits` (string, optional)[​](#fillpatternsizeunits "Direct link to fillpatternsizeunits")
+#### `fillPatternSizeUnits` (string, optional)
 
 * Default: `'meters'`
 
@@ -288,25 +214,19 @@ The units of the pattern size, one of `'meters'`, `'common'` and `'pixels'`. See
 
 ```
 new GeoJsonLayer({
-
   // ...
-
   // A 24 x 24 pattern drawn at 24 x 24 screen pixels, at any zoom
-
   fillPatternSizeUnits: 'pixels',
-
   getFillPatternScale: 1,
-
   extensions: [new FillStyleExtension({pattern: true})]
-
 });
 ```
 
-#### `getFillPattern` ([Accessor\<string>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))[​](#getfillpattern "Direct link to getfillpattern")
+#### `getFillPattern` ([Accessor\<string>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))
 
 Called to retrieve the name of the pattern. Returns a string key from the `fillPatternMapping` object.
 
-#### `getFillPatternScale` ([Accessor\<number>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))[​](#getfillpatternscale "Direct link to getfillpatternscale")
+#### `getFillPatternScale` ([Accessor\<number>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))
 
 * Default: `1`
 
@@ -315,7 +235,7 @@ The scale of the pattern relative to its dimensions in [`fillPatternSizeUnits`](
 * If a number is provided, it is used as the pattern scale for all objects.
 * If a function is provided, it is called on each object to retrieve its pattern scale.
 
-#### `getFillPatternOffset` ([Accessor\<number\[2\]>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))[​](#getfillpatternoffset "Direct link to getfillpatternoffset")
+#### `getFillPatternOffset` ([Accessor\<number\[2\]>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))
 
 * Default: `[0, 0]`
 
@@ -324,7 +244,7 @@ The offset of the pattern, relative to the original size. Offset `[0.5, 0.5]` sh
 * If an array is provided, it is used as the pattern offset for all objects.
 * If a function is provided, it is called on each object to retrieve its pattern offset.
 
-#### `getFillPatternBackgroundColor` ([Accessor\<Color>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))[​](#getfillpatternbackgroundcolor "Direct link to getfillpatternbackgroundcolor")
+#### `getFillPatternBackgroundColor` ([Accessor\<Color>](https://deck.gl/next/docs/developer-guide/using-layers.md#accessors))
 
 * Default: `[0, 0, 0, 0]`
 
@@ -334,20 +254,14 @@ This makes it possible to style a polygon's background independently from the pa
 
 ```
 new GeoJsonLayer({
-
   // ...
-
   // A white pattern over a data-driven background
-
   getFillColor: [255, 255, 255],
-
   getFillPatternBackgroundColor: f => COLOR_SCALE(f.properties.value),
-
   extensions: [new FillStyleExtension({pattern: true})]
-
 });
 ```
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/extensions/src/fill-style](https://github.com/visgl/deck.gl/tree/master/modules/extensions/src/fill-style)

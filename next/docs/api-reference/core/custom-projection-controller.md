@@ -1,38 +1,29 @@
 # CustomProjectionController (Experimental)
 
+deck.gl 10.0 (prerelease)
+
 `CustomProjectionController` is the default controller for [CustomProjectionView](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md). It extends [Controller](https://deck.gl/next/docs/api-reference/core/controller.md), using map-style gestures over a common-space ground plane.
 
 This API is experimental and may change. Import it as `_CustomProjectionController` from `@deck.gl/core` or `deck.gl`.
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 ```
 import {
-
   _CustomProjectionView as CustomProjectionView,
-
   _CustomProjectionController as CustomProjectionController
-
 } from '@deck.gl/core';
 
-
-
 const view = new CustomProjectionView({
-
   crs: 'EPSG:3857',
-
   controller: {
-
     type: CustomProjectionController, // Also selected by controller: true
-
     inertia: true
-
   }
-
 });
 ```
 
-## Options[​](#options "Direct link to Options")
+## Options
 
 Uses the shared [Controller options](https://deck.gl/next/docs/api-reference/core/controller.md#options), including input toggles, `inertia`, `zoomAround`, and keyboard settings. Its default drag mode is `'pan'`.
 
@@ -45,16 +36,16 @@ Uses the shared [Controller options](https://deck.gl/next/docs/api-reference/cor
 
 Navigation uses the [CustomProjectionView state](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md#view-state): `center`, `zoom`, `pitch` and `bearing`, along with their limits. Pitch is constrained to 0–85 degrees and bearing is normalized to `[-180, 180)`. The default discrete transition linearly interpolates these four properties over 300 ms, taking the shortest bearing path.
 
-## Navigation and Bounds[​](#navigation-and-bounds "Direct link to Navigation and Bounds")
+## Navigation and Bounds
 
 Pan and zoom anchors are computed on the common-space plane Z `0`, then the descriptor’s inverse converter converts the new center back to WGS84 coordinates. If the new center cannot be inverted, the previous center is retained. The center's Z component is always reset to zero.
 
 Bounds constrain the center and impose a minimum zoom to fit the unrotated viewport within their projected envelope. Curved boundaries are approximated; bounds constrain navigation, not geometry clipping. This fit uses neither pitch nor bearing, so rotation does not move the map merely to satisfy bounds. An explicit `maxZoom` caps the fit zoom. Bounds can prevent a dragged or zoomed anchor from staying exactly under the pointer; disable bounds when unrestricted anchoring is required.
 
-## Customization[​](#customization "Direct link to Customization")
+## Customization
 
 Extend `_CustomProjectionController` and pass the subclass through `controller: {type: MyController}`. See [Controller methods](https://deck.gl/next/docs/api-reference/core/controller.md#methods) for event handling and transition hooks.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/core/src/controllers/custom-projection-controller.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/controllers/custom-projection-controller.ts)

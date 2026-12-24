@@ -1,71 +1,66 @@
 # Widget Tooltips
 
-![from v9.4](https://img.shields.io/badge/from-v9.4-green.svg?style=flat-square)
+deck.gl 10.0 (prerelease)
+
+(from v9.4)
 
 Built-in button widgets ship with styled tooltips that appear on hover and keyboard focus. These replace the slow native browser title tooltips with themed, customizable alternatives.
 
-## Customizing Built-in Tooltips[​](#customizing-built-in-tooltips "Direct link to Customizing Built-in Tooltips")
+## Customizing Built-in Tooltips
 
-### `label` vs `tooltip`[​](#label-vs-tooltip "Direct link to label-vs-tooltip")
+### `label` vs `tooltip`
 
 The `label` prop sets the button's accessible name (`aria-label`) and is always a plain string. By default, the tooltip displays the label text. The `tooltip` prop overrides only the visual tooltip — use it for rich HTML content, a different display string, or `false` to hide the tooltip while preserving accessibility.
 
-### Overriding tooltip text[​](#overriding-tooltip-text "Direct link to Overriding tooltip text")
+### Overriding tooltip text
 
 Each button widget accepts a tooltip prop that overrides the default label:
 
 ```
 new ZoomWidget({ zoomInTooltip: 'Zoom In (Ctrl+Plus)' })
-
 new FullscreenWidget({ enterTooltip: 'Go Fullscreen (F)' })
 ```
 
-### Overriding with custom HTML[​](#overriding-with-custom-html "Direct link to Overriding with custom HTML")
+### Overriding with custom HTML
 
 For rich content (e.g. keyboard shortcut badges), pass an `HTMLElement`:
 
 ```
 const tip = document.createElement('span');
-
 tip.innerHTML = 'Zoom In <kbd>⌘+</kbd>';
-
 new ZoomWidget({ zoomInTooltip: tip })
 ```
 
 The tooltip shows the element itself, not a copy, so its event listeners and anything a framework renders into it keep working. With `@deck.gl/react`, tooltip props also take React content, which is rendered into such an element.
 
-### Disabling tooltips[​](#disabling-tooltips "Direct link to Disabling tooltips")
+### Disabling tooltips
 
 Pass `false` to suppress the tooltip for a specific button:
 
 ```
 new ZoomWidget({ zoomInTooltip: false })
-
 new CompassWidget({ tooltip: false })
 ```
 
-### Styling tooltips[​](#styling-tooltips "Direct link to Styling tooltips")
+### Styling tooltips
 
 Tooltip appearance inherits the widget theme via CSS variables. You can customize them globally or per-widget:
 
 ```
 .deck-widget {
-
   --tooltip-max-width: 300px;
-
   --tooltip-z-index: 2000;
-
 }
 ```
 
-| Name                  | Type                                                                    | Default |
-| --------------------- | ----------------------------------------------------------------------- | ------- |
+| Name | Type | Default |
+| - | - | - |
 | `--tooltip-max-width` | [Dimension](https://developer.mozilla.org/en-US/docs/Web/CSS/dimension) | `240px` |
-| `--tooltip-z-index`   | Number                                                                  | `1000`  |
+| `--tooltip-z-index` | Number | `1000` |
 
 Tooltips also inherit the following [menu variables](https://deck.gl/next/docs/api-reference/widgets/styling.md#menu): `--menu-background`, `--menu-shadow`, `--menu-backdrop-filter`, `--menu-text`.
 
-## Accessibility[​](#accessibility "Direct link to Accessibility")
+## Accessibility
 
 Built-in widget tooltips follow these accessibility practices:
 
@@ -76,95 +71,62 @@ Built-in widget tooltips follow these accessibility practices:
 
 Custom widget authors should follow the same patterns when building custom tooltips. See [WAI-ARIA: Tooltip Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tooltip/) for guidance.
 
-## Writing Tooltips in Custom Widgets[​](#writing-tooltips-in-custom-widgets "Direct link to Writing Tooltips in Custom Widgets")
+## Writing Tooltips in Custom Widgets
 
-### Using Preact (with \_Tooltip component)[​](#using-preact-with-_tooltip-component "Direct link to Using Preact (with _Tooltip component)")
+### Using Preact (with \_Tooltip component)
 
 If your custom widget uses Preact for rendering, import the `_Tooltip` component:
 
 ```
 import {_Tooltip as Tooltip} from '@deck.gl/widgets';
-
 import {render} from 'preact';
 
-
-
 class MyWidget extends Widget {
-
   className = 'my-widget';
-
   placement = 'top-left';
 
-
-
   onRenderHTML(rootElement) {
-
     render(
-
       <Tooltip content="My tooltip text">
-
         <button onClick={() => {/* ... */}}>Do thing</button>
-
       </Tooltip>,
-
       rootElement
-
     );
-
   }
-
 }
 ```
 
-#### TooltipProps[​](#tooltipprops "Direct link to TooltipProps")
+#### TooltipProps
 
-| Prop        | Type                          | Default   | Description                                                                                                                         |
-| ----------- | ----------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `content`   | `string \| ComponentChildren` | —         | Tooltip content to display                                                                                                          |
-| `placement` | `Placement`                   | `'right'` | Position relative to the trigger (uses [@floating-ui/dom](https://floating-ui.com/docs/computePosition#placement) placement values) |
-| `children`  | `ComponentChildren`           | —         | The trigger element                                                                                                                 |
+| Prop | Type | Default | Description |
+| - | - | - | - |
+| `content` | `string \| ComponentChildren` | — | Tooltip content to display |
+| `placement` | `Placement` | `'right'` | Position relative to the trigger (uses [@floating-ui/dom](https://floating-ui.com/docs/computePosition#placement) placement values) |
+| `children` | `ComponentChildren` | — | The trigger element |
 
-### Without Preact (CSS class + your own logic)[​](#without-preact-css-class--your-own-logic "Direct link to Without Preact (CSS class + your own logic)")
+### Without Preact (CSS class + your own logic)
 
 For custom widgets using vanilla JS, React, or any other framework, implement your own show/hide behavior and apply the `.deck-widget-tooltip` CSS class to get consistent theming:
 
 ```
 class MyWidget extends Widget {
-
   className = 'my-widget';
-
   placement = 'top-left';
 
-
-
   onRenderHTML(rootElement) {
-
     const btn = document.createElement('button');
-
     btn.textContent = 'Do thing';
 
-
-
     const tooltip = document.createElement('div');
-
     tooltip.className = 'deck-widget-tooltip';
-
     tooltip.textContent = 'My Action';
-
     tooltip.hidden = true;
 
-
-
     btn.addEventListener('pointerenter', () => { tooltip.hidden = false; });
-
     btn.addEventListener('pointerleave', () => { tooltip.hidden = true; });
 
-
-
     rootElement.replaceChildren(btn, tooltip);
-
   }
-
 }
 ```
 

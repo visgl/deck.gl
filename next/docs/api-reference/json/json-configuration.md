@@ -1,8 +1,10 @@
 # JSONConfiguration
 
+deck.gl 10.0 (prerelease)
+
 A `JSONConfiguration` is created from a single plain object. The same object shape is also accepted by `JSONConfiguration.merge()` and `JSONConverter`'s `configuration` and `mergeConfiguration()` props.
 
-## Fields[​](#fields "Direct link to Fields")
+## Fields
 
 * `classes` - a map of classes available to the JSON class resolver. In deck.gl this is typically `Layer` and `View` classes.
 * `functions` - a map of functions available to the JSON function resolver.
@@ -16,35 +18,22 @@ A `JSONConfiguration` is created from a single plain object. The same object sha
 * `preProcessClassProps` - hook that receives a resolved class/component and its props before instantiation.
 * `postProcessConvertedJson` - hook that receives the fully converted result before it is returned.
 
-## Example[​](#example "Direct link to Example")
+## Example
 
 ```
 import {JSONConfiguration} from '@deck.gl/json';
-
 import {MapView} from '@deck.gl/core';
-
 import {ScatterplotLayer} from '@deck.gl/layers';
 
-
-
 const configuration = new JSONConfiguration({
-
   classes: {MapView, ScatterplotLayer},
-
   functions: {
-
     scaleRadius: ({value}) => value * 2
-
   },
-
   postProcessConvertedJson: json => ({
-
     ...json,
-
     layers: (json.layers || []).filter(Boolean)
-
   })
-
 });
 ```
 

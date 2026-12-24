@@ -1,60 +1,49 @@
 # Components
 
-![From v10.0](https://img.shields.io/badge/from-v10.0-green.svg?style=flat-square)
+deck.gl 10.0 (prerelease)
+
+(from v10.0)
 
 `@deck.gl/react` has a component for every layer, view, widget and effect that deck.gl ships. Each subpath matches a deck.gl module, and each component has the deck.gl class's name:
 
-| Import                              | Components                            | Install                       |
-| ----------------------------------- | ------------------------------------- | ----------------------------- |
-| `@deck.gl/react/core`               | Every view                            | `@deck.gl/core`               |
-| `@deck.gl/react/core`               | `LightingEffect`, `PostProcessEffect` | `@deck.gl/core`               |
-| `@deck.gl/react/layers`             | Every layer                           | `@deck.gl/layers`             |
-| `@deck.gl/react/geo-layers`         | Every layer                           | `@deck.gl/geo-layers`         |
-| `@deck.gl/react/aggregation-layers` | Every layer                           | `@deck.gl/aggregation-layers` |
-| `@deck.gl/react/mesh-layers`        | Every layer                           | `@deck.gl/mesh-layers`        |
-| `@deck.gl/react/widgets`            | Every widget                          | `@deck.gl/widgets`            |
+| Import | Components | Install |
+| - | - | - |
+| `@deck.gl/react/core` | Every view | `@deck.gl/core` |
+| `@deck.gl/react/core` | `LightingEffect`, `PostProcessEffect` | `@deck.gl/core` |
+| `@deck.gl/react/layers` | Every layer | `@deck.gl/layers` |
+| `@deck.gl/react/geo-layers` | Every layer | `@deck.gl/geo-layers` |
+| `@deck.gl/react/aggregation-layers` | Every layer | `@deck.gl/aggregation-layers` |
+| `@deck.gl/react/mesh-layers` | Every layer | `@deck.gl/mesh-layers` |
+| `@deck.gl/react/widgets` | Every widget | `@deck.gl/widgets` |
 
 Install the deck.gl package behind each subpath you use.
 
-## Props and rendering[​](#props-and-rendering "Direct link to Props and rendering")
+## Props and rendering
 
 A component takes the props of the class's constructor and builds a new instance on every render. It renders that instance as a [native element](https://deck.gl/next/docs/api-reference/react/native-elements.md). deck.gl matches the new layer with the previous one by `id` and updates only what changed.
 
 ```
 import {MapView} from '@deck.gl/react/core';
-
 import {ScatterplotLayer} from '@deck.gl/react/layers';
-
 import {ZoomWidget} from '@deck.gl/react/widgets';
 
-
-
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-
   <MapView id="main" />
-
   <ScatterplotLayer id="points" data={points} getPosition={d => d.position} />
-
   <ZoomWidget id="zoom" placement="top-right" />
-
 </DeckGL>;
 ```
 
-## Ids[​](#ids "Direct link to Ids")
+## Ids
 
 deck.gl matches each new layer, view, widget and effect with the previous one that has the same `id`, and keeps the matched one's state: a layer's GPU buffers and loaded data, a widget's DOM. Without an `id`, an instance keeps deck.gl's default, its class name, which every instance of the class shares. So the renderer gives a component or [native element](https://deck.gl/next/docs/api-reference/react/native-elements.md) without an `id` one from its place in the React tree:
 
 ```
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-
   {/* ScatterplotLayer/roads and ScatterplotLayer/rivers */}
-
   {['roads', 'rivers'].map(key => (
-
     <ScatterplotLayer key={key} data={DATA[key]} getPosition={d => d.position} />
-
   ))}
-
 </DeckGL>
 ```
 
@@ -66,7 +55,7 @@ A widget or effect gets its id in place, and keeps it if you later pass the same
 
 An `id` you pass is always kept, even one that equals the class's default, such as `<MapView id="MapView" />` or `<ZoomWidget id="zoom" />`.
 
-### When you need an id[​](#when-you-need-an-id "Direct link to When you need an id")
+### When you need an id
 
 * **Lists that change.** As in any React list, give each element a `key`, or give it an `id`. Without either, inserting, removing or reordering items moves the index-based ids. Each layer then takes over another layer's state and recomputes its attributes, and a `TileLayer` fetches its tiles again. A conditional element, such as `{show && <ScatterplotLayer ... />}`, keeps its siblings' ids, because React keeps its place.
 * **Code that refers to an id.** A `layerFilter`, picking results (`info.layer.id`), `getTooltip`, a view state keyed by view id, a view's `viewState: {id}`, a widget's `viewId`, `deck.getViewports()` and `onViewStateChange`'s `viewId` all use the final id. A generated id is predictable, but it changes when you move the element, so give these an explicit `id`.
@@ -74,7 +63,7 @@ An `id` you pass is always kept, even one that equals the class's default, such 
 
 Outside production builds, the renderer warns when two layers, views, widgets or effects reach deck.gl with the same id, and names both. For example, an explicit `id` can equal a generated one, or a `layers` prop entry can share an id with a layer element.
 
-## Types[​](#types "Direct link to Types")
+## Types
 
 Props are checked against the class's props type, such as `ScatterplotLayerProps`. Layer components take the same type parameters as the class:
 
@@ -86,15 +75,10 @@ Props are checked against the class's props type, such as `ScatterplotLayerProps
 
   ```
   <ScatterplotLayer<Point, DataFilterExtensionProps<Point>>
-
     id="points"
-
     data={points}
-
     extensions={[new DataFilterExtension()]}
-
     getFilterValue={d => d.size}
-
   />
   ```
 
@@ -102,7 +86,7 @@ Props are checked against the class's props type, such as `ScatterplotLayerProps
 
 The types need TypeScript 5.3 or later. Before TypeScript 6.0, also set `skipLibCheck: true` in your `tsconfig.json`.
 
-## Effects[​](#effects "Direct link to Effects")
+## Effects
 
 `LightingEffect` takes its lights as props, keyed by name:
 
@@ -115,54 +99,42 @@ The types need TypeScript 5.3 or later. Before TypeScript 6.0, also set `skipLib
 ```
 import {vignetteEffect} from '@luma.gl/engine/effects';
 
-
-
 <PostProcessEffect definition={vignetteEffect} uniforms={{vignette: {radius: 0.5}}} />;
 ```
 
-## Custom classes[​](#custom-classes "Direct link to Custom classes")
+## Custom classes
 
 Make JSX components for custom classes using one of the provided factories:
 
 ```
 import {
-
   createEffectComponent,
-
   createLayerComponent,
-
   createViewComponent,
-
   createWidgetComponent
-
 } from '@deck.gl/react';
 
-
-
 export const FlowLayer = createLayerComponent(DeckFlowLayer);
-
 export const MinimapView = createViewComponent(DeckMinimapView);
-
 export const LegendWidget = createWidgetComponent(DeckLegendWidget);
-
 export const OutlineEffect = createEffectComponent(DeckOutlineEffect);
 ```
 
-| Factory                                        | Takes                                                  | The component                                                                                                                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createLayerComponent(LayerClass)`             | A layer class                                          | Keeps the class's type parameters, so `<FlowLayer<Flow> ... />` types the accessors                                                                                                 |
-| `createViewComponent(ViewClass)`               | A view class                                           | Passes children through                                                                                                                                                             |
-| `createWidgetComponent(WidgetClass, options?)` | A widget class whose constructor takes a props object  | With the experimental `render` option, renders a custom widget's UI with React. See [React Widgets](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md) |
-| `createEffectComponent(EffectClass)`           | An effect class whose constructor takes a props object |                                                                                                                                                                                     |
+| Factory | Takes | The component |
+| - | - | - |
+| `createLayerComponent(LayerClass)` | A layer class | Keeps the class's type parameters, so `<FlowLayer<Flow> ... />` types the accessors |
+| `createViewComponent(ViewClass)` | A view class | Passes children through |
+| `createWidgetComponent(WidgetClass, options?)` | A widget class whose constructor takes a props object | With the experimental `render` option, renders a custom widget's UI with React. See [React Widgets](https://deck.gl/next/docs/developer-guide/custom-widgets/react-widgets.md) |
+| `createEffectComponent(EffectClass)` | An effect class whose constructor takes a props object | |
 
 React DevTools shows each component under the class's `layerName`, or its class name.
 
 The factories call `new Class(props)`. A class whose constructor takes other arguments, as `new PostProcessEffect(definition, options)` does, has no factory: create the instance yourself and render it with a [native element](https://deck.gl/next/docs/api-reference/react/native-elements.md).
 
-## Limitations[​](#limitations "Direct link to Limitations")
+## Limitations
 
 * deck.gl receives JSX children, and the props rendered with them, in a task after React commits the render. Code that draws or captures each frame right after a render, such as a video exporter, should pass its layers, views and widgets as `DeckGL` props, such as [`layers`](https://deck.gl/next/docs/api-reference/core/deck.md#layers), with no JSX children. deck.gl then receives them in that commit. See [#11748](https://github.com/visgl/deck.gl/issues/11748).
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/react/src/wrappers](https://github.com/visgl/deck.gl/tree/master/modules/react/src/wrappers)

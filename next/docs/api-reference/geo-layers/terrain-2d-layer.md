@@ -1,6 +1,8 @@
 # Terrain2DLayer
 
-![Since v10.0](https://img.shields.io/badge/Since-v10.0-green.svg?style=flat-square)![Experimental](https://img.shields.io/badge/status-Experimental-orange.svg?style=flat-square)
+deck.gl 10.0 (prerelease)
+
+(Since v10.0)(status Experimental)
 
 Import this layer as `_Terrain2DLayer` from `@deck.gl/geo-layers` or `deck.gl`. Its API is experimental and may change.
 
@@ -14,79 +16,51 @@ The two views below share a [loaders.gl TerrainSource](https://loaders.gl/docs/m
 
 ```
 import {Deck, OrthographicView} from '@deck.gl/core';
-
 import {_Terrain2DLayer as Terrain2DLayer} from '@deck.gl/geo-layers';
-
 import {TerrainSource} from '@loaders.gl/tiles/terrain';
 
-
-
 const terrainSource = new TerrainSource({
-
   metadata: {minZoom: 0, maxZoom: 0},
-
   loadTile: async () => ({
-
     width: 4,
-
     height: 4,
-
     heights: new Float32Array([0, 0, 1, 0, 0, 4, 7, 0, 1, 6, 2, 0, 0, 1, 0, 0]),
-
     origin: [32, 48] as const,
-
     columnStep: [4, 0] as const,
-
     rowStep: [0, 4] as const,
-
     registration: 'vertex' as const,
-
     heightReference: 'ellipsoid'
-
   })
-
 });
-
 const {tileset} = terrainSource;
-
 const deck = new Deck({
-
   views: [
-
     new OrthographicView({id: 'left', width: '50%', controller: true}),
-
     new OrthographicView({id: 'right', x: '50%', width: '50%', controller: true})
-
   ],
-
   initialViewState: {target: [38, 54, 8], zoom: 5},
-
   layers: [
-
     new Terrain2DLayer({id: 'left-mesh', data: tileset, viewIds: ['left'], color: [57, 150, 154]}),
-
     new Terrain2DLayer({id: 'right-mesh', data: tileset, viewIds: ['right'], color: [204, 137, 65]})
-
   ]
-
 });
 ```
 
-## Properties[​](#properties "Direct link to Properties")
+## Properties
 
 The layer inherits [Tile2DLayer properties](https://deck.gl/next/docs/api-reference/geo-layers/tile-2d-layer.md#properties), with a terrain-specific `data` prop and default mesh renderer. Use `Terrain2DLayerProps` to type the layer's props.
 
-### `data` (`Tileset2D<TerrainSourceTile>`, required)[​](#data "Direct link to data")
+### `data` (`Tileset2D<TerrainSourceTile>`, required)
 
 A tileset containing terrain height fields. Pass `terrainSource.tileset` to each layer to share the source’s cache and scheduler. The application owns the source. Removing the last layer releases its meshes and leaves cached height fields available for later consumers. Call `terrainSource.finalize()` when the application is finished with the source.
 
-### `color` (Color, optional)[​](#color "Direct link to color")
+### `color` (Color, optional)
 
 * Default: `[255, 255, 255, 255]`
 
 Solid mesh color. With Deck’s `normalizedColors` enabled, plain arrays use values from 0 to 1. Byte arrays retain their encoding.
 
-### `renderSubLayers` (Function, optional)[​](#rendersublayers "Direct link to rendersublayers")
+### `renderSubLayers` (Function, optional)
 
 * Default: `null` (built-in mesh renderer)
 

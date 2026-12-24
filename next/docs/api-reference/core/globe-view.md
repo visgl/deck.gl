@@ -1,18 +1,20 @@
 # GlobeView
 
+deck.gl 10.0 (prerelease)
+
 The `GlobeView` class is a subclass of [View](https://deck.gl/next/docs/api-reference/core/view.md). This view projects the earth into a 3D globe.
 
 It's recommended that you read the [Views and Projections guide](https://deck.gl/next/docs/developer-guide/views.md) before using this class.
 
 [deck.gl GlobeView](https://codepen.io/vis-gl/embed/JjbdXjr?height=450\&theme-id=light\&default-tab=result)
 
-## Target CRS[​](#target-crs "Direct link to Target CRS")
+## Target CRS
 
 `GlobeViewport.crs` describes standard geocentric XYZ coordinates in meters on the existing deck.gl sphere, with radius 6370972 meters. The descriptor is defined locally using math.gl's geocentric projection plugin. The viewport retains its common-space orientation, radius, and altitude behavior during the CRS transition.
 
 Descriptor bounds enclose the reference sphere and describe a rendering target, not coordinate validity or limits on altitude.
 
-## Limitations[​](#limitations "Direct link to Limitations")
+## Limitations
 
 The goal of `GlobeView` is to provide a generic solution to rendering and navigating data in the 3D space.
 
@@ -27,41 +29,38 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 
 When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [ArcLayer](https://deck.gl/next/docs/api-reference/layers/arc-layer.md) with [`greatCircle: true`](https://deck.gl/next/docs/api-reference/layers/arc-layer.md#greatcircle) and `getHeight: 0`.
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 import {GlobeView} from '@deck.gl/core';
-
 const view = new GlobeView({id, /* ... */});
 ```
 
 `GlobeView` takes the same parameters as the [View](https://deck.gl/next/docs/api-reference/core/view.md) superclass constructor, plus the following:
 
-#### `nearZMultiplier` (number, optional)[​](#nearzmultiplier "Direct link to nearzmultiplier")
+#### `nearZMultiplier` (number, optional)
 
 Scaler for the near plane, 1 unit equals to the height of the viewport. Default to `0.1`. Overwrites the `near` parameter.
 
-#### `farZMultiplier` (number, optional)[​](#farzmultiplier "Direct link to farzmultiplier")
+#### `farZMultiplier` (number, optional)
 
 Scaler for the far plane, 1 unit equals to the distance from the camera to the edge of the screen. Default to `2`. Overwrites the `far` parameter.
 
-#### `minimumElevation` (number, optional)[​](#minimumelevation "Direct link to minimumelevation")
+#### `minimumElevation` (number, optional)
 
 Lowest visible elevation in meters when `GlobeView` switches to Web Mercator above zoom 12. See [`MapView.minimumElevation`](https://deck.gl/next/docs/api-reference/core/map-view.md#minimumelevation) for defaults and clipping behavior.
 
-#### `parameters` (object, optional)[​](#parameters "Direct link to parameters")
+#### `parameters` (object, optional)
 
 `GlobeView` enables back-face culling by default with `parameters: {cullMode: 'back'}`. To override this behavior, supply the desired GPU parameters to the constructor:
 
 ```
 new GlobeView({
-
   parameters: {cullMode: 'none'}
-
 });
 ```
 
-## View State[​](#view-state "Direct link to View State")
+## View State
 
 To render, `GlobeView` needs to be used together with a `viewState` with the following parameters:
 
@@ -78,7 +77,7 @@ To render, `GlobeView` needs to be used together with a `viewState` with the fol
 
 When `bearing` is `0` (the default), north is always kept pointing up and the globe behaves like a traditional desk globe — horizontal drag changes longitude, vertical drag changes latitude, and the polar axis stays fixed. When the user changes the bearing (via shift+drag or right-click drag), the globe enters free rotation mode where bearing evolves naturally to avoid orientation discontinuities near the poles.
 
-## Controller[​](#controller "Direct link to Controller")
+## Controller
 
 By default, `GlobeView` uses the `GlobeController` to handle interactivity. To enable the controller, use:
 
@@ -90,7 +89,7 @@ Visit the [GlobeController](https://deck.gl/next/docs/api-reference/core/globe-c
 
 # Remarks
 
-## Occlusion[​](#occlusion "Direct link to Occlusion")
+## Occlusion
 
 In the MapView, it is often sufficient to provide a solid background color where there is no geometry. In the GlobeView, the user can "see through" to the other side of the earth. There are two ways to fix this:
 
@@ -98,38 +97,24 @@ In the MapView, it is often sufficient to provide a solid background color where
 
 ```
 new Deck({
-
   views: new GlobeView({resolution: 36}),
-
   layers: [
-
     new SolidPolygonLayer({
-
       id: 'background',
-
       data: [
-
         [[-180, 90], [0, 90], [180, 90], [180, -90], [0, -90], [-180, -90]]
-
       ],
-
       getPolygon: d => d,
-
       stroked: false,
-
       filled: true,
-
       getFillColor: [40, 40, 40]
-
     })
-
   ]
-
 });
 ```
 
 * Discard surfaces that face away from the camera. This is the default: `GlobeView` sets `parameters: {cullMode: 'back'}`, see [parameters](#parameters).
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/core/src/views/globe-view.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/views/globe-view.ts)

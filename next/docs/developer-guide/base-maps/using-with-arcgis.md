@@ -1,8 +1,10 @@
 # Using with ArcGIS
 
-| Pure JS | React | Overlaid | Interleaved                                                                                 |
-| ------- | ----- | -------- | ------------------------------------------------------------------------------------------- |
-| ✓       | ✓     |          | [example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js/arcgis) |
+deck.gl 10.0 (prerelease)
+
+| Pure JS | React | Overlaid | Interleaved |
+| - | - | - | - |
+| ✓ | ✓ | | [example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js/arcgis) |
 
 Starting with v8.1, deck.gl has support for ArcGIS with the [@deck.gl/arcgis](https://deck.gl/next/docs/api-reference/arcgis/overview.md) module.
 

@@ -1,5 +1,7 @@
 # Projection domains and worker preprocessing
 
+deck.gl 10.0 (prerelease)
+
 Applications written against math.gl's projection interfaces can use external projection engines through a CRS descriptor adapter. That adapter converts coordinates; it does not supply geometry clipping, antimeridian topology or triangulation. Applications that need those operations can preprocess geometry with the external engine and render the result in deck.gl's Cartesian coordinate system.
 
 The [projection domains example](https://github.com/visgl/deck.gl/tree/master/examples/experimental/projection-domains) demonstrates two complementary recipes:
@@ -9,7 +11,7 @@ The [projection domains example](https://github.com/visgl/deck.gl/tree/master/ex
 
 Run it with `yarn && yarn start` in the example directory. All inputs are deterministic synthetic fixtures; no remote dataset or access token is required. Select an equirectangular map, a rotated orthographic hemisphere or interrupted Mollweide, then a full-world, rotated or pole-containing raster. The outline shows the actual target-domain geometry.
 
-## Stream whole geometries[​](#stream-whole-geometries "Direct link to Stream whole geometries")
+## Stream whole geometries
 
 Calling a D3 projection on individual points bypasses its stream pipeline. Use the stream when geometry must be rotated, resampled, cut at the antimeridian or clipped at a horizon. For interrupted projections, the example uses `d3-geo-polygon`'s clipping-aware factories; the corresponding point projection from `d3-geo-projection` alone does not cut polygons at internal lobe boundaries. Triangulation must consume the resulting rings, including their holes and disconnected pieces, rather than the original vertex sequence.
 
@@ -17,43 +19,24 @@ The example uses [@TomBor's geoarrow-deck-stream](https://github.com/AtelierCart
 
 ```
 const client = createParseWorkerClient(worker);
-
 const geometry = await client.parsePolygonsToSolid(ipcBytes, {
-
   projection: 'geoOrthographic',
-
   rotate: [-20, 30],
-
   scale: 140,
-
   translate: [0, 0]
-
 }, {transferInput: true});
 
-
-
 new SolidPolygonLayer({
-
   _normalize: false,
-
   data: {
-
     length: geometry.length,
-
     startIndices: geometry.polygonIndices,
-
     attributes: {
-
       getPolygon: {value: geometry.positions, size: 2},
-
       indices: geometry.indices
-
     }
-
   },
-
   coordinateSystem: COORDINATE_SYSTEM.CARTESIAN
-
 });
 ```
 
@@ -63,7 +46,7 @@ Transferring input detaches its buffer on the sending thread. Keep the original 
 
 Clipping can create several polygons from one source row. The returned `featureIds` map output polygons back to Arrow rows; the example uses them for colors and picking. Its fixtures exercise antimeridian splitting, a hole and a polar cap. D3 uses spherical winding conventions; the adapter rewinds the example's GeoJSON-oriented input.
 
-## Treat the domain as geometry[​](#treat-the-domain-as-geometry "Direct link to Treat the domain as geometry")
+## Treat the domain as geometry
 
 A CRS descriptor's `renderingBounds` describe a finite rendering envelope. They are **not a validity domain**. An orthographic horizon is curved, and interrupted projections have cuts and lobes that a bounding box cannot describe.
 
@@ -71,7 +54,7 @@ The example streams D3's `Sphere` through the selected projection and triangulat
 
 For the raster, the example subdivides the domain's triangles in target space, applies the inverse projection to obtain geographic coordinates, and maps them into source texture coordinates. It clips each triangle against the source image's unit square while interpolating target positions and UV attributes. Full-world texture coordinates are unwrapped locally and split at their periodic boundary before rendering. The polar source is a synthetic spherical south-polar stereographic grid whose footprint contains the pole; it is not an EPSG:3031 accuracy fixture. The rotated geographic source straddles 180°.
 
-## Scope and remaining work[​](#scope-and-remaining-work "Direct link to Scope and remaining work")
+## Scope and remaining work
 
 This example is a preprocessing recipe, not generic clipping support in `CustomProjectionView`, `BitmapLayer` or `TileLayer`. It adds no external projection-engine dependency to deck.gl's published modules.
 

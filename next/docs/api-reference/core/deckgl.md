@@ -1,60 +1,45 @@
 # DeckGL (Scripting Interface)
 
+deck.gl 10.0 (prerelease)
+
 `DeckGL` extends the core [Deck](https://deck.gl/next/docs/api-reference/core/deck.md) class with some additional features such as Mapbox integration. It offers a convenient way to use deck.gl in prototype environments such as [Codepen](https://codepen.io), [JSFiddle](https://jsfiddle.net) and [Observable](https://observablehq.com).
 
 Make sure to read the [Using deck.gl Scripting API](https://deck.gl/next/docs/get-started/using-standalone.md) article.
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 ```
 new deck.DeckGL({
-
   mapStyle: 'https://tiles.openfreemap.org/styles/positron',
-
   initialViewState: {
-
     longitude: -122.45,
-
     latitude: 37.8,
-
     zoom: 12
-
   },
-
   controller: true,
-
   layers: [
-
     new deck.ScatterplotLayer({
-
       data: [
-
         {position: [-122.45, 37.8], color: [255, 0, 0], radius: 100}
-
       ],
-
       getColor: d => d.color,
-
       getRadius: d => d.radius
-
     })
-
   ]
-
 });
 ```
 
-## Properties[​](#properties "Direct link to Properties")
+## Properties
 
 All [Deck](https://deck.gl/next/docs/api-reference/core/deck.md) class properties, with these additional props that can be passed to the constructor:
 
-#### `container` (DOMElement | String, optional)[​](#container "Direct link to container")
+#### `container` (DOMElement | String, optional)
 
 Default: `document.body`
 
 The container in which deck.gl should append its canvas. Can be either a HTMLDivElement or the element id. The deck.gl canvas is resized to fill the container.
 
-#### `map` (object, optional)[​](#map "Direct link to map")
+#### `map` (object, optional)
 
 Default: `window.mapboxgl || window.maplibregl`
 
@@ -62,13 +47,9 @@ The scripting API offers out-of-the-box integration with [Mapbox GL JS](https://
 
 ```
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
-
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet" />
-
 <!-- or -->
-
 <script src="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.js"></script>
-
 <link href="https://unpkg.com/maplibre-gl@^5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
 ```
 
@@ -80,9 +61,7 @@ In some environments such as Observable, libraries cannot be imported into the g
 
 ```
 mapboxgl = require('mapbox-gl@^3.0.0/dist/mapbox-gl.js');
-
 // or
-
 maplibregl = require('maplibre-gl@^5.0.0/dist/maplibre-gl.js');
 ```
 
@@ -90,34 +69,31 @@ And
 
 ```
 new deck.DeckGL({
-
   // ...
-
   map: mapboxgl  // or maplibregl
-
 });
 ```
 
-#### `mapStyle` (object | string, optional)[​](#mapstyle "Direct link to mapstyle")
+#### `mapStyle` (object | string, optional)
 
 The style JSON or URL for the Mapbox map.
 
-#### `mapboxApiAccessToken` (string, optional)[​](#mapboxapiaccesstoken "Direct link to mapboxapiaccesstoken")
+#### `mapboxApiAccessToken` (string, optional)
 
 The API access token to use Mapbox tiles. See [Mapbox GL JS](https://www.mapbox.com/mapbox-gl-js/api) documentation for how to use Mapbox.
 
-#### `mapOptions` (object, optional)[​](#mapoptions "Direct link to mapoptions")
+#### `mapOptions` (object, optional)
 
 Additional options to pass to the [mapboxgl.Map](https://docs.mapbox.com/mapbox-gl-js/api/map/) or [maplibregl.Map](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/) constructor.
 
-## Methods[​](#methods "Direct link to Methods")
+## Methods
 
 All [Deck](https://deck.gl/next/docs/api-reference/core/deck.md) class methods, with these additional methods:
 
-#### `getMapboxMap`[​](#getmapboxmap "Direct link to getmapboxmap")
+#### `getMapboxMap`
 
 Returns the mapbox-gl or maplibre-gl [Map](https://www.mapbox.com/mapbox-gl-js/api/#map) instance if a base map is present.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/main/bundle.ts](https://github.com/visgl/deck.gl/blob/master/modules/main/bundle.ts)

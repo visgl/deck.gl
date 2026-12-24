@@ -1,10 +1,12 @@
 # Contributing to deck.gl
 
+deck.gl 10.0 (prerelease)
+
 **Thanks for taking the time to contribute!**
 
 PRs and bug reports are welcome, and we are actively looking for new maintainers.
 
-## Setting Up Dev Environment[​](#setting-up-dev-environment "Direct link to Setting Up Dev Environment")
+## Setting Up Dev Environment
 
 The **master** branch is the active development branch.
 
@@ -12,34 +14,31 @@ Building deck.gl locally from the source requires node.js `>=22`. Further limita
 
 ```
 git checkout master
-
 yarn install
-
 yarn bootstrap
-
 yarn test
 ```
 
-## Running Tests[​](#running-tests "Direct link to Running Tests")
+## Running Tests
 
 deck.gl uses [Vitest](https://vitest.dev/) with browser mode for testing. Tests are organized into three projects:
 
-| Command                   | Description                                              | Use Case                                    |
-| ------------------------- | -------------------------------------------------------- | ------------------------------------------- |
-| `yarn test`               | Full test suite (node + headless browser + render tests) | CI validation                               |
-| `yarn test-fast`          | Lint + node smoke tests only                             | Pre-commit hook (fast)                      |
-| `yarn test-headless`      | Browser unit tests in headless Chromium                  | Quick browser test validation               |
-| `yarn test-browser`       | Browser unit + interaction tests in headed Chromium      | Local debugging with visible browser        |
-| `yarn test-ci`            | Full suite with coverage                                 | CI pipeline                                 |
-| `yarn test-canvas-sizing` | Canvas sizing QA across integrations and pixel ratios    | Changes to canvas, device or overlay sizing |
+| Command | Description | Use Case |
+| - | - | - |
+| `yarn test` | Full test suite (node + headless browser + render tests) | CI validation |
+| `yarn test-fast` | Lint + node smoke tests only | Pre-commit hook (fast) |
+| `yarn test-headless` | Browser unit tests in headless Chromium | Quick browser test validation |
+| `yarn test-browser` | Browser unit + interaction tests in headed Chromium | Local debugging with visible browser |
+| `yarn test-ci` | Full suite with coverage | CI pipeline |
+| `yarn test-canvas-sizing` | Canvas sizing QA across integrations and pixel ratios | Changes to canvas, device or overlay sizing |
 
-### Test Projects[​](#test-projects "Direct link to Test Projects")
+### Test Projects
 
 * **node**: Fast smoke tests (`*.node.spec.ts`) - \~15 tests, runs in Node.js
 * **headless**: Full unit tests (\~618 tests) - runs in headless Chromium via Playwright
 * **browser**: Headed browser unit + interaction tests - useful for debugging but resource-intensive
 
-### Notes[​](#notes "Direct link to Notes")
+### Notes
 
 * The `test-browser` command runs in headed mode which consumes more resources. If tests timeout or fail to collect, use `test-headless` instead.
 * Render/golden-image comparisons run in `yarn test-render`, not in the headed `browser` project.
@@ -52,11 +51,8 @@ Run the website:
 
 ```
 yarn build
-
 cd website
-
 yarn
-
 yarn start
 ```
 
@@ -64,9 +60,7 @@ Run the layer browser application:
 
 ```
 cd examples/layer-browser
-
 yarn
-
 yarn start-local
 ```
 
@@ -77,7 +71,7 @@ If you consider opening a PR, here is some documentation to get you started:
 * [PR description guidelines](https://github.com/visgl/deck.gl/tree/master/dev-docs/pr-description-guidelines.md)
 * [Documentation guidelines](https://github.com/visgl/deck.gl/tree/master/dev-docs/documentation-guidelines.md)
 
-## Your first pull request[​](#your-first-pull-request "Direct link to Your first pull request")
+## Your first pull request
 
 A small group maintains deck.gl, and review time is what we have least of. We accept first pull requests from people who use deck.gl. If a contribution takes more effort to review than it took you to create, something is wrong.
 
@@ -94,13 +88,13 @@ You can skip steps 1 and 3 for typos and small corrections to the docs.
 
 **We close first PRs that skip these steps, without a review.** You are welcome to come back once you have followed them.
 
-## Testing examples with modified deck.gl source[​](#testing-examples-with-modified-deckgl-source "Direct link to Testing examples with modified deck.gl source")
+## Testing examples with modified deck.gl source
 
 Each example can be run so that it is built against the deck.gl source code in this repo instead of building against the installed version of deck.gl. This enables using the examples to debug the main deck.gl library source.
 
 To do so use the `yarn start-local` command present in each example's directory. See [vite.config.local.mjs](https://github.com/visgl/deck.gl/blob/master/examples/vite.config.local.mjs) for details.
 
-### Working with other vis.gl dependencies[​](#working-with-other-visgl-dependencies "Direct link to Working with other vis.gl dependencies")
+### Working with other vis.gl dependencies
 
 Deck.gl has a number of dependencies that fall under vis.gl, and there may be times when it is necessary to make a change in one of these. Thus for development it is necessary to checkout a copy of such a dependency and make local changes.
 
@@ -108,7 +102,7 @@ When running an example using `yarn start-local` you can use local version of [l
 
 It is possible to test against the local source of other dependency libraries by modifying [examples/vite.config.local.mjs](https://github.com/visgl/deck.gl/blob/master/examples/vite.config.local.mjs).
 
-## Publishing[​](#publishing "Direct link to Publishing")
+## Publishing
 
 Maintainers publish releases by following the vis.gl [publish checklist](https://github.com/visgl/tsc/blob/master/developer-process/publish-checklist.md), which also covers verifying a release and recovering a partial one. Notes for deck.gl:
 
@@ -116,11 +110,11 @@ Maintainers publish releases by following the vis.gl [publish checklist](https:/
 * Pushing to a `X.Y-release` branch deploys the website when its minor version matches `deck.gl@latest`. Each push to `master` deploys the website to `/next/`.
 * pydeck is published to PyPI separately, see [bindings/pydeck/PUBLISH.md](https://github.com/visgl/deck.gl/blob/master/bindings/pydeck/PUBLISH.md).
 
-## Community Governance[​](#community-governance "Direct link to Community Governance")
+## Community Governance
 
 vis.gl is part of the [OpenJS Foundation](https://openjsf.org/). See the organization's [Technical Charter](https://github.com/visgl/tsc/blob/master/CHARTER.md).
 
-### Technical Steering Committee[​](#technical-steering-committee "Direct link to Technical Steering Committee")
+### Technical Steering Committee
 
 deck.gl development is governed by the vis.gl Technical Steering Committee (TSC). Current members:
 
@@ -129,7 +123,7 @@ deck.gl development is governed by the vis.gl Technical Steering Committee (TSC)
 * [Felix Palmer](https://github.com/felixpalmer)
 * [Chris Gervang](https://github.com/chrisgervang)
 
-### Maintainers[​](#maintainers "Direct link to Maintainers")
+### Maintainers
 
 * [Andrew Duberstein](https://github.com/ajduberstein) - pydeck, json
 * [Xintong Xia](https://github.com/xintongxia) - layers
@@ -145,13 +139,13 @@ If you are interested in becoming a maintainer, read the [governance guidelines]
 
 The vis.gl TSC meets bi-weekly at the Open Visualization Biweekly Meeting via [zoom](https://zoom-lfx.platform.linuxfoundation.org/meetings/ojsf?view=month). The [OpenJS Slack](https://slack-invite.openjsf.org/) can also be utilized to reach out to the TSC in the `#deckgl` channel.
 
-## Code of Conduct[​](#code-of-conduct "Direct link to Code of Conduct")
+## Code of Conduct
 
 Please be mindful of and adhere to the OpenJS Foundation's [Code of Conduct](https://github.com/openjs-foundation/cross-project-council/blob/main/CODE_OF_CONDUCT.md) when contributing to deck.gl.
 
-## Troubleshooting[​](#troubleshooting "Direct link to Troubleshooting")
+## Troubleshooting
 
-### Develop on Linux[​](#develop-on-linux "Direct link to Develop on Linux")
+### Develop on Linux
 
 To run the test suite, you may need to install additional dependencies (verified on Ubuntu LTS):
 
@@ -160,7 +154,7 @@ To run the test suite, you may need to install additional dependencies (verified
 
 Verify that everything works by running `yarn test`.
 
-### Develop on Windows[​](#develop-on-windows "Direct link to Develop on Windows")
+### Develop on Windows
 
 It's possible to set up the dev environment in [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/install-win10).
 
@@ -178,11 +172,8 @@ If you use an external X server instead, configure X11 forwarding:
 
   ```
   # WSL 1
-
   export DISPLAY=localhost:0
-
   # WSL 2 with an external X server
-
   export DISPLAY=$(grep -m 1 nameserver /etc/resolv.conf | awk '{print $2}'):0.0
   ```
 
@@ -190,7 +181,6 @@ You can test that it is set up successfully with:
 
 ```
 sudo apt-get install mesa-utils
-
 glxgears
 ```
 
@@ -198,7 +188,7 @@ You should see a window open with gears turning at this point.
 
 Follow instructions for [developing on linux](#develop-on-linux).
 
-### Develop on MacOs on Apple Silicon (M1 chip)[​](#develop-on-macos-on-apple-silicon-m1-chip "Direct link to Develop on MacOs on Apple Silicon (M1 chip)")
+### Develop on MacOs on Apple Silicon (M1 chip)
 
 To install dependencies specify that you explicitly need the arm64 version
 
@@ -210,7 +200,6 @@ You also need a system-wide Python available (`python`). For example, it can be 
 
 ```
 brew install python
-
 sudo ln -s /opt/homebrew/bin/python3 /opt/homebrew/bin/python
 ```
 

@@ -1,6 +1,8 @@
 # Hooks
 
-![From v10.0](https://img.shields.io/badge/from-v10.0-green.svg?style=flat-square)
+deck.gl 10.0 (prerelease)
+
+(from v10.0)
 
 Experimental. Components inside [`DeckGL`](https://deck.gl/next/docs/api-reference/react/deckgl.md) can read its views and `Deck` with these hooks. They work on the standalone root and on the [map roots](https://deck.gl/next/docs/api-reference/react/deckgl.md#map-root-properties), and throw outside `DeckGL`.
 
@@ -8,17 +10,13 @@ Experimental. Components inside [`DeckGL`](https://deck.gl/next/docs/api-referen
 import {useAfterRender, useDeck, useProjection, useViewState} from '@deck.gl/react';
 ```
 
-## `useViewState`[​](#useviewstate "Direct link to useviewstate")
+## `useViewState`
 
 ```
 useViewState<ViewStateT = MapViewState>(viewId?: string): ViewStateT | null
-
 useViewState<ViewStateT = MapViewState, SelectedT>(
-
   select: (viewState: ViewStateT) => SelectedT,
-
   viewId?: string
-
 ): SelectedT | null
 ```
 
@@ -33,21 +31,13 @@ Without `select`, the component renders on every frame in which the camera moves
 
 ```
 function Labels({data}) {
-
   // Renders when the camera crosses zoom 10, not on every camera change
-
   const zoomedIn = useViewState(viewState => viewState.zoom > 10);
-
   return <TextLayer id="labels" data={data} visible={Boolean(zoomedIn)} />;
-
 }
 
-
-
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-
   <Labels data={cities} />
-
 </DeckGL>;
 ```
 
@@ -57,7 +47,7 @@ An [`<Html>` function child](https://deck.gl/next/docs/api-reference/react/html.
 
 To write a value that changes on every frame to the DOM, use [`useAfterRender`](#useafterrender), which does not render the component.
 
-## `useProjection`[​](#useprojection "Direct link to useprojection")
+## `useProjection`
 
 ```
 useProjection(viewId?: string): Projection | null
@@ -74,53 +64,33 @@ Returns `null` until deck.gl has rendered the view. A `Projection` has:
 
 ```
 function Route({path}: {path: [number, number][]}) {
-
   const projection = useProjection();
-
   if (!projection) {
-
     return null;
-
   }
-
   const points = path.map(position => projection.project(position).join(',')).join(' ');
-
   return (
-
     <svg width="100%" height="100%">
-
       <polyline points={points} fill="none" stroke="orange" />
-
     </svg>
-
   );
-
 }
 
-
-
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-
   <Html>
-
     <Route path={ROUTE} />
-
   </Html>
-
 </DeckGL>;
 ```
 
 To pin one element to a position, use [`<Html position>`](https://deck.gl/next/docs/api-reference/react/html.md#position). It moves with the camera without a React render.
 
-## `useAfterRender`[​](#useafterrender "Direct link to useafterrender")
+## `useAfterRender`
 
 ```
 useAfterRender<ViewStateT = MapViewState>(
-
   callback: (frame: {viewport: Viewport; viewState: ViewStateT}) => void,
-
   viewId?: string
-
 ): void
 ```
 
@@ -133,39 +103,25 @@ The callback is not called before deck.gl first draws the view. It is also calle
 
 ```
 function Coordinates() {
-
   const ref = useRef<HTMLDivElement>(null);
-
   useAfterRender(({viewState}) => {
-
     if (ref.current) {
-
       ref.current.textContent = `${viewState.longitude.toFixed(4)}, ${viewState.latitude.toFixed(4)}`;
-
     }
-
   });
-
   return <div ref={ref} />;
-
 }
 
-
-
 <DeckGL initialViewState={INITIAL_VIEW_STATE} controller>
-
   <Html>
-
     <Coordinates />
-
   </Html>
-
 </DeckGL>;
 ```
 
 Do not call `setState` in the callback. For a value React renders, use [`useViewState`](#useviewstate) with `select`.
 
-## `useDeck`[​](#usedeck "Direct link to usedeck")
+## `useDeck`
 
 ```
 useDeck<InstanceT = Deck>(): InstanceT | null
@@ -175,34 +131,21 @@ Returns the root's instance and re-renders the component once it exists: the `De
 
 ```
 function PickOnKey() {
-
   const deck = useDeck();
-
   useEffect(() => {
-
     if (!deck) return undefined;
-
     // Log the object at (100, 100) when P is pressed. On a map root, the overlay picks with
-
     // `pickObject` instead.
-
     const onKeyDown = (event: KeyboardEvent) => {
-
       if (event.key === 'p') deck.pickObjectAsync({x: 100, y: 100}).then(console.log);
-
     };
-
     window.addEventListener('keydown', onKeyDown);
-
     return () => window.removeEventListener('keydown', onKeyDown);
-
   }, [deck]);
-
   return null;
-
 }
 ```
 
-## Source[​](#source "Direct link to Source")
+## Source
 
 [modules/react/src/dom/viewport-hooks.ts](https://github.com/visgl/deck.gl/tree/master/modules/react/src/dom/viewport-hooks.ts)
