@@ -33,7 +33,7 @@ const oldestRelease = '8.9';
 
 /** HTML elements that the docs use for layout. Other names in angle brackets are part of the text. */
 const layoutElements =
-  'a|b|br|center|div|h[1-6]|i|iframe|img|link|p|script|span|style|sup|table|tbody|td|tr|Tabs|TabItem';
+  'a|b|br|center|div|h[1-6]|i|iframe|link|p|script|span|style|sup|table|tbody|td|tr|Tabs|TabItem';
 
 /** Compares two release numbers, such as "9.4" and "10.0". */
 function compareReleases(a, b) {
@@ -96,6 +96,13 @@ function resolveLink(link, {release, sourcePath, pagePaths}) {
     : `${repositoryUrl}/blob/${release}-release/${repositoryPath}`;
 }
 
+/** Converts an HTML image to Markdown. */
+function convertImage(image) {
+  const [, source] = image.match(/\ssrc=["']([^"']+)["']/) || [];
+  const [, text = ''] = image.match(/\salt=["']([^"']*)["']/) || [];
+  return source ? `![${text}](${source})` : '';
+}
+
 /** Converts the parts of a page that are not code. */
 function convertText(text, page) {
   return (
@@ -109,7 +116,8 @@ function convertText(text, page) {
       // Live examples
       .replace(/<BrowserOnly>[\s\S]*?<\/BrowserOnly>/g, '')
       .replace(/^[ \t]*<(?!Tab)[A-Z]\w*(?:\s[^>]*)?\/>[ \t]*$/gm, '')
-      .replace(/<img [^>]*src="(https:\/\/img\.shields\.io\/[^"]+)"[^>]*>/g, '![]($1)')
+      .replace(/^[ \t]+(?=<img )/gm, '')
+      .replace(/<img [^>]*>/g, convertImage)
       .replace(
         /!\[[^\]]*\]\(https:\/\/img\.shields\.io\/badge\/([^)]+)-\w+\.svg[^)]*\)/g,
         (_, badge) => `(${decodeURIComponent(badge).replace(/-/g, ' ')})`
@@ -152,7 +160,9 @@ function formatIndex(items, pages, depth = 2) {
     .map(item => {
       if (item.items) {
         const heading = `${'#'.repeat(Math.min(depth, 6))} ${item.label}`;
-        return `\n${heading}\n\n${formatIndex(item.items, pages, depth + 1)}`;
+        // A category can have a page of its own.
+        const children = item.link?.id ? [item.link.id, ...item.items] : item.items;
+        return `\n${heading}\n\n${formatIndex(children, pages, depth + 1)}`;
       }
       const page = pages.get(getPagePath(`docs/${item.id || item}`));
       return page ? `- [${page.title}](${page.url})\n` : '';
