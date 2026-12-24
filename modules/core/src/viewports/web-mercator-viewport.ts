@@ -29,6 +29,7 @@ import {Padding} from './viewport';
 
 import {Matrix4, Vector3, clamp, vec2} from '@math.gl/core/matrix';
 
+/** Convert camera angles in degrees to radians for matrix and clipping calculations. */
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
 export type WebMercatorViewportOptions = {
@@ -86,6 +87,7 @@ export type WebMercatorViewportOptions = {
   worldOffset?: number;
 };
 
+/** Camera and projection values passed to the base viewport. */
 type MercatorCameraOptions = ViewportOptions &
   Pick<
     WebMercatorViewportOptions,
@@ -427,8 +429,10 @@ export default class WebMercatorViewport extends Viewport {
   }
 }
 
-// A rolled horizon can cross any screen edge. Intersect all twelve frustum
-// edges with the requested elevation instead of assuming a horizontal horizon.
+/**
+ * Return the longitude and latitude of each frustum edge crossing elevation `z` in meters.
+ * A rolled horizon can cross any screen edge, so all twelve frustum edges are candidates.
+ */
 function getRolledBounds(viewport: WebMercatorViewport, z: number): number[][] {
   const targetZ = z * viewport.distanceScales.unitsPerMeter[2];
   // Each bit selects one side of the frustum along the x, y or depth axis.

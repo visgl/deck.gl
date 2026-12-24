@@ -7,7 +7,9 @@ import {lerp} from '@math.gl/core/matrix';
 
 import type Viewport from '../viewports/viewport';
 
+/** Map camera properties compared and interpolated when no property list is supplied. */
 const DEFAULT_PROPS = ['longitude', 'latitude', 'zoom', 'bearing', 'pitch', 'roll'];
+/** Camera properties that have no default during a map transition. */
 const DEFAULT_REQUIRED_PROPS = ['longitude', 'latitude', 'zoom'];
 
 type PropsWithAnchor = {

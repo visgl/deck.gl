@@ -5,6 +5,7 @@
 import {test, expect} from 'vitest';
 import {MapView, GlobeView, GlobeViewport, WebMercatorViewport} from '@deck.gl/core';
 
+/** A tilted, off-axis camera shared by the globe and Mercator projection tests. */
 const VIEW_STATE = {
   width: 960,
   height: 540,
