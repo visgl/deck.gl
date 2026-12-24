@@ -709,6 +709,10 @@ const layer = new TextLayer({
 });
 ```
 
+This example assumes that labels are not wrapped with `maxWidth`. Wrapping text that is already in visual order puts the last words on the first line. To break a label into lines, pass the break positions as the second argument of `processBidirectionalText`.
+
+Arabic also needs a font that contains the Arabic Presentation Forms-B characters, such as Noto Sans Arabic. The browser draws characters that are missing from the font in a fallback font.
+
 ### Font Atlas Cache Limit
 
 To conserve memory, DeckGL caches the most 3 used `fontAtlas` by default. Creating a `fontAtlas` is a CPU intesive operation specially if `fontSettings.sdf` is set to `true`. 
