@@ -193,8 +193,6 @@ Three differences cause most surprises:
 * `'widths'` measures dashes in *half* stroke widths. MapLibre measures in full widths, so double MapLibre values.
 * `getOffset` is in stroke widths, not pixels.
 
-> deck.gl v10 plans breaking changes to this extension to match other tools more closely. See the [v10 tracker](https://github.com/visgl/deck.gl/issues/10712).
-
 ### Troubleshooting[​](#troubleshooting "Direct link to Troubleshooting")
 
 * **A dashed line draws solid, or dashes only appear when zoomed in.** In `'segment'` mode each segment restarts the pattern, and a segment shorter than one dash never reaches a gap. Dense data such as GPS traces hits this often. Use `dashMode: 'path'`.
