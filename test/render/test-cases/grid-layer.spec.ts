@@ -141,7 +141,9 @@ const testCases = [
         colorAggregation: 'MEAN',
         getElevationWeight: x => x.SPACES,
         elevationAggregation: 'MAX',
-        elevationScale: 5
+        elevationScale: 5,
+        // Zero-height cells draw their top and walls at one depth, which GPUs resolve differently
+        elevationRange: [10, 1000]
       })
     ],
     goldenImage: GOLDEN_IMAGE_SIDE
@@ -158,7 +160,9 @@ const testCases = [
         colorAggregation: 'MEAN',
         getElevationWeight: x => x.SPACES,
         elevationAggregation: 'MAX',
-        elevationScale: 5
+        elevationScale: 5,
+        // Zero-height cells draw their top and walls at one depth, which GPUs resolve differently
+        elevationRange: [10, 1000]
       })
     ],
     goldenImage: GOLDEN_IMAGE_SIDE
