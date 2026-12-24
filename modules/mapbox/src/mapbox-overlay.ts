@@ -223,7 +223,7 @@ export default class MapboxOverlay implements IControl {
 
     map.on('resize', this._updateContainerSize);
     if (typeof ResizeObserver !== 'undefined') {
-      this._canvasObserver = new ResizeObserver(this._updateContainerSizeFromCanvas);
+      this._canvasObserver = new ResizeObserver(this._updateContainerSize);
       this._canvasObserver.observe(map.getCanvas());
     }
     map.on('render', this._updateViewState);
@@ -471,20 +471,13 @@ export default class MapboxOverlay implements IControl {
     }
   };
 
-  /** Sizes the overlaid container with the map container, when Mapbox GL JS fires `resize`. */
+  /**
+   * Sizes the overlaid container with the map's canvas, the size the map draws at. Mapbox GL JS
+   * includes the container's border and CSS `zoom` in that size.
+   */
   private _updateContainerSize = () => {
-    this._setContainerSize(this._map?.getContainer());
-  };
-
-  /** Sizes the overlaid container with the map's canvas, the size the map draws at. */
-  private _updateContainerSizeFromCanvas = () => {
-    this._setContainerSize(this._map?.getCanvas());
-  };
-
-  /** Sets the overlaid container's CSS size to an element's layout size. */
-  private _setContainerSize(element: HTMLElement | undefined): void {
-    if (element && this._container) {
-      const {clientWidth, clientHeight} = element;
+    if (this._map && this._container) {
+      const {clientWidth, clientHeight} = this._map.getCanvas();
       Object.assign(this._container.style, {
         width: `${clientWidth}px`,
         height: `${clientHeight}px`
@@ -495,7 +488,7 @@ export default class MapboxOverlay implements IControl {
         this._deck?._setHostCanvasSize(clientWidth, clientHeight);
       }
     }
-  }
+  };
 
   /**
    * Gives an interleaved Deck the size the map draws at, when Mapbox GL JS fires `resize`. The map
