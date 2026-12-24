@@ -75,8 +75,8 @@ function getPagePath(sourcePath) {
   return sourcePath.replace(/\.mdx?$/, '').replace(/\/README$/, '');
 }
 
-/** Returns a link that works outside the page, or null if it leads to a page that doesn't exist. */
-function resolveLink(link, {release, sourcePath, pagePaths}) {
+/** Returns a link that works outside the page, or null if it leads to a file that doesn't exist. */
+function resolveLink(link, {release, sourcePath, pagePaths, docsPaths}) {
   const [target, anchor] = link.replace(`${websiteOrigin}/docs`, '/docs').split('#');
   if (!target || /^[a-z]+:/i.test(target)) {
     return link;
@@ -85,15 +85,19 @@ function resolveLink(link, {release, sourcePath, pagePaths}) {
     ? target.slice(1)
     : path.posix.join(path.posix.dirname(sourcePath), target);
   const pagePath = getPagePath(repositoryPath.replace(/\/$/, ''));
+  const fragment = anchor ? `#${anchor}` : '';
   if (pagePaths.has(pagePath)) {
-    return `${websiteOrigin}/${release}/${pagePath}.md${anchor ? `#${anchor}` : ''}`;
+    return `${websiteOrigin}/${release}/${pagePath}.md${fragment}`;
   }
   if (repositoryPath.startsWith('docs/')) {
-    return null;
+    // Images and other files are not published with the pages, so they load from the repository.
+    return docsPaths.has(repositoryPath)
+      ? `${repositoryUrl}/raw/${release}-release/${repositoryPath}`
+      : null;
   }
   return target.startsWith('/')
     ? `${websiteOrigin}${link}`
-    : `${repositoryUrl}/blob/${release}-release/${repositoryPath}`;
+    : `${repositoryUrl}/blob/${release}-release/${repositoryPath}${fragment}`;
 }
 
 /** Converts an HTML image to Markdown. */
@@ -172,9 +176,12 @@ function formatIndex(items, pages, depth = 2) {
 
 /** Writes the pages and the index of one release. */
 function addRelease(release, sourceDirectory) {
-  const sourcePaths = readdirSync(path.join(sourceDirectory, 'docs'), {recursive: true})
-    .filter(sourcePath => /\.mdx?$/.test(sourcePath))
-    .map(sourcePath => `docs/${sourcePath.split(path.sep).join('/')}`);
+  const docsPaths = new Set(
+    readdirSync(path.join(sourceDirectory, 'docs'), {recursive: true}).map(
+      docsPath => `docs/${docsPath.split(path.sep).join('/')}`
+    )
+  );
+  const sourcePaths = [...docsPaths].filter(docsPath => /\.mdx?$/.test(docsPath));
   const pagePaths = new Set(sourcePaths.map(getPagePath));
   const brokenLinks = [];
   const pages = new Map();
@@ -182,7 +189,13 @@ function addRelease(release, sourceDirectory) {
   for (const sourcePath of sourcePaths) {
     const pagePath = getPagePath(sourcePath);
     const source = readFileSync(path.join(sourceDirectory, sourcePath), 'utf8');
-    const markdown = convertPage(source, {release, sourcePath, pagePaths, brokenLinks});
+    const markdown = convertPage(source, {
+      release,
+      sourcePath,
+      pagePaths,
+      docsPaths,
+      brokenLinks
+    });
     const outputPath = path.join(buildDirectory, release, `${pagePath}.md`);
     mkdirSync(path.dirname(outputPath), {recursive: true});
     writeFileSync(outputPath, markdown);
