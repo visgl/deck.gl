@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from pydeck import Layer, ViewState
-from pydeck.bindings.json_tools import serialize
+from pydeck.bindings.json_tools import _replace_non_finite_numpy_floats, serialize
 
 
 def test_serialize_numpy_scalars():
@@ -83,6 +83,21 @@ def test_layer_with_non_finite_numpy_float64_data():
 def test_serialize_python_float_nan_unchanged():
     # Only NumPy values are rewritten; plain Python floats keep json.dumps' output
     assert serialize({"x": float("nan")}, compact=True) == '{"x":NaN}'
+
+
+def test_non_finite_fallback_does_not_copy_unaffected_rows():
+    # A plain Python NaN also triggers the second encode, which shouldn't recopy the data
+    rows = [{"x": float("nan"), "position": [1.0, 2.0]}, {"x": np.float64(1.0), "position": (3.0, 4.0)}]
+    assert _replace_non_finite_numpy_floats(rows) is rows
+
+    bad_row = {"x": np.float64("nan"), "position": [5.0, 6.0]}
+    actual = _replace_non_finite_numpy_floats(rows + [bad_row])
+    assert actual[0] is rows[0]
+    assert actual[1] is rows[1]
+    assert actual[2] == {"x": None, "position": [5.0, 6.0]}
+    assert actual[2]["position"] is bad_row["position"]
+    # The caller's data is left alone
+    assert np.isnan(bad_row["x"])
 
 
 def test_serialize_numpy_longdouble():

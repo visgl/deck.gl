@@ -138,13 +138,27 @@ def default_serialize(o, remap_function=lower_camel_case_keys):
 
 
 def _replace_non_finite_numpy_floats(value):
-    """Replace non-finite NumPy float scalars in nested dicts, lists and tuples with None"""
+    """Replace non-finite NumPy float scalars in nested dicts, lists and tuples with None
+
+    Only containers that hold such a value are rebuilt. Everything else is returned as-is, so
+    data rows aren't copied when the non-finite value is a plain Python float.
+    """
     if isinstance(value, np.floating):
-        return float(value) if math.isfinite(value) else None
+        return value if math.isfinite(value) else None
     if isinstance(value, dict):
-        return {k: _replace_non_finite_numpy_floats(v) for k, v in value.items()}
+        changed = {}
+        for k, v in value.items():
+            new = _replace_non_finite_numpy_floats(v)
+            if new is not v:
+                changed[k] = new
+        return {**value, **changed} if changed else value
     if isinstance(value, (list, tuple)):
-        return [_replace_non_finite_numpy_floats(v) for v in value]
+        changed = {}
+        for i, v in enumerate(value):
+            new = _replace_non_finite_numpy_floats(v)
+            if new is not v:
+                changed[i] = new
+        return [changed.get(i, v) for i, v in enumerate(value)] if changed else value
     return value
 
 
