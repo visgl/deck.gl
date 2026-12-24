@@ -159,7 +159,11 @@ requireFile('docs/api-reference/layers/scatterplot-layer.md');
 requireFile('docs/api-reference/json/overview.md');
 
 
-const markdownFiles = findFiles(buildDirectory, '.md');
+// Other Markdown files in the build, such as notes about data, are not docs pages.
+const markdownFiles = [
+  requireFile('docs.md'),
+  ...findFiles(path.join(buildDirectory, 'docs'), '.md')
+];
 if (markdownFiles.length < 100) {
   fail(`only ${markdownFiles.length} documentation Markdown files were generated`);
 }
