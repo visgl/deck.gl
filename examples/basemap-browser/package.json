@@ -21,7 +21,7 @@
     "maplibre-gl": "^5.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-map-gl": "^8.2.0-beta.2",
+    "react-map-gl": "^8.2.0",
     "stats.js": "^0.17.0"
   },
   "devDependencies": {
