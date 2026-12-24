@@ -606,11 +606,17 @@ getShaders() {
     ...shaders,
     plugins: [...(shaders.plugins || []), {
       name: 'customFilter',
-      injections: {'glsl:fs:DECKGL_FILTER_COLOR': 'color.a *= 0.5;'}
+      injections: {
+        'glsl:fs:DECKGL_FILTER_COLOR': 'color.a *= 0.5;',
+        'wgsl:fs:DECKGL_FILTER_COLOR': '(*color).a *= 0.5;'
+      }
     }]
   };
 }
 ```
+
+An `inject` map in model options still applies on WebGL2. On WebGPU, deck.gl skips it and logs a
+warning, so the layer draws without the injected code.
 
 - Keep reusable shader source, uniforms and dependencies in a `ShaderModule`. If the module also
   adds injections, set it as the plugin's `module`.
