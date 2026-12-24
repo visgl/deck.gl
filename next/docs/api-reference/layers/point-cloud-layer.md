@@ -233,7 +233,7 @@ const layer = new PointCloudLayer({
 
 See [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md) for column layouts and mixed inputs.
 
-`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading point clouds from standard formats. For example, the following code adds support for LAS/LAZ files:
+`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading point clouds from standard formats. Set the loader's `shape` option to `'mesh'`, and the layer reads the positions, normals and colors from the file. For example, the following code adds support for LAS/LAZ files:
 
 ```
 import {PointCloudLayer} from '@deck.gl/layers';
@@ -246,7 +246,9 @@ new PointCloudLayer({
 
   data: 'path/to/pointcloud.laz',
 
-  loaders: [LASLoader]
+  loaders: [LASLoader],
+
+  loadOptions: {las: {shape: 'mesh'}}
 
 });
 ```

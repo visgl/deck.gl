@@ -162,9 +162,11 @@ import {LASLoader} from '@loaders.gl/pointclouds/las';
 
 new PointCloudLayer({
 
-  mesh: '/path/to/pointcloud.laz',
+  data: '/path/to/pointcloud.laz',
 
-  loaders: [LASLoader]
+  loaders: [LASLoader],
+
+  loadOptions: {las: {shape: 'mesh'}}
 
 });
 ```

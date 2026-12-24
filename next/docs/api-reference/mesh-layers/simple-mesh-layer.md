@@ -28,7 +28,7 @@ const layer = new SimpleMeshLayer({
 
   id: 'SimpleMeshLayer',
 
-  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+  data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
 
   
 
@@ -44,7 +44,9 @@ const layer = new SimpleMeshLayer({
 
   pickable: true,
 
-  loaders: [OBJLoader]
+  loaders: [OBJLoader],
+
+  loadOptions: {obj: {shape: 'mesh'}}
 
 });
 
@@ -98,7 +100,7 @@ const layer = new SimpleMeshLayer<BartStation>({
 
   id: 'SimpleMeshLayer',
 
-  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+  data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
 
   
 
@@ -114,7 +116,9 @@ const layer = new SimpleMeshLayer<BartStation>({
 
   pickable: true,
 
-  loaders: [OBJLoader]
+  loaders: [OBJLoader],
+
+  loadOptions: {obj: {shape: 'mesh'}}
 
 });
 
@@ -194,7 +198,7 @@ function App() {
 
         id="SimpleMeshLayer"
 
-        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
+        data="https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json"
 
         getColor={(d: BartStation) => [Math.sqrt(d.exits), 140, 0]}
 
@@ -209,6 +213,8 @@ function App() {
         pickable
 
         loaders={[OBJLoader]}
+
+        loadOptions={{obj: {shape: 'mesh'}}}
 
       />
 
@@ -245,7 +251,7 @@ const layer = new SimpleMeshLayer({
 
 See [Using with Arrow](https://deck.gl/next/docs/developer-guide/using-with-arrow.md) for column layouts and mixed inputs.
 
-`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading meshes from standard formats. For example, the following code adds support for PLY files:
+`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading meshes from standard formats. Set the loader's `shape` option to `'mesh'`, the format this layer reads. For example, the following code adds support for PLY files:
 
 ```
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
@@ -258,7 +264,9 @@ new SimpleMeshLayer({
 
   mesh: 'path/to/model.ply',
 
-  loaders: [PLYLoader]
+  loaders: [PLYLoader],
+
+  loadOptions: {ply: {shape: 'mesh'}}
 
 });
 ```

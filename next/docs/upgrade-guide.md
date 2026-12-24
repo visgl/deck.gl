@@ -307,6 +307,34 @@ new Tile3DLayer({
 
 If you set `loadOptions.tileset.maximumMemoryUsage` on a `Tile3DLayer`, in megabytes, replace it with `cacheBytes`, in bytes. The old option is ignored. See [Load Options](https://deck.gl/next/docs/developer-guide/base-maps/using-with-3d-tiles.md#load-options).
 
+### Loader output[​](#loader-output "Direct link to Loader output")
+
+This applies if you load meshes or point clouds with `OBJLoader`, `PLYLoader` or `LASLoader`, or use the result of `load(url, CSVLoader)`. In loaders.gl 5 these loaders return Apache Arrow tables by default. Set the loader's `shape` option to get the previous format.
+
+For `SimpleMeshLayer` and `PointCloudLayer`, use `'mesh'`. Without it, `SimpleMeshLayer` draws nothing and `PointCloudLayer` draws a single point:
+
+```
+new SimpleMeshLayer({
+
+  mesh: 'model.obj',
+
+  loaders: [OBJLoader],
+
+  // Also `ply` and `las`
+
+  loadOptions: {obj: {shape: 'mesh'}}
+
+});
+```
+
+For an array of row objects, use `'object-row-table'`:
+
+```
+const {data} = await load('data.csv', CSVLoader, {csv: {shape: 'object-row-table'}});
+```
+
+A layer that loads the CSV file from a URL in `data` needs no change.
+
 ### Views and coordinates[​](#views-and-coordinates "Direct link to Views and coordinates")
 
 #### `GlobeView`[​](#globeview "Direct link to globeview")
@@ -436,7 +464,9 @@ This applies if you write a custom `Effect` or call `LayersPass.render()`. Renam
 
 ### luma.gl, loaders.gl and math.gl[​](#lumagl-loadersgl-and-mathgl "Direct link to luma.gl, loaders.gl and math.gl")
 
-This applies if your application depends on luma.gl, loaders.gl or math.gl directly. Update luma.gl to `~10.0.7`, loaders.gl to `~5.0.10` and math.gl to `~5.0.6`. Several packages were merged into others, so update these imports and add the package that now contains them to your dependencies:
+This applies if your application depends on luma.gl, loaders.gl or math.gl directly. Update luma.gl to `~10.0.7`, loaders.gl to `~5.0.10` and math.gl to `~5.0.6`. Several packages were merged into others, so update these imports and add the package that now contains them to your dependencies.
+
+The previous loaders.gl packages still install at 4.x and compile next to deck.gl 10, but their MVT, LAS and 3D Tiles loaders fail when the app runs.
 
 | Previous import                                                                        | Replacement import                                                                                                    |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
