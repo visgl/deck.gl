@@ -3,20 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '@deck.gl/core';
-import type {
-  Viewport,
-  MapViewState,
-  Layer,
-  View,
-  GlobeViewProps,
-  MapViewProps
-} from '@deck.gl/core';
+import type {Viewport, MapViewState, Layer} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type MapboxLayerGroup from './mapbox-layer-group';
-import type {CameraOptions, LayerOverlayProps, Map} from './types';
+import type {CameraOptions, MapboxLayerProps, Map} from './types';
 import {getLayerGroupId} from './resolve-layer-groups';
 
-import {clamp} from '@math.gl/core/matrix';
 import {lngLatToWorld, unitsPerMeter} from '@math.gl/geospatial/web-mercator';
 
 export const MAPBOX_VIEW_ID = 'mapbox';
@@ -77,13 +69,6 @@ type UserData = {
 // Mercator constants
 const TILE_SIZE = 512;
 const DEGREES_TO_RADIANS = Math.PI / 180;
-// Zoom range in which maplibre-gl's `globe` projection transitions to Web Mercator
-const MAPLIBRE_GLOBE_TRANSITION_ZOOMS = [11, 12] as const;
-/**
- * Subdivisions around the earth of the globe view: 10° steps, as `GlobeView` did by default in
- * 9.4. Without them, paths, polygons and bitmaps sag below the base map's globe surface.
- */
-const GLOBE_RESOLUTION = 36;
 
 // Create an interleaved deck instance.
 export function getDeckInstance({
@@ -212,7 +197,7 @@ export function drawLayerGroup(
         return false;
       }
 
-      const layer = params.layer as Layer<LayerOverlayProps>;
+      const layer = params.layer as Layer<MapboxLayerProps>;
       if (layer.props.beforeId === group.beforeId && layer.props.slot === group.slot) {
         return true;
       }
@@ -223,19 +208,23 @@ export function drawLayerGroup(
   });
 }
 
-export function getProjection(map: Map): 'mercator' | 'globe' {
-  let projection;
-  try {
-    projection = map.getProjection?.();
-  } catch {
-    // maplibre's getProjection() throws before the style is set
-    return 'mercator';
+/**
+ * Throws if `map` is a MapLibre GL JS map, which `@deck.gl/maplibre` supports.
+ * MapLibre names its canvas `maplibregl-canvas`, and Mapbox GL JS `mapboxgl-canvas`.
+ * @param map The map the overlay was added to.
+ */
+export function assertMapboxMap(map: Map): void {
+  if (map.getCanvas?.()?.classList?.contains('maplibregl-canvas')) {
+    throw new Error(
+      "MapboxOverlay does not support MapLibre GL JS. Use MapLibreOverlay from '@deck.gl/maplibre', " +
+        "which takes the same props; its map view has the id 'maplibre'. " +
+        'See https://deck.gl/docs/upgrade-guide'
+    );
   }
-  const type =
-    // maplibre projection spec
-    projection?.type ||
-    // mapbox projection spec
-    projection?.name;
+}
+
+export function getProjection(map: Map): 'mercator' | 'globe' {
+  const type = map.getProjection?.()?.name;
   if (type === 'globe') {
     return 'globe';
   }
@@ -245,32 +234,11 @@ export function getProjection(map: Map): 'mercator' | 'globe' {
   return 'mercator';
 }
 
-/**
- * Returns the view that draws in the map's projection.
- * @param map The map
- * @param view The app's view with the map view's id, if any. Its props, such as `resolution`,
- * are kept when the map switches between Mercator and globe.
- */
-export function getDefaultView(map: Map, view?: View): GlobeView | MapView {
-  const props: GlobeViewProps & MapViewProps = {
-    ...(view?.props as GlobeViewProps & MapViewProps),
-    id: MAPBOX_VIEW_ID
-  };
+export function getDefaultView(map: Map): GlobeView | MapView {
   if (getProjection(map) === 'globe') {
-    if (view instanceof GlobeView && props.resolution !== undefined) {
-      return view;
-    }
-    return new GlobeView({...props, resolution: props.resolution ?? GLOBE_RESOLUTION});
+    return new GlobeView({id: MAPBOX_VIEW_ID});
   }
-  if (view instanceof MapView) {
-    return view;
-  }
-  if (props.parameters?.cullMode === 'back') {
-    // Drop the back-face culling that GlobeView adds to its parameters
-    const {cullMode, ...parameters} = props.parameters;
-    props.parameters = parameters;
-  }
-  return new MapView(props);
+  return new MapView({id: MAPBOX_VIEW_ID});
 }
 
 export function getViewState(map: Map): MapViewState & {
@@ -348,30 +316,7 @@ function centerCameraOnTerrain(map: Map, viewState: MapViewState) {
     const surfaceElevation = cameraZ - cameraZFromSurface;
     viewState.position = [0, 0, surfaceElevation / unitsPerMeter(latitude)];
   }
-  // @ts-ignore transform is not typed
-  else if (typeof map.transform.elevation === 'number') {
-    // maplibre-gl
-    // @ts-ignore transform is not typed
-    let elevation: number = map.transform.elevation;
-    if (getProjection(map) === 'globe') {
-      // The globe camera targets sea level and the Web Mercator camera the terrain.
-      // During the transition, maplibre-gl blends the two, which a target in between approximates
-      const [startZoom, endZoom] = MAPLIBRE_GLOBE_TRANSITION_ZOOMS;
-      elevation *= clamp((viewState.zoom! - startZoom) / (endZoom - startZoom), 0, 1);
-    }
-    viewState.position = [0, 0, elevation];
-  }
 }
-
-// Since maplibre-gl@5
-// https://github.com/maplibre/maplibre-gl-js/blob/main/src/style/style_layer/custom_style_layer.ts
-type MaplibreRenderParameters = {
-  farZ: number;
-  nearZ: number;
-  fov: number;
-  modelViewProjectionMatrix: number[];
-  projectionMatrix: number[];
-};
 
 function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport | null {
   const viewState = getViewState(map);
@@ -385,10 +330,9 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
   }
 
   // Get the base map near/far plane
-  // renderParameters is maplibre API but not mapbox
   // Transform is not an official API, properties could be undefined for older versions
-  const nearZ = (renderParameters as MaplibreRenderParameters)?.nearZ ?? map.transform._nearZ;
-  const farZ = (renderParameters as MaplibreRenderParameters)?.farZ ?? map.transform._farZ;
+  const nearZ = map.transform._nearZ;
+  const farZ = map.transform._farZ;
   if (Number.isFinite(nearZ)) {
     viewState.nearZ = nearZ / map.transform.height;
     viewState.farZ = farZ / map.transform.height;
@@ -404,7 +348,7 @@ function getViewport(deck: Deck, map: Map, renderParameters?: unknown): Viewport
 
 function afterRender(deck: Deck, map: Map): void {
   // Draw non-Mapbox layers (layers that don't have a corresponding MapboxLayerGroup on the map)
-  const deckLayers = flatten(deck.props.layers, Boolean) as Layer<LayerOverlayProps>[];
+  const deckLayers = flatten(deck.props.layers, Boolean) as Layer<MapboxLayerProps>[];
   const hasNonMapboxLayers = deckLayers.some(
     layer => layer && !map.getLayer(getLayerGroupId(layer))
   );
@@ -428,16 +372,15 @@ function afterRender(deck: Deck, map: Map): void {
       layerFilter: params =>
         (!deck.props.layerFilter || deck.props.layerFilter(params)) &&
         (params.viewport.id !== MAPBOX_VIEW_ID ||
-          !map.getLayer(getLayerGroupId(params.layer as Layer<LayerOverlayProps>))),
+          !map.getLayer(getLayerGroupId(params.layer as Layer<MapboxLayerProps>))),
       clearCanvas: false
     });
   } else {
     // Even when there are no non-Mapbox layers to draw, fire lifecycle callbacks
     // so that consumers can still track view state changes via onAfterRender
     const device = (deck as any).device;
-    const gl = device?.gl;
-    deck.props.onBeforeRender?.({device, gl});
-    deck.props.onAfterRender?.({device, gl});
+    deck.props.onBeforeRender?.({device});
+    deck.props.onAfterRender?.({device});
   }
 
   // End of render cycle, clear generated viewport

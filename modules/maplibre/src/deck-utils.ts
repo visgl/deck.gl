@@ -2,7 +2,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, MapView, GlobeView, FlyToInterpolator, _flatten as flatten} from '@deck.gl/core';
+import {
+  Deck,
+  MapView,
+  GlobeView,
+  FlyToInterpolator,
+  _flatten as flatten,
+  _getDeviceProps
+} from '@deck.gl/core';
+import {webgl2Adapter} from '@luma.gl/core/webgl';
 
 import {
   getMapLibreCameraElevation,
@@ -11,25 +19,15 @@ import {
 } from './compatibility';
 import {getMapLibreLayerGroupId} from './layer-utils';
 
-import type {
-  DeckProps,
-  GlobeViewProps,
-  Layer,
-  MapViewProps,
-  MapViewState,
-  View,
-  Viewport
-} from '@deck.gl/core';
+import type {DeckProps, Layer, MapViewState, View, Viewport} from '@deck.gl/core';
 import type {Parameters} from '@luma.gl/core';
 import type {JumpToOptions, Map as MapLibreMap} from 'maplibre-gl';
 import type MapLibreLayerGroup from './layer-group';
 import type {MapLibreLayerProps} from './layer-utils';
 
 export const MAPLIBRE_VIEW_ID = 'maplibre';
-/**
- * Subdivisions around the earth of the globe view: 10° steps, as `GlobeView` did by default in
- * 9.4. Without them, paths, polygons and bitmaps sag below MapLibre's globe surface.
- */
+
+/** Subdivide paths, polygons and bitmaps every 10° to follow MapLibre's globe. */
 const GLOBE_RESOLUTION = 36;
 
 /** A deck.gl view state with the transition props a widget or app may pass. */
@@ -90,7 +88,10 @@ export function createMapLibreInterleavedDeck(map: MapLibreMap, props: DeckProps
   }
 
   const {device: _, ...deckProps} = props;
-  const deck = new Deck({...deckProps, gl});
+  const deck = new Deck({
+    ...deckProps,
+    device: webgl2Adapter.attach(gl, _getDeviceProps(deckProps))
+  });
   try {
     return createMapLibreDeckInstance(map, deck);
   } catch (error) {
@@ -127,19 +128,23 @@ export function getMapLibreDefaultParameters(_map: MapLibreMap, interleaved: boo
  * are kept when the map switches between Mercator and globe.
  */
 export function getMapLibreDefaultView(map: MapLibreMap, view?: View): GlobeView | MapView {
-  const props: GlobeViewProps & MapViewProps = {
-    ...(view?.props as GlobeViewProps & MapViewProps),
-    id: MAPLIBRE_VIEW_ID
-  };
   if (getMapLibreProjection(map) === 'globe') {
-    if (view instanceof GlobeView && props.resolution !== undefined) {
-      return view;
+    if (view instanceof GlobeView) {
+      // Keep subclass overrides when supplying the default resolution.
+      return view.props.resolution === undefined
+        ? view.clone({resolution: GLOBE_RESOLUTION})
+        : view;
     }
-    return new GlobeView({...props, resolution: props.resolution ?? GLOBE_RESOLUTION});
+    return new GlobeView({
+      ...view?.props,
+      id: MAPLIBRE_VIEW_ID,
+      resolution: view?.props.resolution ?? GLOBE_RESOLUTION
+    });
   }
   if (view instanceof MapView) {
     return view;
   }
+  const props = {...view?.props, id: MAPLIBRE_VIEW_ID};
   if (props.parameters?.cullMode === 'back') {
     // Drop the back-face culling that GlobeView adds to its parameters
     const {cullMode, ...parameters} = props.parameters;
@@ -366,9 +371,8 @@ function afterMapLibreRender(deck: Deck, map: MapLibreMap): void {
     });
   } else {
     const device = (deck as any).device;
-    const gl = device?.gl;
-    deck.props.onBeforeRender?.({device, gl});
-    deck.props.onAfterRender?.({device, gl});
+    deck.props.onBeforeRender?.({device});
+    deck.props.onAfterRender?.({device});
   }
 
   (deck.userData as UserData).currentViewport = null;

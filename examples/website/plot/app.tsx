@@ -4,10 +4,11 @@
 
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {DeckGL} from '@deck.gl/react';
-import type {Device} from '@luma.gl/core';
-import {OrbitView, OrbitViewState} from '@deck.gl/core';
-import PlotLayer, {Axes, PlotLayerPickingInfo} from './plot-layer';
+import {createLayerComponent, DeckGL} from '@deck.gl/react';
+import {OrbitView} from '@deck.gl/react/core';
+import type {Device, DeviceProps} from '@luma.gl/core';
+import type {OrbitViewState} from '@deck.gl/core';
+import DeckPlotLayer, {Axes, PlotLayerPickingInfo} from './plot-layer';
 import {scaleLinear} from 'd3-scale';
 
 /** Given x and y, returns z coordinate */
@@ -15,6 +16,9 @@ type Equation = (x: number, y: number) => number;
 
 const DEFAULT_EQUATION = (x, y) => (Math.sin(x * x + y * y) * x) / Math.PI;
 const MAX_SIZE = 24;
+
+/** JSX component for the example's custom layer. */
+const PlotLayer = createLayerComponent(DeckPlotLayer);
 
 const INITIAL_VIEW_STATE: OrbitViewState = {
   target: [0, 0, 0],
@@ -48,6 +52,9 @@ function onAxesChange(axes: Axes) {
   }
 }
 
+/** `PlotLayer` has GLSL shaders only, so ask for WebGL2 when no device is passed in. */
+const DEVICE_PROPS: DeviceProps = {type: 'webgl'};
+
 function getTooltip({sample}: PlotLayerPickingInfo) {
   return sample && sample.map(x => x.toFixed(3)).join(', ');
 }
@@ -63,38 +70,35 @@ export default function App({
   resolution?: number;
   showAxis?: boolean;
 }) {
-  const layers = [
-    equation &&
-      resolution &&
-      new PlotLayer({
-        getPosition: ([u, v]) => {
-          const x = (u - 1 / 2) * Math.PI * 2;
-          const y = (v - 1 / 2) * Math.PI * 2;
-          return [x, y, equation(x, y)];
-        },
-        getColor: ([x, y, z]) => [40, z * 128 + 128, 160],
-        onAxesChange,
-        uCount: resolution,
-        vCount: resolution,
-        drawAxes: showAxis,
-        axesPadding: 0.25,
-        axesColor: [0, 0, 0, 128],
-        pickable: true,
-        updateTriggers: {
-          getPosition: equation
-        }
-      })
-  ];
-
   return (
     <DeckGL
       device={device}
-      layers={layers}
-      views={new OrbitView({orbitAxis: 'Y'})}
+      deviceProps={DEVICE_PROPS}
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       getTooltip={getTooltip}
-    />
+    >
+      <OrbitView orbitAxis="Y" />
+      {equation && resolution && (
+        <PlotLayer
+          id="plot"
+          getPosition={([u, v]) => {
+            const x = (u - 1 / 2) * Math.PI * 2;
+            const y = (v - 1 / 2) * Math.PI * 2;
+            return [x, y, equation(x, y)];
+          }}
+          getColor={([x, y, z]) => [40, z * 128 + 128, 160]}
+          onAxesChange={onAxesChange}
+          uCount={resolution}
+          vCount={resolution}
+          drawAxes={showAxis}
+          axesPadding={0.25}
+          axesColor={[0, 0, 0, 128]}
+          pickable={true}
+          updateTriggers={{getPosition: equation}}
+        />
+      )}
+    </DeckGL>
   );
 }
 

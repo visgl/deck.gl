@@ -48,7 +48,7 @@ Set runtime properties of the aggregation.
 ```ts
 aggregator.setProps({
   pointCount: 10000,
-  attributes: {...},
+  attributes: {/* ... */},
   operations: ['SUM', 'MEAN'],
   binOptions: {groupSize: 5}
 });

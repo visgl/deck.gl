@@ -46,10 +46,10 @@ new CollisionFilterExtension();
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -79,17 +79,17 @@ For example, here the icon and text features will avoid colliding with each othe
 ```js
 const layers = [
   new ScatterplotLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'visualization'
   }),
   new IconLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'legend'
   }),
   new TextLayer({
-    ...,
+    // ...
     extensions: [new CollisionFilterExtension()],
     collisionGroup: 'legend'
   })
@@ -107,7 +107,7 @@ collisionTestProps: {radiusScale: 2}
 #### `getCollisionPriority` (number | Accessor | arrow.Vector | SQL expression, optional) {#getcollisionpriority}
 
 The collision priority of each object. Features with higher values are shown preferentially.
-The priority is a number in the range -1000 -> 1000, values outside will be clamped. 
+Values are clamped to the inclusive range [-1000, 1000]. Values clamped to the same bound tie, so scale your priorities into this range to keep them distinct.
 
 * If a number is provided, it is used for all objects in the layer.
 * If a function is provided, it is called on each object to retrieve its priority.

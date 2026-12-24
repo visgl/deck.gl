@@ -190,7 +190,7 @@ export default class MultiIconLayer<DataT, ExtraPropsT extends {} = {}> extends 
           sdf: {...sdfProps, outlineBuffer: DEFAULT_BUFFER},
           text: textProps
         });
-        this._drawModel(fillModel);
+        this._drawModel(fillModel, params);
       }
     }
   }
