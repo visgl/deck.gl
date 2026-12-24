@@ -5,9 +5,9 @@
 
 ## docs
 
-deck.gl maps large datasets to GPU-rendered layers, drawn through views over optional base maps.
+What deck.gl is, how data, layers, and views fit together, how to install it, and where to find each guide, the API reference, and older versions of the docs.
 
-- [Introduction](https://deck.gl/next/docs.md): deck.gl maps large datasets to GPU-rendered layers, drawn through views over optional base maps.
+- [deck.gl documentation](https://deck.gl/next/docs.md): What deck.gl is, how data, layers, and views fit together, how to install it, and where to find each guide, the API reference, and older versions of the docs.
 
 ### get-started
 
