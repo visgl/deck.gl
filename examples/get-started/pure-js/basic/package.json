@@ -5,14 +5,17 @@
   "license": "MIT",
   "scripts": {
     "start": "vite --open",
-    "start-local": "vite --config ../../../vite.config.local.mjs",
+    "start-local": "vite --config ../../../vite.config.v10.local.mjs",
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.0.0",
-    "@deck.gl/layers": "^9.0.0"
+    "@deck.gl/core": "^10.0.0-rc.1",
+    "@deck.gl/layers": "^10.0.0-rc.1"
   },
   "devDependencies": {
-    "vite": "^7.3.3"
+    "vite": "^8.4.2"
+  },
+  "resolutions": {
+    "tar": "8.0.2"
   }
 }

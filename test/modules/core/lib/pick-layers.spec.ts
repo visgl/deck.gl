@@ -4,14 +4,15 @@
 
 /* eslint-disable dot-notation, max-statements, no-unused-vars */
 
-import {test, expect} from 'vitest';
-import {Deck} from '@deck.gl/core';
+import {test, expect, vi} from 'vitest';
+import {Deck, MapView, OrthographicView, log} from '@deck.gl/core';
 import {
   ScatterplotLayer,
   ColumnLayer,
   PolygonLayer,
   PathLayer,
-  GeoJsonLayer
+  GeoJsonLayer,
+  SolidPolygonLayer
 } from '@deck.gl/layers';
 import {GridLayer} from '@deck.gl/aggregation-layers';
 
@@ -29,6 +30,7 @@ const VIEW_STATE = {
 };
 
 const DECK_PROPS: DeckProps = {
+  deviceProps: {type: 'webgl'},
   width: 500,
   height: 550,
   viewState: VIEW_STATE,
@@ -841,6 +843,223 @@ test.each(['removing terrain', 'removing extension', 'hiding terrain'])(
     }
   }
 );
+
+test.each([true, false])(
+  'pickingTest#terrain and flat canvases keep independent depth with terrain first=%s',
+  async terrainFirst => {
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const canvases = ['surface', 'flat'].map(id => {
+      const canvas = document.createElement('canvas');
+      canvas.id = id;
+      canvas.width = canvas.height = 128;
+      parent.appendChild(canvas);
+      return canvas;
+    });
+    const terrain = new SolidPolygonLayer({
+      id: 'surface-layer',
+      pickable: true,
+      operation: 'terrain+draw',
+      data: [
+        [
+          [-0.02, -0.02, 400],
+          [0.02, -0.02, 400],
+          [0.02, 0.02, 400],
+          [-0.02, 0.02, 400]
+        ]
+      ],
+      getPolygon: polygon => polygon
+    });
+    const overlay = new ColumnLayer({
+      id: 'overlay',
+      data: [[0, 0]],
+      getPosition: position => position,
+      getElevation: 1000,
+      radius: 125,
+      pickable: true,
+      extensions: [new TerrainExtension()],
+      terrainDrawMode: 'drape'
+    });
+    const points = new ScatterplotLayer({
+      id: 'offset',
+      data: [[0.005, 0]],
+      getPosition: position => position,
+      getRadius: 50,
+      extensions: [new TerrainExtension()]
+    });
+    const deck = new Deck({
+      parent,
+      deviceProps: {type: 'webgl'},
+      width: 128,
+      height: 128,
+      useDevicePixels: false,
+      _canvases: terrainFirst ? canvases : canvases.reverse(),
+      views: canvases.map(canvas => new MapView({id: canvas.id, canvasId: canvas.id})),
+      initialViewState: {longitude: 0, latitude: 0, zoom: 12},
+      layers: [terrain, overlay, points],
+      layerFilter: ({layer, viewport}) => layer.id !== terrain.id || viewport.id === 'surface'
+    });
+    try {
+      await vi.waitFor(() => expect(overlay.internalState).toBeTruthy());
+      deck.redraw('check both canvases');
+      const effect = deck.effectManager.getEffects().find(effect => effect.id === 'terrain-effect');
+      const heightMap = effect.heightMap.getRenderFramebuffer();
+      expect(heightMap).toBeTruthy();
+      const cover = effect.terrainCovers.get(terrain.id);
+      expect(cover).toBeTruthy();
+      for (const canvasId of ['surface', 'flat', 'surface']) {
+        const pick = deck.pickObject({x: 64, y: 64, canvasId, unproject3D: true});
+        expect(pick?.layer?.id, canvasId).toBe(overlay.id);
+        expect(pick?.coordinate?.[2], canvasId).toBeCloseTo(canvasId === 'surface' ? 400 : 1000, 0);
+      }
+      deck.redraw('check target reuse');
+      expect(effect.heightMap.getRenderFramebuffer()).toBe(heightMap);
+      expect(effect.terrainCovers.get(terrain.id)).toBe(cover);
+    } finally {
+      deck.finalize();
+      parent.remove();
+    }
+  }
+);
+
+test('pickingTest#mask layers', async () => {
+  // At zoom 0 with a 500x550 canvas, world [x, 0] draws at screen [250 + x, 275]
+  const deck = new Deck({
+    ...DECK_PROPS,
+    views: new OrthographicView(),
+    viewState: {target: [0, 0, 0], zoom: 0}
+  });
+  const logError = vi.spyOn(log, 'error');
+  const square = [
+    [-150, -50],
+    [-50, -50],
+    [-50, 50],
+    [-150, 50]
+  ];
+  // Each mask layer covers world x from -150 to -50 along the x axis
+  const maskLayers = [
+    new SolidPolygonLayer({
+      id: 'polygon-mask',
+      operation: 'mask',
+      pickable: true,
+      data: [square],
+      getPolygon: d => d
+    }),
+    new ScatterplotLayer({
+      id: 'scatterplot-mask',
+      operation: 'mask',
+      pickable: false,
+      data: [[-100, 0]],
+      getPosition: d => d,
+      getRadius: 50
+    })
+  ];
+
+  for (const maskLayer of maskLayers) {
+    await new Promise<void>(resolve => {
+      deck.setProps({
+        onAfterRender: () => {
+          // @ts-expect-error private member
+          if (!deck.layerManager.needsUpdate()) {
+            resolve();
+          }
+        },
+        layers: [
+          new ScatterplotLayer({
+            id: 'under-mask',
+            data: [[-70, 0]],
+            getPosition: d => d,
+            getRadius: 10,
+            pickable: true
+          }),
+          maskLayer,
+          new ScatterplotLayer({
+            id: 'masked',
+            data: [
+              [-120, 0],
+              [100, 0]
+            ],
+            getPosition: d => d,
+            getRadius: 10,
+            pickable: true,
+            extensions: [new MaskExtension()],
+            maskId: maskLayer.id,
+            maskInverted: true
+          })
+        ]
+      });
+    });
+    const name = maskLayer.id;
+
+    expect(deck.pickObject({x: 155, y: 275}), `${name}: mask area picks nothing`).toBeNull();
+    expect(
+      deck.pickObject({x: 180, y: 275})?.layer?.id,
+      `${name}: mask layer does not cover a pickable layer drawn before it`
+    ).toBe('under-mask');
+    expect(
+      deck.pickObject({x: 350, y: 275})?.layer?.id,
+      `${name}: object outside the mask is picked`
+    ).toBe('masked');
+    if (maskLayer instanceof SolidPolygonLayer) {
+      // ScatterplotLayer bounds do not include the radius, so only the polygon mask covers [-120, 0]
+      expect(
+        deck.pickObject({x: 130, y: 275}),
+        `${name}: object hidden by the mask is not picked`
+      ).toBeNull();
+    }
+    expect(logError, `${name}: picking buffer decodes without errors`).not.toHaveBeenCalled();
+  }
+
+  logError.mockRestore();
+  deck.finalize();
+});
+
+test('pickingTest#pickObjects returns the picking color', async () => {
+  const deck = new Deck(DECK_PROPS);
+  const {longitude, latitude} = VIEW_STATE;
+  // The polygon is out of view. The point is feature 1, but object 0 of the points sublayer.
+  const data = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 0]
+            ]
+          ]
+        }
+      },
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {type: 'Point', coordinates: [longitude, latitude]}
+      }
+    ]
+  };
+  await updateDeckProps(deck, {
+    layers: [new GeoJsonLayer({id: 'geojson', data, pointRadiusMinPixels: 10, pickable: true})]
+  });
+
+  const pickInfos = deck.pickObjects({x: 0, y: 0, width: 500, height: 550});
+  expect(pickInfos.length, 'picks the point').toBe(1);
+  const [info] = pickInfos;
+  expect(info.index, 'index is the feature index').toBe(1);
+  expect(info.color, 'returns the picking color').toBeInstanceOf(Uint8Array);
+  expect(
+    info.sourceLayer!.decodePickingColor(info.color!),
+    'color decodes to the sublayer index'
+  ).toBe(0);
+  expect(deck.pickObject({x: 250, y: 275})?.color, 'matches pickObject').toEqual(info.color);
+
+  deck.finalize();
+});
 
 function updateDeckProps(deck: Deck, props: DeckProps): Promise<void> {
   return new Promise(resolve => {

@@ -82,7 +82,11 @@ components take the same type parameters as the class:
   />
   ```
 
-The types need TypeScript 5.3 or later.
+- Every layer component takes `beforeId` and `slot`, which the Mapbox and MapLibre overlays read
+  in interleaved mode, with no type argument: `<PathLayer id="trails" beforeId="labels" />`. Other
+  roots ignore them. The type is `MapLayerProps` from `@deck.gl/react`.
+
+The types need TypeScript 5.3 or later. Before TypeScript 6.0, also set `skipLibCheck: true` in your `tsconfig.json`.
 
 ## Effects
 
@@ -130,6 +134,10 @@ React DevTools shows each component under the class's `layerName`, or its class 
 The factories call `new Class(props)`. A class whose constructor takes other arguments, as
 `new PostProcessEffect(definition, options)` does, has no factory: create the instance yourself and
 render it with a [native element](native-elements.md).
+
+## Limitations
+
+- deck.gl receives JSX children, and the props rendered with them, in a task after React commits the render. Code that draws or captures each frame right after a render, such as a video exporter, should pass its layers, views and widgets as `DeckGL` props, such as [`layers`](../core/deck.md#layers), with no JSX children. deck.gl then receives them in that commit. See [#11748](https://github.com/visgl/deck.gl/issues/11748).
 
 ## Source
 

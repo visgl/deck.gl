@@ -10,10 +10,11 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters,
   type Viewport
 } from '@deck.gl/core';
-import {Buffer, type RenderPass} from '@luma.gl/core';
+import {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 import type {DrawCommandBuffer} from '@luma.gl/graph/api';
 
@@ -183,6 +184,9 @@ fn blendHighlightColor(color: vec4<f32>) -> vec4<f32> {
  */
 export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProps> {
   static override layerName = 'FilteredScatterplotLayer';
+
+  /** The point model, style uniforms, and staging state. */
+  declare state: FilteredScatterplotLayerState;
   static override defaultProps = {
     data: {type: 'object', value: null, optional: true},
     commandIndex: 0,
@@ -244,7 +248,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
     if (props.drawCommands !== oldProps.drawCommands) {
       assertNonIndexedDrawCommands(props.drawCommands);
     }
-    const {model} = this.state as FilteredScatterplotLayerState;
+    const {model} = this.state;
     if (model && (props.positions !== oldProps.positions || props.pointIds !== oldProps.pointIds)) {
       model.setBindings({positions: props.positions, pointIds: props.pointIds});
     }
@@ -259,7 +263,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
 
   /** Reveals a staged layer after every layer in a related resource revision is ready. */
   reveal(): void {
-    if (!(this.state as FilteredScatterplotLayerState).staged) {
+    if (!this.state.staged) {
       return;
     }
     this.setState({staged: false});
@@ -267,18 +271,13 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
   }
 
   override getModels(): Model[] {
-    const model = (this.state as FilteredScatterplotLayerState).model;
+    const model = this.state.model;
     return model ? [model] : [];
   }
 
-  override draw({
-    renderPass,
-    shaderModuleProps
-  }: {
-    renderPass: RenderPass;
-    shaderModuleProps?: {picking?: {isActive?: number | boolean}};
-  }): void {
-    const {model, styleUniforms, staged} = this.state as FilteredScatterplotLayerState;
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, shaderModuleProps} = opts;
+    const {model, styleUniforms, staged} = this.state;
     if (staged) {
       return;
     }
@@ -304,7 +303,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
       ])
     );
     model.setInstanceCount(0);
-    if (model.draw(renderPass)) {
+    if (model.draw(renderPass, this.getModelDrawOptions(model, opts))) {
       this.props.drawCommands.draw(renderPass, this.props.commandIndex ?? 0);
     }
   }
@@ -314,7 +313,7 @@ export class FilteredScatterplotLayer extends Layer<FilteredScatterplotLayerProp
   }
 
   override finalizeState(context: LayerContext): void {
-    const state = this.state as FilteredScatterplotLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.styleUniforms?.destroy();
     this.setState({

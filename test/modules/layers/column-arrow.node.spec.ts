@@ -3,6 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {expect, test, vi} from 'vitest';
+import type {RenderPass} from '@luma.gl/core';
+import type {
+  GPUVectorModel,
+  GPUVectorModelDrawBatchesOptions,
+  GPUVectorModelInputs
+} from '@luma.gl/engine';
 import {NullDevice} from '@luma.gl/core/test-utils';
 import {Field, FixedSizeList, Float64, Float32, vectorFromArray} from 'apache-arrow';
 import {ColumnLayerColumns} from '../../../modules/layers/src/column-layer/column-layer-columns';
@@ -65,4 +71,44 @@ test('Column rejects mismatched chunk structures even when lengths match', async
   expect(columns.length).toBe(0);
   columns.destroy();
   device.destroy();
+});
+
+test('LayerColumns limits instances against each physical batch and keeps the row offsets', async () => {
+  const device = new NullDevice({});
+  const columns = new ColumnLayerColumns(device);
+  const pass = device.beginRenderPass({});
+  try {
+    const failed = vi.fn();
+    await columns.update(
+      {...props(), getPosition: positions().concat(positions(), positions())},
+      () => {},
+      failed
+    );
+    expect(failed).not.toHaveBeenCalled();
+    const setInstanceCount = vi.fn();
+    const drawBatches = vi.fn(
+      (_pass: RenderPass, {onBatch}: GPUVectorModelDrawBatchesOptions<GPUVectorModelInputs>) => {
+        for (const [batchIndex, rowIndexOffset] of [0, 2, 4].entries()) {
+          onBatch?.({batchIndex, rowIndexOffset, rowCount: 2, data: {}});
+        }
+        return true;
+      }
+    );
+    const model = {instanceCount: 1, setInstanceCount, drawBatches, setAttributeVectors: vi.fn()};
+    const onBatch = vi.fn();
+    const drawOptions = {pipelineParameters: {depthWriteEnabled: false}};
+    columns.draw(model as unknown as GPUVectorModel, pass, onBatch, drawOptions, 3);
+
+    expect(setInstanceCount.mock.calls).toEqual([[2], [1], [0]]);
+    expect(onBatch.mock.calls).toEqual([
+      [0, 2],
+      [2, 2],
+      [4, 2]
+    ]);
+    expect(drawBatches).toHaveBeenCalledWith(pass, expect.anything(), drawOptions);
+  } finally {
+    pass.end();
+    columns.destroy();
+    device.destroy();
+  }
 });

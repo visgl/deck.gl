@@ -16,23 +16,21 @@ const defaultSpyFactory: SpyFactory = (obj, method) => vi.spyOn(obj, method as n
 /** Default reset for vitest spies - restores original implementation */
 const defaultResetSpy: ResetSpy = spy => spy.mockRestore?.();
 
-export function testLayer<LayerT extends Layer>(
-  opts: Omit<TestLayerOptions<LayerT>, 'createSpy' | 'resetSpy'> & {
-    createSpy?: SpyFactory;
-    resetSpy?: ResetSpy;
-  }
-) {
+/**
+ * Initialize and updates a layer over a sequence of scenarios (test cases).
+ * Spies default to `vi.spyOn` and are restored after each test case.
+ */
+export function testLayer<LayerT extends Layer>(opts: TestLayerOptions<LayerT>) {
   const createSpy = opts.createSpy || defaultSpyFactory;
   const resetSpy = opts.resetSpy || defaultResetSpy;
   return testLayerCore({...opts, createSpy, resetSpy});
 }
 
-export function testLayerAsync<LayerT extends Layer>(
-  opts: Omit<TestLayerOptions<LayerT>, 'createSpy' | 'resetSpy'> & {
-    createSpy?: SpyFactory;
-    resetSpy?: ResetSpy;
-  }
-) {
+/**
+ * Initialize and updates a layer over a sequence of scenarios (test cases), waiting for async
+ * updates. Spies default to `vi.spyOn` and are restored after each test case.
+ */
+export function testLayerAsync<LayerT extends Layer>(opts: TestLayerOptions<LayerT>) {
   const createSpy = opts.createSpy || defaultSpyFactory;
   const resetSpy = opts.resetSpy || defaultResetSpy;
   return testLayerAsyncCore({...opts, createSpy, resetSpy});

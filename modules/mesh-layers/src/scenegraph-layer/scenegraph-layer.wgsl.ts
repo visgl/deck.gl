@@ -70,7 +70,12 @@ fn vertexMain(
   );
 
   let scenePosition = (scenegraph.sceneModelMatrix * vec4<f32>(vertexPosition, 1.0)).xyz;
-  let worldNormal = instanceModelMatrix * (scenegraph.sceneModelMatrix * vec4<f32>(normal, 0.0)).xyz;
+  let sceneLinearTransform = mat3x3<f32>(
+    scenegraph.sceneModelMatrix[0].xyz,
+    scenegraph.sceneModelMatrix[1].xyz,
+    scenegraph.sceneModelMatrix[2].xyz
+  );
+  let worldNormal = normalTransform_direction(instanceModelMatrix * sceneLinearTransform, normal);
 
   let originalSize = project_meter_size_to_pixel(scenegraph.sizeScale);
   let clampedSize = clamp(originalSize, scenegraph.sizeMinPixels, scenegraph.sizeMaxPixels);

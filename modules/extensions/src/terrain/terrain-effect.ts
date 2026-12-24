@@ -28,7 +28,7 @@ export class TerrainEffect implements Effect {
 
   /** true if picking in the current pass */
   private isPicking: boolean = false;
-  /** Picking reuses the terrain availability of the frame it picks from. */
+  /** Whether the current color or picking pass has a surface. The depth pass follows its pick. */
   private hasTerrain: boolean = false;
   /** true if should use in the current pass */
   private isDrapingEnabled: boolean = false;
@@ -81,11 +81,17 @@ export class TerrainEffect implements Effect {
     );
 
     const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
-    if (!isPicking) {
-      this.hasTerrain = terrainLayers.length > 0;
-    }
-    if (terrainLayers.length === 0) {
-      if (!isPicking) {
+    this.hasTerrain = terrainLayers.length > 0;
+    if (!this.hasTerrain) {
+      // A view filter can hide terrain for just one canvas. Only release the shared
+      // targets when no visible terrain primitive remains in the whole scene.
+      if (
+        !isPicking &&
+        !opts.layers.some(
+          layer =>
+            !layer.isComposite && layer.props.visible && layer.props.operation.includes('terrain')
+        )
+      ) {
         this._releaseTerrainTargets();
       }
       return;
@@ -123,7 +129,8 @@ export class TerrainEffect implements Effect {
     }
 
     const terrainDrawMode = this.hasTerrain ? getTerrainDrawMode(layer) : undefined;
-    const terrainCover = this.isDrapingEnabled ? (this.terrainCovers.get(layer.id) ?? null) : null;
+    const terrainCover =
+      this.isDrapingEnabled && this.hasTerrain ? (this.terrainCovers.get(layer.id) ?? null) : null;
 
     // Communicate cover FBO availability to getLayerParameters for blend factor selection
     if (this.isPicking && layer.props.operation.includes('terrain')) {
@@ -145,6 +152,9 @@ export class TerrainEffect implements Effect {
   }
 
   cleanup({deck}: EffectContext): void {
+    this.terrainPass.cleanup();
+    this.terrainPickingPass.cleanup();
+
     if (this.dummyHeightMap) {
       this.dummyHeightMap.destroy();
       this.dummyHeightMap = undefined;
@@ -156,6 +166,7 @@ export class TerrainEffect implements Effect {
     deck._removeDefaultShaderPlugin(terrainPlugin);
   }
 
+  /** Release the height map and covers when terrain leaves the scene. */
   private _releaseTerrainTargets(): void {
     this.heightMap?.reset();
     for (const terrainCover of this.terrainCovers.values()) {
@@ -268,6 +279,7 @@ export class TerrainEffect implements Effect {
     const idsToRemove: string[] = [];
     for (const [id, terrainCover] of this.terrainCovers) {
       if (!terrainCover.isActive) {
+        terrainCover.delete();
         idsToRemove.push(id);
       }
     }
@@ -277,9 +289,10 @@ export class TerrainEffect implements Effect {
   }
 }
 
-// A live layer can keep its previous state after its extensions change.
+/** Ignore stale draw modes left on a live layer after its terrain extension is removed. */
 function getTerrainDrawMode(layer: Layer): 'drape' | 'offset' | undefined {
   if (
+    layer.state.terrainDrawMode &&
     layer.props.extensions.some(
       extension =>
         (extension.constructor as typeof LayerExtension).extensionName === 'TerrainExtension'

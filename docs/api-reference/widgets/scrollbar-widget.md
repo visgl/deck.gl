@@ -23,7 +23,7 @@ import '@deck.gl/widgets/stylesheet.css';
 const data = Array.from({length: 1000}, (_, i) => [i * 100, 0]);
 
 new Deck({
-  views: new OrthographicView({'ortho'}),
+  views: new OrthographicView({id: 'ortho'}),
   controller: {scrollZoom: false},
   initialViewState: {
     target: [0, 0, 0],
@@ -66,7 +66,7 @@ type Point = [x: number, y: number];
 const data = Array.from({length: 1000}, (_, i) => [i * 100, 0] as Point);
 
 new Deck({
-  views: new OrthographicView({'ortho'}),
+  views: new OrthographicView({id: 'ortho'}),
   controller: {scrollZoom: false},
   initialViewState: {
     target: [0, 0, 0],
@@ -103,7 +103,7 @@ import React from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {ScrollbarWidget} from '@deck.gl/react/widgets';
 import {OrthographicView} from '@deck.gl/core';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import '@deck.gl/widgets/stylesheet.css';
 
 type Point = [x: number, y: number];
@@ -113,22 +113,20 @@ const data = Array.from({length: 1000}, (_, i) => [i * 100, 0] as Point);
 function App() {
   return (
     <DeckGL
-      views={new OrthographicView({'ortho'})}
+      views={new OrthographicView({id: 'ortho'})}
       controller={{scrollZoom: false}}
       initialViewState={{
         target: [0, 0, 0],
         zoom: 0
       }}
-      layers={[
-        new ScatterplotLayer<Point>({
-          id: 'points',
-          data,
-          getPosition: d => d,
-          getRadius: 20,
-          getFillColor: [200, 0, 80]
-        })
-      ]}
     >
+      <ScatterplotLayer<Point>
+        id="points"
+        data={data}
+        getPosition={d => d}
+        getRadius={20}
+        getFillColor={[200, 0, 80]}
+      />
       <ScrollbarWidget
         viewId="ortho"
         contentBounds={[

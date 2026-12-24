@@ -55,17 +55,17 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   geometry.worldPosition = attributes.instancePositions;
   geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + column.rowIndexOffset);
 
-  let isStroke = column.isStroke > 0.5;
+  let isStroke = column.isStroke != 0;
   let baseColor = select(attributes.instanceFillColors, attributes.instanceLineColors, isStroke);
   let rotationMatrix = getRotationMatrix(column.angle);
 
   var elevation = 0.0;
   var strokeOffsetRatio = 1.0;
 
-  if (column.extruded > 0.5) {
+  if (column.extruded != 0) {
     elevation =
       attributes.instanceElevations * (attributes.positions.z + 1.0) / 2.0 * column.elevationScale;
-  } else if (column.stroked > 0.5) {
+  } else if (column.stroked != 0) {
     let widthPixels = clamp(
       project_unit_size_to_pixel(attributes.instanceStrokeWidths * column.widthScale, column.widthUnits),
       column.widthMinPixels,
@@ -108,7 +108,7 @@ fn vertexMain(attributes: Attributes) -> Varyings {
 
   varyings.position = projected.clipPosition;
   varyings.color = vec4<f32>(
-    select(baseColor.rgb, lightColor, column.extruded > 0.5 && !isStroke),
+    select(baseColor.rgb, lightColor, column.extruded != 0 && !isStroke),
     baseColor.a * layer.opacity
   );
 
@@ -144,17 +144,17 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   geometry.worldPosition = attributes.instancePositions;
   geometry.pickingColor = picking_getPickingColorFromIndex(attributes.instanceIndex + column.rowIndexOffset);
 
-  let isStroke = column.isStroke > 0.5;
+  let isStroke = column.isStroke != 0;
   let baseColor = select(attributes.instanceFillColors, attributes.instanceLineColors, isStroke);
   let rotationMatrix = getRotationMatrix(column.angle);
 
   var elevation = 0.0;
   var strokeOffsetRatio = 1.0;
 
-  if (column.extruded > 0.5) {
+  if (column.extruded != 0) {
     elevation =
       attributes.instanceElevations * (attributes.positions.z + 1.0) / 2.0 * column.elevationScale;
-  } else if (column.stroked > 0.5) {
+  } else if (column.stroked != 0) {
     let widthPixels = clamp(
       project_unit_size_to_pixel(attributes.instanceStrokeWidths * column.widthScale, column.widthUnits),
       column.widthMinPixels,
@@ -204,7 +204,7 @@ fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
   fragmentGeometry.uv = geometry.uv;
 
   var fragColor = varyings.color;
-  if (column.extruded > 0.5 && column.isStroke < 0.5) {
+  if (column.extruded != 0 && column.isStroke == 0) {
     // WebGPU's screen-space Y axis reverses the derivative orientation used by GLSL flat shading.
     let normal = normalize(cross(dpdy(varyings.positionCommonspace.xyz), dpdx(varyings.positionCommonspace.xyz)));
     fragColor = vec4<f32>(
