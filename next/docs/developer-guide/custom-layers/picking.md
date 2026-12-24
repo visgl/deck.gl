@@ -188,4 +188,28 @@ void main(void) {
 }
 ```
 
+In WGSL, return `picking_getFragmentOutput` in a picking pass. It returns the picking color, or the depth of the fragment when the application picks with `unproject3D: true`. The second argument is the `@builtin(position)` input of the fragment shader.
+
+```
+@fragment
+
+fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
+
+  if (picking.isActive > 0.5) {
+
+    if (!picking_isColorValid(varyings.pickingColor)) {
+
+      discard;
+
+    }
+
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
+
+  }
+
+  ...
+
+}
+```
+
 For more details refer to luma.gl's [`Picking Module`](https://github.com/visgl/luma.gl/blob/8.5-release/modules/shadertools/docs/api-reference/core-shader-modules.md#picking).
