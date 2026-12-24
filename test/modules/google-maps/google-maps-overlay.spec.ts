@@ -65,6 +65,20 @@ for (const renderingType of [mapsApi.RenderingType.RASTER, mapsApi.RenderingType
   });
 }
 
+test('GoogleMapsOverlay#overlayPane raster canvas does not block map clicks', async () => {
+  const map = new mapsApi.Map({width: 1, height: 1, longitude: 0, latitude: 0, zoom: 1});
+  // No device: Deck creates the canvas and styles it, as in an application
+  const overlay = new GoogleMapsOverlay({overlayPane: 'floatPane', layers: []});
+  try {
+    overlay.setMap(map);
+    const deck = overlay._deck;
+    await expect.poll(() => deck.isInitialized).toBe(true);
+    expect(deck.getCanvas()?.style.pointerEvents).toBe('none');
+  } finally {
+    overlay.finalize();
+  }
+});
+
 test('GoogleMapsOverlay#constructor', () => {
   const map = new mapsApi.Map({
     width: 1,

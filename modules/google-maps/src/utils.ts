@@ -72,7 +72,7 @@ export function createDeckInstance(
         }
       }
     }),
-    style: props.interleaved ? null : {pointerEvents: 'none'},
+    style: gl ? null : {pointerEvents: 'none'},
     parent: getContainer(pane, props.style),
     views: new MapView({repeat: true}),
     initialViewState: {
