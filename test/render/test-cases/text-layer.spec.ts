@@ -572,6 +572,36 @@ const testCases = [
     goldenImage: './test/render/golden-images/point-label-layer-collision.png'
   },
   {
+    // Two overlapping labels without a background, so the map holds only the glyphs.
+    // Golden: KEPT in solid black. HIDDEN has a lower priority and is not drawn
+    name: 'text-layer-collision',
+    viewState: {
+      target: [0, 0, 0],
+      zoom: 0
+    },
+    views: [new OrthographicView()],
+    layers: [
+      new TextLayer({
+        id: 'labels',
+        data: [
+          {position: [0, -5], text: 'KEPT', priority: 1},
+          {position: [0, 5], text: 'HIDDEN', priority: 0}
+        ],
+        _getFontRenderer: () => fontRenderer,
+        fontFamily: 'Arial',
+        getPosition: d => d.position,
+        getText: d => d.text,
+        getSize: 80,
+        getColor: [0, 0, 0],
+        getCollisionPriority: d => d.priority,
+        extensions: [new CollisionFilterExtension()]
+      })
+    ],
+    // The thin glyph edges blend slightly differently on WebGPU
+    imageDiffOptions: {threshold: 0.98},
+    goldenImage: './test/render/golden-images/text-layer-collision.png'
+  },
+  {
     name: 'text-layer-auto-wrapping',
     viewState: {
       target: [0, 0, 0],
