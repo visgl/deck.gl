@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import React from 'react';
+import React, {useState} from 'react';
 import Link from '@docusaurus/Link';
 import {HtmlClassNameProvider, PageMetadata} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import CodeBlock from '@theme/CodeBlock';
 import Layout from '@theme/Layout';
+import EarthquakeMap from '../components/home/earthquake-map';
 import HeroMap from '../components/home/hero-map';
 import InstallCommand from '../components/home/install-command';
 import styles from './index.module.css';
@@ -35,17 +36,19 @@ function Hero() {
   );
 }
 
-// Lines stay within 35 characters so that the code fits a phone.
-const sqlCode = `new ScatterplotLayer({
+// Lines of code stay within 35 characters so that they fit a phone.
+
+/** Returns the code for earthquakes of a magnitude and up. */
+const getSqlCode = magnitude => `new ScatterplotLayer({
   data: earthquakes,
   query: \`SELECT *
-    WHERE magnitude >= 6.4\`,
+    WHERE magnitude >= ${magnitude}\`,
   getPosition: {sql: \`FLOAT64x2(
     longitude, latitude)\`},
   radiusUnits: 'pixels',
   getRadius: {sql: \`SCALE_LINEAR(
-    magnitude, DOMAIN(6, 9),
-    RANGE(2, 40))\`},
+    magnitude, DOMAIN(5, 9),
+    RANGE(1, 40))\`},
   getFillColor: {sql:
     \`SCALE_COLOR(depth,
       DOMAIN(0, 150),
@@ -84,10 +87,26 @@ const lightingCode = `new Deck({
   })]
 });`;
 
-/** Shows a capability as a sentence, its code, and a picture of what such code draws in each theme. */
-function Feature({title, module, to, language, code, image, alt, children}) {
+/** Shows the picture for the current theme. */
+function FeaturePicture({image, alt}) {
   const imageUrl = useBaseUrl('/images/home');
 
+  return ['light', 'dark'].map(theme => (
+    <img
+      key={theme}
+      className={styles[theme]}
+      src={`${imageUrl}/${image}-${theme}.webp`}
+      alt={alt}
+      width="1200"
+      height="750"
+      // Skips the picture of the other theme, which is hidden.
+      loading="lazy"
+    />
+  ));
+}
+
+/** Shows a capability as a sentence, its code, and a picture of what such code draws. */
+function Feature({title, module, to, language, code, picture, children}) {
   return (
     <section className={`${styles.section} ${styles.feature}`}>
       <div>
@@ -98,21 +117,49 @@ function Feature({title, module, to, language, code, image, alt, children}) {
         <CodeBlock language={language}>{code}</CodeBlock>
       </div>
       <figure>
-        {['light', 'dark'].map(theme => (
-          <img
-            key={theme}
-            className={styles[theme]}
-            src={`${imageUrl}/${image}-${theme}.webp`}
-            alt={alt}
-            width="1200"
-            height="750"
-            // Skips the picture of the other theme, which is hidden.
-            loading="lazy"
-          />
-        ))}
+        {picture}
         <figcaption>{children}</figcaption>
       </figure>
     </section>
+  );
+}
+
+/** Lets readers change the number in a SQL query, and runs the query on a live map. */
+function SqlFeature() {
+  const [magnitude, setMagnitude] = useState(6.4);
+  const [count, setCount] = useState(2338);
+  const magnitudeText = magnitude.toFixed(1);
+
+  return (
+    <Feature
+      title="Write your accessors in SQL."
+      module="@deck.gl/core"
+      to="/docs/api-reference/core/layer#sql-accessor-inputs"
+      language="js"
+      code={getSqlCode(magnitudeText)}
+      picture={
+        <EarthquakeMap query={`SELECT * WHERE magnitude >= ${magnitudeText}`} onCount={setCount}>
+          <FeaturePicture
+            image="sql"
+            alt="A globe with earthquakes along the western edge of the Pacific, larger for stronger ones and redder for deeper ones"
+          />
+        </EarthquakeMap>
+      }
+    >
+      <label className={styles.slider}>
+        <code>WHERE magnitude &gt;= {magnitudeText}</code>
+        <input
+          type="range"
+          min="5.5"
+          max="8.5"
+          step="0.1"
+          value={magnitude}
+          onChange={event => setMagnitude(Number(event.target.value))}
+        />
+      </label>
+      {count.toLocaleString('en-US')} earthquakes from 1979 to 2019. Red ones are the deepest.{' '}
+      <code>ScatterplotLayer</code>, <code>GlobeView</code>. USGS, Natural Earth.
+    </Feature>
   );
 }
 
@@ -257,26 +304,19 @@ export default function IndexPage() {
         <PageMetadata image="/images/header-bg.jpg" />
         <main className={styles.page}>
           <Hero />
-          <Feature
-            title="Write your accessors in SQL."
-            module="@deck.gl/core"
-            to="/docs/api-reference/core/layer#sql-accessor-inputs"
-            language="js"
-            code={sqlCode}
-            image="sql"
-            alt="A globe with earthquakes along the western edge of the Pacific, larger for stronger ones and redder for deeper ones"
-          >
-            Earthquakes of magnitude 6.4 and up. Red ones are the deepest.{' '}
-            <code>ScatterplotLayer</code>, <code>GlobeView</code>. USGS, Natural Earth.
-          </Feature>
+          <SqlFeature />
           <Feature
             title="Write your map in React."
             module="@deck.gl/react"
             to="/docs/api-reference/react/overview"
             language="jsx"
             code={reactCode}
-            image="react"
-            alt="San Francisco drawn from its street trees, with a BART line crossing it and labels on the Mission and Embarcadero"
+            picture={
+              <FeaturePicture
+                image="react"
+                alt="San Francisco drawn from its street trees, with a BART line crossing it and labels on the Mission and Embarcadero"
+              />
+            }
           >
             San Francisco’s street trees, sized by trunk, and a BART line.{' '}
             <code>ScatterplotLayer</code>, <code>ArcLayer</code>, <code>Html</code>. DataSF, BART.
@@ -287,8 +327,12 @@ export default function IndexPage() {
             to="/docs/developer-guide/shadows"
             language="js"
             code={lightingCode}
-            image="lighting"
-            alt="Lower Manhattan with long afternoon shadows, its old buildings in orange and its new ones in blue"
+            picture={
+              <FeaturePicture
+                image="lighting"
+                alt="Lower Manhattan with long afternoon shadows, its old buildings in orange and its new ones in blue"
+              />
+            }
           >
             Lower Manhattan, lit from where the sun is at 4 pm in October. Old buildings are orange
             and new ones are blue. <code>PolygonLayer</code>, <code>LightingEffect</code>. NYC Open

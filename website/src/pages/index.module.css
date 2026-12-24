@@ -213,6 +213,49 @@
   margin-top: 0.625rem;
 }
 
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--ink);
+}
+
+.slider input {
+  height: 2.75rem;
+  flex: 1;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--ink-muted);
+}
+
+.slider input::-moz-range-track {
+  height: 2px;
+  background: var(--ink-muted);
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: calc(1px - 0.625rem);
+  border-radius: 50%;
+  background: var(--brand);
+  appearance: none;
+}
+
+.slider input::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
 .examples {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

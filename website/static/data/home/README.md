@@ -25,3 +25,8 @@ with open('taxi-data-v1.json.gz', 'wb') as output:
         archive.write(payload)
 PY
 ```
+
+# Landing page earthquakes
+
+- `earthquakes.arrow`: 19,451 earthquakes of magnitude 5.5 and up, from January 1979 to July 2019. The columns are `longitude`, `latitude`, `depth` in kilometers, and `magnitude`. From the [USGS ANSS Comprehensive Earthquake Catalog](https://earthquake.usgs.gov/data/comcat/), which is in the public domain, through the [deck.gl-data earthquakes table](https://github.com/visgl/deck.gl-data/tree/479ec6c4c9788b2e80df9a1fe3e42443208523e2/examples/data-filter).
+- `land.json`: simplified [Natural Earth](https://www.naturalearthdata.com/) 1:50m land, version 3.3.0, in the public domain.
