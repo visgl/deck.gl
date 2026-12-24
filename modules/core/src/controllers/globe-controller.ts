@@ -99,15 +99,13 @@ class GlobeState extends MapState {
       panLongitude,
       ...mapStateOptions
     } = options;
-    // A canonical app position may be just outside a wrapped interval. On [170, 190],
-    // -169 means 191. Drag samples already carry their unwrapped side of the bounds.
-    const {maxBounds, longitude} = mapStateOptions;
-    if (
-      panLongitude == null &&
-      maxBounds &&
-      hasLongitudeBounds(maxBounds) &&
-      Math.abs(longitude) <= 180
-    ) {
+    // Resolve app positions on the bounds' interval, including longitudes several turns
+    // away. On [170, 190], -169 means 191. Drag samples and transition frames already
+    // carry their unwrapped side of the bounds, even when an overshoot passes 180°.
+    const {maxBounds, longitude, constraintContext} = mapStateOptions;
+    const resolveLongitude =
+      panLongitude == null && (!constraintContext || constraintContext.mode === 'hard');
+    if (resolveLongitude && maxBounds && hasLongitudeBounds(maxBounds)) {
       const midpoint = (maxBounds[0][0] + maxBounds[1][0]) / 2;
       if (Math.abs(longitude - midpoint) > 180) {
         mapStateOptions.longitude = alignLongitude(longitude, midpoint);

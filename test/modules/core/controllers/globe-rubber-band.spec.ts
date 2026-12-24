@@ -626,3 +626,50 @@ test.each([-1, 1])(
     controller.finalize();
   }
 );
+
+test.each([350, -350, 710])('GlobeController accepts a periodic app longitude of %s', longitude => {
+  const controller = createController({
+    controller: {
+      maxBounds: [
+        [-170, -80],
+        [170, 80]
+      ]
+    },
+    initialViewState: {longitude}
+  });
+  const expected = longitude > 0 ? -10 : 10;
+  expect(controller.props.longitude).toBeCloseTo(expected, 8);
+  controller.setProps({...controller.props, longitude: -longitude, transitionDuration: 300});
+  advance(controller, 150);
+  expect(controller.props.longitude).toBeCloseTo(0, 8);
+  advance(controller, 150);
+  expect(controller.props.longitude).toBeCloseTo(-expected, 8);
+  controller.finalize();
+});
+
+test('GlobeController rebounds from an overshoot past 180 degrees without changing sides', () => {
+  const controller = createController({
+    controller: {
+      // With an asymmetric inset the elastic center can pass 180 degrees.
+      maxBoundsPadding: {right: 45},
+      maxBounds: [
+        [-178, -80],
+        [178, 80]
+      ]
+    },
+    initialViewState: {longitude: 140, zoom: 1}
+  });
+  controller.handleEvent(gesture('panstart'));
+  controller.handleEvent(gesture('panmove', -250));
+  const overshoot = controller.props.longitude;
+  expect(overshoot).toBeGreaterThan(180);
+  controller.handleEvent(gesture('panend', -250));
+  expect(controller.props.longitude).toBeCloseTo(overshoot, 8);
+  advance(controller, 75);
+  expect(controller.props.longitude).toBeLessThan(overshoot);
+  expect(controller.props.longitude).toBeGreaterThan(140);
+  advance(controller, 225);
+  expect(controller.props.longitude).toBeGreaterThan(140);
+  expect(controller.props.longitude).toBeLessThan(178);
+  controller.finalize();
+});
