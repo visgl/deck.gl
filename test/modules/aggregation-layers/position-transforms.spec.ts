@@ -299,3 +299,10 @@ test('Aggregation bounds in custom views keep one array until the positions chan
     manager.finalize();
   }
 });
+
+test('Aggregation bounds in custom views are null before the layer initializes', () => {
+  // MaskEffect asks for bounds while a layer waits for its coordinate system to load
+  const layer = new GridLayer({data: [[1, 2, 0]], getPosition: (p: number[]) => p});
+  layer.context = {viewport: createViewport('uninitialized-bounds', true, 1000)} as any;
+  expect(layer.getBounds()).toBeNull();
+});

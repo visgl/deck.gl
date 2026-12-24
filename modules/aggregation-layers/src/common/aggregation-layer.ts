@@ -527,7 +527,7 @@ export default abstract class AggregationLayer<
     if (!this.props.dataBounds && preproject) return super.getBounds();
     if (preproject || project.isCustomProjection(viewport)) {
       // `updatePackedBounds` packs them when their inputs change
-      return (this.state.packedBounds as [number[], number[]] | null) ?? null;
+      return (this.state?.packedBounds as [number[], number[]] | null) ?? null;
     }
     return this.props.dataBounds || super.getBounds();
   }
