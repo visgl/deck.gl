@@ -13,6 +13,7 @@ const {getSwcLoaderOptions, rspack} = require('@docusaurus/faster');
 const {resolve} = require('path');
 const {createRequire} = require('node:module');
 const exampleCatalogs = require('./scripts/example-catalogs.cjs');
+const {docsVersion, rehypeCompact, rehypeDocsVersion} = require('./scripts/compact-llm-markdown.cjs');
 const includeV10TestCatalog = exampleCatalogs.some(({id}) => id === 'examples-v10');
 const websiteBaseUrl = process.env.WEBSITE_BASE_URL || '/';
 const websiteBasePathSegments = websiteBaseUrl.split('/').filter(Boolean);
@@ -111,13 +112,14 @@ const config = {
       {
         siteTitle: 'deck.gl',
         siteDescription:
+          `Docs for ${docsVersion}. ` +
           'GPU-powered, highly performant large-scale data visualization. Layers, views, ' +
           'base map integrations (MapLibre, Mapbox, Google Maps, ArcGIS), the @deck.gl/json ' +
           'declarative format, and the developer guide.',
         // Plugin 1.x builds its route tree from base-prefixed Docusaurus paths.
-        // Preserve the configured three levels after the post-build base-path normalization
+        // Preserve the configured two levels after the post-build base-path normalization
         // (scripts/normalize-llm-output.mjs).
-        depth: Math.min(5, 3 + websiteBasePathSegments.length),
+        depth: Math.min(5, 2 + websiteBasePathSegments.length),
         enableDescriptions: true,
         includeOrder: [
           '/docs/get-started/**',
@@ -136,6 +138,9 @@ const config = {
           includeDocs: true,
           includeVersionedDocs: false,
           includeGeneratedIndex: true,
+          beforeDefaultRehypePlugins: [rehypeCompact, rehypeDocsVersion],
+          // Don't pad table cells with spaces.
+          remarkGfm: {tablePipeAlign: false},
           // Exclude the example catalogs.
           excludeRoutes: exampleCatalogs.map(({route}) => `/${route}/**`).map(prefixWebsiteRoute)
         }

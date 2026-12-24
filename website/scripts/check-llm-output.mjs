@@ -1,7 +1,9 @@
+import {createRequire} from 'node:module';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const {docsVersion} = createRequire(import.meta.url)('./compact-llm-markdown.cjs');
 const websiteDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const buildDirectory = path.join(websiteDirectory, 'build');
 const llmsTxtPath = path.join(buildDirectory, 'llms.txt');
@@ -107,6 +109,9 @@ const llmsTxt = readFileSync(llmsTxtPath, 'utf8');
 if (!llmsTxt.startsWith('# deck.gl\n')) {
   fail('llms.txt has an unexpected title');
 }
+if (!llmsTxt.includes(`> Docs for ${docsVersion}.`)) {
+  fail(`llms.txt does not say that it is for ${docsVersion}`);
+}
 const firstSectionHeading = llmsTxt.match(/^## .+$/m)?.[0];
 if (firstSectionHeading !== '## docs') {
   fail(`llms.txt has an unexpected first section: ${firstSectionHeading || 'none'}`);
@@ -162,6 +167,12 @@ for (const markdownPath of [llmsTxtPath, ...markdownFiles]) {
   const relativeMarkdownPath = path.relative(buildDirectory, markdownPath);
   if (markdown.trim().length < 40) {
     fail(`${relativeMarkdownPath} has empty extracted content`);
+  }
+  if (markdownPath !== llmsTxtPath && !markdown.split('\n', 3).includes(docsVersion)) {
+    fail(`${relativeMarkdownPath} does not start with its title and ${docsVersion}`);
+  }
+  if (markdown.includes('Direct link to') || markdown.includes('img.shields.io/badge')) {
+    fail(`${relativeMarkdownPath} contains heading links or badges`);
   }
   if (duplicatedWebsiteBaseUrl && markdown.includes(duplicatedWebsiteBaseUrl)) {
     fail(`${relativeMarkdownPath} contains a duplicated website base path`);
