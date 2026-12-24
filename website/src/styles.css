@@ -40,6 +40,7 @@
 /* Infima repeats some of these for the dark theme, so each selector is needed. */
 :root,
 html[data-theme='dark'],
+.night,
 .footer {
   --ifm-color-primary: var(--link);
   --ifm-color-primary-dark: var(--link-hover);
@@ -69,6 +70,11 @@ html[data-theme='dark'],
 
 html[data-theme='dark'] {
   --ifm-background-surface-color: var(--tile);
+}
+
+.night {
+  color: var(--ink);
+  background: var(--paper);
 }
 
 /* The V and the name read as one logo, larger than the menu beside it. */

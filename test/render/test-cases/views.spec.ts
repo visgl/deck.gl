@@ -32,7 +32,9 @@ const testCases = [
       latitude: 37.751537058389985,
       longitude: -122.42694203247012,
       altitude: 20,
-      bearing: 270
+      bearing: 270,
+      // Looks slightly down, so distant lines do not sit on the pixel boundary at the horizon
+      pitch: -1
     },
     layers: [
       new GeoJsonLayer({

@@ -252,6 +252,10 @@ results asynchronously and return the copy from `getResultValues(channel)`. Set 
 to false while the copy is pending, then call `onUpdate` when it is ready. Rendering
 continues to use the GPU buffers returned by `getResult()`.
 
+`ScreenGridLayer` aggregates again each time the view moves. Set the optional `isDrawable` to
+true when the GPU buffers and a domain are available while `isLoaded` is false. The layer then
+continues to draw its cells, and `getResultDomain()` can return the last known domain.
+
 ### Comparing GPU and CPU aggregation with the same inputs
 
 [`ReadbackAggregator`](./cpu-aggregator.md#readbackaggregator) aggregates GPU column inputs

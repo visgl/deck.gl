@@ -17,12 +17,13 @@ const VIEW_STATE = {
   bearing: 0
 };
 
+/** Side view, rotated so no cell face points along the line of sight and draws as a sliver. */
 const VIEW_STATE_SIDE = {
   latitude: 37.751537058389985,
   longitude: -122.42694203247012,
   zoom: 11.5,
   pitch: 80,
-  bearing: 0
+  bearing: 30
 };
 
 const PROPS = {
