@@ -67,11 +67,16 @@ _300,000 particles moved through NOAA GFS wind by a WebGPU compute shader, and d
   `@deck.gl/widgets`, draws a legend for the color scales of the visible layers.
 
 ```js
+import {ScatterplotLayer} from '@deck.gl/layers';
+import {POWER} from '@math.gl/sql/math-functions';
+
 new ScatterplotLayer({
   data: earthquakes, // Arrow table
   query: 'SELECT * WHERE magnitude >= 5',
+  sqlFunctions: [POWER], // functions that are not built in
   getPosition: {sql: 'FLOAT64x2(longitude, latitude)'},
   getRadius: {sql: 'POWER(2, magnitude)'},
+  radiusScale: 1000,
   getFillColor: {sql: "SCALE_COLOR(depth, DOMAIN(0, 150), PALETTE('blues'))"}
 });
 ```
