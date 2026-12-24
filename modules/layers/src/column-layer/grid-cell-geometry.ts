@@ -10,6 +10,7 @@ import {CubeGeometry, Geometry} from '@luma.gl/engine';
  * zero-height cell and draw some of those cells dark.
  */
 export default class GridCellGeometry extends Geometry {
+  /** Creates the geometry. `id` names it for debugging. */
   constructor(props: {id?: string} = {}) {
     const cube = new CubeGeometry();
     const normals = cube.attributes.NORMAL!.value;
