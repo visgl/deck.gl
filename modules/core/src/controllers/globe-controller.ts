@@ -99,6 +99,20 @@ class GlobeState extends MapState {
       panLongitude,
       ...mapStateOptions
     } = options;
+    // A canonical app position may be just outside a wrapped interval. On [170, 190],
+    // -169 means 191. Drag samples already carry their unwrapped side of the bounds.
+    const {maxBounds, longitude} = mapStateOptions;
+    if (
+      panLongitude == null &&
+      maxBounds &&
+      hasLongitudeBounds(maxBounds) &&
+      Math.abs(longitude) <= 180
+    ) {
+      const midpoint = (maxBounds[0][0] + maxBounds[1][0]) / 2;
+      if (Math.abs(longitude - midpoint) > 180) {
+        mapStateOptions.longitude = alignLongitude(longitude, midpoint);
+      }
+    }
     mapStateOptions.normalize = false;
     super(mapStateOptions);
 
@@ -257,14 +271,7 @@ class GlobeState extends MapState {
       }
     }
 
-    if (maxBounds && hasLongitudeBounds(maxBounds)) {
-      // Move a [-180, 180] longitude that names a place inside the bounds onto their interval:
-      // -175 on [170, 190] is 185. Drags and flings past the bounds keep their unwrapped side.
-      const longitude = maxBounds[0][0] + mod(props.longitude - maxBounds[0][0], 360);
-      if (Math.abs(props.longitude) <= 180 && longitude <= maxBounds[1][0]) {
-        props.longitude = longitude;
-      }
-    } else if (props.longitude < -180 || props.longitude > 180) {
+    if (!hasLongitudeBounds(maxBounds) && (props.longitude < -180 || props.longitude > 180)) {
       props.longitude = mod(props.longitude + 180, 360) - 180;
     }
     if (props.bearing < -180 || props.bearing > 180) {
@@ -546,9 +553,14 @@ export default class GlobeController extends Controller<MapState> {
               navigation === 'map'
                 ? constrainMapLatitude(latitude, viewportProps.latitude)
                 : clamp(latitude, -90, 90);
-            interpolator = new GlobeInertiaInterpolator({
-              targetLongitude: hasLongitudeBounds(maxBounds) ? undefined : endLongitude
-            });
+            if (maxBounds && hasLongitudeBounds(maxBounds)) {
+              // Clamp before handing the target to the transition. A long fling could
+              // otherwise be mistaken for a wrapped app position on the opposite edge.
+              endLongitude = clamp(endLongitude, maxBounds[0][0], maxBounds[1][0]);
+              interpolator = new GlobeInertiaInterpolator({});
+            } else {
+              interpolator = new GlobeInertiaInterpolator({targetLongitude: endLongitude});
+            }
           } else {
             // Spin around one fixed axis so position and up stay in the same
             // rigid camera frame through poles and across the antimeridian.

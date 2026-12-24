@@ -575,3 +575,54 @@ test('GlobeController preserves globe scale throughout a longitude-bounded fling
   );
   controller.finalize();
 });
+
+test.each([-1, 1])(
+  'GlobeController clamps a wrapped position to the nearer edge on interval %s',
+  direction => {
+    const midpoint = 180 * direction;
+    const controller = createController({
+      controller: {
+        maxBounds: [
+          [midpoint - 10, -20],
+          [midpoint + 10, 20]
+        ]
+      },
+      initialViewState: {longitude: midpoint}
+    });
+    // On [170, 190], a position at -169 is just past 190. Mirror it on [-190, -170].
+    const canonical = settle(controller, {...controller.props, longitude: -169 * direction});
+    const unwrapped = settle(controller, {...controller.props, longitude: 191 * direction});
+    expect(canonical.longitude * direction).toBeGreaterThan(180);
+    expect(canonical.longitude).toBeCloseTo(unwrapped.longitude, 8);
+    controller.finalize();
+  }
+);
+
+test.each([-1, 1])(
+  'GlobeController keeps the side of a long fling away from a wrapped edge %s',
+  direction => {
+    let now = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const midpoint = 180 * direction;
+    const controller = createController({
+      controller: {
+        inertia: 900,
+        maxBounds: [
+          [midpoint - 10, -20],
+          [midpoint + 10, 20]
+        ]
+      },
+      initialViewState: {longitude: midpoint}
+    });
+    controller.handleEvent(gesture('panstart'));
+    controller.handleEvent(gesture('panmove', 50 + direction * 5));
+    now = 16;
+    controller.handleEvent(gesture('panmove', 50 + direction * 140));
+    const releaseLongitude = controller.props.longitude * direction;
+    controller.handleEvent(gesture('panend', 50 + direction * 140));
+    advance(controller, 900);
+    expect(controller.props.longitude * direction).toBeLessThan(releaseLongitude);
+    expect(controller.props.longitude * direction).toBeGreaterThanOrEqual(170);
+    controller.finalize();
+  }
+);
