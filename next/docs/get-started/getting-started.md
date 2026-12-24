@@ -1,113 +1,398 @@
-# Installing and Running Examples
+# Get started
 
 deck.gl 10.0 (prerelease)
 
-## Installation
+Run the deck.gl examples, then build a map of your own.
 
-To install the deck.gl framework:
+Already use deck.gl? Read [What's new in v10](https://deck.gl/next/docs/whats-new.md#deckgl-v10).
 
-```
-npm install deck.gl --save
-```
+* [Run the examples](#running-the-examples)
+* [Build a map](#build-a-map)
+* [Install only the packages you need](#selectively-install-dependencies)
 
-or
+![Hexagon columns over Great Britain, tallest around London](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/3d-heatmap.webp)
 
-```
-yarn add deck.gl
-```
+Road accidents in Great Britain, from the `3d-heatmap` example. `HexagonLayer`. DATA.GOV.UK, OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.
 
-The [deck.gl](https://www.npmjs.com/package/deck.gl) module includes all deck.gl features and their dependencies. If you want to selectively install a subset of the features, see the [Dependencies](#selectively-install-dependencies) section below.
+## Run the examples
 
-## Running the Examples
+The deck.gl repository has more than 70 examples that you can run, change, and copy.
 
-The deck.gl repository contains an [examples folder](https://github.com/visgl/deck.gl/tree/master/examples) with a selection of small, standalone examples that could be good starting points for your application.
+### 1. Download the examples
 
-You should be able to copy these folders to your preferred locations, and get them running simply as follows:
-
-Clone the deck.gl repo, if you haven't already
+If you don't have [Git](https://git-scm.com) and [Node.js](https://nodejs.org), install them first. Then run this command in a terminal:
 
 ```
-git clone git@github.com:visgl/deck.gl.git
+git clone --branch 10.0-release --depth 1 https://github.com/visgl/deck.gl.git
 ```
 
-For most consistent results, it is recommended that you check out the latest release branch (e.g. `8.0-release`) instead of `master` when running examples.
+### 2. Start an example
+
+Go to the folder of an example, install its packages, and start it:
 
 ```
-git checkout 8.0-release
-```
-
-Change directory to the example you are interested in, e.g.
-
-```
-cd deck.gl/examples/get-started/pure-js/basic
-```
-
-Then install dependencies using the installer of your choice:
-
-```
+cd deck.gl/examples/website/3d-heatmap
 npm install
-# or
-yarn
-```
-
-and then running using:
-
-```
 npm start
 ```
 
-If the example uses a mapbox base map you need a [Mapbox access token](https://deck.gl/next/docs/get-started/using-with-map.md)
+The example opens in your browser. You see the map from the top of this page.
+
+### 3. Try more examples
+
+Each folder is a separate project. Go to another folder, then run `npm install` and `npm start` again.
+
+* ![Taxi trips glowing on the streets of lower Manhattan](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/trips.webp) `website/trips`
+* ![Arcs from Los Angeles across the United States](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/arc.webp) `website/arc`
+* ![A mountain in 3D with satellite imagery](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/terrain.webp) `website/terrain`
+* ![Vancouver city blocks as columns](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/geojson.webp) `website/geojson`
+* ![Orange and red areas over a map of the United States](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/contour.webp) `website/contour`
+* ![Arcs from London to other airports](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/basic.webp) `get-started/pure-js/basic`
+
+NYC Taxi and Limousine Commission, US Census Bureau, Mapterhorn, VersaTiles, City of Vancouver, The New York Times, Natural Earth, OpenStreetMap contributors, OpenMapTiles, OpenFreeMap.
+
+| Folder | What it has |
+| - | - |
+| `website` | The examples from the [deck.gl website](https://deck.gl/examples) |
+| `get-started/pure-js` | Small JavaScript projects, most with a base map |
+| `get-started/react` | The same kind of projects in React |
+| `get-started/scripting` | Single HTML files that open in a browser without an install |
+
+### 4. Use an example in your own project
+
+Copy its folder out of the repository, then change the code and the data.
+
+### Map keys
+
+Most examples don't need a key. The Mapbox and Google Maps examples do. On macOS or Linux, set the key before you start one of them:
 
 ```
-export MapboxAccessToken={Your Token Here} && npm start
+export MapboxAccessToken=YOUR_TOKEN
+export GoogleMapsAPIKey=YOUR_KEY
 ```
 
-If you want to build the example against the latest deck.gl source code in the cloned repo (rather than the published version of deck.gl listed in the examples `package.json`)
+The HTML files in `get-started/scripting` don't read these variables. Open the example's `index.html` and replace the placeholder with your key.
+
+To get a key, read [Base maps](https://deck.gl/next/docs/get-started/using-with-map.md).
+
+## Build a map
+
+Draw the past month's earthquakes in a new project.
+
+Choose **JavaScript** or **React**. To skip the install, choose **HTML file**.
+
+![Earthquakes as orange circles along Indonesia, the Philippines and Papua New Guinea](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/earthquakes.webp)
+
+Magnitude 4.5 and up, in the month before December 23, 2026. `GeoJsonLayer`. USGS, Natural Earth.
+
+* JavaScript
+* React
+* HTML file
+
+### 1. Create a project
+
+If you don't have [Node.js](https://nodejs.org), install it first. Then run these commands in a terminal:
 
 ```
-npm run start-local
+npm create vite@latest my-map -- --template vanilla --no-interactive
+cd my-map
+npm install deck.gl
 ```
 
-> The examples on the `master` branch are updated to use features from the latest, unreleased version of deck.gl. If some example doesn't work using `npm start` it can be worth trying `npm run start-local`.
+### 2. Add the code
 
-> While all examples support `npm run start-local`, there are some caveats when running against local source. Most importantly, you must make sure to run `npm install` or `yarn` in the deck.gl root folder before running `npm run start-local` in an example folder.
+In the `my-map` folder, open `src/main.js`. Replace everything in the file with this code:
 
-## Selectively Install Dependencies
-
-A family of NPM modules are published as part of the deck.gl framework. The following tree shows their scope and dependencies:
-
-* `@deck.gl/core` - Core module that handles the GPU rendering pipeline, data management, and user interaction
-
-  * `@deck.gl/layers` - Primitive layers that are the building blocks of all visualizations
-
-    * `@deck.gl/aggregation-layers` - Advanced layers that aggregate data into alternative representations, e.g. heatmap, contour, hex bins, etc.
-    * `@deck.gl/geo-layers` - Additional layers that handle geospatial use cases and GIS formats.
-    * `@deck.gl/mesh-layers` - Additional layers that render 3D meshes and [scene graphs](https://en.wikipedia.org/wiki/Scene_graph).
-
-  * `@deck.gl/json` - Declarative interface that supports specifying deck.gl layers and views using a JSON format.
-
-  * `@deck.gl/mapbox` - An integration with the [Mapbox custom layer](https://deck.gl/next/docs/api-reference/mapbox/overview.md) API.
-
-  * `@deck.gl/maplibre` - An integration with the [MapLibre GL JS custom layer](https://deck.gl/next/docs/api-reference/maplibre/overview.md) API.
-
-  * `@deck.gl/react` - React wrapper of deck.gl.
-
-  * `@deck.gl/widgets` - Useful UI components.
-
-  * `@deck.gl/test-utils` - Testing utilities.
-
-For example, to render a `PointCloudLayer`, you may install:
+src/main.js
 
 ```
-yarn add @deck.gl/core @deck.gl/layers
+import {Deck, GeoJsonLayer} from 'deck.gl';
+
+new Deck({
+  // Where the map starts
+  initialViewState: {longitude: 125, latitude: 8, zoom: 3},
+  // Drag to move, scroll to zoom
+  controller: true,
+  // Fill the page, with a dark background
+  style: {inset: 0, background: '#0c0f20'},
+  // What to draw, from bottom to top
+  layers: [
+    new GeoJsonLayer({
+      id: 'land',
+      data: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson',
+      stroked: false,
+      getFillColor: [44, 56, 112]
+    }),
+    new GeoJsonLayer({
+      id: 'earthquakes',
+      data: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson',
+      stroked: false,
+      pointRadiusUnits: 'pixels',
+      // Each step in magnitude doubles the radius
+      getPointRadius: quake => 2 ** (quake.properties.mag - 2),
+      getFillColor: [255, 179, 87, 160],
+      pickable: true
+    })
+  ],
+  // What to show when someone points at an earthquake
+  getTooltip: ({object}) => object?.properties.title
+});
 ```
 
-To use the `HexagonLayer` with React, you need to install:
+### 3. Open the map
+
+Start the project:
 
 ```
-yarn add @deck.gl/core @deck.gl/layers @deck.gl/aggregation-layers @deck.gl/react
+npm run dev
 ```
 
-While installing submodules separately affords applications the maximum control over the dependencies that it pulls in, the submodule versions are expected to be synchronized manually in order to produce consistent results.
+Open the address that the terminal shows. You see the past month's earthquakes. The data is live, so your map has newer earthquakes than the picture. Drag to move the map, and scroll to zoom. Point at a circle to read its magnitude and place.
 
-The `deck.gl` master module includes all submodules except for `@deck.gl/test-utils`. Most bundling solutions (Webpack, Rollup etc.) offer tree-shaking capabilities that exclude unused exports from a production build.
+### 4. Change the map
+
+In `src/main.js`, find the `earthquakes` layer. Replace its `getFillColor` line with this code. Then save the file.
+
+src/main.js
+
+```
+getFillColor: quake =>
+  quake.geometry.coordinates[2] > 70
+    ? [90, 200, 255, 160]
+    : [255, 179, 87, 160],
+```
+
+Earthquakes deeper than 70 kilometers turn blue. The four numbers in each color are red, green, blue, and opacity. Each one goes from 0 to 255.
+
+### 1. Create a project
+
+If you don't have [Node.js](https://nodejs.org), install it first. Then run these commands in a terminal:
+
+```
+npm create vite@latest my-map -- --template react --no-interactive
+cd my-map
+npm install @deck.gl/react @deck.gl/core @deck.gl/layers
+```
+
+### 2. Add the code
+
+In the `my-map` folder, open `src/App.jsx`. Replace everything in the file with this code:
+
+src/App.jsx
+
+```
+import {DeckGL} from '@deck.gl/react';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
+
+export default function App() {
+  return (
+    <DeckGL
+      // Where the map starts
+      initialViewState={{longitude: 125, latitude: 8, zoom: 3}}
+      // Drag to move, scroll to zoom
+      controller
+      // Dark background
+      style={{background: '#0c0f20'}}
+      // What to show when someone points at an earthquake
+      getTooltip={({object}) => object?.properties.title}
+    >
+      {/* What to draw, from bottom to top */}
+      <GeoJsonLayer
+        id="land"
+        data="https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson"
+        stroked={false}
+        getFillColor={[44, 56, 112]}
+      />
+      <GeoJsonLayer
+        id="earthquakes"
+        data="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson"
+        stroked={false}
+        pointRadiusUnits="pixels"
+        // Each step in magnitude doubles the radius
+        getPointRadius={quake => 2 ** (quake.properties.mag - 2)}
+        getFillColor={[255, 179, 87, 160]}
+        pickable
+      />
+    </DeckGL>
+  );
+}
+```
+
+### 3. Open the map
+
+Start the project:
+
+```
+npm run dev
+```
+
+Open the address that the terminal shows. You see the past month's earthquakes. The data is live, so your map has newer earthquakes than the picture. Drag to move the map, and scroll to zoom. Point at a circle to read its magnitude and place.
+
+### 4. Change the map
+
+In `src/App.jsx`, find the `earthquakes` layer. Replace its `getFillColor` line with this code. Then save the file and reload the page.
+
+src/App.jsx
+
+```
+getFillColor={quake =>
+  quake.geometry.coordinates[2] > 70
+    ? [90, 200, 255, 160]
+    : [255, 179, 87, 160]
+}
+```
+
+Earthquakes deeper than 70 kilometers turn blue. The four numbers in each color are red, green, blue, and opacity. Each one goes from 0 to 255.
+
+### 1. Add the code
+
+Create a file named `index.html`. Paste this code into it:
+
+index.html
+
+```
+<!doctype html>
+<body>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<script>
+const {Deck, GeoJsonLayer} = deck;
+
+new Deck({
+  // Where the map starts
+  initialViewState: {longitude: 125, latitude: 8, zoom: 3},
+  // Drag to move, scroll to zoom
+  controller: true,
+  // Fill the page, with a dark background
+  style: {inset: 0, background: '#0c0f20'},
+  // What to draw, from bottom to top
+  layers: [
+    new GeoJsonLayer({
+      id: 'land',
+      data: 'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_50m_land.geojson',
+      stroked: false,
+      getFillColor: [44, 56, 112]
+    }),
+    new GeoJsonLayer({
+      id: 'earthquakes',
+      data: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson',
+      stroked: false,
+      pointRadiusUnits: 'pixels',
+      // Each step in magnitude doubles the radius
+      getPointRadius: quake => 2 ** (quake.properties.mag - 2),
+      getFillColor: [255, 179, 87, 160],
+      pickable: true
+    })
+  ],
+  // What to show when someone points at an earthquake
+  getTooltip: ({object}) => object?.properties.title
+});
+</script>
+</body>
+```
+
+### 2. Open the map
+
+Open `index.html` in your browser. You see the past month's earthquakes. The data is live, so your map has newer earthquakes than the picture. Drag to move the map, and scroll to zoom. Point at a circle to read its magnitude and place.
+
+### 3. Change the map
+
+In `index.html`, find the `earthquakes` layer. Replace its `getFillColor` line with this code. Then save the file and reload the page.
+
+index.html
+
+```
+getFillColor: quake =>
+  quake.geometry.coordinates[2] > 70
+    ? [90, 200, 255, 160]
+    : [255, 179, 87, 160],
+```
+
+Earthquakes deeper than 70 kilometers turn blue. The four numbers in each color are red, green, blue, and opacity. Each one goes from 0 to 255.
+
+### How an earthquake becomes a circle
+
+A layer draws shapes from your data. This map has a layer for the land and a layer for the earthquakes.
+
+1. The file describes each earthquake.
+
+   ```
+   {
+     properties: {mag: 5.9},
+     geometry: {coordinates: [
+       121.3981, -9.4871, 104.467
+     ]}
+   }
+   ```
+
+2. `getPointRadius` returns a size.
+
+   ```
+   quake => 2 ** (
+     quake.properties.mag - 2
+   )
+
+   // 2 ** 3.9 is 14.9 pixels
+   ```
+
+3. `GeoJsonLayer` draws the circles.
+
+deck.gl calls `getPointRadius` once for each earthquake. The three coordinates are longitude, latitude, and depth in kilometers. To draw other shapes, read [Using layers](https://deck.gl/next/docs/developer-guide/using-layers.md).
+
+## Install only the packages you need
+
+The `deck.gl` package includes every package in the table below except `@deck.gl/test-utils`. To install less, add only the packages you use, all at the same version.
+
+To draw points, lines, and polygons:
+
+```
+npm install @deck.gl/core @deck.gl/layers
+```
+
+To use `HexagonLayer` in React:
+
+```
+npm install @deck.gl/react @deck.gl/core @deck.gl/layers @deck.gl/aggregation-layers
+```
+
+| Package | What it adds | deck.gl packages it needs |
+| - | - | - |
+| `@deck.gl/core` | Views, interaction, and lighting | |
+| `@deck.gl/layers` | Points, lines, arcs, polygons, icons, and text | `core` |
+| `@deck.gl/aggregation-layers` | Heatmaps, hexagons, grids, and contours | `core`, `layers` |
+| `@deck.gl/geo-layers` | Map tiles, 3D tiles, trips, and H3 cells | `core`, `extensions`, `layers`, `mesh-layers` |
+| `@deck.gl/mesh-layers` | 3D models | `core` |
+| `@deck.gl/extensions` | Filters, brushes, and masks for layers | `core` |
+| `@deck.gl/widgets` | Zoom buttons, compass, and other controls | `core` |
+| `@deck.gl/react` | React components | `core` |
+| `@deck.gl/json` | Maps written in JSON | `core` |
+| `@deck.gl/maplibre` | MapLibre base maps | `core` |
+| `@deck.gl/mapbox` | Mapbox base maps | `core` |
+| `@deck.gl/google-maps` | Google Maps base maps | `core` |
+| `@deck.gl/arcgis` | ArcGIS base maps | `core` |
+| `@deck.gl/carto` | Data from CARTO | `core`, `layers`, `aggregation-layers`, `geo-layers`, `extensions` |
+| `@deck.gl/test-utils` | Tools for tests | `core` |
+
+Most bundlers remove the code that your app does not use.
+
+## Next steps
+
+* [Use your own data](https://deck.gl/next/docs/developer-guide/loading-data.md)
+
+  <br />
+
+  Load a file from a URL, or pass an array.
+* [Add a street map](https://deck.gl/next/docs/get-started/using-with-map.md)
+
+  <br />
+
+  Put your layers on MapLibre, Mapbox, or Google Maps.
+* [Try another layer](https://deck.gl/next/docs/api-reference/layers.md)
+
+  <br />
+
+  Draw arcs, paths, icons, and text.
+* [Respond to clicks](https://deck.gl/next/docs/developer-guide/interactivity.md)
+
+  <br />
+
+  Run your own code when someone clicks a circle.

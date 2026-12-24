@@ -11,7 +11,7 @@ What deck.gl is, how data, layers, and views fit together, how to install it, an
 
 ### get-started
 
-- [Installing and Running Examples](https://deck.gl/next/docs/get-started/getting-started.md): Install deck.gl with npm or from a CDN, run the examples, and pick a base map integration.
+- [Get started](https://deck.gl/next/docs/get-started/getting-started.md): Run the deck.gl examples, build a map with JavaScript, React or a single HTML file, and choose which packages to install.
 - [Learning Resources](https://deck.gl/next/docs/get-started/learning-resources.md): Where to learn deck.gl: API reference, developer guide, examples, tutorials and community channels.
 - [Using deck.gl Standalone](https://deck.gl/next/docs/get-started/using-standalone.md): The deck.gl core library and layers have no dependencies on React, Mapbox GL, or MapLibre GL and can be used by any JavaScript application.
 - [Base Maps](https://deck.gl/next/docs/get-started/using-with-map.md): While deck.gl works independently without any map component, when visualizing geospatial datasets, a base map can offer invaluable context for understanding the overlay layers.
