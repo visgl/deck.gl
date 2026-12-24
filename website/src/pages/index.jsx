@@ -4,38 +4,30 @@
 
 import React from 'react';
 import Link from '@docusaurus/Link';
-import {PageMetadata} from '@docusaurus/theme-common';
+import {HtmlClassNameProvider, PageMetadata} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import {usePluginData} from '@docusaurus/useGlobalData';
+import CodeBlock from '@theme/CodeBlock';
 import Layout from '@theme/Layout';
 import HeroMap from '../components/home/hero-map';
+import InstallCommand from '../components/home/install-command';
 import styles from './index.module.css';
 
 const description =
-  'Build interactive maps, globes, and 3D visualizations with deck.gl, an open-source GPU framework for large datasets.';
+  'Maps, globes and 3D scenes from large datasets, drawn on the GPU. Open source, for JavaScript and React.';
 
-/** Introduces deck.gl over the interactive taxi map. */
+/** Introduces deck.gl beside the taxi trips. */
 function Hero() {
-  const previewUrl = useBaseUrl('/examples-v10');
-  const quickstartUrl = useBaseUrl('/docs/get-started/getting-started');
-  const examplesUrl = useBaseUrl('/examples');
-
   return (
-    <section className={styles.hero} aria-labelledby="home-title">
-      <div className={styles.heroCopy}>
-        <a className={styles.previewLink} href={previewUrl}>
-          deck.gl v10 preview <span aria-hidden="true">→</span>
-        </a>
-        <h1 id="home-title">
-          Make big data <span>explorable.</span>
-        </h1>
+    <section className={`night ${styles.hero}`} aria-labelledby="home-title">
+      <div className={styles.words}>
+        <h1 id="home-title">Make big data explorable.</h1>
         <p>{description}</p>
         <div className={styles.actions}>
-          <a className={styles.primaryButton} href={quickstartUrl}>
-            Get started <span aria-hidden="true">→</span>
-          </a>
-          <a className={styles.secondaryButton} href={examplesUrl}>
-            Explore examples
-          </a>
+          <Link className={styles.button} to="/docs/get-started/getting-started">
+            Get started
+          </Link>
+          <Link to="/docs/whats-new">What’s new in v10</Link>
         </div>
       </div>
       <HeroMap />
@@ -43,57 +35,268 @@ function Hero() {
   );
 }
 
-/** Summarizes the framework's core capabilities using the site's standard columns. */
-function Features() {
+// Lines stay within 35 characters so that the code fits a phone.
+const sqlCode = `new ScatterplotLayer({
+  data: earthquakes,
+  query: \`SELECT *
+    WHERE magnitude >= 6.4\`,
+  getPosition: {sql: \`FLOAT64x2(
+    longitude, latitude)\`},
+  getRadius: {sql:
+    \`POWER(2.2, magnitude)\`},
+  getFillColor: {sql:
+    \`SCALE_COLOR(depth,
+      DOMAIN(0, 150),
+      PALETTE('ylorrd'))\`}
+});`;
+
+const reactCode = `<DeckGL viewState={viewState}>
+  <MapView id="map" />
+  <PolygonLayer id="land"
+    data={zipCodes}
+    getPolygon={d => d.contour}
+  />
+  <ScatterplotLayer id="trees"
+    data={trees}
+    getPosition={d => d.position}
+  />
+  <ArcLayer id="bart"
+    data={bartSegments}
+    getSourcePosition={d => d.from}
+    getTargetPosition={d => d.to}
+  />
+</DeckGL>`;
+
+const lightingCode = `new Deck({
+  effects: [new LightingEffect({
+    sun: new _SunLight({
+      timestamp: Date.UTC(
+        2024, 9, 16, 21, 30),
+      castShadows: true
+    })
+  })],
+  layers: [
+    new PolygonLayer({
+      data: buildings,
+      extruded: true,
+      getFillColor: getAgeColor
+    }),
+    new ArcLayer({data: trips})
+  ]
+});`;
+
+/** Shows a capability as a sentence, its code, and a picture of what such code draws. */
+function Feature({title, module, to, language, code, image, alt, children}) {
   return (
-    <section className={`container ${styles.features}`} aria-labelledby="features-title">
-      <h2 id="features-title">Built for exploratory analysis</h2>
-      <div className="row">
-        <div className="col col--6">
-          <h3>Composable layers</h3>
-          <p>
-            Build visualizations from a{' '}
-            <Link to="/docs/api-reference/layers">catalog of layers</Link>, or package and share
-            your own layers.
-          </p>
-        </div>
-        <div className="col col--6">
-          <h3>High-precision GPU rendering</h3>
-          <p>
-            Emulated 64-bit floating-point calculations keep large geospatial datasets accurate,
-            even at street-level zoom.
-          </p>
-        </div>
-        <div className="col col--6">
-          <h3>JavaScript and React</h3>
-          <p>
-            Use deck.gl from vanilla JavaScript or{' '}
-            <Link to="/docs/get-started/using-with-react">React</Link>, with rendering on WebGL2 or
-            WebGPU.
-          </p>
-        </div>
-        <div className="col col--6">
-          <h3>Basemap integration</h3>
-          <p>
-            Run deck.gl on its own or{' '}
-            <Link to="/docs/get-started/using-with-map">pair it with a basemap</Link> from Google
-            Maps, Mapbox, ArcGIS, or MapLibre.
-          </p>
-        </div>
+    <section className={`${styles.section} ${styles.feature}`}>
+      <div>
+        <h2>
+          <Link to={to}>{title}</Link>
+        </h2>
+        <code>{module}</code>
+        <CodeBlock language={language}>{code}</CodeBlock>
+      </div>
+      <figure>
+        <img
+          src={useBaseUrl(`/images/home/${image}.webp`)}
+          alt={alt}
+          width="1200"
+          height="750"
+          loading="lazy"
+        />
+        <figcaption>{children}</figcaption>
+      </figure>
+    </section>
+  );
+}
+
+/** Examples from other vis.gl projects that draw with deck.gl. */
+const examples = [
+  {
+    title: '3D basemap',
+    text: 'Lower Manhattan at night in tangram.gl',
+    url: 'https://vis.gl/tangram.gl/examples/deck-globe',
+    image: 'manhattan'
+  },
+  {
+    title: 'HDR night lighting',
+    text: 'Point lights on a riverfront, with bloom',
+    url: 'https://visgl.github.io/deck.gl-community/examples/layers/hdr-night-lighting',
+    image: 'night-lighting'
+  },
+  {
+    title: 'Celestial atlas',
+    text: 'The Milky Way from Gaia DR3 stars',
+    url: 'https://loaders.gl/examples/celestial',
+    image: 'celestial'
+  },
+  {
+    title: 'Bathymetry',
+    text: 'The ocean floor, exaggerated 100 times',
+    url: 'https://visgl.github.io/math.gl/examples/bathymetry',
+    image: 'bathymetry'
+  }
+];
+
+/** Links to examples across the vis.gl projects. */
+function Examples() {
+  const imageUrl = useBaseUrl('/images/home/examples');
+
+  return (
+    <section className={styles.section} aria-labelledby="examples-title">
+      <h2 id="examples-title">See it in other vis.gl projects.</h2>
+      <ul className={styles.examples}>
+        {examples.map(({title, text, url, image}) => (
+          <li key={url}>
+            <a href={url}>
+              <img
+                src={`${imageUrl}/${image}.webp`}
+                alt=""
+                width="800"
+                height="533"
+                loading="lazy"
+              />
+              <h3>{title}</h3>
+              <p className={styles.fine}>{text}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <Link to="/examples">Browse the deck.gl examples</Link>
+    </section>
+  );
+}
+
+/** The vis.gl libraries, with deck.gl first in the largest tile. */
+const libraries = [
+  {
+    name: 'deck.gl',
+    text: 'Layers for maps, globes and 3D scenes',
+    url: '/docs',
+    image: 'migration',
+    alt: 'Arcs of people moving between US counties, drawn on a globe'
+  },
+  {name: 'luma.gl', text: 'WebGPU and WebGL2 toolkit', url: 'https://luma.gl'},
+  {name: 'loaders.gl', text: 'Loaders for 3D, map and table formats', url: 'https://loaders.gl'},
+  {name: 'math.gl', text: 'Projections and geometry', url: 'https://vis.gl/math.gl/'},
+  {
+    name: 'react-map-gl',
+    text: 'Mapbox and MapLibre in React',
+    url: 'https://vis.gl/react-map-gl/'
+  },
+  {
+    name: 'deck.gl-community',
+    text: 'Editing, graphs and more layers',
+    url: 'https://vis.gl/deck.gl-community/'
+  },
+  {
+    name: 'react-google-maps',
+    text: 'Google Maps in React',
+    url: 'https://visgl.github.io/react-google-maps/'
+  }
+];
+
+/** Lists the vis.gl libraries. A version is left out if npm could not be read during the build. */
+function Libraries() {
+  const versions = usePluginData('library-versions');
+  const imageUrl = useBaseUrl('/images/home');
+
+  return (
+    <section className={styles.section} aria-labelledby="libraries-title">
+      <h2 id="libraries-title">Use it with the other vis.gl libraries.</h2>
+      <ul className={styles.libraries}>
+        {libraries.map(({name, text, url, image, alt}) => (
+          <li key={name}>
+            <Link to={url}>
+              <h3>{name}</h3>
+              <p>{text}</p>
+              {image && (
+                <img
+                  src={`${imageUrl}/${image}.webp`}
+                  alt={alt}
+                  width="1200"
+                  height="550"
+                  loading="lazy"
+                />
+              )}
+              {versions[name] && <p className={styles.fine}>{versions[name]}</p>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Repeats the main action for readers who reach the end of the page. */
+function Start() {
+  return (
+    <section className={`night ${styles.start}`} aria-labelledby="start-title">
+      <h2 id="start-title">Put your data on the map.</h2>
+      <div className={styles.actions}>
+        <Link className={styles.button} to="/docs/get-started/getting-started">
+          Get started
+        </Link>
+        <InstallCommand />
       </div>
     </section>
   );
 }
 
-/** Renders the landing map and framework overview. */
+/** Renders the home page. */
 export default function IndexPage() {
   return (
-    <Layout title="GPU-powered maps and data visualization" description={description}>
-      <PageMetadata image="/images/header-bg.jpg" />
-      <main>
-        <Hero />
-        <Features />
-      </main>
-    </Layout>
+    <HtmlClassNameProvider className="home-page">
+      <Layout title="GPU-powered maps and data visualization" description={description}>
+        <PageMetadata image="/images/header-bg.jpg" />
+        <main className={styles.page}>
+          <Hero />
+          <Feature
+            title="Write your accessors in SQL."
+            module="@deck.gl/core"
+            to="/docs/api-reference/core/layer#sql-accessor-inputs"
+            language="js"
+            code={sqlCode}
+            image="sql"
+            alt="Earthquakes around the Pacific, sized by magnitude and colored by depth from yellow to red"
+          >
+            Earthquakes of magnitude 6.4 and up, colored by depth. <code>ScatterplotLayer</code>.
+            USGS, Natural Earth.
+          </Feature>
+          <Feature
+            title="Write your map in React."
+            module="@deck.gl/react"
+            to="/docs/api-reference/react/overview"
+            language="jsx"
+            code={reactCode}
+            image="react"
+            alt="San Francisco drawn from its street trees, with a BART line crossing it"
+          >
+            San Francisco drawn from its street trees, and a BART line.{' '}
+            <code>ScatterplotLayer</code>, <code>ArcLayer</code>. DataSF, BART.
+          </Feature>
+          <Feature
+            title="Data can look good too."
+            module="@deck.gl/core"
+            to="/docs/developer-guide/using-effects"
+            language="js"
+            code={lightingCode}
+            image="lighting"
+            alt="Subway trips rising as gold arcs from lower Manhattan, over buildings lit from the west"
+          >
+            The busiest subway trips out of lower Manhattan, 5 to 6 pm on an October Wednesday.
+            Buildings run from old in orange to new in blue. <code>ArcLayer</code>,{' '}
+            <code>LightingEffect</code>. MTA, NYC Open Data, © OpenStreetMap contributors,
+            OpenMapTiles, OpenFreeMap.
+          </Feature>
+          <p className={styles.more}>
+            <Link to="/docs/whats-new">See everything new in v10</Link>
+          </p>
+          <Examples />
+          <Libraries />
+          <Start />
+        </main>
+      </Layout>
+    </HtmlClassNameProvider>
   );
 }

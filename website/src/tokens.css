@@ -39,10 +39,13 @@
   --time-picture: 240ms;
 }
 
-/* The dark theme. The footer has the same colours on both themes.
+/* The dark theme. .night gives any band of a light page the same colours.
+   The footer and the home page's header are night bands too.
    Contrast: on field, on surface, on raised. */
 [data-theme='dark'],
-.footer {
+.night,
+.footer,
+.home-page .navbar {
   --paper: #0c0f20;
   --tile: #161b34;
   --raised: #212848;

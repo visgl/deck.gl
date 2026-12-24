@@ -19,10 +19,15 @@ Run `yarn test-website` from the repository root to validate the published site.
 ## Site style
 
 Colors, type sizes and corner radii come from `src/tokens.css`. `src/styles.css` maps them onto the Docusaurus theme.
+Add the `night` class to give a band of a light page the dark colors.
 
-## Homepage taxi map
+## Homepage
 
-Keep the opening captures in `static/images/home/` aligned with the camera in
-`src/components/home/taxi-scene.js`. The [fixture notes](static/data/home/README.md) describe the data
-used by both map views. To check the homepage, run `yarn test-website` and exercise the opening,
-view switch, pause control, and WebGL fallback under `/next/`.
+The hero shows `static/images/home/taxi-wide.webp` or `taxi-mobile.webp` until the live scene draws. If you change the
+camera or colors in `src/components/home/taxi-scene.js`, replace both stills with a capture of the paused scene, at twice
+the sizes in `src/components/home/hero-map.jsx`. The [fixture notes](static/data/home/README.md) describe the data.
+
+`scripts/library-versions.js` reads the vis.gl library versions from npm when the site builds. If npm cannot be reached,
+the page leaves them out.
+
+To check the homepage, run `yarn test-website` and try the pause button, reduced motion and a browser without WebGL.

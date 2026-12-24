@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {Deck, FlyToInterpolator, MapView, WebMercatorViewport} from '@deck.gl/core';
+import {Deck, MapView} from '@deck.gl/core';
 import {TripsLayer} from '@deck.gl/geo-layers';
 import {PathLayer, PolygonLayer, ScatterplotLayer} from '@deck.gl/layers';
 import {luma} from '@luma.gl/core';
@@ -12,8 +12,8 @@ import TaxiSpotlightExtension from './taxi-spotlight';
 
 /** Camera shared by the desktop capture and the live scene. */
 const initialViewState = {
-  longitude: -73.986,
-  latitude: 40.726,
+  longitude: -73.989,
+  latitude: 40.7197,
   zoom: 13.3,
   pitch: 34,
   bearing: -68,
@@ -22,19 +22,17 @@ const initialViewState = {
   maxPitch: 60
 };
 
-/** Wider camera for the sampled pickup and drop-off links. */
-const connectionView = {zoom: 12.15, pitch: 47, bearing: -29};
-
 /** Trip timestamp units advanced per second of playback. */
 const playbackSpeed = 60;
 /** Point in the trip loop used for the paused captures. */
 const previewStartTime = 840;
-const yellowTripColor = [255, 210, 122];
-const greenTripColor = [145, 255, 230];
-const yellowHeadColor = [255, 244, 204];
-const greenHeadColor = [198, 255, 245];
-const yellowHeadStroke = [206, 131, 56];
-const greenHeadStroke = [41, 166, 156];
+/** Trail colors: the --amber and --teal picture accents in tokens.css. */
+const yellowTripColor = [255, 179, 87];
+const greenTripColor = [70, 222, 214];
+const yellowHeadColor = [255, 236, 204];
+const greenHeadColor = [210, 250, 247];
+const yellowHeadStroke = [206, 125, 40];
+const greenHeadStroke = [30, 150, 146];
 
 /** Gives each trail the color of its taxi vendor. */
 function getTripColor({vendor}) {
@@ -93,7 +91,6 @@ export async function createTaxiScene({
   data,
   signal,
   getCaptureSize,
-  isPaused,
   onReady,
   onPlaybackChange,
   onError
@@ -123,16 +120,20 @@ export async function createTaxiScene({
     data: buildings,
     getPolygon: building => building.polygon,
     getElevation: building => building.height,
-    getFillColor: [39, 62, 70],
+    getFillColor: [44, 56, 112],
     extruded: true,
     stroked: false
   });
+  // Routes, trails and heads share the ground plane, so only buildings write depth. Otherwise a road
+  // drawn first would cover the trails and cut into the heads.
+  const groundParameters = {depthWriteEnabled: false};
   const routeLayer = new PathLayer({
     id: 'taxi-map-routes',
     data: routes,
     getPath: trip => trip.path,
-    getColor: [90, 139, 146, 58],
-    widthMinPixels: 1
+    getColor: [122, 134, 190, 64],
+    widthMinPixels: 1,
+    parameters: groundParameters
   });
   const tripsLayer = new TripsLayer({
     id: 'taxi-map-trips',
@@ -142,14 +143,14 @@ export async function createTaxiScene({
     trailLength: tripTrailLength,
     widthMinPixels: 3.3,
     capRounded: true,
-    jointRounded: true
+    jointRounded: true,
+    parameters: groundParameters
   });
   const haloLayer = tripsLayer.clone({
     id: 'taxi-map-trail-halo',
     extensions: [new TaxiSpotlightExtension()],
     brushingEnabled: false,
     opacity: 0.14,
-    parameters: {depthWriteEnabled: false},
     widthMinPixels: 7.5
   });
   // TripsLayer clips the moving end within a segment, beyond the reach of capRounded.
@@ -164,10 +165,10 @@ export async function createTaxiScene({
     getLineWidth: 1.15,
     getFillColor: ({vendor}) => (vendor === 0 ? yellowHeadColor : greenHeadColor),
     getLineColor: ({vendor}) => (vendor === 0 ? yellowHeadStroke : greenHeadStroke),
-    parameters: {depthWriteEnabled: false}
+    parameters: groundParameters
   });
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let playing = !reducedMotion.matches && !isPaused();
+  let playing = !reducedMotion.matches;
   let spotlightVisible = false;
   let currentTime = previewStartTime;
   let animationFrame = 0;
@@ -177,14 +178,9 @@ export async function createTaxiScene({
   let deck;
   let headTime;
   let timedHeadLayer;
-  let showingConnections = false;
-  let connectionLayer;
 
   /** Updates the animated layers and reuses head data on pointer-only redraws. */
   function getLayers() {
-    if (showingConnections) {
-      return [buildingLayer, routeLayer, connectionLayer];
-    }
     if (headTime !== currentTime) {
       headTime = currentTime;
       timedHeadLayer = headLayer.clone({data: getTripHeads(animatedTrips, currentTime)});
@@ -211,7 +207,7 @@ export async function createTaxiScene({
 
   /** Advances trip playback only while the scene is visible. */
   function scheduleAnimation() {
-    if (playing && !showingConnections && ready && inView && !document.hidden) {
+    if (playing && ready && inView && !document.hidden) {
       if (!animationFrame) {
         animationFrame = requestAnimationFrame(animate);
       }
@@ -234,51 +230,18 @@ export async function createTaxiScene({
     }
   }
 
-  /** Matches the recorded cover crop or frames a data overlay beside the headline. */
-  function getStartingViewProps() {
+  /** Frames the scene like the captured still, which covers the same box. */
+  function getViewProps() {
     const {width: captureWidth, height: captureHeight} = getCaptureSize();
     const width = canvas.clientWidth || captureWidth;
     const height = canvas.clientHeight || captureHeight;
     const scale = Math.max(width / captureWidth, height / captureHeight);
-    const camera = showingConnections ? connectionView : initialViewState;
-    const captureZoom = camera.zoom + Math.min(0, Math.log2(captureWidth / 650));
+    const captureZoom = initialViewState.zoom + Math.min(0, Math.log2(captureWidth / 650));
     const altitude = (1.5 * scale * captureHeight) / height;
-    const viewState = {...initialViewState, ...camera, zoom: captureZoom + Math.log2(scale)};
-    if (showingConnections) {
-      const viewport = new WebMercatorViewport({...viewState, width, height, altitude});
-      const compact = captureWidth < 650;
-      // Offset the featured data into the open map area at either screen size.
-      const focalPoint = [width * (compact ? 0.52 : 0.66), height * (compact ? 0.69 : 0.59)];
-      Object.assign(viewState, viewport.panByPosition([-73.989, 40.722], focalPoint));
-    }
     return {
       views: new MapView({altitude}),
-      viewState
+      viewState: {...initialViewState, zoom: captureZoom + Math.log2(scale)}
     };
-  }
-
-  /** Switches between Trails and Connections on the same canvas. */
-  async function showConnections(show) {
-    if (show && !connectionLayer) {
-      const {createTaxiConnections} = await import(
-        /* webpackChunkName: "home-taxi-connections" */ './taxi-connections'
-      );
-      signal.throwIfAborted();
-      connectionLayer = createTaxiConnections(routes);
-    }
-    signal.throwIfAborted();
-    showingConnections = show;
-    const {views, viewState} = getStartingViewProps();
-    deck.setProps({
-      views,
-      layers: getLayers(),
-      viewState: {
-        ...viewState,
-        transitionDuration: reducedMotion.matches ? 0 : 780,
-        transitionInterpolator: new FlyToInterpolator()
-      }
-    });
-    scheduleAnimation();
   }
 
   try {
@@ -287,12 +250,13 @@ export async function createTaxiScene({
       device,
       width: null,
       height: null,
-      controller: {scrollZoom: false, inertia: false},
-      touchAction: 'pan-y',
-      ...getStartingViewProps(),
+      // The scene is a picture: it leaves scrolling, touch and dragging to the page.
+      controller: false,
+      touchAction: 'auto',
+      ...getViewProps(),
       layers: getLayers(),
-      getCursor: ({isDragging}) => (isDragging ? 'grabbing' : 'grab'),
-      onViewStateChange: ({viewState}) => deck.setProps({viewState}),
+      getCursor: () => 'inherit',
+      onResize: () => deck?.setProps(getViewProps()),
       onAfterRender: () => {
         if (!ready) {
           ready = true;
@@ -336,10 +300,6 @@ export async function createTaxiScene({
 
   return {
     setPlaying,
-    showConnections,
-    reset() {
-      deck.setProps(getStartingViewProps());
-    },
     finalize() {
       ready = false;
       canvas.removeEventListener('pointermove', updateSpotlight);
