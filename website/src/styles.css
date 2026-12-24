@@ -53,7 +53,6 @@ html[data-theme='dark'],
   --ifm-background-color: var(--paper);
   --ifm-background-surface-color: var(--paper);
   --ifm-font-color-base: var(--ink);
-  --ifm-heading-color: var(--ink);
   --ifm-font-family-base: var(--font-sans);
   --ifm-font-family-monospace: var(--font-code);
   --ifm-heading-font-weight: 500;
