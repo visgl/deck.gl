@@ -47,7 +47,13 @@ export class Terrain2DLayer extends Tile2DLayer<TerrainSourceTile, Terrain2DLaye
     if (typeof this.props.renderSubLayers === 'function') {
       return super.renderSubLayers(props);
     }
-    const geometry = props.data.createGeometry();
+    let geometry;
+    try {
+      geometry = props.data.createGeometry();
+    } catch (error) {
+      this.raiseError(error as Error, `creating terrain geometry for tile ${props.tile.id}`);
+      return null;
+    }
     if (geometry.vertexCount === 0) {
       return null;
     }
