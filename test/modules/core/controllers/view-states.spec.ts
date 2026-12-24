@@ -13,6 +13,7 @@ import {
   Viewport
 } from '@deck.gl/core';
 import {normalizeViewportProps} from '@math.gl/geospatial/web-mercator';
+import {CONTROLLER_STATE_OPTIONS} from '@deck.gl/core/controllers/controller';
 
 const dummyMakeViewport = (props: any) => new Viewport(props);
 
@@ -498,3 +499,106 @@ test('negative maxBoundsPadding dimensions skip target constraints', () => {
     100, 100, 100
   ]);
 });
+
+/**
+ * The view state keys each controller state adds to a minimal view state. They reach the app
+ * through `onViewStateChange`.
+ */
+const ADDED_VIEW_STATE_KEYS: [name: string, Controller: any, viewState: object, keys: string[]][] =
+  [
+    [
+      'MapController',
+      MapController,
+      {longitude: 0, latitude: 0, zoom: 1},
+      [
+        'width',
+        'height',
+        'bearing',
+        'pitch',
+        'altitude',
+        'position',
+        'minZoom',
+        'maxZoom',
+        'minPitch',
+        'maxPitch',
+        'normalize'
+      ]
+    ],
+    [
+      'GlobeController',
+      GlobeController,
+      {longitude: 0, latitude: 0, zoom: 1},
+      [
+        'width',
+        'height',
+        'bearing',
+        'pitch',
+        'altitude',
+        'position',
+        'minZoom',
+        'maxZoom',
+        'minPitch',
+        'maxPitch',
+        'normalize'
+      ]
+    ],
+    [
+      'OrbitController',
+      OrbitController,
+      {target: [0, 0, 0], zoom: 1},
+      [
+        'width',
+        'height',
+        'rotationX',
+        'rotationOrbit',
+        'minRotationX',
+        'maxRotationX',
+        'minZoom',
+        'maxZoom'
+      ]
+    ],
+    [
+      'OrthographicController',
+      OrthographicController,
+      {target: [0, 0, 0], zoom: 1},
+      [
+        'width',
+        'height',
+        'zoomX',
+        'zoomY',
+        'zoomAxis',
+        'minZoomX',
+        'maxZoomX',
+        'minZoomY',
+        'maxZoomY'
+      ]
+    ],
+    [
+      'FirstPersonController',
+      FirstPersonController,
+      {longitude: 0, latitude: 0, position: [0, 0, 0]},
+      ['width', 'height', 'bearing', 'pitch', 'minPitch', 'maxPitch']
+    ]
+  ];
+
+test.each(ADDED_VIEW_STATE_KEYS)(
+  'controller states add only known keys: %s',
+  (name, Controller, viewState, keys) => {
+    const ControllerState = new Controller({} as any).ControllerState;
+    const viewportProps = new ControllerState({
+      width: 100,
+      height: 100,
+      ...viewState,
+      makeViewport: dummyMakeViewport
+    }).getViewportProps();
+
+    /** The keys the state added that are not controller options. */
+    const added = Object.keys(viewportProps).filter(
+      key => !(key in viewState) && !(CONTROLLER_STATE_OPTIONS as readonly string[]).includes(key)
+    );
+    expect(
+      added.sort(),
+      `${name} adds a new key to the view state. If it is a controller option, add it to CONTROLLER_STATE_OPTIONS, so it stays out of the app's view state. If it is view state, add it to this test.`
+    ).toEqual([...keys].sort());
+  }
+);

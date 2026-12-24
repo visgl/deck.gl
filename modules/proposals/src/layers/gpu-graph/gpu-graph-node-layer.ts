@@ -9,9 +9,10 @@ import {
   type LayerContext,
   type LayerProps,
   type PickingInfo,
+  type LayerDrawOptions,
   type UpdateParameters
 } from '@deck.gl/core';
-import {Buffer, type RenderPass} from '@luma.gl/core';
+import {Buffer} from '@luma.gl/core';
 import {Model} from '@luma.gl/engine';
 
 const GPU_GRAPH_DECK_POINT_VERTEX_COUNT = 65_536;
@@ -200,6 +201,9 @@ fn encodeNodePickingColor(vertex: u32) -> vec3<f32> {
 /** Deck layer whose actual instance vertex attribute is the progressive GPU Graph position buffer. */
 export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   static override layerName = 'GPUGraphNodeLayer';
+
+  /** The node model and its style uniform buffer. */
+  declare state: GPUGraphNodeLayerState;
   static override defaultProps = {parameters: NODE_BLEND_PARAMETERS};
 
   override getAttributeManager() {
@@ -245,7 +249,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
 
   /** Rebinds same-ID Deck layers before replaced graph allocations can be drawn again. */
   override updateState({props, oldProps}: UpdateParameters<this>): void {
-    const {model, styleUniforms} = this.state as GPUGraphNodeLayerState;
+    const {model, styleUniforms} = this.state;
     if (!model || !styleUniforms) return;
     if (props.positions !== oldProps.positions) {
       model.setAttributes({nodePosition: props.positions});
@@ -275,18 +279,13 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   }
 
   override getModels(): Model[] {
-    const model = (this.state as GPUGraphNodeLayerState).model;
+    const model = this.state.model;
     return model ? [model] : [];
   }
 
-  override draw({
-    renderPass,
-    shaderModuleProps
-  }: {
-    renderPass: RenderPass;
-    shaderModuleProps?: {picking?: {isActive?: number | boolean}};
-  }): void {
-    const {model, styleUniforms} = this.state as GPUGraphNodeLayerState;
+  override draw(opts: LayerDrawOptions): void {
+    const {renderPass, shaderModuleProps} = opts;
+    const {model, styleUniforms} = this.state;
     if (!model || !styleUniforms) return;
     const style = new ArrayBuffer(32);
     new Float32Array(style, 0, 4).set([
@@ -303,7 +302,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
     ]);
     styleUniforms.write(new Uint8Array(style));
     model.setInstanceCount(this.props.vertexCount);
-    model.draw(renderPass);
+    model.draw(renderPass, this.getModelDrawOptions(model, opts));
   }
 
   override getPickingInfo({info}: {info: PickingInfo}): PickingInfo {
@@ -311,7 +310,7 @@ export class GPUGraphNodeLayer extends Layer<GPUGraphNodeLayerProps> {
   }
 
   override finalizeState(context: LayerContext): void {
-    const state = this.state as GPUGraphNodeLayerState;
+    const state = this.state;
     state.model?.destroy();
     state.styleUniforms?.destroy();
     this.setState({model: null, styleUniforms: null} satisfies GPUGraphNodeLayerState);

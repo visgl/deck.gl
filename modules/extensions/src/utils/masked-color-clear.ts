@@ -39,13 +39,14 @@ fn fragmentMain() -> @location(0) vec4<f32> {
 
   /** Draws over the pass viewport and scissor, preserving unselected color channels. */
   draw(pass: RenderPass, colorMask: number): void {
-    this.model.setParameters({
-      colorMask,
-      blend: false,
-      depthWriteEnabled: false,
-      depthCompare: 'always'
+    this.model.draw(pass, {
+      pipelineParameters: {
+        colorMask,
+        blend: false,
+        depthWriteEnabled: false,
+        depthCompare: 'always'
+      }
     });
-    this.model.draw(pass);
   }
 
   destroy(): void {

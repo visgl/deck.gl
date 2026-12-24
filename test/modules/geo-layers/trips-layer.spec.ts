@@ -79,7 +79,7 @@ test('TripsLayer#WebGPU shader extends PathLayer', () => {
   expect(source).toContain('instanceTimestamps.x');
   expect(source).toContain('instanceTimestamps.y');
   expect(source).toContain('vTime > trips.currentTime');
-  expect(source).toContain('trips.fadeTrail > 0.5');
+  expect(source).toContain('trips.fadeTrail != 0');
   expect(source).toContain('var<uniform> trips: TripsUniforms');
   expect(source).not.toContain('in float instanceTimestamps');
   expect(source).toContain(

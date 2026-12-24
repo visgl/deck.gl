@@ -6,7 +6,7 @@ import type {ShaderModule} from '@luma.gl/shaders';
 
 const uniformBlockWGSL = /* wgsl */ `\
 struct TripsUniforms {
-  fadeTrail: f32,
+  fadeTrail: i32,
   trailLength: f32,
   currentTime: f32,
 };
@@ -35,7 +35,7 @@ export const tripsUniforms = {
   vs: uniformBlockGLSL,
   fs: uniformBlockGLSL,
   uniformTypes: {
-    fadeTrail: 'f32',
+    fadeTrail: 'i32',
     trailLength: 'f32',
     currentTime: 'f32'
   }

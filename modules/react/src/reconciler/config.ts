@@ -4,7 +4,12 @@
 // Copyright (c) Deckgl Fiber Renderer contributors
 
 import {assert, log} from '@deck.gl/core';
-import {RENDERER_PACKAGE_NAME, RENDERER_VERSION, globalScope} from '../shared/constants';
+import {
+  MIGRATION_GUIDE,
+  RENDERER_PACKAGE_NAME,
+  RENDERER_VERSION,
+  globalScope
+} from '../shared/constants';
 import {createContext} from 'react';
 import type {Fiber, ReactContext} from 'react-reconciler';
 import {
@@ -176,7 +181,10 @@ function createDeckGLObject(type: Type, props: Props, path: string[]): Instance 
     return {children: [], node: withEffectId(effect, path), path};
   }
 
-  throw new Error(`Unsupported element <${type}>`);
+  throw new Error(
+    `Unsupported element <${type}>. DeckGL renders deck.gl components only; wrap HTML in <Html>. ` +
+      `See ${MIGRATION_GUIDE}#replace-html-and-function-children`
+  );
 }
 
 /**
@@ -275,7 +283,10 @@ export function createInstance(
  * @see {@link https://deck.gl/docs/api-reference/layers/text-layer TextLayer for rendering text in Deck.gl}
  */
 export function createTextInstance() {
-  throw new Error('Text nodes are not supported');
+  throw new Error(
+    'Text nodes are not supported. DeckGL renders deck.gl components only; wrap text in <Html>. ' +
+      `See ${MIGRATION_GUIDE}#replace-html-and-function-children`
+  );
 }
 
 /**
@@ -616,6 +627,10 @@ export function finalizeContainerChildren(): void {
  * @see {@link https://deck.gl/docs/developer-guide/using-layers Layer Lifecycle in Deck.gl}
  */
 export function replaceContainerChildren(container: Container, newChildren: ChildSet): void {
+  // The final empty tree runs effect cleanups while Deck still has its last valid view state.
+  if (container.unmounting) {
+    return;
+  }
   const state = container.store.getState();
   const {deckgl} = state;
 
@@ -799,8 +814,9 @@ export function prepareUpdate(
  * - Custom renderers: Capture any state that mutations might affect
  *
  * **Deck.gl Implementation:**
- * Returns `null` because Deck.gl handles its own state internally. Layer updates are
- * immutable descriptor objects, so there's no state to preserve across commits.
+ * Runs the container's pending `configure` (see `ReconcilerRoot.configureOnCommit`), so `DeckGL`'s
+ * props reach deck.gl before the children rendered with them, in the same commit. Returns `null`
+ * because deck.gl keeps its own state: layer updates are immutable descriptor objects.
  *
  * @param container - Root container being committed
  * @returns State to restore in `resetAfterCommit`, or `null` if no state needs preserving
@@ -809,6 +825,12 @@ export function prepareUpdate(
  * @see {@link https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js DOM Implementation Example}
  */
 export function prepareForCommit(container: Container): Record<string, unknown> | null {
+  const pendingConfigure = container.pendingConfigure;
+  container.pendingConfigure = null;
+  // The commit that unmounts the tree applies no props: teardown has already reported `null`.
+  if (pendingConfigure && !container.unmounting) {
+    pendingConfigure();
+  }
   return null;
 }
 

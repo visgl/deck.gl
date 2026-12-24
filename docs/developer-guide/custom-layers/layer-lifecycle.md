@@ -53,7 +53,7 @@ If the layer does need to be updated,
 [`layer.updateState()`](../../api-reference/core/layer.md#updatestate)
 is called to perform any necessary operation before the layer is rendered.
 This usually involves recalculating an attribute by calling
-[`state.attributeManager.invalidate`](../../api-reference/core/attribute-manager.md#invalidate)
+[`getAttributeManager().invalidate`](../../api-reference/core/attribute-manager.md#invalidate)
 and updating uniforms by calling `model.shaderInputs.setProps({...})`.
 By default, when `props.data` changes, all attributes are invalidated and recalculated.
 

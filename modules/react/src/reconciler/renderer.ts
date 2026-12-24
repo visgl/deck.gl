@@ -3,10 +3,11 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import type {Layer, View} from '@deck.gl/core';
+import type {Layer, LayersList, View} from '@deck.gl/core';
 import {Deck, _deepEqual, assert, log} from '@deck.gl/core';
 import {RENDERER_PACKAGE_NAME, RENDERER_VERSION} from '../shared/constants';
 import {createStore, noop} from '../shared/index';
+import {version as reactVersion} from 'react';
 import type {ReactNode} from 'react';
 import reactReconciler from 'react-reconciler';
 import type {HostConfig} from 'react-reconciler';
@@ -100,6 +101,11 @@ export function registerWithDevTools(): void {
 
 registerWithDevTools();
 
+// npm and pnpm only warn when a peer is missing or out of range, so say which React is too old.
+if (Number(reactVersion.split('.')[0]) < 19) {
+  log.warn(`DeckGL: requires React 19, found ${reactVersion}`)();
+}
+
 /**
  * Active reconciler roots registry
  *
@@ -133,14 +139,6 @@ const DESCRIPTOR_PROPS = new Set(['effects', 'layers', 'views', 'widgets']);
 const ROOT_MANAGED_PROPS = new Set(['canvas', 'id', 'interleaved', 'parent']);
 
 /**
- * Props whose default a live Deck can't take, so the root keeps them when they are removed.
- * `Deck.setProps` only swaps in a new `device`, so a `null` one would leave Deck rendering with its
- * device while its props said otherwise. `_canvases` chose single- or multi-canvas mode, and
- * `Deck.setProps` asserts that the mode never changes.
- */
-const KEPT_ON_REMOVAL_PROPS = new Set(['_canvases', 'device']);
-
-/**
  * Props that deck.gl reads only when it creates its device, canvas or event manager. Changing
  * them later has no effect, so the root leaves them alone and warns in development builds. See
  * the "Props that only apply at creation" section of the `DeckGL` docs.
@@ -148,17 +146,17 @@ const KEPT_ON_REMOVAL_PROPS = new Set(['_canvases', 'device']);
 const CREATION_ONLY_PROPS: ReadonlySet<string> = new Set([
   '_typedArrayManagerProps',
   'debug',
+  'device',
   'deviceProps',
   'eventRecognizerOptions',
-  'gl',
   'touchAction'
 ]);
 
 /**
- * Creation-only props compared by reference. A WebGL context keeps its state behind prototype
- * getters and has no own enumerable keys, so a deep compare would see any two contexts as equal.
+ * Creation-only props compared by reference. Devices and promises have distinct identities even
+ * when their enumerable properties match.
  */
-const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['gl']);
+const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['device']);
 
 const CREATION_ONLY_DOCS =
   'https://deck.gl/docs/api-reference/react/deckgl#props-that-only-apply-at-creation';
@@ -168,15 +166,26 @@ function isResetOnRemoval(key: string): boolean {
     !DESCRIPTOR_PROPS.has(key) &&
     !ROOT_MANAGED_PROPS.has(key) &&
     !CREATION_ONLY_PROPS.has(key) &&
-    !KEPT_ON_REMOVAL_PROPS.has(key)
+    key !== '_canvases'
   );
+}
+
+/**
+ * Returns the `layers` prop as a list. `Deck` also accepts a single layer, as the legacy
+ * `DeckGL` component did, so wrap one in an array before the renderer iterates it.
+ */
+function getPassedLayers(layers: DeckGLConfiguration['layers']): LayersList {
+  if (!layers) {
+    return [];
+  }
+  return Array.isArray(layers) ? layers : [layers as Layer];
 }
 
 /**
  * Warns, in development builds, about each creation-only prop that changed since the last
  * configure, once per prop per root. Values are compared deeply, so a new object literal with the
- * same contents, such as `deviceProps={{type: 'webgl'}}`, is not a change. `gl` is compared by
- * reference instead.
+ * same contents, such as `deviceProps={{type: 'webgl'}}`, is not a change. Compare
+ * `device` and `gl` by reference.
  */
 function warnOnCreationOnlyChanges(
   previous: DeckGLConfiguration,
@@ -207,18 +216,17 @@ function warnOnCreationOnlyChanges(
 /**
  * Returns the props to forward to `Deck.setProps`, which resets an explicit `undefined` to its
  * default (#10906). Leaves out the props that the root sends as merged descriptors, so a
- * `views={undefined}` can't clear views that a widget such as `SplitterWidget` set. Also leaves
- * out a kept prop passed as `undefined`, which is the same as removing it.
+ * `views={undefined}` can't clear views that a widget such as `SplitterWidget` set. The device and
+ * single- or multi-canvas mode are fixed at construction.
  */
 function getForwardedProps(props: DeckGLConfiguration): DeckGLConfiguration {
   const rest: Record<string, unknown> = {...props};
   for (const key of DESCRIPTOR_PROPS) {
     delete rest[key];
   }
-  for (const key of KEPT_ON_REMOVAL_PROPS) {
-    if (rest[key] === undefined) {
-      delete rest[key];
-    }
+  delete rest.device;
+  if (rest._canvases === undefined) {
+    delete rest._canvases;
   }
   return rest as DeckGLConfiguration;
 }
@@ -300,6 +308,9 @@ export function unmountAtNode(node: RootElement) {
     log.log(3, 'DeckGL root unmounted')();
     // Commit the unmount now, so the tree's layout and passive effect cleanups run while Deck is
     // still live. On a concurrent root, `updateContainer` would only schedule it.
+    root.containerInfo.unmounting = true;
+    // Props waiting for a commit of the children belong to a tree that is going away.
+    root.containerInfo.pendingConfigure = null;
     renderer.updateContainerSync(null, root.container, null, noop);
     renderer.flushSyncWork();
 
@@ -416,7 +427,7 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
     // NOTE: we want to support a "mix-mode" of sorts where a user can pass an explicit `layers` prop alongside
     // traditional usage of creating layers as JSX children.
     store.setState({
-      _passedLayers: props.layers ?? [],
+      _passedLayers: getPassedLayers(props.layers),
       _passedViews: props.views,
       _passedWidgets: props.widgets,
       _passedEffects: props.effects
@@ -481,9 +492,13 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
 
   const root: ReconcilerRoot = {
     configure,
+    configureOnCommit(apply: () => void) {
+      containerInfo.pendingConfigure = apply;
+    },
     container,
     createExternalOverlay,
     isExternalOverlay,
+    containerInfo,
     render,
     store
   };

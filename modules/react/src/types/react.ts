@@ -5,6 +5,7 @@
 
 import type {Deck, DeckProps, View} from '@deck.gl/core';
 import type {ReactNode, Ref} from 'react';
+import type {ReactContent} from '../dom/widget-content';
 
 /** The `views` value a `Deck` accepts: one view, an array, or `null`. */
 type ViewOrViews = View | View[] | null;
@@ -14,10 +15,14 @@ type ViewOrViews = View | View[] | null;
  * `null` during cleanup. Changing its identity does not reconfigure or unmount
  * the root, and a replacement callback is used for later notifications.
  */
-export type OnDeckChange<Instance = Deck> = (instance: Instance | null) => void;
+export type OnDeckChange<Instance = Deck> = {
+  // A method signature, as React's `RefCallback` uses, so a callback typed with a plain `Deck`
+  // still fits a root whose views TypeScript infers from the `views` prop.
+  bivarianceHack(instance: Instance | null): void;
+}['bivarianceHack'];
 
 /** Shared React-owned props for a concrete deck.gl renderer root. */
-export type DeckGLRootProps<Instance, Props, MapT = never> = Props & {
+export type DeckGLRootProps<Instance, Props, MapT = never> = WithReactTooltip<Props> & {
   /** deck.gl elements, and components that render them. */
   children?: ReactNode;
   /** Lifecycle notification for the root-specific deck.gl instance and its cleanup. */
@@ -48,6 +53,26 @@ export type MapProp<MapT> = {
  * the root package never selects one implicitly.
  */
 export type DeckGLProps<ViewsT extends ViewOrViews = null> = DeckGLRootProps<
-  Deck,
+  Deck<ViewsT>,
   DeckProps<ViewsT>
 >;
+
+/**
+ * Lets `getTooltip` return React content, either as the result or in its `element` field. Applies
+ * to every root that has a `getTooltip` prop, including the map overlays.
+ */
+type WithReactTooltip<Props> = 'getTooltip' extends keyof Props
+  ? Omit<Props, 'getTooltip'> & {
+      getTooltip?: ((...args: Parameters<DeckGetTooltip>) => ReactTooltipResult) | null;
+    }
+  : Props;
+
+/** `Deck`'s `getTooltip`. */
+type DeckGetTooltip = NonNullable<DeckProps['getTooltip']>;
+/** The object form of `Deck`'s `getTooltip` result. */
+type DeckTooltipObject = Exclude<ReturnType<DeckGetTooltip>, string | null | undefined>;
+/** What `DeckGL`'s `getTooltip` can return: anything `Deck`'s can, plus React content. */
+type ReactTooltipResult =
+  | ReturnType<DeckGetTooltip>
+  | ReactContent
+  | (Omit<DeckTooltipObject, 'element'> & {element?: DeckTooltipObject['element'] | ReactContent});

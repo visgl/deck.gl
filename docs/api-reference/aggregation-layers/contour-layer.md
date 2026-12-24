@@ -54,8 +54,9 @@ new Deck({
   <TabItem value="ts" label="TypeScript">
 
 ```ts
-import {Deck, PickingInfo} from '@deck.gl/core';
+import {Deck} from '@deck.gl/core';
 import {ContourLayer} from '@deck.gl/aggregation-layers';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -86,7 +87,7 @@ new Deck({
     zoom: 11
   },
   controller: true,
-  getTooltip: ({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`,
+  getTooltip: ({object}: ContourLayerPickingInfo) => object && `threshold: ${object.contour.threshold}`,
   layers: [layer]
 });
 ```
@@ -97,8 +98,8 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {ContourLayer} from '@deck.gl/aggregation-layers';
-import type {PickingInfo} from '@deck.gl/core';
+import {ContourLayer} from '@deck.gl/react/aggregation-layers';
+import type {ContourLayerPickingInfo} from '@deck.gl/aggregation-layers';
 
 type BikeRack = {
   ADDRESS: string;
@@ -107,32 +108,34 @@ type BikeRack = {
 };
 
 function App() {
-  const layer = new ContourLayer<BikeRack>({
-    id: 'ContourLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json',
-
-    cellSize: 200,
-    contours: [
-      {threshold: 1, color: [255, 0, 0], strokeWidth: 2, zIndex: 1},
-      {threshold: [3, 10], color: [55, 0, 55], zIndex: 0},
-      {threshold: 5, color: [0, 255, 0], strokeWidth: 6, zIndex: 2},
-      {threshold: 15, color: [0, 0, 255], strokeWidth: 4, zIndex: 3}
-    ],
-    getPosition: (d: BikeRack) => d.COORDINATES,
-    getWeight: (d: BikeRack) => d.SPACES,
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BikeRack>) => object && `threshold: ${object.contour.threshold}`}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: ContourLayerPickingInfo) =>
+        object && `threshold: ${object.contour.threshold}`
+      }
+    >
+      <ContourLayer<BikeRack>
+        id="ContourLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/sf-bike-parking.json"
+        cellSize={200}
+        contours={[
+          {threshold: 1, color: [255, 0, 0], strokeWidth: 2, zIndex: 1},
+          {threshold: [3, 10], color: [55, 0, 55], zIndex: 0},
+          {threshold: 5, color: [0, 255, 0], strokeWidth: 6, zIndex: 2},
+          {threshold: 15, color: [0, 0, 255], strokeWidth: 4, zIndex: 3}
+        ]}
+        getPosition={(d: BikeRack) => d.COORDINATES}
+        getWeight={(d: BikeRack) => d.SPACES}
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -160,11 +163,11 @@ new ContourLayer<DataT>(...props: ContourLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/aggregation-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/aggregation-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

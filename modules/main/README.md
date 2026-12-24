@@ -37,16 +37,16 @@ const scatterplotLayer = new ScatterplotLayer({
   data: 'https://github.com/visgl/deck.gl-data/blob/master/website/bart-stations.json',
   getRadius: d => Math.sqrt(d.entries) / 100,
   getPosition: d => d.coordinates,
-  getColor: [255, 228, 0],
+  getFillColor: [255, 228, 0],
 });
 ```
 
 ## Using deck.gl with React
 
 ```js
-import DeckGL from 'deck.gl';
+import {DeckGL} from 'deck.gl';
 
-<DeckGL width="100%" height="100%" longitude={-122.4} latitude={37.78} zoom={8} controller={true} layers={[scatterplotLayer]} />
+<DeckGL initialViewState={{longitude: -122.4, latitude: 37.78, zoom: 8}} controller layers={[scatterplotLayer]} />
 ```
 
 ## Using deck.gl with Pure JS

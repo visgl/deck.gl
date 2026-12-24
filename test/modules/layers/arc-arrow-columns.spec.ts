@@ -6,7 +6,7 @@ import {expect, test, vi} from 'vitest';
 import {ArcLayer} from '@deck.gl/layers';
 import {device, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {Texture} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {GPUVectorModel} from '@luma.gl/engine';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {Field, FixedSizeList, Float32, vectorFromArray} from 'apache-arrow';
@@ -205,8 +205,8 @@ for (const backend of ['webgl', 'webgpu'] as const) {
     const {tableFromArrays} = await import('apache-arrow');
     const {default: AnimatedArcLayer} =
       backend === 'webgpu'
-        ? await import('../../../examples-v10/website/globe/animated-arc-layer')
-        : await import('../../../examples-v10/website/maplibre/animated-arc-layer');
+        ? await import('../../apps/examples-v10/website/globe/animated-arc-layer')
+        : await import('../../apps/examples-v10/website/maplibre/animated-arc-layer');
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const data = tableFromArrays({x: [-20], y: [20], start: [0], arrival: [10]});

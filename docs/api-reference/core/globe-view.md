@@ -30,6 +30,7 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 - Above zoom 12, `GlobeView` renders with a [WebMercatorViewport](./web-mercator-viewport.md), at the same precision as `MapView`. Below zoom 12, positions are projected with 32-bit floats; software renderers such as SwiftShader can place them hundreds of meters off.
 - Supports layers in `'lnglat'` (the default value of the `coordinateSystem` prop) and `'meter-offsets'` coordinates.
 - Polygons, paths and tiles follow the curve of the globe only when the view's `resolution` is set, e.g. `new GlobeView({resolution: 36})` for 10° steps. With the default `0`, their edges are straight.
+- [`ScatterplotLayer`](../layers/scatterplot-layer.md) draws each circle as a flat disc, so a large circle does not follow the curve of the globe. To draw one that does, use a circle polygon (for example from turf's `circle`) in a [`GeoJsonLayer`](../layers/geojson-layer.md) and set `resolution`.
 - A layer shared across views prepares one set of geometry using the first viewport in which it is eligible to draw during a non-picking pass. To prepare geometry separately for a map and a globe, use separate layer instances with distinct IDs and filter each to its own viewport using [`layerFilter`](./deck.md#layerfilter).
 - These layers currently do not work in this view:
   + Aggregation layers: `HeatmapLayer`, `ContourLayer`, `GridLayer`, `HexagonLayer`, `ScreenGridLayer`
@@ -37,14 +38,14 @@ The goal of `GlobeView` is to provide a generic solution to rendering and naviga
 - Support for `TerrainLayer` and [TerrainExtension](../extensions/terrain-extension.md) is experimental.
 - In interleaved MapLibre globe mode, the depth test can hide deck.gl layers at some zoom levels. Use the overlaid mode (`interleaved: false`), or `parameters: {depthCompare: 'always'}` on the layer.
 
-When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [GreatCircleLayer](../geo-layers/great-circle-layer.md).
+When GeoJson paths and polygons are rendered with this view, the straight lines and flat surfaces are warped to the surface of the globe. Note that the warped edges still correspond to straight lines in the Mercator projection. To draw lines along the shortest distance on the globe, use the [ArcLayer](../layers/arc-layer.md) with [`greatCircle: true`](../layers/arc-layer.md#greatcircle) and `getHeight: 0`.
 
 
 ## Constructor
 
 ```js
 import {GlobeView} from '@deck.gl/core';
-const view = new GlobeView({id, ...});
+const view = new GlobeView({id, /* ... */});
 ```
 
 `GlobeView` takes the same parameters as the [View](./view.md) superclass constructor, plus the following:
@@ -108,19 +109,24 @@ Visit the [GlobeController](./globe-controller.md) documentation for a full list
 
 In the MapView, it is often sufficient to provide a solid background color where there is no geometry. In the GlobeView, the user can "see through" to the other side of the earth. There are two ways to fix this:
 
-- Render a polygon that represents the surface of the earth:
+- Render a polygon that represents the surface of the earth, and set the view's [`resolution`](./view.md#resolution). Without it, the polygon does not follow the globe and nothing is drawn.
 
 ```js
-new SolidPolygonLayer({
-  id: 'background',
-  data: [
-    [[-180, 90], [0, 90], [180, 90], [180, -90], [0, -90], [-180, -90]]
-  ],
-  getPolygon: d => d,
-  stroked: false,
-  filled: true,
-  getFillColor: [40, 40, 40]
-})
+new Deck({
+  views: new GlobeView({resolution: 36}),
+  layers: [
+    new SolidPolygonLayer({
+      id: 'background',
+      data: [
+        [[-180, 90], [0, 90], [180, 90], [180, -90], [0, -90], [-180, -90]]
+      ],
+      getPolygon: d => d,
+      stroked: false,
+      filled: true,
+      getFillColor: [40, 40, 40]
+    })
+  ]
+});
 ```
 
 - Discard surfaces that face away from the camera. This is the default: `GlobeView` sets `parameters: {cullMode: 'back'}`, see [parameters](#parameters).

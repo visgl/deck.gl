@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 
-import {LayerTestCase, testLayerAsync} from '@deck.gl/test-utils/vitest';
+import {LayerTestCase, testInitializeLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {Tile3DLayer} from '@deck.gl/geo-layers';
 import {normalizeCoordinateSystem} from '@deck.gl/geo-layers/tile-3d-layer/tile-3d-layer';
-import {Deck, WebMercatorViewport} from '@deck.gl/core';
+import {Deck, LayerManager, WebMercatorViewport} from '@deck.gl/core';
 import {ScenegraphLayer} from '@deck.gl/mesh-layers';
-import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
+import {getWebGLTestDevice, getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {TILE_TYPE} from '@loaders.gl/tiles-3d/tileset';
 
 test('Tile3DLayer#normalizeCoordinateSystem', () => {
@@ -113,6 +113,52 @@ test('Tile3DLayer', async () => {
     testCases,
     onError: err => expect(err).toBeFalsy()
   });
+});
+
+test('Tile3DLayer reports a tileset load failure through onError', async () => {
+  const loadError = new Error('Failed to fetch tileset');
+  const fetch = vi.fn().mockRejectedValue(loadError);
+  const onError = vi.fn();
+  const {finalize} = testInitializeLayer({
+    layer: new Tile3DLayer({data: 'tileset.json', loadOptions: {core: {fetch}}}),
+    onError,
+    finalize: false
+  });
+
+  try {
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0][0].cause).toBe(loadError);
+  } finally {
+    finalize();
+  }
+});
+
+test('Tile3DLayer ignores a load failure for data it no longer loads', async () => {
+  let rejectOldLoad: (error: Error) => void = () => {};
+  const fetch = vi.fn((url: string) =>
+    url.includes('old')
+      ? new Promise<Response>((_, reject) => {
+          rejectOldLoad = reject;
+        })
+      : new Promise<Response>(() => {})
+  );
+  const onError = vi.fn();
+  const layerManager = new LayerManager(await getWebGLTestDevice(), {
+    viewport: new WebMercatorViewport({width: 100, height: 100, longitude: 0, latitude: 0, zoom: 1})
+  });
+  layerManager.setProps({onError});
+  const loadOptions = {core: {fetch}};
+
+  try {
+    layerManager.setLayers([new Tile3DLayer({id: 'tiles', data: 'old/tileset.json', loadOptions})]);
+    layerManager.setLayers([new Tile3DLayer({id: 'tiles', data: 'new/tileset.json', loadOptions})]);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    rejectOldLoad(new Error('Failed to fetch old tileset'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    layerManager.finalize();
+  }
 });
 
 test('Tile3DLayer loads and draws b3dm content on WebGPU', async ({skip}) => {

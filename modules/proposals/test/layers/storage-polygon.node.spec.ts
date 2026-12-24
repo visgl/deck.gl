@@ -4,7 +4,7 @@
 
 import type {LayerContext} from '@deck.gl/core';
 import {ArrowPolygonRenderer} from '@luma.gl/engine/arrow';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {StoragePolygonLayer} from '@deck.gl/proposals/layers/polygon-layer';
 import {expect, test, vi} from 'vitest';
 

@@ -11,18 +11,18 @@ import {
 } from '@deck.gl/mesh-layers';
 import type {ScenegraphLayerProps, SimpleMeshLayerProps} from '@deck.gl/mesh-layers';
 
-import {type LayerProps, type NoInferProps, renderLayer} from './factories';
+import {type LayerProps, type MapLayerProps, type NoInferProps, renderLayer} from './factories';
 
 /** Renders `ScenegraphLayer` from `@deck.gl/mesh-layers`; takes the layer's props. */
 export function ScenegraphLayer<DataT = any, ExtraPropsT extends {} = {}>(
-  props: Partial<ScenegraphLayerProps<DataT>> & NoInferProps<Partial<ExtraPropsT>>
+  props: Partial<ScenegraphLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
   return renderLayer(new DeckScenegraphLayer(props as LayerProps<typeof DeckScenegraphLayer>));
 }
 
 /** Renders `SimpleMeshLayer` from `@deck.gl/mesh-layers`; takes the layer's props. */
 export function SimpleMeshLayer<DataT = any, ExtraPropsT extends {} = {}>(
-  props: Partial<SimpleMeshLayerProps<DataT>> & NoInferProps<Partial<ExtraPropsT>>
+  props: Partial<SimpleMeshLayerProps<DataT>> & MapLayerProps & NoInferProps<Partial<ExtraPropsT>>
 ): ReactElement {
   return renderLayer(new DeckSimpleMeshLayer(props as LayerProps<typeof DeckSimpleMeshLayer>));
 }

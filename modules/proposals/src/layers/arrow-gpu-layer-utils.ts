@@ -4,7 +4,7 @@
 
 import {getArrowVectorByPath, makeGPUVectorFromArrow} from '@luma.gl/graph/arrow';
 import type {Device} from '@luma.gl/core';
-import type {GPUVector, GPUVectorFormat} from '@luma.gl/graph/gpu-data';
+import type {GPUVector, GPUVectorFormat} from '@luma.gl/graph/api';
 import {DataType, Float32, type RecordBatch, type Table, Uint8, Vector} from 'apache-arrow';
 
 /** Materialized Arrow sources accepted by synchronous GPUVector adapters. */

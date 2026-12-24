@@ -3,18 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import React from 'react';
-import {Map as MapLibreMap, useControl as useMapLibreControl} from 'react-map-gl/maplibre';
-import {MapLibreOverlay} from '@deck.gl/maplibre';
+import {Map as MapLibreMap} from 'react-map-gl/maplibre';
+import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Config} from '../../types';
 import {getBaseMapViewState} from '../../config';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
-
-function MapLibreDeckOverlay(props: any) {
-  const overlay = useMapLibreControl(() => new MapLibreOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
 
 type MapLibreComponentProps = {
   config: Config;
@@ -55,6 +49,9 @@ export default function MapLibreComponent({config}: MapLibreComponentProps) {
 
   // For multi-view, extract the mapbox view state for the base map
   const mapInitialViewState = getBaseMapViewState(initialViewState);
+  // Multi-view props, untyped as in the pure-JS renderer: the overlay types leave out `views`
+  // and `initialViewState`, but the map roots pass them on to deck.gl
+  const multiViewProps: object = multiView ? {views, layerFilter, initialViewState} : {};
 
   return (
     <div style={{width: '100%', height: '100%'}}>
@@ -95,13 +92,11 @@ export default function MapLibreComponent({config}: MapLibreComponentProps) {
         }}
       >
         {overlayReady && (
-          <MapLibreDeckOverlay
+          <DeckGL
             layers={layers}
             interleaved={interleaved}
             useDevicePixels={useDevicePixels}
-            views={multiView ? views : undefined}
-            layerFilter={multiView ? layerFilter : undefined}
-            initialViewState={multiView ? initialViewState : undefined}
+            {...multiViewProps}
           />
         )}
       </MapLibreMap>

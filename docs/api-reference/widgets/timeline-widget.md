@@ -93,24 +93,24 @@ const deck = new Deck({
 import React, {useState} from 'react';
 import {DeckGL} from '@deck.gl/react';
 import {_TimelineWidget as TimelineWidget} from '@deck.gl/react/widgets';
-import {ScatterplotLayer} from '@deck.gl/layers';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 import '@deck.gl/widgets/stylesheet.css';
+
+const DATA: {position: [longitude: number, latitude: number]}[] = [{position: [0, 0]}];
 
 function App() {
   const [time, setTime] = useState(0);
 
   return (
-    <DeckGL
-      layers={[
-        new ScatterplotLayer({
-          id: 'point',
-          data: [{position: [0, 0]}],
-          getPosition: d => d.position,
-          getRadius: 1000 + time * 200,
-          getFillColor: [200, 0, 80]
-        })
-      ]}
-    >
+    <DeckGL>
+      <ScatterplotLayer
+        id="point"
+        data={DATA}
+        getPosition={d => d.position}
+        getRadius={1000 + time * 200}
+        getFillColor={[200, 0, 80]}
+      />
+
       <TimelineWidget
         timeRange={[0, 10]}
         step={1}
@@ -257,13 +257,13 @@ Callback when play/pause button is clicked.
 
 * Default: `'Play'`
 
-Custom tooltip content for the play button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the play button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `pauseTooltip` (string | HTMLElement | false, optional) {#pausetooltip}
 
 * Default: `'Pause'`
 
-Custom tooltip content for the pause button. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content for the pause button. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
 #### `formatLabel` (function, optional) {#formatlabel}
 
@@ -275,7 +275,7 @@ Format time value for display.
 
 #### `timeline` (Timeline, optional) {#timeline}
 
-A [Timeline](https://luma.gl/docs/api-reference/engine/animation/timeline) instance that is manipulated by this widget.
+A [Timeline](https://luma.gl/docs/packages/engine/api/animation/timeline) instance that is manipulated by this widget.
 
 
 ## Methods
