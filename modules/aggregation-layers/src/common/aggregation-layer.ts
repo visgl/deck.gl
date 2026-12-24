@@ -60,20 +60,6 @@ export type AggregationLayerProps<DataT> = CompositeLayerProps & {
   dataBounds?: [number[], number[]] | null;
 };
 
-/** Bounds that `getBounds` converted to packed coordinates, with the inputs it converted them from. */
-type PackedBounds = {
-  /** Source bounds: `dataBounds` or the position attribute's bounds */
-  bounds: number[][];
-  /** `modelMatrix` prop the bounds were transformed with */
-  modelMatrix: unknown;
-  /** `coordinateOrigin` prop the bounds were offset by */
-  coordinateOrigin: unknown;
-  /** Preprojection the bounds were packed with */
-  preproject: unknown;
-  /** Bounds in packed coordinates */
-  result: [number[], number[]];
-};
-
 export default abstract class AggregationLayer<
   DataT,
   ExtraPropsT extends {} = {}
@@ -534,28 +520,31 @@ export default abstract class AggregationLayer<
    * `MaskEffect` projects these bounds the same way as the layer's position attribute.
    */
   getBounds(): [number[], number[]] | null {
-    const bounds = this.props.dataBounds || super.getBounds();
+    const {dataBounds} = this.props;
     const {viewport} = this.context;
     // MaskEffect can ask for the bounds while the layer waits for its CRS to load
     const preproject = this.state?.preproject;
-    if (!bounds) return bounds;
-    // Attribute-derived bounds are already packed; explicit bounds describe source coordinates.
-    if (preproject ? !this.props.dataBounds : !project.isCustomProjection(viewport)) {
-      return bounds;
+    const needsPacking = Boolean(preproject) || project.isCustomProjection(viewport);
+    if (dataBounds) {
+      // Explicit bounds describe source coordinates; `updateState` packs them
+      return needsPacking
+        ? ((this.state.packedDataBounds as [number[], number[]] | null) ?? null)
+        : dataBounds;
     }
-    // MaskEffect redraws the mask when the returned array changes, so keep it while the inputs hold
+    const bounds = super.getBounds();
+    // Attribute-derived bounds are already packed when the layer preprojects
+    if (!bounds || preproject || !needsPacking) return bounds;
+    return this.packBounds(bounds);
+  }
+
+  /**
+   * Converts source-coordinate bounds to packed coordinates through their eight corners, applying
+   * `modelMatrix`, `coordinateOrigin` and the preprojection. Transforming the box is conservative
+   * under rotation, but includes every transformed point.
+   */
+  private packBounds(bounds: number[][]): [number[], number[]] {
     const {modelMatrix, coordinateOrigin} = this.props;
-    const packed = this.state.packedBounds as PackedBounds | undefined;
-    if (
-      packed?.bounds === bounds &&
-      packed.modelMatrix === modelMatrix &&
-      packed.coordinateOrigin === coordinateOrigin &&
-      packed.preproject === preproject
-    ) {
-      return packed.result;
-    }
-    // Both backends need bounds in packed coordinates, before viewport projection.
-    // Transforming the box is conservative under rotation, but includes every transformed point.
+    const {preproject} = this.state;
     const result: [number[], number[]] = [Array(3).fill(Infinity), Array(3).fill(-Infinity)];
     for (let corner = 0; corner < 8; corner++) {
       const position = [0, 1, 2].map(axis => bounds[(corner >> axis) & 1][axis] ?? 0);
@@ -569,7 +558,6 @@ export default abstract class AggregationLayer<
         result[1][axis] = Math.max(result[1][axis], value);
       }
     }
-    this.state.packedBounds = {bounds, modelMatrix, coordinateOrigin, preproject, result};
     return result;
   }
 
@@ -614,6 +602,17 @@ export default abstract class AggregationLayer<
       throw new Error('The supplied aggregator does not support shader extensions');
     }
     super.updateState(params);
+    if (
+      this.internalState!.preprojectionChanged ||
+      props.dataBounds !== params.oldProps.dataBounds ||
+      props.modelMatrix !== params.oldProps.modelMatrix ||
+      props.coordinateOrigin !== params.oldProps.coordinateOrigin
+    ) {
+      // MaskEffect redraws a mask when its layer's bounds array changes, so derive it on change
+      this.setState({
+        packedDataBounds: props.dataBounds ? this.packBounds(props.dataBounds) : null
+      });
+    }
     if (this.props.weights && !this.props.positions) {
       throw new Error('GPU aggregation weights require positions');
     }
