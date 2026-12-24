@@ -146,6 +146,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `;
 
+/** Bindings of the compute shader. */
 const SHADER_LAYOUT: ComputeShaderLayout = {
   bindings: [
     {name: 'settings', type: 'uniform', group: 0, location: 0},
@@ -174,6 +175,7 @@ export type WindLayerProps = {
   onImagesLoad?: () => void;
 };
 
+/** Default values of the props. */
 const defaultProps: DefaultProps<WindLayerProps> = {
   images: {type: 'array', value: []},
   windRange: {type: 'number', value: 64},
@@ -189,20 +191,31 @@ const defaultProps: DefaultProps<WindLayerProps> = {
  * Requires WebGPU.
  */
 export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> {
+  /** Name of the layer in logs. */
   static layerName = 'WindLayer';
+  /** Default values that deck.gl merges into the props. */
   static defaultProps = defaultProps;
 
+  /** The layer's GPU resources and animation. */
   declare state: {
+    /** The compute shader that moves the particles. */
     computation: Computation;
+    /** The shader's settings, the particles and their trails. */
     buffers: Record<
       'settings' | 'particles' | 'sourcePositions' | 'targetPositions' | 'colors',
       Buffer
     >;
     /** The same buffers, as columns that LineLayer borrows. */
     columns: Pick<LineLayerProps, 'sourcePositions' | 'targetPositions' | 'colors'>;
+    /** The wind, with one layer per image. Created with the first image. */
     windTexture?: Texture;
+    /** Whether every image is in the texture. */
+    isLoaded?: boolean;
+    /** The next frame of the animation. */
     animationFrame?: number;
+    /** Whether the layer was removed, which can happen while images load. */
     isRemoved?: boolean;
+    /** Times in ms and seconds, and counters that the shader reads. */
     clock: {lastTime: number; frame: number; slot: number; segmentAge: number};
   };
 
@@ -231,7 +244,11 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
       },
       clock: {lastTime: 0, frame: 0, slot: 0, segmentAge: 0}
     });
-    this._loadWind().catch(error => this.raiseError(error, 'loading wind'));
+    this._loadWind().catch(error => {
+      if (!this.state.isRemoved) {
+        this.raiseError(error, 'loading wind');
+      }
+    });
   }
 
   /** Destroys everything that `initializeState` created. */
@@ -245,36 +262,42 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
     Object.values(buffers).forEach(buffer => buffer.destroy());
   }
 
-  /** Copies each image into one layer of a texture, then starts the animation. */
+  /** Loads the wind, then starts the animation. */
   private async _loadWind() {
-    const {device} = this.context;
     const {images} = this.props;
     const blobs = await Promise.all(
       images.map(url => fetch(url).then(response => response.blob()))
     );
-    let windTexture: Texture | undefined;
     for (let z = 0; z < blobs.length; z++) {
       // The pixels are speeds, so the browser must not adjust them as colors
       const image = await createImageBitmap(blobs[z], {colorSpaceConversion: 'none'});
-      if (this.state.isRemoved) {
-        windTexture?.destroy();
-        return;
+      try {
+        if (this.state.isRemoved) {
+          return;
+        }
+        this._copyImage(image, z);
+      } finally {
+        image.close();
       }
-      const {width, height} = image;
-      windTexture ??= device.createTexture({
-        dimension: '2d-array',
-        format: 'r8unorm',
-        width,
-        height,
-        depth: images.length,
-        sampler: {minFilter: 'linear', magFilter: 'linear', addressModeU: 'repeat'}
-      });
-      windTexture.copyExternalImage({image, width, height, z});
-      image.close();
     }
-    this.setState({windTexture});
+    this.setState({isLoaded: true});
     this.props.onImagesLoad();
     this._animate();
+  }
+
+  /** Copies an image into one layer of the texture. The first image creates the texture. */
+  private _copyImage(image: ImageBitmap, z: number) {
+    const {width, height} = image;
+    // In the state from the start, so that `finalizeState` destroys it even if a later image fails
+    this.state.windTexture ??= this.context.device.createTexture({
+      dimension: '2d-array',
+      format: 'r8unorm',
+      width,
+      height,
+      depth: this.props.images.length,
+      sampler: {minFilter: 'linear', magFilter: 'linear', addressModeU: 'repeat'}
+    });
+    this.state.windTexture.copyExternalImage({image, width, height, z});
   }
 
   /** Moves the particles once per frame and asks deck.gl to draw them. */
@@ -332,8 +355,8 @@ export default class WindLayer extends CompositeLayer<Required<WindLayerProps>> 
 
   /** Draws the trails straight from the buffers that the compute shader wrote. */
   renderLayers() {
-    const {windTexture, columns} = this.state;
-    if (!windTexture) {
+    const {isLoaded, columns} = this.state;
+    if (!isLoaded) {
       return null;
     }
     return new LineLayer({

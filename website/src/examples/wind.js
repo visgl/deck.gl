@@ -8,14 +8,18 @@ import App from 'website-examples/wind/app';
 
 import {makeExample} from '../components';
 
+/** Connects the wind example to the website. */
 class WindDemo extends Component {
+  /** Title shown above the description. */
   static title = 'Wind of Hurricane Melissa';
 
+  /** Source directory of the example. */
   static code = `${GITHUB_TREE}/examples/website/wind`;
 
   /** Enables graphics backend selection for this demo. The wind needs WebGPU. */
   static hasDeviceTabs = true;
 
+  /** Describes the data and the colors in the info panel. */
   static renderInfo() {
     return (
       <div>
@@ -35,6 +39,7 @@ class WindDemo extends Component {
     );
   }
 
+  /** Renders the example on the selected device. */
   render() {
     return (
       <div style={{width: '100%', height: '100%', position: 'absolute', background: '#0c0f20'}}>

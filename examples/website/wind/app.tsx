@@ -17,16 +17,19 @@ import type {Device} from '@luma.gl/core';
 
 import DeckWindLayer from './wind-layer';
 
-// Data source: coastlines and one wind image for every 3 hours
 // TODO: move the files to visgl/deck.gl-data. The website page has no wind until then.
+/** Folder with the land and one wind image for every 3 hours. */
 const DATA_URL = 'wind';
 /** 26 October 2025. */
 const START_TIME = Date.UTC(2025, 9, 26);
+/** Hours of weather from one image to the next. */
 const HOURS_PER_IMAGE = 3;
+/** Hours of weather from the first image to the last. */
 const LAST_HOUR = 96;
 /** Start 17 hours before the hurricane reaches Jamaica. */
 const FIRST_HOUR = 48;
 
+/** Opens on the Caribbean, with the hurricane near the middle. */
 const INITIAL_VIEW_STATE: GlobeViewState = {
   longitude: -72,
   latitude: 22,
@@ -47,6 +50,7 @@ const WIND_IMAGES = Array.from({length: LAST_HOUR / HOURS_PER_IMAGE + 1}, (_, in
   return `${DATA_URL}/${name}.webp`;
 });
 
+/** Style of the message for browsers without WebGPU. */
 const MESSAGE_STYLE: React.CSSProperties = {
   position: 'absolute',
   bottom: 24,
@@ -145,15 +149,15 @@ export default function App({device}: {device?: Device}) {
   );
 }
 
-/** A date for the timeline, e.g. "28 Oct, 18:00 UTC". */
+/** The day and hour for the timeline, e.g. "28 Oct, 18 UTC". Minutes pass too fast to read. */
 function formatDate(hours: number): string {
-  const date = getDate(Math.floor(hours));
+  const date = getDate(hours);
   const day = date.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC'
   });
-  return `${day}, ${date.toISOString().slice(11, 16)} UTC`;
+  return `${day}, ${date.toISOString().slice(11, 13)} UTC`;
 }
 
 /** Draws the example on a page of its own. */
