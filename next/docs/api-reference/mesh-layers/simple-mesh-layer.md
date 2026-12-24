@@ -317,13 +317,13 @@ The geometry to render for each data object. One of:
 
 * A luma.gl `GPUVectorGeometry` with shader inputs named `positions`, `normals`, `colors`, and `texCoords`. Works with Arrow columns and ordinary accessors. The caller retains ownership and destroys the GPU geometry when no layer uses it.
 
-* An object containing the following fields:
+* An unindexed mesh with the following fields:
 
   <!-- -->
 
   * `positions` (Float32Array) - 3d vertex offset from the object center, in meters
-  * `normals` (Float32Array) - 3d normals
-  * `texCoords` (Float32Array) - 2d texture coordinates
+  * `normals` (Float32Array, optional) - one XYZ normal per vertex
+  * `texCoords` (Float32Array, optional) - one UV pair per vertex
 
 #### `texture` (string | Texture | Image | ImageData | HTMLCanvasElement | HTMLVideoElement | ImageBitmap | Promise | object, optional)[​](#texture "Direct link to texture")
 
