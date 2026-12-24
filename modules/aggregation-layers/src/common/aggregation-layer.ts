@@ -520,21 +520,28 @@ export default abstract class AggregationLayer<
    * `MaskEffect` projects these bounds the same way as the layer's position attribute.
    */
   getBounds(): [number[], number[]] | null {
-    const {dataBounds} = this.props;
     const {viewport} = this.context;
     // MaskEffect can ask for the bounds while the layer waits for its CRS to load
     const preproject = this.state?.preproject;
-    const needsPacking = Boolean(preproject) || project.isCustomProjection(viewport);
-    if (dataBounds) {
-      // Explicit bounds describe source coordinates; `updateState` packs them
-      return needsPacking
-        ? ((this.state.packedDataBounds as [number[], number[]] | null) ?? null)
-        : dataBounds;
-    }
-    const bounds = super.getBounds();
     // Attribute-derived bounds are already packed when the layer preprojects
-    if (!bounds || preproject || !needsPacking) return bounds;
-    return this.packBounds(bounds);
+    if (!this.props.dataBounds && preproject) return super.getBounds();
+    if (preproject || project.isCustomProjection(viewport)) {
+      // `updatePackedBounds` packs them when their inputs change
+      return (this.state.packedBounds as [number[], number[]] | null) ?? null;
+    }
+    return this.props.dataBounds || super.getBounds();
+  }
+
+  /**
+   * Packs `dataBounds`, or the position attribute's bounds, into state. Called when the bounds,
+   * `modelMatrix`, `coordinateOrigin` or the preprojection change, so `getBounds` returns the same
+   * array until then; `MaskEffect` redraws a mask when its layer's bounds array changes.
+   */
+  private updatePackedBounds(): void {
+    const {dataBounds} = this.props;
+    // Attribute bounds of a preprojecting layer are packed already; `getBounds` returns them
+    const bounds = dataBounds || (this.state.preproject ? null : super.getBounds());
+    this.setState({packedBounds: bounds ? this.packBounds(bounds) : null});
   }
 
   /**
@@ -605,13 +612,11 @@ export default abstract class AggregationLayer<
     if (
       this.internalState!.preprojectionChanged ||
       props.dataBounds !== params.oldProps.dataBounds ||
+      props.positions !== params.oldProps.positions ||
       props.modelMatrix !== params.oldProps.modelMatrix ||
       props.coordinateOrigin !== params.oldProps.coordinateOrigin
     ) {
-      // MaskEffect redraws a mask when its layer's bounds array changes, so derive it on change
-      this.setState({
-        packedDataBounds: props.dataBounds ? this.packBounds(props.dataBounds) : null
-      });
+      this.updatePackedBounds();
     }
     if (this.props.weights && !this.props.positions) {
       throw new Error('GPU aggregation weights require positions');
@@ -706,6 +711,8 @@ export default abstract class AggregationLayer<
 
   // Override Layer.updateAttributes to update the aggregator
   protected updateAttributes(changedAttributes: {[id: string]: Attribute}) {
+    // Subclasses lay out bins from the packed bounds in onAttributeChange('positions')
+    if (changedAttributes.positions && !this.props.dataBounds) this.updatePackedBounds();
     const {aggregator} = this.state;
     aggregator.setProps({
       attributes: changedAttributes,

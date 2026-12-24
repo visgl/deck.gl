@@ -253,3 +253,49 @@ test('Explicit aggregation bounds use packed coordinates in custom views', () =>
     manager.finalize();
   }
 });
+
+test('Aggregation bounds in custom views keep one array until the positions change', () => {
+  const viewport = createViewport('stable-bounds', true, 1000);
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: error => {
+      throw error;
+    }
+  });
+  const props = {
+    getPosition: (p: number[]) => p,
+    coordinateSystem: 'cartesian' as const,
+    coordinateOrigin: [2, 3, 0] as [number, number, number],
+    gpuAggregation: false
+  };
+  let layer = new GridLayer({
+    ...props,
+    data: [
+      [1, 2, 0],
+      [3, 4, 0]
+    ]
+  });
+  try {
+    manager.setLayers([layer]);
+    const bounds = layer.getBounds();
+    expect(bounds).toEqual([
+      [3, 5, 0],
+      [5, 7, 0]
+    ]);
+    // MaskEffect redraws a mask whenever its layer returns a new bounds array
+    expect(layer.getBounds(), 'Same array for unchanged positions').toBe(bounds);
+    layer = layer.clone({
+      data: [
+        [1, 2, 0],
+        [5, 6, 0]
+      ]
+    });
+    manager.setLayers([layer]);
+    expect(layer.getBounds()).toEqual([
+      [3, 5, 0],
+      [7, 9, 0]
+    ]);
+  } finally {
+    manager.finalize();
+  }
+});
