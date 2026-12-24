@@ -96,6 +96,8 @@ export MapboxAccessToken=YOUR_TOKEN
 export GoogleMapsAPIKey=YOUR_KEY
 ```
 
+The HTML files in `get-started/scripting` don't read these variables. Open the example's `index.html` and replace the placeholder with your key.
+
 To get a key, read [Base maps](./using-with-map.md).
 
 <div className={styles.section}>
