@@ -454,7 +454,12 @@ test.each([true, {inertia: true}] as const)(
       height: 600,
       timeline: new Timeline(),
       eventManager: null,
-      onViewStateChange: ({viewState}) => viewManager.setProps({viewState})
+      onViewStateChange: ({viewState, oldViewState}) => {
+        // Saving a camera should not persist the controller's navigation mode.
+        expect(viewState).not.toHaveProperty('navigation');
+        expect(oldViewState).not.toHaveProperty('navigation');
+        viewManager.setProps({viewState});
+      }
     });
     const controller = viewManager.controllers.globe!;
     drag(controller);
