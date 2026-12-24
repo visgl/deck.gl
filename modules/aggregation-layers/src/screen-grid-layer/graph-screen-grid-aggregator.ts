@@ -43,7 +43,7 @@ export class GraphScreenGridAggregator implements Aggregator {
   get isLoaded(): boolean {
     return !this.dirty && (!this.props.readback || this.snapshot !== null);
   }
-  /** `preDraw()` updates the GPU output in the same frame. Only the domain arrives later. */
+  /** `preDraw()` fills the GPU output in the same frame. Only the domain arrives later. */
   get isDrawable(): boolean {
     return this.hasOutput && (!this.props.readback || this.domain !== null);
   }
@@ -179,6 +179,7 @@ export class GraphScreenGridAggregator implements Aggregator {
     if (!this.device) throw new Error('Initialize GraphScreenGridAggregator before updating');
     if (this.ids?.length === this.binCount) return;
     this.destroyOutputs();
+    this.hasOutput = false;
     this.bins?.destroy();
     const capacity = Math.max(1, this.binCount);
     const usage = Buffer.STORAGE | Buffer.VERTEX | Buffer.COPY_SRC | Buffer.COPY_DST;

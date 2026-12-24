@@ -330,7 +330,12 @@ export default class ScreenGridLayer<
 
   renderLayers(): LayersList | Layer | null {
     const {aggregator} = this.state;
-    if (aggregator.isLoaded === false && !aggregator.isDrawable) return null;
+    const isPending = aggregator.isLoaded === false;
+    if (isPending && !aggregator.isDrawable) {
+      // `preDraw()` can fill resized outputs before the cells draw, so keep existing cells
+      const canFillOutput = aggregator.isDrawable === false;
+      if (!canFillOutput || !this.getSubLayers().length) return null;
+    }
     const CellLayerClass = this.getSubLayerClass('cells', ScreenGridCellLayer);
     const binAttribute = aggregator.getBins();
     const weightAttribute = aggregator.getResult(0);
@@ -341,6 +346,8 @@ export default class ScreenGridLayer<
         id: 'cell-layer'
       }),
       {
+        // `getBin()` has no result for a cell yet
+        ...(isPending ? {pickable: false} : {}),
         numInstances: aggregator.binCount,
         normalizedColorRange:
           this.usesNormalizedColors() && this.props.colorRange !== defaultColorRange,
@@ -361,7 +368,8 @@ export default class ScreenGridLayer<
           depthWriteEnabled: false,
           ...this.props.parameters
         },
-        // Evaluate domain at draw() time
+        // Evaluate at draw() time, after `preDraw()`
+        isDrawable: () => aggregator.isDrawable !== false,
         colorDomain: () => this.props.colorDomain || aggregator.getResultDomain(0),
         // Extensions are already handled by the GPUAggregator, do not pass it down
         extensions: []

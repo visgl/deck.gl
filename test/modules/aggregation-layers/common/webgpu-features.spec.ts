@@ -5,7 +5,13 @@
 import {test, expect, vi} from 'vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {OrthographicView} from '@deck.gl/core';
-import {ContourLayer, GridLayer, HexagonLayer, ScreenGridLayer} from '@deck.gl/aggregation-layers';
+import {
+  ContourLayer,
+  GridLayer,
+  HexagonLayer,
+  ScreenGridLayer,
+  _GraphScreenGridAggregator as GraphScreenGridAggregator
+} from '@deck.gl/aggregation-layers';
 import {DataFilterExtension} from '@deck.gl/extensions';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {WebGPUAggregator} from '../../../../modules/aggregation-layers/src/common/aggregator/webgpu-aggregator/webgpu-aggregator';
@@ -283,9 +289,14 @@ for (const colorDomain of [null, [0, 4]] as ([number, number] | null)[]) {
         viewState: {target: [x, 0, 0], zoom: 0}
       });
     const models: unknown[] = [];
-    const recordModel = ({subLayers}) => {
+    let pendingCount = 0;
+    const recordModel = ({layer, subLayers}) => {
       expect(subLayers).toHaveLength(1);
       models.push(subLayers[0].getModels()[0]);
+      // A cell without a bin must not be picked
+      const {isLoaded} = layer.state.aggregator;
+      expect(subLayers[0].props.pickable).toBe(isLoaded);
+      if (!isLoaded) pendingCount++;
     };
     await testLayerAsync({
       Layer: ScreenGridLayer,
@@ -303,6 +314,7 @@ for (const colorDomain of [null, [0, 4]] as ([number, number] | null)[]) {
             getPosition: d => d.position,
             getWeight: d => d.weight,
             cellSizePixels: 20,
+            pickable: true,
             colorDomain
           },
           onAfterUpdate: params => {
@@ -326,6 +338,67 @@ for (const colorDomain of [null, [0, 4]] as ([number, number] | null)[]) {
     });
     expect(models[0]).toBeTruthy();
     expect(new Set(models).size).toBe(1);
+    expect(pendingCount).toBeGreaterThan(0);
+  });
+}
+
+for (const graph of [false, true]) {
+  test(`ScreenGrid does not draw resized outputs before they are filled (graph=${graph})`, async ({
+    skip
+  }) => {
+    const device = await getWebGPUTestDevice();
+    if (!device) return skip();
+    /** For each draw of the cells: whether an aggregation has filled the resized outputs. */
+    const drawsWithOutput: boolean[] = [];
+    const spies: {mockRestore: () => void}[] = [];
+    let hasOutput = () => false;
+    await testLayerAsync({
+      Layer: ScreenGridLayer,
+      device,
+      viewport: new OrthographicView().makeViewport({
+        width: 100,
+        height: 100,
+        viewState: {target: [0, 0, 0], zoom: 0}
+      }),
+      onError: error => expect(error).toBeFalsy(),
+      testCases: [
+        {
+          props: {
+            data: [{position: [2, 2]}],
+            getPosition: d => d.position,
+            cellSizePixels: 20,
+            aggregator: graph ? new GraphScreenGridAggregator() : null
+          }
+        },
+        {
+          updateProps: {cellSizePixels: 10},
+          onBeforeUpdate: ({layer}) => {
+            // The shader inputs are not ready in the first frame with the new cell size
+            const {aggregator} = layer.state;
+            const run = vi.spyOn(aggregator, 'run').mockReturnValueOnce(false);
+            spies.push(run);
+            hasOutput = () => run.mock.results.some(({value}) => value === true);
+            const [cellLayer] = (layer as ScreenGridLayer).getSubLayers();
+            const model = cellLayer.getModels()[0];
+            const draw = model.draw.bind(model);
+            spies.push(
+              vi.spyOn(model, 'draw').mockImplementation(renderPass => {
+                drawsWithOutput.push(hasOutput());
+                return draw(renderPass);
+              })
+            );
+          },
+          onAfterUpdate: ({layer, subLayers}) => {
+            expect(subLayers).toHaveLength(1);
+            // Draw again, as the aggregator requests when its inputs are not ready
+            if (!hasOutput()) layer.setNeedsUpdate();
+          }
+        }
+      ]
+    });
+    for (const spy of spies) spy.mockRestore();
+    expect(drawsWithOutput.length).toBeGreaterThan(0);
+    expect(drawsWithOutput).not.toContain(false);
   });
 }
 

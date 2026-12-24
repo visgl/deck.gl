@@ -78,7 +78,7 @@ export class WebGPUAggregator implements Aggregator {
   get isLoaded(): boolean {
     return !this.dirty && (!this.props.readback || this.snapshot !== null);
   }
-  /** `preDraw()` updates the GPU output in the same frame. Only the domains arrive later. */
+  /** `preDraw()` fills the GPU output in the same frame. Only the domains arrive later. */
   get isDrawable(): boolean {
     return this.hasOutput && (!this.props.readback || this.domains.length > 0);
   }
@@ -211,6 +211,7 @@ export class WebGPUAggregator implements Aggregator {
   update(): void {
     if (this.ids?.length === this.binCount) return;
     this.destroyOutputs();
+    this.hasOutput = false;
     this.bins?.destroy();
     const channelCount = this.options.channelNames.length;
     const capacity = Math.max(1, this.binCount);
