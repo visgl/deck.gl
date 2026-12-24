@@ -33,7 +33,7 @@ const oldestRelease = '8.9';
 
 /** HTML elements that the docs use for layout. Other names in angle brackets are part of the text. */
 const layoutElements =
-  'a|b|br|center|div|h[1-6]|i|iframe|link|p|script|span|style|sup|table|tbody|td|tr|Tabs|TabItem';
+  'a|b|br|center|div|figcaption|figure|h[1-6]|i|iframe|link|p|script|small|span|style|sup|table|tbody|td|tr|Tabs|TabItem';
 
 /** Compares two release numbers, such as "9.4" and "10.0". */
 function compareReleases(a, b) {
@@ -117,6 +117,7 @@ function convertText(text, page) {
       .replace(/[ \t]*\{#[\w-]+\}[ \t]*$/gm, '')
       // This paragraph of the introduction links to what was the latest release back then.
       .replace(/<p [^>]*>\s*These docs are for[\s\S]*?<\/p>/, '')
+      .replace(/<DocsVersion \/>/g, `deck.gl ${page.release}`)
       // Live examples
       .replace(/<BrowserOnly>[\s\S]*?<\/BrowserOnly>/g, '')
       .replace(/^[ \t]*<(?!Tab)[A-Z]\w*(?:\s[^>]*)?\/>[ \t]*$/gm, '')
@@ -129,6 +130,8 @@ function convertText(text, page) {
       .replace(/^[ \t]*<TabItem [^>]*label="([^"]+)"[^>]*>/gm, '$1:')
       .replace(/<iframe [^>]*title="([^"]+)" src="([^"]+)"[\s\S]*?<\/iframe>/g, '[$1]($2)')
       .replace(/<a [^>]*href=["']([^"']+)["'][^>]*>([^<]+)<\/a>/g, '[$2]($1)')
+      // A line break inside a line separates two words.
+      .replace(/(\S)<br ?\/?>(?=\S)/g, '$1 ')
       .replace(new RegExp(`^[ \\t]*(?=</?(?:${layoutElements})\\b)`, 'gm'), '')
       .replace(new RegExp(`</?(?:${layoutElements})(?:\\s[^>]*)?/?>`, 'g'), '')
       .replace(/(\]\()([^)\s]+)/g, (match, start, link) => {
