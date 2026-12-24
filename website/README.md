@@ -15,3 +15,7 @@ selects embedded demos from `test/apps/examples-v10/proposals/` and `test/apps/e
 
 The homepage, Playground, Pydeck, and scripting gallery use `examples/`.
 Run `yarn test-website` from the repository root to validate the published site.
+
+## Site style
+
+Colors, type sizes and corner radii come from `src/tokens.css`. `src/styles.css` maps them onto the Docusaurus theme.
