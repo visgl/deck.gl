@@ -106,6 +106,7 @@
 
 .words > * {
   max-width: 27.5rem;
+  text-wrap: balance;
 }
 
 .words a {

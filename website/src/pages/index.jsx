@@ -16,14 +16,14 @@ import styles from './index.module.css';
 
 /** Describes deck.gl in the opening and to search engines. */
 const DESCRIPTION =
-  'Maps, globes and 3D scenes from large datasets, drawn on the GPU. Open source, for JavaScript and React.';
+  'Draw a million points at 60 frames per second, on maps, globes and 3D scenes. Open source, for JavaScript and React.';
 
 /** Introduces deck.gl beside the taxi trips. */
 function Hero() {
   return (
     <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.words}>
-        <h1 id="home-title">Make big data explorable.</h1>
+        <h1 id="home-title">Explore big data with the power of the GPU.</h1>
         <p>{DESCRIPTION}</p>
         <div className={styles.actions}>
           <Link className={styles.button} to="/docs/get-started/getting-started">
