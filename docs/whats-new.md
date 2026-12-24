@@ -198,6 +198,8 @@ requires React 19. To move from the previous API, see
 
 ### Base maps
 
+- [`MapLibreOverlay`](./api-reference/maplibre/overview.md#views) follows changes between Mercator
+  and globe, including for a custom view with id `'maplibre'`.
 - `MapboxOverlay` and `MapLibreOverlay` place widgets with `viewId: 'mapbox'` or
   `viewId: 'maplibre'` in the map's control corners, next to native controls such as
   `NavigationControl`. See Using Widgets for

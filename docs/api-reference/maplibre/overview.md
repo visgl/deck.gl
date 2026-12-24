@@ -64,6 +64,15 @@ In overlaid mode, the deck.gl canvas sits directly above the basemap, below MapL
 
 This property is fixed when the overlay is constructed. To change rendering modes, remove the overlay and create another one.
 
+### views
+
+The view with id `'maplibre'` follows the map's projection. The overlay supplies this view if you omit it.
+
+- On a Mercator map, the overlay uses a [`MapView`](../core/map-view.md).
+- On a globe, it uses a [`GlobeView`](../core/globe-view.md) with `resolution: 36` by default. This subdivides paths, polygons and bitmaps in 10° steps so they follow the globe.
+
+To change the step size, pass a view such as `new MapView({id: 'maplibre', resolution: 72})` for 5° steps. The overlay keeps your [`resolution`](../core/view.md#resolution) when the projection changes. Set it to `0` to turn subdivision off.
+
 ### Layer ordering
 
 In interleaved mode, add a `beforeId` property to a deck.gl layer to render it before a [MapLibre style layer](https://maplibre.org/maplibre-style-spec/layers/). Layers with the same `beforeId` are rendered together in their array order.
@@ -126,7 +135,7 @@ map.addControl(new maplibregl.NavigationControl(), 'top-right');
 - MapLibre GL JS v4.5.1, v5, and v6 are supported.
 - Interleaved mode only works when WebGL2 is available.
 - Camera target elevation is synchronized. deck.gl layers are not draped over MapLibre terrain.
-- Mercator is supported. Globe integration uses deck.gl's experimental [`GlobeView`](../core/globe-view.md). With default back-face culling, `TextLayer` and non-billboard `IconLayer` do not render. Disabling culling makes them visible, but non-billboard icons render rotated 180°.
+- Globe mode requires MapLibre GL JS v5 or later. See [`GlobeView` limitations](../core/globe-view.md#limitations).
 - Non-default vertical field of view and camera roll are not synchronized.
 - One interleaved overlay may be attached to a map.
 

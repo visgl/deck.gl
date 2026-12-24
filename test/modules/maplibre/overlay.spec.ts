@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) vis.gl contributors
 
-import {FlyToInterpolator} from '@deck.gl/core';
+import {FlyToInterpolator, GlobeView, GlobeViewport, MapView} from '@deck.gl/core';
 import {BrushingExtension} from '@deck.gl/extensions';
 import {BitmapLayer, ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {MapLibreOverlay} from '@deck.gl/maplibre';
@@ -629,6 +629,124 @@ webglTest('MapLibreOverlay#getViewports returns the map view of the interleaved 
 
     map.removeControl(overlay);
     expect(overlay.getViewports(), 'after removeControl').toEqual([]);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+});
+
+webglTest('MapLibreOverlay subdivides layers on the MapLibre globe', async () => {
+  const {MapClass} = MAPLIBRE_VERSIONS[MAPLIBRE_VERSIONS.length - 1];
+  const container = document.createElement('div');
+  Object.assign(container.style, {width: '200px', height: '150px'});
+  document.body.append(container);
+  const map = new MapClass({
+    container,
+    style: {version: 8, projection: {type: 'globe'}, sources: {}, layers: []},
+    center: [-122.45, 37.78],
+    zoom: 3,
+    attributionControl: false
+  }) as unknown as MapLibreMap;
+  // Interleaved: an overlaid Deck keeps its own WebGL context after removal
+  const overlay = new MapLibreOverlay({interleaved: true, layers: []});
+
+  try {
+    await waitForMapEvent(map, 'load');
+    map.addControl(overlay);
+    await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+    const [viewport] = overlay.getViewports();
+    expect(viewport.id).toBe('maplibre');
+    // Without subdivision, paths and polygons cut straight chords under MapLibre's globe surface
+    expect(viewport.resolution, 'subdivides every 10 degrees').toBe(36);
+
+    /** Distinguishes the app's viewport from the standard GlobeViewport. */
+    class CustomGlobeViewport extends GlobeViewport {}
+    /** Uses a different viewport even when the overlay supplies the view's resolution. */
+    class CustomGlobeView extends GlobeView {
+      override getViewportType() {
+        return CustomGlobeViewport;
+      }
+    }
+    const customView = new CustomGlobeView({id: 'maplibre', nearZMultiplier: 0.35});
+    let drewGlobe = false;
+    overlay.setProps({
+      views: customView,
+      layers: [new ScatterplotLayer({id: 'point', data: [{position: [-122.45, 37.78]}]})],
+      layerFilter: ({viewport}) => {
+        drewGlobe = viewport instanceof CustomGlobeViewport;
+        return true;
+      }
+    });
+    await waitForRender(
+      () => drewGlobe,
+      () => map.triggerRepaint()
+    );
+    const liveView = overlay._deck!.getView('maplibre') as GlobeView;
+    map.fire('styledata', {dataType: 'style'});
+    expect(overlay._deck!.getView('maplibre'), 'keeps the view after a draw').toBe(liveView);
+    expect(liveView.props.nearZMultiplier, 'drawing keeps the supplied near plane').toBe(0.35);
+    expect(overlay.getViewports()[0]).toBeInstanceOf(CustomGlobeViewport);
+    expect(overlay.getViewports()[0].resolution).toBe(36);
+    expect(customView.props.resolution, 'leaves the app view untouched').toBeUndefined();
+
+    overlay.setProps({views: customView.clone({resolution: 0})});
+    expect(overlay.getViewports()[0].resolution, 'honors explicit opt-out').toBe(0);
+    map.removeControl(overlay);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+});
+
+webglTest('MapLibreOverlay custom maplibre view follows the MapLibre projection', async () => {
+  const {MapClass} = MAPLIBRE_VERSIONS[MAPLIBRE_VERSIONS.length - 1];
+  const container = document.createElement('div');
+  Object.assign(container.style, {width: '200px', height: '150px'});
+  document.body.append(container);
+  const map = new MapClass({
+    container,
+    style: {version: 8, projection: {type: 'globe'}, sources: {}, layers: []},
+    center: [-122.45, 37.78],
+    zoom: 3,
+    attributionControl: false
+  }) as unknown as MapLibreMap;
+  const mapView = new MapView({id: 'maplibre', clear: true});
+  // Interleaved: an overlaid Deck keeps its own WebGL context after removal
+  const overlay = new MapLibreOverlay({interleaved: true, views: [mapView], layers: []});
+  const getMapView = () => overlay._deck!.getView('maplibre') as GlobeView | MapView;
+
+  try {
+    await waitForMapEvent(map, 'load');
+    map.addControl(overlay);
+    await waitForRender(() => Boolean(overlay._deck?.isInitialized));
+    expect(getMapView() instanceof GlobeView, 'globe').toBe(true);
+    expect(getMapView().props.clear, 'keeps its props').toBe(true);
+    expect(overlay.getViewports()[0].resolution, 'subdivides like the default view').toBe(36);
+
+    await waitForRender(
+      () => getMapView() instanceof MapView,
+      () => map.setProjection({type: 'mercator'})
+    );
+    expect(getMapView(), "Mercator uses the app's view").toBe(mapView);
+
+    const globeView = new GlobeView({
+      id: 'maplibre',
+      resolution: 72,
+      parameters: {depthWriteEnabled: false}
+    });
+    overlay.setProps({views: [globeView]});
+    expect(getMapView()).toBeInstanceOf(MapView);
+    expect(getMapView().props.resolution).toBe(72);
+    expect(getMapView().props.parameters, 'drops only globe culling').toEqual({
+      depthWriteEnabled: false
+    });
+
+    await waitForRender(
+      () => getMapView() instanceof GlobeView,
+      () => map.setProjection({type: 'globe'})
+    );
+    expect(getMapView(), "globe uses the app's view").toBe(globeView);
+    map.removeControl(overlay);
   } finally {
     map.remove();
     container.remove();

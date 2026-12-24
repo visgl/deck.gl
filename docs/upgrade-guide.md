@@ -405,6 +405,9 @@ a degree step `d`, set `resolution: 360 / d`, for example `resolution: 36` for t
 new GlobeView({resolution: 36});
 ```
 
+[`MapLibreOverlay`](./api-reference/maplibre/overview.md#views) supplies `resolution: 36` on a
+globe unless you set it yourself.
+
 Custom layers should call `viewport.getSubdivisionStep(sourceCrs)` instead of reading
 `viewport.resolution`.
 
