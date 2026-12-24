@@ -3,7 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {afterEach, expect, test, vi} from 'vitest';
-import {type ControllerProps, GlobeView, LinearInterpolator} from '@deck.gl/core';
+import {type ControllerProps, GlobeView} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import {Timeline} from '@luma.gl/engine';
 import {zoomAdjust} from '../../../../modules/core/src/viewports/globe-viewport';
@@ -379,7 +379,7 @@ test.each([
     let previous = controller.props.longitude;
     controller.handleEvent(gesture('panend', 50 - direction * 50));
     expect(controller.transitionManager.transition.settings.interpolator).toBeInstanceOf(
-      LinearInterpolator
+      GlobeInertiaInterpolator
     );
     for (let frame = 0; frame < 6; frame++) {
       advance(controller, 150);
@@ -512,3 +512,66 @@ test.each(['map', 'ball'] as const)(
     }
   }
 );
+
+test.each([-1, 1])(
+  'GlobeController bounded ball fling approaches the latitude limit in direction %s',
+  direction => {
+    let now = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const controller = createController({
+      controller: {
+        navigation: 'ball',
+        inertia: 900,
+        maxBounds: [
+          [-180, -60],
+          [180, 60]
+        ]
+      },
+      initialViewState: {zoom: 2}
+    });
+    // An unrestricted spin would cross a pole and finish in the opposite hemisphere.
+    controller.handleEvent(gesture('panstart'));
+    controller.handleEvent(gesture('panmove', 50, 50 + direction * 5));
+    now = 16;
+    controller.handleEvent(gesture('panmove', 50, 50 + direction * 40));
+    const releaseLatitude = controller.props.latitude * direction;
+    controller.handleEvent(gesture('panend', 50, 50 + direction * 40));
+    advance(controller, 75);
+    expect(controller.props.latitude * direction).toBeGreaterThan(releaseLatitude);
+    expect(controller.props.longitude).toBeCloseTo(0, 8);
+    advance(controller, 825);
+    expect(controller.props.latitude * direction).toBeGreaterThan(45);
+    expect(controller.props.latitude * direction).toBeLessThanOrEqual(60);
+    expect(controller.props.latitude).toBeCloseTo(settle(controller).latitude, 8);
+    controller.finalize();
+  }
+);
+
+test('GlobeController preserves globe scale throughout a longitude-bounded fling', () => {
+  let now = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const controller = createController({
+    controller: {
+      navigation: 'map',
+      rubberBand: false,
+      inertia: 900,
+      maxBounds: [
+        [-170, -80],
+        [170, 80]
+      ]
+    },
+    initialViewState: {zoom: 2, minZoom: 2}
+  });
+  controller.handleEvent(gesture('panstart'));
+  controller.handleEvent(gesture('panmove', 50, 55));
+  now = 16;
+  controller.handleEvent(gesture('panmove', 50, 70));
+  controller.handleEvent(gesture('panend', 50, 70));
+  advance(controller, 125);
+  expect(controller.props.latitude).toBeGreaterThan(10);
+  expect(controller.props.zoom).toBeCloseTo(
+    2 + zoomAdjust(controller.props.latitude, true) - zoomAdjust(0, true),
+    8
+  );
+  controller.finalize();
+});

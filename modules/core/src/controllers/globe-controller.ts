@@ -40,14 +40,10 @@ function hasLongitudeBounds(maxBounds: MapStateProps['maxBounds']): boolean {
   return Boolean(maxBounds && maxBounds[1][0] - maxBounds[0][0] < 360);
 }
 
-/** Whether a fling can encounter a geographic limit. */
-function limitsCamera({maxBounds, navigation}: MapStateProps): boolean {
-  if (!maxBounds) return false;
-  const latitudeLimit = navigation === 'map' ? MAX_LATITUDE : 90;
-  return (
-    hasLongitudeBounds(maxBounds) ||
-    maxBounds[0][1] > -latitudeLimit ||
-    maxBounds[1][1] < latitudeLimit
+/** Whether a spin could cross a geographic limit before reaching its endpoint. */
+function limitsRotation(maxBounds: MapStateProps['maxBounds']): boolean {
+  return Boolean(
+    maxBounds && (hasLongitudeBounds(maxBounds) || maxBounds[0][1] > -90 || maxBounds[1][1] < 90)
   );
 }
 
@@ -300,7 +296,8 @@ class GlobeState extends MapState {
         [props.longitude, props.latitude],
         maxBoundsRect
       );
-      const effectiveZoom = props.zoom - zoomAdjust(latitude);
+      // Match the viewport scale even if a fling would carry the camera over a pole.
+      const effectiveZoom = props.zoom - zoomAdjust(latitude, true);
       const lngSpan = maxBounds[1][0] - maxBounds[0][0];
       const latSpan = maxBounds[1][1] - maxBounds[0][1];
       if (maxBoundsRect.height >= 0 && latSpan > 0 && latSpan < 180) {
@@ -533,21 +530,25 @@ export default class GlobeController extends Controller<MapState> {
         const angularVelocity = angularDistance / dt;
 
         if (angularVelocity > 1e-6) {
-          // Extrapolate longitude from its own velocity, without wrapping, to keep the
-          // fling's direction across the antimeridian
-          const longitudeDelta = mod(last.longitude - first.longitude + 180, 360) - 180;
-          const flingLongitude = viewportProps.longitude + (longitudeDelta * inertia) / (2 * dt);
-          let interpolator: GlobeInertiaInterpolator | LinearInterpolator;
+          const {navigation, maxBounds} = viewportProps;
+          let interpolator: GlobeInertiaInterpolator;
           let endLongitude: number;
           let endLatitude: number;
 
-          if (viewportProps.navigation === 'map') {
-            endLongitude = flingLongitude;
-            endLatitude = constrainMapLatitude(
-              viewportProps.latitude + ((last.latitude - first.latitude) * inertia) / (2 * dt),
-              viewportProps.latitude
-            );
-            interpolator = new GlobeInertiaInterpolator({targetLongitude: endLongitude});
+          if (navigation === 'map' || limitsRotation(maxBounds)) {
+            // With bounds, extrapolate the signed movement before constraining the target.
+            // A full spin could pass a pole and put the endpoint behind the release point.
+            const longitudeDelta = mod(last.longitude - first.longitude + 180, 360) - 180;
+            const latitudeDelta = last.latitude - first.latitude;
+            endLongitude = viewportProps.longitude + (longitudeDelta * inertia) / (2 * dt);
+            const latitude = viewportProps.latitude + (latitudeDelta * inertia) / (2 * dt);
+            endLatitude =
+              navigation === 'map'
+                ? constrainMapLatitude(latitude, viewportProps.latitude)
+                : clamp(latitude, -90, 90);
+            interpolator = new GlobeInertiaInterpolator({
+              targetLongitude: hasLongitudeBounds(maxBounds) ? undefined : endLongitude
+            });
           } else {
             // Spin around one fixed axis so position and up stay in the same
             // rigid camera frame through poles and across the antimeridian.
@@ -563,15 +564,9 @@ export default class GlobeController extends Controller<MapState> {
               totalAngle,
               0
             );
-            endLongitude = alignLongitude(endFrame.longitude, flingLongitude);
+            endLongitude = endFrame.longitude;
             endLatitude = clamp(endFrame.latitude, -90, 90);
             interpolator = new GlobeInertiaInterpolator({axis, totalAngle});
-          }
-          if (limitsCamera(viewportProps)) {
-            // Ease to the constrained latitude. Only a longitude limit should shorten the turn.
-            interpolator = hasLongitudeBounds(viewportProps.maxBounds)
-              ? this.transition.transitionInterpolator
-              : new GlobeInertiaInterpolator({targetLongitude: endLongitude});
           }
 
           this.updateViewport(
