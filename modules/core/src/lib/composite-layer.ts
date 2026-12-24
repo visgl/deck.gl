@@ -33,29 +33,43 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function keysEqual(
   a: Record<string, unknown>,
   b: Record<string, unknown>,
-  isEqual: (valueA: unknown, valueB: unknown) => boolean
+  isEqual: (valueA: unknown, valueB: unknown, key: string) => boolean
 ): boolean {
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) {
     return false;
   }
-  return keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && isEqual(a[key], b[key]));
+  return keys.every(
+    key => Object.prototype.hasOwnProperty.call(b, key) && isEqual(a[key], b[key], key)
+  );
 }
+
+/** Overriding props whose elements the sub layer compares by itself, so equal elements are no change */
+const PROPS_COMPARED_BY_ELEMENT = ['updateTriggers', 'extensions'];
 
 /**
  * Compares one overriding prop value. Plain arrays and plain objects, such as a color or
- * `updateTriggers`, are equal when their elements are the same references. Anything else,
- * including functions, promises and typed arrays, is compared by reference.
+ * `parameters`, are equal when their elements are. If an element is itself an object, such as a row
+ * or a buffer, its contents may have changed in place, and a new array or object around it is how an
+ * application says so. Such values, `data` and anything else are compared by reference.
  */
-function overridingValueEqual(a: unknown, b: unknown): boolean {
+function overridingValueEqual(a: unknown, b: unknown, propName: string): boolean {
   if (a === b) {
     return true;
   }
+  if (propName === 'data') {
+    return false;
+  }
+  const canCompareElement = (element: unknown) =>
+    element === null || typeof element !== 'object' || PROPS_COMPARED_BY_ELEMENT.includes(propName);
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((element, i) => element === b[i]);
+    return (
+      a.length === b.length &&
+      a.every((element, i) => element === b[i] && canCompareElement(element))
+    );
   }
   if (isPlainObject(a) && isPlainObject(b)) {
-    return keysEqual(a, b, (valueA, valueB) => valueA === valueB);
+    return keysEqual(a, b, (valueA, valueB) => valueA === valueB && canCompareElement(valueA));
   }
   return false;
 }

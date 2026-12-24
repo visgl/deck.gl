@@ -3,7 +3,13 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect} from 'vitest';
-import {LayerManager, CompositeLayer, Layer, WebMercatorViewport} from '@deck.gl/core';
+import {
+  LayerManager,
+  CompositeLayer,
+  Layer,
+  LayerExtension,
+  WebMercatorViewport
+} from '@deck.gl/core';
 import {device, testLayer, testInitializeLayer} from '@deck.gl/test-utils/vitest';
 
 const SUB_LAYER_ID = 'sub-layer-id';
@@ -295,6 +301,71 @@ test('CompositeLayer#_subLayerProps keeps the application accessor', () => {
     ],
     onError: err => expect(err).toBeFalsy()
   });
+});
+
+/** Renders a layer with `override` on its child, then with `nextOverride`, and counts the re-renders. */
+function countOverrideRenders(
+  override: Record<string, unknown>,
+  nextOverride: Record<string, unknown>
+): number {
+  let renders = 0;
+  class OverrideLayer extends CompositeLayer {
+    static layerName = 'OverrideLayer';
+    renderLayers() {
+      renders++;
+      return [new TestLayer(this.getSubLayerProps({id: 'child'}))];
+    }
+  }
+  let rendersBefore = 0;
+  testLayer({
+    Layer: OverrideLayer,
+    testCases: [
+      {props: {id: 'override-layer', data: [], _subLayerProps: {child: override}}},
+      {
+        updateProps: {_subLayerProps: {child: nextOverride}},
+        onBeforeUpdate: () => {
+          rendersBefore = renders;
+        }
+      }
+    ],
+    onError: err => expect(err).toBeFalsy()
+  });
+  return renders - rendersBefore;
+}
+
+test('CompositeLayer#_subLayerProps passes on a new container of the same objects', () => {
+  const rows = [{position: [0, 0]}];
+  const attributes = {getPosition: new Float32Array(2)};
+  const pixels = new Uint8Array(4);
+  const icon = {x: 0, y: 0, width: 1, height: 1};
+
+  // Each function returns a new value around the same contents, which may have changed in place
+  const containers: Record<string, () => Record<string, unknown>> = {
+    'data with attributes': () => ({data: {length: 1, attributes}}),
+    'data with only a length': () => ({data: {length: 1}}),
+    'data rows': () => ({data: [...rows]}),
+    'data numbers': () => ({data: [1, 2]}),
+    'image pixels': () => ({image: {data: pixels, width: 1, height: 1}}),
+    'icon mapping': () => ({iconMapping: {icon}})
+  };
+  for (const [name, getOverride] of Object.entries(containers)) {
+    expect(countOverrideRenders(getOverride(), getOverride()), name).toBe(1);
+  }
+});
+
+test('CompositeLayer#_subLayerProps ignores a new object with equal values', () => {
+  const extension = new LayerExtension();
+  const triggerValue = {year: 2000};
+  const values: Record<string, () => Record<string, unknown>> = {
+    scalar: () => ({opacity: 0.5}),
+    color: () => ({getColor: [255, 0, 0]}),
+    parameters: () => ({parameters: {depthWriteEnabled: false}}),
+    updateTriggers: () => ({updateTriggers: {getColor: triggerValue}}),
+    extensions: () => ({extensions: [extension]})
+  };
+  for (const [name, getOverride] of Object.entries(values)) {
+    expect(countOverrideRenders(getOverride(), getOverride()), name).toBe(0);
+  }
 });
 
 test('CompositeLayer#getSubLayerRow, getSubLayerAccessor', () => {
