@@ -24,7 +24,7 @@ const defaultStyle: Partial<CSSStyleDeclaration> = {
  * What `getTooltip` returns: text, an object with text, HTML or an element and its styles, or
  * `null` or `undefined` for no tooltip.
  */
-export type TooltipContent =
+export type DeckTooltipContent =
   | null
   | undefined
   | string
@@ -145,7 +145,7 @@ export class TooltipWidget extends Widget<TooltipWidgetProps> {
     return !this.pickViewport || viewport.equals(this.pickViewport);
   }
 
-  setTooltip(displayInfo: TooltipContent, x?: number, y?: number): void {
+  setTooltip(displayInfo: DeckTooltipContent, x?: number, y?: number): void {
     const el = this.rootElement;
     if (!el) {
       return;

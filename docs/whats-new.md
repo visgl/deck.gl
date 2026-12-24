@@ -208,6 +208,10 @@ requires React 19. To move from the previous API, see
   viewports of the last render.
 - The [ArcGIS integration](./api-reference/arcgis/overview.md) supports ArcGIS Maps SDK for
   JavaScript 5.2.12 and later 5.x versions, as well as 4.x.
+- `GoogleMapsOverlay` supports CSS `scale()` transforms on the map or its ancestors. On raster maps
+  the overlay stays aligned with the base map. Hover and click find the object under the pointer on
+  raster and vector maps. See
+  [Supported Features and Limitations](./api-reference/google-maps/overview.md#supported-features-and-limitations).
 
 ### Built with v10
 
@@ -245,10 +249,6 @@ These examples from other vis.gl projects use deck.gl v10.
 _Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land)._
 
 ---
-
-### @deck.gl/google-maps
-
-- `GoogleMapsOverlay` supports CSS `scale()` transforms on the map or its ancestors, including different horizontal and vertical scales. On raster maps the overlay stays aligned with the base map, and on raster and vector maps hover and click pick the object under the pointer.
 
 ## deck.gl v9.4
 
