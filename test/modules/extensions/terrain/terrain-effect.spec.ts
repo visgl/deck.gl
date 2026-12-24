@@ -358,6 +358,14 @@ test('TerrainEffect#independent terrain for side-by-side views and interleaved g
     lifecycle.render({...group, clearStack: false, layerFilter: ({layer}) => layer !== terrain});
     expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.USE_HEIGHT_MAP);
 
+    // A final overlay pass can exclude an earlier group or the app can hide its surface.
+    const overlay = {...group, layerFilter: ({layer}) => layer !== terrain};
+    lifecycle.render(overlay);
+    expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.USE_HEIGHT_MAP);
+    Object.assign(lifecycle.effectContext.deck, {props: {layerFilter: overlay.layerFilter}});
+    lifecycle.render(overlay);
+    expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.NONE);
+
     // Inspect the final view's shader uniforms in each order.
     lifecycle.render({viewports: [flat, surface], layerFilter});
     expect(getLayerUniforms(points).mode).toBe(TERRAIN_MODE.USE_HEIGHT_MAP);

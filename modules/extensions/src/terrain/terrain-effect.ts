@@ -101,9 +101,9 @@ export class TerrainEffect implements Effect {
       );
       terrainLayers = layers.filter(layer => layer.props.operation.includes('terrain'));
     } else {
-      // Mapbox and MapLibre split one view into layer groups. Build the offscreen
-      // inputs from the whole visible scene, even when the surface draws first.
-      if (opts.clearCanvas === false && opts.clearStack !== undefined) {
+      // Interleaved maps filter each group and the final overlay separately.
+      // Use the application filter for the whole scene in every overlay pass.
+      if (opts.clearCanvas === false) {
         opts = {...opts, layerFilter: this.deck.props?.layerFilter ?? undefined};
       }
       if (opts.views) {
@@ -122,8 +122,7 @@ export class TerrainEffect implements Effect {
             layers = visibleLayers;
             terrainLayers = surfaces;
           }
-        } else if (opts.clearCanvas !== false || opts.clearStack !== undefined) {
-          // A final basemap pass may draw only layers outside the interleaved groups.
+        } else {
           this.terrainViewIds.delete(view.id);
         }
       }
