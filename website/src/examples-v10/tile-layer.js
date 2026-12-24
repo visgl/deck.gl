@@ -18,7 +18,7 @@ class MapTileDemo extends Component {
   static hasDeviceTabs = true;
 
   /** Source directory for this Arrow example. */
-  static code = `${GITHUB_TREE}/examples-v10/website/map-tile`;
+  static code = `${GITHUB_TREE}/test/apps/examples-v10/website/map-tile`;
 
   /** Interactive controls and their initial values. */
   static parameters = {
@@ -56,7 +56,7 @@ class MapTileDemo extends Component {
   _onTilesLoad = tiles => {
     // onViewportLoad is called during tileLayer.updateState
     // Updating React state here may trigger another round of layer updates and create a racing condition
-    // TODO - Fix this in TileLayer
+    // TODO - Fix this in Tile2DLayer
     requestAnimationFrame(() => this.props.onStateChange({tileCount: tiles.length}));
   };
 

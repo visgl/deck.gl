@@ -139,7 +139,7 @@ export const PathLayerDemo = makeLayerDemo({
   props: `{
     data: '${DATA_URI}/bart-lines.json',
     parameters: {
-      depthMask: false
+      depthWriteEnabled: false
     },
     pickable: true,
     widthMinPixels: 2,

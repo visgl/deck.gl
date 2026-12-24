@@ -14,11 +14,6 @@
  */
 const v10Sections = require('./examples-v10/v10/examples.json');
 
-/** Adds a porting status without changing the example's title or position. */
-function withStatus(id, status) {
-  return {type: 'doc', id, className: `example-sidebar-${status}`};
-}
-
 const sidebars = {
   examplesSidebar: [
     {
@@ -30,64 +25,44 @@ const sidebars = {
       type: 'category',
       label: 'Layers',
       items: [
-        withStatus('arc-layer', 'started'),
+        'arc-layer',
         'bitmap-layer',
-        withStatus('contour-layer', 'ready'),
-        withStatus('geojson-layer-polygons', 'started'),
-        withStatus('geojson-layer-paths', 'started'),
-        withStatus('global-grids', 'ready'),
-        withStatus('grid-layer', 'started'),
-        withStatus('heatmap-layer', 'ready'),
-        withStatus('hexagon-layer', 'ready'),
-        withStatus('icon-layer', 'started'),
-        withStatus('line-layer', 'ready'),
-        withStatus('point-cloud-layer', 'ready'),
-        withStatus('scatterplot-layer', 'ready'),
-        withStatus('scenegraph-layer', 'started'),
-        withStatus('screen-grid-layer', 'ready'),
+        'geojson-layer-polygons',
+        'geojson-layer-paths',
+        'icon-layer',
+        'scenegraph-layer',
         // 'simple-mesh-layer',
-        'terrain-layer',
-        withStatus('text-layer', 'ready'),
-        'text-layer-clipping',
         'tile-layer',
         'tile-layer-non-geospatial',
-        'tile-3d-layer',
-        'trips-layer',
-        'wms-layer'
       ]
     },
     {
       type: 'category',
       label: 'Proposals',
       items: [
-        withStatus('shared-tile-2d-layer', 'experimental'),
+        'shared-tile-2d-layer',
         ...v10Sections.map(({label, examples}) => ({
           type: 'category',
           label,
-          items: examples.map(({id}) => withStatus(`v10/${id}`, 'experimental'))
+          items: examples.map(({id}) => `v10/${id}`)
         }))
       ]
     },
     {
       type: 'category',
       label: 'Integrations',
-      items: ['arcgis', 'carto', 'google-3d-tiles', 'google-maps', withStatus('mapbox', 'ready'), withStatus('maplibre', 'started')]
+      items: ['maplibre']
     },
     {
       type: 'category',
       label: 'Views',
-      items: [withStatus('multi-view', 'started'), withStatus('globe-view', 'started'), 'plot', 'orthographic-view']
+      items: ['multi-view', 'globe-view']
     },
     {
       type: 'category',
       label: 'Extensions',
       items: [
-        'brushing-extension',
-        'collision-filter-extension',
-        withStatus('data-filter-extension', 'ready'),
-        'mask-extension',
-        'path-style-extension',
-        'terrain-extension'
+        'data-filter-extension',
       ]
     },
     {

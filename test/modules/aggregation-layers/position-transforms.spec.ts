@@ -16,7 +16,7 @@ import {
   CPUAggregator
 } from '@deck.gl/aggregation-layers';
 import {device} from '@deck.gl/test-utils/vitest';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
 import {Matrix4} from '@math.gl/core/matrix';
 
 function createViewport(signature: string, projected: boolean, scale = 2, resolution = 1) {
@@ -252,4 +252,57 @@ test('Explicit aggregation bounds use packed coordinates in custom views', () =>
   } finally {
     manager.finalize();
   }
+});
+
+test('Aggregation bounds in custom views keep one array until the positions change', () => {
+  const viewport = createViewport('stable-bounds', true, 1000);
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: error => {
+      throw error;
+    }
+  });
+  const props = {
+    getPosition: (p: number[]) => p,
+    coordinateSystem: 'cartesian' as const,
+    coordinateOrigin: [2, 3, 0] as [number, number, number],
+    gpuAggregation: false
+  };
+  let layer = new GridLayer({
+    ...props,
+    data: [
+      [1, 2, 0],
+      [3, 4, 0]
+    ]
+  });
+  try {
+    manager.setLayers([layer]);
+    const bounds = layer.getBounds();
+    expect(bounds).toEqual([
+      [3, 5, 0],
+      [5, 7, 0]
+    ]);
+    // MaskEffect redraws a mask whenever its layer returns a new bounds array
+    expect(layer.getBounds(), 'Same array for unchanged positions').toBe(bounds);
+    layer = layer.clone({
+      data: [
+        [1, 2, 0],
+        [5, 6, 0]
+      ]
+    });
+    manager.setLayers([layer]);
+    expect(layer.getBounds()).toEqual([
+      [3, 5, 0],
+      [7, 9, 0]
+    ]);
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('Aggregation bounds in custom views are null before the layer initializes', () => {
+  // MaskEffect asks for bounds while a layer waits for its coordinate system to load
+  const layer = new GridLayer({data: [[1, 2, 0]], getPosition: (p: number[]) => p});
+  layer.context = {viewport: createViewport('uninitialized-bounds', true, 1000)} as any;
+  expect(layer.getBounds()).toBeNull();
 });

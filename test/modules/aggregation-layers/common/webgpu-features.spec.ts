@@ -5,7 +5,13 @@
 import {test, expect, vi} from 'vitest';
 import {getWebGPUTestDevice} from '@luma.gl/core/test-utils';
 import {OrthographicView} from '@deck.gl/core';
-import {ContourLayer, GridLayer, HexagonLayer, ScreenGridLayer} from '@deck.gl/aggregation-layers';
+import {
+  ContourLayer,
+  GridLayer,
+  HexagonLayer,
+  ScreenGridLayer,
+  _GraphScreenGridAggregator as GraphScreenGridAggregator
+} from '@deck.gl/aggregation-layers';
 import {DataFilterExtension} from '@deck.gl/extensions';
 import {testLayerAsync} from '@deck.gl/test-utils/vitest';
 import {WebGPUAggregator} from '../../../../modules/aggregation-layers/src/common/aggregator/webgpu-aggregator/webgpu-aggregator';
@@ -187,7 +193,7 @@ test('Compute metadata discards stale readbacks and handles empty input', async 
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
   const {Buffer} = await import('@luma.gl/core');
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const {WebGPUGridAggregator} = await import(
     '../../../../modules/aggregation-layers/src/grid-layer/webgpu-grid-aggregator'
   );
@@ -269,6 +275,132 @@ test('Compute metadata discards stale readbacks and handles empty input', async 
     buffer.destroy();
   }
 });
+
+for (const colorDomain of [null, [0, 4]] as ([number, number] | null)[]) {
+  test(`ScreenGrid keeps its cell layer when the view moves (colorDomain=${colorDomain})`, async ({
+    skip
+  }) => {
+    const device = await getWebGPUTestDevice();
+    if (!device) return skip();
+    const getViewport = (x: number) =>
+      new OrthographicView().makeViewport({
+        width: 100,
+        height: 100,
+        viewState: {target: [x, 0, 0], zoom: 0}
+      });
+    const models: unknown[] = [];
+    let pendingCount = 0;
+    const recordModel = ({layer, subLayers}) => {
+      expect(subLayers).toHaveLength(1);
+      models.push(subLayers[0].getModels()[0]);
+      // A cell without a bin must not be picked
+      const {isLoaded} = layer.state.aggregator;
+      expect(subLayers[0].props.pickable).toBe(isLoaded);
+      if (!isLoaded) pendingCount++;
+    };
+    await testLayerAsync({
+      Layer: ScreenGridLayer,
+      device,
+      viewport: getViewport(0),
+      onError: error => expect(error).toBeFalsy(),
+      testCases: [
+        {
+          props: {
+            data: [
+              {position: [2, 2], weight: 1},
+              {position: [3, 3], weight: 2},
+              {position: [45, 2], weight: 4}
+            ],
+            getPosition: d => d.position,
+            getWeight: d => d.weight,
+            cellSizePixels: 20,
+            pickable: true,
+            colorDomain
+          },
+          onAfterUpdate: params => {
+            // The first color domain arrives after the first aggregation
+            if (params.layer.isLoaded) recordModel(params);
+          }
+        },
+        // From here on, also check the frames in which the new domain is not ready
+        {viewport: getViewport(1), onAfterUpdate: recordModel},
+        {
+          // The point with the largest weight leaves the view
+          viewport: getViewport(-20),
+          onAfterUpdate: params => {
+            recordModel(params);
+            if (!colorDomain && params.layer.isLoaded) {
+              expect(params.layer.state.aggregator.getResultDomain(0)[1]).toBe(3);
+            }
+          }
+        }
+      ]
+    });
+    expect(models[0]).toBeTruthy();
+    expect(new Set(models).size).toBe(1);
+    expect(pendingCount).toBeGreaterThan(0);
+  });
+}
+
+for (const graph of [false, true]) {
+  test(`ScreenGrid does not draw resized outputs before they are filled (graph=${graph})`, async ({
+    skip
+  }) => {
+    const device = await getWebGPUTestDevice();
+    if (!device) return skip();
+    /** For each draw of the cells: whether an aggregation has filled the resized outputs. */
+    const drawsWithOutput: boolean[] = [];
+    const spies: {mockRestore: () => void}[] = [];
+    let hasOutput = () => false;
+    await testLayerAsync({
+      Layer: ScreenGridLayer,
+      device,
+      viewport: new OrthographicView().makeViewport({
+        width: 100,
+        height: 100,
+        viewState: {target: [0, 0, 0], zoom: 0}
+      }),
+      onError: error => expect(error).toBeFalsy(),
+      testCases: [
+        {
+          props: {
+            data: [{position: [2, 2]}],
+            getPosition: d => d.position,
+            cellSizePixels: 20,
+            aggregator: graph ? new GraphScreenGridAggregator() : null
+          }
+        },
+        {
+          updateProps: {cellSizePixels: 10},
+          onBeforeUpdate: ({layer}) => {
+            // The shader inputs are not ready in the first frame with the new cell size
+            const {aggregator} = layer.state;
+            const run = vi.spyOn(aggregator, 'run').mockReturnValueOnce(false);
+            spies.push(run);
+            hasOutput = () => run.mock.results.some(({value}) => value === true);
+            const [cellLayer] = (layer as ScreenGridLayer).getSubLayers();
+            const model = cellLayer.getModels()[0];
+            const draw = model.draw.bind(model);
+            spies.push(
+              vi.spyOn(model, 'draw').mockImplementation(renderPass => {
+                drawsWithOutput.push(hasOutput());
+                return draw(renderPass);
+              })
+            );
+          },
+          onAfterUpdate: ({layer, subLayers}) => {
+            expect(subLayers).toHaveLength(1);
+            // Draw again, as the aggregator requests when its inputs are not ready
+            if (!hasOutput()) layer.setNeedsUpdate();
+          }
+        }
+      ]
+    });
+    for (const spy of spies) spy.mockRestore();
+    expect(drawsWithOutput.length).toBeGreaterThan(0);
+    expect(drawsWithOutput).not.toContain(false);
+  });
+}
 
 test('Brushing recomputes Grid bins on pointer changes without a layer update', async ({skip}) => {
   const device = await getWebGPUTestDevice();
@@ -507,7 +639,7 @@ test('ScreenGrid clips borrowed positions and weights without calling their acce
   const device = await getWebGPUTestDevice();
   if (!device) return skip();
   const {Buffer} = await import('@luma.gl/core');
-  const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+  const {GPUVector} = await import('@luma.gl/graph/api');
   const {ClipExtension} = await import('@deck.gl/extensions');
   const buffer = device.createBuffer({
     data: new Float32Array([99, 99, 99, 99, 0, 0, 0, 2, 20, 20, 0, 3]),
@@ -593,7 +725,7 @@ for (const brushingTarget of ['source', 'custom'] as const) {
     if (!device) return skip();
     const {LayerManager} = await import('@deck.gl/core');
     const {Buffer} = await import('@luma.gl/core');
-    const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+    const {GPUVector} = await import('@luma.gl/graph/api');
     const {BrushingExtension} = await import('@deck.gl/extensions');
     const viewport = new OrthographicView().makeViewport({
       width: 100,
@@ -689,7 +821,7 @@ for (const LayerClass of [ScreenGridLayer, GridLayer, HexagonLayer, ContourLayer
     if (!device) return skip();
     const {LayerManager} = await import('@deck.gl/core');
     const {Buffer} = await import('@luma.gl/core');
-    const {GPUVector} = await import('@luma.gl/graph/gpu-data');
+    const {GPUVector} = await import('@luma.gl/graph/api');
     const viewport = new OrthographicView().makeViewport({
       width: 100,
       height: 100,

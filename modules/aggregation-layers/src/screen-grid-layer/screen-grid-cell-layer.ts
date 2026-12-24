@@ -33,6 +33,8 @@ export default class ScreenGridCellLayer<ExtraPropsT extends {} = {}> extends La
     Required<_ScreenGridCellLayerProps> & {
       /** Whether plain-array palette entries are normalized. */
       normalizedColorRange?: boolean;
+      /** Whether the bins and weights can be drawn. */
+      isDrawable?: () => boolean;
     }
 > {
   static layerName = 'ScreenGridCellLayer';
@@ -109,13 +111,14 @@ export default class ScreenGridCellLayer<ExtraPropsT extends {} = {}> extends La
     this.state.colorTexture?.destroy();
   }
 
-  draw({uniforms}) {
+  draw(opts) {
+    if (this.props.isDrawable?.() === false) return;
     const colorDomain = this.props.colorDomain();
     const model = this.state.model!;
 
     const screenGridProps: Partial<ScreenGridProps> = {colorDomain};
     model.shaderInputs.setProps({screenGrid: screenGridProps});
-    model.draw(this.context.renderPass);
+    model.draw(this.context.renderPass, this.getModelDrawOptions(model, opts));
   }
 
   // Private Methods

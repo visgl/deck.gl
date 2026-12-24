@@ -46,7 +46,6 @@ export default class CollisionFilterEffect implements Effect {
   preRender({
     effects: allEffects,
     layers,
-    layerFilter,
     viewports,
     onViewportActive,
     views,
@@ -70,12 +69,20 @@ export default class CollisionFilterEffect implements Effect {
       return;
     }
 
-    // Detect if mask has rendered. TODO: better dependency system for Effects
-    const effects = allEffects?.filter(e => e.useInPicking && preRenderStats[e.id]);
+    // Deck records the effect id even when preRender returns no stats. A completed
+    // effect such as LightingEffect can still supply bindings for the collision pass.
+    const effects = allEffects?.filter(
+      effect => effect.useInPicking && Object.hasOwn(preRenderStats, effect.id)
+    );
     const maskEffectRendered = (preRenderStats['mask-effect'] as MaskPreRenderStats)?.didRender;
 
     // Collect layers to render
     const channels = this._groupByCollisionGroup(device, collisionLayers);
+
+    // The collision map holds all collision layers of a group. Do not use the layerFilter of
+    // this draw: an interleaved overlay draws each map slot with a filter for that slot only.
+    // The app's own layerFilter still applies.
+    const layerFilter = this.context!.deck?.props.layerFilter ?? null;
 
     const viewport = viewports[0];
     const viewportChanged =
@@ -233,8 +240,9 @@ export default class CollisionFilterEffect implements Effect {
   }
 
   cleanup(): void {
+    this.collisionFilterPass?.cleanup();
     if (this.dummyCollisionMap) {
-      this.dummyCollisionMap.delete();
+      this.dummyCollisionMap.destroy();
       this.dummyCollisionMap = undefined;
     }
     this.channels = {};

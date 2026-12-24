@@ -23,6 +23,9 @@ export type Type = string;
  * global store for all reconciler operations.
  */
 export interface Container {
+  /** The root is running effect cleanups before finalizing its Deck. */
+  unmounting?: boolean;
+
   /** Root store managing deck.gl state */
   store: Store;
 
@@ -49,6 +52,14 @@ export interface Container {
    * @internal
    */
   duplicateIdWarnings?: ReadonlySet<string>;
+
+  /**
+   * A `configure` to run when the root next commits, before its children reach deck.gl. `DeckGL`
+   * sets it so that its props and the children rendered with them arrive in one commit.
+   *
+   * @internal
+   */
+  pendingConfigure?: (() => void) | null;
 }
 
 /**
@@ -227,11 +238,20 @@ export interface ReconcilerRoot {
   /** React Fiber root container (internal reconciler state) */
   container: Fiber;
 
+  /** @internal Host container used for reconciler commits and teardown. */
+  containerInfo: Container;
+
   /** Renders React elements into the deck.gl scene */
   render: (element: ReactNode) => void;
 
   /** Configures the underlying Deck or externally owned overlay instance. */
   configure: (props: DeckGLConfiguration) => void;
+
+  /**
+   * @internal Runs `apply` when the root next commits, before its children reach deck.gl. A later
+   * call replaces an `apply` that has not run yet.
+   */
+  configureOnCommit: (apply: () => void) => void;
 
   /** @internal Whether this root was created for an external overlay control. */
   isExternalOverlay: boolean;

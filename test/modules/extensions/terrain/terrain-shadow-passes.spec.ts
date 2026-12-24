@@ -6,12 +6,11 @@ import {expect, test} from 'vitest';
 import {Deck, DirectionalLight, LayerExtension, LightingEffect} from '@deck.gl/core';
 import {CollisionFilterExtension, _TerrainExtension as TerrainExtension} from '@deck.gl/extensions';
 import {ScatterplotLayer, SolidPolygonLayer} from '@deck.gl/layers';
-import {Texture} from '@luma.gl/core';
 
 import type {Layer} from '@deck.gl/core';
 
 test('LightingEffect binds shadow samplers in terrain, collision and picking draws', async () => {
-  const bindings = new Map<string, boolean>();
+  const bindings = new Map<string, number[]>();
   class RecordShadowBindings extends LayerExtension {
     static extensionName = 'RecordShadowBindings';
 
@@ -24,12 +23,13 @@ test('LightingEffect binds shadow samplers in terrain, collision and picking dra
             ? 'picking'
             : null;
       if (pass) {
-        const {shadow_uShadowMap0, shadow_uShadowMap1} =
+        const {directionalShadowTexture, spotShadowTexture, pointShadowTexture} =
           this.getModels()[0].shaderInputs.getBindingValues();
-        bindings.set(
-          pass,
-          shadow_uShadowMap0 instanceof Texture && shadow_uShadowMap1 instanceof Texture
-        );
+        bindings.set(pass, [
+          directionalShadowTexture?.width,
+          spotShadowTexture?.width,
+          pointShadowTexture?.width
+        ]);
       }
     }
   }
@@ -47,11 +47,13 @@ test('LightingEffect binds shadow samplers in terrain, collision and picking dra
         ]
       ],
       getPolygon: polygon => polygon,
-      operation: 'terrain+draw',
+      // These layers never draw in the shadow pass, so they cannot inherit its bindings.
+      operation: 'terrain',
       extensions: [recordShadowBindings]
     }),
     new ScatterplotLayer({
       id: 'overlay',
+      shadowEnabled: false,
       data: [[0.007, 0]],
       getPosition: point => point,
       radiusUnits: 'pixels',
@@ -61,6 +63,7 @@ test('LightingEffect binds shadow samplers in terrain, collision and picking dra
     }),
     new ScatterplotLayer({
       id: 'pick-target',
+      shadowEnabled: false,
       data: [[0, 0]],
       getPosition: point => point,
       radiusUnits: 'pixels',
@@ -70,14 +73,13 @@ test('LightingEffect binds shadow samplers in terrain, collision and picking dra
     })
   ];
   const lighting = new LightingEffect({
-    light: new DirectionalLight({direction: [1, 1, -1], _shadow: true})
+    light: new DirectionalLight({direction: [1, 1, -1], castShadows: true})
   });
   let resolveFrame: () => void;
   const frame = new Promise<void>(resolve => {
     resolveFrame = resolve;
   });
   const errors: Error[] = [];
-  let context: WebGL2RenderingContext | undefined;
   const deck = new Deck({
     width: 128,
     height: 128,
@@ -87,21 +89,22 @@ test('LightingEffect binds shadow samplers in terrain, collision and picking dra
     effects: [lighting],
     layerFilter: ({layer, renderPass}) =>
       layer.id !== 'terrain' || !renderPass.startsWith('picking'),
-    onAfterRender: ({gl}) => {
-      context = gl;
-      resolveFrame();
-    },
+    onAfterRender: () => resolveFrame(),
     onError: error => errors.push(error)
   });
   try {
     await frame;
-    const hit = deck.pickObject({x: 64, y: 64});
+    const hit = await deck.pickObjectAsync({x: 64, y: 64});
     expect(errors).toEqual([]);
-    expect(bindings.get('height-map'), 'terrain height map draws with both samplers').toBe(true);
-    expect(bindings.get('collision-default'), 'collision map draws with both samplers').toBe(true);
-    expect(bindings.get('picking'), 'picking draws with both samplers').toBe(true);
+    // Each pass must bind the three neutral 1×1 shadow textures.
+    expect(Object.fromEntries(bindings)).toEqual({
+      'height-map': [1, 1, 1],
+      'collision-default': [1, 1, 1],
+      picking: [1, 1, 1]
+    });
     expect(hit?.layer?.id).toBe('pick-target');
   } finally {
+    const context = deck.getCanvas()?.getContext('webgl2');
     deck.finalize();
     context?.getExtension('WEBGL_lose_context')?.loseContext();
   }

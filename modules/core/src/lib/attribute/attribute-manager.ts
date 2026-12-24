@@ -5,7 +5,6 @@
 /* eslint-disable guard-for-in */
 import Attribute, {AttributeOptions} from './attribute';
 import AttributeBufferGroups, {type AttributeBufferGroupBindings} from './attribute-buffer-groups';
-import log from '../../utils/log';
 import memoize from '../../utils/memoize';
 import {mergeBounds} from '../../utils/math-utils';
 import debug from '../../debug/index';
@@ -14,8 +13,8 @@ import {NumericArray} from '../../types/types';
 import AttributeTransitionManager from './attribute-transition-manager';
 
 import type {Buffer, Device, BufferLayout} from '@luma.gl/core';
-import {GPUVector} from '@luma.gl/graph/gpu-data';
-import type {GPUConstant} from '@luma.gl/graph/gpu-data';
+import {GPUVector} from '@luma.gl/graph/api';
+import type {GPUConstant} from '@luma.gl/graph/api';
 import type {Stats} from 'probe.gl/stats';
 import type {Timeline} from '@luma.gl/engine';
 
@@ -204,10 +203,6 @@ export default class AttributeManager {
       const accessorName = attribute.settings.accessor;
       attribute.startIndices = startIndices;
       attribute.numInstances = numInstances;
-
-      if (props[attributeName]) {
-        log.removed(`props.${attributeName}`, `data.attributes.${attributeName}`)();
-      }
 
       if (attribute.setExternalBuffer(buffers[attributeName])) {
         // Step 1: try update attribute directly from external buffers

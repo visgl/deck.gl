@@ -11,10 +11,10 @@
  */
 
 import type {BrowserCommand} from 'vitest/node';
-import pixelmatch from 'pixelmatch';
 import sharp from 'sharp';
 import fs from 'fs';
 import path from 'path';
+import {scoreRenderDiff} from './render-diff-score';
 
 // Types matching the existing interface from globals.d.ts
 interface DiffOptions {
@@ -163,7 +163,9 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
   // omitBackground: true preserves transparency (matches probe.gl behavior)
   const screenshotOptions: any = {
     type: 'png',
-    omitBackground: true
+    omitBackground: true,
+    // Vitest 5 paints its runner iframe white, even when the page background is omitted.
+    style: 'iframe[data-vitest] { background-color: transparent !important; }'
   };
   if (options.region) {
     screenshotOptions.clip = {
@@ -212,21 +214,16 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
   const goldenData = await goldenSharp.ensureAlpha().raw().toBuffer();
   const actualData = await actualSharp.ensureAlpha().raw().toBuffer();
 
-  // Create diff buffer
-  const diffData = Buffer.alloc(width * height * 4);
-
-  // Compare images using pixelmatch
-  // threshold: Matching threshold, ranges from 0 to 1. Smaller = more sensitive
-  // Default probe.gl uses tolerance: 0.1 for the color difference threshold
-  const pixelmatchThreshold = options.tolerance ?? 0.1;
-  const mismatchedPixels = pixelmatch(goldenData, actualData, diffData, width, height, {
-    threshold: pixelmatchThreshold,
-    includeAA: options.includeAA ?? false
+  const {matchedPixels, matchPercentage, diffData} = scoreRenderDiff({
+    goldenData,
+    actualData,
+    width,
+    height,
+    tolerance: options.tolerance,
+    includeAA: options.includeAA,
+    includeEmpty: options.includeEmpty,
+    threshold: options.threshold ?? 0.99
   });
-
-  const totalPixels = width * height;
-  const matchedPixels = totalPixels - mismatchedPixels;
-  const matchPercentage = ((matchedPixels / totalPixels) * 100).toFixed(2);
 
   // threshold in options refers to minimum match percentage (e.g., 0.99 = 99%)
   const requiredMatchPercentage = (options.threshold ?? 0.99) * 100;

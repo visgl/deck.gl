@@ -3,6 +3,7 @@
 // Copyright (c) vis.gl contributors
 
 import {WebGPUScreenGridAggregator} from '../../../modules/aggregation-layers/src/screen-grid-layer/webgpu-screen-grid-aggregator';
+import {WebGPUAggregator} from '../../../modules/aggregation-layers/src/common/aggregator/webgpu-aggregator/webgpu-aggregator';
 import {createTestViewport} from '../core/viewports/test-crs';
 import {WGS84_CRS} from '@deck.gl/core/utils/crs';
 import {test, expect, vi} from 'vitest';
@@ -398,8 +399,12 @@ for (const LayerType of [GridLayer, HexagonLayer, ContourLayer]) {
         const referencePosition = reference.getPickingInfo({info: {index: 0}} as any).object!
           .position;
         const worldPosition = layer.getPickingInfo(picking as any).object!.position;
+        // Picking positions include each layer's own hex origin (#9631)
         const expectedWorld = viewport.unprojectPosition(
-          referencePosition.map((value, i) => value + layer.state.hexOriginCommon[i])
+          referencePosition.map(
+            (value, i) =>
+              value - reference.state.hexOriginCommon[i] + layer.state.hexOriginCommon[i]
+          )
         );
         worldPosition.forEach((value, i) => expect(value).toBeCloseTo(expectedWorld[i], 8));
       }
@@ -926,3 +931,140 @@ test('HeatmapLayer ground-density color domain uses the Jacobian scalar', () => 
   expect(domains[0].every(Number.isFinite)).toBe(true);
   expect(domains[1]).toEqual(domains[0].map(value => value * 2));
 });
+
+for (const LayerType of [GridLayer, HexagonLayer, ContourLayer]) {
+  for (const deviceType of ['webgl', 'webgpu']) {
+    test(`${LayerType.layerName} CPU and GPU aggregation bin points near cell edges alike: ${deviceType}`, async ({
+      skip
+    }) => {
+      const targetDevice = deviceType === 'webgpu' ? await getWebGPUTestDevice() : device;
+      if (!targetDevice || (deviceType === 'webgl' && !WebGLAggregator.isSupported(device))) {
+        skip();
+        return;
+      }
+      const viewport = new WebMercatorViewport({
+        longitude: -122.42,
+        latitude: 37.76,
+        zoom: 11,
+        width: 400,
+        height: 300
+      });
+      // Points every few meters, so many of them fall within a meter of a cell edge
+      const points = Array.from({length: 2000}, (_, i) => [
+        -122.47 + i * 0.0000517,
+        37.72 + i * 0.0000419,
+        0
+      ]);
+      const getBins = async (gpuAggregation: boolean) => {
+        const manager = createManager(viewport, targetDevice);
+        const layer = new LayerType({
+          id: `${LayerType.layerName}-${gpuAggregation}`,
+          data: points,
+          getPosition: p => p,
+          cellSize: 200,
+          radius: 200,
+          gpuAggregation
+        } as any);
+        try {
+          manager.setLayers([layer]);
+          layer.draw({shaderModuleProps: {project: {viewport}}} as any);
+          const {aggregator} = layer.state;
+          if (aggregator instanceof WebGPUAggregator) {
+            await vi.waitFor(() => expect(aggregator.getResultValues(0)).not.toBeNull(), {
+              timeout: 10000
+            });
+          }
+          return Array.from({length: aggregator.binCount}, (_, i) => aggregator.getBin(i))
+            .filter(bin => bin && bin.count > 0)
+            .map(bin => `${bin!.id.join(',')}:${bin!.count}`)
+            .sort();
+        } finally {
+          manager.finalize();
+        }
+      };
+      const gpuBins = await getBins(true);
+      expect(gpuBins.length).toBeGreaterThan(0);
+      expect(gpuBins).toEqual(await getBins(false));
+    });
+  }
+}
+
+for (const LayerType of [GridLayer, HexagonLayer, ContourLayer]) {
+  for (const deviceType of ['webgl', 'webgpu']) {
+    for (const coordinateSystem of ['lnglat-offsets', 'meter-offsets', 'cartesian'] as const) {
+      test(`${LayerType.layerName} bins ${coordinateSystem} positions where they are drawn: ${deviceType}`, async ({
+        skip
+      }) => {
+        const targetDevice = deviceType === 'webgpu' ? await getWebGPUTestDevice() : device;
+        if (!targetDevice || (deviceType === 'webgl' && !WebGLAggregator.isSupported(device))) {
+          skip();
+          return;
+        }
+        const viewport = new WebMercatorViewport({
+          longitude: -122.42,
+          latitude: 37.76,
+          zoom: 11,
+          width: 400,
+          height: 300
+        });
+        // An origin away from the data, so positions alone are not valid longitudes and latitudes
+        const coordinateOrigin: [number, number, number] =
+          coordinateSystem === 'cartesian' ? [0, 0, 0] : [-122.45, 37.74, 0];
+        const lngLats = Array.from({length: 2000}, (_, i) => [
+          -122.47 + i * 0.0000517,
+          37.72 + i * 0.0000419
+        ]);
+        const toPosition = ([lng, lat]: number[]): number[] => {
+          switch (coordinateSystem) {
+            case 'lnglat-offsets':
+              return [lng - coordinateOrigin[0], lat - coordinateOrigin[1], 0];
+            case 'meter-offsets': {
+              const [x, y] = viewport.getDistanceScales(coordinateOrigin).metersPerUnit;
+              const [originX, originY] = viewport.projectFlat(coordinateOrigin);
+              const [pointX, pointY] = viewport.projectFlat([lng, lat]);
+              return [(pointX - originX) * x, (pointY - originY) * y, 0];
+            }
+            default:
+              return [...viewport.projectFlat([lng, lat]), 0];
+          }
+        };
+        const getBins = async (gpuAggregation: boolean) => {
+          const manager = createManager(viewport, targetDevice);
+          const layer = new LayerType({
+            id: `${LayerType.layerName}-${gpuAggregation}`,
+            data: lngLats.map(toPosition),
+            getPosition: p => p,
+            coordinateSystem,
+            coordinateOrigin,
+            cellSize: 200,
+            radius: 200,
+            gpuAggregation
+          } as any);
+          try {
+            manager.setLayers([layer]);
+            const bounds = layer.getBinBounds()!;
+            expect(bounds[0][0]).toBeCloseTo(-122.47, 3);
+            expect(bounds[0][1]).toBeCloseTo(37.72, 3);
+            layer.draw({
+              shaderModuleProps: {project: {viewport, coordinateSystem, coordinateOrigin}}
+            } as any);
+            const {aggregator} = layer.state;
+            if (aggregator instanceof WebGPUAggregator) {
+              await vi.waitFor(() => expect(aggregator.getResultValues(0)).not.toBeNull(), {
+                timeout: 10000
+              });
+            }
+            const bins = Array.from({length: aggregator.binCount}, (_, i) =>
+              aggregator.getBin(i)
+            ).filter(bin => bin && bin.count > 0);
+            expect(bins.reduce((sum, bin) => sum + bin!.count, 0)).toBe(lngLats.length);
+            return bins.map(bin => `${bin!.id.join(',')}:${bin!.count}`).sort();
+          } finally {
+            manager.finalize();
+          }
+        };
+        expect(await getBins(true)).toEqual(await getBins(false));
+      });
+    }
+  }
+}

@@ -7,9 +7,9 @@ import type {ShaderModule} from '@luma.gl/shaders';
 const uniformBlockWGSL = /* wgsl */ `\
 struct ArcUniforms {
   rowIndexOffset: u32,
-  absoluteHeight: f32,
-  greatCircle: f32,
-  useShortestPath: f32,
+  absoluteHeight: i32,
+  greatCircle: i32,
+  useShortestPath: i32,
   numSegments: f32,
   widthScale: f32,
   widthMinPixels: f32,
@@ -53,9 +53,9 @@ export const arcUniforms = {
   fs: uniformBlock,
   uniformTypes: {
     rowIndexOffset: 'u32',
-    absoluteHeight: 'f32',
-    greatCircle: 'f32',
-    useShortestPath: 'f32',
+    absoluteHeight: 'i32',
+    greatCircle: 'i32',
+    useShortestPath: 'i32',
     numSegments: 'f32',
     widthScale: 'f32',
     widthMinPixels: 'f32',
