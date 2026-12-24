@@ -61,6 +61,11 @@ const sidebars = {
     },
     {
       type: 'category',
+      label: 'Data',
+      items: ['wind']
+    },
+    {
+      type: 'category',
       label: 'Extensions',
       items: [
         'brushing-extension',
