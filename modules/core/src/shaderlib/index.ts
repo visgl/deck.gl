@@ -18,7 +18,6 @@ import project from './project/project';
 import project32 from './project32/project32';
 import shadow, {shadowPlugin} from './shadow/shadow';
 import picking, {pickingPlugin} from './picking/picking';
-import log from '../utils/log';
 
 const DEFAULT_MODULES = [geometry];
 
@@ -55,25 +54,9 @@ const SHADER_INJECTION_TARGETS: ShaderInjectionTarget[] = [
   }
 ];
 
-/** Skips `inject` maps, which hold GLSL written for deck.gl 9 and don't compile in a WGSL shader. */
-class DeckWGSLShaderAssembler extends WGSLShaderAssembler {
-  /** Assemble a WGSL shader without the model's `inject` map. */
-  override assembleWGSLShader(
-    props: Parameters<WGSLShaderAssembler['assembleWGSLShader']>[0]
-  ): ReturnType<WGSLShaderAssembler['assembleWGSLShader']> {
-    const {inject} = props;
-    // An array of `ShaderInjection` descriptors names the language of its source.
-    if (inject && !Array.isArray(inject) && Object.keys(inject).length > 0) {
-      log.warn(`${props.id}: \`inject\` is GLSL only and skipped on WebGPU. Use \`plugins\``)();
-      props = {...props, inject: undefined};
-    }
-    return super.assembleWGSLShader(props);
-  }
-}
-
 function createShaderAssembler(language: 'glsl' | 'wgsl'): ShaderAssembler {
   const shaderAssembler =
-    language === 'wgsl' ? new DeckWGSLShaderAssembler() : new GLSLShaderAssembler();
+    language === 'wgsl' ? new WGSLShaderAssembler() : new GLSLShaderAssembler();
 
   for (const shaderModule of DEFAULT_MODULES) {
     shaderAssembler.addDefaultModule(shaderModule);

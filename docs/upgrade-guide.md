@@ -615,8 +615,9 @@ getShaders() {
 }
 ```
 
-An `inject` map in model options still applies on WebGL2. On WebGPU, deck.gl skips it and logs a
-warning, so the layer draws without the injected code.
+An `inject` map in model options still applies, and its code must be in the shader language of the
+device: GLSL on WebGL2, WGSL on WebGPU. A GLSL map on WebGPU fails to compile, and the layer doesn't
+draw.
 
 - Keep reusable shader source, uniforms and dependencies in a `ShaderModule`. If the module also
   adds injections, set it as the plugin's `module`.
