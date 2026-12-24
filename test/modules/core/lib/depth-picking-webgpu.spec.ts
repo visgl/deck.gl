@@ -22,6 +22,7 @@ import {
   SolidPolygonLayer,
   TextLayer
 } from '@deck.gl/layers';
+import type {BitmapLayerProps} from '@deck.gl/layers';
 import {ScenegraphLayer, SimpleMeshLayer} from '@deck.gl/mesh-layers';
 
 import MeshLayer from '../../../../modules/geo-layers/src/mesh-layer/mesh-layer';
@@ -220,8 +221,8 @@ const LAYERS: Record<string, [() => Layer, number]> = {
   ]
 };
 
-/** Draws a layer from above and picks the object and its height at the view center. */
-async function pickCenter(type: 'webgl' | 'webgpu', layer: Layer) {
+/** Draws a layer and picks the object and its height at the view center. */
+async function pickCenter(type: 'webgl' | 'webgpu', layer: Layer, pitch: number = 0) {
   const errors: string[] = [];
   const deck = new Deck({
     width: SIZE,
@@ -229,7 +230,7 @@ async function pickCenter(type: 'webgl' | 'webgpu', layer: Layer) {
     useDevicePixels: false,
     deviceProps: {type, adapters: [type === 'webgpu' ? webgpuAdapter : webgl2Adapter]},
     views: new MapView(),
-    viewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 15},
+    viewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 15, pitch},
     layers: [layer],
     onError: error => {
       errors.push(error.message);
@@ -266,3 +267,23 @@ for (const type of ['webgl', 'webgpu'] as const) {
     });
   }
 }
+
+// WebGL is not tested: there the picked depth is still interpolated between the corners (#11281)
+test('depthPicking#BitmapLayer in a tilted view on webgpu', async ({skip}) => {
+  if (!(await getWebGPUTestDevice())) return skip();
+  // The corners have different depths, and the depth is not linear between them
+  const halfSize = 10 * HALF_SIZE;
+  const bounds: BitmapLayerProps['bounds'] = [
+    [LONGITUDE - halfSize, LATITUDE - halfSize, ALTITUDE],
+    [LONGITUDE - halfSize, LATITUDE + halfSize, ALTITUDE],
+    [LONGITUDE + halfSize, LATITUDE + halfSize, ALTITUDE],
+    [LONGITUDE + halfSize, LATITUDE - halfSize, ALTITUDE]
+  ];
+  const layer = new BitmapLayer({id: 'depth', pickable: true, image: IMAGE, bounds});
+  const info = await pickCenter('webgpu', layer, 50);
+  expect(info.index, 'picked object').toBe(0);
+  expect(
+    Math.abs(info.coordinate![2] - ALTITUDE),
+    `picked height ${info.coordinate![2]} is within 2 m of the surface`
+  ).toBeLessThan(2);
+});
