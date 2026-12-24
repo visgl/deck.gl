@@ -142,7 +142,7 @@ const testCases = [
         getElevationWeight: x => x.SPACES,
         elevationAggregation: 'MAX',
         elevationScale: 5,
-        // Zero-height cells draw their top and walls at one depth, which GPUs resolve differently
+        // Zero-height cells draw their top and bottom faces at one depth (#11862)
         elevationRange: [10, 1000]
       })
     ],
@@ -161,7 +161,7 @@ const testCases = [
         getElevationWeight: x => x.SPACES,
         elevationAggregation: 'MAX',
         elevationScale: 5,
-        // Zero-height cells draw their top and walls at one depth, which GPUs resolve differently
+        // Zero-height cells draw their top and bottom faces at one depth (#11862)
         elevationRange: [10, 1000]
       })
     ],
