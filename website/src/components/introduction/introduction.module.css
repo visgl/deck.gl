@@ -1,0 +1,361 @@
+/* deck.gl
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) vis.gl contributors
+ */
+
+.page {
+  --ifm-code-font-size: var(--text-code);
+  --ifm-leading: 1rem;
+  --ifm-pre-padding: 1.25rem;
+  --ifm-table-head-background: none;
+  --ifm-table-stripe-background: none;
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+.page h1 {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-display);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.page h2 {
+  margin: 5rem 0 0.75rem;
+  font-size: var(--text-title);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.page h3 {
+  margin: 2.5rem 0 0.75rem;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.page p {
+  max-width: 44rem;
+  margin-bottom: 0.75rem;
+  text-wrap: pretty;
+}
+
+.page ul li {
+  max-width: 44rem;
+}
+
+.page :not(pre) > code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.page :global(.theme-code-block) {
+  box-shadow: none;
+}
+
+.version p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.actions p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin: 1.75rem 0 2rem;
+}
+
+.actions a {
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.actions a:hover {
+  color: var(--link);
+}
+
+.actions a:first-child {
+  padding-inline: 2.25rem;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.actions a:first-child:hover {
+  background: var(--link-hover);
+}
+
+:global([data-theme='light']) .actions a:first-child:hover {
+  color: var(--paper);
+}
+
+/* Words and code on the left, with the picture they describe on the right. The words get their full
+   width first. The picture runs into the margin of the page, and stays in view beside the words. */
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 36rem) minmax(27.5rem, 1fr);
+  gap: 1.5rem;
+}
+
+.lead h2 {
+  margin-top: 3.5rem;
+}
+
+.stack {
+  position: sticky;
+  top: calc(var(--ifm-navbar-height) + 1rem);
+  max-width: 46rem;
+  align-self: start;
+  margin: 0;
+  /* The margin beside the widest page, less half a scroll bar. */
+  margin-right: calc(-0.5rem - max(0px, (100vw - var(--doc-sidebar-width) - 1320px) / 2));
+}
+
+.scene {
+  position: relative;
+  aspect-ratio: 8 / 9;
+  container-type: inline-size;
+  --picture-width: calc(100cqw - 160px); /* The scene keeps the same space for the names. */
+}
+
+.map,
+.lines,
+.scene img {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scene img {
+  transition: opacity var(--time-picture) var(--ease-out);
+}
+
+.stack[data-ready] img,
+.stack:not([data-ready]) .map,
+.stack:not([data-ready]) .lines {
+  opacity: 0;
+}
+
+/* Scales with the width and stays centered, like the scene that replaces it. */
+.scene img {
+  top: 50%;
+  bottom: auto;
+  width: var(--picture-width);
+  height: auto;
+  transform: translateY(-50%);
+}
+
+:global([data-theme='light']) .dark,
+:global([data-theme='dark']) .light {
+  display: none;
+}
+
+.lines {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.lines polyline {
+  fill: none;
+  stroke: var(--ink-muted);
+}
+
+/* The names start beside the picture. Then the scene moves them. */
+.scene ol {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+  list-style: none;
+  pointer-events: none;
+}
+
+.scene li {
+  position: absolute;
+  left: var(--picture-width);
+  width: 8.5rem;
+  margin: -0.75rem 0 0 !important;
+}
+
+.scene li:nth-child(1) {
+  top: calc(50% - 0.495 * var(--picture-width));
+}
+
+.scene li:nth-child(2) {
+  top: calc(50% - 0.169 * var(--picture-width));
+}
+
+.scene li:nth-child(3) {
+  top: calc(50% + 0.137 * var(--picture-width));
+}
+
+.scene li:nth-child(4) {
+  top: calc(50% + 0.429 * var(--picture-width));
+}
+
+.scene a {
+  pointer-events: auto;
+}
+
+.spread {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: var(--text-fine);
+}
+
+.spread input {
+  width: 12rem;
+  height: 2.75rem;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.spread input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--ink-muted);
+}
+
+.spread input::-moz-range-track {
+  height: 2px;
+  background: var(--ink-muted);
+}
+
+.spread input::-webkit-slider-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: calc(1px - 0.625rem);
+  border-radius: 50%;
+  background: var(--brand);
+  appearance: none;
+}
+
+.spread input::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.page .stack code {
+  font-size: inherit;
+}
+
+.stack figcaption {
+  margin-top: 1rem;
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  line-height: 1.5;
+}
+
+.guides ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 3rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guides li + li {
+  margin-top: 0;
+}
+
+.guides li {
+  color: var(--ink-muted);
+}
+
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 3rem;
+  margin-top: 1.75rem;
+  color: var(--ink-muted);
+}
+
+.reasons h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+}
+
+.reasons p {
+  margin: 0;
+}
+
+.guides li > a:first-child {
+  font-weight: 500;
+}
+
+.page table {
+  display: table;
+  width: 100%;
+  margin: 1.5rem 0;
+}
+
+.page tr {
+  border: 0;
+  background: none;
+}
+
+.page th,
+.page td {
+  padding: 0.625rem 1rem 0.625rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.page th {
+  color: var(--ink-muted);
+  font-size: var(--text-fine);
+  font-weight: 400;
+}
+
+.page td:first-child {
+  width: 12rem;
+}
+
+@media (max-width: 1240px) {
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .stack {
+    position: static;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    --ifm-code-font-size: var(--text-fine);
+    --ifm-pre-padding: 0.875rem;
+  }
+
+  .page h2 {
+    margin-top: 4rem;
+  }
+
+  .guides ul,
+  .reasons {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+}
