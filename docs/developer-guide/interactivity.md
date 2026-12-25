@@ -593,6 +593,32 @@ Picking events are triggered based on *pickable objects*:
 When an event is fired, the `onHover` or `onClick` callback of the affected layer is called first. If the callback returns a truthy value, the event is marked as handled. Otherwise, the event will bubble up to the `Deck`/`DeckGL` canvas and be visible to its `onHover` and `onClick` callbacks.
 
 
+### Dragging objects on a map
+
+With [MapboxOverlay](../api-reference/mapbox/overview.md) or [MapLibreOverlay](../api-reference/maplibre/overview.md), returning `true` from a layer's `onDragStart` stops the event from reaching `Deck.onDragStart`. The map can still pan.
+
+* In overlaid mode, `onDragStart`, `onDrag` and `onDragEnd` follow the map's drag events. Disabling `dragPan` also stops these mouse drag callbacks.
+* In interleaved mode, the layer receives mouse drags even with `dragPan` disabled.
+
+To keep the map still while dragging a marker in interleaved mode, call `preventDefault()` on the map's `mousedown` event. This example checks for a hit on a pickable layer with `id: 'markers'` so a drag on empty space still pans the map.
+
+```js
+function onMouseDown(event) {
+  const {button, ctrlKey, shiftKey} = event.originalEvent;
+  if (button !== 0 || ctrlKey || shiftKey) return;
+
+  const {x, y} = event.point;
+  if (overlay.pickObject({x, y, layerIds: ['markers']})) {
+    event.preventDefault();
+  }
+}
+
+map.on('mousedown', onMouseDown);
+```
+
+Register the listener after adding the overlay. Call `map.off('mousedown', onMouseDown)` before removing it.
+
+
 ### The PickingInfo Object
 
 The picking engine returns "picking info" objects which contains a variety of fields describing what layer and object was picked.

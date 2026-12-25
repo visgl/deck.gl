@@ -129,6 +129,8 @@ map.addControl(new maplibregl.NavigationControl(), 'top-right');
 - Mercator is supported. Globe integration uses deck.gl's [`GlobeView`](../core/globe-view.md). With default back-face culling, `TextLayer` and non-billboard `IconLayer` do not render. Disabling culling makes them visible, but non-billboard icons render rotated 180°.
 - Non-default vertical field of view and camera roll are not synchronized.
 - One interleaved overlay may be attached to a map.
+- Returning `true` from a layer's `onDragStart` still lets MapLibre pan. In overlaid mode, disabling `dragPan` also stops mouse drag callbacks. See [Dragging objects on a map](../../developer-guide/interactivity.md#dragging-objects-on-a-map).
+- `onInteractionStateChange` does not report MapLibre interactions. Use the map's `dragstart` and `dragend` events to track panning.
 
 ### Antialiasing
 
