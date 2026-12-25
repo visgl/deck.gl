@@ -91,7 +91,8 @@ export default function App({device, data}: {device?: Device; data?: DailyFlight
   return (
     <>
       <DeckGL device={device} initialViewState={INITIAL_VIEW_STATE} controller={true}>
-        <GlobeView />
+        {/* Subdivide large land polygons so that they follow the globe */}
+        <GlobeView resolution={36} />
         <LightingEffect ambientLight={ambientLight} sunLight={sunLight} />
         <SimpleMeshLayer
           id="earth-sphere"

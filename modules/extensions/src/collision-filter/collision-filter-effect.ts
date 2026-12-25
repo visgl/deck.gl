@@ -276,6 +276,7 @@ export default class CollisionFilterEffect implements Effect {
   }
 
   cleanup(): void {
+    this.collisionFilterPass?.cleanup();
     if (this.dummyCollisionMap) {
       this.dummyCollisionMap.destroy();
       this.dummyCollisionMap = undefined;
