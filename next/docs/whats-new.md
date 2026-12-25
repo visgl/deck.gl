@@ -61,7 +61,7 @@ new ScatterplotLayer({
 
 ### Projections
 
-![A world map of earthquakes changing from Web Mercator through other projections to a polar map of Antarctica, and back](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.webp?raw=true)
+![A world map of earthquakes changing from Web Mercator through other projections to a polar map of Antarctica, and back. The name and crs of each projection are shown.](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.webp?raw=true)
 
 * [`_CustomProjectionView`](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md) (experimental) draws longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or PROJJSON. `TileLayer`, `MVTLayer` and `TerrainLayer` draw Web Mercator tiles in it. See [Tiled layers](https://deck.gl/next/docs/api-reference/core/custom-projection-view.md#tiled-layers).
 * [`coordinateSystem`](https://deck.gl/next/docs/api-reference/core/layer.md#coordinatesystem) accepts any CRS, so a layer can draw data in its source CRS, such as `'EPSG:32633'`, without converting it first.
@@ -74,6 +74,10 @@ new ScatterplotLayer({
 * [Shadows](https://deck.gl/next/docs/developer-guide/shadows.md). Set [`castShadows`](https://deck.gl/next/docs/api-reference/core/directional-light.md#castshadows) on a `DirectionalLight` or `SunLight` to cast soft shadows from that light, on WebGPU and WebGL2 and on `GlobeView`.
 
 ```
+import {
+  _SunLight as SunLight
+} from '@deck.gl/core';
+
 new SunLight({
   timestamp: Date.UTC(2026, 5, 21, 10),
   castShadows: true
@@ -82,7 +86,7 @@ new SunLight({
 
 ### React
 
-![A map of San Francisco gaining a layer, a label or a widget as each JSX element is added](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-react.webp?raw=true)
+![A map of San Francisco gaining towers of street trees, trains, buildings with shadows, and fog as each JSX component is added](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-react.webp?raw=true)
 
 `@deck.gl/react` is a React renderer: layers, views, widgets and effects are React elements. It requires React 19. To move from the previous API, see [Migrating from the previous API](https://deck.gl/next/docs/developer-guide/react/migrate-from-deckgl-react.md).
 
@@ -95,6 +99,8 @@ new SunLight({
 * React Map GL. With React Map GL 8.2, a `<Map>` inside [`<Html behind>`](https://deck.gl/next/docs/developer-guide/react/using-with-maps.md#reverse-controlled-maps) follows the view's camera without props.
 
 ### Views
+
+![Satellites rising from a turning globe to the heights of their orbits, and settling back](https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-globe.webp?raw=true)
 
 * [`GlobeView`](https://deck.gl/next/docs/api-reference/core/globe-view.md), `GlobeViewport` and `GlobeController` are no longer experimental. Import them without the underscore.
 * [`MapView`](https://deck.gl/next/docs/api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep terrain and 3D Tiles below the ellipsoid visible in top-down views.
@@ -145,7 +151,7 @@ These examples from other vis.gl projects use deck.gl v10.
 
 * The [deck.gl examples](https://deck.gl/next/examples) load Arrow and Parquet data and style it with SQL accessors.
 
-*Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land).*
+*Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston, Manhattan and San Francisco buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), CelesTrak (satellites), Natural Earth (land).*
 
 ***
 
