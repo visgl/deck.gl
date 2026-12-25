@@ -73,7 +73,7 @@ In interleaved mode, add a `beforeId` property to a deck.gl layer to render it b
 ```
 new ScatterplotLayer({
   id: 'points-under-labels',
-  beforeId: 'waterway-label',
+  beforeId: 'waterway_line_label',
   data,
   getPosition: d => d.position
 });
@@ -84,7 +84,7 @@ In TypeScript, a layer with an explicit data type takes `MapLibreLayerProps` as 
 ```
 import type {MapLibreLayerProps} from '@deck.gl/maplibre';
 
-new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway-label'});
+new ScatterplotLayer<Point, MapLibreLayerProps>({id: 'points-under-labels', beforeId: 'waterway_line_label'});
 ```
 
 ### Methods
