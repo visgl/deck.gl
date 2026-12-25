@@ -1,79 +1,68 @@
 # Fp64Extension
 
-The `Fp64Extension` adds 64-bit precision to geospatial layers.
+deck.gl 10.0
+
+The `Fp64Extension` adds extended-precision Mercator projection to geospatial layers. It represents coordinates as high and low `f32` terms using luma.gl's `fp64` shader module; this is emulated double-single arithmetic, not native IEEE 754 binary64.
 
 > Note: This extension is the equivalent of the `fp64` prop from older deck.gl versions. As of v6.3, the fp64 mode was deprecated in favor of the new default 32-bit projection mode that is comparable in precision but considerably more performant.
 
 ```
 import {GeoJsonLayer} from '@deck.gl/layers';
-
 import {Fp64Extension} from '@deck.gl/extensions';
 
-
-
 const layer = new GeoJsonLayer({
-
   id: 'geojson-layer',
-
   data: GEOJSON,
-
-  ...
-
+  // ...
   extensions: [new Fp64Extension()]
-
 });
 ```
 
-## Installation[​](#installation "Direct link to Installation")
+## Installation
 
 To install the dependencies from NPM:
 
 ```
 npm install deck.gl
-
 # or
-
 npm install @deck.gl/core @deck.gl/layers @deck.gl/extensions
 ```
 
 ```
 import {Fp64Extension} from '@deck.gl/extensions';
-
 new Fp64Extension({});
 ```
 
 To use pre-bundled scripts:
 
 ```
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-
-<script src="https://unpkg.com/@deck.gl/extensions@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/extensions@^10.0.0/dist.min.js"></script>
 ```
 
 ```
 new deck.Fp64Extension({});
 ```
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 new Fp64Extension();
 ```
 
-## Layer Properties[​](#layer-properties "Direct link to Layer Properties")
+## Layer Properties
 
-When added to a layer via the `extensions` prop, the `Fp64Extension` requires the `coordinateSystem` prop of the layer to be `'lnglat'`.
+When added to a layer via the `extensions` prop, the `Fp64Extension` uses WGS84 position attributes. Set [`coordinateSystem`](https://deck.gl/docs/api-reference/core/layer.md#coordinatesystem) to `'lnglat'`, an alias such as `'EPSG:4326'`, or a CRS definition that is preprojected to WGS84.
 
-## Limitations[​](#limitations "Direct link to Limitations")
+## Limitations
 
-* Only `MapView` (and other Web Mercator based viewports) are supported. `GlobeView` and Non-geospatial views such as `OrthographicView` and `OrbitView` are not supported.
+Only `MapView` and other Web Mercator based viewports are supported. `GlobeView`, custom projections, and non-geospatial views such as `OrthographicView` and `OrbitView` are not supported. The default projection remains recommended for most applications because it is substantially faster.
 
-## Source[​](#source "Direct link to Source")
+Software WebGPU adapters such as SwiftShader are not validated for high-zoom fp64 precision.
 
-[modules/extensions/src/fp64](https://github.com/visgl/deck.gl/tree/9.4-release/modules/extensions/src/fp64)
+## Source
+
+[modules/extensions/src/fp64](https://github.com/visgl/deck.gl/tree/10.0-release/modules/extensions/src/fp64)

@@ -1,0 +1,255 @@
+# deck.gl
+
+> Docs for deck.gl 9.2.
+
+## Overview
+
+- [Introduction](https://deck.gl/9.2/docs.md)
+- [What's New](https://deck.gl/9.2/docs/whats-new.md)
+- [Upgrade Guide](https://deck.gl/9.2/docs/upgrade-guide.md)
+- [Contributing to deck.gl](https://deck.gl/9.2/docs/contributing.md)
+- [Frequently Asked Questions](https://deck.gl/9.2/docs/faq.md)
+
+## Getting Started
+
+- [Installing and Running Examples](https://deck.gl/9.2/docs/get-started/getting-started.md)
+- [Using deck.gl Standalone](https://deck.gl/9.2/docs/get-started/using-standalone.md)
+- [Using deck.gl with React](https://deck.gl/9.2/docs/get-started/using-with-react.md)
+- [Using deck.gl with TypeScript](https://deck.gl/9.2/docs/get-started/using-with-typescript.md)
+- [Base Maps](https://deck.gl/9.2/docs/get-started/using-with-map.md)
+- [Learning Resources](https://deck.gl/9.2/docs/get-started/learning-resources.md)
+
+## Developer Guide
+
+### Using the API
+
+- [Using Layers](https://deck.gl/9.2/docs/developer-guide/using-layers.md)
+- [Interactivity](https://deck.gl/9.2/docs/developer-guide/interactivity.md)
+- [Coordinate Systems](https://deck.gl/9.2/docs/developer-guide/coordinate-systems.md)
+- [Views and Projections](https://deck.gl/9.2/docs/developer-guide/views.md)
+- [Animations and Transitions](https://deck.gl/9.2/docs/developer-guide/animations-and-transitions.md)
+- [Loading Data](https://deck.gl/9.2/docs/developer-guide/loading-data.md)
+- [Using Effects](https://deck.gl/9.2/docs/developer-guide/using-effects.md)
+- [Performance Optimization](https://deck.gl/9.2/docs/developer-guide/performance.md)
+- [Tips and Tricks](https://deck.gl/9.2/docs/developer-guide/tips-and-tricks.md)
+- [Building Apps](https://deck.gl/9.2/docs/developer-guide/building-apps.md)
+- [Debugging](https://deck.gl/9.2/docs/developer-guide/debugging.md)
+- [Testing](https://deck.gl/9.2/docs/developer-guide/testing.md)
+- [WebGPU](https://deck.gl/9.2/docs/developer-guide/webgpu.md)
+
+### Supported Base Maps
+
+- [Using with ArcGIS](https://deck.gl/9.2/docs/developer-guide/base-maps/using-with-arcgis.md)
+- [Using with Google Maps Platform](https://deck.gl/9.2/docs/developer-guide/base-maps/using-with-google-maps.md)
+- [Using with Mapbox](https://deck.gl/9.2/docs/developer-guide/base-maps/using-with-mapbox.md)
+- [Using with MapLibre](https://deck.gl/9.2/docs/developer-guide/base-maps/using-with-maplibre.md)
+
+### Writing Custom Layers
+
+- [Writing Your Own Layer](https://deck.gl/9.2/docs/developer-guide/custom-layers.md)
+- [Layer Attributes](https://deck.gl/9.2/docs/developer-guide/custom-layers/layer-attributes.md)
+- [Layer Lifecycle](https://deck.gl/9.2/docs/developer-guide/custom-layers/layer-lifecycle.md)
+- [Picking](https://deck.gl/9.2/docs/developer-guide/custom-layers/picking.md)
+- [Composite Layers](https://deck.gl/9.2/docs/developer-guide/custom-layers/composite-layers.md)
+- [Subclassed Layers](https://deck.gl/9.2/docs/developer-guide/custom-layers/subclassed-layers.md)
+- [Creating Layer Extensions](https://deck.gl/9.2/docs/developer-guide/custom-layers/layer-extensions.md)
+- [Primitive Layers](https://deck.gl/9.2/docs/developer-guide/custom-layers/primitive-layers.md)
+- [Property Types](https://deck.gl/9.2/docs/developer-guide/custom-layers/prop-types.md)
+- [Attribute Management](https://deck.gl/9.2/docs/developer-guide/custom-layers/attribute-management.md)
+- [Writing Shaders](https://deck.gl/9.2/docs/developer-guide/custom-layers/writing-shaders.md)
+
+## API Reference
+
+### Core Classes
+
+- [Deck](https://deck.gl/9.2/docs/api-reference/core/deck.md)
+- [AttributeManager](https://deck.gl/9.2/docs/api-reference/core/attribute-manager.md)
+- [Widget](https://deck.gl/9.2/docs/api-reference/core/widget.md)
+
+### Layers
+
+- [Layer Catalog Overview](https://deck.gl/9.2/docs/api-reference/layers.md)
+- [Layer Class](https://deck.gl/9.2/docs/api-reference/core/layer.md)
+- [CompositeLayer Class](https://deck.gl/9.2/docs/api-reference/core/composite-layer.md)
+- [A5Layer](https://deck.gl/9.2/docs/api-reference/geo-layers/a5-layer.md)
+- [ArcLayer](https://deck.gl/9.2/docs/api-reference/layers/arc-layer.md)
+- [BitmapLayer](https://deck.gl/9.2/docs/api-reference/layers/bitmap-layer.md)
+- [ColumnLayer](https://deck.gl/9.2/docs/api-reference/layers/column-layer.md)
+- [ContourLayer](https://deck.gl/9.2/docs/api-reference/aggregation-layers/contour-layer.md)
+- [GeohashLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/geohash-layer.md)
+- [GeoJsonLayer](https://deck.gl/9.2/docs/api-reference/layers/geojson-layer.md)
+- [GreatCircleLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/great-circle-layer.md)
+- [GridCellLayer](https://deck.gl/9.2/docs/api-reference/layers/grid-cell-layer.md)
+- [GridLayer](https://deck.gl/9.2/docs/api-reference/aggregation-layers/grid-layer.md)
+- [H3ClusterLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/h3-cluster-layer.md)
+- [H3HexagonLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/h3-hexagon-layer.md)
+- [HeatmapLayer](https://deck.gl/9.2/docs/api-reference/aggregation-layers/heatmap-layer.md)
+- [HexagonLayer](https://deck.gl/9.2/docs/api-reference/aggregation-layers/hexagon-layer.md)
+- [IconLayer](https://deck.gl/9.2/docs/api-reference/layers/icon-layer.md)
+- [LineLayer](https://deck.gl/9.2/docs/api-reference/layers/line-layer.md)
+- [MVTLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/mvt-layer.md)
+- [PathLayer](https://deck.gl/9.2/docs/api-reference/layers/path-layer.md)
+- [PointCloudLayer](https://deck.gl/9.2/docs/api-reference/layers/point-cloud-layer.md)
+- [PolygonLayer](https://deck.gl/9.2/docs/api-reference/layers/polygon-layer.md)
+- [QuadkeyLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/quadkey-layer.md)
+- [S2Layer](https://deck.gl/9.2/docs/api-reference/geo-layers/s2-layer.md)
+- [ScatterplotLayer](https://deck.gl/9.2/docs/api-reference/layers/scatterplot-layer.md)
+- [ScenegraphLayer](https://deck.gl/9.2/docs/api-reference/mesh-layers/scenegraph-layer.md)
+- [ScreenGridLayer](https://deck.gl/9.2/docs/api-reference/aggregation-layers/screen-grid-layer.md)
+- [SimpleMeshLayer](https://deck.gl/9.2/docs/api-reference/mesh-layers/simple-mesh-layer.md)
+- [SolidPolygonLayer](https://deck.gl/9.2/docs/api-reference/layers/solid-polygon-layer.md)
+- [TerrainLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/terrain-layer.md)
+- [TextLayer](https://deck.gl/9.2/docs/api-reference/layers/text-layer.md)
+- [TileLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/tile-layer.md)
+- [Tile3DLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/tile-3d-layer.md)
+- [TripsLayer](https://deck.gl/9.2/docs/api-reference/geo-layers/trips-layer.md)
+- [WMSLayer (Experimental)](https://deck.gl/9.2/docs/api-reference/geo-layers/wms-layer.md)
+
+### Aggregation Layers
+
+- [Aggregation Layers](https://deck.gl/9.2/docs/api-reference/aggregation-layers/overview.md)
+- [AggregationLayer (Experimental)](https://deck.gl/9.2/docs/api-reference/aggregation-layers/aggregation-layer.md)
+- [Aggregator Interface](https://deck.gl/9.2/docs/api-reference/aggregation-layers/aggregator.md)
+- [CPUAggregator](https://deck.gl/9.2/docs/api-reference/aggregation-layers/cpu-aggregator.md)
+- [WebGLAggregator](https://deck.gl/9.2/docs/api-reference/aggregation-layers/webgl-aggregator.md)
+
+### Scripting Interface
+
+- [DeckGL (Scripting Interface)](https://deck.gl/9.2/docs/api-reference/core/deckgl.md)
+
+### Shader Modules
+
+- [project (Shader Module)](https://deck.gl/9.2/docs/api-reference/core/project.md)
+- [project32 (Shader Module)](https://deck.gl/9.2/docs/api-reference/core/project32.md)
+- [project64 (Shader Module)](https://deck.gl/9.2/docs/api-reference/core/project64.md)
+
+### Viewports
+
+- [Viewport](https://deck.gl/9.2/docs/api-reference/core/viewport.md)
+- [GlobeViewport (Experimental)](https://deck.gl/9.2/docs/api-reference/core/globe-viewport.md)
+- [WebMercatorViewport](https://deck.gl/9.2/docs/api-reference/core/web-mercator-viewport.md)
+
+### Views
+
+- [View Class](https://deck.gl/9.2/docs/api-reference/core/view.md)
+- [MapView](https://deck.gl/9.2/docs/api-reference/core/map-view.md)
+- [GlobeView (Experimental)](https://deck.gl/9.2/docs/api-reference/core/globe-view.md)
+- [FirstPersonView](https://deck.gl/9.2/docs/api-reference/core/first-person-view.md)
+- [OrthographicView](https://deck.gl/9.2/docs/api-reference/core/orthographic-view.md)
+- [OrbitView](https://deck.gl/9.2/docs/api-reference/core/orbit-view.md)
+
+### Controllers
+
+- [Controller](https://deck.gl/9.2/docs/api-reference/core/controller.md)
+- [MapController](https://deck.gl/9.2/docs/api-reference/core/map-controller.md)
+- [GlobeController (Experimental)](https://deck.gl/9.2/docs/api-reference/core/globe-controller.md)
+- [FirstPersonController](https://deck.gl/9.2/docs/api-reference/core/first-person-controller.md)
+- [OrthographicController](https://deck.gl/9.2/docs/api-reference/core/orthographic-controller.md)
+- [OrbitController](https://deck.gl/9.2/docs/api-reference/core/orbit-controller.md)
+
+### Transitions
+
+- [LinearInterpolator](https://deck.gl/9.2/docs/api-reference/core/linear-interpolator.md)
+- [FlyToInterpolator](https://deck.gl/9.2/docs/api-reference/core/fly-to-interpolator.md)
+- [TransitionInterpolator](https://deck.gl/9.2/docs/api-reference/core/transition-interpolator.md)
+
+### Effects
+
+- [LightingEffect](https://deck.gl/9.2/docs/api-reference/core/lighting-effect.md)
+- [PostProcessEffect](https://deck.gl/9.2/docs/api-reference/core/post-process-effect.md)
+
+### Lights
+
+- [AmbientLight](https://deck.gl/9.2/docs/api-reference/core/ambient-light.md)
+- [PointLight](https://deck.gl/9.2/docs/api-reference/core/point-light.md)
+- [DirectionalLight](https://deck.gl/9.2/docs/api-reference/core/directional-light.md)
+- [CameraLight (Experimental)](https://deck.gl/9.2/docs/api-reference/core/camera-light.md)
+- [SunLight (Experimental)](https://deck.gl/9.2/docs/api-reference/core/sun-light.md)
+
+## Submodule API Reference
+
+### @deck.gl/arcgis
+
+- [@deck.gl/arcgis](https://deck.gl/9.2/docs/api-reference/arcgis/overview.md)
+- [DeckLayer](https://deck.gl/9.2/docs/api-reference/arcgis/deck-layer.md)
+- [DeckRenderer](https://deck.gl/9.2/docs/api-reference/arcgis/deck-renderer.md)
+- [loadArcGISModules](https://deck.gl/9.2/docs/api-reference/arcgis/load-arcgis-modules.md)
+
+### @deck.gl/carto
+
+- [@deck.gl/carto](https://deck.gl/9.2/docs/api-reference/carto/overview.md)
+- [BASEMAP](https://deck.gl/9.2/docs/api-reference/carto/basemap.md)
+- [fetchMap](https://deck.gl/9.2/docs/api-reference/carto/fetch-map.md)
+- [Data Sources](https://deck.gl/9.2/docs/api-reference/carto/data-sources.md)
+- [ClusterTileLayer](https://deck.gl/9.2/docs/api-reference/carto/cluster-tile-layer.md)
+- [H3TileLayer](https://deck.gl/9.2/docs/api-reference/carto/h3-tile-layer.md)
+- [HeatmapTileLayer](https://deck.gl/9.2/docs/api-reference/carto/heatmap-tile-layer.md)
+- [QuadbinTileLayer](https://deck.gl/9.2/docs/api-reference/carto/quadbin-tile-layer.md)
+- [RasterTileLayer](https://deck.gl/9.2/docs/api-reference/carto/raster-tile-layer.md)
+- [VectorTileLayer](https://deck.gl/9.2/docs/api-reference/carto/vector-tile-layer.md)
+- [Styles](https://deck.gl/9.2/docs/api-reference/carto/styles.md)
+
+### @deck.gl/google-maps
+
+- [@deck.gl/google-maps](https://deck.gl/9.2/docs/api-reference/google-maps/overview.md)
+- [GoogleMapsOverlay](https://deck.gl/9.2/docs/api-reference/google-maps/google-maps-overlay.md)
+
+### @deck.gl/extensions
+
+- [@deck.gl/extensions](https://deck.gl/9.2/docs/api-reference/extensions/overview.md)
+- [BrushingExtension](https://deck.gl/9.2/docs/api-reference/extensions/brushing-extension.md)
+- [ClipExtension](https://deck.gl/9.2/docs/api-reference/extensions/clip-extension.md)
+- [CollisionFilterExtension](https://deck.gl/9.2/docs/api-reference/extensions/collision-filter-extension.md)
+- [DataFilterExtension](https://deck.gl/9.2/docs/api-reference/extensions/data-filter-extension.md)
+- [FillStyleExtension](https://deck.gl/9.2/docs/api-reference/extensions/fill-style-extension.md)
+- [Fp64Extension](https://deck.gl/9.2/docs/api-reference/extensions/fp64-extension.md)
+- [MaskExtension](https://deck.gl/9.2/docs/api-reference/extensions/mask-extension.md)
+- [PathStyleExtension](https://deck.gl/9.2/docs/api-reference/extensions/path-style-extension.md)
+- [TerrainExtension (Experimental)](https://deck.gl/9.2/docs/api-reference/extensions/terrain-extension.md)
+
+### @deck.gl/json
+
+- [@deck.gl/json](https://deck.gl/9.2/docs/api-reference/json/overview.md)
+- [JSONConverter](https://deck.gl/9.2/docs/api-reference/json/json-converter.md)
+- [JSONConfiguration](https://deck.gl/9.2/docs/api-reference/json/json-configuration.md)
+- [Conversion Reference](https://deck.gl/9.2/docs/api-reference/json/conversion-reference.md)
+
+### @deck.gl/mapbox
+
+- [@deck.gl/mapbox](https://deck.gl/9.2/docs/api-reference/mapbox/overview.md)
+- [MapboxOverlay](https://deck.gl/9.2/docs/api-reference/mapbox/mapbox-overlay.md)
+
+### @deck.gl/react
+
+- [@deck.gl/react](https://deck.gl/9.2/docs/api-reference/react/overview.md)
+- [DeckGL (React Component)](https://deck.gl/9.2/docs/api-reference/react/deckgl.md)
+- [useWidget](https://deck.gl/9.2/docs/api-reference/react/use-widget.md)
+
+### @deck.gl/test-utils
+
+- [@deck.gl/test-utils](https://deck.gl/9.2/docs/api-reference/test-utils/overview.md)
+- [generateLayerTests](https://deck.gl/9.2/docs/api-reference/test-utils/generate-layer-tests.md)
+- [testLayer](https://deck.gl/9.2/docs/api-reference/test-utils/test-layer.md)
+- [SnapshotTestRunner](https://deck.gl/9.2/docs/api-reference/test-utils/snapshot-test-runner.md)
+
+### @deck.gl/widgets
+
+- [@deck.gl/widgets](https://deck.gl/9.2/docs/api-reference/widgets/overview.md)
+- [Styling Widgets](https://deck.gl/9.2/docs/api-reference/widgets/styling.md)
+- [CompassWidget](https://deck.gl/9.2/docs/api-reference/widgets/compass-widget.md)
+- [ContextMenuWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/context-menu-widget.md)
+- [FpsWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/fps-widget.md)
+- [FullscreenWidget](https://deck.gl/9.2/docs/api-reference/widgets/fullscreen-widget.md)
+- [GeocoderWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/geocoder-widget.md)
+- [GimbalWidget](https://deck.gl/9.2/docs/api-reference/widgets/gimbal-widget.md)
+- [InfoWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/info-widget.md)
+- [LoadingWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/loading-widget.md)
+- [ResetViewWidget](https://deck.gl/9.2/docs/api-reference/widgets/reset-view-widget.md)
+- [ScaleWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/scale-widget.md)
+- [ScreenshotWidget](https://deck.gl/9.2/docs/api-reference/widgets/screenshot-widget.md)
+- [SplitterWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/splitter-widget.md)
+- [StatsWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/stats-widget.md)
+- [ThemeWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/theme-widget.md)
+- [TimelineWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/timeline-widget.md)
+- [ViewSelectorWidget (Experimental)](https://deck.gl/9.2/docs/api-reference/widgets/view-selector-widget.md)
+- [ZoomWidget](https://deck.gl/9.2/docs/api-reference/widgets/zoom-widget.md)

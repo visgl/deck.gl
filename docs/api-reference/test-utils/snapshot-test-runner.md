@@ -1,5 +1,7 @@
 # SnapshotTestRunner
 
+deck.gl 10.0
+
 Client-side utility for browser-based deck.gl render tests.
 
 This class is intended to be used with `BrowserTestDriver` from `@probe.gl/test-utils`. Together they support the following workflow:
@@ -9,29 +11,20 @@ This class is intended to be used with `BrowserTestDriver` from `@probe.gl/test-
 * For each test case, render a set of deck props including views and layers, take a screenshot, and perform pixel-diffing with a pre-defined "golden image". Report the matching result.
 * Proceed to the next test case until done.
 
-## Example[​](#example "Direct link to Example")
+## Example
 
 In your node.js start script:
 
 ```
 // This is the script that runs in Node.js and starts the browser
-
 const {BrowserTestDriver} = require('@probe.gl/test-utils');
-
 new BrowserTestDriver().run({
-
   server: {
-
     // Bundles and serves the browser script
-
     command: 'webpack-dev-server',
-
     arguments: ['--env.render-test']
-
   },
-
   headless: true
-
 });
 ```
 
@@ -39,89 +32,50 @@ In your script that is run on the browser:
 
 ```
 const {SnapshotTestRunner} = require('@deck.gl/test-utils');
-
 const {ScatterplotLayer} = require('@deck.gl/layers');
 
-
-
 const TEST_CASES = [
-
   {
-
     name: 'ScatterplotLayer',
-
     // `Deck` props
-
     viewState: {
-
       longitude: -122.4,
-
       latitude: 37.8,
-
       zoom: 12,
-
       pitch: 20
-
     },
-
     layers: [
-
       new ScatterplotLayer({
-
         id: 'circles',
-
         data: './data/scatterplot.json',
-
         getPosition: d => d.position,
-
         getRadius: d => d.size,
-
         getFillColor: [255, 0, 0]
-
       })
-
     ],
-
     // `done` must be called when ready for screenshot and compare
-
     onAfterRender: ({layers, done}) => {
-
       if (layers[0].props.data.length) {
-
         // data is loaded
-
         done();
-
       }
-
     },
-
     // Target rendering result
-
     goldenImage: './test/render/golden-images/scatterplot.png'
-
   }
-
 ];
 
-
-
 new TestRender({width: 800, height: 600})
-
   .add(TEST_CASES)
-
   .run({
-
     onTestFail: window.browserTestDriver_fail
-
   })
-
   .then(window.browserTestDriver_finish);
 ```
 
-## Methods[​](#methods "Direct link to Methods")
+## Methods
 
-### constructor(props: Object)[​](#constructorprops-object "Direct link to constructor(props: Object)")
+### constructor(props: Object)
 
 ```
 new SnapshotTestRunner(deckProps)
@@ -129,7 +83,7 @@ new SnapshotTestRunner(deckProps)
 
 Create a SnapshotTestRunner instance. The `deckProps` argument is passed to the [Deck](https://deck.gl/docs/api-reference/core/deck.md) constructor.
 
-### add(testCase: Array|object)[​](#addtestcase-arrayobject "Direct link to add(testCase: Array|object)")
+### add(testCase: Array|object)
 
 Add one or a list of test cases. Each test case may contain the following fields:
 
@@ -156,7 +110,7 @@ Add one or a list of test cases. Each test case may contain the following fields
 
 * Any other props that [Deck.setProps](https://deck.gl/docs/api-reference/core/deck.md) accepts.
 
-### run(options: Object)[​](#runoptions-object "Direct link to run(options: Object)")
+### run(options: Object)
 
 Run all test cases.
 
@@ -170,13 +124,13 @@ Options:
 
 Returns: a `Promise` that resolves when all test cases are done.
 
-## Members[​](#members "Direct link to Members")
+## Members
 
-### isHeadless[​](#isheadless "Direct link to isHeadless")
+### isHeadless
 
 Whether the test is being run in headless mode. In headless mode, Chromium uses software render which behaves slightly differently from non-headless. Image diffing tolerance may need to be adjusted accordingly.
 
-## Image Diff Options[​](#image-diff-options "Direct link to Image Diff Options")
+## Image Diff Options
 
 The test renderer and each test case may choose to override the default image diffing options. The following options from [captureAndDiffScreen](https://github.com/uber-web/probe.gl/blob/master/docs/modules/test-utils/browser-test-driver.md#browsertestdriver_captureanddiffscreenoptions--object) are supported:
 

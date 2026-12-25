@@ -1,64 +1,56 @@
 # @deck.gl/react
 
-This module integrates deck.gl with React. First-time deck.gl developers may find it helpful to read [Using deck.gl with React](https://deck.gl/docs/get-started/using-with-react.md) before getting started.
+deck.gl 10.0
 
-This module contains the following:
+(from v10.0)
 
-### React Components[​](#react-components "Direct link to React Components")
+`@deck.gl/react` is a client-side React 19 renderer for deck.gl. It lets an application describe deck.gl layers and views in a React tree while keeping deck.gl's normal descriptor objects and ID-based diffing model.
 
-* [\<DeckGL/>](https://deck.gl/docs/api-reference/react/deckgl.md)
-* Widgets in the [`@deck.gl/widgets`](https://deck.gl/docs/api-reference/widgets/overview.md) module are re-exported as React components in this module.
-  <!-- -->
-  * e.g. `import { ZoomWidget } from '@deck.gl/react';`
+The package has four entry points:
 
-### React Hooks[​](#react-hooks "Direct link to React Hooks")
+| Use case | Import | What it provides |
+| - | - | - |
+| Applications | `@deck.gl/react` | The `DeckGL` root. |
+| Built-in deck.gl classes | `/core`, `/layers`, `/geo-layers`, `/aggregation-layers`, `/mesh-layers`, `/widgets` | A component for each view, layer, widget and effect shipped natively in deck.gl. |
+| Custom classes | `@deck.gl/react` | The factories for custom classes, and the `<deckLayer>`, `<deckView>`, `<deckWidget>` and `<deckEffect>` elements. Used by apps and libraries that write their own classes. |
+| Direct reconciler integration | `@deck.gl/react/reconciler` | Advanced root-management APIs. Most applications should use the native root instead. |
 
-* [useWidget](https://deck.gl/docs/api-reference/react/use-widget.md)
+## How it works
 
-## Installation[​](#installation "Direct link to Installation")
-
-### Install from NPM[​](#install-from-npm "Direct link to Install from NPM")
-
-```
-npm install deck.gl
-
-# or
-
-npm install @deck.gl/core @deck.gl/react
-```
+Import the root, then import a component for each deck.gl class from the subpath named after its deck.gl module. The JSX looks like deck.gl's own constructors:
 
 ```
 import {DeckGL} from '@deck.gl/react';
+import {MapView} from '@deck.gl/react/core';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
+type Point = {coordinates: [number, number]};
 
-
-<DeckGL initialViewState={{longitude: -122.45, latitude: 37.78, zoom: 12}}/>
+export function Map({data}: {data: Point[]}) {
+  return (
+    <DeckGL initialViewState={{longitude: -122.4, latitude: 37.8, zoom: 12}} controller>
+      <MapView id="map" />
+      <ScatterplotLayer id="points" data={data} getPosition={d => d.coordinates} getRadius={100} />
+    </DeckGL>
+  );
+}
 ```
 
-## Using React-wrapped Widgets[​](#using-react-wrapped-widgets "Direct link to Using React-wrapped Widgets")
+Each component builds a new instance from its props on every render, and deck.gl matches it with the previous one by `id`. Components can sit at any depth inside your own components, which can use hooks and context. [Using deck.gl with React](https://deck.gl/docs/get-started/using-with-react.md) walks through each kind of component, [Components](https://deck.gl/docs/api-reference/react/components.md) lists them, and [Native elements](https://deck.gl/docs/api-reference/react/native-elements.md) covers instances you build yourself.
 
-Here's a typical example of how to switch from using pure-js widgets in the [`@deck.gl/widgets`](https://deck.gl/docs/api-reference/widgets/overview.md) module to their React-equivalent:
+## Install and set up
 
-```
--import { ZoomWidget } from '@deck.gl/widgets';
+[Using deck.gl with React](https://deck.gl/docs/get-started/using-with-react.md) covers installation, rendering on the client and sizing the root.
 
-+import { ZoomWidget } from '@deck.gl/react';
+The package requires `@deck.gl/core`. Every other deck.gl package is an optional peer. Install `@deck.gl/mapbox`, `@deck.gl/maplibre` or `@deck.gl/google-maps` for its root, and the layer or widget package behind each component subpath you import. The plain root imports none of them.
 
+## Guides and API reference
 
-
--<DeckGL widgets={[new ZoomWidget()]}>
-
-+<DeckGL>
-
-+  <ZoomWidget/>
-
-</DeckGL>
-```
-
-React props are passed to the widget:
-
-```
--new ZoomWidget({ id: 'zoom', placement: 'top-right' })
-
-+<ZoomWidget id='zoom' placement='top-right'/>
-```
+* [Using deck.gl with React](https://deck.gl/docs/get-started/using-with-react.md) walks through the root, client rendering, each kind of component, and instance access.
+* [Using with maps](https://deck.gl/docs/developer-guide/react/using-with-maps.md) explains map roots and links the [Mapbox](https://deck.gl/docs/developer-guide/react/base-maps/using-with-mapbox.md) and [MapLibre](https://deck.gl/docs/developer-guide/react/base-maps/using-with-maplibre.md) and [Google Maps](https://deck.gl/docs/developer-guide/react/base-maps/using-with-google-maps.md) guides.
+* [Migrating from the previous API](https://deck.gl/docs/developer-guide/react/migrate-from-deckgl-react.md) lists the changes to make when coming from `@deck.gl/react` in deck.gl 9.
+* [Debugging](https://deck.gl/docs/developer-guide/react/debugging.md) explains how to trace a problem through the renderer, with logs, React DevTools and error boundaries.
+* [DeckGL API](https://deck.gl/docs/api-reference/react/deckgl.md) documents root ownership and lifecycle behavior.
+* [Components](https://deck.gl/docs/api-reference/react/components.md) lists the component subpaths and the factories for custom classes.
+* [Native elements](https://deck.gl/docs/api-reference/react/native-elements.md) documents `<deckLayer>`, `<deckView>`, `<deckWidget>` and `<deckEffect>`.
+* The [React get-started examples](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/react) are minimal applications, one per base map.

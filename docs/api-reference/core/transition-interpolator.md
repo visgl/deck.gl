@@ -1,122 +1,71 @@
 # TransitionInterpolator
 
+deck.gl 10.0
+
 Base interpolator class that provides common functionality required to interpolate between two [View States](https://deck.gl/docs/developer-guide/views.md). This class is not intended to be used directly. See [View State Transitions](https://deck.gl/docs/developer-guide/animations-and-transitions.md#camera-transitions) for backgrounds.
 
-## Example[​](#example "Direct link to Example")
+## Example
 
 ```
 import {TransitionInterpolator} from '@deck.gl/core';
 
-
-
 // Interpolate between two values
-
 function lerp(from, to, t) {
-
   return from + (to - from) * t;
-
 }
 
-
-
 /*
-
  * This interpolator moves the camera along a straight path on the Web Mercator map
-
  * Horizontally it moves in the direction that is shorter
-
  */
-
 class SphericalLinearInterpolator extends TransitionInterpolator {
-
   constructor({speed = 100} = {}) {
-
     super(['longitude', 'latitude']);
 
-
-
     // degrees per second
-
     this.speed = speed;
-
   }
-
-
 
   getDuration(startViewState, endViewState) {
-
     const deltaLat = Math.abs(startViewState.latitude - endViewState.latitude);
-
     let deltaLng = Math.abs(startViewState.longitude - endViewState.longitude);
-
     // Transition to the destination longitude along the smaller half of the circle
-
     if (deltaLng > 180) deltaLng = 360 - deltaLng;
-
     return Math.max(deltaLng, deltaLat) / this.speed * 1000;
-
   }
-
-
 
   initializeProps(startViewState, endViewState) {
-
     const fromLng = startViewState.longitude;
-
     let toLng = endViewState.longitude;
-
     // Transition to the destination longitude along the smaller half of the latitude circle
-
     if (toLng > fromLng + 180) toLng -= 360;
-
     if (toLng < fromLng - 180) toLng += 360;
 
-
-
     return {
-
       start: {longitude: fromLng, latitude: startViewState.latitude},
-
       end: {longitude: toLng, latitude: endViewState.latitude}
-
     };
-
   }
-
-
 
   interpolateProps(start, end, t) {
-
     const latitude = lerp(start.latitude, end.latitude, t);
-
     let longitude = lerp(start.longitude, end.longitude, t);
-
     // Put longitude back into the [-180, 180] range
-
     if (longitude > 180) longitude -= 360;
-
     if (longitude < -180) longitude += 360;
 
-
-
     return {longitude, latitude};
-
   }
-
 }
 ```
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 Parameters:
 
 * `opts` (object | string\[])
 
-  <!-- -->
-
   * If an object is provided, it should contain the following fields:
-
-    <!-- -->
 
     * `compare` (string\[]) - prop names used in equality check. Transition is triggered if some of the `compare` props are not deeply equal.
     * `extract` (string\[]) - prop names needed for interpolation. See `initializeProps` below.
@@ -124,9 +73,9 @@ Parameters:
 
   * If an array is provided, the same list of prop names is used for all three above.
 
-## Interface[​](#interface "Direct link to Interface")
+## Interface
 
-#### `getDuration`[​](#getduration "Direct link to getduration")
+#### `getDuration`
 
 This method can be optionally implemented by a subclass. If implemented, the user can specify `transitionDuration: 'auto'` when using this interpolator, and the duration will be dynamically computed using this method.
 
@@ -139,7 +88,7 @@ Returns:
 
 * A number in milliseconds representing the target duration of the transition. If `0`, transition is disabled.
 
-#### `initializeProps`[​](#initializeprops "Direct link to initializeprops")
+#### `initializeProps`
 
 Called when a transition is about to be triggered. This can be used to preprocess values for use in every transition frame by `interpolateProps`.
 
@@ -156,7 +105,7 @@ The default implementation takes all values of the `extract` prop names from the
 
 If some `required` prop names are missing from the view state, an error will be thrown.
 
-#### `interpolateProps`[​](#interpolateprops "Direct link to interpolateprops")
+#### `interpolateProps`
 
 This method must be implemented by a subclasses.
 
@@ -170,6 +119,6 @@ Returns:
 
 * An object that contains the interpolated view state fields.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/core/src/transitions/transition-interpolator.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/core/src/transitions/transition-interpolator.ts)
+[modules/core/src/transitions/transition-interpolator.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/transitions/transition-interpolator.ts)

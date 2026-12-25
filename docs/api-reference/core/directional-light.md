@@ -1,42 +1,63 @@
 # DirectionalLight
 
+deck.gl 10.0
+
 Create a directional light source which emits from a specific direction.A directional light can be considered "infinitely" far away (like the Sun) and does not attenuate with distance. At most 5 directional lights can be supported.
 
-![](https://raw.github.com/visgl/deck.gl-data/master/images/whats-new/directional-light.gif)
+![A red box floats over a ground lit by a red and a green directional light. Both lights cast shadows, so the box has two half-strength shadows, one on each side.](/assets/images/two-casting-lights-b3e3d3afd86b6d697b25fa7b9aad44f8.png)
 
-*Two spheres with directional light*
-
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 Create a directional light source with color, intensity and direction.
 
 ```
 const directionalLight= new DirectionalLight({
-
   color: [128, 128, 0],
-
   intensity: 2.0,
-
   direction: [0, -100, -100]
-
 });
 ```
 
-## Methods[​](#methods "Direct link to Methods")
+## Methods
 
-### constructor[​](#constructor "Direct link to constructor")
+### constructor
 
 The constructor for the `DirectionalLight` class. Use this to create a new `DirectionalLight`.
 
 ```
-const directionalLight = new DirectionalLight({color, intensity, direction});
+const directionalLight = new DirectionalLight({color, intensity, direction, castShadows});
 ```
 
-* `color` - (number\[3],) RGB color of directional light source, default value is `[255, 255, 255]`.
-* `intensity` - (number) Strength of directional light source, default value is `1.0`.
-* `direction` - (number\[3]) 3D vector specifies the direction the light comes from, default value is `[0, 0, -1]`.
-* `_shadow` - (boolean, optional) Enable experimental shadow effect, default value is `false`.
+## Options
 
-## Source[​](#source "Direct link to Source")
+#### `color` (number\[3], optional)
 
-[/modules/core/src/effects/lighting/directional-light.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/core/src/effects/lighting/directional-light.ts)
+RGB color of the light. Custom RGB arrays use 0–1 channels when Deck’s [`normalizedColors`](https://deck.gl/docs/api-reference/core/deck.md#normalizedcolors) is enabled and 0–255 channels otherwise.
+
+* Default: `[255, 255, 255]`
+
+#### `intensity` (number, optional)
+
+Strength of the light.
+
+* Default: `1.0`
+
+#### `direction` (number\[3], optional)
+
+3D vector of the direction the light travels, in common space.
+
+* Default: `[0, 0, -1]`
+
+#### `castShadows` (boolean, optional)
+
+Whether the light casts shadows when it is part of a [`LightingEffect`](https://deck.gl/docs/api-reference/core/lighting-effect.md#shadows). Up to 4 lights can cast shadows at once, on WebGPU and WebGL2. See the [Shadows](https://deck.gl/docs/developer-guide/shadows.md) guide.
+
+* Default: `false`
+
+#### `_shadow` (boolean, optional)
+
+Deprecated alias of `castShadows`. Removed in v11.
+
+## Source
+
+[/modules/core/src/effects/lighting/directional-light.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/effects/lighting/directional-light.ts)

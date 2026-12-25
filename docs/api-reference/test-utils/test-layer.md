@@ -1,176 +1,86 @@
 # testLayer
 
+deck.gl 10.0
+
 The `testLayer` utility initializes a layer, test layer updates and draw calls on a series of new props, and allow test suites to inspect the result.
 
 The `testLayerAsync` utility is like `testLayer`, but designed for layers that need to resolve resources asynchronously.
 
-## Example (Vitest)[​](#example-vitest "Direct link to Example (Vitest)")
+## Example (Vitest)
 
 Using the dedicated `@deck.gl/test-utils/vitest` entry point which provides built-in `vi.spyOn()` integration:
 
 ```
 import {test, expect} from 'vitest';
-
 import {testLayer} from '@deck.gl/test-utils/vitest';
-
 import {GeoJsonLayer} from '@deck.gl/layers';
 
-
-
 test('GeoJsonLayer#tests', () => {
-
   testLayer({
-
     Layer: GeoJsonLayer,
-
     testCases: [
-
       // Test case 1
-
       {
-
         props: {data: []}
-
       },
-
       // Test case 2
-
       {
-
         props: {
-
           data: SAMPLE_GEOJSON
-
         },
-
         onAfterUpdate({layer, oldState, subLayers}) {
-
           expect(layer.state.features).not.toBe(oldState.features);
-
           expect(subLayers.length).toBe(2);
-
         }
-
       },
-
       // Test case 3
-
       {
-
         updateProps: {
-
           // will be merged with the previous props
-
           lineWidthScale: 3
-
         },
-
         onAfterUpdate({subLayers}) {
-
           const pathLayer = subLayers.find(l => l.id.endsWith('linestrings'));
-
           expect(pathLayer.props.widthScale).toBe(3);
-
         }
-
       }
-
     ],
-
     onError: err => expect(err).toBeFalsy()
-
   });
-
 });
 ```
 
 See the [overview](https://deck.gl/docs/api-reference/test-utils/overview.md#using-with-vitest) for full Vitest setup instructions.
 
-## Example (tape)[​](#example-tape "Direct link to Example (tape)")
+## Example (other test frameworks)
 
-Example of layer unit tests using `tape`. The test utility itself is test framework agnostic.
+The root `@deck.gl/test-utils` entry point does not depend on a test framework. To use `spies`, pass functions that create and reset spies, e.g. with Jest:
 
 ```
-import test from 'tape-promise/tape';
+import {testLayer} from '@deck.gl/test-utils';
 
-import {testLayer, testLayerAsync} from '@deck.gl/test-utils';
-
-import {GeoJsonLayer} from '@deck.gl/layers';
-
-
-
-test('GeoJsonLayer#tests', t => {
-
-  testLayer({Layer: GeoJsonLayer, testCases: [
-
-  	// Test case 1
-
+testLayer({
+  Layer: GeoJsonLayer,
+  spies: ['updateState'],
+  createSpy: (object, method) => jest.spyOn(object, method),
+  resetSpy: spy => spy.mockRestore?.(),
+  testCases: [
     {
-
-      props: {data: []}
-
-    },
-
-    // Test case 2
-
-    {
-
-      props: {
-
-        data: SAMPLE_GEOJSON
-
-      },
-
-      onAfterUpdate({layer, oldState}) {
-
-        t.ok(layer.state.features !== oldState.features, 'should update features');
-
-        t.is(subLayers.length, 2, 'should render 2 subLayers');
-
+      props: {data: SAMPLE_GEOJSON},
+      onAfterUpdate({spies}) {
+        expect(spies.updateState).toHaveBeenCalled();
       }
-
-    },
-
-    // Test case 3
-
-    {
-
-      updateProps: {
-
-        // will be merged with the previous props
-
-        lineWidthScale: 3
-
-      },
-
-      onAfterUpdate({subLayers}) {
-
-        const pathLayer = subLayers.find(layer => layer.id.endsWith('linestrings'));
-
-        t.is(pathLayer.props.widthScale, 3, 'widthScale is passed to sub layer');
-
-      }
-
     }
-
-  ]});
-
-
-
-  t.end();
-
+  ]
 });
 ```
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 ```
 import {testLayer, testLayerAsync} from '@deck.gl/test-utils/vitest';
 
-
-
 testLayer({Layer, spies, testCases, onError});
-
 await testLayerAsync({Layer, spies, testCases, onError});
 ```
 
@@ -184,12 +94,14 @@ await testLayerAsync({Layer, spies, testCases, onError});
 
 * `onError` (Function, Optional) - callback after each operation with potential errors. Called with two arguments:
 
-  <!-- -->
-
   * `error` (`Error`|`null`)
   * `title` (string) - name of the operation.
 
-### Test Cases[​](#test-cases "Direct link to Test Cases")
+* `createSpy` (Function, Optional) - `(object, methodName) => spy`. Creates a spy on a layer prototype method. Defaults to `vi.spyOn` in `@deck.gl/test-utils/vitest`. Required when using `spies` from `@deck.gl/test-utils`.
+
+* `resetSpy` (Function, Optional) - `spy => void`. Called on each spy after each test case. Defaults to `spy.mockRestore()` in `@deck.gl/test-utils/vitest`. Required when using `spies` from `@deck.gl/test-utils`.
+
+### Test Cases
 
 Test cases specified as objects and are run sequentially. Each test case provided to `testLayer` specifies what properties are going to be updated.
 
@@ -205,26 +117,22 @@ A test case is an object with the following fields:
 
 * `onBeforeUpdate` (Function, Optional) - callback invoked before the layer props are updated. Receives a single argument `info`:
 
-  <!-- -->
-
   * `info.testCase` (object) - the current test case
   * `info.layer` (Layer) - the old layer
 
 * `onAfterUpdate` (Function, Optional) - callback invoked after the layer props have been updated. This allows the test case to verify that the layer's state has been correctly updated, or that certain functions (spies) have been called etc. Receives a single argument `info`: `{layer, oldState, subLayers, subLayer, spies: spyMap}`.
-
-  <!-- -->
 
   * `info.testCase` (object) - the current test case
   * `info.layer` (Layer) - the updated layer
   * `info.oldState` (object) - layer state before the update
   * `info.subLayers` (Layer\[]) - sub layers rendered, if the layer is composite
   * `info.subLayer` (Layer) - the first sub layer rendered, if the layer is composite
-  * `info.spies` (object) - key are layer method names and values are [spies](https://uber-web.github.io/probe.gl/docs/api-reference/test-utils/make-spy).
+  * `info.spies` (object) - keys are layer method names and values are the spies returned by `createSpy`.
 
 Note that `onAfterUpdate` is called immediately after the props are updated. If the layer contains asynchronous props, they may not have been loaded at this point.
 
 When using `TestLayerAsync`, `onAfterUpdate` is called multiple times until all resources are loaded.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/test-utils/src/lifecycle-test.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/test-utils/src/lifecycle-test.ts)
+[modules/test-utils/src/lifecycle-test.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/test-utils/src/lifecycle-test.ts)

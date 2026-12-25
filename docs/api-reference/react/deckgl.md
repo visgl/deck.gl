@@ -1,256 +1,166 @@
-# DeckGL (React Component)
+# DeckGL
 
-`DeckGL` is the main interface to deck.gl for React applications. `DeckGL` is a React component that takes a list of deck.gl layer instances and a view state, and renders those layers on a transparent canvas that can be used as an overlay over other components like maps.
+deck.gl 10.0
 
-Make sure to read the [Using deck.gl with React](https://deck.gl/docs/get-started/using-with-react.md) article.
+(from v10.0)
 
-The `DeckGL` class is a React wrapper of the [Deck](https://deck.gl/docs/api-reference/core/deck.md) JavaScript class which exposes essentially the same props. The `Deck` class should not be used directly in React applications.
-
-## Usage[​](#usage "Direct link to Usage")
-
-```
-// Basic usage
-
-import {DeckGL} from '@deck.gl/react';
-
-import {ScatterplotLayer} from '@deck.gl/layers';
-
-
-
-const App = (data) => (
-
-  <DeckGL
-
-    longitude={-122.45}
-
-    latitude={37.78}
-
-    zoom={12}
-
-    layers={[new ScatterplotLayer({data})]} />
-
-);
-```
-
-Like any React component, `DeckGL` can accept child components. Typical React components include:
-
-* Base maps such as the [`Map`](https://visgl.github.io/react-map-gl/docs/api-reference/map) component from `react-map-gl`, which can synchronize with deck.gl's view state.
-* [Widgets](https://deck.gl/docs/api-reference/react/overview.md#using-react-wrapped-widgets), which can display and control deck.gl state.
+`DeckGL` renders deck.gl from a React tree. Import it from `@deck.gl/react` for a standalone `Deck` with its own canvas, or from a map subpath to add deck.gl to a map.
 
 ```
 import {DeckGL} from '@deck.gl/react';
+import {ScatterplotLayer} from '@deck.gl/react/layers';
 
-import {Map} from 'react-map-gl/maplibre';
+const points = [{coordinates: [-122.4, 37.8]}];
 
-import 'maplibre-gl/dist/maplibre-gl.css';
-
-
-
-const App = (data) => (
-
-  <DeckGL
-
-    initialViewState={{longitude: -122.45, latitude: 37.78, zoom: 12}}
-
-    controller={true}
-
-    layers={[new ScatterplotLayer({data})]}
-
-  >
-
-    <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
-
-  </DeckGL>
-
-);
+<DeckGL initialViewState={{longitude: -122.4, latitude: 37.8, zoom: 12}} controller>
+  <ScatterplotLayer id="points" data={points} getPosition={d => d.coordinates} />
+</DeckGL>;
 ```
 
-## Properties[​](#properties "Direct link to Properties")
+## Properties
 
-`DeckGL` accepts all [Deck](https://deck.gl/docs/api-reference/core/deck.md#properties) properties, with these additional semantics:
+The standalone `DeckGL` takes every [`Deck` property](https://deck.gl/docs/api-reference/core/deck.md#properties) and passes it to `Deck`. A map root takes its overlay's properties instead. [Root DOM and sizing](#root-dom-and-sizing) covers `canvas`, `id`, `width`, `height` and `style`, which also shape the DOM that `DeckGL` renders.
 
-### React Context[​](#react-context "Direct link to React Context")
+### React properties
 
-#### `ContextProvider` (React.Component, optional)[​](#contextprovider "Direct link to contextprovider")
+#### `children` (ReactNode, optional)
 
-A [Context.Provider](https://reactjs.org/docs/context.html#contextprovider) component. If supplied, will be rendered as the ancestor to all children. The passed through context contains the following values:
+deck.gl elements, and components that render them: [components](https://deck.gl/docs/api-reference/react/components.md) for layers, views, widgets and effects, and [native elements](https://deck.gl/docs/api-reference/react/native-elements.md). They are merged with the `layers`, `views`, `widgets` and `effects` props, as [Mixing elements and props](https://deck.gl/docs/api-reference/react/native-elements.md#mixing-elements-and-props) describes.
 
-* `viewport` ([Viewport](https://deck.gl/docs/api-reference/core/viewport.md)) - the current viewport
-* `container` (DOMElement) - the DOM element containing the deck canvas
-* `eventManager` ([EventManager](https://visgl.github.io/mjolnir.js/docs/api-reference/event-manager))
-* `onViewStateChange` ([onViewStateChange](https://deck.gl/docs/api-reference/core/deck.md#onviewstatechange)) - the view state change handler
-* `deck` ([Deck](https://deck.gl/docs/api-reference/core/deck.md)) - the current deck instance, if present
-* `widgets` ([Widget](https://deck.gl/docs/api-reference/core/widget.md)\[]) - the current jsx widgets, if any
+#### `getTooltip` (Function, optional)
+
+Same as [`Deck`'s `getTooltip`](https://deck.gl/docs/api-reference/core/deck.md#gettooltip), but it can also return React content, either as the result or in its `element` field. Experimental. The content renders with the app's context and updates in place across hovers. To reset its state for each object, give it a `key`.
 
 ```
-/// Example using react-map-gl v6 controls with deck.gl
-
-/// To use react-map-gl v7, see https://deck.gl/docs/api-reference/mapbox/mapbox-overlay
-
-import {DeckGL} from '@deck.gl/react';
-
-import {_MapContext as MapContext, NavigationControl} from 'react-map-gl';
-
-
-
-<DeckGL ... ContextProvider={MapContext.Provider}>
-
-  <div style={NAVIGATION_CONTROL_STYLES}>
-
-    <NavigationControl />
-
-  </div>
-
-</DeckGL>
+<DeckGL getTooltip={({object}) => object && <FeatureCard key={object.id} feature={object} />} />
 ```
 
-### Children[​](#children "Direct link to Children")
+#### `onDeckChange` (Function, optional)
 
-The following semantics of the standard React `children` property are considered experimental.
+Called with the root's instance after deck.gl creates it, and with `null` when the root is cleaned up (see [Hiding with `Activity`](#activity) for when). The instance is `Deck` on the standalone root and the overlay on a map root. When a map root creates a new overlay, `onDeckChange` receives `null` and then the new instance. Passing a new function on each render does not recreate the root.
 
-#### JSX layers[​](#jsx-layers "Direct link to JSX layers")
+#### `ref` (Ref, optional)
 
-It is possible to use JSX syntax to create deck.gl layers as React children of the `DeckGL` React components, instead of providing them as ES6 class instances to the `layers` prop.
-
-```
-  <DeckGL initialViewState={...viewState}>
-
-    <LineLayer id="line-layer" data={data} />
-
-  <DeckGL />
-```
-
-> Caveat: The JSX layer syntax is limited in that it only works when the layers are direct children of the `DeckGL` component. deck.gl layers are not true React components and cannot be rendered independently by React, and the JSX support depends on deck.gl intercepting the JSX generated child elements before React tries to render them.
-
-#### JSX views[​](#jsx-views "Direct link to JSX views")
-
-It is possible to use JSX syntax to create deck.gl views as React children of the `DeckGL` React components, instead of providing them as ES6 class instances to the `views` prop.
+A React ref that receives the same instance as `onDeckChange`. It is set before `onDeckChange` is called and receives `null` on teardown. A callback ref can return a cleanup function instead.
 
 ```
-  <DeckGL initialViewState={...viewState} layers={layers} >
+const deckRef = useRef<Deck>(null);
 
-    <MapView id="map" width="50%" controller={true} >
-
-      <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
-
-    </MapView>
-
-    <FirstPersonView width="50%" x="50%" fovy={50} />
-
-  <DeckGL />
+<DeckGL ref={deckRef} layers={layers} />;
 ```
 
-If a certain view id is used in both JSX views and the `views` prop, the view instance in the `views` prop has priority.
+### Map root properties
+
+These apply to `DeckGL` from `@deck.gl/react/mapbox`, `@deck.gl/react/maplibre` and `@deck.gl/react/google-maps`.
+
+#### `map` (Map | MapRef | google.maps.Map | null, optional)
+
+* Default: `null`
+
+The map to add the overlay to: a Mapbox or MapLibre `Map`, a React Map GL `MapRef`, or a `google.maps.Map`. `DeckGL` adds each overlay it creates to the map, and removes it when `map` changes or becomes `null` and on unmount. Keep the map in React state so `DeckGL` sees it change. A root that has been given a `map` is attached only through `map` from then on: with `map` set back to `null`, its tooltip is off. Without `map`, the Mapbox and MapLibre roots attach to an enclosing React Map GL `<Map>` (8.2 and later). Elsewhere, attach the instance from `onDeckChange` yourself. Both are in [Attach the overlay to the host map](https://deck.gl/docs/developer-guide/react/using-with-maps.md#attach-the-overlay-to-the-host-map).
+
+#### `interleaved` (boolean, optional)
+
+* Default: `false` on `/mapbox` and `/maplibre`, `true` on `/google-maps`
+
+Renders deck.gl layers into the map's WebGL2 context, so they can draw between the map's own layers. See [overlaid and interleaved](https://deck.gl/docs/developer-guide/react/using-with-maps.md#overlaid-and-interleaved-rendering). The overlay reads it only when it is created, so changing it creates a new overlay. `onDeckChange` receives `null` and then the new instance, and state such as the hovered object is lost.
+
+## Map roots
+
+Each map subpath creates one kind of overlay:
+
+| Import | Overlay | Props type |
+| - | - | - |
+| `@deck.gl/react/mapbox` | [`MapboxOverlay`](https://deck.gl/docs/api-reference/mapbox/mapbox-overlay.md) | `MapboxDeckGLProps` |
+| `@deck.gl/react/maplibre` | [`MapLibreOverlay`](https://deck.gl/docs/api-reference/maplibre/overview.md) | `MapLibreDeckGLProps` |
+| `@deck.gl/react/google-maps` | [`GoogleMapsOverlay`](https://deck.gl/docs/api-reference/google-maps/google-maps-overlay.md) | `GoogleMapsDeckGLProps` |
+
+The map owns its canvas and camera, so a map root does not take `canvas`, `parent`, `viewState`, `initialViewState` or `controller`. The MapLibre root also does not take `width`, `height` or `gl`. Set those on the map. A map root renders no DOM, so it can sit inside a map container that must stay empty.
+
+A map root takes `device`, such as a WebGPU device, when it is not `interleaved`. An interleaved overlay draws with the map's WebGL context. As on `DeckGL`, the root reads `device` only when it creates the overlay. See [Props that only apply at creation](#props-that-only-apply-at-creation).
+
+The Mapbox and MapLibre roots send `<deckView>` elements, merged with the `views` prop, to the overlay, which keeps one view in step with the map camera. See [Views beside the map](https://deck.gl/docs/developer-guide/react/using-with-maps.md#views-beside-the-map).
+
+## Updating props
+
+Removing a prop resets it to deck.gl's default, and so does setting it to `undefined`. A removed `onError` stops being called, removed `parameters` stop applying, and a removed `viewState` returns the camera to deck.gl's own view state. Removing `layers`, `widgets` or `effects` leaves only the JSX elements. Removing `views` when the tree has no `<deckView>` restores deck.gl's default view, and the root then leaves the views alone, so a widget such as `SplitterWidget` can set them.
+
+Effects can be JSX children, as [components](https://deck.gl/docs/api-reference/react/components.md#effects) or [`<deckEffect>`](https://deck.gl/docs/api-reference/react/native-elements.md#deckeffect) elements, or the `effects` prop. deck.gl matches effects by ID. A new instance with the same ID updates the mounted effect. For `PostProcessEffect`, a different effect definition rebuilds the renderer.
+
+## Props that only apply at creation
+
+deck.gl reads some props only when it creates its device, canvas or event manager. Changing or removing them later has no effect, and in development builds the root warns once per prop. To apply a new value, remount `DeckGL` with a new React `key`.
+
+| Prop | Read when deck.gl creates | Changing it |
+| - | - | - |
+| `canvas` | Its canvas | Creates a new root, with a new `Deck` |
+| `interleaved` (map roots) | The overlay | Creates a new overlay; see [`interleaved`](#interleaved) |
+| `device`, `deviceProps` | Its GPU device | No effect; dev warning |
+| `debug` | Its GPU device | No effect; dev warning |
+| `touchAction`, `eventRecognizerOptions` | Its event manager | No effect; dev warning |
+| `_typedArrayManagerProps` | The instance | No effect; dev warning |
+
+To switch devices, remount with `<DeckGL key={device.id} device={device} />`. A device promise has no `id`, so key it on something stable, such as the selected backend. The `_canvases` list can still change after creation. To draw one `Deck` into several canvases, use [`DeckCanvas`](https://visgl.github.io/deck.gl-community/docs/modules/react/api-reference/deck-canvas) from `@deck.gl-community/react`.
+
+## Root DOM and sizing
+
+Without a [`canvas`](https://deck.gl/docs/api-reference/core/deck.md#canvas) prop, the standalone root renders a wrapper and a canvas:
 
 ```
-  const views = [
-
-    new MapView({id: 'map', width: '50%', controller: true}),
-
-    new FirstPersonView({width: '50%', x: '50%', fovy: 50})
-
-  ];
-
-
-
-  <DeckGL initialViewState={...viewState} layers={layers} views={views} >
-
-    <View id="map">
-
-      <Map mapStyle="https://tiles.openfreemap.org/styles/positron" />
-
-    </View>
-
-  <DeckGL />
+<div id="deckgl-wrapper" style="position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%">
+  <canvas id="deckgl-overlay" style="left: 0; top: 0"></canvas>
+</div>
 ```
 
-#### JSX Widgets[​](#jsx-widgets "Direct link to JSX Widgets")
+* The ids come from [`id`](https://deck.gl/docs/api-reference/core/deck.md#id). `id="map"` renders `map-wrapper` and a canvas with id `map`. Give each root its own `id` when a page has more than one.
+* The wrapper fills its nearest positioned ancestor. [`width`](https://deck.gl/docs/api-reference/core/deck.md#width) and [`height`](https://deck.gl/docs/api-reference/core/deck.md#height) size the wrapper, and the canvas fills it.
+* [`style`](https://deck.gl/docs/api-reference/core/deck.md#style) applies to the wrapper, except `mixBlendMode`, which applies to the canvas.
 
-It is possible to use JSX syntax to create deck.gl widgets as React children of the `DeckGL` React components, instead of providing them as ES6 class instances to the `widgets` props.
+With `canvas`, the root renders no DOM and passes `width`, `height` and `style` to deck.gl. `canvas` takes an `HTMLCanvasElement` or the id of a `<canvas>` element, which can render in the same commit as `DeckGL`. An id that names no mounted `<canvas>` throws. The root keeps the element it found at mount, so to switch to another element with the same id, pass the element itself or remount `DeckGL` with a new `key`.
 
-```
-  <DeckGL initialViewState={...viewState}>
+## Hiding with `Activity`
 
-    <ZoomWidget id="zoom-widget" placement="top-right" />
+React's [`<Activity mode="hidden">`](https://react.dev/reference/react/Activity) hides its children and keeps their state, but runs their effect cleanups. When the standalone root renders its own canvas, `DeckGL` keeps its `Deck` while an `Activity` hides it and uses it again when it is shown, as when the app hides the canvas with CSS. Everything deck.gl keeps itself survives: the camera that started from `initialViewState`, widget state such as a `ToggleWidget` that the user checked, loaded data and tiles, and layer state. `onDeckChange` and `ref` are not called. A Strict Mode effect replay keeps the `Deck` the same way.
 
-  <DeckGL />
-```
+A hidden `Deck` keeps its WebGL context and GPU memory. Browsers limit how many WebGL contexts a page can hold at once (about 16 in Chrome), so unmount a hidden `DeckGL` that will not be shown again.
 
-Learn how to use widgets in JSX by reading [Using React-wrapped widgets](https://deck.gl/docs/api-reference/react/overview.md#using-react-wrapped-widgets).
+A layout cleanup cannot tell whether `DeckGL` is hidden or unmounted, so a root that renders its own canvas is released once React finishes the commit that unmounted it. `onDeckChange(null)` and the `ref` cleanup run then, after the commit rather than during it.
 
-#### Position Children in Views[​](#position-children-in-views "Direct link to Position Children in Views")
+Other roots are released when an `Activity` hides them, and created again when it shows them, so state that deck.gl keeps itself is lost:
 
-To make it easy to use React components in combination with deck.gl views (e.g. to place a base map under a view, or add a label on top of a view), deck.gl can make such components automatically adjust as that view is added, removed or resized.
+* With [`canvas`](#root-dom-and-sizing), the app owns the canvas, and `DeckGL` cannot tell whether it will be shown again.
+* A [map root](#provider-roots) removes its overlay from the map and adds a new one when shown. The map keeps the camera, but the map's own component, such as React Map GL's `<Map>`, may also run its cleanup when hidden.
 
-Each child element of `DeckGL` is positioned inside a view. All children of a view is wrapped in a DOM container that:
+To keep state across a hide with these roots, keep it in React state, for example with a controlled `viewState` and a widget's `onChange`, or hide the root with CSS instead of an `Activity`.
 
-* is offset to be relative to the deck.gl view that it corresponds to.
-* is resized to match the extent of the deck.gl view with the corresponding view id.
-* is hidden if the view id is missing from `DeckGL`'s `views` prop.
+## Errors and debugging
 
-The containing view of each element is determined as follows:
+An error thrown while rendering inside a root, including one for an invalid element, is rethrown from the `DeckGL` component, so the nearest [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) around it handles the error. An error boundary inside `DeckGL` can only render native elements or `null` as its fallback. Errors that deck.gl raises at runtime, such as a layer whose data fails to load, go to the [`onError`](https://deck.gl/docs/api-reference/core/deck.md#onerror) prop.
 
-* If the element is a direct child of `DeckGL`, it is positioned inside the default (first) view.
-* If the element is nested under a `<View id={id}>` tag, it is positioned inside the view corresponding to the `id` prop.
+[`debug`](https://deck.gl/docs/api-reference/core/deck.md#debug) is passed to `Deck` or the overlay. The root logs through deck.gl's `log`, and the Components tab of React DevTools shows the deck.gl elements inside each root. See [Debugging](https://deck.gl/docs/developer-guide/react/debugging.md).
 
-#### Render callbacks[​](#render-callbacks "Direct link to Render callbacks")
+Callbacks such as `onClick` are deck.gl event handlers, and they are not React synthetic events.
 
-You may supply a function as a child to the `DeckGL` or `View` node (see **JSX views**). The function will be called to retrieve the React children when the viewport updates.
+## Custom compatible overlays
 
-The following arguments are passed:
-
-* `x` - the left offset of the current view, in pixels
-* `y` - the top offset of the current view, in pixels
-* `width` - the width of the current view, in pixels
-* `height` - the height of the current view, in pixels
-* `viewState` - the view state of the current view
-* `viewport` - the `Viewport` instance of the current view
-
-This is useful when you need to specify custom rendering logic for a child:
+For an overlay that the map roots don't cover, make a root with `createDeckGL`:
 
 ```
-  <DeckGL {...viewState}>
+import {createDeckGL} from '@deck.gl/react';
 
-    {({x, y, width, height, viewState, viewport}) => (
-
-      <Marker
-
-        project={viewport.project}
-
-        longitude={-122.45}
-
-        latitude={37.8}
-
-        width={24}
-
-        height={24} />
-
-    )}
-
-  <DeckGL />
+const DeckGL = createDeckGL({
+  createExternalOverlay: props => new MyCompatibleOverlay(props),
+  recreateOverlayOnChange: ['interleaved']
+});
 ```
 
-Additional Notes:
+* `createExternalOverlay` (Function) - creates the overlay. It runs when the root is created, and again when a prop in `recreateOverlayOnChange` changes. The overlay must implement deck.gl's `setProps` and `finalize`.
+* `recreateOverlayOnChange` (string\[], optional) - props the overlay reads only when it is created. When one changes, compared with `Object.is`, the root finalizes the overlay and creates a new one. Default `[]`.
+* `forwardViews` (boolean, optional) - send `<deckView>` children, merged with the `views` prop, to the overlay. Set it for an overlay that renders deck.gl views beside its map. Default `false`.
+* `attach` (Function, optional) - `attach(map, overlay)` gives the root a [`map`](#map) prop. It attaches the overlay to `map` and returns a function that detaches it. Both must be safe to call twice, because Strict Mode can replay them.
 
-* The DeckGL components own `canvas` element is added last to the child list, to sit on top of all the base components, however Z index can be used to override this.
-* Child repositioning is done with CSS styling on a wrapper div.
-* Children that do not belong to any `<View>` tag and are functions are called with the properties of the default view.
-* Children that do not belong to any `<View>` tag and are valid React elements are rendered as is.
+See [Using with custom overlays](https://deck.gl/docs/developer-guide/react/base-maps/using-with-custom-overlays.md) for the overlay requirements and [Attach to the host](https://deck.gl/docs/developer-guide/react/base-maps/using-with-custom-overlays.md#attach-to-the-host).
 
-## Methods[​](#methods "Direct link to Methods")
+## Advanced reconciler APIs
 
-All [Deck](https://deck.gl/docs/api-reference/core/deck.md#methods) methods are available on the `DeckGL` component, but not all of them can be explicitly called. For example, to rerender your component, you can pass updated props to `DeckGL` component directly, while you should call `setProps` with new props in `Deck`.
-
-The public methods you can call explicitly list below:
-
-* `pickObjectAsync`
-* `pickObjectsAsync`
-* `pickObject`
-* `pickMultipleObjects`
-* `pickObjects`
-
-We do recommend you to use the pure JavaScript version of deck.gl if you are more comfortable with an imperative programming style (e.g. `deck.setProps()`).
-
-## Source[​](#source "Direct link to Source")
-
-[modules/react/src/deckgl.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/react/src/deckgl.ts)
+`@deck.gl/react/reconciler` exports `createRoot` and `unmountAtNode` for direct integration. Most applications use `DeckGL` instead.

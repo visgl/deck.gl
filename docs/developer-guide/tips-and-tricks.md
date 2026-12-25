@@ -1,44 +1,38 @@
 # Tips and Tricks
 
-## Rendering Tips[​](#rendering-tips "Direct link to Rendering Tips")
+deck.gl 10.0
 
-### Per Layer Control of GPU parameters[​](#per-layer-control-of-gpu-parameters "Direct link to Per Layer Control of GPU parameters")
+## Rendering Tips
+
+### Per Layer Control of GPU parameters
 
 The base `Layer` class (which is inherited by all layers) supports a `parameters` property that allows applications to specify the state of GPU parameters such as blending mode, depth testing etc. This can provide significant extra control over rendering.
 
 ```
 const layer = new ScatterplotLayer({
-
-  ...,
-
+  // ...
   parameters: {depthCompare: 'always'}
-
 });
 ```
 
-### z-fighting and Depth Testing[​](#z-fighting-and-depth-testing "Direct link to z-fighting and Depth Testing")
+### z-fighting and Depth Testing
 
 A common problem faced by 3D application developers is known as "z fighting". It relates to multiple objects being drawn at the same depth in the 3D scene, and due to rounding artifacts in the so called z buffer the GPU cannot accurately determine whether a pixel has already been drawn in a specific place.
 
 If you are not using 3D extrusions, the easiest way to get rid of z fighting is typically just to turn off depth testing. It can be done globally or per-layer.
 
 ```
-new ...Layer({
-
-  ...,
-
+new ScatterplotLayer({
+  // ...
   parameters: {
-
     depthCompare: 'always'
-
   }
-
 });
 ```
 
 Also, if the z-fighting occurs between layers (rather than between elements within a single layers), deck.gl offers a slightly more sophisticated `polygonOffset` property.
 
-### Browser Blending Modes[​](#browser-blending-modes "Direct link to Browser Blending Modes")
+### Browser Blending Modes
 
 > Occasionally, the default blending in the browser does not give ideal results. In that case you may want to test the tips in this section.
 
@@ -48,9 +42,7 @@ One way to control this blending effect is by specifying the CSS property `mix-b
 
 ```
 .overlays canvas {
-
   mix-blend-mode: multiply;
-
 }
 ```
 
@@ -60,33 +52,24 @@ One way to control this blending effect is by specifying the CSS property `mix-b
 
 ```
 .deckgl-parent-class {
-
   isolation: 'isolate';
-
 }
 ```
 
-## Optimization for Mobile[​](#optimization-for-mobile "Direct link to Optimization for Mobile")
+## Optimization for Mobile
 
-### Mobile Browser Touch UI[​](#mobile-browser-touch-ui "Direct link to Mobile Browser Touch UI")
+### Mobile Browser Touch UI
 
 For mobile experiences using a deck.gl [Controller](https://deck.gl/docs/api-reference/core/controller.md), use CSS guards on the Deck canvas/root element so repeated touch gestures do not trigger browser selection, tap highlight, or WebKit touch callouts:
 
 ```
 #deck-root,
-
 #deck-root canvas {
-
   touch-action: none;
-
   user-select: none;
-
   -webkit-user-select: none;
-
   -webkit-touch-callout: none;
-
   -webkit-tap-highlight-color: transparent;
-
 }
 ```
 
@@ -94,27 +77,18 @@ Some iOS embeds may still surface native callout UI during long-press or rapid d
 
 ```
 const root = document.getElementById('deck-root');
-
 const preventCanvasBrowserUI = event => {
-
   if (event.target instanceof HTMLCanvasElement) {
-
     event.preventDefault();
-
   }
-
 };
 
-
-
 for (const type of ['contextmenu', 'selectstart', 'gesturestart', 'gesturechange', 'gestureend']) {
-
   root.addEventListener(type, preventCanvasBrowserUI, {passive: false});
-
 }
 ```
 
-### Experimental Memory Usage Controls[​](#experimental-memory-usage-controls "Direct link to Experimental Memory Usage Controls")
+### Experimental Memory Usage Controls
 
 The `Deck` class supports the following experimental props to aggressively reduce memory usage on memory-restricted devices:
 
@@ -125,12 +99,8 @@ The app can sacrifice certain features and/or runtime performance in exchange fo
 
 ```
 new Deck({
-
   // ...
-
   _pickable: false,
-
   _typedArrayManagerProps: isMobile ? {overAlloc: 1, poolSize: 0} : null
-
 })
 ```

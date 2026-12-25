@@ -1,5 +1,7 @@
 # Roadmap
 
+deck.gl 10.0
+
 Interested in what is coming down the road? We are trying to make the deck.gl roadmap as public as possible.
 
 We are currently using the following ways to share information about the direction of deck.gl.
@@ -11,7 +13,7 @@ We are currently using the following ways to share information about the directi
 * **Experimental Layers** - We are publishing a number of work-in-progress layers to make it easy to experiment with them in applications, see below.
 * **Github issues** - As always, github issues are a good way to see what is being discussed and join the discussions.
 
-## Experimental Layers[​](#experimental-layers "Direct link to Experimental Layers")
+## Experimental Layers
 
 The [@deck.gl/experimental-layers](https://www.npmjs.com/package/@deck.gl/experimental-layers) is available as of deck.gl v5.2 and contains early versions of future layers.
 
@@ -22,7 +24,7 @@ There are a number of interesting layers in this module, however there are cavea
 * To prevent surprises, you may want to pin the version of the `@deck.gl/experimental-layers` module in your `package.json`.
 * Worst case, if you have to upgrade and some unexpected change happens, you can copy the source code of the affected layer(s) to your app.
 
-## deck.gl v6.0[​](#deckgl-v60 "Direct link to deck.gl v6.0")
+## deck.gl v6.0
 
 These are some of the big priorities for our next release:
 
@@ -32,7 +34,7 @@ These are some of the big priorities for our next release:
 * **Visual Effects** - Shadows, blur, postprocessing etc. This continues to be strong goal that we intend to make progress on.
 * **Transitions and Animations** - 5.0 introduces viewport transitions. Expect to see similar support for layer properties and attributes. Viewport transitions feature is available in the `experimental` namespace, and for additional details check the [RFC](https://github.com/visgl/deck.gl/blob/master/dev-docs/RFCs/v5.0/viewport-transition-rfc.md).
 
-## deck.gl v5.2[​](#deckgl-v52 "Direct link to deck.gl v5.2")
+## deck.gl v5.2
 
 These are some of things we tackled in our most recent release
 
@@ -41,9 +43,9 @@ These are some of things we tackled in our most recent release
 * **Multiple Modules** - In addition, in the future we plan to publish separate modules with deck.gl layers.
 * **Code Size** - deck.gl has gone through rapid development and we need to overhaul the code and build processes to reduce the size.
 
-## Details on Planned Features[​](#details-on-planned-features "Direct link to Details on Planned Features")
+## Details on Planned Features
 
-### Controller Support for Multiple Viewports[​](#controller-support-for-multiple-viewports "Direct link to Controller Support for Multiple Viewports")
+### Controller Support for Multiple Viewports
 
 TBA - This is a planned feature for a future release
 
@@ -60,27 +62,27 @@ Contrast this to deck.gl v4.1, where the idea was that each the of Viewport was 
 * **Using Multiple Controllers** An application having multiple viewports might want to use different interaction in each viewport - this has multiple complications...
 * **Switching Controllers** - An application that wants to switch between Viewports might want to switch between controllers, ideally this should not require too much coding effort.
 
-## Experimental Features in Current Release[​](#experimental-features-in-current-release "Direct link to Experimental Features in Current Release")
+## Experimental Features in Current Release
 
-### Multi-Viewport Support[​](#multi-viewport-support "Direct link to Multi-Viewport Support")
+### Multi-Viewport Support
 
 Multi-viewport support was added during deck.gl 5.0 development. The APIs are still not considered stable so the related classes are exported as part of the "experimental" namespace, and in most cases.
 
 deck.gl now allows you to divide your screen into multiple viewports and render your layers from different perspectives, using the experimental `_viewports` property. It is e.g. possible to render a top-down map view next to a first person view for dramatic new perspectives on your data. E.g. an app can allow your users to "walk around" in the city onto which its data is overlaid.
 
-### WebVR Support and Example[​](#webvr-support-and-example "Direct link to WebVR Support and Example")
+### WebVR Support and Example
 
 Multi viewport support can be used to integrate with the WebVR API and create dual WebVR compatible viewports that render a first person view of your data for left and right eye respectively which will display as stereoscopic 3D in supporting hardware.
 
-### Automatic Positioning of React Children under Viewports[​](#automatic-positioning-of-react-children-under-viewports "Direct link to Automatic Positioning of React Children under Viewports")
+### Automatic Positioning of React Children under Viewports
 
 In addition, a new `viewId` React property can be added to `DeckGL`'s children. This will synchronize the position of the react component with the corresponding deck.gl viewport, which makes it trivial to precisely position e.g. multiple "base maps" and other background or foreground HTML components in multi-viewport layouts. The `viewportId` prop also automatically hides the react children when a viewport with the corresponding id is not present or when viewport parameters can not be supported by the underlying map component.
 
-### Orbit Controller and Orbit Viewport Support[​](#orbit-controller-and-orbit-viewport-support "Direct link to Orbit Controller and Orbit Viewport Support")
+### Orbit Controller and Orbit Viewport Support
 
 TBA
 
-### All Viewports Now Geospatially Enabled[​](#all-viewports-now-geospatially-enabled "Direct link to All Viewports Now Geospatially Enabled")
+### All Viewports Now Geospatially Enabled
 
 All `Viewport` classes are now geospatially enabled: they now take an optional `longitude`/`latitude` reference point. In this mode, `position`s will be treated as meter offsets from that reference point per `'meter-offsets'` conventions.
 

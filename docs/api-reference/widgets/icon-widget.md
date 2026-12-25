@@ -1,8 +1,8 @@
 # IconWidget
 
-![from v9.3](https://img.shields.io/badge/from-v9.3-green.svg?style=flat-square)
+deck.gl 10.0
 
-<!-- -->
+(from v9.3)
 
 This widget renders a single icon button. Use it for simple actions that should live alongside the other built-in deck.gl widgets.
 
@@ -12,125 +12,87 @@ This widget renders a single icon button. Use it for simple actions that should 
 
 ```
 import {Deck} from '@deck.gl/core';
-
 import {IconWidget} from '@deck.gl/widgets';
-
 import '@deck.gl/widgets/stylesheet.css';
 
-
-
 new Deck({
-
   widgets: [
-
     new IconWidget({
-
       icon: `./run.svg`,
-
       label: 'Run!',
-
       onClick: () => alert('Running!')
-
     })
-
   ]
-
 });
 ```
 
 ```
 import {Deck} from '@deck.gl/core';
-
 import {IconWidget} from '@deck.gl/widgets';
-
 import '@deck.gl/widgets/stylesheet.css';
 
-
-
 new Deck({
-
   widgets: [
-
     new IconWidget({
-
       icon: `./run.svg`,
-
       label: 'Run!',
-
       onClick: () => alert('Running!')
-
     })
-
   ]
-
 });
 ```
 
 ```
 import React from 'react';
-
-import DeckGL, {IconWidget} from '@deck.gl/react';
-
+import {DeckGL} from '@deck.gl/react';
+import {IconWidget} from '@deck.gl/react/widgets';
 import '@deck.gl/widgets/stylesheet.css';
 
-
-
 function App() {
-
   return (
-
     <DeckGL>
-
       <IconWidget
-
         icon="./run.svg"
-
         label="Run!"
-
         onClick={() => alert('Running!')}
-
       />
-
     </DeckGL>
-
   );
-
 }
 ```
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 import {IconWidget, type IconWidgetProps} from '@deck.gl/widgets';
-
 new IconWidget({} satisfies IconWidgetProps);
 ```
 
-## Types[​](#types "Direct link to Types")
+## Types
 
-### `IconWidgetProps`[​](#iconwidgetprops "Direct link to iconwidgetprops")
+### `IconWidgetProps`
 
 The `IconWidget` accepts the generic [`WidgetProps`](https://deck.gl/docs/api-reference/core/widget.md#widgetprops) and:
 
-#### `icon` (string, required)[​](#icon "Direct link to icon")
+#### `icon` (string, required)
 
 Data URL used as the button icon mask.
 
-#### `label` (string, optional)[​](#label "Direct link to label")
+#### `label` (string, optional)
 
 Tooltip message displayed while hovering over the widget.
 
-#### `tooltip` (string | HTMLElement | false, optional)[​](#tooltip "Direct link to tooltip")
+#### `tooltip` (string | HTMLElement | false, optional)
 
 * Default: value of `label`
 
-Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable.
+Custom tooltip content. Overrides the default label text in the tooltip. Pass `false` to disable. With `@deck.gl/react`, it also takes React content.
 
-#### `color` (string, optional)[​](#color "Direct link to color")
+#### `color` (string, optional)
 
 CSS color applied to the icon.
 
-#### `onClick` (function, optional)[​](#onclick "Direct link to onclick")
+#### `onClick` (function, optional)
 
 ```
 () => void
@@ -138,10 +100,10 @@ CSS color applied to the icon.
 
 Callback invoked when the button is clicked.
 
-## Styles[​](#styles "Direct link to Styles")
+## Styles
 
 The `IconWidget` uses the shared button theme variables described in the [styling guide](https://deck.gl/docs/api-reference/widgets/styling.md).
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/widgets/src/icon-widget.tsx](https://github.com/visgl/deck.gl/tree/9.4-release/modules/widgets/src/icon-widget.tsx)
+[modules/widgets/src/icon-widget.tsx](https://github.com/visgl/deck.gl/tree/10.0-release/modules/widgets/src/icon-widget.tsx)

@@ -92,6 +92,10 @@
                 "type": "string",
                 "const": "MapView"
               },
+              "resolution": {
+                "type": "number",
+                "description": "Subdivision intervals around the earth. Default 0 disables subdivision."
+              },
               "id": {
                 "type": "string",
                 "description": "A unique id of the view. In a multi-view use case, this is important for matching view states and place contents into this view."
@@ -182,7 +186,7 @@
                     "const": false
                   }
                 ],
-                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0-255. Default `[0, 0, 0, 0]` (transparent)."
+                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0–255 by default or 0–1 with Deck's normalizedColors. Default `[0, 0, 0, 0]` (transparent)."
               },
               "clearDepth": {
                 "anyOf": [
@@ -547,6 +551,10 @@
                 "type": "number",
                 "description": "Scaler for the far plane, 1 unit equals to the distance from the camera to the top edge of the screen. Default to `1.01`. Overwrites the `far` parameter."
               },
+              "minimumElevation": {
+                "type": "number",
+                "description": "Lowest elevation in meters used to extend the automatic far plane below elevation zero. Default `0`."
+              },
               "projectionMatrix": {
                 "$ref": "#/definitions/NumericArray",
                 "description": "Custom projection matrix"
@@ -574,6 +582,10 @@
               "@@type": {
                 "type": "string",
                 "const": "FirstPersonView"
+              },
+              "resolution": {
+                "type": "number",
+                "description": "Subdivision intervals around the earth. Default 0 disables subdivision."
               },
               "id": {
                 "type": "string",
@@ -665,7 +677,7 @@
                     "const": false
                   }
                 ],
-                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0-255. Default `[0, 0, 0, 0]` (transparent)."
+                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0–255 by default or 0–1 with Deck's normalizedColors. Default `[0, 0, 0, 0]` (transparent)."
               },
               "clearDepth": {
                 "anyOf": [
@@ -1049,6 +1061,10 @@
                 "type": "string",
                 "const": "OrbitView"
               },
+              "resolution": {
+                "type": "number",
+                "description": "Subdivision intervals around the earth. Default 0 disables subdivision."
+              },
               "id": {
                 "type": "string",
                 "description": "A unique id of the view. In a multi-view use case, this is important for matching view states and place contents into this view."
@@ -1139,7 +1155,7 @@
                     "const": false
                   }
                 ],
-                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0-255. Default `[0, 0, 0, 0]` (transparent)."
+                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0–255 by default or 0–1 with Deck's normalizedColors. Default `[0, 0, 0, 0]` (transparent)."
               },
               "clearDepth": {
                 "anyOf": [
@@ -1521,6 +1537,10 @@
                 "type": "string",
                 "const": "OrthographicView"
               },
+              "resolution": {
+                "type": "number",
+                "description": "Subdivision intervals around the earth. Default 0 disables subdivision."
+              },
               "id": {
                 "type": "string",
                 "description": "A unique id of the view. In a multi-view use case, this is important for matching view states and place contents into this view."
@@ -1611,7 +1631,7 @@
                     "const": false
                   }
                 ],
-                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0-255. Default `[0, 0, 0, 0]` (transparent)."
+                "description": "Color to clear the viewport with, in RGBA format [r, g, b, a?]. Values are 0–255 by default or 0–1 with Deck's normalizedColors. Default `[0, 0, 0, 0]` (transparent)."
               },
               "clearDepth": {
                 "anyOf": [
@@ -2165,6 +2185,17 @@
                 "default": true
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -2258,10 +2289,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -2284,7 +2311,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -2388,6 +2415,17 @@
                 "default": "Number.MAX_SAFE_INTEGER"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -2481,10 +2519,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -2507,7 +2541,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -2654,6 +2688,17 @@
                 "default": "Number.MAX_SAFE_INTEGER"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -2747,10 +2792,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -2773,7 +2814,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -2792,272 +2833,6 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
-              }
-            },
-            "required": [
-              "@@type",
-              "data",
-              "id"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "@@type": {
-                "type": "string",
-                "const": "GreatCircleLayer"
-              },
-              "id": {
-                "type": "string",
-                "description": "Unique identifier of the layer."
-              },
-              "updateTriggers": {
-                "type": "object",
-                "description": "The dependencies used to trigger re-evaluation of functional accessors (get*)."
-              },
-              "operation": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/Operation"
-                  },
-                  {
-                    "type": "string",
-                    "const": "draw+draw"
-                  },
-                  {
-                    "type": "string",
-                    "const": "draw+mask"
-                  },
-                  {
-                    "type": "string",
-                    "const": "draw+terrain"
-                  },
-                  {
-                    "type": "string",
-                    "const": "mask+draw"
-                  },
-                  {
-                    "type": "string",
-                    "const": "mask+mask"
-                  },
-                  {
-                    "type": "string",
-                    "const": "mask+terrain"
-                  },
-                  {
-                    "type": "string",
-                    "const": "terrain+draw"
-                  },
-                  {
-                    "type": "string",
-                    "const": "terrain+mask"
-                  },
-                  {
-                    "type": "string",
-                    "const": "terrain+terrain"
-                  }
-                ],
-                "description": "Rendering operation of the layer. `+` separated list of names."
-              },
-              "visible": {
-                "type": "boolean",
-                "description": "If the layer should be rendered. Default true."
-              },
-              "pickable": {
-                "anyOf": [
-                  {
-                    "type": "boolean"
-                  },
-                  {
-                    "type": "string",
-                    "const": "3d"
-                  }
-                ],
-                "description": "If the layer can be picked on pointer events. Default false. Set to '3d' to enable depth picking for 3D coordinates."
-              },
-              "opacity": {
-                "type": "number",
-                "description": "Opacity of the layer, between 0 and 1. Default 1."
-              },
-              "coordinateOrigin": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 3,
-                "maxItems": 3,
-                "description": "The coordinate origin of the data."
-              },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
-              "wrapLongitude": {
-                "type": "boolean",
-                "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
-              },
-              "positionFormat": {
-                "type": "string",
-                "enum": [
-                  "XYZ",
-                  "XY"
-                ],
-                "description": "The format of positions, default 'XYZ'."
-              },
-              "colorFormat": {
-                "type": "string",
-                "enum": [
-                  "RGBA",
-                  "RGB"
-                ],
-                "description": "The format of colors, default 'RGBA'."
-              },
-              "parameters": {
-                "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
-              },
-              "transitions": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Create smooth transitions when prop values update."
-              },
-              "loadOptions": {
-                "description": "Options to customize the behavior of loaders"
-              },
-              "autoHighlight": {
-                "type": "boolean",
-                "description": "Enable GPU-based object highlighting. Default false."
-              },
-              "data": {},
-              "modelMatrix": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              },
-              "highlightColor": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                }
-              },
-              "greatCircle": {
-                "type": "boolean",
-                "description": "If `true`, create the arc along the shortest path on the earth surface.",
-                "default": false
-              },
-              "numSegments": {
-                "type": "number",
-                "description": "The number of segments used to draw each arc.",
-                "default": 50
-              },
-              "widthUnits": {
-                "$ref": "#/definitions/Unit",
-                "description": "The units of the line width, one of `'meters'`, `'common'`, and `'pixels'`",
-                "default": "pixels"
-              },
-              "widthScale": {
-                "type": "number",
-                "description": "The scaling multiplier for the width of each line.",
-                "default": 1
-              },
-              "widthMinPixels": {
-                "type": "number",
-                "description": "The minimum line width in pixels.",
-                "default": 0
-              },
-              "widthMaxPixels": {
-                "type": "number",
-                "description": "The maximum line width in pixels.",
-                "default": "Number.MAX_SAFE_INTEGER"
-              },
-              "getSourcePosition": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getTargetPosition": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getSourceColor": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getTargetColor": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getWidth": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getHeight": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getTilt": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
               }
             },
             "required": [
@@ -3382,6 +3157,17 @@
                 "default": "none"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -3475,10 +3261,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -3501,7 +3283,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -3653,10 +3435,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -3679,7 +3457,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -3698,6 +3476,17 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
+              },
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
               },
               "modelMatrix": {
                 "type": "array",
@@ -3846,6 +3635,17 @@
                 "default": 0.05
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -3939,10 +3739,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -3965,7 +3761,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -4048,11 +3844,18 @@
                 "description": "Global radius of all points, in units specified by `sizeUnits`",
                 "default": 10
               },
-              "radiusPixels": {
-                "type": "number",
-                "deprecated": "Use `pointSize` instead"
-              },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -4146,10 +3949,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -4172,7 +3971,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -4369,6 +4168,17 @@
                 "default": "Number.MAX_SAFE_INTEGER"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -4462,10 +4272,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -4488,7 +4294,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -4607,10 +4413,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -4633,7 +4435,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -4654,6 +4456,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -4940,11 +4753,18 @@
                 "description": "(Experimental) If `'loop'` or `'open'`, will skip normalizing the coordinates returned by `getPath` and instead assume all paths are to be loops or open paths. When normalization is disabled, paths must be specified in the format of flat array. Open paths must contain at least 2 vertices and closed paths must contain at least 3 vertices.",
                 "default": null
               },
-              "rounded": {
-                "type": "boolean",
-                "deprecated": "Use `jointRounded` and `capRounded` instead"
-              },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -5038,10 +4858,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -5064,7 +4880,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -5160,19 +4976,6 @@
                   }
                 ]
               },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
               "stroked": {
                 "type": "boolean",
                 "description": "Whether to draw an outline around the polygon (solid fill).\n\nNote that both the outer polygon as well the outlines of any holes will be drawn.",
@@ -5246,6 +5049,17 @@
                 "default": "CW"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -5339,10 +5153,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -5365,7 +5175,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -5768,6 +5578,17 @@
                 "type": "boolean"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -5861,10 +5682,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -5887,7 +5704,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -6012,6 +5829,17 @@
                 "default": 1
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -6105,10 +5933,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -6131,7 +5955,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -6221,7 +6045,7 @@
                   "$ref": "#/definitions/Color"
                 },
                 "description": "Specified as an array of colors [color1, color2, ...].",
-                "default": "`6-class YlOrRd` - [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6)"
+                "default": "`6-class YlOrRd` - [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6)\nCustom plain-array entries are 0–1 when Deck normalizedColors is enabled."
               },
               "colorScaleType": {
                 "type": "string",
@@ -6243,6 +6067,17 @@
                 "default": "SUM"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -6336,10 +6171,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -6362,7 +6193,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -6431,7 +6262,7 @@
               },
               "radius": {
                 "type": "number",
-                "description": "Radius of hexagon bin in meters. The hexagons are pointy-topped (rather than flat-topped).",
+                "description": "Radius of hexagon bin in meters. The hexagons are pointy-topped (rather than flat-topped). Geospatial views approximate ground meters at the center of the data bounds.",
                 "default": 1000
               },
               "colorDomain": {
@@ -6456,7 +6287,7 @@
                 "items": {
                   "$ref": "#/definitions/Color"
                 },
-                "description": "Default: [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6) `6-class YlOrRd`"
+                "description": "Default: [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6) `6-class YlOrRd` Custom plain-array entries are 0–1 when Deck normalizedColors is enabled."
               },
               "coverage": {
                 "type": "number",
@@ -6536,7 +6367,10 @@
               },
               "elevationScaleType": {
                 "type": "string",
-                "const": "linear",
+                "enum": [
+                  "linear",
+                  "quantile"
+                ],
                 "description": "Scaling function used to determine the elevation of the grid cell, only supports 'linear'. Supported Values are 'linear' and 'quantile'.",
                 "default": "linear"
               },
@@ -6556,6 +6390,17 @@
                 "default": true
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -6649,10 +6494,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -6675,7 +6516,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -6734,7 +6575,7 @@
               },
               "cellSize": {
                 "type": "number",
-                "description": "Size of each cell in meters.",
+                "description": "Size of each cell in meters. Geospatial views approximate ground meters at the center of the data bounds.",
                 "default": 1000
               },
               "gridOrigin": {
@@ -6778,6 +6619,17 @@
                 "default": 0.005
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -6871,10 +6723,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -6897,7 +6745,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -6966,7 +6814,7 @@
               },
               "cellSize": {
                 "type": "number",
-                "description": "Size of each cell in meters.",
+                "description": "Size of each cell in meters. Geospatial views approximate ground meters at the center of the data bounds.",
                 "default": 1000
               },
               "colorDomain": {
@@ -6991,7 +6839,7 @@
                 "items": {
                   "$ref": "#/definitions/Color"
                 },
-                "description": "Default: [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6) `6-class YlOrRd`"
+                "description": "Default: [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6) `6-class YlOrRd` Custom plain-array entries are 0–1 when Deck normalizedColors is enabled."
               },
               "coverage": {
                 "type": "number",
@@ -7094,6 +6942,17 @@
                 "default": true
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -7187,10 +7046,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -7213,7 +7068,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -7281,7 +7136,7 @@
                   "$ref": "#/definitions/Color"
                 },
                 "description": "Specified as an array of colors [color1, color2, ...].",
-                "default": "`6-class YlOrRd` - [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6)"
+                "default": "`6-class YlOrRd` - [colorbrewer](http://colorbrewer2.org/#type=sequential&scheme=YlOrRd&n=6)\nCustom plain-array entries are 0–1 when Deck normalizedColors is enabled."
               },
               "intensity": {
                 "type": "number",
@@ -7330,6 +7185,17 @@
                 "default": 500
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -7423,10 +7289,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -7449,7 +7311,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -7567,10 +7429,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -7593,7 +7451,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -7614,6 +7472,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -7754,19 +7623,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
@@ -7889,10 +7745,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -7915,7 +7767,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -7934,6 +7786,17 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
+              },
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
               },
               "modelMatrix": {
                 "type": "array",
@@ -8044,10 +7907,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -8070,7 +7929,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -8091,6 +7950,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -8231,19 +8101,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
@@ -8348,10 +8205,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -8374,7 +8227,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -8395,6 +8248,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -8535,19 +8399,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
@@ -8746,10 +8597,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -8772,7 +8619,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -8791,6 +8638,17 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
+              },
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
               },
               "modelMatrix": {
                 "type": "array",
@@ -8926,10 +8784,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -8952,7 +8806,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -8973,6 +8827,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -9037,10 +8902,6 @@
                 ],
                 "description": "(Experimental) If `'loop'` or `'open'`, will skip normalizing the coordinates returned by `getPath` and instead assume all paths are to be loops or open paths. When normalization is disabled, paths must be specified in the format of flat array. Open paths must contain at least 2 vertices and closed paths must contain at least 3 vertices.",
                 "default": null
-              },
-              "rounded": {
-                "type": "boolean",
-                "deprecated": "Use `jointRounded` and `capRounded` instead"
               },
               "getPath": {
                 "anyOf": [
@@ -9195,10 +9056,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -9221,7 +9078,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -9242,6 +9099,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -9548,10 +9416,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -9574,7 +9438,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -9595,6 +9459,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -9872,10 +9747,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -9898,7 +9769,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -9917,6 +9788,17 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
+              },
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
               },
               "modelMatrix": {
                 "type": "array",
@@ -9963,15 +9845,11 @@
               },
               "color": {
                 "$ref": "#/definitions/Color",
-                "description": "Color to use if texture is unavailable. *"
+                "description": "Color to use if texture is unavailable. Plain arrays use 0–1 with Deck normalizedColors."
               },
               "wireframe": {
                 "type": "boolean",
                 "description": "Whether to render the mesh in wireframe mode. *"
-              },
-              "workerUrl": {
-                "type": "string",
-                "deprecated": "Use `loadOptions.terrain.workerUrl` instead"
               },
               "id": {
                 "type": "string",
@@ -10054,10 +9932,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -10080,7 +9954,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -10099,6 +9973,17 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
+              },
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
               },
               "modelMatrix": {
                 "type": "array",
@@ -10223,10 +10108,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -10249,7 +10130,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -10268,6 +10149,17 @@
               "autoHighlight": {
                 "type": "boolean",
                 "description": "Enable GPU-based object highlighting. Default false."
+              },
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
               },
               "modelMatrix": {
                 "type": "array",
@@ -10475,10 +10367,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -10501,7 +10389,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -10522,6 +10410,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -10662,19 +10561,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
@@ -10776,10 +10662,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -10802,7 +10684,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -10823,6 +10705,17 @@
                 "description": "Enable GPU-based object highlighting. Default false."
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -10963,19 +10856,6 @@
                 "anyOf": [
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "getLineDashArray": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    }
                   },
                   {
                     "type": "string"
@@ -11093,6 +10973,17 @@
                 "default": false
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -11186,10 +11077,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -11212,7 +11099,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -11349,6 +11236,17 @@
                 "default": "Number.MAX_SAFE_INTEGER"
               },
               "data": {},
+              "coordinateSystem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "modelMatrix": {
                 "type": "array",
                 "items": {
@@ -11442,10 +11340,6 @@
                 "maxItems": 3,
                 "description": "The coordinate origin of the data."
               },
-              "coordinateSystem": {
-                "$ref": "#/definitions/CoordinateSystem",
-                "description": "The coordinate system of the data. Default to COORDINATE_SYSTEM.LNGLAT in a geospatial view or COORDINATE_SYSTEM.CARTESIAN in a non-geospatial view."
-              },
               "wrapLongitude": {
                 "type": "boolean",
                 "description": "(Geospatial only) normalize geometries that cross the 180th meridian. Default false."
@@ -11468,7 +11362,7 @@
               },
               "parameters": {
                 "$ref": "#/definitions/Parameters",
-                "description": "Override the GPU parameters used to draw this layer. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
+                "description": "Override the GPU parameters used to draw this layer. These take precedence over the parameters of `Deck`, the view and the layer's models. See the luma.gl [GPU Parameters](https://luma.gl/docs/api-reference/core/parameters) documentation for supported parameters and values."
               },
               "transitions": {
                 "anyOf": [
@@ -13374,15 +13268,23 @@
         },
         "stencilPassOperation": {
           "$ref": "#/definitions/StencilOperation",
-          "description": "The StencilOperation performed if the fragment stencil comparison test described by compare fails."
+          "description": "The StencilOperation performed if the fragment stencil comparison test described by stencilCompare and the depth comparison described by depthCompare both pass."
         },
         "stencilFailOperation": {
           "$ref": "#/definitions/StencilOperation",
-          "description": "The GPUStencilOperation performed if the fragment depth comparison described by depthCompare fails."
+          "description": "The StencilOperation performed if the fragment stencil comparison test described by stencilCompare fails."
         },
         "stencilDepthFailOperation": {
           "$ref": "#/definitions/StencilOperation",
-          "description": "The GPUStencilOperation performed if the fragment stencil comparison test described by compare passes."
+          "description": "The StencilOperation performed if the fragment stencil comparison test passes but the depth comparison described by depthCompare fails."
+        },
+        "stencilFront": {
+          "$ref": "#/definitions/StencilFaceState",
+          "description": "Overrides individual stencil settings for front-facing primitives."
+        },
+        "stencilBack": {
+          "$ref": "#/definitions/StencilFaceState",
+          "description": "Overrides individual stencil settings for back-facing primitives."
         },
         "cullMode": {
           "$ref": "#/definitions/CullMode",
@@ -13535,6 +13437,28 @@
       ],
       "description": "Types of operations that can be performed on stencil buffers when various tests pass"
     },
+    "StencilFaceState": {
+      "type": "object",
+      "properties": {
+        "compare": {
+          "$ref": "#/definitions/CompareFunction",
+          "description": "Comparison of the masked reference against the masked stored value."
+        },
+        "failOp": {
+          "$ref": "#/definitions/StencilOperation",
+          "description": "Operation on stencil failure."
+        },
+        "depthFailOp": {
+          "$ref": "#/definitions/StencilOperation",
+          "description": "Operation on stencil success followed by depth failure."
+        },
+        "passOp": {
+          "$ref": "#/definitions/StencilOperation",
+          "description": "Operation when both tests pass."
+        }
+      },
+      "description": "Comparison and operations for one stencil face. Omitted fields inherit the flat parameters."
+    },
     "CullMode": {
       "type": "string",
       "enum": [
@@ -13554,365 +13478,11 @@
       "type": "object"
     },
     "NumericArray": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/TypedArray"
-        },
-        {
-          "type": "array",
-          "items": {
-            "type": "number"
-          }
-        }
-      ],
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
       "description": "Type covering classic arrays consisting of numbers as well as typed arrays"
-    },
-    "TypedArray": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        }
-      ],
-      "description": "Type covering all non-big typed arrays"
     },
     "Unit": {
       "type": "string",
@@ -13931,17 +13501,6 @@
         "terrain"
       ],
       "description": "Rendering operation of the layer."
-    },
-    "CoordinateSystem": {
-      "type": "string",
-      "enum": [
-        "default",
-        "lnglat",
-        "meter-offsets",
-        "lnglat-offsets",
-        "cartesian"
-      ],
-      "description": "The coordinate system that positions/dimensions are defined in."
     },
     "FontSettings": {
       "type": "object",
@@ -13992,7 +13551,7 @@
         },
         "buffer": {
           "type": "number",
-          "description": "Whitespace buffer around each side of the character. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters.",
+          "description": "Whitespace buffer around each side of the character. In general, bigger `fontSize` requires bigger `buffer`. Increase `buffer` will add more space between each character when layout `characterSet` in `fontAtlas`. This option could be tuned to provide sufficient space for drawing each character and avoiding overlapping of neighboring characters. With `sdf: true`, the atlas raises smaller buffers toward `ceil(radius * (1 - cutoff))` pixels (9 with the defaults). Automatic padding is capped by the atlas width and glyph size, so extreme settings can still clip the distance field.",
           "default": 4
         },
         "sdf": {
@@ -14034,82 +13593,6 @@
           },
           "minItems": 4,
           "maxItems": 4
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
         }
       ],
       "description": "A color in the format of `[r, g, b, a?]`"
@@ -14140,82 +13623,6 @@
           },
           "minItems": 3,
           "maxItems": 3
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "BYTES_PER_ELEMENT": {
-              "type": "number"
-            },
-            "buffer": {
-              "type": "object",
-              "properties": {
-                "byteLength": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "byteLength"
-              ]
-            },
-            "byteLength": {
-              "type": "number"
-            },
-            "byteOffset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "BYTES_PER_ELEMENT",
-            "buffer",
-            "byteLength",
-            "byteOffset",
-            "length"
-          ],
-          "additionalProperties": {
-            "type": "number"
-          }
         }
       ],
       "description": "A position in the format of `[lng, lat, alt?]` or `[x, y, z?]` depending on the coordinate system. See https://deck.gl/docs/developer-guide/coordinate-systems#positions"
@@ -14250,7 +13657,7 @@
         },
         "color": {
           "$ref": "#/definitions/Color",
-          "description": "RGBA color array to be used to render the contour.",
+          "description": "RGBA color used to render the contour. Plain arrays use 0–1 channels when Deck's `normalizedColors` is enabled and byte channels otherwise.",
           "default": [
             255,
             255,
@@ -14278,7 +13685,8 @@
         "never",
         "no-overlap",
         "best-available"
-      ]
+      ],
+      "description": "Built-in refinement mode or custom per-consumer visibility callback."
     },
     "ZRange": {
       "type": "array",
@@ -14293,7 +13701,8 @@
           "title": "maxZ"
         }
       ],
-      "maxItems": 2
+      "maxItems": 2,
+      "description": "Inclusive elevation bounds used for selection."
     },
     "H3Index": {
       "type": "string",
@@ -14320,7 +13729,8 @@
           "title": "maxY"
         }
       ],
-      "maxItems": 4
+      "maxItems": 4,
+      "description": "Axis-aligned bounds [minX, minY, maxX, maxY]."
     },
     "WidgetPlacement": {
       "type": "string",

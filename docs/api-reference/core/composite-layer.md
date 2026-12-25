@@ -1,12 +1,14 @@
 # CompositeLayer Class
 
+deck.gl 10.0
+
 The `CompositeLayer` class is a subclass of the [Layer Class](https://deck.gl/docs/api-reference/core/layer.md), that customizes various [layer lifecycle methods](https://deck.gl/docs/developer-guide/custom-layers/layer-lifecycle.md) to help create sublayers and handle events from those layers.
 
 If you intend to implement a layer that generates other layers, you should extend this class.
 
 For more information consult the [Composite Layers](https://deck.gl/docs/developer-guide/custom-layers/composite-layers.md) article.
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 new CompositeLayer(...props);
@@ -16,11 +18,11 @@ Parameters:
 
 * `props` (object) - `Layer` properties.
 
-## Properties[​](#properties "Direct link to Properties")
+## Properties
 
 Inherits from all [Base Layer](https://deck.gl/docs/api-reference/core/layer.md) properties.
 
-#### `_subLayerProps` (object) **EXPERIMENTAL**[​](#_sublayerprops "Direct link to _sublayerprops")
+#### `_subLayerProps` (object) **EXPERIMENTAL**
 
 Key is the id of a sublayer and value is an object used to override the props of the sublayer. For a list of ids rendered by each composite layer, consult the *Sub Layers* section in each layer's documentation.
 
@@ -29,24 +31,14 @@ Example: make only the [point features](https://deck.gl/docs/api-reference/layer
 ```
 import {GeoJsonLayer} from '@deck.gl/layers';
 
-
-
 const layer = new GeoJsonLayer({
-
   // ...
-
   pickable: false,
-
   _subLayerProps: {
-
     'points-circle': {
-
       pickable: true
-
     }
-
   }
-
 });
 ```
 
@@ -55,54 +47,41 @@ Example: use `ColumnLayer` instead of `ScatterplotLayer` to render the point fea
 ```
 import {ColumnLayer, GeoJsonLayer} from '@deck.gl/layers';
 
-
-
 const layer = new GeoJsonLayer({
-
   // ...other props
-
   _subLayerProps: {
-
     points: {
-
       type: ColumnLayer,
-
       diskResolution: 12,
-
       radius: 50,
-
       extruded: true,
-
       getElevation: d => d.sourceFeature.feature.properties.value
-
     }
-
   }
-
 });
 ```
 
-## Members[​](#members "Direct link to Members")
+## Members
 
-#### `isComposite` (boolean)[​](#iscomposite "Direct link to iscomposite")
+#### `isComposite` (boolean)
 
 Always `true`.
 
-#### `isLoaded` (boolean)[​](#isloaded "Direct link to isloaded")
+#### `isLoaded` (boolean)
 
 `true` if all asynchronous assets are loaded, and all sublayers are also loaded.
 
-#### `parent` (Layer | null)[​](#parent "Direct link to parent")
+#### `parent` (Layer | null)
 
 A `Layer` instance if this layer is rendered by a [CompositeLayer](https://deck.gl/docs/api-reference/core/composite-layer.md)
 
-## Methods[​](#methods "Direct link to Methods")
+## Methods
 
-#### `draw`[​](#draw "Direct link to draw")
+#### `draw`
 
 A composite layer does not render directly into the WebGL2/WebGPU context. The `draw` method inherited from the base class is therefore never called.
 
-#### `renderLayers`[​](#renderlayers "Direct link to renderlayers")
+#### `renderLayers`
 
 Allows a layer to "render" or insert one or more deck.gl layers after itself. Called after a layer has been updated.
 
@@ -114,7 +93,7 @@ The default implementation of `renderLayers` returns `null`.
 
 `renderLayers` can return a nested arrays with `null` values. deck.gl will automatically flatten and filter the array. See usage above.
 
-#### `filterSubLayer`[​](#filtersublayer "Direct link to filtersublayer")
+#### `filterSubLayer`
 
 Allows a layer to dynamically show/hide sub layers based on the render context.
 
@@ -137,51 +116,28 @@ Implementation A
 
 ```
 class LODLayer extends CompositeLayer {
-
   
-
   // Force update layer and re-render sub layers when viewport changes
-
   shouldUpdateState({changeFlags}) {
-
     return changeFlags.somethingChanged;
-
   }
-
-
 
   renderSubLayers() {
-
-    const {lowResData, hiResData} = this.props;
-
+    const {lowResData, highResData} = this.props;
     const {zoom} = this.context.viewport;
-
     return [
-
       new ScatterplotLayer({
-
         id: 'points-low-zoom',
-
         data: lowResData,
-
         visible: zoom < 8
-
       }),
-
       new ScatterplotLayer({
-
         id: 'points-high-zoom',
-
         data: highResData,
-
         visible: zoom >= 8
-
       })
-
     ]
-
   }
-
 }
 ```
 
@@ -189,61 +145,37 @@ Implementation B
 
 ```
 class LODLayer extends CompositeLayer {
-
   renderSubLayers() {
-
-    const {lowResData, hiResData} = this.props;
-
+    const {lowResData, highResData} = this.props;
     return [
-
       new ScatterplotLayer({
-
-        id: 'points-low-zoom'
-
-        data: lowResData,
-
+        id: 'points-low-zoom',
+        data: lowResData
       }),
-
       new ScatterplotLayer({
-
         id: 'points-high-zoom',
-
         data: highResData
-
       })
-
     ]
-
   }
-
-
 
   filterSubLayer({layer, viewport}) {
-
     if (viewport.zoom < 8) {
-
       return layer.id === 'points-low-zoom';
-
     } else {
-
       return layer.id === 'points-high-zoom';
-
     }
-
   }
-
 }
 ```
 
-#### `getPickingInfo`[​](#getpickinginfo "Direct link to getpickinginfo")
+#### `getPickingInfo`
 
 Called when a sublayer is being hovered or clicked, after the `getPickingInfo` of the sublayer has been called. The composite layer can override or add additional fields to the `info` object that will be passed to the callbacks.
 
 Parameters:
 
 * `pickParams` (object)
-
-  <!-- -->
 
   * `info` ([PickingInfo](https://deck.gl/docs/developer-guide/interactivity.md#the-pickinginfo-object))
   * `mode` (string) - the reason for picking, e.g. `'hover'`, `'click'` or `'query'`
@@ -256,15 +188,13 @@ Returns:
 
 The default implementation returns `pickParams.info` without any change.
 
-#### `getSubLayerProps`[​](#getsublayerprops "Direct link to getsublayerprops")
+#### `getSubLayerProps`
 
 This utility method helps create sublayers that properly inherit a composite layer's basic props. For example, it creates a unique id for the sublayer, and makes sure the sublayer's `coordinateSystem` is set to be the same as the parent.
 
 Parameters:
 
 * `subLayerProps` (object)
-
-  <!-- -->
 
   * `id` (string, required) - an id that is unique among all the sublayers generated by this composite layer.
   * `updateTriggers` (object) - the sublayer's update triggers.
@@ -278,12 +208,12 @@ Returns a properties object used to generate a sublayer, with the following keys
 
 * Base layer props that are directly forwarded from the base layer:
 
-  <!-- -->
-
   * `opacity`
   * `pickable`
   * `visible`
-  * `parameters`
+  * `shadowEnabled` (if defined)
+  * [`parameters`](https://deck.gl/docs/api-reference/core/layer.md#parameters) (deprecated)
+  * `autoDepthBias`
   * `getPolygonOffset`
   * `highlightedObjectIndex`
   * `autoHighlight`
@@ -298,7 +228,7 @@ Returns a properties object used to generate a sublayer, with the following keys
 
 * Any overriding props specified in `_subLayerProps`.
 
-#### `shouldRenderSubLayer`[​](#shouldrendersublayer "Direct link to shouldrendersublayer")
+#### `shouldRenderSubLayer`
 
 Called to determine if a sublayer should be rendered. A composite layer can override this method to change the default behavior.
 
@@ -309,7 +239,7 @@ Parameters:
 
 Returns `true` if the sublayer should be rendered. The base class implementation returns `true` if `data` is not empty.
 
-#### `getSubLayerClass`[​](#getsublayerclass "Direct link to getsublayerclass")
+#### `getSubLayerClass`
 
 Called to retrieve the constructor of a sublayer. A composite layer can override this method to change the default behavior.
 
@@ -322,7 +252,7 @@ Returns:
 
 Constructor for this sublayer. The base class implementation checks if `type` is specified for the sublayer in `_subLayerProps`, otherwise returns the default.
 
-#### `getSubLayerRow`[​](#getsublayerrow "Direct link to getsublayerrow")
+#### `getSubLayerRow`
 
 Used by [adapter layers](https://deck.gl/docs/developer-guide/custom-layers/composite-layers.md#transforming-data)) to decorate transformed data with a reference to the original object.
 
@@ -336,7 +266,7 @@ Returns:
 
 The `row` object, decorated with a reference.
 
-#### `getSubLayerAccessor`[​](#getsublayeraccessor "Direct link to getsublayeraccessor")
+#### `getSubLayerAccessor`
 
 Used by [adapter layers](https://deck.gl/docs/developer-guide/custom-layers/composite-layers.md#transforming-data)) to allow user-provided accessors to read the original objects from transformed data.
 
@@ -349,6 +279,6 @@ Returns:
 * If `accessor` is a function, returns a new accessor function.
 * If `accessor` is a constant value, returns it as is.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/core/src/lib/composite-layer.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/core/src/lib/composite-layer.ts)
+[modules/core/src/lib/composite-layer.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/lib/composite-layer.ts)

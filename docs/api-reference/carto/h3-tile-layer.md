@@ -1,94 +1,69 @@
 # H3TileLayer
 
+deck.gl 10.0
+
 `H3TileLayer` is a layer for visualizing tiled data described using the [H3 Spatial Index](https://docs.carto.com/data-and-analysis/analytics-toolbox-for-bigquery/key-concepts/spatial-indexes#h3).
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 ```
 import {DeckGL} from '@deck.gl/react';
-
 import {H3TileLayer} from '@deck.gl/carto';
-
 import {h3QuerySource} from '@carto/api-client';
 
-
-
 function App({viewState}) {
-
   const data = h3QuerySource({
-
     accessToken: 'XXX',
-
     connectionName: 'carto_dw',
-
     sqlQuery: 'select * from carto-demo-data.demo_tables.chicago_crime_sample',
-
   });
 
-
-
   const layer = new H3TileLayer({
-
     data,
-
     getFillColor: d => d.properties.color
-
   })
 
-
-
   return <DeckGL viewState={viewState} layers={[layer]} />;
-
 }
 ```
 
-## Installation[​](#installation "Direct link to Installation")
+## Installation
 
 To install the dependencies from NPM:
 
 ```
 npm install deck.gl
-
 # or
-
 npm install @deck.gl/core @deck.gl/layers @deck.gl/carto
 ```
 
 ```
 import {H3TileLayer} from '@deck.gl/carto';
-
 new H3TileLayer({});
 ```
 
 To use pre-bundled scripts:
 
 ```
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
-
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
-
-
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 
 <!-- or -->
-
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
-
-<script src="https://unpkg.com/@deck.gl/geo-layers@^9.0.0/dist.min.js"></script>
-
-<script src="https://unpkg.com/@deck.gl/carto@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/geo-layers@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/carto@^10.0.0/dist.min.js"></script>
 ```
 
 ```
 new deck.carto.H3TileLayer({});
 ```
 
-## Properties[​](#properties "Direct link to Properties")
+## Properties
 
 Inherits all properties from [`H3HexagonLayer`](https://deck.gl/docs/api-reference/geo-layers/h3-hexagon-layer.md) and [`TileLayer`](https://deck.gl/docs/api-reference/geo-layers/tile-layer.md), with exceptions and additions noted below.
 
-#### `data` (TilejsonResult)[​](#data "Direct link to data")
+#### `data` (TilejsonResult)
 
 Required. A valid `TilejsonResult` object.
 
@@ -98,6 +73,6 @@ Use one of the following [Data Sources](https://deck.gl/docs/api-reference/carto
 * [h3QuerySource](https://deck.gl/docs/api-reference/carto/data-sources.md#h3querysource)
 * [h3TilesetSource](https://deck.gl/docs/api-reference/carto/data-sources.md#h3tilesetsource)
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/carto/src/layers/h3-tile-layer.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/carto/src/layers/h3-tile-layer.ts)
+[modules/carto/src/layers/h3-tile-layer.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/carto/src/layers/h3-tile-layer.ts)

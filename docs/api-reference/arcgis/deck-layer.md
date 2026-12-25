@@ -1,68 +1,44 @@
 # DeckLayer
 
+deck.gl 10.0
+
 This class inherits from the ArcGIS [Layer](https://developers.arcgis.com/javascript/latest/api-reference/esri-layers-Layer.html) class and can be added to maps created with the ArcGIS API for JavaScript.
 
 At the moment, `DeckLayer` only supports 2D integration.
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 ```
 import {DeckLayer} from '@deck.gl/arcgis';
-
 import {ScatterplotLayer} from '@deck.gl/layers';
-
 import ArcGISMap from '@arcgis/core/Map';
-
 import MapView from '@arcgis/core/views/MapView';
 
-
-
 const layer = new DeckLayer({
-
   'deck.layers': [
-
     new ScatterplotLayer({
-
       data: [
-
         {position: [0.119, 52.205]}
-
       ],
-
       getPosition: d => d.position,
-
-      getColor: [255, 0, 0],
-
+      getFillColor: [255, 0, 0],
       radiusMinPixels: 20
-
     })
-
   ]
-
 });
 
-
-
 const mapView = new MapView({
-
   container: "viewDiv",
-
   map: new ArcGISMap({
-
     basemap: "dark-gray-vector",
-
     layers: [layer]
-
   }),
-
   center: [0.119, 52.205],
-
   zoom: 5
-
 });
 ```
 
-## Constructor[​](#constructor "Direct link to Constructor")
+## Constructor
 
 ```
 new DeckLayer(props);
@@ -90,28 +66,20 @@ Property names that start with `deck.` are forwarded to a `Deck` instance. The f
 * `deck.getCursor`
 * `deck.getTooltip`
 
-## Members[​](#members "Direct link to Members")
+## Members
 
-#### `deck`[​](#deck "Direct link to deck")
+#### `deck`
 
 An ArcGIS [Accessor](https://developers.arcgis.com/javascript/latest/api-reference/esri-core-Accessor.html) that stores Deck props. The props can be updated after the layer construction:
 
 ```
 // Update deck layers
-
-layer.deck.layers = [...]);
-
-
+layer.deck.layers = [/* ... */];
 
 // Update multiple deck props
-
 layer.deck.set({
-
-  layers: [...],
-
+  layers: [/* ... */],
   pickingRadius: 5,
-
-  ...
-
+  // ...
 });
 ```

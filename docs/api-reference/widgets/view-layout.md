@@ -1,90 +1,55 @@
 # View Layout
 
+deck.gl 10.0
+
 The view layout helpers build stable deck.gl view arrays from a declarative layout tree. They are generic utilities for applications that need multiple coordinated views without hand-computing every view rectangle in render code.
 
 ```
 import {buildViewsFromViewLayout} from '@deck.gl/widgets';
 ```
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 Start by defining the deck.gl `View` instances that your application needs. Then place them in a plain layout object tree and compile that tree for the current deck canvas size.
 
 ```
 import React from 'react';
-
 import {DeckGL} from '@deck.gl/react';
-
 import {OrthographicView} from '@deck.gl/core';
-
 import {buildViewsFromViewLayout} from '@deck.gl/widgets';
-
 import type {ViewLayout} from '@deck.gl/widgets';
 
-
-
 const VIEW_LAYOUT = {
-
   type: 'column',
-
   children: [
-
     new OrthographicView({id: 'header', height: 48, controller: false}),
-
     {
-
       type: 'row',
-
       children: [
-
         new OrthographicView({id: 'sidebar', controller: false}),
-
         {
-
           type: 'overlay',
-
           children: [
-
             new OrthographicView({id: 'main', controller: true}),
-
             new OrthographicView({
-
               id: 'minimap',
-
               x: 'calc(100% - 180px)',
-
               y: 16,
-
               width: 164,
-
               height: 120,
-
               controller: false,
-
               clear: true
-
             })
-
           ]
-
         }
-
       ]
-
     }
-
   ]
-
 } satisfies ViewLayout;
 
-
-
 export function App({width, height, layers}) {
-
   const compiled = buildViewsFromViewLayout({layout: VIEW_LAYOUT, width, height});
-
   return <DeckGL views={compiled.views} layers={layers} />;
-
 }
 ```
 
@@ -113,53 +78,41 @@ For split layouts, `ViewLayout` also accepts the `SplitterWidgetViewLayout`-styl
 * `rectsById`: resolved rectangles keyed by deck view id.
 * `splittersById`: resolved splitter metadata keyed by split id.
 
-## Layout Sizing[​](#layout-sizing "Direct link to Layout Sizing")
+## Layout Sizing
 
 `width`, `height`, `x`, and `y` accept numbers or CSS-like length strings such as percentages and simple `calc(...)` expressions. The compiler resolves those values against the current parent rectangle before passing numeric bounds to deck.gl.
 
 ```
 new OrthographicView({
-
   id: 'overlay',
-
   x: '50%',
-
   width: 'calc(50% - 12px)',
-
   height: 80
-
 });
 ```
 
-## View Reuse[​](#view-reuse "Direct link to View Reuse")
+## View Reuse
 
 Pass the previous `CompiledDeckViews` result back to `buildViewsFromViewLayout` when a caller needs structural view reuse across renders. A previous view is reused when its id, constructor, and resolved props match the next compilation.
 
 ```
 let compiled = buildViewsFromViewLayout({layout, width, height});
 
-
-
 compiled = buildViewsFromViewLayout({
-
   layout,
-
   width,
-
   height,
-
   previous: compiled
-
 });
 ```
 
-## Types[​](#types "Direct link to Types")
+## Types
 
-### `ViewLayout`[​](#viewlayout "Direct link to viewlayout")
+### `ViewLayout`
 
 Plain discriminated layout object. Children may be nested layout objects, raw deck.gl `View` instances, or falsey optional children.
 
-### `buildViewsFromViewLayout`[​](#buildviewsfromviewlayout "Direct link to buildviewsfromviewlayout")
+### `buildViewsFromViewLayout`
 
 Compiles a layout tree for the current deck canvas size.
 
@@ -177,6 +130,6 @@ Returns:
 * `views` (`View[]`) - Concrete deck.gl views.
 * `rectsById` (`Record<string, {x, y, width, height}>`) - Resolved rectangles keyed by view id.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/widgets/src/view-layout/build-views-from-view-layout.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/widgets/src/view-layout/build-views-from-view-layout.ts)
+[modules/widgets/src/view-layout/build-views-from-view-layout.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/widgets/src/view-layout/build-views-from-view-layout.ts)

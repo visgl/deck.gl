@@ -1,0 +1,150 @@
+# ThemeWidget
+
+deck.gl 9.3
+
+(from v9.2)
+
+This widget changes the theme of deck.gl between light mode and dark mode. Click the widget to toggle the theme.
+
+:::info
+
+- The `ThemeWidget` is mainly intended for minimal applications and to help developers test theme changes. More advanced applications that already support theming in their non-Deck UI will likely want to control change of deck themes using the same mechanism that is used for the remainder of their UI.
+:::
+
+JavaScript:
+
+```js
+import {ThemeWidget} from '@deck.gl/widgets';
+import {Deck} from '@deck.gl/core';
+import '@deck.gl/widgets/stylesheet.css';
+
+new Deck({
+  widgets: [
+    new ThemeWidget({placement: 'top-left'})
+  ]
+});
+```
+
+TypeScript:
+
+```ts
+import {ThemeWidget} from '@deck.gl/widgets';
+import {Deck} from '@deck.gl/core';
+import '@deck.gl/widgets/stylesheet.css';
+
+new Deck({
+  widgets: [
+    new ThemeWidget({placement: 'top-left'})
+  ]
+});
+```
+
+React:
+
+```tsx
+import React from 'react';
+import DeckGL, {ThemeWidget} from '@deck.gl/react';
+import '@deck.gl/widgets/stylesheet.css';
+
+function App() {
+  return (
+    <DeckGL>
+      <ThemeWidget placement="top-left" />
+    </DeckGL>
+  );
+}
+```
+
+React Controlled:
+
+```tsx
+import React, {useState} from 'react';
+import DeckGL, {ThemeWidget} from '@deck.gl/react';
+import '@deck.gl/widgets/stylesheet.css';
+
+function App() {
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
+
+  return (
+    <DeckGL>
+      <ThemeWidget
+        placement="top-left"
+        themeMode={themeMode}
+        onThemeModeChange={setThemeMode}
+      />
+    </DeckGL>
+  );
+}
+```
+
+## Constructor
+
+```ts
+import {ThemeWidget, type ThemeWidgetProps} from '@deck.gl/widgets';
+new ThemeWidget({} satisfies ThemeWidgetProps);
+```
+
+## Types
+
+### `ThemeWidgetProps`
+
+The `ThemeWidget` accepts the generic [`WidgetProps`](https://deck.gl/9.3/docs/api-reference/core/widget.md#widgetprops) and:
+
+#### `lightModeTheme` (object, optional)
+
+* Default: Light Glass Theme
+
+Styles for light mode theme.
+
+#### `darkModeTheme` (object, optional)
+
+* Default: Dark Glass Theme
+
+Styles for dark mode theme.
+
+#### `initialThemeMode` (`'auto' | 'light' | 'dark'`)
+
+* Default: `'auto'`
+
+Set the initial theme for uncontrolled usage. `'auto'` inspects `window.matchMedia('(prefers-color-scheme: dark)')`.
+
+#### `themeMode` (`'light' | 'dark'`, optional)
+
+Controlled theme mode. When provided, the widget is in controlled mode and this prop determines the current theme. Use with `onThemeModeChange` to handle user interactions.
+
+#### `onThemeModeChange` (Function, optional)
+
+```ts
+(newMode: 'light' | 'dark') => void
+```
+
+* Default: `() => {}`
+
+Callback when the user clicks the theme toggle button.
+
+#### `lightModeLabel` (string, optional)
+
+* Default: `'Light Mode'`
+
+Tooltip message displayed while hovering a mouse over the widget when light mode is available.
+
+#### `darkModeLabel` (string, optional)
+
+* Default: `'Dark Mode'`
+
+Tooltip message displayed while hovering a mouse over the widget when dark mode is available.
+
+## Styles
+
+| Name          | Type                     | Default                                 |
+| ------------- | ------------------------ | --------------------------------------- |
+| `--icon-sun`  | [SVG Data Url][data_url] | [Material Symbol Add][icon_sun_url]     |
+| `--icon-moon` | [SVG Data Url][data_url] | [Material Symbol Remove][icon_moon_url] |
+
+[data_url]: https://developer.mozilla.org/en-US/docs/Web/CSS/url#using_a_data_url
+[icon_sun_url]: https://fonts.google.com/icons?selected=Material+Symbols+Rounded:add:FILL@0;wght@600;GRAD@0;opsz@40
+[icon_moon_url]: https://fonts.google.com/icons?selected=Material+Symbols+Rounded:remove:FILL@0;wght@600;GRAD@0;opsz@40
+
+## Source
+
+[modules/widgets/src/theme-widget.tsx](https://github.com/visgl/deck.gl/tree/9.3-release/modules/widgets/src/theme-widget.tsx)

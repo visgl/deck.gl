@@ -1,28 +1,24 @@
 # OrthographicController
 
+deck.gl 10.0
+
 Inherits from [Base Controller](https://deck.gl/docs/api-reference/core/controller.md).
 
 The `OrthographicController` class can be passed to either the `Deck` class's [controller](https://deck.gl/docs/api-reference/core/deck.md#controller) prop or a `View` class's [controller](https://deck.gl/docs/api-reference/core/view.md#controller) prop to specify that viewport interaction should be enabled.
 
 `OrthographicController` is the default controller for [OrthographicView](https://deck.gl/docs/api-reference/core/orthographic-view.md).
 
-## Usage[​](#usage "Direct link to Usage")
+## Usage
 
 Use with the default view:
 
 ```
 import {Deck, OrthographicView} from '@deck.gl/core';
 
-
-
 new Deck({
-
   views: new OrthographicView(),
-
   controller: {scrollZoom: false, inertia: true},
-
   initialViewState: viewState
-
 });
 ```
 
@@ -31,22 +27,15 @@ is equivalent to:
 ```
 import {Deck, OrthographicView} from '@deck.gl/core';
 
-
-
 new Deck({
-
   views: new OrthographicView({
-
     controller: {scrollZoom: false,  inertia: true}
-
   }),
-
   initialViewState: viewState
-
 })
 ```
 
-## Options[​](#options "Direct link to Options")
+## Options
 
 Supports all [Controller options](https://deck.gl/docs/api-reference/core/controller.md#options) with the following default behavior:
 
@@ -62,50 +51,33 @@ Also accepts additional options:
 * `maxBoundsPadding` - padding inside the viewport when fitting `maxBounds`, using the same `{left, right, top, bottom}` format as view padding. Numeric values are pixels; strings may be percentages or layout expressions such as `calc(10% - 4px)`. Each side is measured from the projected `target`, including any view padding. Default `0`.
 * `rubberBand` (boolean) - allows continuous pan and zoom interactions to temporarily overshoot `maxBounds`, `minZoom`, and `maxZoom` with increasing resistance. On release, the view returns within constraints using a 300 ms exponential ease-out independently of `inertia`. Default `false`.
 
-## Custom OrthographicController[​](#custom-orthographiccontroller "Direct link to Custom OrthographicController")
+## Custom OrthographicController
 
 You can further customize the `OrthographicController`'s behavior by extending the class:
 
 ```
 import {Deck, OrthographicView, OrthographicController} from '@deck.gl/core';
 
-
-
 class MyOrthographicController extends OrthographicController {
 
-
-
   handleEvent(event) {
-
     if (event.type === 'pan') {
-
       // do something
-
     } else {
-
       super.handleEvent(event);
-
     }
-
   }
-
 }
 
-
-
 new Deck({
-
   views: new OrthographicView(),
-
   controller: {type: MyOrthographicController},
-
   initialViewState: viewState
-
 })
 ```
 
 See the `Controller` class [documentation](https://deck.gl/docs/api-reference/core/controller.md#methods) for the methods that you can use and/or override.
 
-## Source[​](#source "Direct link to Source")
+## Source
 
-[modules/core/src/controllers/orthographic-controller.ts](https://github.com/visgl/deck.gl/tree/9.4-release/modules/core/src/controllers/orthographic-controller.ts)
+[modules/core/src/controllers/orthographic-controller.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/controllers/orthographic-controller.ts)
