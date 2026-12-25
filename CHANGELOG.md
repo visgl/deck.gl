@@ -19,6 +19,18 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ## deck.gl v10.0
 
+#### deck.gl [v10.0.0] - Dec 25 2026
+
+deck.gl v10 renders with WebGPU by default, takes Apache Arrow tables and SQL expressions as layer inputs, and has a new React API. Highlights include:
+
+- **WebGPU by default**: a standalone `Deck` uses WebGPU when the browser supports it, and WebGL2 otherwise.
+- **Arrow and SQL**: pass an Arrow table as `data`, and filter, aggregate and style it with SQL.
+- **Projections**: draw maps in projections other than Web Mercator with the experimental `_CustomProjectionView`.
+- **Shadows**: lights cast soft shadows on WebGPU and WebGL2, on maps and globes.
+- **React**: layers, views, widgets and effects are React components in `@deck.gl/react`, which requires React 19.
+
+deck.gl v10 requires luma.gl v10, loaders.gl v5 and math.gl v5. See the [upgrade guide](https://deck.gl/docs/upgrade-guide#upgrading-to-v10) for breaking changes and [what's new](https://deck.gl/docs/whats-new) for all new features.
+
 ### deck.gl v10.0 Prereleases
 
 #### deck.gl [v10.0.0-rc.3] - Dec 24 2026

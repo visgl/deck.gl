@@ -103,6 +103,8 @@ new ScatterplotLayer({
   `SunLight` to cast soft shadows from that light, on WebGPU and WebGL2 and on `GlobeView`.
 
 ```js
+import {_SunLight as SunLight} from '@deck.gl/core';
+
 new SunLight({
   timestamp: Date.UTC(2026, 5, 21, 10),
   castShadows: true
