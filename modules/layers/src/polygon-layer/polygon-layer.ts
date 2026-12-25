@@ -343,7 +343,8 @@ export default class PolygonLayer<DataT = any, ExtraProps extends {} = {}> exten
       _windingOrder,
       elevationScale,
       transitions,
-      positionFormat
+      positionFormat,
+      wrapLongitude
     } = this.props;
 
     // Rendering props underlying layer
@@ -370,6 +371,7 @@ export default class PolygonLayer<DataT = any, ExtraProps extends {} = {}> exten
     } = this.props;
 
     const {paths, pathsDiff} = this.state;
+    const normalizeOutline = Boolean(this.props._projectionTolerance || wrapLongitude);
 
     /** Number of color channels configured for the fill child. */
     const fillColorSize = this.props._subLayerProps?.fill?.colorFormat === 'RGB' ? 3 : 4;
@@ -471,10 +473,12 @@ export default class PolygonLayer<DataT = any, ExtraProps extends {} = {}> exten
           antialiasing: lineAntialiasing,
           dashJustified: lineDashJustified,
 
-          // Already normalized
-          _pathType: this.props._projectionTolerance ? null : 'loop',
+          // Rings are already normalized. Outlines that get refined or cut at the 180th meridian
+          // still go through the path normalization that does it.
+          _pathType: normalizeOutline ? null : 'loop',
           _projectionTolerance: this.props._projectionTolerance,
-          _projectionNoCut: Boolean(this.props._projectionTolerance),
+          // A view's `resolution` grid would replace the cut and send outlines the long way around
+          _projectionNoCut: normalizeOutline,
 
           transitions: transitions && {
             getWidth: transitions.getLineWidth,
