@@ -10,7 +10,8 @@ import {
   typedArrayFromDataType,
   getBufferAttributeLayout,
   getStride,
-  dataTypeFromTypedArray
+  dataTypeFromTypedArray,
+  isWebGLOnlyX3Type
 } from './gl-utils';
 import typedArrayManager from '../../utils/typed-array-manager';
 import {toDoublePrecisionArray} from '../../utils/math-utils';
@@ -84,6 +85,45 @@ function resolveDoublePrecisionShaderAttributes(
       offset: resolvedOptions.offset + baseAccessor.size * 4
     }
   };
+}
+
+/** Default 4th-component values for 3-component types padded to 4 components on WebGPU. */
+const WEBGL_ONLY_X3_PAD_VALUES: Record<string, number> = {
+  // WebGPU maps uint8 to unorm8 in getBufferAttributeLayout, so 255 represents 1.0.
+  uint8: 255,
+  unorm8: 255,
+  snorm8: 127,
+  sint8: 1,
+  unorm16: 65535,
+  snorm16: 32767,
+  uint16: 1,
+  sint16: 1
+};
+
+/** Pads 3-component typed arrays to 4 components for WebGPU vertex formats and 4-byte writes. */
+function padTo4Components(
+  source: TypedArray,
+  accessor: BufferAccessor,
+  padValue: number
+): TypedArray {
+  const bytesPerElement = source.BYTES_PER_ELEMENT;
+  const elementStride = (accessor.stride || 3 * bytesPerElement) / bytesPerElement;
+  const elementOffset = (accessor.offset || 0) / bytesPerElement;
+  const count =
+    source.length > elementOffset
+      ? Math.floor((source.length - elementOffset + elementStride - 3) / elementStride)
+      : 0;
+  const ArrayType = source.constructor as TypedArrayConstructor;
+  const padded = new ArrayType(count * 4);
+  for (let i = 0; i < count; i++) {
+    const src = i * elementStride + elementOffset;
+    const dst = i * 4;
+    padded[dst] = source[src];
+    padded[dst + 1] = source[src + 1];
+    padded[dst + 2] = source[src + 2];
+    padded[dst + 3] = padValue;
+  }
+  return padded;
 }
 
 export type DataColumnOptions<Options> = Options &
@@ -449,6 +489,17 @@ export default class DataColumn<Options, State> {
         if (sourceValue instanceof Float32Array) {
           accessor.stride = accessor.size * 2 * Float32Array.BYTES_PER_ELEMENT;
         }
+      } else if (
+        this.device.type === 'webgpu' &&
+        accessor.size === 3 &&
+        isWebGLOnlyX3Type(accessor.type)
+      ) {
+        // WebGPU has no 3-component 8/16-bit vertex formats and needs 4-byte-aligned writeBuffer.
+        // this.value keeps the 3-component array while accessor reflects the padded GPU layout.
+        value = padTo4Components(value, accessor, WEBGL_ONLY_X3_PAD_VALUES[accessor.type!] ?? 0);
+        accessor.size = 4;
+        accessor.offset = 0;
+        accessor.stride = 4 * sourceValue.BYTES_PER_ELEMENT;
       }
 
       let {buffer} = this;

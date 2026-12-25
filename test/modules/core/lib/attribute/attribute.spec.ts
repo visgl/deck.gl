@@ -1451,3 +1451,42 @@ test('Color attribute shares opaque RGB defaults without repacking binary inputs
     attribute.delete();
   }
 });
+
+test('Attribute#setBinaryValue pads Uint8Array size: 3 RGB colors to unorm8x4 on WebGPU', async ({
+  skip
+}) => {
+  const webgpuDevice = await getWebGPUTestDevice('core');
+  if (!webgpuDevice) {
+    skip();
+    return;
+  }
+
+  const count = 7;
+  const colors = new Uint8Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    colors.set([255, 60, i], i * 3);
+  }
+
+  const attribute = new Attribute(webgpuDevice, {
+    id: 'instanceColors',
+    size: 4,
+    type: 'unorm8',
+    accessor: 'getColor',
+    semanticType: 'color'
+  });
+
+  try {
+    attribute.numInstances = count;
+    expect(attribute.setBinaryValue({value: colors, size: 3})).toBe(true);
+    const layout = attribute.getBufferLayout({isInstanced: true});
+    expect(layout.byteStride).toBe(4);
+    expect(layout.attributes?.[0].format).toBe('unorm8x4');
+    expect(attribute.getGPUVector().instanceColors.format).toBe('unorm8x4');
+
+    const bytes = await attribute.getBuffer()!.readAsync(0, count * 4);
+    expect(Array.from(bytes.slice(0, 4))).toEqual([255, 60, 0, 255]);
+    expect(Array.from(bytes.slice((count - 1) * 4, count * 4))).toEqual([255, 60, 6, 255]);
+  } finally {
+    attribute.delete();
+  }
+});

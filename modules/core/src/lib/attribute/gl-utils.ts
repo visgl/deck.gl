@@ -22,6 +22,23 @@ export function typedArrayFromDataType(type: LogicalDataType): TypedArrayConstru
 
 export const dataTypeFromTypedArray = dataTypeDecoder.getDataType.bind(dataTypeDecoder);
 
+/** Vertex attribute types that only support 3-component formats on WebGL, not WebGPU. */
+const WEBGL_ONLY_X3_TYPES = [
+  'uint8',
+  'sint8',
+  'unorm8',
+  'snorm8',
+  'uint16',
+  'sint16',
+  'unorm16',
+  'snorm16'
+];
+
+/** Returns true if a 3-component vertex attribute lacks a native WebGPU vertex format. */
+export function isWebGLOnlyX3Type(type?: string): boolean {
+  return Boolean(type && WEBGL_ONLY_X3_TYPES.includes(type));
+}
+
 export function getBufferAttributeLayout(
   name: string,
   accessor: BufferAccessor,
@@ -34,14 +51,7 @@ export function getBufferAttributeLayout(
   // TODO(ibgreen): WebGPU change. Currently we always use normalized 8 bit integers
   const type = deviceType === 'webgpu' && accessor.type === 'uint8' ? 'unorm8' : accessor.type;
   const size = accessor.size as number;
-  const webglOnly = Boolean(
-    deviceType !== 'webgpu' &&
-      size === 3 &&
-      type &&
-      ['uint8', 'sint8', 'unorm8', 'snorm8', 'uint16', 'sint16', 'unorm16', 'snorm16'].includes(
-        type
-      )
-  );
+  const webglOnly = Boolean(deviceType !== 'webgpu' && size === 3 && isWebGLOnlyX3Type(type));
   return {
     attribute: name,
     // @ts-expect-error Not all combinations are valid vertex formats; it's up to DataColumn to ensure
