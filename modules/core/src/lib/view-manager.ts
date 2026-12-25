@@ -640,15 +640,8 @@ export default class ViewManager<ViewsT extends View[]> {
         height: viewport.height
       };
 
-      // Create controller if not already existing or if the type of the
-      // controller has changed.
-      if (!controller || controller.constructor !== controllerProps.type) {
-        controller?.finalize();
-        controller = this._createController(view, resolvedProps);
-      }
-      if (controller) {
-        controller.setProps(resolvedProps);
-      }
+      controller ||= this._createController(view, resolvedProps);
+      controller.setProps(resolvedProps);
       return controller;
     }
     return null;
@@ -686,16 +679,17 @@ export default class ViewManager<ViewsT extends View[]> {
         oldViewEventManagers[view.id],
         viewEventManager
       );
-      let hasController = Boolean(view.controller) && Boolean(viewport);
+      const controllerType = view.controller?.type;
+      let hasController = Boolean(controllerType) && Boolean(viewport);
       if (hasController && !this._hasViewState(view)) {
         // View has a controller but no view state, controller disabled
         // e.g. the default view created before an application provides views, while the
         // view state is keyed by the ids of the views it will provide
         hasController = false;
       }
-      if (hasController && !oldController) {
-        // When a new controller is added, invalidate all controllers below it so that
-        // events are registered in the correct order
+      if (hasController && oldController?.constructor !== controllerType) {
+        // Adding or replacing a controller registers new handlers. Reattach the controllers
+        // below it so the top view still gets the first chance to handle each event.
         invalidateControllers = true;
       }
       if ((invalidateControllers || !hasController) && oldController) {

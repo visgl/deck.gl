@@ -96,7 +96,8 @@ export default class TerrainController extends MapController {
         this._pickPending = false;
       }
       // The camera may have moved or the controller may have been removed during readback.
-      if (this._pickFrameId === null || !deepEqual(this.props, props, 2) || this.isDragging()) {
+      // Compare through both corners of maxBounds, even when the app recreates the arrays.
+      if (this._pickFrameId === null || !deepEqual(this.props, props, 3) || this.isDragging()) {
         return;
       }
     } else {
