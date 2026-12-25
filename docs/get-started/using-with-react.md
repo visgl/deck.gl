@@ -4,15 +4,15 @@
 
 ## Install
 
-This walkthrough uses the deck.gl 10 prerelease. Pin all deck.gl packages, including any base map packages you add, to the same version:
+Install the same version of every deck.gl package, including any base map packages you add:
 
 ```bash
-npm install react@^19.2.0 react-dom@^19.2.0 @deck.gl/react@10.0.0-alpha.3 @deck.gl/core@10.0.0-alpha.3 @deck.gl/layers@10.0.0-alpha.3 @deck.gl/widgets@10.0.0-alpha.3
+npm install react@^19.0.0 react-dom@^19.0.0 @deck.gl/react@^10.0.0 @deck.gl/core@^10.0.0 @deck.gl/layers@^10.0.0 @deck.gl/widgets@^10.0.0
 ```
 
 For deck.gl 9.4, follow the [deck.gl 9.4 React walkthrough](https://github.com/visgl/deck.gl/blob/v9.4.2/docs/get-started/using-with-react.md). The v10 React component subpaths used below are not available in v9.
 
-The renderer needs React 19.2 or later, and TypeScript 5.3 or later for its types. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](../developer-guide/react/using-with-maps.md) lists what to install.
+The renderer needs React 19 or later. On React 19.0 and 19.1, npm and pnpm warn that `react-reconciler` expects React 19.2; the renderer works on those versions, so the warning is safe to ignore. It also needs TypeScript 5.3 or later for its types. Before TypeScript 6.0, set `skipLibCheck: true` in your `tsconfig.json`. Each component subpath needs its deck.gl package, such as `@deck.gl/layers` for `@deck.gl/react/layers`. To add deck.gl to a base map, also install its deck.gl package, such as `@deck.gl/maplibre`. Each base map guide in [Using with maps](../developer-guide/react/using-with-maps.md) lists what to install.
 
 ## Render on the client {#using-deckgl-with-ssr}
 
@@ -177,5 +177,5 @@ Callbacks such as `onHover` and `onViewStateChange` can run on every animation f
 - [DeckGL API](../api-reference/react/deckgl.md) covers the root's props and lifecycle.
 - [Components](../api-reference/react/components.md) lists every component subpath.
 - [Debugging](../developer-guide/react/debugging.md) traces a problem through the renderer.
-- The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/test/apps/examples-v10/get-started/react) are minimal applications, one per base map.
+- The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react) are minimal applications, one per base map.
 - To upgrade from deck.gl 9, see [Migrating from the previous API](../developer-guide/react/migrate-from-deckgl-react.md).

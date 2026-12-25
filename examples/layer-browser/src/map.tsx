@@ -4,171 +4,274 @@
 
 /* global window */
 
-import React, {PureComponent} from 'react';
-import {Map, useControl} from 'react-map-gl/maplibre';
-import {MapLibreOverlay} from '@deck.gl/maplibre';
-import autobind from 'react-autobind';
-
-import {DeckGL} from '@deck.gl/react';
-import {View} from '@deck.gl/core';
+import React, {useCallback, useEffect, useImperativeHandle, useRef, useState} from 'react';
+import {Map} from 'react-map-gl/maplibre';
+import {DeckGL as StandaloneDeckGL, Html} from '@deck.gl/react';
+import {DeckGL} from '@deck.gl/react/maplibre';
+import {FirstPersonView, MapView, OrbitView} from '@deck.gl/react/core';
 
 import LayerInfo from './components/layer-info';
 import {RenderMetrics} from './render-metrics';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-const VIEW_LABEL_STYLES: React.CSSProperties = {
-  padding: 5,
-  margin: 20,
-  fontSize: 12,
-  backgroundColor: '#282727',
-  color: '#FFFFFF',
-  position: 'absolute'
+/** The view of the map root that follows the MapLibre camera. */
+const MAPLIBRE_VIEW_ID = 'maplibre';
+
+/** The map view of multiview mode, which shares the canvas with a first-person view. */
+const BASEMAP_VIEW_ID = 'basemap';
+
+const INITIAL_MAP_VIEW_STATE = {
+  latitude: 37.752,
+  longitude: -122.427,
+  zoom: 11.5,
+  pitch: 0,
+  bearing: 0
 };
 
-const INITIAL_VIEW_STATES = {
-  basemap: {
-    latitude: 37.752,
-    longitude: -122.427,
-    zoom: 11.5,
-    pitch: 0,
-    bearing: 0
-  },
-  infovis: {
-    target: [0, 0, 0],
-    zoom: 3,
-    rotationX: -30,
-    rotationOrbit: 30,
-    orbitAxis: 'Y'
-  }
+const INITIAL_INFOVIS_VIEW_STATE = {
+  target: [0, 0, 0],
+  zoom: 3,
+  rotationX: -30,
+  rotationOrbit: 30,
+  orbitAxis: 'Y'
 };
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
-const ViewportLabel = props => <div style={VIEW_LABEL_STYLES}>{props.children}</div>;
+/** Map layers render below the map's labels when interleaved. */
+const BEFORE_ID = 'waterway_line_label';
 
-function DeckGLOverlay(props: ConstructorParameters<typeof MapLibreOverlay>[0]) {
-  const overlay = useControl(() => new MapLibreOverlay(props));
-  overlay.setProps(props);
-  return null;
+/** Moves a view state by a small random offset. */
+function shake(viewState) {
+  const offset = () => Math.random() * 0.0002 - 0.0001;
+  if (viewState.target) {
+    const [x, y, z] = viewState.target;
+    return {...viewState, target: [x + offset() * 1000, y + offset() * 1000, z]};
+  }
+  return {
+    ...viewState,
+    latitude: viewState.latitude + offset(),
+    longitude: viewState.longitude + offset()
+  };
 }
 
-export default class DeckMap extends PureComponent {
-  constructor(props) {
-    super(props);
-    autobind(this);
+/**
+ * Calls `onFrame` on every animation frame while `active` is true.
+ * @param active Whether the loop runs
+ * @param onFrame Called once per frame
+ */
+function useAnimationFrame(active, onFrame) {
+  /** The latest `onFrame`. It is updated on every render, so the loop below calls the current
+   * callback without restarting when only the callback changes. */
+  const callback = useRef(onFrame);
+  callback.current = onFrame;
 
-    this.state = {
-      hoveredItem: null,
-      clickedItem: null,
-      queriedItems: null,
-      enableDepthPickOnClick: false,
-      metrics: null
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    /** The pending animation frame, cancelled when the loop stops. */
+    let handle = 0;
+    /** Calls the current callback and schedules the next frame. */
+    const loop = () => {
+      callback.current();
+      handle = window.requestAnimationFrame(loop);
     };
+    handle = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(handle);
+  }, [active]);
+}
 
-    this.deckRef = React.createRef();
-    this.cameraShakeHandle = null;
-  }
+/**
+ * Deck views for the map root. The view with id 'maplibre' follows the map camera. With
+ * `orthographic`, deck.gl projects it orthographically while the map stays in perspective, so
+ * the two only line up at pitch 0.
+ */
+function renderMapViews({orthographic}) {
+  return <MapView key="maplibre" id={MAPLIBRE_VIEW_ID} orthographic={orthographic} repeat />;
+}
 
-  componentDidMount() {
-    this.cameraShakeHandle = window.requestAnimationFrame(this._cameraShake);
-  }
+/**
+ * Renders the example layers over a MapLibre map, or in a standalone deck.gl canvas for the
+ * infovis setting, whose orbit camera the map cannot show.
+ *
+ * The `ref` receives `pickObjects` and `pickMultipleObjects`, which log and display their results.
+ */
+export default function DeckMap({ref, layers, effects, settings, shakeCamera, onClick}) {
+  const {
+    infovis,
+    multiview,
+    orthographic,
+    pickingRadius,
+    drawPickingColors,
+    useDevicePixels,
+    interleaved
+  } = settings;
 
-  componentWillUnmount() {
-    window.cancelAnimationFrame(this.cameraShakeHandle);
-  }
+  const [map, setMap] = useState(null);
+  const [hoveredItem, setHoveredItem] = useState(null);
+  const [clickedItem, setClickedItem] = useState(null);
+  const [queriedItems, setQueriedItems] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [viewState, setViewState] = useState(INITIAL_INFOVIS_VIEW_STATE);
+  /**
+   * The base map camera, shared by the map root and multiview mode so that switching modes
+   * keeps the location. Multiview mode drives it on every frame. The map root owns its camera
+   * and reports it here when a move ends; its map reads it again only when it mounts.
+   */
+  const [basemapViewState, setBasemapViewState] = useState(INITIAL_MAP_VIEW_STATE);
+  const onMapMoveEnd = useCallback(({viewState: mapCamera}) => {
+    const {longitude, latitude, zoom, pitch, bearing} = mapCamera;
+    setBasemapViewState({longitude, latitude, zoom, pitch, bearing});
+  }, []);
+  /** The overlay of the map root or the Deck of the standalone root. Both can pick. */
+  const deckRef = useRef(null);
 
-  pickObjects(opts) {
-    if (this.deckRef.current) {
-      const infos = this.deckRef.current.pickObjects(opts);
-      console.log(infos); // eslint-disable-line
-      this.setState({queriedItems: infos});
+  useImperativeHandle(
+    ref,
+    () => ({
+      pickObjects(opts) {
+        const infos = deckRef.current?.pickObjects(opts);
+        console.log(infos); // eslint-disable-line
+        setQueriedItems(infos);
+      },
+      pickMultipleObjects(opts) {
+        const infos = deckRef.current?.pickMultipleObjects(opts);
+        console.log(infos); // eslint-disable-line
+        setQueriedItems(infos);
+      }
+    }),
+    []
+  );
+
+  // Shaking the camera forces deck.gl to render every frame.
+  useAnimationFrame(shakeCamera, () => {
+    if (infovis) {
+      setViewState(shake);
+    } else if (multiview) {
+      setBasemapViewState(shake);
+    } else if (map) {
+      const {lng, lat} = map.getCenter();
+      const {latitude, longitude} = shake({latitude: lat, longitude: lng});
+      map.jumpTo({center: [longitude, latitude]});
     }
-  }
+  });
 
-  pickMultipleObjects(opts) {
-    if (this.deckRef.current) {
-      const infos = this.deckRef.current.pickMultipleObjects(opts);
-      console.log(infos); // eslint-disable-line
-      this.setState({queriedItems: infos});
+  const onHover = useCallback(info => setHoveredItem(info), []);
+  const onDeckClick = useCallback(
+    info => {
+      if (onClick) {
+        onClick(info);
+      } else {
+        console.log('onClick', info); // eslint-disable-line
+        setClickedItem(info);
+      }
+    },
+    [onClick]
+  );
+  const onMetrics = useCallback(value => setMetrics({...value}), []);
+  const onViewStateChange = useCallback(params => setViewState(params.viewState), []);
+  const onBasemapViewStateChange = useCallback(params => {
+    if (params.viewId === BASEMAP_VIEW_ID) {
+      setBasemapViewState(params.viewState);
     }
-  }
-
-  _cameraShake() {
-    this.cameraShakeHandle = window.requestAnimationFrame(this._cameraShake);
-    if (this.deckRef.current && this.props.shakeCamera) {
-      const deck = this.deckRef.current.deck;
-      const viewState = deck.viewManager.getViewState();
-      deck.setProps({
-        viewState: Object.assign({}, viewState, {
-          latitude: viewState.latitude + (Math.random() * 0.0002 - 0.0001),
-          longitude: viewState.longitude + (Math.random() * 0.0002 - 0.0001)
-        })
-      });
-    }
-  }
-
-  _onMetrics(metrics) {
-    this.setState({metrics: Object.assign({}, metrics)});
-  }
-
-  _onHover(info) {
-    this.setState({hoveredItem: info});
-  }
-
-  _onClick(info) {
-    if (this.props.onClick) {
-      this.props.onClick(info);
-    } else {
-      console.log('onClick', info); // eslint-disable-line
-      this.setState({clickedItem: info});
-    }
-  }
+  }, []);
 
   // Only show infovis layers in infovis mode and vice versa
-  _layerFilter({layer, renderPass}) {
-    const {settings} = this.props;
-    const isIdentity = layer.props.coordinateSystem === 'cartesian';
-    return settings.infovis ? isIdentity : !isIdentity;
-  }
+  const layerFilter = useCallback(
+    ({layer}) => {
+      const isIdentity = layer.props.coordinateSystem === 'cartesian';
+      return infovis ? isIdentity : !isIdentity;
+    },
+    [infovis]
+  );
 
-  render() {
-    const {hoveredItem, clickedItem, queriedItems} = this.state;
-    const {
-      layers,
-      views,
-      effects,
-      settings: {pickingRadius, drawPickingColors, useDevicePixels, interleaved}
-    } = this.props;
+  const deckProps = {
+    ref: deckRef,
+    effects,
+    layerFilter,
+    pickingRadius,
+    onHover,
+    onClick: onDeckClick,
+    useDevicePixels,
+    debug: true,
+    drawPickingColors,
+    _onMetrics: onMetrics
+  };
 
-    return (
-      <div style={{backgroundColor: '#eeeeee', height: '100vh', width: '100vw'}}>
-        <div style={{position: 'absolute', top: '10px', left: '100px', zIndex: 999}}>
-          <RenderMetrics metrics={this.state.metrics} />
-        </div>
-        <Map
-          key={`map-${interleaved}`}
-          mapStyle={MAP_STYLE}
-          initialViewState={INITIAL_VIEW_STATES.basemap}
-        >
-          <DeckGLOverlay
-            layers={layers.map(l => l.clone({beforeId: 'waterway_line_label'}))}
-            initialViewState={INITIAL_VIEW_STATES}
-            layerFilter={this._layerFilter}
-            {...(!interleaved && {views})}
-            effects={effects}
-            pickingRadius={pickingRadius}
-            onHover={this._onHover}
-            onClick={this._onClick}
-            useDevicePixels={useDevicePixels}
-            debug={true}
-            drawPickingColors={drawPickingColors}
-            _onMetrics={this._onMetrics}
-            interleaved={interleaved}
-          />
-          <LayerInfo hovered={hoveredItem} clicked={clickedItem} queried={queriedItems} />
-        </Map>
+  return (
+    <div style={{backgroundColor: '#eeeeee', height: '100vh', width: '100vw'}}>
+      <div style={{position: 'absolute', top: '10px', left: '100px', zIndex: 999}}>
+        <RenderMetrics metrics={metrics} />
       </div>
-    );
-  }
+      {infovis ? (
+        <StandaloneDeckGL
+          {...deckProps}
+          viewState={viewState}
+          onViewStateChange={onViewStateChange}
+        >
+          <OrbitView id="infovis" controller fov={50} minZoom={0} maxZoom={20} />
+          {layers.map(layer => (
+            <deckLayer key={layer.id} layer={layer} />
+          ))}
+        </StandaloneDeckGL>
+      ) : multiview ? (
+        // Two views split the canvas, so deck.gl owns the camera and the map follows the
+        // bottom view from behind the canvas.
+        <StandaloneDeckGL
+          {...deckProps}
+          viewState={{[BASEMAP_VIEW_ID]: basemapViewState}}
+          onViewStateChange={onBasemapViewStateChange}
+        >
+          <FirstPersonView
+            id="first-person"
+            height="50%"
+            viewState={{id: BASEMAP_VIEW_ID, position: [0, 0, 50]}}
+          />
+          <MapView
+            id={BASEMAP_VIEW_ID}
+            controller
+            y="50%"
+            height="50%"
+            orthographic={orthographic}
+          />
+          <Html behind viewId={BASEMAP_VIEW_ID}>
+            {mapViewState => (
+              <Map
+                longitude={mapViewState.longitude}
+                latitude={mapViewState.latitude}
+                zoom={mapViewState.zoom}
+                pitch={mapViewState.pitch}
+                bearing={mapViewState.bearing}
+                reuseMaps
+                mapStyle={MAP_STYLE}
+                interactive={false}
+                style={{width: '100%', height: '100%'}}
+              />
+            )}
+          </Html>
+          {layers.map(layer => (
+            <deckLayer key={layer.id} layer={layer} />
+          ))}
+        </StandaloneDeckGL>
+      ) : (
+        <Map
+          ref={setMap}
+          mapStyle={MAP_STYLE}
+          initialViewState={basemapViewState}
+          onMoveEnd={onMapMoveEnd}
+        >
+          <DeckGL {...deckProps} interleaved={interleaved}>
+            {/* The interleaved overlay draws only the map's view. */}
+            {!interleaved && renderMapViews(settings)}
+            {layers.map(layer => (
+              <deckLayer key={layer.id} layer={layer.clone({beforeId: BEFORE_ID})} />
+            ))}
+          </DeckGL>
+        </Map>
+      )}
+      <LayerInfo hovered={hoveredItem} clicked={clickedItem} queried={queriedItems} />
+    </div>
+  );
 }

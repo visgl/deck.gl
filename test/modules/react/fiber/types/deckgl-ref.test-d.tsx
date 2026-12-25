@@ -26,6 +26,18 @@ describe('DeckGL ref types', () => {
     expect([withRef, withCallbackRef, withOnDeckChange, plain]).toHaveLength(4);
   });
 
+  it('accepts callbacks typed with a plain Deck when the views are inferred', () => {
+    const MAP_VIEWS = [new MapView({id: 'left'}), new MapView({id: 'right'})];
+    const onDeck = (deck: Deck | null): void => {
+      deck?.redraw();
+    };
+
+    const withOnDeckChange = <DeckGL views={MAP_VIEWS} onDeckChange={onDeck} />;
+    const withCallbackRef = <DeckGL views={MAP_VIEWS} ref={onDeck} />;
+
+    expect([withOnDeckChange, withCallbackRef]).toHaveLength(2);
+  });
+
   it('rejects a ref typed for other views', () => {
     const mapRef = createRef<Deck<MapView[]>>();
     // @ts-expect-error A ref for map views does not take a Deck that draws orbit views.

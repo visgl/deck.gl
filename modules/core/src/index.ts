@@ -31,7 +31,7 @@ export {default as _LayersPass} from './passes/layers-pass';
 export {default as _PickLayersPass} from './passes/pick-layers-pass';
 
 // Experimental Pure JS (non-React) bindings
-export {default as Deck} from './lib/deck';
+export {default as Deck, getDeviceProps as _getDeviceProps} from './lib/deck';
 
 export {default as LayerManager} from './lib/layer-manager';
 export {default as Attribute} from './lib/attribute/attribute';
@@ -123,6 +123,7 @@ export type {LayersList, LayerContext} from './lib/layer-manager';
 export type {ViewStateMap} from './lib/view-manager';
 export type {LayerDrawOptions, UpdateParameters} from './lib/layer';
 export type {DeckProps} from './lib/deck';
+export type {DeckTooltipContent} from './lib/tooltip-widget';
 export type {
   LayerProps,
   SQLParser,

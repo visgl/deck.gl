@@ -272,7 +272,27 @@ float dashPatternCoverage(
         shouldDiscardDash = true;
       }
     } else if (path.capType <= 0.5) {
-      dashCoverage = dashPatternCoverage(alongPath, solidLength, unitLength, filterWidth);
+      float filterCenter = alongPath;
+#ifndef DASH_MODE_PATH
+      // Each segment restarts the pattern, so the stroke across a joint follows the
+      // neighboring segment's pattern rather than this one's. A footprint that reaches past
+      // the joint would read this pattern's gap there, half covering every joint pixel and
+      // drawing seams across a stroke shorter than one dash. Slide the footprint back inside
+      // the segment. Capping the slide at half a footprint keeps coverage continuous into join
+      // and cap fragments beyond the segment ends. Segments shorter than the footprint keep it
+      // centered. Justified dashes end every segment on a half dash, so their pattern already
+      // matches across joints and the centered footprint is correct.
+      if (pathStyle.dashAlignMode == 0.0 && vDashSegment.y > filterWidth) {
+        float halfFilter = 0.5 * filterWidth;
+        float segmentPosition = vDashSegment.x;
+        filterCenter += clamp(
+          clamp(segmentPosition, halfFilter, vDashSegment.y - halfFilter) - segmentPosition,
+          -halfFilter,
+          halfFilter
+        );
+      }
+#endif
+      dashCoverage = dashPatternCoverage(filterCenter, solidLength, unitLength, filterWidth);
     } else {
       // Rounded caps: the dash end is an arc, so resolve the 2D distance to the nearer solid
       // end rather than the 1D position along the path. Only filter fragments in the gap;

@@ -4,7 +4,7 @@
 
 import React, {useState, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef} from 'react-map-gl/maplibre';
+import {Map} from 'react-map-gl/maplibre';
 import {AmbientLight, PointLight, LightingEffect} from '@deck.gl/core';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import type {Device} from '@luma.gl/core';
@@ -106,8 +106,6 @@ export default function App({
   mapStyle?: string;
   theme?: Theme;
 }) {
-  /** The MapLibre map, once react-map-gl has created it. */
-  const [map, setMap] = useState<MapRef | null>(null);
   const [time, setTime] = useState(0);
 
   useEffect(() => {
@@ -122,8 +120,8 @@ export default function App({
   }, [loopLength, animationSpeed]);
 
   return (
-    <Map ref={setMap} reuseMaps mapStyle={mapStyle} initialViewState={initialViewState}>
-      <DeckGL map={map} device={device} effects={theme.effects}>
+    <Map reuseMaps mapStyle={mapStyle} initialViewState={initialViewState}>
+      <DeckGL device={device} effects={theme.effects}>
         {/* This is only needed when using shadow effects */}
         <PolygonLayer<Position[]>
           id="ground"

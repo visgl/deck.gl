@@ -79,7 +79,9 @@ test('ScenegraphLayer#WebGPU shader preserves instance picking and highlighting'
   expect(source).toContain('picking_isColorValid(inputs.pickingColor)');
   expect(source).toContain('var extensionColor = vec4<f32>(inputs.pickingColor, 1.0)');
   expect(source).toContain('DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry)');
-  expect(source).toContain('return vec4<f32>(inputs.pickingColor, 1.0)');
+  expect(source).toContain(
+    'return picking_getFragmentOutput(inputs.pickingColor, inputs.position)'
+  );
   expect(source).toContain('picking.isHighlightActive > 0.5');
 });
 

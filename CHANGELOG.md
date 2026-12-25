@@ -21,6 +21,40 @@ Ref: http://keepachangelog.com/en/0.3.0/
 
 ### deck.gl v10.0 Prereleases
 
+#### deck.gl [v10.0.0-rc.3] - Dec 24 2026
+
+- fix(aggregation-layers): keep ScreenGridLayer cells on WebGPU while the view moves (#11860)
+- fix(layers): leave the bottom face out of grid cells (#11863)
+- fix(layers): update ScatterplotLayer picking when rowIndexes change (#11653)
+- fix(types): align tooltip, GeoJSON, icon atlas and mesh inputs (#11646)
+- fix(geo-layers): pick large Tile3DLayer tiles by their projected bounds (#11783)
+- fix(aggregation-layers): bin offset and Cartesian positions where they are drawn (#11856)
+- fix(core): show shadows on transparent layers (#11857)
+- fix(react): accept a single layer in the layers prop (#11854)
+- fix(core): clear views on WebGPU inside the open render pass (#11843)
+- fix(core): skip attribute transitions on WebGPU (#11839)
+- fix(google-maps): align raster overlay under CSS scale transforms (#10843)
+- fix(layers): hide PointCloudLayer points behind the globe (#10919)
+- fix(core): clear the hovered layer when the pointer leaves the canvas (#11827)
+- fix(aggregation-layers): bin CPU points from the GPU aggregation origin (#11817)
+- fix(extensions): remove dash seams at segment joints (#11812)
+- fix(layers): draw short great-circle arcs at high zoom (#11795)
+- chore: upgrade luma.gl to ~10.0.7 (#11804)
+- fix(maplibre): follow the MapLibre 6.22 globe camera over terrain (#11796)
+- fix(core): rotate WebGPU path deltas into the globe tangent frame (#11801)
+- fix(json): merge only own configuration keys (#11790)
+- fix(mapbox, google-maps, arcgis): keep luma.gl out of the script-tag bundles (#11782)
+
+#### deck.gl [v10.0.0-rc.2] - Dec 20 2026
+
+- Share views with React Map GL through MapViewContext and accept React 19.0 and 19.1 (#11772, #11773).
+- Publish effective props to the current lifecycle owner and generalize component prop resolution (#11100, #11740).
+- BREAKING: Remove the Deck gl prop and gl from render callbacks, and move the basemap integrations off it (#11751, #11766, #11733).
+- BREAKING: Rename the target render option to framebuffer (#11768).
+- BREAKING: Require remounting Deck to switch devices (#11737).
+- Fix DeckGL props with JSX children, ref and onDeckChange typing with views, and onDeckChange with inferred views (#11754, #11750, #11760).
+- Add a Next.js get-started example and move the examples to React 19 and deck.gl 10 (#11292, #11752, #11758, #11763, #11765, #11767).
+
 #### deck.gl [v10.0.0-rc.1] - Dec 18 2026
 
 - Accept a device promise when constructing Deck (#11736).

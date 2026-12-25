@@ -10,10 +10,6 @@ fn deckgl_filter_size(offset: vec3<f32>, geometry: Geometry) -> vec3<f32> {
   return offset;
 }
 fn deckgl_filter_gl_position(p: vec4<f32>, geometry: Geometry) -> vec4<f32> {
-  if (picking.isAttribute > 0.5) {
-    // For depth picking, write normalized depth into the picking payload.
-    // This mirrors the legacy DECKGL_FILTER_GL_POSITION injection target on WebGL.
-  }
   return p;
 }
 
@@ -204,7 +200,7 @@ fn fragmentMain(
     var extensionColor = vec4<f32>(pickingColor, 1.0);
     DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
     // Color filters may discard, but must not alter the picking payload.
-    return vec4<f32>(pickingColor, 1.0);
+    return picking_getFragmentOutput(pickingColor, inputs.gl_Position);
   }
 
   if (picking.isHighlightActive > 0.5) {

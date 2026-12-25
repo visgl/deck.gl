@@ -130,6 +130,9 @@ export class TerrainEffect implements Effect {
   }
 
   cleanup({deck}: EffectContext): void {
+    this.terrainPass.cleanup();
+    this.terrainPickingPass.cleanup();
+
     if (this.dummyHeightMap) {
       this.dummyHeightMap.destroy();
       this.dummyHeightMap = undefined;

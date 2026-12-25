@@ -26,19 +26,21 @@ export const ScenegraphLayerDemo = makeLayerDemo({
   }`
 });
 
+// The data URL must be served as application/json: raw.githubusercontent.com sends text/plain, which selects OBJLoader
 export const SimpleMeshLayerDemo = makeLayerDemo({
   Layer: SimpleMeshLayer,
   dependencies: ['https://unpkg.com/@loaders.gl/scene@5.0.5/dist/dist.min.js'],
   imports: {OBJLoader},
   getTooltip: '({object}) => object && `${object.name}\n${object.address}`',
   props: `{
-    data: '${DATA_URI}/bart-stations.json',
+    data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
     pickable: true,
     mesh: '${DATA_URI}/humanoid_quad.obj',
     getPosition: d => d.coordinates,
     getColor: d => [Math.sqrt(d.exits), 140, 0],
     getOrientation: d => [0, Math.random() * 180, 0],
     sizeScale: 30,
-    loaders: [OBJLoader]
+    loaders: [OBJLoader],
+    loadOptions: {obj: {shape: 'mesh'}}
   }`
 });

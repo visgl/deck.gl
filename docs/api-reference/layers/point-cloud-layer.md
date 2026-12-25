@@ -32,7 +32,7 @@ const layer = new PointCloudLayer({
   getNormal: d => d.normal,
   getPosition: d => d.position,
   pointSize: 2,
-  coordinateOrigin: [-122.4, 37.74],
+  coordinateOrigin: [-122.4, 37.74, 0],
   coordinateSystem: 'meter-offsets',
   pickable: true
 });
@@ -70,7 +70,7 @@ const layer = new PointCloudLayer<DataType>({
   getNormal: (d: DataType) => d.normal,
   getPosition: (d: DataType) => d.position,
   pointSize: 2,
-  coordinateOrigin: [-122.4, 37.74],
+  coordinateOrigin: [-122.4, 37.74, 0],
   coordinateSystem: 'meter-offsets',
   pickable: true
 });
@@ -93,7 +93,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {PointCloudLayer} from '@deck.gl/layers';
+import {PointCloudLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type DataType = {
@@ -103,29 +103,29 @@ type DataType = {
 };
 
 function App() {
-  const layer = new PointCloudLayer<DataType>({
-    id: 'PointCloudLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/pointcloud.json',
-    
-    getColor: (d: DataType) => d.color,
-    getNormal: (d: DataType) => d.normal,
-    getPosition: (d: DataType) => d.position,
-    pointSize: 2,
-    coordinateOrigin: [-122.4, 37.74],
-    coordinateSystem: 'meter-offsets',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<DataType>) => object && object.position.join(', ')}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<DataType>) => object && object.position.join(', ')}
+    >
+      <PointCloudLayer<DataType>
+        id="PointCloudLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/pointcloud.json"
+        getColor={(d: DataType) => d.color}
+        getNormal={(d: DataType) => d.normal}
+        getPosition={(d: DataType) => d.position}
+        pointSize={2}
+        coordinateOrigin={[-122.4, 37.74, 0]}
+        coordinateSystem="meter-offsets"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -153,7 +153,7 @@ See [Using with Arrow](../../developer-guide/using-with-arrow.md) for column lay
 </Tabs>
 
 
-`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading point clouds from standard formats. For example, the following code adds support for LAS/LAZ files:
+`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading point clouds from standard formats. Set the loader's `shape` option to `'mesh'`, and the layer reads the positions, normals and colors from the file. For example, the following code adds support for LAS/LAZ files:
 
 ```ts
 import {PointCloudLayer} from '@deck.gl/layers';
@@ -161,7 +161,8 @@ import {LASLoader} from '@loaders.gl/pointclouds/las';
 
 new PointCloudLayer({
   data: 'path/to/pointcloud.laz',
-  loaders: [LASLoader]
+  loaders: [LASLoader],
+  loadOptions: {las: {shape: 'mesh'}}
 });
 ```
 
@@ -185,10 +186,10 @@ new PointCloudLayer<DataT>(...props: PointCloudLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js

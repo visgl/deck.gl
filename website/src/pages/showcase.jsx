@@ -93,15 +93,11 @@ const ProjectInfo = styled.div`
   padding-left: 24px;
   vertical-align: top;
   position: relative;
-  background: #eee;
+  background: var(--tile);
   margin-left: -4px;
 
   a {
     text-decoration: none;
-    color: val(--ifm-color-black);
-  }
-  h2 {
-    color: #111 !important;
   }
   > div {
     position: absolute;

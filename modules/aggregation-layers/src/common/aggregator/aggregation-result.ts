@@ -27,3 +27,16 @@ export function getAggregationAttribute(result: AggregationResult | null): Binar
     stride: chunk.byteStride
   };
 }
+
+/** Returns the extent of the finite values, or [0, 0]. */
+export function getValueDomain(values: Float32Array): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (Number.isFinite(value)) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  return min === Infinity ? [0, 0] : [min, max];
+}

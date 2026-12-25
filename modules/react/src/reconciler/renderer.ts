@@ -3,10 +3,11 @@
 // Copyright (c) vis.gl contributors
 // Copyright (c) Deckgl Fiber Renderer contributors
 
-import type {Layer, View} from '@deck.gl/core';
+import type {Layer, LayersList, View} from '@deck.gl/core';
 import {Deck, _deepEqual, assert, log} from '@deck.gl/core';
 import {RENDERER_PACKAGE_NAME, RENDERER_VERSION} from '../shared/constants';
 import {createStore, noop} from '../shared/index';
+import {version as reactVersion} from 'react';
 import type {ReactNode} from 'react';
 import reactReconciler from 'react-reconciler';
 import type {HostConfig} from 'react-reconciler';
@@ -100,6 +101,11 @@ export function registerWithDevTools(): void {
 
 registerWithDevTools();
 
+// npm and pnpm only warn when a peer is missing or out of range, so say which React is too old.
+if (Number(reactVersion.split('.')[0]) < 19) {
+  log.warn(`DeckGL: requires React 19, found ${reactVersion}`)();
+}
+
 /**
  * Active reconciler roots registry
  *
@@ -143,15 +149,14 @@ const CREATION_ONLY_PROPS: ReadonlySet<string> = new Set([
   'device',
   'deviceProps',
   'eventRecognizerOptions',
-  'gl',
   'touchAction'
 ]);
 
 /**
- * Creation-only props compared by reference. Devices, promises and WebGL contexts have
- * distinct identities even when their enumerable properties match.
+ * Creation-only props compared by reference. Devices and promises have distinct identities even
+ * when their enumerable properties match.
  */
-const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['device', 'gl']);
+const COMPARED_BY_REFERENCE: ReadonlySet<string> = new Set(['device']);
 
 const CREATION_ONLY_DOCS =
   'https://deck.gl/docs/api-reference/react/deckgl#props-that-only-apply-at-creation';
@@ -163,6 +168,17 @@ function isResetOnRemoval(key: string): boolean {
     !CREATION_ONLY_PROPS.has(key) &&
     key !== '_canvases'
   );
+}
+
+/**
+ * Returns the `layers` prop as a list. `Deck` also accepts a single layer, as the legacy
+ * `DeckGL` component did, so wrap one in an array before the renderer iterates it.
+ */
+function getPassedLayers(layers: DeckGLConfiguration['layers']): LayersList {
+  if (!layers) {
+    return [];
+  }
+  return Array.isArray(layers) ? layers : [layers as Layer];
 }
 
 /**
@@ -293,6 +309,8 @@ export function unmountAtNode(node: RootElement) {
     // Commit the unmount now, so the tree's layout and passive effect cleanups run while Deck is
     // still live. On a concurrent root, `updateContainer` would only schedule it.
     root.containerInfo.unmounting = true;
+    // Props waiting for a commit of the children belong to a tree that is going away.
+    root.containerInfo.pendingConfigure = null;
     renderer.updateContainerSync(null, root.container, null, noop);
     renderer.flushSyncWork();
 
@@ -409,7 +427,7 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
     // NOTE: we want to support a "mix-mode" of sorts where a user can pass an explicit `layers` prop alongside
     // traditional usage of creating layers as JSX children.
     store.setState({
-      _passedLayers: props.layers ?? [],
+      _passedLayers: getPassedLayers(props.layers),
       _passedViews: props.views,
       _passedWidgets: props.widgets,
       _passedEffects: props.effects
@@ -474,6 +492,9 @@ export function createRoot(node: RootElement, options: RootOptions = {}): Reconc
 
   const root: ReconcilerRoot = {
     configure,
+    configureOnCommit(apply: () => void) {
+      containerInfo.pendingConfigure = apply;
+    },
     container,
     createExternalOverlay,
     isExternalOverlay,
