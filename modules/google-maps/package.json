@@ -47,7 +47,7 @@
     "@types/google.maps": "^3.48.6"
   },
   "peerDependencies": {
-    "@deck.gl/core": "~10.0.0-alpha",
+    "@deck.gl/core": "~10.0.0",
     "@luma.gl/core": "~10.0.7"
   },
   "gitHead": "13ace64fc2cee08c133afc882fc307253489a4e4"

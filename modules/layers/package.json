@@ -57,7 +57,7 @@
     "earcut": "^2.2.4"
   },
   "peerDependencies": {
-    "@deck.gl/core": "~10.0.0-alpha",
+    "@deck.gl/core": "~10.0.0",
     "@loaders.gl/core": "~5.0.10",
     "@luma.gl/core": "~10.0.7",
     "@luma.gl/engine": "~10.0.7"

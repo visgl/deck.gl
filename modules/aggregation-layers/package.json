@@ -54,8 +54,8 @@
     "d3-hexbin": "^0.2.1"
   },
   "peerDependencies": {
-    "@deck.gl/core": "~10.0.0-alpha",
-    "@deck.gl/layers": "~10.0.0-alpha",
+    "@deck.gl/core": "~10.0.0",
+    "@deck.gl/layers": "~10.0.0",
     "@luma.gl/core": "~10.0.7",
     "@luma.gl/engine": "~10.0.7"
   },
