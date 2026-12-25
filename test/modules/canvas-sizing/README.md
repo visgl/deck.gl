@@ -33,7 +33,7 @@ to the table below.
 | Integration | Setup |
 | --- | --- |
 | `deck` | `Deck` creates its canvas in a container |
-| `deck-canvas` | `Deck` draws into a canvas the app supplies |
+| `deck-canvas` | `Deck` draws into a canvas the app supplies, with no CSS size of its own |
 | `maplibre-overlaid` | `MapLibreOverlay` on MapLibre GL JS 6.22, `interleaved: false` |
 | `maplibre-interleaved` | `MapLibreOverlay` on MapLibre GL JS 6.22, `interleaved: true` |
 | `mapbox-overlaid` | `MapboxOverlay` on a Mapbox GL JS v3 map (MapLibre with an older Mapbox), `interleaved: false` |
@@ -78,6 +78,8 @@ that is stale after a change fails.
    skipped for an interleaved Mapbox map that drew no background.
 6. Picking at each marker in view returns it.
 7. Nothing is logged through `console.error` or `console.warn`, and `onError` is not called.
+8. After "initial mount" and "Deck recreated on the same container", the first frame was drawn at the
+   container's size.
 
 ## Device pixel ratios in headless Chromium
 

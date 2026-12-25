@@ -138,6 +138,8 @@ export class Fixture {
   markers: [number, number][] = [];
   /** Errors that Deck reported through `onError`. */
   readonly errors: string[] = [];
+  /** Deck's CSS size in the first frame it drew. */
+  firstFrameSize?: [number, number];
 
   /** Creates the container and adds it to the page. Call `create` to mount the integration. */
   constructor(options: FixtureOptions) {
@@ -261,6 +263,10 @@ export class Fixture {
     return {
       layers: this.createLayers(),
       useDevicePixels: this.options.useDevicePixels,
+      onAfterRender: () => {
+        const deck = this.getDeck();
+        this.firstFrameSize ||= deck && [deck.width, deck.height];
+      },
       onError: (error: Error) => {
         this.errors.push(`onError: ${error.message}`);
       }
@@ -276,8 +282,8 @@ export class Fixture {
       deviceProps: {type: 'webgl' as const, webgl: {preserveDrawingBuffer: true}}
     };
     if (this.integration === 'deck-canvas') {
+      // No CSS size, as in `@deck.gl/react`: Deck's `width` and `height` props size it
       const canvas = document.createElement('canvas');
-      Object.assign(canvas.style, {position: 'absolute', width: '100%', height: '100%'});
       this.container.append(canvas);
       return new Deck({...props, canvas});
     }
@@ -310,6 +316,7 @@ export class Fixture {
   /** Replaces a map-less Deck with a new one, as a React remount does. */
   recreateDeck(): void {
     this.deck?.finalize();
+    this.firstFrameSize = undefined;
     if (this.integration === 'deck-canvas') {
       // Keep the same canvas element, as a component that renders its own canvas does.
       const canvas = this.container.querySelector('canvas')!;
@@ -338,6 +345,14 @@ export class Fixture {
       return Boolean(deck?.isInitialized && deck.getViewports().length);
     }, `${this.integration}: Deck initialized`);
     await settle();
+  }
+
+  /** Reports a first frame that was not drawn at the fixture's initial size. */
+  checkFirstFrame(): void {
+    const {width, height} = this.options;
+    if (this.firstFrameSize?.[0] !== width || this.firstFrameSize?.[1] !== height) {
+      this.errors.push(`first frame drawn at ${this.firstFrameSize}, not ${width},${height}`);
+    }
   }
 
   /** Sets the container's CSS size. */

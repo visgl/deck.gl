@@ -1292,9 +1292,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     }
 
     Object.assign(canvas.style, props.style);
-    if (canvas === this._ownedCanvas) {
-      this._setCanvasSize(this.props, canvas);
-    }
+    // Before luma.gl measures the canvas for the first frame
+    this._setCanvasSize(this.props, canvas);
 
     return canvas;
   }
