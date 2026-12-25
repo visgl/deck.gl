@@ -104,33 +104,29 @@ export function getUniqueObjects({
   pickedColors: Uint8Array;
   decodePickingColor: PickingColorDecoder;
 }): PickedPixel[] {
-  const uniqueColors = new Map();
+  const uniqueColors = new Map<number, PickedPixel>();
+  // Include the layer byte in the key. DataView also supports unaligned subarrays.
+  const colors = new DataView(
+    pickedColors.buffer,
+    pickedColors.byteOffset,
+    pickedColors.byteLength
+  );
+  const length = pickedColors.length;
+  let previous = 0;
+  for (let offset = 0; offset < length; offset += 4) {
+    const key = colors.getUint32(offset, true);
+    if (!(key >>> 24) || key === previous || uniqueColors.has(key)) {
+      continue;
+    }
 
-  // Traverse all pixels in picking results and get unique colors
-  if (pickedColors) {
-    for (let i = 0; i < pickedColors.length; i += 4) {
-      // Decode picked layer from color
-      const pickedLayerIndex = pickedColors[i + 3] - 1;
-
-      if (pickedLayerIndex >= 0) {
-        const pickedColor = pickedColors.slice(i, i + 4);
-        const colorKey = pickedColor.join(',');
-        // eslint-disable-next-line
-        if (!uniqueColors.has(colorKey)) {
-          const pickedObject = decodePickingColor(pickedColor);
-          // eslint-disable-next-line
-          if (pickedObject) {
-            uniqueColors.set(colorKey, {
-              ...pickedObject,
-              pickedColor
-            });
-          } else {
-            log.error('Picked non-existent layer. Is picking buffer corrupt?')();
-          }
-        }
-      }
+    const pickedColor = pickedColors.slice(offset, offset + 4);
+    const pickedObject = decodePickingColor(pickedColor);
+    if (pickedObject) {
+      previous = key;
+      uniqueColors.set(key, {...pickedObject, pickedColor});
+    } else {
+      log.error('Picked non-existent layer. Is picking buffer corrupt?')();
     }
   }
-
   return Array.from(uniqueColors.values());
 }
