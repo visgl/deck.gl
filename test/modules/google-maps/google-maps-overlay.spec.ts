@@ -507,6 +507,52 @@ for (const positioningFirst of [true, false]) {
   });
 }
 
+test('GoogleMapsOverlay#vector draws at the size of the canvas Google draws into', async () => {
+  // After the map container resizes, Google can draw a frame before it resizes its canvas (#11668)
+  const map = new mapsApi.Map({
+    width: 500,
+    height: 400,
+    longitude: 0,
+    latitude: 0,
+    zoom: 1,
+    renderingType: mapsApi.RenderingType.VECTOR
+  });
+  const canvasSize = {width: 400, height: 200};
+  const spies = [
+    vi.spyOn(map, '_addOverlay').mockImplementation(mapOverlay => {
+      map._overlays.add(mapOverlay);
+    }),
+    vi.spyOn(gl.canvas, 'clientWidth', 'get').mockImplementation(() => canvasSize.width),
+    vi.spyOn(gl.canvas, 'clientHeight', 'get').mockImplementation(() => canvasSize.height)
+  ];
+  const overlay = new GoogleMapsOverlay({interleaved: true, layers: []});
+
+  try {
+    overlay.setMap(map);
+    overlay._positioningOverlay.onAdd();
+    overlay._overlay.onContextRestored({gl});
+    const deck = overlay._deck;
+    await expect.poll(() => deck.isInitialized).toBe(true);
+
+    overlay._overlay.onDraw({gl, transformer: map.transformer});
+    expect([deck.width, deck.height], "Google's canvas size").toEqual([400, 200]);
+    const {projectionMatrix} = deck.props.viewState;
+    expect(projectionMatrix[5] / projectionMatrix[0], 'aspect ratio').toBeCloseTo(2);
+
+    Object.assign(canvasSize, {width: 500, height: 400});
+    overlay._overlay.onDraw({gl, transformer: map.transformer});
+    expect([deck.width, deck.height], 'canvas resized').toEqual([500, 400]);
+
+    // A canvas hidden with the map has no layout size
+    Object.assign(canvasSize, {width: 0, height: 0});
+    overlay._overlay.onDraw({gl, transformer: map.transformer});
+    expect([deck.width, deck.height], 'map size').toEqual([500, 400]);
+  } finally {
+    finalizeOverlay(overlay);
+    spies.forEach(spy => spy.mockRestore());
+  }
+});
+
 test('GoogleMapsOverlay#non-interleaved context', async () => {
   const map = new mapsApi.Map({
     width: 1,

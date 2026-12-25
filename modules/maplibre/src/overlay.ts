@@ -457,13 +457,25 @@ export default class MapLibreOverlay implements IControl {
     }
   };
 
+  /** Sizes the overlaid container with the map's canvas, the size the map draws at. */
   private _updateContainerSize = () => {
     if (this._map && this._container) {
-      const {clientWidth, clientHeight} = this._map.getContainer();
+      const {clientWidth, clientHeight} = this._map.getCanvas();
       Object.assign(this._container.style, {
         width: `${clientWidth}px`,
         height: `${clientHeight}px`
       });
+      // The map draws at this size in this frame, before Deck's canvas observes it (#11668).
+      // Only Deck's own canvas fills this container; the canvas of a `device` prop keeps its size.
+      if (this._props.device === undefined) {
+        // A canvas without a size waits for its measurement, which also sizes its drawing buffer.
+        // Skip a hidden map's zero size: the map can be shown before the canvas is measured.
+        const canvasContext = this._deck?.getCanvasContext();
+        const sizes = [clientWidth, clientHeight, ...(canvasContext?.getCSSSize() || [])];
+        if (sizes.every(size => size > 0)) {
+          canvasContext?.setCSSSize(clientWidth, clientHeight);
+        }
+      }
     }
   };
 
@@ -484,6 +496,8 @@ export default class MapLibreOverlay implements IControl {
     const deck = this._deck;
     const map = this._map;
     if (deck && map) {
+      // An app's `resize` listener can redraw the map before this overlay's listener runs
+      this._updateContainerSize();
       deck.setProps({
         views: this._getViews(map),
         viewState: getMapLibreViewState(map)

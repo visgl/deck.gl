@@ -12,6 +12,7 @@ import {
   checkFixture,
   Fixture,
   INTEGRATIONS,
+  nextFrame,
   setViewportSize,
   settle,
   type FixtureOptions,
@@ -86,12 +87,78 @@ const SCENARIOS: Scenario[] = [
     }
   },
   {
+    name: 'hidden and shown before the next frame',
+    issues: '#11668',
+    integrations: ['mapbox-overlaid', 'maplibre-overlaid'],
+    async run(fixture) {
+      const map = fixture.map!;
+      // Mapbox GL JS sizes a hidden map to 400x300, so start from another size.
+      fixture.resize(521, 389);
+      await settle();
+      fixture.container.style.display = 'none';
+      map.resize();
+      fixture.resize(480, 360);
+      fixture.container.style.display = 'block';
+      map.resize();
+      // The map draws at this size next. No observer has run, so nothing else has told Deck.
+      const {clientWidth, clientHeight} = map.getCanvas();
+      const deck = fixture.getDeck()!;
+      expect([deck.width, deck.height]).toEqual([clientWidth, clientHeight]);
+      await settle();
+    }
+  },
+  {
     name: 'mounted while hidden, then shown',
     issues: '#10076 #10599 #10842',
     options: {hidden: true},
     async run(fixture) {
       fixture.container.style.display = 'block';
       await fixture.waitForDeck();
+    }
+  },
+  {
+    name: 'every draw during resizes and a drag matches the map',
+    issues: '#11668',
+    integrations: MAP_INTEGRATIONS,
+    async run(fixture) {
+      const stopRecording = fixture.recordDraws();
+      for (const [width, height] of [
+        [523, 317],
+        [611, 401]
+      ]) {
+        fixture.resize(width, height);
+        await settle();
+      }
+      // A drag resizes once per frame.
+      for (let step = 1; step <= 20; step++) {
+        fixture.resize(400 + 7 * step, 300 + 3 * step);
+        await nextFrame();
+      }
+      await settle();
+      stopRecording();
+    }
+  },
+  {
+    name: 'an earlier resize listener redraws the map',
+    issues: '#11668',
+    // Mapbox GL JS has no public method that draws at once
+    integrations: ['maplibre-overlaid', 'maplibre-interleaved'],
+    async run(fixture) {
+      // The app's listener runs before the overlay's, so it draws before the overlay hears of the
+      // new size.
+      fixture.removeOverlay();
+      const redrawMap = () => {
+        fixture.map!.redraw();
+      };
+      fixture.map!.on('resize', redrawMap);
+      fixture.addOverlay();
+      await fixture.waitForDeck();
+      const stopRecording = fixture.recordDraws();
+      fixture.resize(521, 389);
+      fixture.map!.resize();
+      await settle();
+      stopRecording();
+      fixture.map!.off('resize', redrawMap);
     }
   },
   {
@@ -162,6 +229,33 @@ const SCENARIOS: Scenario[] = [
     issues: '#10703 #10909',
     async run(fixture) {
       fixture.host.style.zoom = '2';
+      await settle();
+    }
+  },
+  {
+    name: 'map with a border resizes',
+    issues: '#11668',
+    integrations: MAP_INTEGRATIONS,
+    // Mapbox GL JS includes the border in the map's size
+    options: {sizeFromMapCanvas: true},
+    async run(fixture) {
+      Object.assign(fixture.container.style, {boxSizing: 'border-box', border: '12px solid gray'});
+      const stopRecording = fixture.recordDraws();
+      fixture.resize(521, 389);
+      await settle();
+      stopRecording();
+    }
+  },
+  {
+    name: 'map resizes under a CSS zoom',
+    issues: '#11668 #10703',
+    integrations: MAP_INTEGRATIONS,
+    // Mapbox GL JS includes the zoom in the map's size
+    options: {sizeFromMapCanvas: true},
+    async run(fixture) {
+      fixture.host.style.zoom = '1.25';
+      // Whole pixels once zoomed: 650x485
+      fixture.resize(520, 388);
       await settle();
     }
   }

@@ -49,6 +49,11 @@ export type FixtureOptions = {
   height?: number;
   /** Create the fixture inside a `display: none` container. */
   hidden?: boolean;
+  /**
+   * Check sizes against the map's canvas instead of the container. For cases where the two differ,
+   * such as a container with a border.
+   */
+  sizeFromMapCanvas?: boolean;
 };
 
 /** The view state every fixture starts at. */
@@ -123,7 +128,7 @@ function releaseFixtureContexts(): void {
 /** One deck.gl integration mounted in a container, with the operations scenarios use. */
 export class Fixture {
   /** The options, with defaults applied. */
-  readonly options: Required<Omit<FixtureOptions, 'hidden'>> & {hidden: boolean};
+  readonly options: Required<FixtureOptions>;
   /** The element whose size the app controls. Scenarios resize it. */
   readonly container: HTMLDivElement;
   /** Holds `container`; scenarios can reparent `container` into another host. */
@@ -138,6 +143,8 @@ export class Fixture {
   markers: [number, number][] = [];
   /** Errors that Deck reported through `onError`. */
   readonly errors: string[] = [];
+  /** Draws at a size other than the map's, recorded by `recordDraws`. */
+  readonly drawFailures: string[] = [];
 
   /** Creates the container and adds it to the page. Call `create` to mount the integration. */
   constructor(options: FixtureOptions) {
@@ -148,6 +155,7 @@ export class Fixture {
       width: 400,
       height: 300,
       hidden: false,
+      sizeFromMapCanvas: false,
       ...options
     };
     this.host = document.createElement('div');
@@ -345,6 +353,46 @@ export class Fixture {
     Object.assign(this.container.style, {width: `${width}px`, height: `${height}px`});
   }
 
+  /**
+   * Checks each Deck draw until the returned function is called: Deck must draw at the size the map
+   * draws at in the same frame (#11668). Failures go in `drawFailures`. Both maps size their camera
+   * and their canvas together, in `map.resize()`, so the canvas has the size of the current frame.
+   * @returns Stops recording.
+   */
+  recordDraws(): () => void {
+    const deck = this.getDeck()!;
+    const mapCanvas = this.map!.getCanvas();
+    const {onAfterRender} = deck.props;
+    let draw = 0;
+    deck.setProps({
+      onAfterRender: context => {
+        draw++;
+        const {clientWidth: width, clientHeight: height} = mapCanvas;
+        const canvasContext = (
+          deck as unknown as {device: Device}
+        ).device.getDefaultCanvasContext();
+        const [cssWidth, cssHeight] = canvasContext.getCSSSize();
+        const sizes = [deck.width, deck.height, cssWidth, cssHeight];
+        // The first few are enough to see the pattern.
+        if (
+          sizes.join() !== [width, height, width, height].join() &&
+          this.drawFailures.length < 3
+        ) {
+          this.drawFailures.push(
+            `draw ${draw} at ${deck.width}x${deck.height} (canvas context ${cssWidth}x${cssHeight}), map ${width}x${height}`
+          );
+        }
+        onAfterRender?.(context);
+      }
+    });
+    return () => deck.setProps({onAfterRender});
+  }
+
+  /** The element whose layout size deck.gl must match. */
+  getSizeElement(): HTMLElement {
+    return this.map && this.options.sizeFromMapCanvas ? this.map.getCanvas() : this.container;
+  }
+
   /** The canvas that holds deck.gl's pixels. */
   getRenderCanvas(): HTMLCanvasElement {
     if (this.interleaved) return this.map!.getCanvas();
@@ -411,7 +459,9 @@ export function checkFixture(fixture: Fixture): string[] {
   if (!deck?.isInitialized) {
     return ['Deck is not initialized'];
   }
-  const {clientWidth: cssWidth, clientHeight: cssHeight} = fixture.container;
+  const sizeElement = fixture.getSizeElement();
+  const {clientWidth: cssWidth, clientHeight: cssHeight} = sizeElement;
+  fixture.drawFailures.forEach(fail);
 
   // 1. Deck's size and viewport follow the container.
   const viewport = deck.getViewports()[0];
@@ -425,7 +475,7 @@ export function checkFixture(fixture: Fixture): string[] {
   // 2. The canvas covers the container.
   const canvas = fixture.getRenderCanvas();
   const canvasRect = canvas.getBoundingClientRect();
-  const containerRect = fixture.container.getBoundingClientRect();
+  const containerRect = sizeElement.getBoundingClientRect();
   if (
     Math.abs(canvasRect.left - containerRect.left) > 0.5 ||
     Math.abs(canvasRect.top - containerRect.top) > 0.5 ||

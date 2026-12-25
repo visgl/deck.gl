@@ -567,6 +567,38 @@ test('Deck#canvas context resize drives Deck dimensions', async () => {
   }
 });
 
+test('Deck#host canvas size applies before the canvas context observes it', async () => {
+  // A basemap resizes and draws in one frame, before ResizeObserver callbacks run (#11668).
+  const resizeEvents: Array<{width: number; height: number}> = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    viewState: {longitude: 0, latitude: 0, zoom: 0},
+    layers: [],
+    onResize: dimensions => resizeEvents.push(dimensions)
+  });
+
+  await waitForRender(deck);
+  // @ts-expect-error testing private field
+  const canvasContext: CanvasContext = deck._canvasContext;
+  // The canvas context is the shared test device's. Restore its size for the tests that follow.
+  const initialCSSSize = canvasContext.getCSSSize();
+
+  try {
+    resizeEvents.length = 0;
+    canvasContext.setCSSSize(23, 29);
+    expect([deck.width, deck.height], 'Deck takes the host size').toEqual([23, 29]);
+    expect(resizeEvents, 'onResize fires once').toEqual([{width: 23, height: 29}]);
+
+    canvasContext.setCSSSize(23, 29);
+    expect(resizeEvents.length, 'the same size does not fire onResize again').toBe(1);
+  } finally {
+    canvasContext.setCSSSize(...initialCSSSize);
+    deck.finalize();
+  }
+});
+
 webglTest('Deck#reattached context syncs a drawing buffer resized while detached', async () => {
   // A map with `reuseMaps` keeps its context between mounts. If its canvas is resized while no
   // overlay is attached, the next Deck must not keep the stale drawing buffer size (#10688).

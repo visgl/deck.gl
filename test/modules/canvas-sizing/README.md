@@ -56,17 +56,22 @@ scenarios on the integrations whose canvas Deck owns.
 | window resizes | all | #9666 #9803 |
 | hidden, resized, then shown | all | #9856 #10076 |
 | mounted while hidden, then shown | all | #10076 #10599 #10842 |
+| every draw during resizes and a drag matches the map | maps | #11668 |
+| an earlier resize listener redraws the map | MapLibre | #11668 |
 | overlay re-added after the map resized without it | maps | #10688 |
 | map container moved to a larger host, then overlay re-added (`reuseMaps`) | maps | #10688 |
 | overlay removed and re-added in the same tick (StrictMode) | maps | #10681 |
 | Deck recreated on the same container | `deck`, `deck-canvas` | #10688 #11220 |
 | fractional zoom with pitch and bearing | maps | #10173 |
 | CSS zoom on an ancestor | all | #10703 #10909 |
+| map with a border resizes | maps | #11668 |
+| map resizes under a CSS zoom | maps | #11668 #10703 |
 
 **Checks** after every scenario (`checkFixture`). No scenario asks Deck to redraw, so a frame
 that is stale after a change fails.
 
-1. Deck's size and its viewport match the container's CSS size.
+1. Deck's size and its viewport match the container's CSS size. Mapbox GL JS adds the container's
+   border and CSS `zoom` to the map's size, so the last two scenarios compare with the map's canvas.
 2. The rendering canvas covers the container exactly.
 3. The drawing buffer matches the canvas, at the expected pixel ratio: the map's ratio when
    interleaved, `css-dpr` when overlaid (#10370), and device pixels, CSS zoom included, for Deck alone.
