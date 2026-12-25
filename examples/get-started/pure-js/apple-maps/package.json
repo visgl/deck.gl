@@ -9,8 +9,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@deck.gl/core": "^10.0.0-rc.1",
-    "@deck.gl/layers": "^10.0.0-rc.1"
+    "@deck.gl/core": "^10.0.0",
+    "@deck.gl/layers": "^10.0.0"
   },
   "devDependencies": {
     "@types/apple-mapkit-js": "^5.50.0",
