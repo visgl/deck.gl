@@ -83,7 +83,7 @@ new ScatterplotLayer({
 
 ### Projections
 
-<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.webp?raw=true" alt="A world map of earthquakes changing from Web Mercator through other projections to a polar map of Antarctica, and back" />
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-projections.webp?raw=true" alt="A world map of earthquakes changing from Web Mercator through other projections to a polar map of Antarctica, and back. The name and crs of each projection are shown." />
 
 - [`_CustomProjectionView`](./api-reference/core/custom-projection-view.md) (experimental) draws
   longitude and latitude data in a planar projection, given as an EPSG code, a PROJ string, WKT or
@@ -103,6 +103,10 @@ new ScatterplotLayer({
   `SunLight` to cast soft shadows from that light, on WebGPU and WebGL2 and on `GlobeView`.
 
 ```js
+import {
+  _SunLight as SunLight
+} from '@deck.gl/core';
+
 new SunLight({
   timestamp: Date.UTC(2026, 5, 21, 10),
   castShadows: true
@@ -111,7 +115,7 @@ new SunLight({
 
 ### React
 
-<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-react.webp?raw=true" alt="A map of San Francisco gaining a layer, a label or a widget as each JSX element is added" />
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-react.webp?raw=true" alt="A map of San Francisco gaining towers of street trees, trains, buildings with shadows, and fog as each JSX component is added" />
 
 `@deck.gl/react` is a React renderer: layers, views, widgets and effects are React elements. It
 requires React 19. To move from the previous API, see
@@ -139,6 +143,8 @@ requires React 19. To move from the previous API, see
   view's camera without props.
 
 ### Views
+
+<img className="feature-loop" loading="lazy" src="https://github.com/visgl/deck.gl-data/blob/master/images/whats-new/v10-globe.webp?raw=true" alt="Satellites rising from a turning globe to the heights of their orbits, and settling back" />
 
 - [`GlobeView`](./api-reference/core/globe-view.md), `GlobeViewport` and `GlobeController` are no
   longer experimental. Import them without the underscore.
@@ -251,7 +257,7 @@ These examples from other vis.gl projects use deck.gl v10.
 
 - The [deck.gl examples](/examples) load Arrow and Parquet data and style it with SQL accessors.
 
-_Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston and Manhattan buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), Natural Earth (land)._
+_Data in the images above: © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap (Boston, Manhattan and San Francisco buildings, map and globe), NOAA GFS (wind), USGS (earthquakes and aerial imagery), DataSF (street trees), CelesTrak (satellites), Natural Earth (land)._
 
 ---
 
