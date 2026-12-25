@@ -22,6 +22,23 @@ registerLoaders(GLTFLoader);
 
 import {meshSampleData} from 'deck.gl-test/data';
 
+/** Fetches a remote model, retrying because GitHub sometimes answers with a 503. */
+async function fetchWithRetry(url: string, options?: RequestInit): Promise<Response> {
+  const maxAttempts = 5;
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url, options).catch(() => null);
+    if (response?.ok) {
+      return response;
+    }
+    if (attempt === maxAttempts) {
+      throw new Error(
+        `${url} failed ${maxAttempts} times (${response?.status ?? 'network error'})`
+      );
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
+  }
+}
+
 /** Indexed triangles with `POSITION` and `NORMAL` attributes, such as a luma.gl `Geometry`. */
 type TriangleMesh = {
   attributes: Record<string, {value?: ArrayLike<number> & ArrayBufferView} | undefined>;
@@ -212,7 +229,9 @@ const testCases = [
       new ScenegraphLayer({
         id: `scenegraph-layer-${lighting}`,
         data: meshSampleData,
-        scenegraph: '/test/data/duck/duck.glb',
+        scenegraph:
+          'https://raw.githubusercontent.com/visgl/deck.gl-data/master/formats/gltf/duck/duck.glb',
+        loadOptions: {core: {fetch: fetchWithRetry}},
         coordinateOrigin: [-122.45, 37.75, 0],
         coordinateSystem: 'lnglat-offsets',
         getPosition: d => [d.position[0] / 1e5, d.position[1] / 1e5, 10],
