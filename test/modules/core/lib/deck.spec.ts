@@ -808,15 +808,17 @@ test('Deck#idle frames do not submit', async () => {
   });
 
   const submitSpy = vi.spyOn(device, 'submit');
-  await sleep(200);
-  expect(submitSpy, 'idle frames submit').not.toHaveBeenCalled();
+  try {
+    await sleep(200);
+    expect(submitSpy, 'idle frames submit').not.toHaveBeenCalled();
 
-  deck.setProps({viewState: {longitude: 1, latitude: 0, zoom: 0}});
-  await sleep(200);
-  expect(submitSpy, 'drawn frame submits').toHaveBeenCalled();
-
-  submitSpy.mockRestore();
-  deck.finalize();
+    deck.setProps({viewState: {longitude: 1, latitude: 0, zoom: 0}});
+    await sleep(200);
+    expect(submitSpy, 'drawn frame submits').toHaveBeenCalled();
+  } finally {
+    submitSpy.mockRestore();
+    deck.finalize();
+  }
 });
 
 webglTest('Deck#rendering, picking, logging', async () => {

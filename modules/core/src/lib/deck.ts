@@ -728,7 +728,8 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   /**
    * Redraws if needed, or always when `reason` is given.
-   * @returns `true` if layers were drawn to the device in this call
+   * @returns `true` if Deck drew layers itself. `false` if no redraw was needed, or if
+   * `_customRender` handled it, even when that callback draws before it returns
    */
   private _redraw(reason?: string): boolean {
     if (!this.layerManager) {
@@ -1962,7 +1963,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
 
   // Callbacks
 
-  /** @returns `false` when nothing was drawn, so the animation loop skips an empty submit */
+  /** @returns `false` when Deck drew no layers itself, so the animation loop skips its submit */
   private _onRenderFrame(): boolean {
     this._getFrameStats();
 
