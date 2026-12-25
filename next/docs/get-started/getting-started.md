@@ -81,6 +81,8 @@ Draw the past month's earthquakes in a new project.
 
 Choose **JavaScript** or **React**. To skip the install, choose **HTML file**.
 
+To have a coding agent write the code, copy the prompt in [Use a coding agent](https://deck.gl/next/docs/get-started/use-a-coding-agent.md).
+
 ![Earthquakes as orange circles along Indonesia, the Philippines and Papua New Guinea](https://raw.githubusercontent.com/visgl/deck.gl-data/master/images/docs/get-started/earthquakes.webp)
 
 Magnitude 4.5 and up, in the month before December 23, 2026. `GeoJsonLayer`. USGS, Natural Earth.
