@@ -218,6 +218,11 @@ const LAYERS: Record<string, [() => Layer, number]> = {
   'TextLayer characters': [
     () => new TextLayer({...PROPS, getText: () => '█', getSize: 40, characterSet: '█'}),
     PICKED_INDEX
+  ],
+  // The view center is in the transparent middle of the letter
+  'TextLayer gap in a character': [
+    () => new TextLayer({...PROPS, getText: () => 'O', getSize: 80}),
+    PICKED_INDEX
   ]
 };
 
