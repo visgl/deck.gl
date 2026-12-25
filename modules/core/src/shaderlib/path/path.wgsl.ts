@@ -399,7 +399,7 @@ ${vertexEntry} {
     );
     let billboardPathLength = select(
       0.0,
-      length(currentDeltaCommon) * project.scale / (widthPixels * project.focalDistance),
+      length(currentDeltaCommon) * project.scale / widthPixels,
       widthPixels > 0.0
     );
 #endif
@@ -407,7 +407,7 @@ ${vertexEntry} {
       prevPositionScreen.xyz / prevPositionScreen.w,
       currPositionScreen.xyz / currPositionScreen.w,
       nextPositionScreen.xyz / nextPositionScreen.w,
-      project_pixel_size_to_clipspace(vec2<f32>(widthPixels, widthPixels)),
+      project_pixel_size_to_clipspace(vec2<f32>(widthPixels, widthPixels)) / project.focalDistance,
 #ifdef DASH_ENABLED
       billboardPathLength,
       billboardPathRange,

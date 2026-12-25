@@ -75,7 +75,7 @@ var offsetWidth = 1.0;
 #endif
 #ifdef DASH_ENABLED
   let strokeHalfWidth = halfWidth / offsetWidth;
-  let dashWidthPixels = max(select(strokeHalfWidth * project.scale, strokeHalfWidth * project.focalDistance, path.billboard != 0), 0.0001);
+  let dashWidthPixels = max(select(strokeHalfWidth * project.scale, strokeHalfWidth, path.billboard != 0), 0.0001);
   let strokeHalfWidthPixels = select(strokeHalfWidth * project.scale, strokeHalfWidth, path.billboard != 0);
   let dashUnitPixels = select(
     select(strokeHalfWidthPixels, 1.0, pathStyle.dashUnits == 1),

@@ -13,8 +13,7 @@
  *    managed attribute.
  * 2. **Screen pixels** — the common basis for reconciling flat and billboard extrusion.
  *    At the dash injection point, the pre-offset stroke half-width is in common units for a
- *    flat path but pixels for a billboarded path, whose conversion also includes
- *    `project.focalDistance`.
+ *    flat path but pixels for a billboarded path.
  * 3. **Half-widths along the path** — the units of `vDashSegment.x`, tested by the fragment
  *    shader. One unit spans `dashWidthPixels` screen pixels.
  *
@@ -69,9 +68,9 @@ strokeHalfWidth /= offsetWidth;
 #endif
 
 // How many screen pixels one unit of vDashSegment.x covers. Flat paths extrude in common space;
-// billboarded paths extrude in clip space, whose conversion also includes focalDistance.
+// billboarded paths extrude in normalized device coordinates using pixel widths.
 float dashWidthPixels = path.billboard
-  ? strokeHalfWidth * project.focalDistance
+  ? strokeHalfWidth
   : strokeHalfWidth * project.scale;
 float strokeHalfWidthPixels = path.billboard
   ? strokeHalfWidth

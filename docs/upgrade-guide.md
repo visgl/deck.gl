@@ -296,6 +296,10 @@ This applies if you use [`MaskExtension`](./api-reference/extensions/mask-extens
 `HeatmapLayer`. The mask now removes source points outside it, instead of clipping the rendered
 heatmap. To clip the rendered heatmap, set `maskByInstance: false`.
 
+#### Billboard path widths
+
+This applies if you use `PathLayer` with `billboard: true`. Billboard paths now draw at the requested width. They used to draw 1.5 times too wide in a default `MapView`. If you lowered `widthScale` or the widths to make up for it, restore them.
+
 #### `PathStyleExtension` shaders
 
 This applies if a custom shader injection reads `geometry.uv.y` in a `PathLayer` with
