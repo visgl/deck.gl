@@ -3,11 +3,12 @@
 // Copyright (c) vis.gl contributors
 
 import {test, expect, vi} from 'vitest';
-import {MapView, log} from '@deck.gl/core';
+import {MapView, TerrainController, log} from '@deck.gl/core';
 import ViewManager from '@deck.gl/core/lib/view-manager';
 import {equals} from '@math.gl/core/matrix';
 import {EventManager} from 'mjolnir.js';
 import type {CanvasContext} from '@luma.gl/core';
+import {Timeline} from '@luma.gl/engine';
 
 test('ViewManager#constructor', () => {
   const viewManager = new ViewManager({
@@ -170,6 +171,54 @@ test('ViewManager#controllers', () => {
     'controllers are deleted'
   ).toBeFalsy();
 });
+
+test.each(['move', 'drag', 'replace', 'finalize'])(
+  'TerrainController#ignores a pending center pick after %s',
+  async change => {
+    vi.useFakeTimers({toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame']});
+    const viewState = {longitude: -122, latitude: 38, zoom: 15, pitch: 50};
+    const onViewStateChange = vi.fn();
+    let resolvePick!: (result: {coordinate: number[]}) => void;
+    const pending = new Promise<{coordinate: number[]}>(resolve => {
+      resolvePick = resolve;
+    });
+    const pickPositionAsync = vi.fn(() => pending);
+    const viewManager = new ViewManager({
+      timeline: new Timeline(),
+      eventManager: null,
+      views: [new MapView({id: 'map', x: 10, width: 200, controller: {type: TerrainController}})],
+      viewState,
+      width: 400,
+      height: 300,
+      onViewStateChange,
+      pickPositionAsync
+    });
+    try {
+      vi.advanceTimersByTime(600);
+      expect(pickPositionAsync).toHaveBeenCalledExactlyOnceWith(110, 150, 'map');
+      if (change === 'move') {
+        viewManager.setProps({viewState: {...viewState, zoom: 16}});
+      } else if (change === 'drag') {
+        vi.spyOn(viewManager.controllers.map!, 'isDragging').mockReturnValue(true);
+      } else if (change === 'replace') {
+        viewManager.setProps({views: [new MapView({id: 'map', controller: true})]});
+      } else {
+        viewManager.finalize();
+      }
+      onViewStateChange.mockClear();
+      resolvePick({coordinate: [-122, 38, 100]});
+      await pending;
+      expect(onViewStateChange).not.toHaveBeenCalled();
+      if (change === 'replace' || change === 'finalize') {
+        vi.advanceTimersByTime(600);
+        expect(pickPositionAsync).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      viewManager.finalize();
+      vi.useRealTimers();
+    }
+  }
+);
 
 test('ViewManager#duplicate view ids', () => {
   const warn = vi.spyOn(log, 'warn').mockReturnValue(() => {});

@@ -8,7 +8,7 @@ import {webgl2Adapter} from '@luma.gl/core/webgl';
 import {webgpuAdapter} from '@luma.gl/core/webgpu';
 import {Geometry} from '@luma.gl/engine';
 import {GridLayer, HexagonLayer} from '@deck.gl/aggregation-layers';
-import {Deck, MapView} from '@deck.gl/core';
+import {Deck, MapView, TerrainController} from '@deck.gl/core';
 import type {Layer} from '@deck.gl/core';
 import {
   ArcLayer,
@@ -286,4 +286,42 @@ test('depthPicking#BitmapLayer in a tilted view on webgpu', async ({skip}) => {
     Math.abs(info.coordinate![2] - ALTITUDE),
     `picked height ${info.coordinate![2]} is within 2 m of the surface`
   ).toBeLessThan(2);
+});
+
+test('TerrainController#follows the center of a pitched mesh on WebGPU', async ({skip}) => {
+  if (!(await getWebGPUTestDevice())) return skip();
+  const errors: Error[] = [];
+  const deck = new Deck({
+    width: 400,
+    height: 400,
+    useDevicePixels: false,
+    deviceProps: {type: 'webgpu', adapters: [webgpuAdapter]},
+    views: new MapView({controller: {type: TerrainController}}),
+    initialViewState: {longitude: LONGITUDE, latitude: LATITUDE, zoom: 15, pitch: 50, bearing: 30},
+    layers: [
+      new MeshLayer({
+        id: 'terrain',
+        data: [0],
+        pickable: '3d',
+        coordinateSystem: 'meter-offsets',
+        coordinateOrigin: DATA[PICKED_INDEX],
+        getPosition: [0, 0, 0],
+        mesh: makeSquareMesh(500),
+        pbrMaterial: {pbrMetallicRoughness: {baseColorFactor: [1, 1, 1, 1]}}
+      })
+    ],
+    onError: error => errors.push(error)
+  });
+  try {
+    await expect
+      .poll(() => Math.abs((deck.getViewports()[0]?.position[2] ?? 0) - ALTITUDE), {
+        timeout: 10000
+      })
+      .toBeLessThan(2);
+    expect(errors).toEqual([]);
+  } finally {
+    const ownedDevice = deck['device'];
+    deck.finalize();
+    ownedDevice?.destroy();
+  }
 });

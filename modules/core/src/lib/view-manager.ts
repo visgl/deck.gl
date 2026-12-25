@@ -99,6 +99,12 @@ type ViewManagerProps<ViewsT extends ViewOrViews> = {
   onViewRemoved?: (viewId: string) => void;
   onError?: (error: Error) => void;
   pickPosition?: (x: number, y: number, viewId?: string) => {coordinate?: number[] | null} | null;
+  /** Request a deferred position query on the canvas assigned to this view. */
+  pickPositionAsync?: (
+    x: number,
+    y: number,
+    viewId: string
+  ) => Promise<{coordinate?: number[] | null} | null> | undefined;
   width?: number;
   height?: number;
   /** Resolve existing luma contexts, which own all canvas resize and pixel-size tracking. */
@@ -136,6 +142,8 @@ export default class ViewManager<ViewsT extends View[]> {
     y: number,
     viewId?: string
   ) => {coordinate?: number[] | null} | null;
+  /** Controller queries that can wait for a GPU readback. */
+  private _pickPositionAsync?: ViewManagerProps<ViewsT>['pickPositionAsync'];
   /** Context lookup supplied by Deck; context dimensions remain owned and observed by luma. */
   private _getCanvasContext?: CanvasContextResolver;
 
@@ -174,6 +182,7 @@ export default class ViewManager<ViewsT extends View[]> {
       onError: props.onError
     };
     this._pickPosition = props.pickPosition;
+    this._pickPositionAsync = props.pickPositionAsync;
     this._getCanvasContext = props.getCanvasContext;
 
     Object.seal(this);
@@ -342,6 +351,10 @@ export default class ViewManager<ViewsT extends View[]> {
 
     if ('pickPosition' in props) {
       this._pickPosition = props.pickPosition;
+    }
+
+    if ('pickPositionAsync' in props) {
+      this._pickPositionAsync = props.pickPositionAsync;
     }
 
     if ('eventManagers' in props) {
@@ -602,7 +615,8 @@ export default class ViewManager<ViewsT extends View[]> {
           viewState,
           ...this._getCanvasDimensions(view)
         }),
-      pickPosition: (x, y) => this._pickPosition?.(x, y, view.id)
+      pickPosition: (x, y) => this._pickPosition?.(x, y, view.id),
+      pickPositionAsync: (x, y) => this._pickPositionAsync?.(x, y, view.id)
     });
 
     return controller;
@@ -629,6 +643,7 @@ export default class ViewManager<ViewsT extends View[]> {
       // Create controller if not already existing or if the type of the
       // controller has changed.
       if (!controller || controller.constructor !== controllerProps.type) {
+        controller?.finalize();
         controller = this._createController(view, resolvedProps);
       }
       if (controller) {

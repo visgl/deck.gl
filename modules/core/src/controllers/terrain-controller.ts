@@ -5,7 +5,7 @@
 import MapController from './map-controller';
 import {MapState, MapStateProps} from './map-controller';
 import type {ControllerProps, InteractionState} from './controller';
-import type {MjolnirGestureEvent, MjolnirWheelEvent} from 'mjolnir.js';
+import {deepEqual} from '../utils/deep-equal';
 
 /**
  * Controller that extends MapController with terrain-aware behavior.
@@ -18,6 +18,8 @@ export default class TerrainController extends MapController {
   private _terrainAltitudeTarget?: number = undefined;
   /** rAF handle for periodic terrain altitude picking */
   private _pickFrameId: number | null = null;
+  /** Only one center readback may be in flight. */
+  private _pickPending = false;
   /** Timestamp of last pick */
   private _lastPickTime: number = 0;
 
@@ -35,34 +37,12 @@ export default class TerrainController extends MapController {
     // synchronous GPU readbacks. rAF naturally pauses when tab is backgrounded.
     if (this._pickFrameId === null) {
       const loop = () => {
-        const now = Date.now();
-        if (now - this._lastPickTime > 500 && !this.isDragging()) {
-          this._lastPickTime = now;
-          this._pickTerrainCenterAltitude();
-          // On first successful pick, rebase viewport to terrain altitude.
-          // Runs from rAF (outside React render) so onViewStateChange won't loop.
-          if (this._terrainAltitude === undefined && this._terrainAltitudeTarget !== undefined) {
-            this._terrainAltitude = this._terrainAltitudeTarget;
-            const controllerState = new this.ControllerState({
-              makeViewport: this.makeViewport,
-              ...this.props,
-              ...this.state
-            } as any);
-            const rebaseProps = this._rebaseViewport(this._terrainAltitudeTarget, controllerState);
-            if (rebaseProps) {
-              // Build a controllerState that includes the rebase adjustments so
-              // internal state matches the rebased viewState after React round-trip.
-              const rebasedState = new this.ControllerState({
-                makeViewport: this.makeViewport,
-                ...this.props,
-                ...this.state,
-                ...rebaseProps
-              } as any);
-              super.updateViewport(rebasedState);
-            }
-          }
-        }
         this._pickFrameId = requestAnimationFrame(loop);
+        const now = Date.now();
+        if (now - this._lastPickTime > 500 && !this._pickPending && !this.isDragging()) {
+          this._lastPickTime = now;
+          void this._pickTerrainCenterAltitude();
+        }
       };
       this._pickFrameId = requestAnimationFrame(loop);
     }
@@ -101,14 +81,40 @@ export default class TerrainController extends MapController {
     super.updateViewport(newControllerState, extraProps, interactionState);
   }
 
-  private _pickTerrainCenterAltitude(): void {
-    if (!this.pickPosition) {
+  /** Pick the center outside React render so the initial rebase can update view state. */
+  private async _pickTerrainCenterAltitude(): Promise<void> {
+    const props = this.props;
+    const x = props.x + props.width / 2;
+    const y = props.y + props.height / 2;
+    const pending = this.pickPositionAsync?.(x, y);
+    let altitude: number | undefined;
+    if (pending) {
+      this._pickPending = true;
+      try {
+        altitude = (await pending)?.coordinate?.[2];
+      } finally {
+        this._pickPending = false;
+      }
+      // The camera may have moved or the controller may have been removed during readback.
+      if (this._pickFrameId === null || !deepEqual(this.props, props, 2) || this.isDragging()) {
+        return;
+      }
+    } else {
+      altitude = this.pickPosition?.(x, y)?.coordinate?.[2];
+    }
+    if (altitude === undefined || !Number.isFinite(altitude)) {
       return;
     }
-    const {x, y, width, height} = this.props;
-    const pickResult = this.pickPosition(x + width / 2, y + height / 2);
-    if (pickResult?.coordinate && pickResult.coordinate.length >= 3) {
-      this._terrainAltitudeTarget = pickResult.coordinate[2];
+    this._terrainAltitudeTarget = altitude;
+    if (this._terrainAltitude !== undefined) {
+      return;
+    }
+    this._terrainAltitude = altitude;
+    const state = {makeViewport: this.makeViewport, ...props, ...this.state};
+    const rebaseProps = this._rebaseViewport(altitude, new this.ControllerState(state as any));
+    if (rebaseProps) {
+      // Keep internal state consistent with the rebased view after a React round-trip.
+      super.updateViewport(new this.ControllerState({...state, ...rebaseProps} as any));
     }
   }
 

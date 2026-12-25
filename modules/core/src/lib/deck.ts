@@ -969,13 +969,35 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       return null;
     }
 
-    return this.pickObject({
+    return this.pickObject(this._getControllerPickOptions(x, y, viewId));
+  }
+
+  /** Allow periodic controller queries to wait for depth while gesture handlers stay synchronous. */
+  private _pickPositionAsyncForController(x: number, y: number, viewId: string) {
+    if (this._getInternalPickingMode() !== 'async') {
+      return undefined;
+    }
+    return this.pickObjectAsync(this._getControllerPickOptions(x, y, viewId)).then(
+      // An overlapping view can cover this controller's center on the same canvas.
+      info => (info?.viewport?.id === viewId ? info : null),
+      error => {
+        if (this.isInitialized) {
+          this.props.onError?.(error);
+        }
+        return null;
+      }
+    );
+  }
+
+  /** Sample the exact controller position on the view's presentation canvas. */
+  private _getControllerPickOptions(x: number, y: number, viewId?: string) {
+    return {
       x,
       y,
       radius: 0,
       unproject3D: true,
       canvasId: viewId ? this.viewManager?.getCanvasId(viewId) : undefined
-    });
+    };
   }
 
   /** Experimental
@@ -1823,6 +1845,7 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
       onViewRemoved: viewId => this.layerManager?.projectionScaleResources.delete(viewId),
       onError: error => this.props.onError?.(error),
       pickPosition: this._pickPositionForController.bind(this),
+      pickPositionAsync: this._pickPositionAsyncForController.bind(this),
       views: this._getViews(),
       viewState: this._getViewState(),
       width: this.width,
