@@ -203,6 +203,57 @@ test('ViewManager keeps the top view first when its controller type changes', ()
   }
 });
 
+test.each([100, 150])(
+  'TerrainController#keeps the camera stable when a recreated controller samples %i m',
+  async altitude => {
+    vi.useFakeTimers({toFake: ['Date', 'requestAnimationFrame', 'cancelAnimationFrame']});
+    const main = new MapView({id: 'main', controller: {type: TerrainController}});
+    const inset = {id: 'inset', width: 50, height: 50};
+    const initial = {longitude: 0, latitude: 0, zoom: 15, pitch: 50};
+    const onViewStateChange = vi.fn();
+    const pickPositionAsync = vi.fn(async (x: number, y: number, viewId: string) =>
+      viewId === 'main' ? {coordinate: [0, 0, 100]} : null
+    );
+    const viewManager = new ViewManager({
+      timeline: new Timeline(),
+      views: [main, new MapView({...inset, controller: {type: TerrainController}})],
+      viewState: {main: initial, inset: initial},
+      width: 400,
+      height: 300,
+      onViewStateChange,
+      pickPositionAsync
+    });
+    try {
+      onViewStateChange.mockClear();
+      await vi.advanceTimersByTimeAsync(20);
+      const rebased = onViewStateChange.mock.calls[0][0].viewState;
+      expect(rebased.position).toEqual([0, 0, 100]);
+
+      // Changing the inset's controller recreates the lower controller to keep event order.
+      viewManager.setProps({
+        views: [main, new MapView({...inset, controller: true})],
+        viewState: {main: rebased, inset: initial}
+      });
+      const cameraZ = viewManager.getViewport('main')!.cameraPosition[2];
+      onViewStateChange.mockClear();
+      pickPositionAsync.mockClear().mockResolvedValue({coordinate: [0, 0, altitude]});
+      await vi.advanceTimersByTimeAsync(20);
+      expect(pickPositionAsync).toHaveBeenCalledExactlyOnceWith(200, 150, 'main');
+      if (altitude === 100) {
+        expect(onViewStateChange).not.toHaveBeenCalled();
+      } else {
+        const next = onViewStateChange.mock.calls[0][0].viewState;
+        expect(next.position).toEqual([0, 0, altitude]);
+        viewManager.setProps({viewState: {main: next, inset: initial}});
+        expect(viewManager.getViewport('main')!.cameraPosition[2]).toBeCloseTo(cameraZ, 8);
+      }
+    } finally {
+      viewManager.finalize();
+      vi.useRealTimers();
+    }
+  }
+);
+
 test.each(['move', 'drag', 'replace', 'finalize', 'equal bounds'])(
   'TerrainController#handles a pending center pick after %s',
   async change => {

@@ -119,32 +119,33 @@ export default class TerrainController extends MapController {
     }
   }
 
-  /**
-   * Compute viewport adjustments to keep the view visually the same
-   * when shifting position to [0, 0, altitude].
-   */
+  /** Keep the camera in place when moving the current target to the sampled altitude. */
   private _rebaseViewport(
     altitude: number,
     newControllerState: MapState
   ): Record<string, any> | null {
     const viewportProps = newControllerState.getViewportProps();
-    const oldViewport = this.makeViewport({...viewportProps, position: [0, 0, 0]});
-    const oldCameraPos = oldViewport.cameraPosition;
-
-    const centerZOffset = altitude * oldViewport.distanceScales.unitsPerMeter[2];
-    const cameraHeightAboveOldCenter = oldCameraPos[2];
-    const newCameraHeightAboveCenter = cameraHeightAboveOldCenter - centerZOffset;
-    if (newCameraHeightAboveCenter <= 0) {
+    // A recreated controller can receive a view state already adjusted to the terrain.
+    const [x, y, currentAltitude] = viewportProps.position || [0, 0, 0];
+    if (altitude === currentAltitude) {
       return null;
     }
 
-    const zoomDelta = Math.log2(cameraHeightAboveOldCenter / newCameraHeightAboveCenter);
-    const newZoom = viewportProps.zoom + zoomDelta;
+    const oldViewport = this.makeViewport(viewportProps);
+    const cameraZ = oldViewport.cameraPosition[2];
+    const oldHeight = cameraZ - oldViewport.center[2];
+    const newHeight = cameraZ - altitude * oldViewport.distanceScales.unitsPerMeter[2];
+    if (oldHeight <= 0 || newHeight <= 0) {
+      return null;
+    }
 
+    const zoomDelta = Math.log2(oldHeight / newHeight);
+    const newZoom = viewportProps.zoom + zoomDelta;
+    const position = [x, y, altitude];
     const newViewport = this.makeViewport({
       ...viewportProps,
       zoom: newZoom,
-      position: [0, 0, altitude]
+      position
     });
     const {width, height} = viewportProps;
     const screenCenter: [number, number] = [width / 2, height / 2];
@@ -155,7 +156,7 @@ export default class TerrainController extends MapController {
       typeof newViewport.panByPosition3D === 'function'
     ) {
       const adjusted = newViewport.panByPosition3D(worldPoint, screenCenter);
-      return {position: [0, 0, altitude], zoom: newZoom, ...adjusted};
+      return {position, zoom: newZoom, ...adjusted};
     }
     return null;
   }
