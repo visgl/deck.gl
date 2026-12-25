@@ -109,6 +109,8 @@ Draw the past month's earthquakes in a new project.
 
 Choose **JavaScript** or **React**. To skip the install, choose **HTML file**.
 
+To have a coding agent write the code, copy the prompt in [Use a coding agent](./use-a-coding-agent.md).
+
 </div>
 <figure>
 
