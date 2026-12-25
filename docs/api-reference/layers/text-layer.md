@@ -87,7 +87,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {} from '@deck.gl/layers';
+import {TextLayer} from '@deck.gl/react/layers';
 import type {PickingInfo} from '@deck.gl/core';
 
 type BartStation = {
@@ -96,29 +96,29 @@ type BartStation = {
 };
 
 function App() {
-  const layer = new TextLayer<BartStation>({
-    id: 'TextLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
-
-    getPosition: (d: BartStation) => d.coordinates,
-    getText: (d: BartStation) => d.name,
-    getAlignmentBaseline: 'center',
-    getColor: [255, 128, 0],
-    getSize: 16,
-    getTextAnchor: 'middle',
-    pickable: true
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    >
+      <TextLayer<BartStation>
+        id="TextLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json"
+        getPosition={(d: BartStation) => d.coordinates}
+        getText={(d: BartStation) => d.name}
+        getAlignmentBaseline="center"
+        getColor={[255, 128, 0]}
+        getSize={16}
+        getTextAnchor="middle"
+        pickable
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -146,10 +146,10 @@ new TextLayer<DataT>(...props: TextLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -629,7 +629,7 @@ Another way is to use the [FontFace](https://developer.mozilla.org/en-US/docs/We
 import {Deck} from '@deck.gl/core';
 import {TextLayer} from '@deck.gl/layers';
 
-const deckInstance = new Deck({...});
+const deckInstance = new Deck({/* ... */});
 renderLayers();
 
 async function renderLayers() {
@@ -655,14 +655,17 @@ async function renderLayers() {
 ```tsx
 import React, {useState, useEffect} from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {TextLayer} from '@deck.gl/layers';
+import {TextLayer} from '@deck.gl/react/layers';
 
 function App() {
   const [fontLoaded, setFontLoaded] = useState<boolean>(false);
 
   useEffect(() => {
     (async () => {
-      const font = new FontFace('Material Icons', 'url(https://fonts.gstatic.com/s/materialicons/v90/flUhRq6tzZclQEJ-Vdg-IuiaDsNcIhQ8tQ.woff2)');
+      const font = new FontFace(
+        'Material Icons',
+        'url(https://fonts.gstatic.com/s/materialicons/v90/flUhRq6tzZclQEJ-Vdg-IuiaDsNcIhQ8tQ.woff2)'
+      );
       // wait for font to be loaded
       await font.load();
       // add font to document
@@ -671,15 +674,16 @@ function App() {
     })();
   }, []);
 
-  const textLayer = fontLoaded && new TextLayer({
-    fontFamily: 'Material Icons',
-    // ...
-  });
-
-  return <DeckGL
-    // ...
-    layers={[textLayer]}
-  />;
+  return (
+    <DeckGL>
+      {fontLoaded && (
+        <TextLayer
+          fontFamily="Material Icons"
+          // ...
+        />
+      )}
+    </DeckGL>
+  );
 }
 ```
 

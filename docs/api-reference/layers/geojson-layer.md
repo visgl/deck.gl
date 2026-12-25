@@ -106,7 +106,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {GeoJsonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer} from '@deck.gl/react/layers';
 import type {Feature, Geometry} from 'geojson';
 
 type PropertiesType = {
@@ -115,38 +115,37 @@ type PropertiesType = {
 };
 
 function App() {
-  const layer = new GeoJsonLayer<PropertiesType>({
-    id: 'GeoJsonLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json',
-
-    stroked: false,
-    filled: true,
-    pointType: 'circle+text',
-    pickable: true,
-
-    getFillColor: [160, 160, 180, 200],
-    getLineColor: (f: Feature<Geometry, PropertiesType>): [number, number, number] => {
-      const hex = f.properties.color?.replace(/^#/, '');
-      if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
-      const rgb = parseInt(hex, 16);
-      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
-    },
-    getText: (f: Feature<Geometry, PropertiesType>) => f.properties.name,
-    getLineWidth: 20,
-    getPointRadius: 4,
-    getTextSize: 12
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}) => object?.properties.name ?? null}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}) => object?.properties.name ?? null}
+    >
+      <GeoJsonLayer<PropertiesType>
+        id="GeoJsonLayer"
+        data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart.geo.json"
+        stroked={false}
+        filled
+        pointType="circle+text"
+        pickable
+        getFillColor={[160, 160, 180, 200]}
+        getLineColor={(f: Feature<Geometry, PropertiesType>): [number, number, number] => {
+          const hex = f.properties.color?.replace(/^#/, '');
+          if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return [0, 0, 0];
+          const rgb = parseInt(hex, 16);
+          return [rgb >> 16, (rgb >> 8) & 255, rgb & 255];
+        }}
+        getText={(f: Feature<Geometry, PropertiesType>) => f.properties.name}
+        getLineWidth={20}
+        getPointRadius={4}
+        getTextSize={12}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -174,10 +173,10 @@ new GeoJsonLayer<FeaturePropertiesT>(...props: GeoJsonLayerProps<FeatureProperti
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -515,7 +514,7 @@ import type {BinaryPointFeature} from '@loaders.gl/core/schema';
 
 data.points = {
   type: 'Point',
-  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
+  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, /* ... */]), size: 2}, // Use size=2 for xy and size=3 for xyz
   // featureIds
   // globalFeatureIds
   // numericProps
@@ -532,8 +531,8 @@ import type {BinaryLineFeature} from '@loaders.gl/core/schema';
 
 data.lines = {
   type: 'LineString',
-  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
-  pathIndices: {value: new Uint16Array([0, 5, 7, ...]), size: 1}, // First line contains vertex 0-4, second line contains vertex 5-6, ...
+  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, /* ... */]), size: 2}, // Use size=2 for xy and size=3 for xyz
+  pathIndices: {value: new Uint16Array([0, 5, 7, /* ... */]), size: 1}, // First line contains vertex 0-4, second line contains vertex 5-6, ...
   // featureIds
   // globalFeatureIds
   // numericProps
@@ -549,9 +548,9 @@ Polygons are an extension of the idea introduced with lines, but instead of `pat
 import type {BinaryPolygonFeature} from '@loaders.gl/core/schema';
 
 data.polygons = {
-  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, ...]), size: 2}, // Use size=2 for xy and size=3 for xyz
-  polygonIndices: {value: new Uint16Array([0, 100, ...]), size: 1}, // First polygon contains vertex 0-99
-  primitivePolygonIndices: {value: new Uint16Array([0, 60, 80, 100, ...]), size: 1}, // First polygon has 2 holes, made of vertex 60-79 and vertex 80-99
+  positions: {value: new Float32Array([x0, y0, x1, y1, x2, y2, /* ... */]), size: 2}, // Use size=2 for xy and size=3 for xyz
+  polygonIndices: {value: new Uint16Array([0, 100, /* ... */]), size: 1}, // First polygon contains vertex 0-99
+  primitivePolygonIndices: {value: new Uint16Array([0, 60, 80, 100, /* ... */]), size: 1}, // First polygon has 2 holes, made of vertex 60-79 and vertex 80-99
   // featureIds
   // globalFeatureIds
   // numericProps
@@ -570,7 +569,7 @@ data.points = {
   // featureIds
   // globalFeatureIds
   // numericProps
-  properties: [{name: 'A'}, {name: 'B'}, ...]
+  properties: [{name: 'A'}, {name: 'B'}, /* ... */]
 } as BinaryPointFeature
 ```
 
@@ -583,7 +582,7 @@ data.points = {
   // featureIds
   // globalFeatureIds
   numericProps: {
-    population: {value: new Float32Array([value0, value1, ...]), size: 1}
+    population: {value: new Float32Array([value0, value1, /* ... */]), size: 1}
   },
   // properties
  } as BinaryPointFeature
@@ -664,7 +663,7 @@ In order to pass [pass attributes directly](../../developer-guide/performance.md
   lines: {
     // ...
     attributes: {
-      getWidth: {value: new Float32Array([1, 2, 3, ....]), size: 1}
+      getWidth: {value: new Float32Array([1, 2, 3, /* ... */]), size: 1}
     }
   }
 }

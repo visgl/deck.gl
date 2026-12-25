@@ -6,7 +6,7 @@
 import React from 'react';
 import {useState, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Map, type MapRef, type ViewStateChangeEvent} from 'react-map-gl/maplibre';
+import {Map, type ViewStateChangeEvent} from 'react-map-gl/maplibre';
 import {DeckGL} from '@deck.gl/react/maplibre';
 import {TextLayer} from '@deck.gl/react/layers';
 import {LoadingWidget} from '@deck.gl/react/widgets';
@@ -58,7 +58,6 @@ export default function App({
   fontSize?: number;
   mapStyle?: string;
 }) {
-  const [map, setMap] = useState<MapRef | null>(null);
   const [zoom, setZoom] = useState<number>(INITIAL_VIEW_STATE.zoom);
 
   const onMove = useCallback((event: ViewStateChangeEvent) => {
@@ -71,7 +70,6 @@ export default function App({
 
   return (
     <Map
-      ref={setMap}
       reuseMaps
       mapStyle={mapStyle}
       initialViewState={INITIAL_VIEW_STATE}
@@ -80,7 +78,7 @@ export default function App({
       touchPitch={false}
       onMove={onMove}
     >
-      <DeckGL map={map} device={device}>
+      <DeckGL device={device}>
         <LoadingWidget />
         <TextLayer<City, CollisionFilterExtensionProps<City>>
           id="world-cities"

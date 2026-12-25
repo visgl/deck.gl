@@ -46,7 +46,7 @@ export function makePathShaderWGSL({
       if (!picking_isColorValid(varyings.pathPickingColor)) { discard; }
       var extensionColor = vec4<f32>(varyings.pathPickingColor, 1.0);
       DECKGL_FILTER_COLOR(&extensionColor, fragmentGeometry);
-      return vec4<f32>(varyings.pathPickingColor, 1.0);
+      return picking_getFragmentOutput(varyings.pathPickingColor, varyings.position);
     }
   `,
   colorFilter = /* wgsl */ `
@@ -171,8 +171,8 @@ fn getLineJoinOffset(
 
   let rotationResult = project_needs_rotation(currPoint);
   if (path.billboard == 0 && rotationResult.needsRotation) {
-    deltaA3 = rotationResult.transform * deltaA3;
-    deltaB3 = rotationResult.transform * deltaB3;
+    deltaA3 = deltaA3 * rotationResult.transform;
+    deltaB3 = deltaB3 * rotationResult.transform;
   }
 
   let deltaA = deltaA3.xy / width;

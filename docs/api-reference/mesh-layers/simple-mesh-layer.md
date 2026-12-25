@@ -23,7 +23,7 @@ import {OBJLoader} from '@loaders.gl/scene/obj';
 
 const layer = new SimpleMeshLayer({
   id: 'SimpleMeshLayer',
-  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+  data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
   
   getColor: d => [Math.sqrt(d.exits), 140, 0],
   getOrientation: d => [0, Math.random() * 180, 0],
@@ -31,7 +31,8 @@ const layer = new SimpleMeshLayer({
   mesh: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj',
   sizeScale: 30,
   pickable: true,
-  loaders: [OBJLoader]
+  loaders: [OBJLoader],
+  loadOptions: {obj: {shape: 'mesh'}}
 });
 
 new Deck({
@@ -63,7 +64,7 @@ type BartStation = {
 
 const layer = new SimpleMeshLayer<BartStation>({
   id: 'SimpleMeshLayer',
-  data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
+  data: 'https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json',
   
   getColor: (d: BartStation) => [Math.sqrt(d.exits), 140, 0],
   getOrientation: (d: BartStation) => [0, Math.random() * 180, 0],
@@ -71,7 +72,8 @@ const layer = new SimpleMeshLayer<BartStation>({
   mesh: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj',
   sizeScale: 30,
   pickable: true,
-  loaders: [OBJLoader]
+  loaders: [OBJLoader],
+  loadOptions: {obj: {shape: 'mesh'}}
 });
 
 new Deck({
@@ -92,7 +94,7 @@ new Deck({
 ```tsx
 import React from 'react';
 import {DeckGL} from '@deck.gl/react';
-import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
+import {SimpleMeshLayer} from '@deck.gl/react/mesh-layers';
 import {OBJLoader} from '@loaders.gl/scene/obj';
 import type {PickingInfo} from '@deck.gl/core';
 
@@ -104,29 +106,30 @@ type BartStation = {
 };
 
 function App() {
-  const layer = new SimpleMeshLayer<BartStation>({
-    id: 'SimpleMeshLayer',
-    data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/bart-stations.json',
-    
-    getColor: (d: BartStation) => [Math.sqrt(d.exits), 140, 0],
-    getOrientation: (d: BartStation) => [0, Math.random() * 180, 0],
-    getPosition: (d: BartStation) => d.coordinates,
-    mesh: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj',
-    sizeScale: 30,
-    pickable: true,
-    loaders: [OBJLoader]
-  });
-
-  return <DeckGL
-    initialViewState={{
-      longitude: -122.4,
-      latitude: 37.74,
-      zoom: 11
-    }}
-    controller
-    getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
-    layers={[layer]}
-  />;
+  return (
+    <DeckGL
+      initialViewState={{
+        longitude: -122.4,
+        latitude: 37.74,
+        zoom: 11
+      }}
+      controller
+      getTooltip={({object}: PickingInfo<BartStation>) => object && object.name}
+    >
+      <SimpleMeshLayer<BartStation>
+        id="SimpleMeshLayer"
+        data="https://cdn.jsdelivr.net/gh/visgl/deck.gl-data@master/website/bart-stations.json"
+        getColor={(d: BartStation) => [Math.sqrt(d.exits), 140, 0]}
+        getOrientation={(d: BartStation) => [0, Math.random() * 180, 0]}
+        getPosition={(d: BartStation) => d.coordinates}
+        mesh="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/humanoid_quad.obj"
+        sizeScale={30}
+        pickable
+        loaders={[OBJLoader]}
+        loadOptions={{obj: {shape: 'mesh'}}}
+      />
+    </DeckGL>
+  );
 }
 ```
 
@@ -156,7 +159,7 @@ See [Using with Arrow](../../developer-guide/using-with-arrow.md) for column lay
 </Tabs>
 
 
-`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading meshes from standard formats. For example, the following code adds support for PLY files:
+`loaders.gl` offers a [category](https://loaders.gl/docs/specifications/category-mesh) of loaders for loading meshes from standard formats. Set the loader's `shape` option to `'mesh'`, the format this layer reads. For example, the following code adds support for PLY files:
 
 ```ts
 import {SimpleMeshLayer} from '@deck.gl/mesh-layers';
@@ -164,7 +167,8 @@ import {PLYLoader} from '@loaders.gl/pointclouds/ply';
 
 new SimpleMeshLayer({
   mesh: 'path/to/model.ply',
-  loaders: [PLYLoader]
+  loaders: [PLYLoader],
+  loadOptions: {ply: {shape: 'mesh'}}
 });
 ```
 
@@ -188,10 +192,10 @@ new SimpleMeshLayer<DataT>(...props: SimpleMeshLayerProps<DataT>[]);
 To use pre-bundled scripts:
 
 ```html
-<script src="https://unpkg.com/deck.gl@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 <!-- or -->
-<script src="https://unpkg.com/@deck.gl/core@^9.0.0/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/mesh-layers@^9.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/core@^10.0.0/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/mesh-layers@^10.0.0/dist.min.js"></script>
 ```
 
 ```js
@@ -212,10 +216,10 @@ The geometry to render for each data object. One of:
 - An URL to a mesh description file in a format supported by [loaders.gl](https://loaders.gl/docs/specifications/category-mesh). The appropriate loader will have to be registered via the loaders.gl `registerLoaders` function for this usage.
 - A luma.gl [Geometry](https://github.com/visgl/luma.gl/blob/8.5-release/modules/engine/docs/api-reference/geometry.md) instance
 - A luma.gl `GPUVectorGeometry` with shader inputs named `positions`, `normals`, `colors`, and `texCoords`. Works with Arrow columns and ordinary accessors. The caller retains ownership and destroys the GPU geometry when no layer uses it.
-- An object containing the following fields:
+- An unindexed mesh with the following fields:
   + `positions` (Float32Array) - 3d vertex offset from the object center, in meters
-  + `normals` (Float32Array) - 3d normals
-  + `texCoords` (Float32Array) - 2d texture coordinates
+  + `normals` (Float32Array, optional) - one XYZ normal per vertex
+  + `texCoords` (Float32Array, optional) - one UV pair per vertex
 
 
 #### `texture` (string | Texture | Image | ImageData | HTMLCanvasElement | HTMLVideoElement | ImageBitmap | Promise | object, optional) {#texture}

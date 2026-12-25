@@ -84,7 +84,7 @@ Populate the attribute by providing the logical object index for every rendered 
 ```js
 class MyLayer extends Layer {
 
-  ...
+  // ...
 
   calculatePickingIndexes(attribute) {
       const {data} = this.props;
@@ -112,7 +112,7 @@ import {picking, getShaderAssembler} from '@deck.gl/core';
 
 new Model(device, {
   shaderAssembler: getShaderAssembler('glsl'),
-  ...
+  // ...
   vs: CUSTOM_VS,
   fs: CUSTOM_FS,
   modules: [picking]
@@ -147,6 +147,21 @@ void main(void) {
 
   // Should be the last Fragment shader instruction that updates gl_FragColor
   gl_FragColor = picking_filterPickingColor(gl_FragColor);
+}
+```
+
+In WGSL, return `picking_getFragmentOutput` in a picking pass. It returns the picking color, or the depth of the fragment when the application picks with `unproject3D: true`. The second argument is the `@builtin(position)` input of the fragment shader.
+
+```wgsl
+@fragment
+fn fragmentMain(varyings: Varyings) -> @location(0) vec4<f32> {
+  if (picking.isActive > 0.5) {
+    if (!picking_isColorValid(varyings.pickingColor)) {
+      discard;
+    }
+    return picking_getFragmentOutput(varyings.pickingColor, varyings.position);
+  }
+  ...
 }
 ```
 

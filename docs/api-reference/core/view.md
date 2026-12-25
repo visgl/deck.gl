@@ -18,7 +18,7 @@ deck.gl offers a set of `View` classes that package the camera and controller lo
 ## Constructor
 
 ```js
-const view = new View({id, x, y, width, height, ...});
+const view = new View({id, x, y, width, height, /* ... */});
 ```
 
 Parameters:

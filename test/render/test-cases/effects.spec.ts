@@ -464,6 +464,24 @@ const testCases = [
     imageDiffOptions: {threshold: 0.97},
     goldenImage: './test/render/golden-images/shadow-effect-sunlight-globe-wide.png'
   },
+  // A see-through ground that catches the box's shadow.
+  // Golden: a red box and one dark shadow, on an empty background (transparent) or on a pale gray
+  // ground (translucent). Both shadows are equally dark.
+  ...[
+    {name: 'shadow-effect-transparent-ground', getColor: [0, 0, 0, 0]},
+    {name: 'shadow-effect-translucent-ground', getColor: [200, 200, 200, 128]}
+  ].map(({name, getColor}) => ({
+    name,
+    effects: [
+      new LightingEffect({
+        ambientLight: new AmbientLight({intensity: 1}),
+        dirLight: new DirectionalLight({direction: [1, -0.5, -1], castShadows: true})
+      })
+    ],
+    viewState: SHADOW_BOX_VIEW_STATE,
+    layers: makeShadowBoxScene({shadowEnabled: false, getColor}),
+    goldenImage: `./test/render/golden-images/${name}.png`
+  })),
   {
     // Padding moves the projection center off the canvas center.
     // Golden: the box and its shadow sit right of center; the shadow is not clipped.
@@ -585,10 +603,10 @@ const testCases = [
     )
   ),
   {
-    // Most of the globe is visible.
+    // Most of the globe is visible. `resolution` subdivides the quad so its edges follow the parallels.
     // Golden: blue grid points appear only inside the translucent mask quad.
     name: 'mask-effect-globe-world',
-    views: new GlobeView(),
+    views: new GlobeView({resolution: 36}),
     viewState: {longitude: -100, latitude: 40, zoom: 0.5},
     layers: [
       new SolidPolygonLayer({

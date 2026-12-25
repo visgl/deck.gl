@@ -724,6 +724,7 @@ export function SplitterWidgetDemo() {
       sizeScale: 10,
       pickable: true,
       loaders: [OBJLoader],
+      loadOptions: {obj: {shape: 'mesh'}},
       material: {
         ambient: 0.9
       }
@@ -739,6 +740,7 @@ export function SplitterWidgetDemo() {
       getLineColor: [0, 0, 0],
       pickable: true,
       loaders: [OBJLoader],
+      loadOptions: {obj: {shape: 'mesh'}},
     }),
   ], []);
 

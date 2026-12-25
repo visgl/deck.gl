@@ -33,7 +33,7 @@ layout(std140) uniform deckShadowMapUniforms {
 
 /**
  * Deck common-space adapter for luma.gl's `shadow` module. Casters draw into the maps that
- * `ShadowMapRenderer` owns, and receivers tint toward `color` where luma reports occlusion.
+ * `ShadowMapRenderer` owns, and receivers lay `color` over their pixels where luma reports occlusion.
  */
 export const shadowMap = {
   name: 'deckShadowMap',
@@ -53,7 +53,8 @@ export const shadowMap = {
 
 /**
  * Receiver tint. Every casting light's occlusion is averaged, as the legacy `_shadow` path did,
- * and mixes the final color toward `deckShadowMap.color`.
+ * and lays `deckShadowMap.color` over the pixel. Alpha grows with the shadow, so a transparent layer
+ * shows the shadows that fall on it.
  * TODO: move the factor into each light's direct term once the RFC settles attenuation.
  */
 const RECEIVER_WGSL = /* wgsl */ `
@@ -67,8 +68,10 @@ if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.direct
     occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, position.xyz, normal, viewDepth);
   }
   occlusion /= f32(shadow.directionalLightCount);
-  (*color) = vec4f(mix((*color).rgb, deckShadowMap.color.rgb,
-    occlusion * deckShadowMap.color.a), (*color).a);
+  let shade = occlusion * deckShadowMap.color.a;
+  let alpha = shade + (*color).a * (1.0 - shade);
+  // alpha is 0 where nothing shades an invisible pixel
+  (*color) = vec4f(mix((*color).rgb, deckShadowMap.color.rgb, shade / max(alpha, 1e-6)), alpha);
 }
 `;
 
@@ -85,7 +88,10 @@ if (deckShadowMap.caster == 0 && deckShadowMap_position.w > 0.0 && shadow.direct
     occlusion += 1.0 - shadow_getDirectionalLightFactor(slot, position.xyz, normal, viewDepth);
   }
   occlusion /= float(shadow.directionalLightCount);
-  color = vec4(mix(color.rgb, deckShadowMap.color.rgb, occlusion * deckShadowMap.color.a), color.a);
+  float shade = occlusion * deckShadowMap.color.a;
+  float alpha = shade + color.a * (1.0 - shade);
+  // alpha is 0 where nothing shades an invisible pixel
+  color = vec4(mix(color.rgb, deckShadowMap.color.rgb, shade / max(alpha, 1e-6)), alpha);
 }
 `;
 

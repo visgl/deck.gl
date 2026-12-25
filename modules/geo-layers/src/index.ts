@@ -6,7 +6,6 @@
 
 export {default as A5Layer} from './a5-layer/a5-layer';
 export {WMSLayer as _WMSLayer} from './wms-layer/wms-layer';
-export {default as GreatCircleLayer} from './great-circle-layer/great-circle-layer';
 export {default as S2Layer} from './s2-layer/s2-layer';
 export {default as QuadkeyLayer} from './quadkey-layer/quadkey-layer';
 export {default as TileLayer} from './tile-layer/tile-layer';
@@ -28,7 +27,6 @@ export type {A5LayerProps} from './a5-layer/a5-layer';
 export type {WMSLayerProps} from './wms-layer/wms-layer';
 export type {H3ClusterLayerProps} from './h3-layers/h3-cluster-layer';
 export type {H3HexagonLayerProps} from './h3-layers/h3-hexagon-layer';
-export type {GreatCircleLayerProps} from './great-circle-layer/great-circle-layer';
 export type {S2LayerProps} from './s2-layer/s2-layer';
 export type {TileLayerProps, TileLayerPickingInfo} from './tile-layer/tile-layer';
 export type {TripsLayerProps} from './trips-layer/trips-layer';
