@@ -212,8 +212,7 @@ const testCases = [
       new ScenegraphLayer({
         id: `scenegraph-layer-${lighting}`,
         data: meshSampleData,
-        scenegraph:
-          'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Duck/glTF-Binary/Duck.glb',
+        scenegraph: '/test/data/duck/duck.glb',
         coordinateOrigin: [-122.45, 37.75, 0],
         coordinateSystem: 'lnglat-offsets',
         getPosition: d => [d.position[0] / 1e5, d.position[1] / 1e5, 10],
