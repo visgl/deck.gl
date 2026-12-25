@@ -281,18 +281,21 @@ export class MapState extends ViewState<MapState, MapStateProps, MapStateInterna
   }
 
   /**
-   * Rotate
-   * @param {[Number, Number]} pos - position on screen where the center is
+   * Rotate about a screen position or apply the rotation part of a pinch.
+   * @param constraintContext Constraint policy for this gesture.
    */
-  rotate({
-    pos,
-    deltaAngleX = 0,
-    deltaAngleY = 0
-  }: {
-    pos?: [number, number];
-    deltaAngleX?: number;
-    deltaAngleY?: number;
-  }): MapState {
+  rotate(
+    {
+      pos,
+      deltaAngleX = 0,
+      deltaAngleY = 0
+    }: {
+      pos?: [number, number];
+      deltaAngleX?: number;
+      deltaAngleY?: number;
+    },
+    constraintContext?: ConstraintContext
+  ): MapState {
     const {startRotatePos, startRotateLngLat, startBearing, startPitch} = this.getState();
 
     if (!startRotatePos || startBearing === undefined || startPitch === undefined) {
@@ -322,7 +325,10 @@ export class MapState extends ViewState<MapState, MapStateProps, MapStateInterna
       });
     }
 
-    return this._getUpdatedState(newRotation);
+    // A pinch resolves its zoom and center before applying rotation. Do not resist
+    // the overshoot a second time, or clamp it away before the gesture ends.
+    const preserveZoom = !pos && constraintContext?.mode === 'elastic';
+    return this._getUpdatedState(newRotation, preserveZoom ? {mode: 'preserve'} : undefined);
   }
 
   /**

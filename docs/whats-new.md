@@ -144,6 +144,8 @@ requires React 19. To move from the previous API, see
   longer experimental. Import them without the underscore.
 - [`GlobeController`](./api-reference/core/globe-controller.md#navigation) adds `navigation`. Use
   `'map'` (the default) to preserve bearing or `'ball'` to drag across the poles.
+- With [`rubberBand: true`](./api-reference/core/globe-controller.md#bounds-and-inertia),
+  a globe drag or pinch can pull past the bounds and ease back on release.
 - [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep
   terrain and 3D Tiles below the ellipsoid visible in top-down views.
 - On `GlobeView`, meshes and point clouds in `'meter-offsets'`, including `Tile3DLayer` glTF and

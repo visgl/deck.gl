@@ -99,6 +99,9 @@ By default, `GlobeView` uses the `GlobeController` to handle interactivity. To e
 const view = new GlobeView({id: 'globe', controller: true});
 ```
 
+Set `controller: {maxBounds: [[-180, -85], [180, 85]], rubberBand: true}` to let a drag
+pull past the latitude bounds and ease back on release.
+
 Visit the [GlobeController](./globe-controller.md) documentation for a full list of supported options.
 
 

@@ -44,6 +44,8 @@ Supports all [Controller options](./controller.md#options) with the following de
 - `inertia`: when set to a number (milliseconds), the globe continues spinning after a fling gesture with exponential decay
 - `maxBounds` - constrains the viewport to the specified bounding box `[[minLng, minLat], [maxLng, maxLat]]`
 - `maxBoundsPadding` - padding inside the viewport when fitting `maxBounds`, using the same `{left, right, top, bottom}` format as view padding. Numeric values are pixels; strings may be percentages or layout expressions such as `calc(10% - 4px)`. Each side is measured from the projected globe center. Default `0`.
+- `rubberBand` (boolean) - lets a drag or pinch pull past `maxBounds` and the zoom limits with
+  increasing resistance. The camera eases back on release. Default `false`.
 
 ### `navigation` (string) {#navigation}
 
@@ -61,6 +63,14 @@ new GlobeView({controller: {navigation: 'ball', inertia: true}});
 
 Changing `navigation` cancels the active gesture and inertia. In either mode, use shift+drag
 to rotate the globe and set `zoomAround: 'center'` to zoom in place.
+
+### Bounds and inertia
+
+Longitude bounds can cross the antimeridian. For example, `maxBounds: [[170, -10], [190, 10]]`
+spans 20° of longitude. The center longitude stays on that interval after the gesture settles.
+
+When bounds limit the camera, a fling eases toward a position inside the bounds.
+Keyboard, wheel and double-click zoom stay within the limits even with `rubberBand: true`.
 
 ## Custom GlobeController
 
