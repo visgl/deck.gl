@@ -415,6 +415,7 @@ A valid [CSS cursor](https://developer.mozilla.org/en-US/docs/Web/CSS/cursor) st
 Remarks:
 
 * The modifier key states are read from pointer events, and follow the keyboard while the pointer is over the deck. Pressing or releasing a key while the pointer is elsewhere does not update them until the pointer moves over the deck again.
+* If the deck is in an iframe, it receives keyboard events only while the iframe has focus, for example after the user clicks the deck. Until then, the modifier key states update only when the pointer moves.
 * It is worth noting that when supplying a custom image for the cursor icon, Chrome requires a fallback option to be supplied, otherwise the custom image will not be loaded; e.g. `getCursor={() => 'url(images/custom.png), auto'}`
 
 #### `getTooltip` (Function) {#gettooltip}

@@ -1753,15 +1753,10 @@ test('Deck#modifier keys are read from the window of the canvas under the pointe
     targetWindow.dispatchEvent(
       new KeyboardEvent(shiftKey ? 'keydown' : 'keyup', {key: 'Shift', shiftKey})
     );
-  /** Moves the pointer over a canvas, which is its own event root */
-  const movePointer = (canvas: HTMLCanvasElement) =>
+  /** Moves the pointer over or out of a canvas, which is its own event root */
+  const movePointer = (canvas: HTMLCanvasElement, type = 'pointermove') =>
     // @ts-expect-error testing with a partial pointer event
-    deck._onPointerMove({
-      offsetCenter: {x: 0, y: 0},
-      srcEvent: {},
-      rootElement: canvas,
-      type: 'pointermove'
-    });
+    deck._onPointerMove({offsetCenter: {x: 0, y: 0}, srcEvent: {}, rootElement: canvas, type});
 
   movePointer(canvasB);
   setShiftKey(window, true);
@@ -1778,10 +1773,75 @@ test('Deck#modifier keys are read from the window of the canvas under the pointe
     'crosshair'
   );
 
+  movePointer(canvasB);
+  movePointer(canvasA, 'pointerleave');
+  setShiftKey(window, true);
+  expect(canvasB.style.cursor, 'a late leave of the first canvas keeps the listeners').toBe(
+    'crosshair'
+  );
+  setShiftKey(window, false);
+  movePointer(canvasB, 'pointerleave');
+  setShiftKey(window, true);
+  expect(canvasB.style.cursor, 'leaving the second canvas detaches the listeners').toBe('grab');
+
   // @ts-expect-error deletes the own property that shadows Node#ownerDocument
   delete canvasA.ownerDocument;
   finalizeOwnedDeck(deck);
   iframe.remove();
+  canvasA.remove();
+  canvasB.remove();
+});
+
+test('Deck#modifier keys stop following the keyboard when the canvas under the pointer is removed', async () => {
+  const canvasA = document.createElement('canvas');
+  canvasA.id = 'deck-test-removed-canvas-a';
+  document.body.appendChild(canvasA);
+  const canvasB = document.createElement('canvas');
+  canvasB.id = 'deck-test-removed-canvas-b';
+  document.body.appendChild(canvasB);
+
+  const deck = new Deck({
+    width: 1,
+    height: 1,
+    _canvases: [canvasA, canvasB],
+    initialViewState: {
+      left: {longitude: 0, latitude: 0, zoom: 1},
+      right: {longitude: 0, latitude: 0, zoom: 1}
+    },
+    views: [
+      new MapView({id: 'left', canvasId: canvasA.id}),
+      new MapView({id: 'right', canvasId: canvasB.id})
+    ],
+    layers: [],
+    getCursor: ({shiftKey}) => (shiftKey ? 'crosshair' : 'grab')
+  });
+
+  await waitForRender(deck);
+  // @ts-expect-error testing with a partial pointer event
+  deck._onPointerMove({
+    offsetCenter: {x: 0, y: 0},
+    srcEvent: {},
+    rootElement: canvasA,
+    type: 'pointermove'
+  });
+
+  window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Shift', shiftKey: true}));
+  expect(canvasB.style.cursor, 'keydown updates the cursor').toBe('crosshair');
+
+  // Removing canvas A destroys its event manager, which then sends no `pointerleave`
+  const removeEventListener = vi.spyOn(window, 'removeEventListener');
+  deck.setProps({_canvases: [canvasB], views: [new MapView({id: 'right', canvasId: canvasB.id})]});
+  expect(
+    removeEventListener,
+    'removing the canvas detaches the key listeners'
+  ).toHaveBeenCalledWith('keydown', expect.any(Function), {capture: true});
+  removeEventListener.mockRestore();
+  expect(canvasB.style.cursor, 'removing the canvas releases the keys').toBe('grab');
+
+  window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Shift', shiftKey: true}));
+  expect(canvasB.style.cursor, 'keys no longer update the cursor').toBe('grab');
+
+  finalizeOwnedDeck(deck);
   canvasA.remove();
   canvasB.remove();
 });

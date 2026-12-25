@@ -483,7 +483,9 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   private _lastPointerDownInfo: PickingInfo | null = null;
   private _lastPointerDownInfoPromise: Promise<PickingInfo> | null = null;
 
-  /** The window that has the key listeners attached while the pointer is over Deck, otherwise `null` */
+  /** The canvas under the pointer, whose window has the key listeners, or `null` when there is none */
+  private _keyListenerCanvas: HTMLCanvasElement | null = null;
+  /** The window of `_keyListenerCanvas` when the key listeners were attached to it */
   private _keyListenerWindow: Window | null = null;
 
   constructor(props: DeckProps<ViewsT>) {
@@ -1403,6 +1405,17 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
     const defaultCanvasId = this._getDefaultCanvasId();
     this.eventManager = this.eventManagers[defaultCanvasId] || null;
     this.canvas = this._canvasManager.targets[defaultCanvasId]?.canvas || null;
+
+    // A removed canvas sends no `pointerleave`, so detach the key listeners that follow it, and
+    // release the keys because their `keyup` is no longer received
+    const targets = Object.values(this._canvasManager.targets);
+    if (
+      this._keyListenerCanvas &&
+      !targets.some(target => target.canvas === this._keyListenerCanvas)
+    ) {
+      this._setKeyListeners(null);
+      this._setModifierKeys();
+    }
   }
 
   private _setCanvasContext(canvasContext: CanvasContext): void {
@@ -1699,10 +1712,16 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   // request and only do it once on the next animation frame.
   /** Internal use only: event handler for pointerdown */
   _onPointerMove = (event: MjolnirPointerEvent) => {
+    const {_pickRequest} = this;
     const canvasId = this._getCanvasIdFromEvent(event);
     this._updateModifierKeys(event);
-    this._setKeyListeners(event.type === 'pointerleave' ? null : this._getCanvasWindow(canvasId));
-    const {_pickRequest} = this;
+    const eventCanvas = this._getEventCanvas(canvasId);
+    if (event.type !== 'pointerleave') {
+      this._setKeyListeners(eventCanvas);
+    } else if (eventCanvas === this._keyListenerCanvas) {
+      // Between windows, the pointer may enter a canvas before it leaves the previous one
+      this._setKeyListeners(null);
+    }
     if (event.type === 'pointerleave') {
       _pickRequest.x = -1;
       _pickRequest.y = -1;
@@ -1797,22 +1816,24 @@ export default class Deck<ViewsT extends ViewOrViews = null> {
   }
 
   /**
-   * Returns the window of the canvas that produced a pointer event. It differs from the global
-   * `window` when the canvas is in an iframe or popup, and between canvases in multi-canvas mode.
+   * Returns the canvas that produced a pointer event, which differs between canvases in
+   * multi-canvas mode
    */
-  private _getCanvasWindow(canvasId?: string): Window {
-    const canvas = this._canvasManager.getTarget(canvasId)?.canvas ?? this.canvas;
-    return canvas?.ownerDocument.defaultView ?? window;
+  private _getEventCanvas(canvasId?: string): HTMLCanvasElement | null {
+    return this._canvasManager.getTarget(canvasId)?.canvas ?? this.canvas;
   }
 
   /**
-   * Moves the window listeners that follow modifier keys from the keyboard to `targetWindow`, or
-   * detaches them when it is `null`, so that pressing a key without moving the pointer updates the
-   * cursor. Listens on a window because mjolnir.js receives key events only while the canvas has
-   * focus. The listeners capture events, so that a focused element that stops their propagation
-   * does not hide them.
+   * Moves the window listeners that follow modifier keys from the keyboard to the window of
+   * `canvas`, the canvas under the pointer, or detaches them when it is `null`, so that pressing a
+   * key without moving the pointer updates the cursor. Listens on a window because mjolnir.js
+   * receives key events only while the canvas has focus. It is the canvas's own window, which
+   * differs from the global `window` when the canvas is in an iframe or popup. The listeners
+   * capture events, so that a focused element that stops their propagation does not hide them.
    */
-  private _setKeyListeners(targetWindow: Window | null): void {
+  private _setKeyListeners(canvas: HTMLCanvasElement | null): void {
+    this._keyListenerCanvas = canvas;
+    const targetWindow = canvas ? (canvas.ownerDocument.defaultView ?? window) : null;
     const previousWindow = this._keyListenerWindow;
     if (targetWindow === previousWindow) {
       return;
