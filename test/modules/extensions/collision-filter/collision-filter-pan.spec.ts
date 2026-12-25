@@ -93,6 +93,8 @@ test('CollisionFilterEffect#fade of partly covered points is stable during a pan
     }
   } finally {
     deck.finalize();
+    // Deck does not release the context of a device that it did not create
+    gl!.getExtension('WEBGL_lose_context')?.loseContext();
     canvas.remove();
   }
 

@@ -211,14 +211,14 @@ test('CollisionFilterEffect#render', () => {
   const [width, height] = device.canvasContext!.getDrawingBufferSize();
   const sizeSpy = vi
     .spyOn(device.canvasContext!, 'getDrawingBufferSize')
-    .mockReturnValue([width * 2, height * 2]);
+    .mockReturnValue([width * 4, height * 4]);
   preRenderWithLayers([TEST_LAYER], 'canvas resized', {viewports: [testViewport2]});
   expect(spy, 'Should render when canvas size changes').toHaveBeenCalledTimes(6);
   const collisionFBO = collisionFilterEffect.collisionFBOs['COLLISION_GROUP'];
   expect(
     [collisionFBO.width, collisionFBO.height],
     'Collision FBO is sized from the drawing buffer'
-  ).toEqual([width, height]);
+  ).toEqual([width * 2, height * 2]);
 
   preRenderWithLayers([TEST_LAYER], 'canvas size unchanged', {viewports: [testViewport2]});
   expect(spy, 'Should not render when canvas size is unchanged').toHaveBeenCalledTimes(6);
@@ -349,6 +349,32 @@ test('CollisionFilterEffect#grid phase follows the current viewport only', () =>
       `${name}: the phase of view A follows the pan`
     ).not.toEqual(getCollisionGridOffset(viewportA, collisionFBO));
 
+    effect.cleanup();
+    layerManager.finalize();
+  }
+});
+
+test('CollisionFilterEffect#collision map has a whole size when the canvas size is odd', () => {
+  const effect = new CollisionFilterEffect();
+  effect.setup({device});
+  const layerManager = new LayerManager(device, {viewport: testViewport});
+  const size = vi.spyOn(device.canvasContext!, 'getDrawingBufferSize').mockReturnValue([101, 81]);
+  try {
+    layerManager.setLayers([TEST_LAYER]);
+    layerManager.updateLayers();
+    effect.preRender({
+      layers: layerManager.getLayers(),
+      onViewportActive: layerManager.activateViewport,
+      pass: 'screen',
+      preRenderStats: {},
+      viewports: [testViewport]
+    });
+    const collisionFBO = effect.collisionFBOs['COLLISION_GROUP'];
+    const {texture} = collisionFBO.colorAttachments[0];
+    expect([collisionFBO.width, collisionFBO.height]).toEqual([50, 40]);
+    expect([texture.width, texture.height]).toEqual([50, 40]);
+  } finally {
+    size.mockRestore();
     effect.cleanup();
     layerManager.finalize();
   }

@@ -29,6 +29,9 @@ type RenderInfo = {
  * part of a texel then gives the same map, shifted by whole texels, so the visibility of partly
  * covered objects does not change while the view moves. The result depends only on the viewport
  * and the map size. GlobeView uses no offset.
+ *
+ * This holds for views without pitch. In a pitched view, a pan moves points at other depths by a
+ * different distance on screen, so their visibility can still change.
  */
 export function getCollisionGridOffset(
   viewport: Viewport | undefined,
@@ -128,9 +131,10 @@ export default class CollisionFilterEffect implements Effect {
       const renderInfo = channels[collisionGroup];
       const [width, height] = device.canvasContext!.getDrawingBufferSize();
       const {width: oldWidth, height: oldHeight} = collisionFBO;
+      // Textures have whole sizes, and the grid offset needs the exact number of texels
       collisionFBO.resize({
-        width: width / DOWNSCALE,
-        height: height / DOWNSCALE
+        width: Math.max(1, Math.floor(width / DOWNSCALE)),
+        height: Math.max(1, Math.floor(height / DOWNSCALE))
       });
       // Resizing clears the collision map, so it must be redrawn
       const sizeChanged = collisionFBO.width !== oldWidth || collisionFBO.height !== oldHeight;
