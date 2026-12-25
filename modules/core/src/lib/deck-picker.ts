@@ -6,6 +6,7 @@ import {Buffer, Texture} from '@luma.gl/core';
 import type {CanvasContext, Device, PresentationContext} from '@luma.gl/core';
 import PickLayersPass, {PickingColorDecoder} from '../passes/pick-layers-pass';
 import log from '../utils/log';
+import PickingColorReducer from './picking/picking-color-reducer';
 import {getClosestObject, getUniqueObjects, PickedPixel} from './picking/query-object';
 import {
   processPickInfo,
@@ -21,6 +22,9 @@ import type Layer from './layer';
 import type {Effect} from './effect';
 import type View from '../views/view';
 import type Viewport from '../viewports/viewport';
+
+/** WebGPU stores RGBA8 pixels and the reduction header as little-endian words. */
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 /** CSS-pixel coordinates and routing options for picking a single point. */
 export type PickByPointOptions = {
@@ -88,6 +92,9 @@ export default class DeckPicker {
   /** Counts hover picks, so an async hover pick can tell that a newer one has replaced it. */
   private _hoverPickCount = 0;
 
+  /** Shared compute pipeline. Each region owns its input and output buffers. */
+  private _pickingColorReducer?: PickingColorReducer;
+
   constructor(device: Device, opts: {stats?: Stats} = {}) {
     this.device = device;
     this.stats = opts.stats;
@@ -111,6 +118,7 @@ export default class DeckPicker {
 
   finalize() {
     this.pickLayersPass.cleanup();
+    this._pickingColorReducer?.destroy();
     if (this.pickingFBO) {
       this.pickingFBO.destroy();
     }
@@ -658,6 +666,7 @@ export default class DeckPicker {
       viewports,
       onViewportActive,
       deviceRect,
+      pickRegion: true,
       cullRect: {x, y, width, height},
       effects,
       pass: `picking:${mode}`,
@@ -817,6 +826,8 @@ export default class DeckPicker {
 
   /** Renders layers into the picking buffer with picking colors and read the pixels. */
   _drawAndSampleAsync(params: {
+    /** Only region picks can discard pixel positions. */
+    pickRegion?: boolean;
     deviceRect: Rect;
     pass: string;
     layers: Layer[];
@@ -858,12 +869,14 @@ export default class DeckPicker {
       viewports,
       onViewportActive,
       deviceRect,
+      pickRegion,
       cullRect,
       effects,
       pass,
       canvasContext
     }: {
       deviceRect: Rect;
+      pickRegion?: boolean;
       pass: string;
       layers: Layer[];
       views: Record<string, View>;
@@ -911,11 +924,17 @@ export default class DeckPicker {
       throw new Error('Picking framebuffer color attachment is missing');
     }
 
-    const pickedColors = await this._readTextureDataAsync(
-      texture,
-      {x, y, width, height},
-      pickZ ? Float32Array : Uint8Array
-    );
+    let pickedColors: Uint8Array | Float32Array;
+    if (pickRegion && this.device.type === 'webgpu' && IS_LITTLE_ENDIAN) {
+      this._pickingColorReducer ??= new PickingColorReducer(this.device);
+      pickedColors = await this._pickingColorReducer.readColors(texture, deviceRect);
+    } else {
+      pickedColors = await this._readTextureDataAsync(
+        texture,
+        {x, y, width, height},
+        pickZ ? Float32Array : Uint8Array
+      );
+    }
 
     if (!pickZ) {
       let hasNonZeroAlpha = false;

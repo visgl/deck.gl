@@ -29,3 +29,13 @@ test('getUniqueObjects#returns each picked object once with its color', () => {
     new Uint8Array([2, 0, 0, 1])
   ]);
 });
+
+test('getUniqueObjects#includes the layer byte and preserves first-seen order', () => {
+  // An unaligned view with transparent RGB, a repeated color and two layer IDs.
+  const first = [255, 254, 253, 255];
+  const second = [255, 254, 253, 1];
+  const pickedColors = new Uint8Array([0, 1, 2, 3, 0, ...first, ...second, ...first]).subarray(1);
+  const hits = getUniqueObjects({pickedColors, decodePickingColor});
+  pickedColors.fill(0);
+  expect(hits.map(hit => hit.pickedColor)).toEqual([new Uint8Array(first), new Uint8Array(second)]);
+});
