@@ -142,6 +142,8 @@ requires React 19. To move from the previous API, see
 
 - [`GlobeView`](./api-reference/core/globe-view.md), `GlobeViewport` and `GlobeController` are no
   longer experimental. Import them without the underscore.
+- [`GlobeController`](./api-reference/core/globe-controller.md#navigation) adds `navigation`. Use
+  `'map'` (the default) to preserve bearing or `'ball'` to drag across the poles.
 - [`MapView`](./api-reference/core/map-view.md#minimumelevation) adds `minimumElevation`, to keep
   terrain and 3D Tiles below the ellipsoid visible in top-down views.
 - On `GlobeView`, meshes and point clouds in `'meter-offsets'`, including `Tile3DLayer` glTF and

@@ -361,6 +361,20 @@ This applies if you import `_GlobeView`, `_GlobeViewport` or `_GlobeController`.
 `GlobeView`, `GlobeViewport` and `GlobeController` without the underscore. The underscored names
 are deprecated and will be removed in a future major release.
 
+#### `GlobeController` navigation
+
+This applies if you rely on a rotated globe switching to free rotation. Panning and zooming
+now preserve the current bearing by default. To keep free rotation and cross the poles,
+set [`navigation`](./api-reference/core/globe-controller.md#navigation) to `'ball'`.
+
+```js
+// Before
+new _GlobeView({controller: true});
+
+// After
+new GlobeView({controller: {navigation: 'ball'}});
+```
+
 #### Coordinate system constants
 
 This applies if you use `COORDINATE_SYSTEM` or `_PROJECTION_MODE`. They are no longer exported.

@@ -3,7 +3,8 @@
 // Copyright (c) vis.gl contributors
 
 import {clamp} from '@math.gl/core/matrix';
-import Controller from './controller';
+import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
+import Controller, {type ControllerProps} from './controller';
 import {getMaxBoundsExtents, getMaxBoundsRect} from './utils';
 
 import {MapState, MapStateProps} from './map-controller';
@@ -18,12 +19,23 @@ import {
   GLOBE_INERTIA_EASING,
   GlobeInertiaInterpolator
 } from '../viewports/globe-util';
-import {MAX_LATITUDE} from '@math.gl/geospatial/web-mercator';
 
 import type {MjolnirGestureEvent} from 'mjolnir.js';
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 const RADIANS_TO_DEGREES = 180 / Math.PI;
+
+/**
+ * Stop map gestures at the Mercator limit. A camera placed closer to a pole by the app
+ * or by ball navigation can move away from the pole without jumping to the limit.
+ */
+function constrainMapLatitude(latitude: number, startLatitude: number): number {
+  return clamp(
+    latitude,
+    Math.min(-MAX_LATITUDE, startLatitude),
+    Math.max(MAX_LATITUDE, startLatitude)
+  );
+}
 
 function degreesToPixels(angle: number, zoom: number = 0): number {
   const radians = Math.min(180, angle) * DEGREES_TO_RADIANS;
@@ -37,14 +49,17 @@ function pixelsToDegrees(pixels: number, zoom: number = 0): number {
   return radians * RADIANS_TO_DEGREES;
 }
 
+/** Globe-specific geometry captured at the start of a pan. */
 type GlobeStateInternal = MapStateInternal & {
+  /** Initial pointer position in screen pixels. */
   startPanPos?: [number, number];
+  /** Camera frame and rotation axes at the start of the gesture. */
   startPanCameraFrame?: CameraFrame;
+  /** Angular movement in radians per screen pixel. */
   startPanAngularRate?: number;
-  /** When true, bearing is held fixed during pan (north stays up) */
-  startPanLockBearing?: boolean;
 };
 
+/** Maps globe gestures to camera positions and orientations. */
 class GlobeState extends MapState {
   constructor(
     options: MapStateProps &
@@ -52,33 +67,24 @@ class GlobeState extends MapState {
         makeViewport: (props: Record<string, any>) => any;
       }
   ) {
-    const {
-      startPanPos,
-      startPanCameraFrame,
-      startPanAngularRate,
-      startPanLockBearing,
-      ...mapStateOptions
-    } = options;
+    const {startPanPos, startPanCameraFrame, startPanAngularRate, ...mapStateOptions} = options;
     mapStateOptions.normalize = false;
     super(mapStateOptions);
 
-    const s = (this as any)._state;
-    if (startPanPos !== undefined) s.startPanPos = startPanPos;
-    if (startPanCameraFrame !== undefined) s.startPanCameraFrame = startPanCameraFrame;
-    if (startPanAngularRate !== undefined) s.startPanAngularRate = startPanAngularRate;
-    if (startPanLockBearing !== undefined) s.startPanLockBearing = startPanLockBearing;
+    const state = this.getState() as GlobeStateInternal;
+    if (startPanPos !== undefined) state.startPanPos = startPanPos;
+    if (startPanCameraFrame !== undefined) state.startPanCameraFrame = startPanCameraFrame;
+    if (startPanAngularRate !== undefined) state.startPanAngularRate = startPanAngularRate;
   }
 
+  /** Choose pan axes from the navigation mode at the start of the gesture. */
   panStart({pos}: {pos: [number, number]}): GlobeState {
     const {latitude, longitude, zoom, bearing = 0} = this.getViewportProps();
     const cameraFrame = Globe.cameraFrame(longitude, latitude, bearing);
-    const lockBearing = Math.abs(bearing) < 1;
-
-    if (lockBearing) {
-      // Override horizontal axis to polar so north stays up.
-      // Boost rate by 1/cos(lat) to compensate for smaller longitude
-      // circles near the poles, capped at 4x.
+    if (this.getViewportProps().navigation === 'map') {
+      // Use geographic axes for locked navigation, including deliberately rotated maps.
       cameraFrame.axisHorizontal = [0, 0, 1];
+      cameraFrame.axisVertical = Globe.cameraFrame(longitude, latitude, 0).axisVertical;
     }
 
     // Radians of arc per pixel, derived from zoom scale
@@ -89,11 +95,11 @@ class GlobeState extends MapState {
       startPanPos: pos,
       startPanCameraFrame: cameraFrame,
       startPanAngularRate: angularRate,
-      startPanLockBearing: lockBearing,
       startZoom: zoom
     }) as GlobeState;
   }
 
+  /** Project the pointer displacement onto the map or rotate the full camera frame. */
   pan({pos, startPos}: {pos: [number, number]; startPos?: [number, number]}): GlobeState {
     const state = this.getState() as GlobeStateInternal;
     const startPanPos = state.startPanPos || startPos;
@@ -106,40 +112,43 @@ class GlobeState extends MapState {
       return this;
     }
 
-    const dx = startPanPos[0] - pos[0];
-    const dy = startPanPos[1] - pos[1];
-
-    let hAngle = dx * rate;
-    let vAngle = -dy * rate;
-    const locked = state.startPanLockBearing;
-
-    if (locked) {
-      // Boost horizontal rate by 1/cos(lat) for the polar axis, capped at 4x
-      const cosLat = Math.cos(frame.latitude * DEGREES_TO_RADIANS);
-      hAngle = (dx * rate) / Math.max(cosLat, 0.25);
-      // Clamp vertical angle to prevent crossing the poles
-      const maxUp = (MAX_LATITUDE - frame.latitude) * DEGREES_TO_RADIANS;
-      const maxDown = -(MAX_LATITUDE + frame.latitude) * DEGREES_TO_RADIANS;
-      vAngle = clamp(vAngle, maxDown, maxUp);
+    const deltaX = startPanPos[0] - pos[0];
+    const deltaY = startPanPos[1] - pos[1];
+    const lockBearing = this.getViewportProps().navigation === 'map';
+    let horizontalAngle = deltaX * rate;
+    let verticalAngle = -deltaY * rate;
+    if (lockBearing) {
+      const bearing = frame.bearing * DEGREES_TO_RADIANS;
+      // Resolve screen movement into geographic angles; compensate for smaller latitude circles.
+      horizontalAngle =
+        ((deltaX * Math.cos(bearing) - deltaY * Math.sin(bearing)) * rate) /
+        Math.max(Math.cos(frame.latitude * DEGREES_TO_RADIANS), 0.25);
+      const verticalDelta = -(deltaX * Math.sin(bearing) + deltaY * Math.cos(bearing)) * rate;
+      const targetLatitude = frame.latitude + verticalDelta * RADIANS_TO_DEGREES;
+      verticalAngle =
+        (constrainMapLatitude(targetLatitude, frame.latitude) - frame.latitude) *
+        DEGREES_TO_RADIANS;
     }
-
-    const rotated = Globe.rotateFrame(frame, hAngle, vAngle, locked);
-    const zoom = startZoom + zoomAdjust(rotated.latitude, true) - zoomAdjust(frame.latitude, true);
+    const rotated = Globe.rotateFrame(frame, horizontalAngle, verticalAngle, lockBearing);
+    const latitude = lockBearing
+      ? constrainMapLatitude(rotated.latitude, frame.latitude)
+      : rotated.latitude;
+    const zoom = startZoom + zoomAdjust(latitude, true) - zoomAdjust(frame.latitude, true);
 
     return this._getUpdatedState({
       longitude: rotated.longitude,
-      latitude: rotated.latitude,
+      latitude,
       bearing: rotated.bearing,
       zoom
     }) as GlobeState;
   }
 
+  /** Release the stored camera frame and gesture origin. */
   panEnd(): GlobeState {
     return this._getUpdatedState({
       startPanPos: null,
       startPanCameraFrame: null,
       startPanAngularRate: null,
-      startPanLockBearing: null,
       startZoom: null
     }) as GlobeState;
   }
@@ -152,6 +161,7 @@ class GlobeState extends MapState {
       .panEnd();
   }
 
+  /** Apply the selected zoom anchor and enforce geographic bounds. */
   applyConstraints(props: Required<MapStateProps>): Required<MapStateProps> {
     const internalProps = props as typeof props & ConstraintAround;
     const constraintAround = internalProps[CONSTRAINT_AROUND];
@@ -162,20 +172,38 @@ class GlobeState extends MapState {
 
     if (constraintAround) {
       const viewport = this.makeViewport(props);
-      Object.assign(
-        props,
-        viewport.panByPosition(constraintAround.position, constraintAround.screenPosition)
-      );
+      const {position, screenPosition} = constraintAround;
+      if (!(viewport instanceof GlobeViewport) || props.navigation === 'map') {
+        Object.assign(props, viewport.panByPosition(position, screenPosition));
+      } else {
+        const anchorStrength = viewport.getZoomAnchorStrength(screenPosition);
+        if (anchorStrength > 0) {
+          const currentCoordinates = viewport.unproject(screenPosition);
+          const cameraFrame = Globe.cameraFrame(
+            props.longitude,
+            props.latitude,
+            props.bearing || 0
+          );
+          const rotatedFrame = Globe.rotateFrameToMatch(
+            cameraFrame,
+            [currentCoordinates[0], currentCoordinates[1]],
+            [position[0], position[1]],
+            anchorStrength
+          );
+          props.longitude = rotatedFrame.longitude;
+          props.latitude = rotatedFrame.latitude;
+          props.bearing = rotatedFrame.bearing;
+        }
+      }
     }
 
     if (props.longitude < -180 || props.longitude > 180) {
       props.longitude = mod(props.longitude + 180, 360) - 180;
     }
-    props.latitude = clamp(props.latitude, -90, 90);
-
     if (props.bearing < -180 || props.bearing > 180) {
       props.bearing = mod(props.bearing + 180, 360) - 180;
     }
+    props.latitude = clamp(props.latitude, -90, 90);
     props.pitch = clamp(props.pitch, props.minPitch, props.maxPitch);
 
     const maxBoundsRect = maxBounds
@@ -245,6 +273,8 @@ class GlobeState extends MapState {
         );
       }
     }
+    // maxBounds may extend past the globe's coordinate range.
+    props.latitude = clamp(props.latitude, -90, 90);
     if (props.latitude !== latitude) {
       props.zoom += zoomAdjust(props.latitude, true) - zoomAdjust(latitude, true);
     }
@@ -285,6 +315,7 @@ class GlobeState extends MapState {
   }
 }
 
+/** Handles map-style navigation and free rotation on a GlobeView. */
 export default class GlobeController extends Controller<MapState> {
   ControllerState = GlobeState;
 
@@ -300,20 +331,41 @@ export default class GlobeController extends Controller<MapState> {
 
   dragMode: 'pan' | 'rotate' = 'pan';
 
-  protected getZoomPosition(position: [number, number]): [number, number] {
-    const zoomPosition = super.getZoomPosition(position);
-    const viewport = this.makeViewport(this.controllerState.getViewportProps());
+  /** Recent positions used to estimate pan velocity on release. */
+  private _panHistory: Array<{longitude: number; latitude: number; timestamp: number}> = [];
 
-    // Above zoom 12 GlobeView renders with a WebMercatorViewport, whose map covers the screen.
-    if (!(viewport instanceof GlobeViewport) || viewport.getZoomAnchorStrength(zoomPosition) > 0) {
-      return zoomPosition;
+  /** Update navigation policy without retaining gestures or inertia from the previous mode. */
+  setProps(props: ControllerProps & MapStateProps): void {
+    const previous = this.props as ControllerProps & MapStateProps;
+    if (!previous || (props.navigation ?? 'map') === (previous.navigation ?? 'map')) {
+      super.setProps(props);
+      return;
     }
 
-    return viewport.project([viewport.longitude, viewport.latitude]) as [number, number];
+    // A controlled app can still hold a fling's destination when navigation changes.
+    // Cancel at the displayed frame, preserving any explicit camera edits in this update.
+    const displayed = this.transitionManager.getViewportInTransition();
+    const oldViewState =
+      displayed ??
+      new this.ControllerState({...previous, makeViewport: this.makeViewport}).getViewportProps();
+    props = {...props, transitionDuration: 0};
+    if (displayed) {
+      for (const key of ['longitude', 'latitude', 'zoom', 'bearing', 'pitch'] as const) {
+        if (props[key] === previous[key]) {
+          props[key] = displayed[key];
+        }
+      }
+    }
+    this._panHistory = [];
+    this._cancelInteraction();
+    super.setProps(props);
+    this.updateViewport(
+      new this.ControllerState({...props, makeViewport: this.makeViewport}),
+      null,
+      {},
+      oldViewState
+    );
   }
-
-  // Ring buffer tracking globe position during pan for inertia velocity
-  private _panHistory: Array<{longitude: number; latitude: number; timestamp: number}> = [];
 
   protected _onPanStart(event: MjolnirGestureEvent): boolean {
     this._panHistory = [];
@@ -349,6 +401,7 @@ export default class GlobeController extends Controller<MapState> {
     return true;
   }
 
+  /** Continue a released pan in its original navigation mode. */
   protected _onPanMoveEnd(event: MjolnirGestureEvent): boolean {
     const {inertia} = this;
     if (this.dragPan && inertia && this._panHistory.length >= 2) {
@@ -358,8 +411,6 @@ export default class GlobeController extends Controller<MapState> {
 
       if (dt > 0) {
         const viewportProps = this.controllerState.getViewportProps();
-        const state = this.controllerState.getState() as GlobeStateInternal;
-
         // Compute velocity from the actual positions the globe was at
         const angularDistance = Globe.angularDistance(first, last);
         const angularVelocity = angularDistance / dt;
@@ -370,7 +421,7 @@ export default class GlobeController extends Controller<MapState> {
           let endLng: number;
           let endLat: number;
 
-          if (state.startPanLockBearing) {
+          if (viewportProps.navigation === 'map') {
             // Decompose into lng/lat velocity and extrapolate linearly
             let dLng = last.longitude - first.longitude;
             if (dLng > 180) dLng -= 360;
@@ -379,12 +430,15 @@ export default class GlobeController extends Controller<MapState> {
             const vLng = dLng / dt;
             const vLat = dLat / dt;
             endLng = viewportProps.longitude + (vLng * inertia) / 2;
-            endLat = clamp(viewportProps.latitude + (vLat * inertia) / 2, -90, 90);
+            endLat = constrainMapLatitude(
+              viewportProps.latitude + (vLat * inertia) / 2,
+              viewportProps.latitude
+            );
 
             interpolator = new GlobeInertiaInterpolator({targetLongitude: endLng});
           } else {
-            // Free bearing — use single-axis rotation to maintain
-            // constant spin direction with up vector tracking.
+            // Spin around one fixed axis so position and up stay in the same
+            // rigid camera frame through poles and across the antimeridian.
             const axis = Globe.greatCircleAxis(first, last);
             const currentFrame = Globe.cameraFrame(
               viewportProps.longitude,
