@@ -43,10 +43,19 @@ fn vertexMain(attributes: Attributes) -> Varyings {
   var meshPosition =
     (instanceModelMatrix * attributes.positions) * simpleMesh.sizeScale +
     attributes.instanceTranslation;
+  let normal = normalTransform_direction(instanceModelMatrix, attributes.normals);
 
   if (simpleMesh.composeModelMatrix != 0) {
     DECKGL_FILTER_SIZE(&meshPosition, geometry);
-    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
+    // The model matrix applies after the instance transform, as it does to the positions.
+    let modelLinearTransform = mat3x3<f32>(
+      project.modelMatrix[0].xyz,
+      project.modelMatrix[1].xyz,
+      project.modelMatrix[2].xyz
+    );
+    geometry.normal = project_transformed_normal(
+      normalTransform_direction(modelLinearTransform, normal)
+    );
     geometry.worldPosition += meshPosition;
     // Preserve local detail until identity projection subtracts the viewport origin.
     var high = attributes.instancePositions + meshPosition;
@@ -72,7 +81,8 @@ fn vertexMain(attributes: Attributes) -> Varyings {
       meshPosition
     );
     geometry.position = projected.commonPosition;
-    geometry.normal = project_normal(normalTransform_direction(instanceModelMatrix, attributes.normals));
+    // The model matrix moves only the anchor here, not the mesh offset.
+    geometry.normal = project_transformed_normal(normal);
     varyings.position = projected.clipPosition;
   }
 

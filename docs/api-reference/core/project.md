@@ -151,6 +151,15 @@ vec3 project_normal(vec3 vector)
 Converts position deltas from the world space to normalized vector in the common space. In `GlobeView`, deltas point east, north and up at `geometry.position`; with `coordinateSystem: 'meter-offsets'`, at the coordinate origin, as the positions do.
 
 
+### project_transformed_normal
+
+```glsl
+vec3 project_transformed_normal(vec3 vector)
+```
+
+Same as `project_normal`, but does not apply the layer's `modelMatrix`. Use it for a normal that already includes the model matrix, for example one transformed with `normalTransform_direction` together with the positions.
+
+
 ### project_common_position_to_clipspace
 
 ```glsl
