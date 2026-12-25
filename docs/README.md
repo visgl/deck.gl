@@ -72,7 +72,7 @@ On a 2015 MacBook Pro, most basic layers draw about one million items at 60 fram
 
 ### You can start with little code
 
-[Run an example](./get-started/getting-started.md#running-the-examples) and change it into your first map, or give your coding agent [llms.txt](https://deck.gl/llms.txt), an index of these docs in Markdown. When you need more control, combine more layers or write your own layer.
+[Run an example](./get-started/getting-started.md#running-the-examples) and change it into your first map, or [use a coding agent](./get-started/use-a-coding-agent.md) to make one from a prompt. When you need more control, combine more layers or write your own layer.
 
 </div>
 <div>
