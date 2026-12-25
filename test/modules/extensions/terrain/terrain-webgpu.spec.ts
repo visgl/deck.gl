@@ -412,6 +412,174 @@ describe.each(['webgl', 'webgpu'] as const)('TerrainExtension %s rendering', bac
     }
   });
 
+  it('clamps offset vertices outside the height map only within terrain bounds', async () => {
+    // Terrain spans [-600, 600] in X while the padded viewport height map spans [-256, 256].
+    // With scale 4, world elevation is z(x) = 80 + (x / 4) * 0.5 = 80 + 0.125 * x,
+    // so the height map edges sit at 48 (x = -256) and 112 (x = 256).
+    const terrain = createTerrain(x => 80 + x * 0.5).clone({getScale: [4, 4, 1]});
+    const insideTerrain = [
+      [-320, 0],
+      [320, 0]
+    ];
+    const edgeReference = await renderFrame(
+      {
+        data: [
+          {
+            path: [
+              [-320, 0, 48],
+              [320, 0, 112]
+            ]
+          }
+        ]
+      },
+      35
+    );
+    const flatReference = await renderFrame(
+      {data: [{path: insideTerrain.map(([x, y]) => [x, y, 80])}]},
+      35
+    );
+    const fittedInside = await renderFrame(
+      {
+        data: [{path: insideTerrain}],
+        extensions: [new TerrainExtension()],
+        terrainDrawMode: 'offset'
+      },
+      35,
+      0,
+      terrain
+    );
+    expect(pixelDifference(edgeReference, fittedInside)).toBeLessThan(0.08);
+    expect(pixelDifference(flatReference, fittedInside)).toBeGreaterThan(0.5);
+
+    // Vertices outside the terrain layers' bounds stay at elevation 0.
+    const outsideTerrain = [
+      [-700, 0],
+      [700, 0]
+    ];
+    const zeroReference = await renderFrame(
+      {data: [{path: outsideTerrain.map(([x, y]) => [x, y, 0])}]},
+      35
+    );
+    const fittedOutside = await renderFrame(
+      {
+        data: [{path: outsideTerrain}],
+        extensions: [new TerrainExtension()],
+        terrainDrawMode: 'offset'
+      },
+      35,
+      0,
+      // Rendering the zero reference finalized the previous terrain layer.
+      terrain.clone({})
+    );
+    expect(pixelDifference(zeroReference, fittedOutside)).toBeLessThan(0.08);
+  });
+
+  it('clears off-map offsets when the last terrain source is removed', async () => {
+    const path = [
+      [-320, 0],
+      [320, 0]
+    ];
+    const zero = await renderFrame({data: [{path}]}, 35);
+    const elevated = await renderFrame({data: [{path: path.map(([x, y]) => [x, y, 60])}]}, 35);
+    const terrain = createTerrain(() => 60).clone({getScale: [4, 4, 1]});
+    const props = {
+      data: [{path}],
+      extensions: [new TerrainExtension()],
+      terrainDrawMode: 'offset' as const
+    };
+    const before = await renderFrame(props, 35, 0, terrain);
+    const after = await renderFrame(props, 35);
+    expect(pixelDifference(elevated, before)).toBeLessThan(0.08);
+    expect(pixelDifference(zero, after)).toBeLessThan(0.08);
+  });
+
+  it('does not extend the height map edge into a gap between terrain tiles', async () => {
+    // The map ends at x=256. The first tile ends at 300 and the second starts at 400.
+    const tiles = [
+      createTerrain(() => 60).clone({getScale: [2, 2, 1]}),
+      createTerrain(() => 60).clone({id: 'east', getPosition: [550, 0, 0]})
+    ];
+    const reference = await renderFrame(
+      {
+        data: [
+          {
+            path: [
+              [-280, 0, 60],
+              [350, 0, 0]
+            ]
+          }
+        ]
+      },
+      35
+    );
+    const fitted = await renderFrame(
+      {
+        data: [
+          {
+            path: [
+              [-280, 0],
+              [350, 0]
+            ]
+          }
+        ],
+        extensions: [new TerrainExtension()],
+        terrainDrawMode: 'offset'
+      },
+      35,
+      0,
+      tiles
+    );
+    expect(pixelDifference(reference, fitted)).toBeLessThan(0.08);
+  });
+
+  it('keeps offset anchors outside a small terrain at elevation 0', async () => {
+    // Small terrain spans [-60, 60], so it fits inside the padded viewport and its edge is at z = 60.
+    const terrain = createTerrain(() => 60).clone({getScale: [0.4, 0.4, 1]});
+    const points = [
+      [-100, 0],
+      [0, 0],
+      [100, 0]
+    ];
+    const scatter = new ScatterplotLayer({
+      id: 'points-small-terrain',
+      data: [
+        [-100, 0, 0],
+        [0, 0, 60],
+        [100, 0, 0]
+      ],
+      coordinateSystem: 'cartesian',
+      getPosition: d => d,
+      radiusUnits: 'pixels',
+      getRadius: 10,
+      getFillColor: [255, 255, 255],
+      billboard: true
+    });
+    const reference = await renderFrame({}, 35, 0, undefined, 0, scatter);
+    const allLifted = await renderFrame(
+      {},
+      35,
+      0,
+      undefined,
+      0,
+      scatter.clone({id: 'points-all-lifted', data: points.map(([x, y]) => [x, y, 60])})
+    );
+    const fitted = await renderFrame(
+      {},
+      35,
+      0,
+      terrain,
+      0,
+      scatter.clone({
+        id: 'points-small-terrain-offset',
+        data: points,
+        extensions: [new TerrainExtension()],
+        terrainDrawMode: 'offset'
+      })
+    );
+    expect(pixelDifference(reference, fitted)).toBeLessThan(0.08);
+    expect(pixelDifference(allLifted, fitted)).toBeGreaterThan(0.5);
+  });
+
   it('preserves billboard path width and joins while fitting terrain', async () => {
     const props = {
       billboard: true,

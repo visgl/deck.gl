@@ -13,11 +13,13 @@ struct TerrainUniforms {
   mode: f32,
   isPickingCover: f32,
   bounds: vec4<f32>,
+  terrainBounds: vec4<f32>,
   heightRange: vec2<f32>,
 };
 @group(0) @binding(auto) var<uniform> terrain: TerrainUniforms;
 @group(0) @binding(auto) var terrain_map: texture_2d<f32>;
 @group(0) @binding(auto) var terrain_mapSampler: sampler;
+@group(0) @binding(auto) var terrain_tiles: texture_2d<u32>;
 
 fn terrain_globe_to_mercator(position: vec3<f32>) -> vec2<f32> {
   let sinLat = clamp(position.z / length(position), -0.999998, 0.999998);
@@ -55,10 +57,30 @@ fn terrain_sample_height(uv: vec2<f32>) -> f32 {
   return mix(mix(a, b, weight.x), mix(c, d, weight.x), weight.y);
 }
 
+fn terrain_covers_anchor(anchor: vec2<f32>, uv: vec2<f32>) -> bool {
+  if (all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0))) {
+    return true;
+  }
+  let size = textureDimensions(terrain_tiles);
+  if (size.x == 1u) { return true; }
+  let local = anchor - terrain.terrainBounds.xy;
+  for (var i = 0; i < i32(size.y); i++) {
+    let lo = bitcast<vec2<f32>>(textureLoad(terrain_tiles, vec2<i32>(0, i), 0).rg);
+    let hi = bitcast<vec2<f32>>(textureLoad(terrain_tiles, vec2<i32>(1, i), 0).rg);
+    if (all(local >= lo) && all(local <= hi)) { return true; }
+  }
+  return false;
+}
+
 fn terrain_get_height(commonPosition: vec3<f32>) -> f32 {
   let uv = (commonPosition.xy - terrain.bounds.xy) / terrain.bounds.zw;
-  if (all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0))) {
-    return terrain_sample_height(uv);
+  if (
+    all(terrain.terrainBounds.xy < terrain.terrainBounds.zw) &&
+    all(commonPosition.xy >= terrain.terrainBounds.xy) &&
+    all(commonPosition.xy <= terrain.terrainBounds.zw) &&
+    terrain_covers_anchor(commonPosition.xy, uv)
+  ) {
+    return terrain_sample_height(clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)));
   }
   return 0.0;
 }

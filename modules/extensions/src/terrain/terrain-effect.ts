@@ -10,6 +10,7 @@ import {TerrainCover} from './terrain-cover';
 import {TerrainPass} from './terrain-pass';
 import {TerrainPickingPass, TerrainPickingPassRenderOptions} from './terrain-picking-pass';
 import {HeightMapBuilder} from './height-map-builder';
+import {createFloatParameterTexture} from '../utils/float-parameter-texture';
 
 import type {Effect, EffectContext, PreRenderOptions, Layer, Viewport} from '@deck.gl/core';
 
@@ -25,6 +26,8 @@ export class TerrainEffect implements Effect {
   private isDrapingEnabled: boolean = false;
   /** An empty texture as placeholder */
   private dummyHeightMap?: Texture;
+  /** A single texel means there are no separate tile bounds to check. */
+  private dummyTileBounds?: Texture;
   /** A texture encoding the ground elevation, updated once per redraw. Used by layers with offset mode */
   private heightMap?: HeightMapBuilder;
   private terrainPass!: TerrainPass;
@@ -39,6 +42,11 @@ export class TerrainEffect implements Effect {
       data: new Uint8Array([0, 0, 0, 0])
     });
 
+    this.dummyTileBounds = createFloatParameterTexture(device, {
+      width: 1,
+      height: 1,
+      data: new Float32Array(2)
+    });
     this.terrainPass = new TerrainPass(device, {id: 'terrain'});
     this.terrainPickingPass = new TerrainPickingPass(device, {id: 'terrain-picking'});
 
@@ -73,6 +81,10 @@ export class TerrainEffect implements Effect {
 
     const terrainLayers = layers.filter(l => l.props.operation.includes('terrain'));
     if (terrainLayers.length === 0) {
+      // A picking pass can cull terrain that still supplies the current screen pass.
+      if (!isPicking) {
+        this._updateHeightMap(terrainLayers, viewport, opts);
+      }
       return;
     }
 
@@ -102,7 +114,8 @@ export class TerrainEffect implements Effect {
     if (layer.props.operation.includes('mask')) {
       return {
         terrain: {
-          dummyHeightMap: this.dummyHeightMap!
+          dummyHeightMap: this.dummyHeightMap!,
+          tileBounds: this.dummyTileBounds
         }
       };
     }
@@ -121,6 +134,8 @@ export class TerrainEffect implements Effect {
         isPicking: this.isPicking,
         heightMap: this.heightMap?.getRenderFramebuffer()?.colorAttachments[0].texture || null,
         heightMapBounds: this.heightMap?.bounds,
+        terrainBounds: this.heightMap?.terrainBounds,
+        tileBounds: this.heightMap?.tileBounds ?? this.dummyTileBounds,
         dummyHeightMap: this.dummyHeightMap!,
         terrainCover,
         useTerrainHeightMap: terrainDrawMode === 'offset',
@@ -138,6 +153,8 @@ export class TerrainEffect implements Effect {
       this.dummyHeightMap = undefined;
     }
 
+    this.dummyTileBounds?.destroy();
+    this.dummyTileBounds = undefined;
     if (this.heightMap) {
       this.heightMap.delete();
       this.heightMap = undefined;
@@ -170,6 +187,7 @@ export class TerrainEffect implements Effect {
           heightMapBounds: this.heightMap.bounds,
           heightMapRange: this.heightMap.heightRange,
           dummyHeightMap: this.dummyHeightMap,
+          tileBounds: this.dummyTileBounds,
           drawToTerrainHeightMap: true
         },
         project: {
@@ -231,6 +249,7 @@ export class TerrainEffect implements Effect {
           shaderModuleProps: {
             terrain: {
               dummyHeightMap: this.dummyHeightMap,
+              tileBounds: this.dummyTileBounds,
               terrainSkipRender: false
             },
             project: {
