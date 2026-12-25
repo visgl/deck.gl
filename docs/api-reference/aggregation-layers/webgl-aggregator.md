@@ -94,4 +94,4 @@ also returns `null` for a channel outside `channelCount`.
 
 ## Source
 
-[modules/aggregation-layers/src/common/aggregator/gpu-aggregator/webgl-aggregator.ts](https://github.com/visgl/deck.gl/tree/master/modules/aggregation-layers/src/common/aggregator/gpu-aggregator/webgl-aggregator.ts)
+[modules/aggregation-layers/src/common/aggregator/gpu-aggregator/webgl-aggregator.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/aggregation-layers/src/common/aggregator/gpu-aggregator/webgl-aggregator.ts)

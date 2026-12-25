@@ -270,4 +270,4 @@ GridCellLayer accepts the [ColumnLayer GPUVector props](./column-layer.md#gpuvec
 
 ## Source
 
-[modules/layers/src/column-layer/grid-cell-layer.ts](https://github.com/visgl/deck.gl/tree/master/modules/layers/src/column-layer/grid-cell-layer.ts)
+[modules/layers/src/column-layer/grid-cell-layer.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/layers/src/column-layer/grid-cell-layer.ts)

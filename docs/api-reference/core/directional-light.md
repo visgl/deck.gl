@@ -57,4 +57,4 @@ Deprecated alias of `castShadows`. Removed in v11.
 
 ## Source
 
-[/modules/core/src/effects/lighting/directional-light.ts](https://github.com/visgl/deck.gl/tree/master/modules/core/src/effects/lighting/directional-light.ts)
+[/modules/core/src/effects/lighting/directional-light.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/effects/lighting/directional-light.ts)

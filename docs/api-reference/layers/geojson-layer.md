@@ -679,4 +679,4 @@ In order to pass [pass attributes directly](../../developer-guide/performance.md
 
 ## Source
 
-[modules/layers/src/geojson-layer](https://github.com/visgl/deck.gl/tree/master/modules/layers/src/geojson-layer)
+[modules/layers/src/geojson-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/layers/src/geojson-layer)

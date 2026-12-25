@@ -2,7 +2,7 @@
 
 Applications written against math.gl's projection interfaces can use external projection engines through a CRS descriptor adapter. That adapter converts coordinates; it does not supply geometry clipping, antimeridian topology or triangulation. Applications that need those operations can preprocess geometry with the external engine and render the result in deck.gl's Cartesian coordinate system.
 
-The [projection domains example](https://github.com/visgl/deck.gl/tree/master/examples/experimental/projection-domains) demonstrates two complementary recipes:
+The [projection domains example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/experimental/projection-domains) demonstrates two complementary recipes:
 
 - GeoArrow IPC → Web Worker → D3 projection stream → clipping and triangulation → `SolidPolygonLayer` binary attributes
 - Target-plane domain triangles → inverse projection → raster texture coordinates → `SimpleMeshLayer`

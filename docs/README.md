@@ -118,8 +118,8 @@ npm install deck.gl
 
 The `deck.gl` package includes the layers, the views, and the React components. You can also [install only the packages that you need](./get-started/getting-started.md#selectively-install-dependencies).
 
-- For JavaScript, read the [JavaScript guide](./get-started/using-standalone.md) or copy a [JavaScript example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/pure-js).
-- For React, read the [React guide](./get-started/using-with-react.md) or copy a [React example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react).
+- For JavaScript, read the [JavaScript guide](./get-started/using-standalone.md) or copy a [JavaScript example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/pure-js).
+- For React, read the [React guide](./get-started/using-with-react.md) or copy a [React example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/react).
 
 ### Script tag
 
@@ -127,7 +127,7 @@ The `deck.gl` package includes the layers, the views, and the React components. 
 <script src="https://unpkg.com/deck.gl@^10.0.0/dist.min.js"></script>
 ```
 
-Add this tag to an HTML file to use deck.gl without a build step. Read the [scripting guide](./get-started/using-standalone.md#using-the-scripting-api) or copy a [scripting example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/scripting).
+Add this tag to an HTML file to use deck.gl without a build step. Read the [scripting guide](./get-started/using-standalone.md#using-the-scripting-api) or copy a [scripting example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/scripting).
 
 ### Python
 

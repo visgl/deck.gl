@@ -101,4 +101,4 @@ More inline styles of the element. `<Html>` sets its `position`, `left`, `top`, 
 
 ## Source
 
-[modules/react/src/dom/html.tsx](https://github.com/visgl/deck.gl/blob/master/modules/react/src/dom/html.tsx)
+[modules/react/src/dom/html.tsx](https://github.com/visgl/deck.gl/tree/10.0-release/modules/react/src/dom/html.tsx)

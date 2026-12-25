@@ -235,4 +235,4 @@ The `S2Layer` renders the following sublayers:
 
 ## Source
 
-[modules/geo-layers/src/s2-layer](https://github.com/visgl/deck.gl/tree/master/modules/geo-layers/src/s2-layer)
+[modules/geo-layers/src/s2-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/geo-layers/src/s2-layer)

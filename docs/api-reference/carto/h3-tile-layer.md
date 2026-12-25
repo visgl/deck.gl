@@ -73,4 +73,4 @@ Use one of the following [Data Sources](./data-sources.md) to fetch this from th
 
 ## Source
 
-[modules/carto/src/layers/h3-tile-layer.ts](https://github.com/visgl/deck.gl/tree/master/modules/carto/src/layers/h3-tile-layer.ts)
+[modules/carto/src/layers/h3-tile-layer.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/carto/src/layers/h3-tile-layer.ts)

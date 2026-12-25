@@ -141,4 +141,4 @@ render it with a [native element](native-elements.md).
 
 ## Source
 
-[modules/react/src/wrappers](https://github.com/visgl/deck.gl/tree/master/modules/react/src/wrappers)
+[modules/react/src/wrappers](https://github.com/visgl/deck.gl/tree/10.0-release/modules/react/src/wrappers)

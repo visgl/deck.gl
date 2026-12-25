@@ -105,4 +105,4 @@ See the [CPU/GPU comparison example](./aggregator.md#comparing-gpu-and-cpu-aggre
 
 ## Source
 
-[modules/aggregation-layers/src/common/aggregator/cpu-aggregator/cpu-aggregator.ts](https://github.com/visgl/deck.gl/tree/master/modules/aggregation-layers/src/common/aggregator/cpu-aggregator/cpu-aggregator.ts)
+[modules/aggregation-layers/src/common/aggregator/cpu-aggregator/cpu-aggregator.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/aggregation-layers/src/common/aggregator/cpu-aggregator/cpu-aggregator.ts)

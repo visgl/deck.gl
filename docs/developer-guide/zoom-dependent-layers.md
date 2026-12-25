@@ -244,7 +244,7 @@ function App() {
   </TabItem>
 </Tabs>
 
-The [GridLayer example](https://deck.gl/examples/grid-layer) ([source](https://github.com/visgl/deck.gl/tree/master/examples/website/zoom-bands)) applies the same approach to Paris street trees, with eight bands whose handover zooms are derived from an on-screen cell size.
+The [GridLayer example](https://deck.gl/examples/grid-layer) ([source](https://github.com/visgl/deck.gl/tree/10.0-release/examples/website/zoom-bands)) applies the same approach to Paris street trees, with eight bands whose handover zooms are derived from an on-screen cell size.
 
 Things to keep in mind:
 
@@ -296,7 +296,7 @@ new TextLayer({
 A GeoJSON source with `cluster: true` groups points differently at each zoom level. In deck.gl, there are two ways to do this:
 
 - **Aggregation layers per zoom band**, as in [Crossfading between zoom bands](#crossfading-between-zoom-bands). Each band is aggregated once, on the GPU, and zooming only changes opacity. This scales to millions of points.
-- **Re-clustering on zoom** in a custom composite layer that returns `changeFlags.somethingChanged` from `shouldUpdateState`, so that `updateState` also runs on viewport changes, and rebuilds clusters when the integer zoom changes. This fits icon or label clusters that need an exact count per cluster. See the [IconLayer example](https://github.com/visgl/deck.gl/tree/master/examples/website/icon), which uses [supercluster](https://github.com/mapbox/supercluster).
+- **Re-clustering on zoom** in a custom composite layer that returns `changeFlags.somethingChanged` from `shouldUpdateState`, so that `updateState` also runs on viewport changes, and rebuilds clusters when the integer zoom changes. This fits icon or label clusters that need an exact count per cluster. See the [IconLayer example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/website/icon), which uses [supercluster](https://github.com/mapbox/supercluster).
 
 ## Label collision
 

@@ -293,4 +293,4 @@ ContourLayer also accepts [GPU column inputs](./aggregator.md#gpu-column-inputs)
 
 ## Source
 
-[modules/aggregation-layers/src/contour-layer](https://github.com/visgl/deck.gl/tree/master/modules/aggregation-layers/src/contour-layer)
+[modules/aggregation-layers/src/contour-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/aggregation-layers/src/contour-layer)

@@ -72,4 +72,4 @@ Visit the [FirstPersonController](./first-person-controller.md) documentation fo
 
 ## Source
 
-[modules/core/src/views/first-person-view.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/views/first-person-view.ts)
+[modules/core/src/views/first-person-view.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/views/first-person-view.ts)

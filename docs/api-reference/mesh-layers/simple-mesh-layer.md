@@ -368,4 +368,4 @@ Notes:
 
 ## Source
 
-[modules/mesh-layers/src/simple-mesh-layer](https://github.com/visgl/deck.gl/tree/master/modules/mesh-layers/src/simple-mesh-layer)
+[modules/mesh-layers/src/simple-mesh-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/mesh-layers/src/simple-mesh-layer)

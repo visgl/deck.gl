@@ -34,7 +34,7 @@ context is lost.
 :::caution
 The root does not send its JSX layers to the new instance, so they are missing until their props
 change. To draw them again right away, count loads with `onLoad` and add the count to each layer's
-`key`, as the [get-started example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react/google-maps)
+`key`, as the [get-started example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/react/google-maps)
 does:
 
 ```tsx

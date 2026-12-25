@@ -384,4 +384,4 @@ new MVTLayer({
 
 ## Source
 
-[modules/geo-layers/src/mvt-layer](https://github.com/visgl/deck.gl/tree/master/modules/geo-layers/src/mvt-layer)
+[modules/geo-layers/src/mvt-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/geo-layers/src/mvt-layer)

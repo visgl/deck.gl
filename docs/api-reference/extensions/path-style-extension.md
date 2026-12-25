@@ -138,6 +138,6 @@ Three differences cause most surprises:
 
 ## Source
 
-[modules/extensions/src/path-style](https://github.com/visgl/deck.gl/tree/master/modules/extensions/src/path-style)
+[modules/extensions/src/path-style](https://github.com/visgl/deck.gl/tree/10.0-release/modules/extensions/src/path-style)
 
 The design of `dashMode` and `dashUnits` is described in the [path dash RFC](https://github.com/visgl/deck.gl/blob/master/dev-docs/RFCs/v9.4/path-dash-rfc.md).

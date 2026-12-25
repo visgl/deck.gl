@@ -64,4 +64,4 @@ Software WebGPU adapters such as SwiftShader are not validated for high-zoom fp6
 
 ## Source
 
-[modules/extensions/src/fp64](https://github.com/visgl/deck.gl/tree/master/modules/extensions/src/fp64)
+[modules/extensions/src/fp64](https://github.com/visgl/deck.gl/tree/10.0-release/modules/extensions/src/fp64)

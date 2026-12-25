@@ -372,4 +372,4 @@ Notes:
 
 ## Source
 
-[modules/layers/src/scatterplot-layer](https://github.com/visgl/deck.gl/tree/master/modules/layers/src/scatterplot-layer)
+[modules/layers/src/scatterplot-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/layers/src/scatterplot-layer)

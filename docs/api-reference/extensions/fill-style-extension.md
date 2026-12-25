@@ -300,4 +300,4 @@ new GeoJsonLayer({
 
 ## Source
 
-[modules/extensions/src/fill-style](https://github.com/visgl/deck.gl/tree/master/modules/extensions/src/fill-style)
+[modules/extensions/src/fill-style](https://github.com/visgl/deck.gl/tree/10.0-release/modules/extensions/src/fill-style)

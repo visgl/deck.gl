@@ -391,4 +391,4 @@ Notes:
 
 ## Source
 
-[modules/layers/src/column-layer](https://github.com/visgl/deck.gl/tree/master/modules/layers/src/column-layer)
+[modules/layers/src/column-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/layers/src/column-layer)

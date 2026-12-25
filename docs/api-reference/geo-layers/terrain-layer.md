@@ -272,4 +272,4 @@ The `TerrainLayer` renders the following sublayers:
 
 # Source
 
-[modules/geo-layers/src/terrain-layer](https://github.com/visgl/deck.gl/tree/master/modules/geo-layers/src/terrain-layer)
+[modules/geo-layers/src/terrain-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/geo-layers/src/terrain-layer)

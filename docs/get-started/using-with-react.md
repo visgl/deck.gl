@@ -18,7 +18,7 @@ The renderer needs React 19 or later. On React 19.0 and 19.1, npm and pnpm warn 
 
 `DeckGL` creates a browser renderer. In an application that uses React Server Components, put `'use client'` at the beginning of the module that imports `DeckGL`, or import it from an existing client-marked module. In traditional SSR without React Server Components, create a map or overlay after hydration in an effect.
 
-Server rendering a `DeckGL` root works without `ssr: false`. The standalone root renders its wrapper and canvas markup, a map root renders no markup, and deck.gl creates the renderer or overlay after hydration. The [Next.js get-started example](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react/nextjs) is set up this way.
+Server rendering a `DeckGL` root works without `ssr: false`. The standalone root renders its wrapper and canvas markup, a map root renders no markup, and deck.gl creates the renderer or overlay after hydration. The [Next.js get-started example](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/react/nextjs) is set up this way.
 
 The standalone root draws its first frame after the page's `load` event. A `DeckGL` that hydrates while the page is still loading, such as next to a slow image or in a streamed response, stays blank until the page finishes loading. To draw right away, pass `deviceProps={{waitForPageLoad: false}}`.
 
@@ -177,5 +177,5 @@ Callbacks such as `onHover` and `onViewStateChange` can run on every animation f
 - [DeckGL API](../api-reference/react/deckgl.md) covers the root's props and lifecycle.
 - [Components](../api-reference/react/components.md) lists every component subpath.
 - [Debugging](../developer-guide/react/debugging.md) traces a problem through the renderer.
-- The [React get-started examples](https://github.com/visgl/deck.gl/tree/master/examples/get-started/react) are minimal applications, one per base map.
+- The [React get-started examples](https://github.com/visgl/deck.gl/tree/10.0-release/examples/get-started/react) are minimal applications, one per base map.
 - To upgrade from deck.gl 9, see [Migrating from the previous API](../developer-guide/react/migrate-from-deckgl-react.md).

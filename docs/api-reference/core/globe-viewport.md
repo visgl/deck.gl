@@ -98,4 +98,4 @@ Returns:
 
 ## Source
 
-[modules/core/src/viewports/globe-viewport.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/viewports/globe-viewport.ts)
+[modules/core/src/viewports/globe-viewport.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/viewports/globe-viewport.ts)

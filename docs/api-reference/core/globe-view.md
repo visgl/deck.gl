@@ -133,4 +133,4 @@ new Deck({
 
 ## Source
 
-[modules/core/src/views/globe-view.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/views/globe-view.ts)
+[modules/core/src/views/globe-view.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/views/globe-view.ts)

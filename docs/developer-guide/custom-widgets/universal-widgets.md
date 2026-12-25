@@ -214,7 +214,7 @@ export class RotateWidget extends Widget<RotateWidgetProps> {
 }
 ```
 
-Use `this.deck?.getView(viewId)` if you need to check the type of a view, for example to apply different logic to an `OrthographicView` and a `MapView`. See the built-in [`ZoomWidget`](https://github.com/visgl/deck.gl/blob/master/modules/widgets/src/zoom-widget.tsx) source for a complete example that respects `minZoom`/`maxZoom` constraints.
+Use `this.deck?.getView(viewId)` if you need to check the type of a view, for example to apply different logic to an `OrthographicView` and a `MapView`. See the built-in [`ZoomWidget`](https://github.com/visgl/deck.gl/tree/10.0-release/modules/widgets/src/zoom-widget.tsx) source for a complete example that respects `minZoom`/`maxZoom` constraints.
 
 ## Handling Interaction Events
 

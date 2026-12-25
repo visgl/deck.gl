@@ -227,4 +227,4 @@ The setting is relative to the earth's circumference and works across source CRS
 
 ## Source
 
-[modules/core/src/viewports/viewport.ts](https://github.com/visgl/deck.gl/blob/master/modules/core/src/viewports/viewport.ts)
+[modules/core/src/viewports/viewport.ts](https://github.com/visgl/deck.gl/tree/10.0-release/modules/core/src/viewports/viewport.ts)

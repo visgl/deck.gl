@@ -87,4 +87,4 @@ If one layer spans the seam, deck.gl warns once and skips clipping for that laye
 
 ## Source
 
-[modules/extensions/src/clip](https://github.com/visgl/deck.gl/tree/master/modules/extensions/src/clip)
+[modules/extensions/src/clip](https://github.com/visgl/deck.gl/tree/10.0-release/modules/extensions/src/clip)

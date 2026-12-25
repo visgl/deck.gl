@@ -301,4 +301,4 @@ Notes:
 
 ## Source
 
-[modules/layers/src/line-layer](https://github.com/visgl/deck.gl/tree/master/modules/layers/src/line-layer)
+[modules/layers/src/line-layer](https://github.com/visgl/deck.gl/tree/10.0-release/modules/layers/src/line-layer)
