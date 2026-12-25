@@ -100,28 +100,42 @@ const WEBGL_ONLY_X3_PAD_VALUES: Record<string, number> = {
   sint16: 1
 };
 
-/** Pads 3-component typed arrays to 4 components for WebGPU vertex formats and 4-byte writes. */
+/** Byte layout of the packed 3-component source rows behind a padded WebGPU buffer. */
+type PaddedSource = {
+  type: DataType;
+  offset: number;
+  stride: number;
+};
+
+/** Number of complete 3-component rows in `source`. */
+function getPaddedRowCount(source: TypedArray, {type, offset, stride}: PaddedSource): number {
+  const rowByteLength = 3 * typedArrayFromDataType(type).BYTES_PER_ELEMENT;
+  return Math.max(0, Math.floor((source.byteLength - offset - rowByteLength) / stride) + 1);
+}
+
+/**
+ * Pads 3-component rows to 4 components for WebGPU vertex formats and 4-byte writes.
+ * Rows are copied as bytes of the declared vertex type, which may differ from the type of the
+ * array that holds them, e.g. unorm16 values in a Uint8Array.
+ */
 function padTo4Components(
   source: TypedArray,
-  accessor: BufferAccessor,
-  padValue: number
+  paddedSource: PaddedSource,
+  startRow: number = 0,
+  endRow: number = getPaddedRowCount(source, paddedSource)
 ): TypedArray {
-  const bytesPerElement = source.BYTES_PER_ELEMENT;
-  const elementStride = (accessor.stride || 3 * bytesPerElement) / bytesPerElement;
-  const elementOffset = (accessor.offset || 0) / bytesPerElement;
-  const count =
-    source.length > elementOffset
-      ? Math.floor((source.length - elementOffset + elementStride - 3) / elementStride)
-      : 0;
-  const ArrayType = source.constructor as TypedArrayConstructor;
-  const padded = new ArrayType(count * 4);
-  for (let i = 0; i < count; i++) {
-    const src = i * elementStride + elementOffset;
-    const dst = i * 4;
-    padded[dst] = source[src];
-    padded[dst + 1] = source[src + 1];
-    padded[dst + 2] = source[src + 2];
-    padded[dst + 3] = padValue;
+  const {type, offset, stride} = paddedSource;
+  const ArrayType = typedArrayFromDataType(type);
+  const rowByteLength = 3 * ArrayType.BYTES_PER_ELEMENT;
+  const padded = new ArrayType((endRow - startRow) * 4).fill(WEBGL_ONLY_X3_PAD_VALUES[type] ?? 0);
+  const sourceBytes = new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+  const paddedBytes = new Uint8Array(padded.buffer);
+  for (let row = startRow; row < endRow; row++) {
+    const src = row * stride + offset;
+    const dst = (row - startRow) * 4 * ArrayType.BYTES_PER_ELEMENT;
+    for (let i = 0; i < rowByteLength; i++) {
+      paddedBytes[dst + i] = sourceBytes[src + i];
+    }
   }
   return padded;
 }
@@ -169,6 +183,8 @@ export default class DataColumn<Options, State> {
   doublePrecision: boolean;
 
   protected _buffer: Buffer | null = null;
+  /** Set while the GPU buffer holds a 4-component padded copy of a 3-component `value`. */
+  private _paddedSource: PaddedSource | null = null;
   protected state: DataColumnInternalState<Options, State>;
 
   /* eslint-disable max-statements */
@@ -454,6 +470,7 @@ export default class DataColumn<Options, State> {
     }
 
     state.bounds = null; // clear cached bounds
+    this._paddedSource = null;
 
     if (opts.constant) {
       // set constant
@@ -496,10 +513,16 @@ export default class DataColumn<Options, State> {
       ) {
         // WebGPU has no 3-component 8/16-bit vertex formats and needs 4-byte-aligned writeBuffer.
         // this.value keeps the 3-component array while accessor reflects the padded GPU layout.
-        value = padTo4Components(value, accessor, WEBGL_ONLY_X3_PAD_VALUES[accessor.type!] ?? 0);
+        this._paddedSource = {
+          type: accessor.type,
+          offset: accessor.offset || 0,
+          stride: getStride(accessor)
+        };
+        value = padTo4Components(value, this._paddedSource);
         accessor.size = 4;
         accessor.offset = 0;
-        accessor.stride = 4 * sourceValue.BYTES_PER_ELEMENT;
+        accessor.bytesPerElement = value.BYTES_PER_ELEMENT;
+        accessor.stride = 4 * value.BYTES_PER_ELEMENT;
       }
 
       let {buffer} = this;
@@ -533,6 +556,10 @@ export default class DataColumn<Options, State> {
 
     const value = this.value as TypedArray;
     const {startOffset = 0, endOffset} = opts;
+    if (this._paddedSource) {
+      this._updatePaddedSubBuffer(value, startOffset, endOffset);
+      return;
+    }
     const splitDoublePrecisionValue = this._shouldSplitDoublePrecisionValue(value);
     this.buffer.write(
       splitDoublePrecisionValue
@@ -558,6 +585,7 @@ export default class DataColumn<Options, State> {
     });
 
     this.value = value;
+    this._paddedSource = null;
 
     const splitDoublePrecisionValue = this._shouldSplitDoublePrecisionValue(value);
     const accessor =
@@ -592,7 +620,38 @@ export default class DataColumn<Options, State> {
     return true;
   }
 
+  /** Bytes that uploading all of `value` takes in the GPU buffer, including any row padding. */
+  protected _getUploadByteLength(value: TypedArray): number {
+    const paddedSource = this._paddedSource;
+    return paddedSource
+      ? getPaddedRowCount(value, paddedSource) * getStride(this.getAccessor())
+      : value.byteLength;
+  }
+
   // PRIVATE HELPER METHODS
+  /** Re-uploads the padded rows that overlap a range of elements in the unpadded `value`. */
+  private _updatePaddedSubBuffer(
+    value: TypedArray,
+    startOffset: number,
+    endOffset: number = value.length
+  ): void {
+    const paddedSource = this._paddedSource!;
+    const {offset, stride} = paddedSource;
+    const startByte = startOffset * value.BYTES_PER_ELEMENT;
+    const endByte = endOffset * value.BYTES_PER_ELEMENT;
+    const startRow = Math.max(0, Math.floor((startByte - offset) / stride));
+    const endRow = Math.min(
+      getPaddedRowCount(value, paddedSource),
+      Math.ceil((endByte - offset) / stride)
+    );
+    if (endRow > startRow) {
+      this.buffer.write(
+        padTo4Components(value, paddedSource, startRow, endRow),
+        startRow * getStride(this.getAccessor()) + this.byteOffset
+      );
+    }
+  }
+
   private _shouldSplitDoublePrecisionValue(
     value: NumericArray | null
   ): value is Float32Array | Float64Array {

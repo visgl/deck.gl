@@ -257,7 +257,8 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       } else if (
         this.constant ||
         !this.buffer ||
-        this.buffer.byteLength < (this.value as TypedArray).byteLength + this.byteOffset
+        this.buffer.byteLength <
+          this._getUploadByteLength(this.value as TypedArray) + this.byteOffset
       ) {
         if (this.constant) {
           // Route legacy constant updater output through the same path used by constant accessors.

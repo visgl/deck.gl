@@ -139,9 +139,9 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
     const interleaved = new Uint8Array([99, 11, 22, 33, 88, 77, 99, 44, 55, 66, 88, 77]);
 
     try {
-      expect(
-        attribute.setBinaryValue({value: interleaved, size: 3, stride: 6, offset: 1})
-      ).toBe(true);
+      expect(attribute.setBinaryValue({value: interleaved, size: 3, stride: 6, offset: 1})).toBe(
+        true
+      );
       const layout = attribute.getBufferLayout({isInstanced: true});
       expect(layout.byteStride).toBe(4);
       expect(layout.attributes?.[0].byteOffset).toBe(0);
@@ -202,6 +202,98 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
       const written = writeSpy.mock.calls[0][0] as Uint16Array;
       expect(written.byteLength).toBe(16);
       expect(Array.from(written)).toEqual([100, 200, 300, 65535, 400, 500, 600, 65535]);
+    } finally {
+      attribute.delete();
+      device.destroy();
+    }
+  });
+
+  test('setBinaryValue pads unorm16 rows held in a Uint8Array by the declared type', () => {
+    const device = createMockWebGPUDevice();
+    const attribute = new Attribute(device, {
+      id: 'instanceNormals',
+      size: 4,
+      type: 'unorm16',
+      accessor: 'getNormal'
+    });
+    const bytes = new Uint8Array(new Uint16Array([100, 200, 300, 400, 500, 600]).buffer);
+
+    try {
+      attribute.setBinaryValue({value: bytes, size: 3, type: 'unorm16', stride: 6});
+      const layout = attribute.getBufferLayout({isInstanced: true});
+      expect(layout.byteStride).toBe(8);
+      expect(layout.attributes?.[0].format).toBe('unorm16x4');
+
+      const written = vi.mocked(attribute.getBuffer()!.write).mock.calls[0][0] as Uint16Array;
+      expect(written.byteLength).toBe(16);
+      expect(Array.from(new Uint16Array(written.buffer))).toEqual([
+        100, 200, 300, 65535, 400, 500, 600, 65535
+      ]);
+    } finally {
+      attribute.delete();
+      device.destroy();
+    }
+  });
+
+  test('partial updates keep noAlloc size: 3 rows aligned with the padded buffer', () => {
+    const device = createMockWebGPUDevice();
+    const makeColors = (count: number, start: number) =>
+      new Uint8Array(count * 3).map((_, i) => start + i);
+    let colors = makeColors(6, 0);
+    const attribute = new Attribute(device, {
+      id: 'colors',
+      size: 3,
+      type: 'unorm8',
+      noAlloc: true,
+      update: attr => {
+        attr.value = colors;
+      }
+    });
+    const update = (numInstances: number) =>
+      attribute.updateBuffer({numInstances, data: [], props: {}, context: null});
+
+    try {
+      attribute.setNeedsUpdate();
+      update(6);
+      const buffer = attribute.getBuffer()!;
+      const writeSpy = vi.mocked(buffer.write);
+      expect((writeSpy.mock.calls[0][0] as Uint8Array).byteLength).toBe(24);
+
+      colors = makeColors(6, 100);
+      attribute.setNeedsUpdate('colors', {startRow: 2, endRow: 4});
+      update(6);
+      expect(attribute.getBuffer()).toBe(buffer);
+      expect(writeSpy).toHaveBeenCalledTimes(2);
+      const [written, byteOffset] = writeSpy.mock.calls[1];
+      expect(Array.from(written as Uint8Array)).toEqual([106, 107, 108, 255, 109, 110, 111, 255]);
+      expect(byteOffset).toBe(8);
+
+      // 10 packed rows (30 bytes) fit in the 32-byte buffer, but 10 padded rows (40 bytes) do not.
+      colors = makeColors(10, 0);
+      attribute.setNeedsUpdate();
+      update(10);
+      expect(attribute.getBuffer()!.byteLength).toBeGreaterThanOrEqual(40);
+      expect(attribute.getBufferLayout().attributes?.[0].format).toBe('unorm8x4');
+    } finally {
+      attribute.delete();
+      device.destroy();
+    }
+  });
+
+  test('updateSubBuffer converts strided and offset source ranges to padded rows', () => {
+    const device = createMockWebGPUDevice();
+    const attribute = new Attribute(device, {id: 'colors', size: 3, type: 'unorm8', noAlloc: true});
+    const interleaved = new Uint8Array([99, 1, 2, 3, 88, 99, 4, 5, 6, 88, 99, 7, 8, 9, 88]);
+
+    try {
+      attribute.setData({value: interleaved, stride: 5, offset: 1, vertexOffset: 1});
+      interleaved.set([40, 50, 60], 6);
+      attribute.updateSubBuffer({startOffset: 6, endOffset: 9});
+
+      const [written, byteOffset] = vi.mocked(attribute.getBuffer()!.write).mock.calls[1];
+      expect(Array.from(written as Uint8Array)).toEqual([40, 50, 60, 255]);
+      // Row 1, after the one-row vertexOffset
+      expect(byteOffset).toBe(8);
     } finally {
       attribute.delete();
       device.destroy();
