@@ -131,6 +131,7 @@ export type CollisionModuleProps = {
 type CollisionUniforms = {
   enabled?: boolean;
   sort?: boolean;
+  /** Clip-space offset of the collision map grid. */
   gridOffset?: [number, number];
 };
 
