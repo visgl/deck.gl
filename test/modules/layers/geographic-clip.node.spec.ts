@@ -4,8 +4,9 @@
 
 import {afterEach, expect, test, vi} from 'vitest';
 import {LayerManager, _CustomProjectionView as CustomProjectionView} from '@deck.gl/core';
-import {PathLayer, PolygonLayer, SolidPolygonLayer} from '@deck.gl/layers';
+import {GeoJsonLayer, PathLayer, PolygonLayer, SolidPolygonLayer} from '@deck.gl/layers';
 import {device} from '@deck.gl/test-utils/vitest';
+import {convertGeojsonToBinaryFeatureCollection} from '@loaders.gl/core/geoarrow';
 import {getPolygonSignedArea} from '@math.gl/geometry/polygon';
 import PolygonTesselator from '@deck.gl/layers/solid-polygon-layer/polygon-tesselator';
 import PathTesselator from '@deck.gl/layers/path-layer/path-tesselator';
@@ -341,6 +342,63 @@ test('PolygonLayer clips both sublayers and reuses geometry for equal options', 
     manager.setLayers([layer]);
     expect(polygonTesselator.instanceCount).toBe(5);
     expect(pathTesselator.instanceCount).toBe(7);
+  } finally {
+    manager.finalize();
+  }
+});
+
+test('GeoJsonLayer clips fills, outlines and lines, and leaves points unchanged', async () => {
+  const view = new CustomProjectionView({crs: '+proj=eqearth +lon_0=0 +datum=WGS84 +units=m'});
+  await view.initialize();
+  const viewport = view.makeViewport({
+    width: 800,
+    height: 450,
+    viewState: {center: [0, 0, 0], zoom: 0}
+  })!;
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: error => {
+      throw error;
+    }
+  });
+  const closedRing = [...(crossingPolygon as number[][]), (crossingPolygon as number[][])[0]];
+  const geometries = [
+    {type: 'Polygon', coordinates: [closedRing]},
+    {
+      type: 'LineString',
+      coordinates: [
+        [170, 0],
+        [-170, 0]
+      ]
+    },
+    {type: 'Point', coordinates: [179, 0]}
+  ] as const;
+  let layer = new GeoJsonLayer({
+    id: 'geojson',
+    data: geometries.map(geometry => ({type: 'Feature', properties: {}, geometry})) as any,
+    _geographicClip: true
+  });
+  const getSubLayer = (id: string) =>
+    layer.getSubLayers().find(child => child.id === `geojson-${id}`)!;
+  const getInstanceCounts = () =>
+    ['polygons-fill', 'polygons-stroke', 'linestrings', 'points-circle'].map(id =>
+      getSubLayer(id).getNumInstances()
+    );
+  try {
+    manager.setLayers([layer]);
+    // Two closed quads, two open outlines, two line parts and one point.
+    expect(getInstanceCounts()).toEqual([10, 8, 4, 1]);
+    for (const id of ['polygons-stroke', 'linestrings']) {
+      const pathTesselator = getSubLayer(id).state.pathTesselator as PathTesselator;
+      const positions = getPositions(pathTesselator);
+      for (const i of pathTesselator.getPathSegmentIndices(0)) {
+        expect(Math.sign(positions[i][0]), id).toBe(Math.sign(positions[i + 1][0]));
+      }
+    }
+
+    layer = layer.clone({_geographicClip: null});
+    manager.setLayers([layer]);
+    expect(getInstanceCounts()).toEqual([5, 7, 2, 1]);
   } finally {
     manager.finalize();
   }
@@ -735,7 +793,9 @@ function getClippedArea(polygons: ReturnType<typeof clipPolygon>): number {
 }
 
 /** Renders one layer in an Equal Earth view and returns the first error, if any. */
-async function getGeographicClipError(layer: SolidPolygonLayer | PathLayer): Promise<unknown> {
+async function getGeographicClipError(
+  layer: GeoJsonLayer | SolidPolygonLayer | PathLayer
+): Promise<unknown> {
   const view = new CustomProjectionView({crs: '+proj=eqearth +datum=WGS84 +units=m'});
   await view.initialize();
   const viewport = view.makeViewport({
@@ -778,6 +838,31 @@ test.each([{}, null])('binary polygon indices with _geographicClip: %o', async g
   const error = await getGeographicClipError(layer);
   if (geographicClip) {
     expect(String(error)).toMatch(/_geographicClip supports binary getPolygon only/);
+  } else {
+    expect(error).toBeNull();
+  }
+});
+
+test.each([true, null])('binary GeoJSON with _geographicClip: %o', async geographicClip => {
+  const layer = new GeoJsonLayer({
+    data: convertGeojsonToBinaryFeatureCollection([
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [170, 0],
+            [-170, 0]
+          ]
+        }
+      }
+    ]) as any,
+    _geographicClip: geographicClip
+  });
+  const error = await getGeographicClipError(layer);
+  if (geographicClip) {
+    expect(String(error)).toMatch(/_geographicClip supports binary getPath only/);
   } else {
     expect(error).toBeNull();
   }

@@ -381,6 +381,53 @@ testCases.push(
     goldenImage: './test/render/golden-images/custom-projection-epsg3031-geographic-clip.png'
   },
   {
+    // Golden: The same image as PolygonLayer draws above.
+    name: 'custom-projection-epsg3031-geographic-clip-geojson',
+    views: new CustomProjectionView({
+      crs: '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs',
+      resolution: 10
+    }),
+    viewState: {center: [0, -90, 0], zoom: 2.1},
+    layers: [
+      new GeoJsonLayer<{rossSea?: boolean}>({
+        id: 'antarctic-geojson',
+        data: [
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'Polygon',
+              coordinates: [Array.from({length: 37}, (_, i) => [-180 + (i % 36) * 10, -60])]
+            }
+          },
+          {
+            type: 'Feature',
+            properties: {rossSea: true},
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [160, -72],
+                  [-150, -72],
+                  [-150, -80],
+                  [160, -80],
+                  [160, -72]
+                ]
+              ]
+            }
+          }
+        ],
+        _geographicClip: {enclosedPole: 'south'},
+        parameters: {depthCompare: 'always', depthWriteEnabled: false},
+        getFillColor: feature => (feature.properties.rossSea ? [86, 158, 204] : [215, 229, 237]),
+        getLineColor: [35, 48, 61],
+        getLineWidth: 2,
+        lineWidthUnits: 'pixels'
+      })
+    ],
+    goldenImage: './test/render/golden-images/custom-projection-epsg3031-geographic-clip.png'
+  },
+  {
     // Golden: Both polygons and the path end at opposite chart edges with a clear center.
     name: 'custom-projection-equal-earth-antimeridian',
     views: new CustomProjectionView({crs: '+proj=eqearth +lon_0=0 +datum=WGS84 +units=m'}),
