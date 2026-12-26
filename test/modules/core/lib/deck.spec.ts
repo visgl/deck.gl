@@ -1543,6 +1543,44 @@ test('Deck#async drag callbacks follow the pointer', async () => {
   deck.finalize();
 });
 
+test.each([
+  ['is not finite', () => [NaN, NaN]],
+  [
+    'throws',
+    () => {
+      throw new Error('outside of the projection');
+    }
+  ]
+])('Deck#async drag has no coordinate where unproject %s', async (_, unproject) => {
+  const coordinates: unknown[] = [];
+  const errors: Error[] = [];
+  const deck = new Deck({
+    device,
+    width: 1,
+    height: 1,
+    pickAsync: 'async',
+    viewState: {longitude: 0, latitude: 0, zoom: 12},
+    layers: [],
+    onDrag: info => coordinates.push(info.coordinate),
+    onError: error => errors.push(error)
+  });
+
+  await waitForRender(deck);
+
+  // @ts-expect-error testing private method override
+  deck._pickAsync = () => Promise.resolve(createPointPickResult({index: 7}));
+  deck._onPointerDown({offsetCenter: {x: 0, y: 0.5}} as never);
+  const spy = vi.spyOn(deck.getViewports()[0], 'unproject').mockImplementation(unproject);
+  deck._onEvent({type: 'panmove', offsetCenter: {x: 0.5, y: 0.5}} as never);
+  await sleep(0);
+
+  expect(coordinates).toEqual([null]);
+  expect(errors).toEqual([]);
+
+  spy.mockRestore();
+  deck.finalize();
+});
+
 test('Deck#controller pickPosition returns null in async mode', async () => {
   const deck = new Deck({
     device,
