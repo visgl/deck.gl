@@ -97,8 +97,51 @@ function createQuad(bounds) {
   };
 }
 
-function interpolateQuad(quad, ut, vt) {
-  return lerp(lerp(quad[0], quad[1], vt), lerp(quad[3], quad[2], vt), ut);
+function interpolateQuad(quad, ut: number, vt: number): number[] {
+  const left = lerp(quad[0], quad[1], vt);
+  const right = lerp(quad[3], quad[2], vt);
+  return lerp(left as any, right as any, ut) as any;
+}
+
+/** Corner pairs of the edges in the two triangles of `DEFAULT_INDICES`. */
+const QUAD_EDGES: [number, number][] = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+  [0, 2]
+];
+
+/**
+ * How far a projection moves the inside of an image, when only its corners are projected.
+ * It compares the middle of each drawn triangle edge with its projected position.
+ * The result is a fraction of the longer projected diagonal. It is 0 for a projection that only
+ * moves, scales, rotates or shears the image.
+ */
+export function getProjectionBend(
+  bounds: ArrayLike<number>[],
+  transform: (position: number[]) => number[]
+): number {
+  const points = bounds.map(point => [point[0], point[1], point[2] ?? 0]);
+  const corners = points.map(point => transform(point));
+  const size = Math.max(getDistance(corners[0], corners[2]), getDistance(corners[1], corners[3]));
+  let bend = 0;
+  for (const [i, j] of QUAD_EDGES) {
+    const projected = transform(getMidpoint(points[i], points[j]));
+    bend = Math.max(bend, getDistance(projected, getMidpoint(corners[i], corners[j])));
+  }
+  // Positions outside the domain of the projection are not finite, so they give no result.
+  return size > 0 && Number.isFinite(size) && Number.isFinite(bend) ? bend / size : 0;
+}
+
+/** The middle of two positions. */
+function getMidpoint(a: number[], b: number[]): number[] {
+  return a.map((value, axis) => (value + b[axis]) / 2);
+}
+
+/** The horizontal distance between two positions. Heights can have another unit than XY. */
+function getDistance(a: number[], b: number[]): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
 /** Refine in UV space so arbitrary quads retain their bilinear position mapping. */
