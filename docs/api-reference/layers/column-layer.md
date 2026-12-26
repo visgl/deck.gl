@@ -30,6 +30,7 @@ const layer = new ColumnLayer({
   data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json',
   diskResolution: 12,
   extruded: true,
+  cap: 'dome',
   radius: 250,
   elevationScale: 5000,
   getElevation: d => d.value,
@@ -67,6 +68,7 @@ const layer = new ColumnLayer<DataType>({
   data: 'https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json',
   diskResolution: 12,
   extruded: true,
+  cap: 'dome',
   radius: 250,
   elevationScale: 5000,
   getElevation: (d: DataType) => d.value,
@@ -117,6 +119,7 @@ function App() {
         data="https://raw.githubusercontent.com/visgl/deck.gl-data/master/website/hexagons.json"
         diskResolution={12}
         extruded
+        cap="dome"
         radius={250}
         elevationScale={5000}
         getElevation={(d: DataType) => d.value}
@@ -266,6 +269,16 @@ Whether to generate a line wireframe of the column. The outline will have
 
 If `true`, the vertical surfaces of the columns use [flat shading](https://en.wikipedia.org/wiki/Shading#Flat_vs._smooth_shading).
 If `false`, use smooth shading. Only effective if `extruded` is `true`.
+
+#### `cap` (string, optional) {#cap}
+
+* Default: `'flat'`
+
+The shape of the top of each extruded column. Use `'dome'` for a rounded top or `'cone'` for a pointed top.
+
+A dome or cone occupies the top third of the column. For example, a 300-meter column has 200 meters of straight sides and a 100-meter cap. The total height stays at `getElevation(d) * elevationScale`.
+
+If `wireframe` is enabled, it outlines the straight sides up to the base of the cap. With custom [`vertices`](#vertices), use a convex polygon around `[0, 0]` so the tip stays inside the footprint.
 
 #### `radiusUnits` (string, optional) {#radiusunits}
 

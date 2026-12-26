@@ -159,6 +159,8 @@ requires React 19. To move from the previous API, see
   `'absolute'` to raise every arc's midpoint by the same distance, however far apart its ends are.
 - [`BitmapLayer`](./api-reference/layers/bitmap-layer.md#positions) accepts a triangle mesh through
   `positions`, `texCoords` and `indices`, to draw an image on a custom surface.
+- [`ColumnLayer`](./api-reference/layers/column-layer.md#cap) adds `cap`. Set it to `'dome'` or
+  `'cone'` for rounded or pointed tops. The total height of each column stays the same.
 - [`MaskExtension`](./api-reference/extensions/mask-extension.md) on a `HeatmapLayer` removes the
   source points outside the mask.
 - [`BrushingExtension`](./api-reference/extensions/brushing-extension.md) works on `GlobeView`.

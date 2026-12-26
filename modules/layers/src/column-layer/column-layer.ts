@@ -38,7 +38,7 @@ import {
   type ColumnLayerColumnProps
 } from './column-layer-columns';
 import {DEFAULT_COLOR} from './column-layer-columns';
-import ColumnGeometry from './column-geometry';
+import ColumnGeometry, {type ColumnCap} from './column-geometry';
 
 import {columnUniforms, ColumnProps} from './column-layer-uniforms';
 import {getColumnLayerWGSL as source} from './column-layer.wgsl';
@@ -81,6 +81,7 @@ const defaultProps: DefaultProps<ColumnLayerProps> = {
   filled: true,
   stroked: false,
   flatShading: false,
+  cap: 'flat',
 
   getPosition: {type: 'accessor', arrow: true, constantTypes: ['array'], value: defaultPosition},
   getFillColor: {type: 'accessor', arrow: true, value: DEFAULT_COLOR},
@@ -167,6 +168,13 @@ type _ColumnLayerProps<DataT> = ColumnLayerColumnProps & {
    * @default false
    */
   flatShading?: boolean;
+
+  /**
+   * The shape of the top of each extruded column.
+   * A dome or cone occupies the top third of the column's elevation.
+   * @default 'flat'
+   */
+  cap?: ColumnCap;
 
   /**
    * The units of the radius.
@@ -399,6 +407,7 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
       regenerateModels ||
       props.diskResolution !== oldProps.diskResolution ||
       props.vertices !== oldProps.vertices ||
+      (props.extruded && props.cap !== oldProps.cap) ||
       props.extruded !== oldProps.extruded ||
       props.stroked !== oldProps.stroked
     ) {
@@ -431,12 +440,19 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     });
   }
 
-  getGeometry(diskResolution: number, vertices: number[] | undefined, hasThinkness: boolean) {
+  /** Builds the shared column mesh and computes the distance used to inset strokes. */
+  getGeometry(
+    diskResolution: number,
+    vertices: number[] | undefined,
+    hasThickness: boolean,
+    cap?: ColumnCap
+  ) {
     const geometry = new ColumnGeometry({
       radius: 1,
-      height: hasThinkness ? 2 : 0,
+      height: hasThickness ? 2 : 0,
       vertices,
-      nradial: diskResolution
+      nradial: diskResolution,
+      cap
     });
 
     let meanVertexDistance = 0;
@@ -494,8 +510,15 @@ export default class ColumnLayer<DataT = any, ExtraPropsT extends {} = {}> exten
     };
   }
 
-  protected _updateGeometry({diskResolution, vertices, extruded, stroked}) {
-    const geometry = this.getGeometry(diskResolution, vertices, extruded || stroked);
+  /** Updates the fill, stroke and wireframe when the shared mesh changes. */
+  protected _updateGeometry({diskResolution, vertices, extruded, stroked, cap}) {
+    // The stroke of an unextruded disk assumes the flat top's vertex count.
+    const geometry = this.getGeometry(
+      diskResolution,
+      vertices,
+      extruded || stroked,
+      extruded ? cap : 'flat'
+    );
     const positionAttribute = geometry.attributes.POSITION;
     const normalAttribute = geometry.attributes.NORMAL;
 
