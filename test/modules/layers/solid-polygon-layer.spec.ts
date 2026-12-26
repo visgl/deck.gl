@@ -260,3 +260,57 @@ test('SolidPolygonLayer retriangulates geospatial geometry when transforms chang
     manager.finalize();
   }
 });
+
+test.each([
+  {hemisphere: 'north', sign: 1},
+  {hemisphere: 'south', sign: -1}
+])('SolidPolygonLayer#keeps holes near the grid lines of a globe ($hemisphere)', ({sign}) => {
+  /** Returns a closed rectangle in longitude and latitude. */
+  const box = (west: number, south: number, east: number, north: number) => [
+    [west, sign * south],
+    [east, sign * south],
+    [east, sign * north],
+    [west, sign * north],
+    [west, sign * south]
+  ];
+  const holes = [
+    // On both sides of the parallels at 50 and 60 degrees
+    [3, 49.7, 7, 49.95],
+    [3, 50.05, 7, 50.3],
+    [13, 59.7, 17, 59.95],
+    // On both sides of the meridian at 10 degrees
+    [9.7, 43, 9.95, 47],
+    [10.05, 53, 10.3, 57]
+  ] as [number, number, number, number][];
+  const area = 30 * 30 - holes.reduce((sum, [w, s, e, n]) => sum + (e - w) * (n - s), 0);
+
+  const viewport = new GlobeViewport({latitude: sign * 50, resolution: 36});
+  const manager = new LayerManager(device, {viewport});
+  manager.setProps({
+    onError: error => {
+      throw error;
+    }
+  });
+  const layer = new SolidPolygonLayer({
+    data: [[box(0, 35, 30, 65), ...holes.map(hole => box(...hole))]],
+    getPolygon: polygon => polygon
+  });
+  try {
+    manager.setLayers([layer]);
+    const tesselator = layer.state.polygonTesselator;
+    const indices = tesselator.get('indices')!;
+    const positions = tesselator.get('positions')!;
+    let covered = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = Array.from(indices.slice(i, i + 3), (index: number) =>
+        positions.slice(index * 3, index * 3 + 3)
+      );
+      const signedArea = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+      expect(signedArea, 'the triangles have the same winding').toBeGreaterThanOrEqual(0);
+      covered += signedArea;
+    }
+    expect(covered).toBeCloseTo(area, 6);
+  } finally {
+    manager.finalize();
+  }
+});

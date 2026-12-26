@@ -268,13 +268,22 @@ export default class PolygonTesselator extends Tesselator<
     }
     let i = indexStart;
 
+    const {preproject, resolution, transform, full3d, geocentric} = this.opts;
+    // The edges of a grid cell are straight in lng/lat. On the globe they are chords, and a vertex
+    // near an edge can be outside its cell, which gives earcut an invalid ring.
+    const isLngLatCell = Boolean(
+      geocentric && this.normalize && resolution && !transform && !full3d
+    );
+
     // 1. get triangulated indices for the internal areas
     const indices = Polygon.getSurfaceIndices(
       polygon,
       this.positionSize,
-      this.opts.preproject,
-      this.opts.full3d,
-      this.opts.geocentric
+      preproject,
+      // A geocentric target needs a polygon plane selected from XYZ, even for flat source data.
+      full3d || geocentric,
+      geocentric,
+      isLngLatCell
     );
 
     // make sure the buffer is large enough
