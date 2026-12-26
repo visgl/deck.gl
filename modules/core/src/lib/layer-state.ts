@@ -98,12 +98,12 @@ export default class LayerState<LayerT extends Layer> extends ComponentState<Lay
   preproject: ((position: number[]) => [number, number, number]) | null = null;
   /** Packed attribute positions back to the source CRS. */
   unpreproject: ((position: number[]) => [number, number, number]) | null = null;
-  /** Input/target identity used to retain a conversion pair across camera changes. */
-  preprojectionSignature: string | null = null;
+  /** Source and target CRS signatures, used to retain a conversion pair across camera changes. */
+  preprojectionSignature: [sourceCrs: string | null, targetCrs: string | null] | null = null;
   /** Packed position conversion changed since the last attribute update. */
   preprojectionChanged = false;
-  /** Target geometry configuration, independent of the packed attribute CRS. */
-  tessellationSignature: string | null = null;
+  /** Viewport CRS and projection signatures, independent of the packed attribute CRS. */
+  tessellationSignature: [viewportCrs: string | null, projection: unknown] | null = null;
 
   /** First eligible viewport, retained for attribute and sublayer updates. */
   viewport?: Viewport;

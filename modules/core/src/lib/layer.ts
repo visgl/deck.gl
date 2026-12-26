@@ -1639,34 +1639,44 @@ export default abstract class Layer<PropsT extends {} = {}> extends Component<
     );
     // Only the source-to-packed conversion affects attributes. Camera precision,
     // target common space and subdivision are handled separately from packing.
-    const signature = JSON.stringify([
-      internalState.sourceCrs?.signature,
-      needsPreprojection
-        ? viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL
-          ? viewport.crs?.signature
-          : 'WGS84'
-        : null
-    ]);
-    const changed = internalState.preprojectionSignature !== signature;
+    // This runs several times per layer and frame, so compare the signatures without joining them.
+    const sourceSignature = internalState.sourceCrs?.signature ?? null;
+    const viewportSignature = viewport.crs?.signature ?? null;
+    let targetSignature: string | null = null;
+    if (needsPreprojection) {
+      targetSignature =
+        viewport.projectionMode === PROJECTION_MODE.CUSTOM_GEOSPATIAL ? viewportSignature : 'WGS84';
+    }
+    const {preprojectionSignature, tessellationSignature} = internalState;
+    const changed =
+      !preprojectionSignature ||
+      preprojectionSignature[0] !== sourceSignature ||
+      preprojectionSignature[1] !== targetSignature;
     if (changed) {
       Object.assign(internalState, viewport.getPreprojection(internalState.sourceCrs));
-      internalState.preprojectionSignature = signature;
+      internalState.preprojectionSignature = [sourceSignature, targetSignature];
       internalState.preprojectionChanged = true;
     }
-    const tessellationSignature = JSON.stringify([
-      viewport.crs?.signature,
-      viewport.projectionSignature
-    ]);
-    const geometryChanged = internalState.tessellationSignature !== tessellationSignature;
-    internalState.tessellationSignature = tessellationSignature;
+    const {projectionSignature} = viewport;
+    const geometryChanged =
+      !tessellationSignature ||
+      tessellationSignature[0] !== viewportSignature ||
+      tessellationSignature[1] !== projectionSignature;
+    if (geometryChanged) {
+      internalState.tessellationSignature = [viewportSignature, projectionSignature];
+    }
     // Subclasses can replace state during initializeState; publish the retained pair
     // again before updates without allocating new conversion functions each frame.
-    Object.assign(this.state, {
-      sourceCrs: internalState.sourceCrs,
-      packedCrs: internalState.packedCrs,
-      preproject: internalState.preproject,
-      unpreproject: internalState.unpreproject
-    });
+    const {sourceCrs, packedCrs, preproject, unpreproject} = internalState;
+    const state = this.state as Partial<typeof internalState>;
+    if (
+      state.sourceCrs !== sourceCrs ||
+      state.packedCrs !== packedCrs ||
+      state.preproject !== preproject ||
+      state.unpreproject !== unpreproject
+    ) {
+      Object.assign(state, {sourceCrs, packedCrs, preproject, unpreproject});
+    }
     if ((changed || geometryChanged) && internalState.changeFlags) {
       this.setChangeFlags({projectionChanged: true});
     }

@@ -20,8 +20,10 @@ export function register(handlers: Record<string, Function>): void {
 }
 
 export default function debug(eventType: string, arg1?: any, arg2?: any, arg3?: any): void {
-  if (deckLog.level > 0 && loggers[eventType]) {
+  // Layers call this several times per frame. Check for a logger first: reading the log level is slow.
+  const logger = loggers[eventType];
+  if (logger && deckLog.level > 0) {
     // Not using rest parameters to defeat perf hit from array construction
-    loggers[eventType].call(null, arg1, arg2, arg3);
+    logger.call(null, arg1, arg2, arg3);
   }
 }
