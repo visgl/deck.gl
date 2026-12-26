@@ -4,8 +4,9 @@
 
 import {dataTypeDecoder, getTypedArrayConstructor} from '@luma.gl/core';
 import type {BufferAttributeLayout, VertexFormat} from '@luma.gl/core';
+import type {VertexUploadLayout} from '@luma.gl/core/webgpu/vertex-upload';
 import type {TypedArrayConstructor} from '../../types/types';
-import type {BufferAccessor, DataColumnSettings, LogicalDataType} from './data-column';
+import type {BufferAccessor, DataColumnSettings, DataType, LogicalDataType} from './data-column';
 
 export function typedArrayFromDataType(type: LogicalDataType): TypedArrayConstructor {
   // Sorted in some order of likelihood to reduce amount of comparisons
@@ -22,6 +23,23 @@ export function typedArrayFromDataType(type: LogicalDataType): TypedArrayConstru
 
 export const dataTypeFromTypedArray = dataTypeDecoder.getDataType.bind(dataTypeDecoder);
 
+/** Returns the byte length of one element of `type` in a vertex buffer */
+export function getDataTypeByteLength(type: DataType): number {
+  return dataTypeDecoder.getDataTypeInfo(type).byteLength;
+}
+
+/** 8- and 16-bit vertex data types */
+const SMALL_DATA_TYPES: readonly string[] = [
+  'uint8',
+  'sint8',
+  'unorm8',
+  'snorm8',
+  'uint16',
+  'sint16',
+  'unorm16',
+  'snorm16'
+];
+
 export function getBufferAttributeLayout(
   name: string,
   accessor: BufferAccessor,
@@ -31,17 +49,18 @@ export function getBufferAttributeLayout(
     // Definitely not valid. TODO - stricter validation?
     return null;
   }
+  const isWebGPU = deviceType === 'webgpu';
+  const isSmallType = Boolean(accessor.type && SMALL_DATA_TYPES.includes(accessor.type));
   // TODO(ibgreen): WebGPU change. Currently we always use normalized 8 bit integers
-  const type = deviceType === 'webgpu' && accessor.type === 'uint8' ? 'unorm8' : accessor.type;
-  const size = accessor.size as number;
-  const webglOnly = Boolean(
-    deviceType !== 'webgpu' &&
-      size === 3 &&
-      type &&
-      ['uint8', 'sint8', 'unorm8', 'snorm8', 'uint16', 'sint16', 'unorm16', 'snorm16'].includes(
-        type
-      )
-  );
+  const type =
+    isWebGPU && accessor.type === 'uint8' && (accessor.size as number) > 1
+      ? 'unorm8'
+      : accessor.type;
+  // Single-component 8/16-bit formats are not available in every WebGPU implementation. Scalars
+  // are read as x2 of the same type: the row stride is padded to 4 bytes, so the second
+  // component stays within the row, and the shader ignores it.
+  const size = isWebGPU && isSmallType && accessor.size === 1 ? 2 : (accessor.size as number);
+  const webglOnly = !isWebGPU && size === 3 && isSmallType;
   return {
     attribute: name,
     // @ts-expect-error Not all combinations are valid vertex formats; it's up to DataColumn to ensure
@@ -49,6 +68,18 @@ export function getBufferAttributeLayout(
       size > 1 ? (`${type}x${size}${webglOnly ? '-webgl' : ''}` as VertexFormat) : accessor.type,
     byteOffset: accessor.offset || 0
     // Note stride is set on the top level
+  };
+}
+
+/** Describes the logical source bytes for luma.gl's portable WebGPU upload planner. */
+export function getVertexUploadSource(accessor: DataColumnSettings<unknown>): VertexUploadLayout {
+  const type = accessor.type === 'uint8' && accessor.size > 1 ? 'unorm8' : accessor.type;
+  // The logical source can use WebGL-only formats even though its upload cannot.
+  const source = getBufferAttributeLayout('', {...accessor, type}, 'webgl')!;
+  return {
+    format: source.format,
+    byteStride: accessor.stride || accessor.size * getDataTypeByteLength(type),
+    byteOffset: source.byteOffset
   };
 }
 
