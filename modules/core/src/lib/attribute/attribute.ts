@@ -424,7 +424,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     if (!buffer) {
       if (state.lastExternalBuffer) {
         state.lastExternalBuffer = null;
-        this._markPaddedSourceRemoved();
+        this._removePaddedSource();
       }
       return false;
     }
@@ -440,6 +440,13 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
     return true;
   }
 
+  /** Makes the next update a full one, because every row in the GPU buffer is from the old source. */
+  private _removePaddedSource(): void {
+    if (this._markPaddedSourceRemoved()) {
+      this.state.updateRanges = range.FULL;
+    }
+  }
+
   // Binary value is a typed array packed from mapping the source data with the accessor
   // If the returned value from the accessor is the same as the attribute value, set it directly
   // Otherwise use the auto updater for transform/normalization
@@ -453,7 +460,7 @@ export default class Attribute extends DataColumn<AttributeOptions, AttributeInt
       if (state.binaryValue) {
         state.binaryValue = null;
         state.binaryAccessor = null;
-        this._markPaddedSourceRemoved();
+        this._removePaddedSource();
       }
       return false;
     }

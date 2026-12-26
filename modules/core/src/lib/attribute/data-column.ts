@@ -640,11 +640,14 @@ export default class DataColumn<Options, State> {
   /**
    * Marks the padded source as removed. The accessor keeps describing the padded rows, because
    * they stay in the GPU buffer and can still be drawn until new data is uploaded.
+   * Returns true if there was one.
    */
-  protected _markPaddedSourceRemoved(): void {
-    if (this._paddedSource) {
-      this._paddedSource.removed = true;
+  protected _markPaddedSourceRemoved(): boolean {
+    if (!this._paddedSource) {
+      return false;
     }
+    this._paddedSource.removed = true;
+    return true;
   }
 
   /** Restores the base accessor settings if the padded source was removed. Call before an upload. */

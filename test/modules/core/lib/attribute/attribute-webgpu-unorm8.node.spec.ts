@@ -238,6 +238,7 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
 
   test('partial updates keep noAlloc size: 3 rows aligned with the padded buffer', () => {
     const device = createMockWebGPUDevice();
+    /** Creates `count` packed RGB rows with ascending values. */
     const makeColors = (count: number, start: number) =>
       new Uint8Array(count * 3).map((_, i) => start + i);
     let colors = makeColors(6, 0);
@@ -250,6 +251,7 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
         attr.value = colors;
       }
     });
+    /** Runs a pending attribute update for `numInstances` rows. */
     const update = (numInstances: number) =>
       attribute.updateBuffer({numInstances, data: [], props: {}, context: null});
 
@@ -587,6 +589,44 @@ describe('Attribute WebGPU Uint8Array size: 3 padding', () => {
       const layout = attribute.getBufferLayout({isInstanced: true});
       expect(layout.byteStride).toBe(3);
       expect(layout.attributes?.[0].format).toBe('unorm8x3-webgl');
+    } finally {
+      attribute.delete();
+      device.destroy();
+    }
+  });
+
+  test('a partial update after binary data is removed rewrites every row', () => {
+    const device = createMockWebGPUDevice();
+    const attribute = new Attribute(device, {
+      id: 'instanceColors',
+      size: 4,
+      type: 'unorm8',
+      accessor: 'getColor'
+    });
+    const data = [1, 2, 3, 4];
+
+    try {
+      attribute.setBinaryValue({value: new Uint8Array(30).fill(9), size: 3, vertexOffset: 1});
+      const buffer = attribute.getBuffer()!;
+      attribute.setBinaryValue(undefined);
+
+      attribute.setNeedsUpdate('instanceColors', {startRow: 1, endRow: 2});
+      attribute.allocate(4);
+      attribute.updateBuffer({
+        numInstances: 4,
+        data,
+        props: {data, getColor: (d: number) => [d, d, d, d]},
+        context: null
+      });
+
+      expect(attribute.getBuffer()).toBe(buffer);
+      const writeSpy = vi.mocked(buffer.write);
+      expect(writeSpy).toHaveBeenCalledTimes(2);
+      const [written, byteOffset] = writeSpy.mock.calls[1];
+      expect(Array.from((written as Uint8Array).slice(0, 16))).toEqual([
+        1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4
+      ]);
+      expect(byteOffset).toBe(0);
     } finally {
       attribute.delete();
       device.destroy();
