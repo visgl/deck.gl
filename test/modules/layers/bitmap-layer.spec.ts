@@ -436,9 +436,12 @@ test('BitmapLayer keeps its projected mesh when bounds are equal by value', () =
 });
 
 test('BitmapLayer keeps its draw count when extensions change and bounds are equal by value', () => {
+  /** An extension without effects, which only makes the layer build a new model. */
   class TestExtension extends LayerExtension {
+    /** Name that identifies the extension. */
     static extensionName = 'TestExtension';
   }
+  /** Returns a new array with the same values on each call. */
   const bounds = () => [0, 0, 1, 1];
   testLayer({
     Layer: BitmapLayer,
