@@ -134,9 +134,12 @@ void main(void) {
         // that blend state and write alpha=0 into the FBO, making the composite
         // shader output (0,0,0,0) everywhere. Reset to standard premultiplied-alpha
         // blend so the FBO stores correct RGBA for the composite pass.
+        // ArcGIS also calls render nodes with depth writes off, which makes the depth clear
+        // of the FBO a no-op, so layers would be tested against the depth of the last frame.
         withDeviceParameters(
           device,
           {
+            depthWriteEnabled: true,
             blendColorOperation: 'add',
             blendColorSrcFactor: 'one',
             blendColorDstFactor: 'one-minus-src-alpha',
