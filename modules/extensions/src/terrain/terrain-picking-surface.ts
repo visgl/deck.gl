@@ -216,7 +216,7 @@ export class TerrainPickingSurface {
     this.positions64Low.destroy();
     this.texCoords.destroy();
     this.indices.destroy();
-    this.pickingCover.colorAttachments[0].destroy();
+    // The render target owns its texture (see createRenderTarget)
     this.pickingCover.destroy();
   }
 
