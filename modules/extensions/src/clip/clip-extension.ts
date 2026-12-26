@@ -38,8 +38,9 @@ export type ClipExtensionProps = {
 
 export type ClipModuleProps = {
   bounds: Readonly<[number, number, number, number]>;
-  /** Projected outline of the bounds, two vertices per vec4, for a custom projection or transformed grid */
-  polygon: Readonly<[number, number, number, number]>[];
+  /** Projected outline of the bounds, two vertices per vec4, for a custom projection or transformed grid.
+   * Left out when `polygonSize` is 0 or -1: the shader does not read it then. */
+  polygon?: Readonly<[number, number, number, number]>[];
   /** Width of one world copy in flat common space; 0 disables wrapping */
   worldWidth: number;
   /** Number of vertices in `polygon`. Use 0 to clip to `bounds` or -1 to skip clipping. */
@@ -70,11 +71,7 @@ export default class ClipExtension extends LayerExtension {
   getAggregationShaderProps(this: Layer<Required<ClipExtensionProps>>): {clip: ClipModuleProps} {
     const {clipBounds, modelMatrix} = this.props;
     const {viewport} = this.context;
-    const clipProps = {
-      worldWidth: 0,
-      polygon: EMPTY_POLYGON,
-      polygonSize: 0
-    } as ClipModuleProps;
+    const clipProps = {worldWidth: 0, polygonSize: 0} as ClipModuleProps;
     // WebGPU reductions project positions relative to the data center, independent of the camera.
     const reductionViewport =
       !this.state.clipByInstance && this.state.aggregatorType === 'webgpu'
@@ -139,12 +136,6 @@ export default class ClipExtension extends LayerExtension {
     this.setShaderModuleProps(extension.getAggregationShaderProps.call(this));
   }
 }
-
-/** Zero-filled polygon uniform for rectangle clipping. */
-const EMPTY_POLYGON: ClipModuleProps['polygon'] = Array.from(
-  {length: CLIP_POLYGON_SIZE / 2},
-  () => [0, 0, 0, 0]
-);
 
 /** Largest distance, in pixels at the view center, from the clip polygon to the projected bounds */
 const OUTLINE_TOLERANCE = 0.5;
@@ -289,7 +280,7 @@ function setPolygon(clipProps: ClipModuleProps, outline: number[][]): void {
   ) {
     clipProps.polygonSize = -1;
   } else if (finiteOutline.length >= 3) {
-    clipProps.polygon = EMPTY_POLYGON.map((_, i) => [
+    clipProps.polygon = Array.from({length: CLIP_POLYGON_SIZE / 2}, (_, i) => [
       xs[2 * i] ?? 0,
       ys[2 * i] ?? 0,
       xs[2 * i + 1] ?? 0,

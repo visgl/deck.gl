@@ -42,7 +42,7 @@ test('ClipExtension projects WebGPU geometry into the aggregation viewport', () 
   } as unknown as Layer<Required<ClipExtensionProps>>;
   const {clip} = new ClipExtension().getAggregationShaderProps.call(layer);
   expect(clip.polygonSize).toBe(4);
-  expect(clip.polygon.slice(0, 2)).toEqual([
+  expect(clip.polygon?.slice(0, 2)).toEqual([
     [-10, -20, -6, -20],
     [-6, -16, -10, -16]
   ]);
@@ -63,7 +63,7 @@ test('ClipExtension shears a Cartesian clip polygon in the WebGPU aggregation vi
   } as unknown as Layer<Required<ClipExtensionProps>>;
   const {clip} = new ClipExtension().getAggregationShaderProps.call(layer);
   expect(clip.polygonSize).toBe(4);
-  expect(clip.polygon.slice(0, 2)).toEqual([
+  expect(clip.polygon?.slice(0, 2)).toEqual([
     [-10, -20, -6, -20],
     [-2, -16, -6, -16]
   ]);
@@ -78,7 +78,7 @@ test.each([NaN, Infinity])('ClipExtension drops an outline vertex with %s', inva
 
   expect(clip.bounds).toEqual([0, 0, 4, 4]);
   expect(clip.polygonSize).toBe(3);
-  expect(clip.polygon.slice(0, 2)).toEqual([
+  expect(clip.polygon?.slice(0, 2)).toEqual([
     [0, 0, 4, 4],
     [0, 4, 0, 0]
   ]);
@@ -89,6 +89,14 @@ test('ClipExtension clips to a rectangle when only two opposite corners are fini
 
   expect(clip.bounds).toEqual([0, 0, 4, 4]);
   expect(clip.polygonSize).toBe(0);
+});
+
+test('ClipExtension sends no polygon when the shader does not read it', () => {
+  const rectangle = getClipUniforms(([x, y, z]) => [x === y ? x : NaN, y, z]);
+  expect(rectangle).toEqual({bounds: [0, 0, 4, 4], worldWidth: 0, polygonSize: 0});
+
+  const skipped = getClipUniforms(() => [NaN, Infinity, 0]);
+  expect(skipped).toEqual({bounds: [0, 0, 0, 0], worldWidth: 0, polygonSize: -1});
 });
 
 test('ClipExtension skips clipping when no finite rectangle is available', () => {
