@@ -342,6 +342,7 @@ export function getSurfaceIndices(
     triangulationSize = 3;
   }
 
+  /** Positions before projection. With `useSourcePlane`, earcut reads these. */
   const sourcePositions = positions;
   if (preproject) {
     // When tesselating lnglat coordinates, project them to the common space for accuracy
@@ -406,6 +407,7 @@ export function getSurfaceIndices(
   if (geocentricPositions) {
     // Globe views cull inward-facing triangles. A planar earcut winding can face inward
     // on either hemisphere; orient the triangles away from the geocentric origin.
+    /** Signed volume of each triangle with the origin. Negative values face inward. */
     const orientations: number[] = [];
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i] * triangulationSize;
@@ -420,6 +422,7 @@ export function getSurfaceIndices(
     }
     // In the source plane, all triangles have the same winding. A thin triangle along a chord can
     // fold inward on the globe: keep its winding, so that it is culled and does not cover a hole.
+    /** Orientation of the whole cell, which selects one winding for all its triangles. */
     const total = orientations.reduce((sum, orientation) => sum + orientation, 0);
     for (let i = 0; i < indices.length; i += 3) {
       if ((useSourcePlane ? total : orientations[i / 3]) < 0) {

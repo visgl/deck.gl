@@ -269,8 +269,11 @@ export default class PolygonTesselator extends Tesselator<
     let i = indexStart;
 
     const {preproject, resolution, transform, full3d, geocentric} = this.opts;
-    // The edges of a grid cell are straight in lng/lat. On the globe they are chords, and a vertex
-    // near an edge can be outside its cell, which gives earcut an invalid ring.
+    /**
+     * Whether the polygon is a grid cell of a globe. Its edges are straight in lng/lat. On the globe
+     * they are chords, and a vertex near an edge can be outside its cell, which gives earcut an
+     * invalid ring.
+     */
     const isLngLatCell = Boolean(
       geocentric && this.normalize && resolution && !transform && !full3d
     );
